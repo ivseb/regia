@@ -29,6 +29,8 @@ Nel **profilo** ogni persona ha la sua **wiki personale** (sezione 9): appunti i
 
 Nella **conformità** (sezione 10) l'assistente propone i collegamenti fra evidenze e controlli, scrive bozze di policy e runbook e prepara la bozza della notifica DORA di un incidente grave.
 
+![Il pannello dell'assistente: la domanda e la risposta con l'elenco degli elementi trovati, ognuno con il suo link](img/assistente.webp)
+
 ## 1. Il fornitore
 
 **Aggiungi fornitore** e scegli il tipo. Puoi averne più d'uno (per esempio Ollama sulla tua rete per la wiki e Claude per l'analisi).

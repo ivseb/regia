@@ -35,6 +35,8 @@ Un commit o una pull request unita con `fixes HL-12` (oppure `closes`, `resolves
 ## Certificazione del rilascio
 Un documento di una pagina per ogni numero di change, a un indirizzo fisso da incollare nella change: `/change/<numero>/certificazione`. Il PDF si ottiene dalla stampa del browser.
 
+![La certificazione del rilascio di una change: dati della change, versioni rilasciate e i pulsanti per generarla, stamparla e copiarne il link](img/certificazione.webp)
+
 Le sezioni si scelgono e si ordinano in Configurazione → DevSecOps → Rilasci:
 - la change e la richiesta collegata, con stato, approvazione, tipo e finestre lette da **ServiceNow** se il connettore è attivo ([guida](devsecops-servicenow.md));
 - i rilasci della change e gli elementi che contengono;

@@ -26,6 +26,7 @@ export const it = {
         points: [
           "Portale per le richieste con catalogo, modulo visuale e segnalazione delle richieste simili.",
           "Processi configurabili e versionati, con fasi, approvazioni e regole «Quando… solo se… allora…».",
+          "Automazioni: regole che scattano al cambio di un campo, prima o dopo una data, ogni giorno o ogni settimana.",
           "Valutazioni con questionari, scorecard con punteggio 0-100 e graduatoria.",
           "Organi di governo, cabina di portafoglio con scenari, pacchetto della seduta e verbale.",
           "Piano automatico, roadmap, carico dei team, status report e cruscotto.",
@@ -75,9 +76,11 @@ export const it = {
       },
       {
         name: "DevSecOps",
-        sub: "GitHub, GitLab, Gitea",
+        sub: "GitHub, GitLab, Gitea, ServiceNow, ALM",
         points: [
           "Connettori per GitHub (anche Enterprise Server), GitLab e Gitea, più un'API di push per qualunque pipeline.",
+          "ServiceNow e ALM/Quality Center in lettura: incidenti, change e test entrano nelle metriche DORA, nel gate e nella certificazione.",
+          "Pagina del rilascio con le note pronte, «In produzione dal…» sulle richieste e certificazione del rilascio per numero di change.",
           "Servizi, ambienti, rilasci e deployment collegati alle applicazioni e alle richieste.",
           "SBOM CycloneDX e SPDX, vulnerabilità deduplicate per servizio e componente.",
           "Gate di rilascio, politiche della pipeline con adozione guidata (una pull request, mai il branch principale).",
@@ -92,6 +95,8 @@ export const it = {
           "Cataloghi normativi caricati come dati (DORA, NIS2, ISO 27001, GDPR, AgID), segnati «da verificare» finché un amministratore non li conferma.",
           "Controlli vivi: efficacia proposta dal sistema, evidenze automatiche, mappatura guidata.",
           "Vista DPO (registro dei trattamenti, DPIA, violazioni con le 72 ore) e spazio dell'auditor con campionamento e richieste di evidenza.",
+          "Continuità operativa: BIA, RTO e RPO richiesti contro quelli dichiarati, incoerenze trovate sul grafo, test di resilienza.",
+          "Questionari di valutazione precompilati dall'AI, con la fonte e la confidenza di ogni risposta.",
         ],
       },
       {
@@ -109,10 +114,10 @@ export const it = {
         sub: "Per tutti i moduli",
         points: [
           "Multi-tenant: più organizzazioni su una sola installazione, isolate dalla RLS di Postgres.",
-          "Accesso unico OIDC (PKCE), MFA, token API con permessi, webhook e registro di audit.",
+          "Accesso aziendale OIDC con i gruppi dell'IdP, sincronizzazione SCIM 2.0, MFA, token API con permessi, webhook e registro di audit.",
           "Permessi per ruoli e gruppi; primo avvio guidato con modelli per tipo di azienda.",
           "Interfaccia in italiano e inglese, temi chiari e scuri, contrasto elevato e navigazione da tastiera.",
-          "AI opzionale: ogni funzione lavora anche senza.",
+          "AI opzionale, con il fornitore che scegli (Claude, OpenAI, Gemini, Ollama): assistente con i permessi della persona, domande sul grafo, server MCP. Ogni funzione lavora anche senza.",
         ],
       },
     ],
@@ -206,6 +211,7 @@ export const en = {
         points: [
           "Request portal with catalogue, visual form and detection of similar requests.",
           "Configurable, versioned processes with phases, approvals and «When… only if… then…» rules.",
+          "Automations: rules that fire when a field changes, before or after a date, every day or every week.",
           "Assessments with questionnaires, scorecards scoring 0-100 and a ranking.",
           "Governance bodies, a portfolio cockpit with scenarios, meeting pack and minutes.",
           "Automatic plan, roadmap, team load, status reports and dashboard.",
@@ -255,9 +261,11 @@ export const en = {
       },
       {
         name: "DevSecOps",
-        sub: "GitHub, GitLab, Gitea",
+        sub: "GitHub, GitLab, Gitea, ServiceNow, ALM",
         points: [
           "Connectors for GitHub (also Enterprise Server), GitLab and Gitea, plus a push API for any pipeline.",
+          "ServiceNow and ALM/Quality Center, read-only: incidents, changes and tests feed the DORA metrics, the gate and the certification.",
+          "A page per release with ready-made notes, «In production since…» on requests and a release certification per change number.",
           "Services, environments, releases and deployments linked to applications and requests.",
           "CycloneDX and SPDX SBOMs, vulnerabilities deduplicated by service and component.",
           "Release gate, pipeline policies with guided adoption (a pull request, never the main branch).",
@@ -272,6 +280,8 @@ export const en = {
           "Regulatory catalogues loaded as data (DORA, NIS2, ISO 27001, GDPR, AgID), marked «to be verified» until an administrator confirms them.",
           "Live controls: effectiveness proposed by the system, automatic evidence, guided mapping.",
           "DPO view (record of processing, DPIA, breaches with the 72 hours) and an auditor space with sampling and evidence requests.",
+          "Business continuity: BIA, required versus declared RTO and RPO, inconsistencies found on the graph, resilience tests.",
+          "Assessment questionnaires pre-filled by AI, with the source and confidence of every answer.",
         ],
       },
       {
@@ -289,10 +299,10 @@ export const en = {
         sub: "Across all modules",
         points: [
           "Multi-tenant: several organisations on one installation, isolated by Postgres RLS.",
-          "Single sign-on with OIDC (PKCE), MFA, scoped API tokens, webhooks and an audit log.",
+          "Corporate sign-in with OIDC and identity-provider groups, SCIM 2.0 provisioning, MFA, scoped API tokens, webhooks and an audit log.",
           "Permissions by roles and groups; guided first run with templates per type of company.",
           "Interface in Italian and English, light and dark themes, high contrast and keyboard navigation.",
-          "Optional AI: every feature works without it.",
+          "Optional AI, with the provider you choose (Claude, OpenAI, Gemini, Ollama): an assistant with the person's permissions, graph questions, an MCP server. Every feature works without it.",
         ],
       },
     ],
