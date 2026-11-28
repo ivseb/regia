@@ -10,6 +10,8 @@ Alla chiusura l'esito diventa un'evidenza della conformità, e la campagna resta
 
 Si trova in **Configurazione → Persone e accessi → Revisione degli accessi**. I revisori trovano le loro voci in **Da fare** e in **Le mie revisioni**.
 
+![Una campagna di revisione degli accessi: scadenza, avanzamento, decisioni e le voci da confermare o revocare](img/revisione-accessi.webp)
+
 ## Chi fa che cosa
 
 - **Gestire le revisioni degli accessi** (`access.review`) crea, lancia e chiude le campagne, importa i conti e applica le revoche. Lo dà il ruolo di sistema «Responsabile degli accessi»; l'amministratore ce l'ha già.

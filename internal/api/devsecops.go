@@ -36,6 +36,7 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/deployments", push(s.dsoPushDeployment))
 	mux.HandleFunc("POST /api/v1/devsecops/sboms", push(s.dsoPushSBOM))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln-reports", push(s.dsoPushVulnReport))
+	mux.HandleFunc("POST /api/v1/devsecops/commits", push(s.dsoPushCommits))
 	// Letture e configurazione (interfaccia).
 	mux.HandleFunc("GET /api/v1/devsecops/overview", inTenant(s.dsoOverview))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/panel", inTenant(s.dsoPanel))
@@ -134,6 +135,21 @@ func (s *Server) dsoPushService(w http.ResponseWriter, r *http.Request, p *auth.
 	default:
 		writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.DevsecopsWrite, map[string]any{"perm": rbac.DevsecopsWrite})
 	}
+}
+
+// dsoPushCommits: commit di una pipeline senza connettore, legati agli elementi che citano.
+func (s *Server) dsoPushCommits(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Format  string            `json:"format"`
+		Service contract.Service  `json:"service"`
+		Commits []contract.Commit `json:"commits"`
+	}
+	if !decodePush(w, r, &in, &in.Format) {
+		return
+	}
+	s.pushJSON(w, r, p, func(tx pgx.Tx) (*devsecops.Receipt, error) {
+		return s.dso.PushCommits(r.Context(), tx, actorOf(r, p), in.Service, in.Commits)
+	})
 }
 
 func (s *Server) dsoPushCheckRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

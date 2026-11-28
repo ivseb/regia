@@ -122,6 +122,24 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/deployments" \
 
 Gli ambienti si creano al primo utilizzo; `prod` e `production` sono di produzione (configurabile). La versione in produzione di un servizio è l'ultimo deploy riuscito (o in corso) in un ambiente di produzione.
 
+### Commit — `POST /api/v1/devsecops/commits`
+
+Per le pipeline senza connettore (Jenkins, Azure DevOps, Bitbucket…): i commit che citano la chiave di un elemento (`HL-12` nel messaggio o nel branch) si legano a quell'elemento, come fanno i connettori GitHub e Gitea. Da qui vengono il blocco «Codice» della scheda, gli elementi della pagina del rilascio, «In produzione dal…» e il lead time DORA dal primo commit. Vale anche la chiusura con le parole chiave (`fixes HL-12`), se è accesa ([Rilasci](rilasci.md)).
+
+- `service`: il servizio, già registrato (con un rilascio, un controllo o `POST /services`); se è sconosciuto la risposta è 422.
+- `commits`: al massimo 1000 per invio. Per ognuno `sha` e `at` sono obbligatori; poi `message` (messaggio intero), `branch`, `author` (nome, mai l'email), `url`, e per una pull request unita `source: "pull_request"` con `pr_number`.
+- I commit senza chiavi, o con chiavi di elementi che non esistono, si ignorano. Lo stesso commit inviato di nuovo non crea niente (200).
+
+```bash
+git log --since="$LAST_SENT" --format='%H%x1f%an%x1f%aI%x1f%B%x1e' |
+  jq -R -s --arg s clienti-api 'split("\u001e") | map(select(length>1) | ltrimstr("\n") | split("\u001f")
+    | {sha:.[0], author:.[1], at:.[2], message:.[3]}) | {format:"regia.devsecops/v1", service:{name:$s}, commits:.}' |
+  curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/commits" \
+    -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+```
+
+La risposta dice quanti commit sono arrivati e quanti collegamenti nuovi agli elementi sono nati.
+
 ## 4. Uno step di pipeline completo
 
 Al rilascio in produzione: SBOM, scansione, rilascio. Con `set -e` un errore di Regia ferma lo step: se Regia non deve fermare il rilascio, aggiungi `|| echo "Regia non raggiungibile"` alle chiamate.

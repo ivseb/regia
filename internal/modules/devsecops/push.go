@@ -2,6 +2,9 @@ package devsecops
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -29,4 +32,48 @@ func (s *Service) PushSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, b
 
 func (s *Service) PushVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, v contract.VulnReport) (*Receipt, error) {
 	return s.ingestVulnReport(ctx, tx, actor, v)
+}
+
+// maxPushCommits è il numero massimo di commit in un invio.
+const maxPushCommits = 1000
+
+// PushCommits salva i commit inviati da una pipeline senza connettore (Jenkins, Azure DevOps,
+// Bitbucket…): gli stessi collegamenti commit → elemento dei connettori GitHub e Gitea, con la
+// chiusura con le parole chiave. Il servizio deve essere già registrato (rilascio, controlli o
+// POST /services): un commit di un servizio sconosciuto non si può legare a niente.
+func (s *Service) PushCommits(ctx context.Context, tx pgx.Tx, actor engine.Actor, svc contract.Service, commits []contract.Commit) (*Receipt, error) {
+	name := strings.TrimSpace(svc.Name)
+	if name == "" {
+		return nil, engine.InvalidValue("service", "serve il nome del servizio")
+	}
+	if len(commits) == 0 {
+		return nil, engine.InvalidValue("commits", "serve almeno un commit")
+	}
+	if len(commits) > maxPushCommits {
+		return nil, engine.InvalidValue("commits", "al massimo %d commit per invio", maxPushCommits)
+	}
+	for i, c := range commits {
+		if strings.TrimSpace(c.SHA) == "" || c.At.IsZero() {
+			return nil, engine.InvalidValue("commits", "commit %d: servono sha e at", i+1)
+		}
+	}
+	var serviceID string
+	if err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", clip(name, 200)).Scan(&serviceID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.InvalidValue("service", "servizio %q sconosciuto: registralo prima (POST /api/v1/devsecops/services)", name)
+		}
+		return nil, err
+	}
+	for i := range commits {
+		if commits[i].Source != "pull_request" {
+			commits[i].Source = "commit"
+		}
+	}
+	svc.Name = name
+	n, err := s.IngestCommits(ctx, tx, actor, svc, commits)
+	if err != nil {
+		return nil, err
+	}
+	return &Receipt{Kind: "commits", ID: serviceID, Service: name, ServiceID: serviceID, Created: n > 0, Changed: n > 0,
+		Summary: fmt.Sprintf("%d commit ricevuti, %d collegamenti nuovi agli elementi", len(commits), n)}, nil
 }

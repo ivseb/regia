@@ -11,6 +11,9 @@ Serve al release manager, a chi governa le change, ai product owner e all'audito
 
 ## La pagina del rilascio
 Si apre da DevSecOps → «Ultimi rilasci», o dal blocco «Codice» di un elemento.
+
+![La pagina di un rilascio: gli elementi contenuti divisi in novità e correzioni, e sotto le note di rilascio pronte da copiare](img/rilascio.webp)
+
 - **Cosa contiene:** gli elementi che hanno commit su quel servizio fra il rilascio precedente in quell'ambiente e questo. Per ognuno vedi tipo, fase e numero di commit, e se il lavoro continua dopo il rilascio.
 - **Riservatezza:** chi non può leggere un elemento non lo vede. Sa solo che ce ne sono altri.
 - **Gruppi:** novità (story, epic, richieste, requisiti…), correzioni (bug, incidenti, vulnerabilità…) e altro.
@@ -34,6 +37,8 @@ Un commit o una pull request unita con `fixes HL-12` (oppure `closes`, `resolves
 
 ## Certificazione del rilascio
 Un documento di una pagina per ogni numero di change, a un indirizzo fisso da incollare nella change: `/change/<numero>/certificazione`. Il PDF si ottiene dalla stampa del browser.
+
+![La certificazione del rilascio di una change: approvazione da ServiceNow, versioni rilasciate, test della pipeline e di ALM con il difetto aperto](img/certificazione.webp)
 
 Le sezioni si scelgono e si ordinano in Configurazione → DevSecOps → Rilasci:
 - la change e la richiesta collegata, con stato, approvazione, tipo e finestre lette da **ServiceNow** se il connettore è attivo ([guida](devsecops-servicenow.md));
