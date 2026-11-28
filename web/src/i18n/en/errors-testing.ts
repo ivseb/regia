@@ -30,4 +30,9 @@ export default {
   "errors.validation.testing.run_has_bugs": "Bugs were opened from this run: finish it instead of cancelling it.",
   "errors.validation.testing.step_has_bug": "The step already has its bug.",
   "errors.validation.testing.bug_space": "You cannot open bugs in this space.",
+  "errors.validation.testing.source": "Invalid test tool.",
+  "errors.validation.testing.junit": "The file is not a readable JUnit XML.",
+  "errors.validation.testing.junit_empty": "The file contains no tests.",
+  "errors.validation.testing.junit_too_many": "At most 5000 tests per file: split the file.",
+  "errors.validation.testing.junit_space": "There is no work space for automated cases: specify one.",
 } satisfies Translation<typeof it>;

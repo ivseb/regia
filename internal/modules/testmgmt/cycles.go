@@ -361,7 +361,7 @@ func (s *Service) CreateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		values (app_tenant(), gen_random_uuid(), 'native', gen_random_uuid()::text, 'nuovo', 'open', $1) returning id`, nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update test_sets set source_key = id::text where id = $1`, id); err != nil {
+	if _, err := tx.Exec(ctx, `update test_sets set source_key = id::text, url = '/test/cicli/' || id where id = $1`, id); err != nil {
 		return nil, err
 	}
 	if err := s.applyCycle(ctx, tx, actor, id, in); err != nil {

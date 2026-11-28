@@ -126,3 +126,21 @@ test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 4
   await expectNoHorizontalScroll(page);
   await call(page.request, "DELETE", `/api/v1/testing/runs/${run.id}`);
 });
+
+test("configurazione: strumento dei test e risultati JUnit dalla pipeline", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/configurazione/test");
+  await expect(page.getByRole("heading", { name: "Gestione dei test", level: 1 })).toBeVisible();
+  const tool = page.getByRole("region", { name: "Strumento dei test" });
+  await expect(tool.getByRole("radio", { name: /^Entrambi/ })).toBeChecked();
+  // Il file JUnit della pipeline crea i casi automatici e il ciclo.
+  const r = await page.request.post("/api/v1/testing/junit?application=WEB-AR&version=3.3.0&environment=ci", {
+    headers: { "Content-Type": "application/xml" },
+    data: `<testsuite name="LoginTest"><testcase classname="it.esempio.LoginTest" name="${uniq("accesso")}"/></testsuite>`,
+  });
+  expect(r.status()).toBe(202);
+  const rep = await r.json();
+  expect(rep.passed).toBe(1);
+  await page.goto(`/test/cicli/${rep.cycle.id}`);
+  await expect(page.getByRole("heading", { name: "Automatici · 3.3.0 · ci" })).toBeVisible();
+});

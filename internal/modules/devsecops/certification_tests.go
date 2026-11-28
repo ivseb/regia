@@ -14,8 +14,10 @@ import (
 
 // Test del change dalle tabelle generiche dei test (migrazione 0120): test_sets con il numero
 // di change, test_set_items con lo stato attuale di ogni test pianificato, test_defects con i
-// change dei difetti. Oggi le scrive il connettore ALM in lettura (origin «alm»); domani il
-// test management nativo e l'import dello storico, con la stessa forma.
+// change dei difetti. Le scrivono il connettore ALM in lettura (origin «alm»), la gestione dei
+// test di Regia (origin «native») e la migrazione dello storico (origin «import»). Contano le
+// origini dello strumento dei test scelto per l'organizzazione o per l'applicazione
+// (test_origin_counts, migrazione 0127).
 
 const (
 	CollectorTests = "devsecops.tests"
@@ -69,7 +71,7 @@ func certTests(ctx context.Context, tx pgx.Tx, numbers []string) ([]TestRun, err
 		from test_sets s
 		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 		left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id and e.deleted_at is null
-		where s.change_number = any($1)
+		where s.change_number = any($1) and test_origin_counts(s.origin, s.application_element_id)
 		group by s.tenant_id, s.id, e.title order by coalesce(e.title, s.project), s.release, s.cycle, s.name limit 200`, numbers)
 	if err != nil {
 		return nil, err
@@ -113,7 +115,7 @@ const severityRank = `case severity when 'critical' then 0 when 'high' then 1 wh
 func certDefects(ctx context.Context, tx pgx.Tx, numbers []string) (*CertDefects, error) {
 	d := &CertDefects{BySeverity: map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0}, Items: []CertDefect{}}
 	rows, err := tx.Query(ctx, `select coalesce(nullif(severity, ''), 'unknown'), count(*) from test_defects
-		where open and change_numbers && $1::text[] group by 1`, numbers)
+		where open and change_numbers && $1::text[] and test_defect_counts(origin, test_set_ids) group by 1`, numbers)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +132,7 @@ func certDefects(ctx context.Context, tx pgx.Tx, numbers []string) (*CertDefects
 		return d, nil
 	}
 	rows, err = tx.Query(ctx, `select external_id, summary, severity, raw_severity, status, project, url from test_defects
-		where open and change_numbers && $1::text[] order by `+severityRank+`, project, external_id limit 50`, numbers)
+		where open and change_numbers && $1::text[] and test_defect_counts(origin, test_set_ids) order by `+severityRank+`, project, external_id limit 50`, numbers)
 	if err != nil {
 		return nil, err
 	}

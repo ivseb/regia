@@ -52,6 +52,7 @@ const DEFS: Def[] = [
   { id: "requirements", goal: "compliance", to: "/configurazione/requisiti", perms: ["process.admin"] },
   { id: "risks", goal: "compliance", to: "/rischi", search: { tab: "configurazione" }, perms: ["element.read"] },
   { id: "continuity", goal: "compliance", to: "/configurazione/continuita", perms: ["continuity.admin", "tenant.admin"] },
+  { id: "testing", goal: "devsecops", to: "/configurazione/test", perms: ["testing.admin", "tenant.admin"] },
   { id: "webhooks", goal: "integrations", to: "/configurazione/webhook", perms: ["tenant.admin"] },
   { id: "github", goal: "integrations", to: "/configurazione/integrazioni/github", perms: ["tenant.admin"] },
   { id: "gitlab", goal: "integrations", to: "/configurazione/integrazioni/gitlab", perms: ["tenant.admin"] },

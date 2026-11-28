@@ -30,4 +30,9 @@ export default {
   "errors.validation.testing.run_has_bugs": "Dall'esecuzione sono nati dei bug: concludila invece di annullarla.",
   "errors.validation.testing.step_has_bug": "Il passo ha già il suo bug.",
   "errors.validation.testing.bug_space": "In questo spazio non puoi aprire bug.",
+  "errors.validation.testing.source": "Strumento dei test non valido.",
+  "errors.validation.testing.junit": "Il file non è un JUnit XML leggibile.",
+  "errors.validation.testing.junit_empty": "Il file non contiene test.",
+  "errors.validation.testing.junit_too_many": "Al massimo 5000 test per file: dividi il file.",
+  "errors.validation.testing.junit_space": "Non c'è uno spazio di lavoro per i casi automatici: indicalo.",
 } satisfies Source;

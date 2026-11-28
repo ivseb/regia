@@ -368,6 +368,7 @@ const ORIGIN: Record<string, Key> = {
   pipeline: "rilasci.certificazione.test.origine.pipeline",
   alm: "rilasci.certificazione.test.origine.alm",
   native: "rilasci.certificazione.test.origine.native",
+  import: "testing.origin.importCert",
 };
 const OUTCOME_TONE: Record<string, string> = { passed: "text-ok", failed: "text-danger", skipped: "text-flag", not_run: "text-muted" };
 

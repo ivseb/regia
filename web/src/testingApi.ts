@@ -159,6 +159,17 @@ export type CaseRun = {
 };
 export type MyItem = CycleItem & { cycle: CycleRef };
 
+export type TestSource = "alm" | "native" | "both";
+export type TestSettings = {
+  source: TestSource;
+  junit_space: string | null;
+  applications: { application: Ref; source: TestSource; updated_at: string }[];
+  alm: { integrations: number; test_sets: number };
+  native: { cases: number; cycles: number };
+  updated_at: string | null;
+  can: Can;
+};
+
 const qs = (f: Record<string, string | number | boolean | undefined>) => {
   const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== false);
   return p.length ? `?${p.map(([k, v]) => `${k}=${q(String(v))}`).join("&")}` : "";
@@ -196,6 +207,9 @@ export const testingApi = {
     call<RunView>("POST", `${B}/runs/${q(id)}/steps/${n}/bug`, b),
   finishRun: (id: string, f: { status?: string; notes?: string } = {}) => call<RunView>("POST", `${B}/runs/${q(id)}/finish`, f),
   abortRun: (id: string) => call<void>("DELETE", `${B}/runs/${q(id)}`),
+  settings: () => call<TestSettings>("GET", `${B}/settings`),
+  saveSettings: (p: { source?: TestSource; junit_space?: string }) => call<TestSettings>("PUT", `${B}/settings`, p),
+  setAppSource: (app: string, source: TestSource | "") => call<TestSettings>("PUT", `${B}/settings/applications/${q(app)}`, { source }),
 };
 
 /** Percentuale eseguita sul totale senza i non applicabili (come il gate). */

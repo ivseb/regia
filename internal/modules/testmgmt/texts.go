@@ -14,5 +14,7 @@ func init() {
 		"testing.bug.data":     {It: "Dati: {data}", En: "Data: {data}"},
 		"testing.bug.expected": {It: "Risultato atteso: {text}", En: "Expected result: {text}"},
 		"testing.bug.actual":   {It: "Risultato effettivo: {text}", En: "Actual result: {text}"},
+		"testing.junit.cycle":  {It: "Automatici", En: "Automated"},
+		"testing.junit.folder": {It: "Automatici", En: "Automated"},
 	})
 }

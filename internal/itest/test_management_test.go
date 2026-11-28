@@ -2,6 +2,7 @@ package itest
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -376,5 +377,127 @@ func TestGestioneTestCicli(t *testing.T) {
 		if cObj(it)["key"] == c2["key"] && cObj(it)["last_outcome"] != "passed" {
 			t.Fatalf("ultimo esito nel piano: %v", it)
 		}
+	}
+}
+
+// pushXML manda un corpo XML con un token, come fa la pipeline.
+func pushXML(t *testing.T, base, token, path, body string, want int) map[string]any {
+	t.Helper()
+	req, err := http.NewRequest("POST", base+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/xml")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out map[string]any
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if res.StatusCode != want {
+		t.Fatalf("POST %s: stato %d, atteso %d: %v", path, res.StatusCode, want, out)
+	}
+	return out
+}
+
+const junitXML = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="OrdiniTest" timestamp="2026-11-28T10:00:00" tests="3">
+    <testcase classname="it.esempio.OrdiniTest" name="creaOrdine" time="0.42"/>
+    <testcase classname="it.esempio.OrdiniTest" name="annullaOrdine" time="1.1">
+      <failure message="atteso ANNULLATO" type="AssertionError">expected ANNULLATO but was APERTO</failure>
+    </testcase>
+    <testcase classname="it.esempio.OrdiniTest" name="esportaOrdini"><skipped/></testcase>
+  </testsuite>
+</testsuites>`
+
+// Gestione dei test, ondata 3: risultati JUnit dalla pipeline (casi automatici creati per
+// identificativo, ciclo automatico, file rimandato senza doppioni) e strumento dei test per
+// organizzazione e applicazione, che decide cosa contano certificazione e gate.
+func TestGestioneTestJUnitEStrumento(t *testing.T) {
+	e := newTMEnv(t, "tm3")
+	const base = "/api/v1/testing"
+	admin, qa, viewer := e.admin, e.qa, e.viewer
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	num := func(v any) int { f, _ := v.(float64); return int(f) }
+
+	admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Ordini online", "code": "ORD"}, http.StatusCreated)
+	ci := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
+	rd := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Lettura", "scopes": []string{"element.read"}}, http.StatusCreated)["token"].(string)
+	q := "?application=ORD&version=2.6.0&environment=ci&change=chg0045300"
+
+	// --- JUnit ------------------------------------------------------------------------
+	pushXML(t, e.url, rd, base+"/junit"+q, junitXML, http.StatusForbidden)
+	pushXML(t, e.url, ci, base+"/junit"+q, "<html/>", http.StatusUnprocessableEntity)
+	pushXML(t, e.url, ci, base+"/junit?version=1", junitXML, http.StatusUnprocessableEntity) // senza applicazione
+	rep := pushXML(t, e.url, ci, base+"/junit"+q, junitXML, http.StatusAccepted)
+	if num(rep["tests"]) != 3 || num(rep["passed"]) != 1 || num(rep["failed"]) != 1 || num(rep["skipped"]) != 1 || num(rep["cases_created"]) != 3 || rep["duplicate"] != false {
+		t.Fatalf("primo invio: %v", rep)
+	}
+	cid := cObj(rep["cycle"])["id"].(string)
+	cy := viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)
+	if cy["change_number"] != "CHG0045300" || cy["name"] != "Automatici · 2.6.0 · ci" || num(cObj(cy["counts"])["failed"]) != 1 || num(cObj(cy["counts"])["na"]) != 1 {
+		t.Fatalf("ciclo automatico: %s", jsonString(cy))
+	}
+	pl := viewer.do("GET", base+"/plan?space=WEB&q=it.esempio.OrdiniTest.annullaOrdine", nil, http.StatusOK)
+	if num(pl["total"]) != 1 || cObj(list(pl["items"])[0])["kind"] != "automated" || cObj(list(pl["items"])[0])["last_outcome"] != "failed" {
+		t.Fatalf("caso automatico: %s", jsonString(pl))
+	}
+	// Lo stesso file rimandato: nulla di nuovo.
+	if again := pushXML(t, e.url, ci, base+"/junit"+q, junitXML, http.StatusAccepted); again["duplicate"] != true || num(again["cases_created"]) != 0 {
+		t.Fatalf("file rimandato: %v", again)
+	}
+	// Il test corretto passa: il caso pianificato prende l'esito più recente.
+	fixed := strings.Replace(strings.Replace(junitXML, `<failure message="atteso ANNULLATO" type="AssertionError">expected ANNULLATO but was APERTO</failure>`, "", 1),
+		"2026-11-28T10:00:00", "2026-11-28T11:00:00", 1)
+	if r := pushXML(t, e.url, ci, base+"/junit"+q, fixed, http.StatusAccepted); num(r["failed"]) != 0 || num(r["cases_created"]) != 0 {
+		t.Fatalf("secondo invio: %v", r)
+	}
+	if cy := viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK); num(cObj(cy["counts"])["passed"]) != 2 || num(cObj(cy["counts"])["failed"]) != 0 {
+		t.Fatalf("ciclo dopo la correzione: %s", jsonString(cy["counts"]))
+	}
+	// Il messaggio del fallimento resta nella storia del caso.
+	auto := cObj(list(pl["items"])[0])["key"].(string)
+	if runs := list(viewer.do("GET", base+"/cases/"+auto+"/runs", nil, http.StatusOK)["items"]); len(runs) != 2 {
+		t.Fatalf("storia del caso automatico: %s", jsonString(runs))
+	}
+
+	// --- Strumento dei test -------------------------------------------------------------------
+	st := viewer.do("GET", base+"/settings", nil, http.StatusOK)
+	if st["source"] != "both" || num(cObj(st["native"])["cycles"]) != 1 {
+		t.Fatalf("impostazioni di partenza: %s", jsonString(st))
+	}
+	viewer.do("PUT", base+"/settings", map[string]any{"source": "alm"}, http.StatusForbidden)
+	qa.do("PUT", base+"/settings", map[string]any{"source": "forse"}, http.StatusUnprocessableEntity)
+
+	bearerDo(t, e.url, ci, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
+		"service": map[string]any{"name": "ordini-api", "repository": "acme/ordini-api", "provider": "github", "application": "ORD"},
+		"version": "2.6.0", "commit": strings.Repeat("d", 40), "environment": "prod", "change_number": "CHG0045300", "at": time.Now().UTC().Format(time.RFC3339)}, http.StatusAccepted)
+	planned := func() int {
+		cert := viewer.do("GET", "/api/v1/devsecops/changes/CHG0045300/certification", nil, http.StatusOK)
+		return num(cObj(cert["test_totals"])["planned"])
+	}
+	if planned() != 3 {
+		t.Fatal("con «entrambi» contano i test di Regia")
+	}
+	if s := qa.do("PUT", base+"/settings", map[string]any{"source": "alm"}, http.StatusOK); s["source"] != "alm" {
+		t.Fatalf("strumento ALM: %v", s)
+	}
+	if planned() != 0 {
+		t.Fatal("con ALM i test di Regia non contano")
+	}
+	// L'applicazione già migrata usa Regia anche se l'organizzazione è su ALM.
+	if s := qa.do("PUT", base+"/settings/applications/ORD", map[string]any{"source": "native"}, http.StatusOK); len(list(s["applications"])) != 1 {
+		t.Fatalf("eccezione per applicazione: %v", s)
+	}
+	if planned() != 3 {
+		t.Fatal("l'eccezione dell'applicazione vince")
+	}
+	qa.do("PUT", base+"/settings/applications/ORD", map[string]any{"source": ""}, http.StatusOK)
+	qa.do("PUT", base+"/settings", map[string]any{"source": "both"}, http.StatusOK)
+	if planned() != 3 {
+		t.Fatal("di nuovo entrambi")
 	}
 }

@@ -1,8 +1,13 @@
 package api
 
 import (
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,6 +46,11 @@ import (
 //	POST   /api/v1/testing/runs/{id}/steps/{n}/bug   bug precompilato dal passo
 //	POST   /api/v1/testing/runs/{id}/finish          conclude l'esecuzione
 //	DELETE /api/v1/testing/runs/{id}                 annulla un'esecuzione in corso
+//	GET    /api/v1/testing/settings                  strumento dei test (ALM, Regia, entrambi) ed eccezioni
+//	PUT    /api/v1/testing/settings                  {"source","junit_space"}
+//	PUT    /api/v1/testing/settings/applications/{ref} {"source"} ("" = come l'organizzazione)
+//	POST   /api/v1/testing/junit?application=&version=&environment=&change=&cycle=&space=
+//	                                                 risultati JUnit XML dalla pipeline (anche gzip)
 
 func (s *Server) testingInit(o Options) {
 	if o.Engine == nil {
@@ -79,6 +89,10 @@ func (s *Server) testingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/runs/{id}/steps/{n}/bug", inTenant(s.tmBug))
 	mux.HandleFunc("POST "+base+"/runs/{id}/finish", inTenant(s.tmFinish))
 	mux.HandleFunc("DELETE "+base+"/runs/{id}", inTenant(s.tmAbort))
+	mux.HandleFunc("GET "+base+"/settings", inTenant(s.tmSettings))
+	mux.HandleFunc("PUT "+base+"/settings", inTenant(s.tmSaveSettings))
+	mux.HandleFunc("PUT "+base+"/settings/applications/{ref}", inTenant(s.tmAppSource))
+	mux.HandleFunc("POST "+base+"/junit", inTenant(s.tmJUnit))
 }
 
 func (s *Server) tmSetup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -328,5 +342,79 @@ func (s *Server) tmFinish(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) tmAbort(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.tm.AbortRun(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+func (s *Server) tmSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.Settings, error) {
+		return s.tm.GetSettings(r.Context(), tx, actorOf(r, p))
+	})
+}
+
+func (s *Server) tmSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in testmgmt.SettingsInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.Settings, error) {
+		return s.tm.SaveSettings(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in)
+	})
+}
+
+func (s *Server) tmAppSource(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Source string `json:"source"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.Settings, error) {
+		return s.tm.SetAppSource(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in.Source)
+	})
+}
+
+// tmJUnit riceve un file JUnit XML dalla pipeline (Content-Type application/xml o text/xml,
+// anche con Content-Encoding: gzip), fino a 32 MB.
+func (s *Server) tmJUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if !testmgmt.CanPushJUnit(actorOf(r, p)) {
+		writeProblem(w, r, http.StatusForbidden, "auth.forbidden", "serve il permesso devsecops.write o testing.execute")
+		return
+	}
+	if ct := r.Header.Get("Content-Type"); !strings.Contains(ct, "xml") {
+		writeProblem(w, r, http.StatusUnsupportedMediaType, "request.content_type", "serve Content-Type: application/xml")
+		return
+	}
+	var body io.Reader = http.MaxBytesReader(w, r.Body, maxPushBody)
+	if strings.EqualFold(strings.TrimSpace(r.Header.Get("Content-Encoding")), "gzip") {
+		gz, err := gzip.NewReader(body)
+		if err != nil {
+			writeProblem(w, r, http.StatusBadRequest, "request.invalid_gzip", "corpo gzip non valido")
+			return
+		}
+		defer gz.Close()
+		body = io.LimitReader(gz, 2*maxPushBody+1)
+	}
+	raw, err := io.ReadAll(body)
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeProblem(w, r, http.StatusRequestEntityTooLarge, "request.too_large", fmt.Sprintf("invio troppo grande (massimo %d MB)", maxPushBody>>20))
+		} else {
+			writeProblem(w, r, http.StatusBadRequest, "request.invalid_body", "corpo della richiesta illeggibile")
+		}
+		return
+	}
+	if len(raw) > 2*maxPushBody {
+		writeProblem(w, r, http.StatusRequestEntityTooLarge, "request.too_large", fmt.Sprintf("invio troppo grande (massimo %d MB decompressi)", (2*maxPushBody)>>20))
+		return
+	}
+	q := r.URL.Query()
+	in := testmgmt.JUnitInput{Application: q.Get("application"), Version: q.Get("version"), Environment: q.Get("environment"),
+		Change: q.Get("change"), Cycle: q.Get("cycle"), Space: q.Get("space")}
+	var rep *testmgmt.JUnitReport
+	tenantJSON(s, w, r, p, false, http.StatusAccepted, func(tx pgx.Tx) (*testmgmt.JUnitReport, error) {
+		var err error
+		rep, err = s.tm.ImportJUnit(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in, raw)
+		return rep, err
 	})
 }

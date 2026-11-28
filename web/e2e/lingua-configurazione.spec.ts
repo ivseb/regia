@@ -96,3 +96,19 @@ test("moduli, registro di audit e webhook in inglese", async ({ page }) => {
   await expect(page.getByRole("button", { name: "New webhook" })).toBeVisible();
   await senzaItaliano(page);
 });
+
+test("gestione dei test in inglese: configurazione, piano e cicli", async ({ page }) => {
+  await paginaInInglese(page, "/configurazione/test", "Test management");
+  await expect(page.getByRole("region", { name: "Test tool" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Automated tests from JUnit" })).toBeVisible();
+  await senzaItaliano(page);
+
+  await page.goto("/test");
+  await expect(page.getByRole("heading", { name: "Test plan", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New case" })).toBeVisible();
+  await senzaItaliano(page);
+
+  await page.goto("/test/cicli");
+  await expect(page.getByRole("heading", { name: "Test cycles", level: 1 })).toBeVisible();
+  await senzaItaliano(page);
+});

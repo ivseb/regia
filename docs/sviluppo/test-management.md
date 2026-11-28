@@ -5,7 +5,7 @@ Il test management nativo di Regia, accanto al connettore ALM in lettura ([devse
 Codice:
 - `internal/modules/testmgmt`: piano dei test (cartelle, casi, passi, versioni, copertura);
 - `internal/api/testing.go`;
-- migrazioni `0125_casi_di_test.sql` e `0126_cicli_ed_esecuzioni.sql` (riservate 0125–0139);
+- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql` e `0127_strumento_dei_test.sql` (riservate 0125–0139);
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
 - dati di esempio `scripts/dev-demo-test.sh`.
 
@@ -35,6 +35,22 @@ Codice:
   - Il trigger `elements_test_defects` (0126) allinea `open` (fase non finale), `status`, `summary`, `severity` e `raw_severity` a ogni modifica di fase, titolo, campi o cancellazione del bug. La gravità viene dalla priorità con `test_defect_severity()` (Bloccante/Blocker → critical, Alta/High → high, Normale/Media → medium, Bassa/Low → low).
   - Cambiare il numero di change del ciclo riallinea `change_numbers` dei suoi difetti nativi.
 - **Ultimo esito di un caso** (`lastOutcomes`): l'esecuzione conclusa più recente in qualunque ciclo (nativo o importato).
+
+## Strumento dei test (0127)
+
+- `testing_settings` (una riga per tenant): `source` (`alm`, `native`, `both`; senza riga vale `both`) e `junit_space_id`.
+- `testing_app_source`: eccezione per applicazione.
+- `test_origin_counts(origin, application_id)`: l'origine conta per l'applicazione? `alm` → solo `alm`; `native` → `native` e `import`; `both` → tutto. Un test set senza applicazione segue il tenant.
+- `test_defect_counts(origin, test_set_ids)`: un difetto conta se la sua origine conta per almeno uno dei suoi test set (o per il tenant, se non ne ha).
+- Le usano `certTests`, `certDefects` (`certification_tests.go`) e `ruleTests` (`gate_tests.go`): sono gli unici punti in cui si filtra l'origine. Il messaggio del gate senza test è neutro rispetto alla fonte.
+
+## JUnit (0127)
+
+- `ParseJUnit` (`junit.go`): radice `<testsuites>` o `<testsuite>`, suite annidate, `timestamp` della suite come data dell'esecuzione; `<failure>`/`<error>` → `failed`, `<skipped>` → `na`; al massimo 5000 test per file.
+- Caso automatico: `ext_test_case.kind = 'automated'`, `automation_key = classname.name` (unico per applicazione), creato con un attore di sistema (chi spinge i risultati non serve che scriva elementi), nella cartella «Automatici / suite» (`testing.junit.folder`).
+- Ciclo automatico: `test_sets.automated = true`, `source_key = junit:<app>:<versione>:<ambiente>:<change>:<nome>`.
+- Esecuzioni: `test_runs.source_key = junit:<sha256 del file, 16 byte>:<indice>`, `on conflict do nothing`: lo stesso file rimandato non duplica nulla. Il caso pianificato prende l'esito più recente per `last_run_at`.
+- Permesso: `devsecops.write` o `testing.execute` (`CanPushJUnit`).
 
 ## Modulo e permessi
 
@@ -71,10 +87,14 @@ Codice:
 | `POST /runs/{id}/steps/{n}/bug` `{"space","title","priority","notes"}` | bug dal passo | `testing.execute` e scrittura sullo spazio |
 | `POST /runs/{id}/finish` `{"status","notes"}` | conclude; `status` serve solo senza passi | `testing.execute` |
 | `DELETE /runs/{id}` | annulla un'esecuzione in corso senza bug | `testing.execute` |
+| `GET /settings` | strumento dei test, eccezioni, numeri di ALM e di Regia | lettura |
+| `PUT /settings` `{"source","junit_space"}` | strumento dell'organizzazione | `testing.admin` o `tenant.admin` |
+| `PUT /settings/applications/{ref}` `{"source"}` | eccezione per applicazione (`""` la toglie) | `testing.admin` o `tenant.admin` |
+| `POST /junit?application=&version=&environment=&change=&cycle=&space=` | corpo JUnit XML (`Content-Type: application/xml`, anche gzip, fino a 32 MB); risponde `202` con `cycle`, `tests`, `passed`, `failed`, `skipped`, `cases_created`, `duplicate` | `devsecops.write` o `testing.execute` |
 
 Titolo, descrizione e fase del caso si cambiano con le API generiche degli elementi.
 
-Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.create|update|link|unlink`, `testing.cycle.create|update|plan|unplan`, `testing.run.start|finish|abort|bug`.
+Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.create|update|link|unlink`, `testing.cycle.create|update|plan|unplan`, `testing.run.start|finish|abort|bug`, `testing.settings.update|application`, `testing.junit`.
 
 Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts`).
 
@@ -85,9 +105,12 @@ Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts
 - Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso.
 - `/test/cicli` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cicli/$id` (`CyclePage.tsx`), `/test/esecuzioni/$id` (`RunPage.tsx`, il runner).
 - Nella pagina del caso, «Esecuzioni» con la storia.
+- `/configurazione/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).
+- Nella certificazione del rilascio l'origine `import` si legge «storico ALM».
 
 ## Prove
 
-- `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo);
+- `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo; JUnit, file rimandato, strumento dei test per organizzazione e applicazione);
+- `go test ./internal/itest -run Alm` (il connettore e il gate con l'origine `alm`);
 - `go test ./internal/modules/testmgmt`;
-- `cd web && pnpm e2e e2e/test-management.spec.ts`.
+- `cd web && pnpm e2e e2e/test-management.spec.ts e2e/lingua-configurazione.spec.ts`.

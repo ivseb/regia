@@ -23,7 +23,9 @@ Si genera in versioni numerate con impronta, e diventa un'evidenza per l'audit. 
 - il piano dei test con cartelle e casi, ognuno con le precondizioni e i passi (azione, risultato atteso, dati), salvati in versioni;
 - i cicli su applicazione, versione, ambiente e numero di change, con chi esegue cosa;
 - l'esecuzione passo per passo, comoda anche dal telefono, e il bug aperto da un passo fallito già compilato;
-- i risultati e i bug entrano nella certificazione del rilascio e nel gate come quelli letti da ALM.
+- i test automatici arrivano dalla pipeline come JUnit XML: ogni test diventa un caso automatico, senza doppioni;
+- i risultati e i bug entrano nella certificazione del rilascio e nel gate come quelli letti da ALM;
+- in configurazione scegli lo strumento dei test, ALM, Regia o entrambi, per l'organizzazione e per le singole applicazioni: si passa da ALM a Regia un'applicazione alla volta.
 
 Un caso si collega alla story, all'epic o al requisito che verifica, e nella loro pagina compare la scheda «Test». Il modulo si accende da Configurazione → Moduli; chi resta su ALM continua a leggerlo come prima. → [Gestione dei test](test-management.md)
 

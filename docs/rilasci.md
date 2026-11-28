@@ -38,7 +38,7 @@ Un documento di una pagina per ogni numero di change, a un indirizzo fisso da in
 Le sezioni si scelgono e si ordinano in Configurazione → DevSecOps → Rilasci:
 - la change e la richiesta collegata, con stato, approvazione, tipo e finestre lette da **ServiceNow** se il connettore è attivo ([guida](devsecops-servicenow.md));
 - i rilasci della change e gli elementi che contengono;
-- i test: quelli della pipeline e i test set di **ALM/Quality Center** con i difetti aperti ([guida](devsecops-alm.md));
+- i test: quelli della pipeline, i test set di **ALM/Quality Center** e i cicli della **gestione dei test di Regia**, con i difetti aperti ([ALM](devsecops-alm.md), [gestione dei test](test-management.md)). Quali contano lo decide lo strumento dei test scelto;
 - Sonar, le vulnerabilità al momento del rilascio, la decisione del gate e le approvazioni dichiarate.
 
 **Genera la certificazione** congela i dati in una versione numerata, con impronta SHA-256 e autore. Le versioni precedenti restano consultabili. Se nel Gate di rilascio un controllo è collegato alla certificazione o ai test, la generazione crea anche l'evidenza automatica per la conformità.

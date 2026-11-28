@@ -101,6 +101,40 @@ Un ciclo con il numero di change conta come un test set di ALM:
 
 Un change può avere insieme test set letti da ALM e cicli di Regia: si sommano.
 
+## Strumento dei test
+
+Dove: **Configurazione → Gestione dei test**. Serve il permesso «Configurare la gestione dei test» o l'amministrazione dell'organizzazione.
+
+Lo **strumento dei test** dice quali risultati contano per la certificazione del rilascio, il gate e le evidenze:
+
+| Scelta | Cosa conta | Quando |
+|---|---|---|
+| **ALM/Quality Center** | solo i test set letti da ALM | ALM resta lo strumento dei test |
+| **Regia** | i cicli di Regia, i test automatici da JUnit e lo storico importato da ALM | Regia ha preso il posto di ALM |
+| **Entrambi** (predefinito) | tutto | chi usa una sola fonte, o il periodo di passaggio |
+
+**Applicazioni con uno strumento diverso:** un'applicazione può scegliere diversamente dall'organizzazione. Così si passa da ALM a Regia un'applicazione alla volta: l'organizzazione resta su ALM, l'applicazione migrata usa Regia. I test set senza applicazione seguono l'organizzazione.
+
+Con «ALM» i cicli di Regia restano visibili e si possono usare, ma non contano; con «Regia» i test set di ALM restano visibili nel connettore, ma non contano.
+
+## Test automatici da JUnit
+
+La pipeline manda il file **JUnit XML** dei test, il formato comune di Java (Surefire, Gradle), JavaScript (Jest, Vitest), Python (pytest), .NET e altri:
+
+```bash
+curl -X POST "https://regia.azienda.it/api/v1/testing/junit?application=ORD&version=$VERSIONE&environment=ci&change=$CHANGE" \
+  -H "Authorization: Bearer $REGIA_TOKEN" \
+  -H "Content-Type: application/xml" \
+  --data-binary @target/surefire-reports/TEST-risultati.xml
+```
+
+- Il token ha il permesso «Inviare i dati delle pipeline», quello del ruolo Pipeline (oppure «Eseguire i test»).
+- **Parametri:** `application` (codice, chiave o id; obbligatorio), `version`, `environment`, `change`, `cycle` (nome del ciclo; di solito «Automatici · versione · ambiente»), `space`.
+- Ogni test diventa un **caso automatico** con identificativo `classname.name`, creato la prima volta nella cartella «Automatici / nome della suite». Lo spazio è quello indicato, o quello scelto in configurazione, o quello dei casi già esistenti dell'applicazione.
+- Ogni test diventa anche un'**esecuzione** nel ciclo automatico di applicazione, versione, ambiente e change. Un `<failure>` o un `<error>` è un fallimento, con il messaggio nella storia del caso; uno `<skipped>` è «non applicabile».
+- Lo stesso file rimandato non crea doppioni (la risposta dice `"duplicate": true`). Il file può essere compresso con `Content-Encoding: gzip`, fino a 32 MB; al massimo 5000 test per file.
+- Con il numero di change, i test automatici entrano nella certificazione e nel gate come i cicli manuali.
+
 ## Permessi
 
 | Permesso | Ruolo | Cosa permette |
@@ -108,6 +142,7 @@ Un change può avere insieme test set letti da ALM e cicli di Regia: si sommano.
 | Scrivere i casi di test (`testing.write`) | Responsabile dei test | casi, passi, cartelle, cicli |
 | Eseguire i test (`testing.execute`) | Responsabile dei test, Tester | esecuzione e bug dai passi |
 | Configurare la gestione dei test (`testing.admin`) | Responsabile dei test | preparazione e scelta dello strumento dei test |
+| Inviare i dati delle pipeline (`devsecops.write`) | Pipeline | risultati JUnit |
 
 Leggere il piano richiede solo di leggere gli elementi. In uno spazio riservato valgono i ruoli sullo spazio, come per gli altri elementi.
 

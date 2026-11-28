@@ -9,10 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Regola del gate «tests»: i test del numero di change, dalle tabelle generiche dei test (oggi
-// il connettore ALM in lettura). Contano i test set del change che sono dell'applicazione del
-// rilascio o di nessuna applicazione (unità non ancora confermata): un change con più
-// applicazioni non blocca un'applicazione per i test di un'altra.
+// Regola del gate «tests»: i test del numero di change, dalle tabelle generiche dei test (test
+// set di ALM, cicli della gestione dei test di Regia, storico importato). Contano i test set del
+// change che sono dell'applicazione del rilascio o di nessuna applicazione (unità non ancora
+// confermata): un change con più applicazioni non blocca un'applicazione per i test di
+// un'altra. Contano solo le origini dello strumento dei test scelto (test_origin_counts).
 
 // severities dalla gravità indicata in su.
 func severitiesFrom(sev string) []string {
@@ -51,13 +52,14 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 	var sets int
 	err = tx.QueryRow(ctx, `select count(distinct s.id), `+countCols+`
 		from test_sets s left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
-		where s.change_number = any($1) and (s.application_element_id is null or s.application_element_id::text = $2)`, numbers, g.appID).
+		where s.change_number = any($1) and (s.application_element_id is null or s.application_element_id::text = $2)
+			and test_origin_counts(s.origin, s.application_element_id)`, numbers, g.appID).
 		Scan(&sets, &c.planned, &c.passed, &c.failed, &c.blocked, &c.notCompleted, &c.noRun, &c.na)
 	if err != nil {
 		return nil, err
 	}
 	if c.planned == 0 {
-		msg := fmt.Sprintf("Nessun test per il change %s: controlla il numero nel test set e la sincronizzazione del connettore ALM.", label)
+		msg := fmt.Sprintf("Nessun test per il change %s: controlla il numero di change nei test set di ALM o nei cicli di test, e lo strumento dei test scelto.", label)
 		if p.RequireResults {
 			return []GateReason{g.reason(r, "fail", msg, link)}, nil
 		}
@@ -80,7 +82,8 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 	}
 	open := 0
 	if sevs := severitiesFrom(p.DefectsSeverity); sevs != nil {
-		if err := tx.QueryRow(ctx, `select count(*) from test_defects where open and change_numbers && $1::text[] and severity = any($2)`,
+		if err := tx.QueryRow(ctx, `select count(*) from test_defects where open and change_numbers && $1::text[] and severity = any($2)
+			and test_defect_counts(origin, test_set_ids)`,
 			numbers, sevs).Scan(&open); err != nil {
 			return nil, err
 		}
