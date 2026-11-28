@@ -39,6 +39,8 @@ type Ref struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	System bool   `json:"system,omitempty"`
+	// ExpiresAt: scadenza dell'appartenenza al gruppo (solo per i gruppi del membro).
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 // RoleGrant è un ruolo del membro: diretto (AssignmentID) o tramite un gruppo (ViaGroup).
@@ -49,6 +51,8 @@ type RoleGrant struct {
 	AssignmentID string  `json:"assignment_id"`
 	ViaGroup     *string `json:"via_group"`
 	Admin        bool    `json:"admin"`
+	// ExpiresAt: scadenza dell'assegnazione diretta (revisione degli accessi, review.go).
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 // Member è una riga dell'elenco dei membri.
@@ -75,7 +79,9 @@ type Member struct {
 	OnlyViewer bool `json:"only_viewer"`
 	// InviteExpiresAt: invito ancora valido (solo per i membri "invited").
 	InviteExpiresAt *time.Time `json:"invite_expires_at"`
-	CreatedAt       time.Time  `json:"created_at"`
+	// AccessUntil: scadenza dell'accesso all'organizzazione (nessuna = senza scadenza).
+	AccessUntil *time.Time `json:"access_until"`
+	CreatedAt   time.Time  `json:"created_at"`
 	// Solo nel dettaglio.
 	Sessions int `json:"sessions"`
 	Tokens   int `json:"tokens"`
@@ -90,25 +96,25 @@ const memberSelect = `
 	       coalesce(a.mfa_enabled_at is not null and a.mfa_secret_enc is not null, false),
 	       coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'key', r.key,
 	                   'assignment_id', ra.id, 'via_group', g.name,
-	                   'admin', r.permissions && array['*', 'tenant.admin']) order by r.name, g.name)
+	                   'admin', r.permissions && array['*', 'tenant.admin'], 'expires_at', ra.expires_at) order by r.name, g.name)
 	                 from role_assignments ra
 	                 join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 	                 left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
 	                 where ra.space_id is null
 	                   and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id)))), '[]'),
-	       coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'system', g.system_kind is not null) order by g.system_kind nulls first, lower(g.name))
+	       coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'system', g.system_kind is not null, 'expires_at', gm.expires_at) order by g.system_kind nulls first, lower(g.name))
 	                 from group_members gm join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id), '[]'),
 	       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by lower(t.name))
 	                 from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id where tm.member_id = m.id), '[]'),
 	       (select max(i.expires_at) from invitations i where i.member_id = m.id and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()),
-	       m.created_at, m.origin, m.suspended_source
+	       m.created_at, m.origin, m.suspended_source, m.access_until
 	from members m left join accounts a on a.id = m.account_id`
 
 func scanMember(row pgx.Row) (Member, error) {
 	var m Member
 	var roles, groups, teams []byte
 	if err := row.Scan(&m.ID, &m.DisplayName, &m.Email, &m.Type, &m.Status, &m.HasAccount, &m.LastLoginAt, &m.HasPassword,
-		&m.SSO, &m.MFA, &roles, &groups, &teams, &m.InviteExpiresAt, &m.CreatedAt, &m.Origin, &m.SuspendedSource); err != nil {
+		&m.SSO, &m.MFA, &roles, &groups, &teams, &m.InviteExpiresAt, &m.CreatedAt, &m.Origin, &m.SuspendedSource, &m.AccessUntil); err != nil {
 		return m, err
 	}
 	_ = json.Unmarshal(roles, &m.Roles)
@@ -182,6 +188,8 @@ type NewMember struct {
 	Mode     string   `json:"mode"`        // invite | create
 	RoleIDs  []string `json:"role_ids"`
 	GroupIDs []string `json:"group_ids"`
+	// AccessUntil: scadenza dell'accesso (facoltativa), per esempio per un consulente esterno.
+	AccessUntil *time.Time `json:"access_until"`
 }
 
 // Link è un link monouso da consegnare alla persona (copiandolo, o per email).
@@ -229,6 +237,11 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 	if err != nil {
 		return nil, invalid("group_ids", "gruppo inesistente")
 	}
+	if in.AccessUntil != nil {
+		if err := checkExpiry("access_until", *in.AccessUntil); err != nil {
+			return nil, err
+		}
+	}
 	out := &Created{MemberID: db.NewID()}
 	err = s.tx(ctx, a, func(tx pgx.Tx) error {
 		var accountID string
@@ -262,8 +275,9 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 		if in.Mode == "invite" {
 			status = "invited"
 		}
-		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, account_id, display_name, email, member_type, status)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6)`, out.MemberID, accountID, name, email, in.Type, status); err != nil {
+		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, account_id, display_name, email, member_type, status, access_until, access_until_set_by)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, case when $7::timestamptz is null then null else $8::uuid end)`,
+			out.MemberID, accountID, name, email, in.Type, status, in.AccessUntil, nullable(a.MemberID)); err != nil {
 			if isUnique(err) {
 				return conflict("member.exists", "questa persona è già membro dell'organizzazione")
 			}
@@ -321,7 +335,8 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 			action = "member.invite"
 		}
 		return a.audit(ctx, tx, action, "member", out.MemberID, map[string]any{
-			"member_type": in.Type, "roles": roleIDs, "groups": groupIDs, "new_account": out.NewAccount, "account": accountID})
+			"member_type": in.Type, "roles": roleIDs, "groups": groupIDs, "new_account": out.NewAccount, "account": accountID,
+			"access_until": in.AccessUntil})
 	})
 	if err != nil {
 		return nil, err

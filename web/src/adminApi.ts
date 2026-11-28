@@ -4,8 +4,8 @@ import { call, type Me } from "./api";
 
 const q = encodeURIComponent;
 
-export type Ref = { id: string; name: string; system?: boolean };
-export type RoleGrant = { id: string; name: string; key: string | null; assignment_id: string; via_group: string | null; admin: boolean };
+export type Ref = { id: string; name: string; system?: boolean; /** Scadenza dell'appartenenza al gruppo. */ expires_at?: string | null };
+export type RoleGrant = { id: string; name: string; key: string | null; assignment_id: string; via_group: string | null; admin: boolean; /** Scadenza dell'assegnazione diretta. */ expires_at?: string | null };
 export type MemberStatus = "invited" | "active" | "suspended" | "anonymized";
 export type AdminMember = {
   id: string;
@@ -33,6 +33,8 @@ export type AdminMember = {
   suspended_source: "admin" | "idp" | null;
   /** L'unico ruolo è «Lettore» diretto (il vecchio default degli inviti). */
   only_viewer: boolean;
+  /** Scadenza dell'accesso all'organizzazione (revisione degli accessi). */
+  access_until: string | null;
 };
 export type MemberList = { items: AdminMember[]; me: string; sso_only: boolean; email_available: boolean };
 export type OneTimeLink = { kind: "invite" | "password"; path: string; url?: string; expires_at: string };
@@ -100,7 +102,7 @@ export type ChainStatus = { entries: number; broken_seq: number | null; last_seq
 export const adminApi = {
   members: (search = "") => call<MemberList>("GET", `/admin/members${search ? `?q=${q(search)}` : ""}`),
   member: (id: string) => call<AdminMember>("GET", `/admin/members/${q(id)}`),
-  addMember: (m: { email: string; display_name: string; member_type: string; mode: "invite" | "create"; role_ids: string[]; group_ids: string[] }) =>
+  addMember: (m: { email: string; display_name: string; member_type: string; mode: "invite" | "create"; role_ids: string[]; group_ids: string[]; access_until?: string }) =>
     call<{ member_id: string; new_account: boolean; link: OneTimeLink | null; emailed: boolean }>("POST", "/admin/members", m),
   updateMember: (id: string, m: { display_name?: string; member_type?: string }) => call<void>("PATCH", `/admin/members/${q(id)}`, m),
   suspend: (id: string) => call<void>("POST", `/admin/members/${q(id)}/suspend`),

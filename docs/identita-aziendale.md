@@ -89,3 +89,4 @@ Sono supportati i filtri `eq` su `userName`, `externalId`, `emails.value` e `id`
   - riallineamenti: `member.idp_sync`;
   - mappature e token: `idp.mapping.*`, `scim.token.*`.
 - **Gli inviti del passato:** l'avviso «N persone hanno solo Lettore diretto» elenca le persone che hanno ricevuto il vecchio default. Va controllato chi di loro ne ha davvero bisogno.
+- **La revisione periodica:** le campagne di [revisione degli accessi](revisione-accessi.md) fanno confermare o revocare ruoli, gruppi ed esterni. Sui gruppi governati dall'IdP una revoca diventa una segnalazione da fare nell'IdP. Lì si impostano anche le scadenze degli accessi.

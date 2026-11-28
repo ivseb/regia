@@ -537,7 +537,9 @@ export type NotificationKind = "mention" | "comment" | "role" | "phase" | "appro
   // AI: il budget del mese ha superato l'80% (a chi amministra l'organizzazione).
   | "ai"
   // Automazioni: notifica mandata da una regola di processo (azione «notify»).
-  | "automation";
+  | "automation"
+  // Revisione degli accessi: voci da rivedere, promemoria, revoche da applicare, scadenze.
+  | "access";
 export type Notification = {
   id: string;
   kind: NotificationKind;

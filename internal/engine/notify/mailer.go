@@ -298,6 +298,8 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 			mem, _ := it.Payload["member_id"].(string)
 			wk, _ := it.Payload["week"].(string)
 			b.WriteString("\n  " + m.baseURL + TimesheetLink(mem, wk))
+		} else if m.baseURL != "" && it.Kind == KindAccess {
+			b.WriteString("\n  " + m.baseURL + AccessLink(it.Payload))
 		}
 		b.WriteString("\n\n")
 	}
