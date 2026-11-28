@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -156,9 +157,27 @@ type outcome struct {
 	at     *string
 }
 
-// lastOutcomes: l'ultimo esito di ogni caso, dalle esecuzioni (le riempie l'ondata dei cicli).
+// lastOutcomes: l'ultimo esito concluso di ogni caso, in qualunque ciclo (nativo o importato).
 func lastOutcomes(ctx context.Context, tx pgx.Tx, ids []string) (map[string]outcome, error) {
-	return map[string]outcome{}, nil
+	out := map[string]outcome{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `select distinct on (r.test_case_id) r.test_case_id::text, r.status, r.executed_at
+		from test_runs r where r.test_case_id = any($1::uuid[]) and r.executed_at is not null
+			and (r.origin <> 'native' or r.completed_at is not null)
+		order by r.test_case_id, r.executed_at desc`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var id, status string
+	var at time.Time
+	_, err = pgx.ForEachRow(rows, []any{&id, &status, &at}, func() error {
+		x := at.Format(time.RFC3339)
+		out[id] = outcome{status: status, at: &x}
+		return nil
+	})
+	return out, err
 }
 
 // Coverage sono i casi che verificano un elemento (per un'epic anche quelli delle sue story).

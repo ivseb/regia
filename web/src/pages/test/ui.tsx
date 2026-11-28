@@ -14,6 +14,9 @@ export function TestNav({ active }: { active: TestTab }) {
       <Link to="/test" className={cls(active === "piano")} aria-current={active === "piano" ? "page" : undefined}>
         {t("testing.nav.plan")}
       </Link>
+      <Link to="/test/cicli" className={cls(active === "cicli")} aria-current={active === "cicli" ? "page" : undefined}>
+        {t("testing.nav.cycles")}
+      </Link>
     </nav>
   );
 }
@@ -38,4 +41,26 @@ export function OutcomeTag({ outcome }: { outcome: Outcome | null | undefined })
 export function KindTag({ kind }: { kind: "manual" | "automated" }) {
   const t = useT();
   return <span className="font-mono text-[11px] text-muted">{kind === "automated" ? t("testing.kind.automated") : t("testing.kind.manual")}</span>;
+}
+
+/** Barra dei numeri di un ciclo: superati, falliti, bloccati, non completati, non eseguiti. */
+export function CountsBar({ c }: { c: import("../../testingApi").Counts }) {
+  const t = useT();
+  const total = Math.max(1, c.planned);
+  const parts: [string, number, string][] = [
+    ["passed", c.passed, "bg-ok"],
+    ["failed", c.failed, "bg-danger"],
+    ["blocked", c.blocked, "bg-flag"],
+    ["not_completed", c.not_completed, "bg-muted"],
+  ];
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex h-2 w-full overflow-hidden border border-hair" aria-hidden="true">
+        {parts.map(([k, n, cls]) => (n > 0 ? <span key={k} className={cls} style={{ width: `${(n * 100) / total}%` }} /> : null))}
+      </span>
+      <span className="text-[11.5px] text-muted tabular">
+        {t("testing.counts.line", { planned: c.planned, passed: c.passed, failed: c.failed, blocked: c.blocked, noRun: c.no_run + c.not_completed })}
+      </span>
+    </span>
+  );
 }

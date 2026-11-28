@@ -101,9 +101,15 @@ func (s *Service) caseElement(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return el, nil
 }
 
-// appOf risolve un'applicazione del catalogo.
+// appOf risolve un'applicazione del catalogo per chiave, id o codice (ORD).
 func (s *Service) appOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(ref))
+	ref = strings.TrimSpace(ref)
+	var id string
+	if err := tx.QueryRow(ctx, `select x.element_id from ext_application x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
+		where e.deleted_at is null and upper(x.code) = upper($1) limit 1`, ref).Scan(&id); err == nil {
+		ref = id
+	}
+	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil || el.TypeKey != AppType {
 		return nil, engine.InvalidCode("validation.testing.application", "application", "applicazione %q inesistente", ref)
 	}

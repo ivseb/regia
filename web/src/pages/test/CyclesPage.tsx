@@ -1,0 +1,222 @@
+// Cicli di test (/test/cicli?stato=&q=): i casi da eseguire assegnati a me, i cicli aperti e quelli
+// chiusi o importati da ALM, con i numeri. «Nuovo ciclo» chiede applicazione, versione, ambiente e
+// numero di change, gli stessi dati con cui certificazione e gate trovano i test.
+import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { EntitySelect, Select } from "../../select";
+import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { useT } from "../../i18n/react";
+import { PageHeader, useMe } from "../../shell";
+import { Dialog } from "../work-ui";
+import { testingApi, type CycleBrief, type CycleInput } from "../../testingApi";
+import { CountsBar, OutcomeTag, TestNav } from "./ui";
+
+export type CyclesSearch = { stato?: string; q?: string };
+
+export function CyclesPage({ search }: { search: CyclesSearch }) {
+  const t = useT();
+  const nav = useNavigate();
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const canWrite = perms.includes("*") || perms.includes("testing.write");
+  const status = search.stato ?? "open";
+  const [text, setText] = useState(search.q ?? "");
+  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q }) });
+  const mine = useQuery({ queryKey: ["testing", "mine"], queryFn: testingApi.mine });
+  const [creating, setCreating] = useState(false);
+  const go = (patch: Partial<CyclesSearch>) => nav({ to: "/test/cicli", search: (s: CyclesSearch) => ({ ...s, ...patch }), replace: true });
+  const my = mine.data?.items ?? [];
+  return (
+    <div>
+      <PageHeader
+        path={t("testing.path")}
+        title={t("testing.cycles.title")}
+        actions={
+          canWrite ? (
+            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+              {t("testing.cycle.new")}
+            </button>
+          ) : undefined
+        }
+      />
+      <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
+        <TestNav active="cicli" />
+        <p className="m-0 max-w-3xl text-muted">{t("testing.cycles.intro")}</p>
+
+        {my.length > 0 && (
+          <section className="flex flex-col gap-2" aria-label={t("testing.mine.title")}>
+            <SectionTitle aside={<span className="text-[12px] text-muted tabular">{my.length}</span>}>{t("testing.mine.title")}</SectionTitle>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {my.slice(0, 20).map((it) => (
+                <li key={it.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
+                  <span className="font-mono text-[12px] text-accent">{it.case_key}</span>
+                  <span className="min-w-0 flex-1 break-words">{it.case_title}</span>
+                  <Link to="/test/cicli/$id" params={{ id: it.cycle.id }} className="text-[12px] text-muted">
+                    {it.cycle.name}
+                  </Link>
+                  <OutcomeTag outcome={it.status} />
+                  <StartButton itemId={it.id} resume={!!it.open_run_id} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("testing.cycles.status")}</span>
+            <Select className="field" value={status} onChange={(e) => go({ stato: e.target.value })}>
+              <option value="open">{t("testing.cycles.open")}</option>
+              <option value="closed">{t("testing.cycles.closed")}</option>
+              <option value="all">{t("testing.cycles.all")}</option>
+            </Select>
+          </label>
+          <form
+            className="flex flex-1 flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              go({ q: text.trim() || undefined });
+            }}
+          >
+            <label className="flex min-w-[12rem] flex-1 flex-col gap-1">
+              <span className="label">{t("testing.plan.search")}</span>
+              <input className="field" type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("testing.cycles.searchHint")} />
+            </label>
+            <button className="btn">{t("testing.plan.find")}</button>
+          </form>
+        </div>
+        {list.isPending && <Loading />}
+        <ErrorNote error={list.error ?? mine.error} />
+        {list.data && (
+          <section className="flex flex-col gap-2" aria-label={t("testing.cycles.list")}>
+            {list.data.items.length === 0 && <p className="m-0 text-muted">{t("testing.cycles.empty")}</p>}
+            <ul className="m-0 flex list-none flex-col p-0">
+              {list.data.items.map((c) => (
+                <CycleRow key={c.id} c={c} />
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      {creating && <CycleDialog onClose={() => setCreating(false)} />}
+    </div>
+  );
+}
+
+function CycleRow({ c }: { c: CycleBrief }) {
+  const t = useT();
+  const where = [c.application?.title, c.version && t("testing.cycle.versionShort", { v: c.version }), c.environment, c.change_number].filter(Boolean).join(" · ");
+  return (
+    <li className="grid gap-x-4 gap-y-1 border-b border-hair py-2.5 md:grid-cols-[minmax(0,1fr)_16rem]">
+      <span className="flex min-w-0 flex-col">
+        <span className="flex flex-wrap items-baseline gap-2">
+          <Link to="/test/cicli/$id" params={{ id: c.id }} className="font-medium text-fg no-underline hover:underline">
+            {c.name}
+          </Link>
+          {c.origin === "import" && <span className="border border-hair px-1 text-[10.5px] text-muted">{t("testing.origin.import")}</span>}
+          {c.status === "closed" && c.origin !== "import" && <span className="border border-hair px-1 text-[10.5px] text-muted">{t("testing.cycles.closedTag")}</span>}
+          {c.mine > 0 && <span className="text-[11.5px] text-accent">{t("testing.cycles.mine", { count: c.mine })}</span>}
+        </span>
+        <span className="text-[12px] text-muted">
+          {where || "—"}
+          {(c.starts_on || c.ends_on) && <> · {date(c.starts_on)} → {date(c.ends_on)}</>}
+        </span>
+      </span>
+      <CountsBar c={c.counts} />
+    </li>
+  );
+}
+
+/** Avvia o riprende l'esecuzione e apre il runner. */
+export function StartButton({ itemId, resume, small = true }: { itemId: string; resume: boolean; small?: boolean }) {
+  const t = useT();
+  const nav = useNavigate();
+  const m = useMutation({ mutationFn: () => testingApi.startRun(itemId), onSuccess: (r) => void nav({ to: "/test/esecuzioni/$id", params: { id: r.id } }) });
+  return (
+    <>
+      <button type="button" className={`btn ${small ? "py-1 text-[12.5px]" : "btn-primary min-h-[44px]"}`} disabled={m.isPending} onClick={() => m.mutate()}>
+        {resume ? t("testing.run.resume") : t("testing.run.start")}
+      </button>
+      {m.error && <ErrorNote error={m.error} />}
+    </>
+  );
+}
+
+/** Nuovo ciclo o modifica di quello esistente. */
+export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingApi").CycleView; onClose: () => void }) {
+  const t = useT();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const [f, setF] = useState<CycleInput>({
+    name: cycle?.name ?? "",
+    application: cycle?.application?.id ?? "",
+    version: cycle?.version ?? "",
+    environment: cycle?.environment ?? "",
+    change_number: cycle?.change_number ?? "",
+    starts_on: cycle?.starts_on ?? "",
+    ends_on: cycle?.ends_on ?? "",
+    description: cycle?.description ?? "",
+  });
+  const set = (k: keyof CycleInput, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const m = useMutation({
+    mutationFn: () => (cycle ? testingApi.updateCycle(cycle.id, f) : testingApi.createCycle(f)),
+    onSuccess: (c) => {
+      void qc.invalidateQueries({ queryKey: ["testing"] });
+      onClose();
+      if (!cycle) void nav({ to: "/test/cicli/$id", params: { id: c.id } });
+    },
+  });
+  const field = (k: keyof CycleInput, label: string, extra: Record<string, unknown> = {}) => (
+    <label className="flex flex-col gap-1">
+      <span className="label">{label}</span>
+      <input className="field" value={(f[k] as string) ?? ""} onChange={(e) => set(k, e.target.value)} {...extra} />
+    </label>
+  );
+  return (
+    <Dialog title={cycle ? t("testing.cycle.editTitle") : t("testing.cycle.newTitle")} onClose={onClose} wide>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        {field("name", t("testing.cycle.name"), { required: true, maxLength: 300 })}
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("testing.case.application")}</span>
+          <EntitySelect
+            kind="application"
+            className="field"
+            noneLabel={t("testing.case.noApplication")}
+            hints={cycle?.application ? { [cycle.application.id]: cycle.application.title } : undefined}
+            value={f.application ?? ""}
+            onChange={(v) => set("application", v)}
+          />
+        </label>
+        <div className="grid gap-3 md:grid-cols-2">
+          {field("version", t("testing.cycle.version"), { maxLength: 200 })}
+          {field("environment", t("testing.cycle.environment"), { maxLength: 120 })}
+        </div>
+        {field("change_number", t("testing.cycle.change"), { maxLength: 120, placeholder: "CHG0045120" })}
+        <span className="-mt-2 text-[12px] text-muted">{t("testing.cycle.changeHint")}</span>
+        <div className="grid gap-3 md:grid-cols-2">
+          {field("starts_on", t("testing.cycle.startsOn"), { type: "date" })}
+          {field("ends_on", t("testing.cycle.endsOn"), { type: "date" })}
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("testing.cycle.description")}</span>
+          <textarea className="field min-h-[3.5rem]" maxLength={20000} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} />
+        </label>
+        <ErrorNote error={m.error} />
+        <div className="flex gap-2">
+          <button className="btn btn-primary min-h-[44px]" disabled={m.isPending || !(f.name ?? "").trim()}>
+            {cycle ? t("testing.common.save") : t("testing.cycle.create")}
+          </button>
+          <button type="button" className="btn min-h-[44px]" onClick={onClose}>
+            {t("testing.common.cancel")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gestione dei test di esempio nel tenant "demo" (docs/sviluppo/test-management.md; solo sviluppo
 # e prova): accende e prepara il modulo, crea le cartelle del piano dei test nello spazio WEB e
-# alcuni casi con i passi, collegati alle story dell'area riservata.
+# alcuni casi con i passi, collegati alle story dell'area riservata, e un ciclo di regressione.
 # Uso: scripts/dev-demo-test.sh [url]  — dopo dev-demo-work.sh (lo richiama dev-demo-data.sh).
 set -euo pipefail
 B=${1:-http://127.0.0.1:8080}; PW=${REGIA_DEV_PASSWORD:-'prova-locale-2026!'}; T=$(mktemp -d)
@@ -31,6 +31,16 @@ call admin POST /api/v1/testing/cases "{\"space\":\"WEB\",\"folder_id\":\"$F_CON
   \"steps\":[{\"action\":\"Apri «I miei contratti»\",\"expected\":\"Compare l'elenco con la data di firma\"},
              {\"action\":\"Scarica il primo contratto\",\"expected\":\"Si scarica un PDF firmato digitalmente\"}]}" > /dev/null
 call admin POST /api/v1/testing/cases "{\"space\":\"WEB\",\"folder_id\":\"$F_API\",\"title\":\"API contratti: elenco per cliente\",\"kind\":\"automated\",\"automation_key\":\"it.esempio.contratti.ContrattiApiTest.elencoPerCliente\"}" > /dev/null
+
+# Un ciclo di regressione dell'area riservata, assegnato all'amministratore.
+ADMIN=$(py 'd["active_tenant"]["member_id"]' < $T/admin.me 2>/dev/null || true)
+[ -z "$ADMIN" ] && ADMIN=$(call admin GET /api/v1/me | py 'd["active_tenant"]["member_id"]')
+START=$(python3 -c "import datetime; print(datetime.date.today().isoformat())")
+END=$(python3 -c "import datetime; print((datetime.date.today()+datetime.timedelta(days=10)).isoformat())")
+CYCLE=$(call admin POST /api/v1/testing/cycles "{\"name\":\"Regressione area riservata 3.2\",\"application\":\"WEB-AR\",\"version\":\"3.2.0\",\"environment\":\"collaudo\",\"starts_on\":\"$START\",\"ends_on\":\"$END\"}" | py 'd.get("id","")')
+if [ -n "$CYCLE" ]; then
+  call admin POST /api/v1/testing/cycles/$CYCLE/items "{\"folder\":\"$F_AREA\",\"deep\":true,\"assignee\":\"$ADMIN\"}" > /dev/null
+fi
 
 N=$(call admin GET "/api/v1/testing/plan?space=WEB" | py 'd["total"]')
 echo "gestione dei test di esempio pronta: $N casi in /test"

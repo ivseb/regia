@@ -23,6 +23,7 @@ export function CaseSection({ refKey }: { refKey: string }) {
       <CaseFacts v={v} />
       <StepsEditor v={v} />
       <Verifies v={v} />
+      <CaseRuns v={v} />
       <Versions v={v} />
       {v.imported && <p className="m-0 text-[12px] text-muted">{t("testing.case.importedNote")}</p>}
     </div>
@@ -366,6 +367,34 @@ function Versions({ v }: { v: CaseView }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** Storia delle esecuzioni del caso, in tutti i cicli (nativi e importati da ALM). */
+function CaseRuns({ v }: { v: CaseView }) {
+  const t = useT();
+  const runs = useQuery({ queryKey: ["testing", "case-runs", v.key], queryFn: () => testingApi.caseRuns(v.key) });
+  const items = runs.data?.items ?? [];
+  if (runs.isPending || items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("testing.caseRuns.title")}>
+      <SectionTitle aside={<span className="text-[12px] text-muted tabular">{items.length}</span>}>{t("testing.caseRuns.title")}</SectionTitle>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {items.slice(0, 50).map((r) => (
+          <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1.5 text-[13px]">
+            <OutcomeTag outcome={r.in_progress ? "not_completed" : r.status} />
+            <Link to="/test/esecuzioni/$id" params={{ id: r.id }} className="text-fg">
+              {r.executed_at ? date(r.executed_at) : t("testing.caseRuns.inProgress")}
+            </Link>
+            <span className="min-w-0 flex-1 break-words text-muted">
+              {[r.cycle, r.version && t("testing.cycle.versionShort", { v: r.version }), r.environment, r.tester].filter(Boolean).join(" · ")}
+            </span>
+            {r.origin === "import" && <span className="text-[11px] text-muted">{t("testing.origin.import")}</span>}
+          </li>
+        ))}
+      </ul>
+      <ErrorNote error={runs.error} />
     </section>
   );
 }

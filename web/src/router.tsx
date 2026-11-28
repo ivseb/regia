@@ -819,7 +819,47 @@ const testPlanRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-const testingRoutes = [testPlanRoute];
+const CyclesPageTM = lazy(() => import("./pages/test/CyclesPage").then((m) => ({ default: m.CyclesPage }))); // i18n-ok: codice TypeScript letto come testo
+const CyclePageTM = lazy(() => import("./pages/test/CyclePage").then((m) => ({ default: m.CyclePage }))); // i18n-ok: codice TypeScript letto come testo
+const RunPageTM = lazy(() => import("./pages/test/RunPage").then((m) => ({ default: m.RunPage }))); // i18n-ok: codice TypeScript letto come testo
+const testCyclesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/test/cicli",
+  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string } => ({ stato: str(s.stato), q: str(s.q) }),
+  component: function TestCyclesRoute() {
+    const search = testCyclesRoute.useSearch();
+    return (
+      <Suspense fallback={eaLoading}>
+        <CyclesPageTM search={search} />
+      </Suspense>
+    );
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+const testCycleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/test/cicli/$id",
+  component: function TestCycleRoute() {
+    const { id } = testCycleRoute.useParams();
+    return (
+      <Suspense fallback={eaLoading}>
+        <CyclePageTM id={id} />
+      </Suspense>
+    );
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+const testRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/test/esecuzioni/$id",
+  component: function TestRunRoute() {
+    const { id } = testRunRoute.useParams();
+    return (
+      <Suspense fallback={eaLoading}>
+        <RunPageTM id={id} />
+      </Suspense>
+    );
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+const testingRoutes = [testPlanRoute, testCyclesRoute, testCycleRoute, testRunRoute];
 
 // DevSecOps: connettore GitHub e profili di pipeline (Configurazione → Integrazioni → GitHub).
 const GitHubPage = lazyRouteComponent(() => import("./pages/GitHub"), "GitHubPage");

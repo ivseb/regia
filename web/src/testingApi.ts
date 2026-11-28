@@ -74,6 +74,91 @@ export type CaseUpdate = {
 export type CoveredCase = CaseBrief & { via: Cover | null };
 export type Coverage = { element: Cover; cases: CoveredCase[]; summary: { cases: number; passed: number; failed: number; not_run: number }; can: Can };
 
+export type Counts = { planned: number; passed: number; failed: number; blocked: number; not_completed: number; no_run: number; na: number };
+export type CycleBrief = {
+  id: string;
+  name: string;
+  origin: "native" | "import";
+  status: "open" | "closed";
+  application: Ref | null;
+  version: string;
+  environment: string;
+  change_number: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  counts: Counts;
+  mine: number;
+};
+export type CycleItem = {
+  id: string;
+  case_id: string | null;
+  case_key: string;
+  case_title: string;
+  kind: "manual" | "automated";
+  steps: number;
+  status: Outcome;
+  assignee_id: string | null;
+  assignee: string;
+  last_run_at: string | null;
+  open_run_id: string | null;
+  last_run_id: string | null;
+  defects: number;
+  folder_path: string;
+};
+export type DefectBrief = { id: string; key: string; summary: string; status: string; open: boolean; severity: string; url: string; element_key: string | null };
+export type CycleView = CycleBrief & { description: string; items: CycleItem[]; defects: DefectBrief[]; can: { edit: boolean; execute: boolean } };
+export type CycleInput = Partial<{
+  name: string;
+  application: string;
+  version: string;
+  environment: string;
+  change_number: string;
+  starts_on: string;
+  ends_on: string;
+  description: string;
+  status: "open" | "closed";
+}>;
+export type CycleFilter = { application?: string; status?: string; mine?: boolean; q?: string };
+
+export type StepStatus = "passed" | "failed" | "blocked" | "na" | "no_run";
+export type RunStep = { position: number; action: string; expected: string; data: string; status: StepStatus; actual: string; bug: Ref | null; executed_at: string | null };
+export type CycleRef = { id: string; name: string; version: string; environment: string; change_number: string; application: string };
+export type RunView = {
+  id: string;
+  origin: string;
+  status: Outcome;
+  in_progress: boolean;
+  case: Ref | null;
+  case_version: number | null;
+  preconditions: string;
+  cycle: CycleRef | null;
+  item_id: string | null;
+  tester: string;
+  started_at: string | null;
+  executed_at: string | null;
+  duration_seconds: number | null;
+  notes: string;
+  url: string;
+  steps: RunStep[];
+  bug_spaces: string[];
+  bug_priorities: string[];
+  can: { execute: boolean };
+};
+export type CaseRun = {
+  id: string;
+  origin: string;
+  status: Outcome;
+  in_progress: boolean;
+  cycle: string;
+  cycle_id: string | null;
+  version: string;
+  environment: string;
+  tester: string;
+  executed_at: string | null;
+  case_version: number | null;
+};
+export type MyItem = CycleItem & { cycle: CycleRef };
+
 const qs = (f: Record<string, string | number | boolean | undefined>) => {
   const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== false);
   return p.length ? `?${p.map(([k, v]) => `${k}=${q(String(v))}`).join("&")}` : "";
@@ -93,7 +178,41 @@ export const testingApi = {
   link: (ref: string, target: string) => call<Cover>("POST", `${B}/cases/${q(ref)}/verifies`, { target }),
   unlink: (ref: string, target: string) => call<void>("DELETE", `${B}/cases/${q(ref)}/verifies?target=${q(target)}`),
   coverage: (ref: string) => call<Coverage>("GET", `${B}/coverage/${q(ref)}`),
+  caseRuns: (ref: string) => call<{ items: CaseRun[] }>("GET", `${B}/cases/${q(ref)}/runs`),
+
+  cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${qs(f)}`),
+  createCycle: (c: CycleInput) => call<CycleView>("POST", `${B}/cycles`, c),
+  cycle: (id: string) => call<CycleView>("GET", `${B}/cycles/${q(id)}`),
+  updateCycle: (id: string, c: CycleInput) => call<CycleView>("PUT", `${B}/cycles/${q(id)}`, c),
+  planCases: (id: string, p: { cases?: string[]; folder?: string; deep?: boolean; assignee?: string }) =>
+    call<{ added: number; skipped: number }>("POST", `${B}/cycles/${q(id)}/items`, p),
+  assignItem: (id: string, assignee: string) => call<void>("PUT", `${B}/items/${q(id)}`, { assignee }),
+  removeItem: (id: string) => call<void>("DELETE", `${B}/items/${q(id)}`),
+  startRun: (itemId: string) => call<RunView>("POST", `${B}/items/${q(itemId)}/runs`),
+  mine: () => call<{ items: MyItem[] }>("GET", `${B}/mine`),
+  run: (id: string) => call<RunView>("GET", `${B}/runs/${q(id)}`),
+  recordStep: (id: string, n: number, s: { status?: StepStatus; actual?: string }) => call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}`, s),
+  bugFromStep: (id: string, n: number, b: { space?: string; title?: string; priority?: string; notes?: string }) =>
+    call<RunView>("POST", `${B}/runs/${q(id)}/steps/${n}/bug`, b),
+  finishRun: (id: string, f: { status?: string; notes?: string } = {}) => call<RunView>("POST", `${B}/runs/${q(id)}/finish`, f),
+  abortRun: (id: string) => call<void>("DELETE", `${B}/runs/${q(id)}`),
 };
+
+/** Percentuale eseguita sul totale senza i non applicabili (come il gate). */
+export function executedPct(c: Counts): number {
+  const base = c.planned - c.na;
+  if (base <= 0) return 100;
+  return Math.floor(((c.passed + c.failed + c.not_completed) * 100) / base);
+}
+
+/** Esito che i passi danno all'esecuzione (come il server): un fallito vince, poi un bloccato. */
+export function runOutcome(steps: RunStep[]): Outcome {
+  if (steps.some((s) => s.status === "failed")) return "failed";
+  if (steps.some((s) => s.status === "blocked")) return "blocked";
+  if (steps.length > 0 && steps.every((s) => s.status === "na")) return "na";
+  if (steps.length > 0 && steps.every((s) => s.status === "passed" || s.status === "na")) return "passed";
+  return "not_completed";
+}
 
 /** Albero delle cartelle: figli per genitore (null = radice), nell'ordine dato dal server. */
 export function folderChildren(folders: Folder[]): Map<string | null, Folder[]> {

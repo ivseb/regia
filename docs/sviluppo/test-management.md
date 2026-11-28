@@ -5,7 +5,7 @@ Il test management nativo di Regia, accanto al connettore ALM in lettura ([devse
 Codice:
 - `internal/modules/testmgmt`: piano dei test (cartelle, casi, passi, versioni, copertura);
 - `internal/api/testing.go`;
-- migrazioni `0125_casi_di_test.sql` (riservate 0125–0139);
+- migrazioni `0125_casi_di_test.sql` e `0126_cicli_ed_esecuzioni.sql` (riservate 0125–0139);
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
 - dati di esempio `scripts/dev-demo-test.sh`.
 
@@ -24,6 +24,17 @@ Codice:
 - **Spazi:** la preparazione aggiunge `test_case` agli spazi che hanno il tipo `story`. Uno spazio di lavoro (`kind = project`) senza il tipo lo riceve al primo caso o alla prima cartella.
 - **Processo di partenza** `test_case_standard`: Bozza → In revisione → Pronto, più Obsoleto. Il piano nasconde gli obsoleti se non si filtra per fase.
 - **Un caso nato da «Nuovo elemento»** (senza l'API dei test) riceve l'estensione vuota alla prima lettura.
+- **Ciclo** = riga di `test_sets` con `origin = 'native'` e `source_key = id`:
+  - `release` è la versione, `environment`, `change_number` (in maiuscolo), `application_element_id`, `starts_on`/`ends_on`, `description`, `created_by` (0126);
+  - `status` è `open` o `closed`; i test set `import` si mostrano come cicli chiusi.
+- **Caso pianificato** = riga di `test_set_items` con `test_case_id`, `assignee_id`, `position`; `status` è l'esito dell'ultima esecuzione conclusa (`no_run` all'inizio). È il dato che contano `certTests` e `ruleTests`.
+- **Esecuzione** = riga di `test_runs` (`origin = 'native'`) con `test_case_id`, `case_version`, `tester_member_id`, `started_at`, `completed_at` (nullo finché è in corso, con `status = 'not_completed'`), `notes`. I passi sono copiati in `test_run_steps` (posizione, azione, atteso, dati, esito `passed|failed|blocked|na|no_run`, risultato effettivo, `bug_id`).
+  - Esito alla conclusione (`runOutcome`): fallito > bloccato > tutti N/A = `na` > tutti superati o N/A = `passed` > `not_completed`. Con i passi non si può dichiarare `passed` se i passi non lo dicono.
+  - Un'esecuzione annullata si cancella e il caso torna all'esito dell'ultima conclusa; non si annulla se ha aperto bug.
+- **Bug dal passo:** elemento `bug` del motore (descrizione con i testi `testing.bug.*` del server) e riga di `test_defects` con `origin = 'native'`, `element_id`, `test_set_ids = {ciclo}`, `change_numbers` dal ciclo. Relazione `verifies` dal caso al bug.
+  - Il trigger `elements_test_defects` (0126) allinea `open` (fase non finale), `status`, `summary`, `severity` e `raw_severity` a ogni modifica di fase, titolo, campi o cancellazione del bug. La gravità viene dalla priorità con `test_defect_severity()` (Bloccante/Blocker → critical, Alta/High → high, Normale/Media → medium, Bassa/Low → low).
+  - Cambiare il numero di change del ciclo riallinea `change_numbers` dei suoi difetti nativi.
+- **Ultimo esito di un caso** (`lastOutcomes`): l'esecuzione conclusa più recente in qualunque ciclo (nativo o importato).
 
 ## Modulo e permessi
 
@@ -47,9 +58,23 @@ Codice:
 | `POST /cases/{ref}/verifies` `{"target"}`, `DELETE /cases/{ref}/verifies?target=` | copertura | `testing.write` |
 | `GET /coverage/{ref}` | casi che verificano l'elemento, con l'ultimo esito e il riepilogo | lettura |
 
+| `GET /cases/{ref}/runs` | storia delle esecuzioni del caso | lettura |
+| `GET /cycles?application=&status=open\|closed&mine=true&q=` | cicli nativi e importati, con i numeri e i casi da eseguire per l'attore | lettura |
+| `POST /cycles`, `PUT /cycles/{id}` | `name`, `application` (chiave, id o codice), `version`, `environment`, `change_number`, `starts_on`, `ends_on`, `description`, `status` | `testing.write` |
+| `GET /cycles/{id}` | ciclo con casi pianificati, difetti, `can.edit`, `can.execute` | lettura |
+| `POST /cycles/{id}/items` | `{"cases":[…]}` oppure `{"folder","deep"}`, più `assignee`; risponde `added`, `skipped` (al massimo 2000 casi per ciclo) | `testing.write` |
+| `PUT /items/{id}` `{"assignee"}`, `DELETE /items/{id}` | assegnatario; togliere un caso senza esecuzioni | `testing.write` |
+| `POST /items/{id}/runs` | avvia o riprende l'esecuzione (ciclo aperto) | `testing.execute` |
+| `GET /mine` | casi da eseguire assegnati all'attore nei cicli aperti | lettura |
+| `GET /runs/{id}` | esecuzione con i passi; se in corso anche `bug_spaces` e `bug_priorities` | lettura del caso |
+| `PUT /runs/{id}/steps/{n}` `{"status","actual"}` | esito e risultato effettivo del passo | `testing.execute` |
+| `POST /runs/{id}/steps/{n}/bug` `{"space","title","priority","notes"}` | bug dal passo | `testing.execute` e scrittura sullo spazio |
+| `POST /runs/{id}/finish` `{"status","notes"}` | conclude; `status` serve solo senza passi | `testing.execute` |
+| `DELETE /runs/{id}` | annulla un'esecuzione in corso senza bug | `testing.execute` |
+
 Titolo, descrizione e fase del caso si cambiano con le API generiche degli elementi.
 
-Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.create|update|link|unlink`.
+Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.create|update|link|unlink`, `testing.cycle.create|update|plan|unplan`, `testing.run.start|finish|abort|bug`.
 
 Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts`).
 
@@ -58,9 +83,11 @@ Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts
 - `/test`: piano dei test (`pages/test/TestPlanPage.tsx`), voce «Test» nella sezione Lavoro del menu.
 - Pagina del caso: scheda «Passi» (`pages/test/CaseSection.tsx`).
 - Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso.
+- `/test/cicli` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cicli/$id` (`CyclePage.tsx`), `/test/esecuzioni/$id` (`RunPage.tsx`, il runner).
+- Nella pagina del caso, «Esecuzioni» con la storia.
 
 ## Prove
 
-- `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento);
+- `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo);
 - `go test ./internal/modules/testmgmt`;
 - `cd web && pnpm e2e e2e/test-management.spec.ts`.

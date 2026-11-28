@@ -63,3 +63,66 @@ test("a 375 px: piano dei test e pagina del caso senza scorrimento orizzontale",
   await expect(page.getByRole("region", { name: "Passi" }).or(page.getByRole("form", { name: "Passi" })).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+test("ciclo: casi pianificati, esecuzione passo per passo, bug dal passo fallito", async ({ page }) => {
+  await login(page, "admin");
+  // Un ciclo nuovo con un caso di due passi, per non dipendere dagli altri test.
+  const c = await call(page.request, "POST", "/api/v1/testing/cases", {
+    space: "WEB",
+    title: uniq("Ricerca contratti"),
+    steps: [
+      { action: "Apri «I miei contratti»", expected: "Compare l'elenco" },
+      { action: "Cerca per numero", expected: "Compare il contratto", data: "C-2026-001" },
+    ],
+  });
+  const cy = await call(page.request, "POST", "/api/v1/testing/cycles", { name: uniq("Ciclo e2e"), application: "WEB-AR", version: "3.2.1", environment: "collaudo" });
+  await call(page.request, "POST", `/api/v1/testing/cycles/${cy.id}/items`, { cases: [c.key] });
+
+  await page.goto("/test/cicli");
+  await page.getByRole("link", { name: cy.name }).click();
+  await expect(page.getByRole("heading", { name: cy.name })).toBeVisible();
+  const items = page.getByRole("region", { name: "Casi pianificati" });
+  await items.getByRole("button", { name: "Esegui" }).click();
+  await expect(page).toHaveURL(/\/test\/esecuzioni\//);
+
+  // Passo 1 superato, passo 2 fallito con il risultato effettivo e il bug.
+  const step1 = page.getByRole("listitem", { name: "Passo 1" });
+  await step1.getByRole("button", { name: "Superato" }).click();
+  await expect(step1.getByRole("button", { name: "Superato" })).toHaveAttribute("aria-pressed", "true");
+  const step2 = page.getByRole("listitem", { name: "Passo 2" });
+  await step2.getByRole("button", { name: "Fallito" }).click();
+  await step2.getByLabel("Risultato effettivo").fill("Nessun risultato");
+  await step2.getByLabel("Risultato effettivo").blur();
+  await step2.getByRole("button", { name: "Crea il bug da questo passo" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Crea il bug" }).click();
+  await expect(step2.getByText(/^Bug:/)).toBeVisible();
+  await page.getByRole("button", { name: "Concludi" }).click();
+  await expect(page.getByRole("region", { name: "Esecuzione conclusa" })).toBeVisible();
+
+  const v = await call(page.request, "GET", `/api/v1/testing/cycles/${cy.id}`);
+  expect(v.counts.failed).toBe(1);
+  expect(v.defects).toHaveLength(1);
+  const bug = await call(page.request, "GET", `/api/v1/elements/${v.defects[0].element_key}`);
+  expect(bug.element.body_text).toContain("Risultato effettivo: Nessun risultato");
+  expect(bug.element.body_text).toContain("Dati: C-2026-001");
+});
+
+test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 44 px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await login(page, "admin");
+  await page.goto("/test/cicli");
+  await expect(page.getByRole("region", { name: "Elenco dei cicli" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expectNoHorizontalScroll(page);
+  const cycles = await call(page.request, "GET", "/api/v1/testing/cycles?status=open");
+  const demo = cycles.items.find((c: { name: string }) => c.name === "Regressione area riservata 3.2");
+  const cy = await call(page.request, "GET", `/api/v1/testing/cycles/${demo.id}`);
+  const it = cy.items.find((x: { steps: number; open_run_id: string | null }) => x.steps > 0);
+  const run = await call(page.request, "POST", `/api/v1/testing/items/${it.id}/runs`);
+  await page.goto(`/test/esecuzioni/${run.id}`);
+  const ok = page.getByRole("listitem", { name: "Passo 1" }).getByRole("button", { name: "Superato" });
+  await expect(ok).toBeVisible();
+  expect((await ok.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectNoHorizontalScroll(page);
+  await call(page.request, "DELETE", `/api/v1/testing/runs/${run.id}`);
+});

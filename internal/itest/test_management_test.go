@@ -15,6 +15,10 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/devsecops"
+	"regia/internal/modules/grc"
+	"regia/internal/modules/requirements"
+	"regia/internal/modules/reviews"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
@@ -25,6 +29,7 @@ import (
 // lettore.
 type tmEnv struct {
 	srv                       *httptest.Server
+	url                       string
 	slug                      string
 	admin, qa, tester, viewer *user
 }
@@ -35,19 +40,21 @@ func newTMEnv(t *testing.T, prefix string) *tmEnv {
 	ctx := context.Background()
 	eng := engine.New()
 	ap := approval.Register(eng)
+	rq := requirements.Register(eng, ap)
 	apiSrv := api.New(api.Options{
 		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
+		Requirements: rq, Devsecops: devsecops.Register(eng, rq), GRC: grc.Register(eng),
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
 	})
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
 	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Test", AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, work.Provision}}); err != nil {
+		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, work.Provision, grc.Provision}}); err != nil {
 		t.Fatal(err)
 	}
-	e := &tmEnv{srv: srv, slug: slug, admin: login(t, srv.URL, "admin@"+slug+".test", testPassword)}
+	e := &tmEnv{srv: srv, url: srv.URL, slug: slug, admin: login(t, srv.URL, "admin@"+slug+".test", testPassword)}
 	e.admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web"}, http.StatusCreated)
 	e.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]any{"testing": true}}, http.StatusOK)
 	// I ruoli di sistema nascono con la preparazione del modulo: i membri li ricevono dopo.
@@ -184,4 +191,190 @@ func TestGestioneTestPiano(t *testing.T) {
 	// Modulo spento: le API rispondono 404.
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]any{"testing": false}}, http.StatusOK)
 	viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusNotFound)
+}
+
+// Gestione dei test, ondata 2: ciclo su applicazione, versione, ambiente e change; esecuzione
+// passo per passo; bug dal passo che diventa difetto del change; certificazione e gate leggono
+// il ciclo nativo come un test set di ALM.
+func TestGestioneTestCicli(t *testing.T) {
+	e := newTMEnv(t, "tm2")
+	const base = "/api/v1/testing"
+	admin, qa, tester, viewer := e.admin, e.qa, e.tester, e.viewer
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	num := func(v any) int { f, _ := v.(float64); return int(f) }
+
+	admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Ordini online", "code": "ORD"}, http.StatusCreated)
+	f := qa.do("POST", base+"/folders", map[string]any{"space": "WEB", "name": "Ordini"}, http.StatusCreated)
+	step := func(a, x string) map[string]any { return map[string]any{"action": a, "expected": x} }
+	c1 := qa.do("POST", base+"/cases", map[string]any{"space": "WEB", "folder_id": f["id"], "title": "Nuovo ordine", "steps": []any{step("Apri il carrello", "Compare il carrello"), step("Conferma", "Ordine creato")}}, http.StatusCreated)
+	c2 := qa.do("POST", base+"/cases", map[string]any{"space": "WEB", "folder_id": f["id"], "title": "Annulla ordine", "steps": []any{step("Apri l'ordine", "Compare"), step("Annulla", "Ordine annullato")}}, http.StatusCreated)
+	c3 := qa.do("POST", base+"/cases", map[string]any{"space": "WEB", "folder_id": f["id"], "title": "Ordine senza passi"}, http.StatusCreated)
+
+	// --- Ciclo ------------------------------------------------------------------------
+	tester.do("POST", base+"/cycles", map[string]any{"name": "x"}, http.StatusForbidden)
+	qa.do("POST", base+"/cycles", map[string]any{"name": " "}, http.StatusUnprocessableEntity)
+	qa.do("POST", base+"/cycles", map[string]any{"name": "x", "starts_on": "2026-12-10", "ends_on": "2026-12-01"}, http.StatusUnprocessableEntity)
+	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "Regressione 2.5", "application": "ORD", "version": "2.5.0", "environment": "collaudo",
+		"change_number": "chg0045200", "starts_on": "2026-12-01", "ends_on": "2026-12-10"}, http.StatusCreated)
+	cid := cy["id"].(string)
+	if cy["change_number"] != "CHG0045200" || cy["status"] != "open" || cy["application"] == nil || cy["version"] != "2.5.0" {
+		t.Fatalf("ciclo nuovo: %s", jsonString(cy))
+	}
+	if r := qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"folder": f["id"], "assignee": tester.member}, http.StatusOK); num(r["added"]) != 3 {
+		t.Fatalf("pianificazione dalla cartella: %v", r)
+	}
+	if r := qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"cases": []string{c1["key"].(string)}}, http.StatusOK); num(r["added"]) != 0 || num(r["skipped"]) != 1 {
+		t.Fatalf("già pianificato: %v", r)
+	}
+	v := viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)
+	items := list(v["items"])
+	if len(items) != 3 || num(cObj(v["counts"])["no_run"]) != 3 || cObj(v["can"])["execute"] != false {
+		t.Fatalf("ciclo pianificato: %s", jsonString(v))
+	}
+	item := func(key string) map[string]any {
+		for _, it := range list(viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)["items"]) {
+			if cObj(it)["case_key"] == key {
+				return cObj(it)
+			}
+		}
+		t.Fatalf("caso %s non pianificato", key)
+		return nil
+	}
+	if mine := list(tester.do("GET", base+"/mine", nil, http.StatusOK)["items"]); len(mine) != 3 {
+		t.Fatalf("assegnati al tester: %s", jsonString(mine))
+	}
+	if cs := list(tester.do("GET", base+"/cycles?mine=true", nil, http.StatusOK)["items"]); len(cs) != 1 || num(cObj(cs[0])["mine"]) != 3 {
+		t.Fatalf("cicli del tester: %s", jsonString(cs))
+	}
+
+	// --- Esecuzione: il primo caso passa ------------------------------------------------
+	viewer.do("POST", base+"/items/"+item(c1["key"].(string))["id"].(string)+"/runs", nil, http.StatusForbidden)
+	run := tester.do("POST", base+"/items/"+item(c1["key"].(string))["id"].(string)+"/runs", nil, http.StatusOK)
+	rid := run["id"].(string)
+	if run["in_progress"] != true || len(list(run["steps"])) != 2 || num(run["case_version"]) != 1 || len(list(run["bug_spaces"])) == 0 {
+		t.Fatalf("esecuzione avviata: %s", jsonString(run))
+	}
+	if again := tester.do("POST", base+"/items/"+item(c1["key"].(string))["id"].(string)+"/runs", nil, http.StatusOK); again["id"] != rid {
+		t.Fatal("riprendere l'esecuzione in corso non ne crea un'altra")
+	}
+	tester.do("PUT", base+"/runs/"+rid+"/steps/1", map[string]any{"status": "forse"}, http.StatusUnprocessableEntity)
+	tester.do("PUT", base+"/runs/"+rid+"/steps/9", map[string]any{"status": "passed"}, http.StatusUnprocessableEntity)
+	tester.do("PUT", base+"/runs/"+rid+"/steps/1", map[string]any{"status": "passed"}, http.StatusOK)
+	tester.do("POST", base+"/runs/"+rid+"/finish", map[string]any{"status": "passed"}, http.StatusUnprocessableEntity) // il passo 2 non è superato
+	tester.do("PUT", base+"/runs/"+rid+"/steps/2", map[string]any{"status": "passed", "actual": "Ordine 123 creato"}, http.StatusOK)
+	done := tester.do("POST", base+"/runs/"+rid+"/finish", map[string]any{"notes": "ok"}, http.StatusOK)
+	if done["status"] != "passed" || done["in_progress"] != false {
+		t.Fatalf("esecuzione conclusa: %s", jsonString(done))
+	}
+	tester.do("PUT", base+"/runs/"+rid+"/steps/1", map[string]any{"status": "failed"}, http.StatusUnprocessableEntity) // conclusa
+
+	// --- Il secondo caso fallisce: bug dal passo ---------------------------------------
+	run2 := tester.do("POST", base+"/items/"+item(c2["key"].(string))["id"].(string)+"/runs", nil, http.StatusOK)
+	r2 := run2["id"].(string)
+	tester.do("PUT", base+"/runs/"+r2+"/steps/1", map[string]any{"status": "passed"}, http.StatusOK)
+	tester.do("PUT", base+"/runs/"+r2+"/steps/2", map[string]any{"status": "failed", "actual": "Errore 500"}, http.StatusOK)
+	withBug := tester.do("POST", base+"/runs/"+r2+"/steps/2/bug", map[string]any{"space": "WEB", "priority": "Alta"}, http.StatusCreated)
+	bug := cObj(cObj(list(withBug["steps"])[1])["bug"])
+	if bug["key"] == nil {
+		t.Fatalf("bug dal passo: %s", jsonString(withBug))
+	}
+	tester.do("POST", base+"/runs/"+r2+"/steps/2/bug", map[string]any{"space": "WEB"}, http.StatusUnprocessableEntity) // già aperto
+	bugEl := viewer.do("GET", "/api/v1/elements/"+bug["key"].(string), nil, http.StatusOK)
+	body := cObj(bugEl["element"])["body_text"].(string)
+	if !strings.Contains(body, "Risultato atteso: Ordine annullato") || !strings.Contains(body, "Risultato effettivo: Errore 500") || !strings.Contains(body, "CHG0045200") {
+		t.Fatalf("descrizione del bug: %q", body)
+	}
+	tester.do("DELETE", base+"/runs/"+r2, nil, http.StatusUnprocessableEntity) // ha bug: non si annulla
+	if r := tester.do("POST", base+"/runs/"+r2+"/finish", nil, http.StatusOK); r["status"] != "failed" {
+		t.Fatalf("esito con un passo fallito: %v", r["status"])
+	}
+	// Il caso che ha trovato il bug lo verifica.
+	if cv := viewer.do("GET", base+"/coverage/"+bug["key"].(string), nil, http.StatusOK); len(list(cv["cases"])) != 1 || cObj(list(cv["cases"])[0])["last_outcome"] != "failed" {
+		t.Fatalf("copertura del bug: %s", jsonString(cv))
+	}
+
+	// Il terzo caso, senza passi, chiede l'esito; si può anche annullare un'esecuzione senza bug.
+	run3 := tester.do("POST", base+"/items/"+item(c3["key"].(string))["id"].(string)+"/runs", nil, http.StatusOK)
+	tester.do("POST", base+"/runs/"+run3["id"].(string)+"/finish", nil, http.StatusUnprocessableEntity)
+	tester.do("DELETE", base+"/runs/"+run3["id"].(string), nil, http.StatusNoContent)
+	if it := item(c3["key"].(string)); it["status"] != "no_run" || it["open_run_id"] != nil {
+		t.Fatalf("esecuzione annullata: %v", it)
+	}
+
+	v = viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)
+	cnt := cObj(v["counts"])
+	if num(cnt["passed"]) != 1 || num(cnt["failed"]) != 1 || num(cnt["no_run"]) != 1 || len(list(v["defects"])) != 1 || cObj(list(v["defects"])[0])["severity"] != "high" {
+		t.Fatalf("ciclo dopo le esecuzioni: %s", jsonString(v))
+	}
+	if runs := list(viewer.do("GET", base+"/cases/"+c2["key"].(string)+"/runs", nil, http.StatusOK)["items"]); len(runs) != 1 || cObj(runs[0])["status"] != "failed" {
+		t.Fatalf("storia del caso: %s", jsonString(runs))
+	}
+
+	// --- Certificazione e gate: il ciclo nativo conta come un test set ------------------------
+	ciTok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
+	bearerDo(t, e.url, ciTok, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
+		"service": map[string]any{"name": "ordini-api", "repository": "acme/ordini-api", "provider": "github", "application": "ORD"},
+		"version": "2.5.0", "commit": strings.Repeat("c", 40), "environment": "prod", "change_number": "CHG0045200", "at": time.Now().UTC().Format(time.RFC3339)}, http.StatusAccepted)
+	cert := viewer.do("GET", "/api/v1/devsecops/changes/CHG0045200/certification", nil, http.StatusOK)
+	tot := cObj(cert["test_totals"])
+	if num(tot["planned"]) != 3 || num(tot["passed"]) != 1 || num(tot["failed"]) != 1 || num(tot["not_run"]) != 1 || num(cObj(cert["defects"])["open"]) != 1 {
+		t.Fatalf("certificazione con il ciclo nativo: %s / %s", jsonString(cert["tests"]), jsonString(tot))
+	}
+	native := false
+	for _, r := range list(cert["tests"]) {
+		native = native || cObj(r)["origin"] == "native"
+	}
+	if !native {
+		t.Fatalf("origine nativa nella certificazione: %s", jsonString(cert["tests"]))
+	}
+	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "override_enabled": false, "override_hours": 24,
+		"rules": []any{map[string]any{"kind": "tests", "enabled": true, "level": "block", "params": map[string]any{"max_failed": 0, "min_executed_pct": 0,
+			"defects_severity": "high", "max_open_defects": 0, "require_results": true}}}}, http.StatusOK)
+	gateTok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Gate", "scopes": []string{"devsecops.gate"}}, http.StatusCreated)["token"].(string)
+	gate := func(want int) string {
+		g := bearerDo(t, e.url, gateTok, "POST", "/api/v1/devsecops/gate", map[string]any{"format": "regia.devsecops/v1", "application": "ORD", "environment": "prod", "change": "CHG0045200"}, want)
+		for _, r := range list(g["reasons"]) {
+			if cObj(r)["kind"] == "tests" {
+				return cObj(r)["message"].(string)
+			}
+		}
+		return ""
+	}
+	if msg := gate(http.StatusConflict); !strings.Contains(msg, "1 falliti") || !strings.Contains(msg, "1 difetti aperti") {
+		t.Fatalf("gate con il caso fallito: %s", msg)
+	}
+
+	// Il bug si chiude (il trigger allinea il difetto), il caso si riesegue e passa: il gate passa.
+	bugID := cObj(bugEl["element"])["id"].(string)
+	for _, to := range []string{"Annullato"} {
+		admin.do("POST", "/api/v1/elements/"+bugID+"/transitions", map[string]any{"to": to, "comment": "risolto altrove"}, http.StatusOK)
+	}
+	if v := viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK); cObj(list(v["defects"])[0])["open"] != false {
+		t.Fatalf("difetto chiuso col bug: %s", jsonString(v["defects"]))
+	}
+	re := tester.do("POST", base+"/items/"+item(c2["key"].(string))["id"].(string)+"/runs", nil, http.StatusOK)
+	for _, n := range []string{"1", "2"} {
+		tester.do("PUT", base+"/runs/"+re["id"].(string)+"/steps/"+n, map[string]any{"status": "passed"}, http.StatusOK)
+	}
+	tester.do("POST", base+"/runs/"+re["id"].(string)+"/finish", nil, http.StatusOK)
+	if msg := gate(http.StatusOK); !strings.Contains(msg, "superati 2") {
+		t.Fatalf("gate dopo la riesecuzione: %s", msg)
+	}
+
+	// --- Ciclo chiuso: niente più esecuzioni; i casi eseguiti non si tolgono ----------------
+	tester.do("PUT", base+"/cycles/"+cid, map[string]any{"status": "closed"}, http.StatusForbidden)
+	qa.do("PUT", base+"/cycles/"+cid, map[string]any{"status": "closed"}, http.StatusOK)
+	tester.do("POST", base+"/items/"+item(c3["key"].(string))["id"].(string)+"/runs", nil, http.StatusUnprocessableEntity)
+	qa.do("DELETE", base+"/items/"+item(c1["key"].(string))["id"].(string), nil, http.StatusUnprocessableEntity)
+	qa.do("DELETE", base+"/items/"+item(c3["key"].(string))["id"].(string), nil, http.StatusNoContent)
+	if cs := list(viewer.do("GET", base+"/cycles?status=closed", nil, http.StatusOK)["items"]); len(cs) != 1 {
+		t.Fatalf("cicli chiusi: %s", jsonString(cs))
+	}
+	// Ultimo esito nel piano.
+	pl := viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusOK)
+	for _, it := range list(pl["items"]) {
+		if cObj(it)["key"] == c2["key"] && cObj(it)["last_outcome"] != "passed" {
+			t.Fatalf("ultimo esito nel piano: %v", it)
+		}
+	}
 }
