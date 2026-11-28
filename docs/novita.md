@@ -2,6 +2,32 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 28 novembre 2026: gestione dei test
+
+**Gestione dei test in Regia.** Per chi vuole lasciare ALM:
+- il piano dei test con cartelle e casi, ognuno con le precondizioni e i passi (azione, risultato atteso, dati), salvati in versioni;
+- i cicli su applicazione, versione, ambiente e numero di change, con chi esegue cosa;
+- l'esecuzione passo per passo, comoda anche dal telefono, e il bug aperto da un passo fallito già compilato;
+- i test automatici arrivano dalla pipeline come JUnit XML: ogni test diventa un caso automatico, senza doppioni;
+- i risultati e i bug entrano nella certificazione del rilascio e nel gate come quelli letti da ALM;
+- in configurazione scegli lo strumento dei test, ALM, Regia o entrambi, per l'organizzazione e per le singole applicazioni: si passa da ALM a Regia un'applicazione alla volta;
+- la migrazione da ALM porta in Regia un progetto intero con lo storico: Test Plan con i passi, test set, esecuzioni con gli esiti dei passi, difetti (gli aperti diventano bug), allegati come link. Ha l'anteprima, abbina le persone, si riesegue senza doppioni e si annulla.
+
+Un caso si collega alla story, all'epic o al requisito che verifica, e nella loro pagina compare la scheda «Test». Il modulo si accende da Configurazione → Moduli; chi resta su ALM continua a leggerlo come prima. → [Gestione dei test](test-management.md)
+
+## 28 novembre 2026: revisione degli accessi
+
+**Revisione periodica degli accessi.** Con una campagna chi è responsabile conferma o revoca gli accessi a Regia (ruoli, gruppi, esterni) e alle applicazioni del catalogo. I conti delle applicazioni si importano da CSV o dall'API.
+- Le revoche seguono le regole di sempre: nessuno toglie ciò che non potrebbe dare.
+- Sui gruppi governati dall'IdP la revoca diventa una segnalazione da fare nell'IdP.
+- Sulle applicazioni la revoca si verifica da sola al primo import in cui il conto non c'è più.
+- I revisori ricevono promemoria e trovano le voci in Da fare.
+- Alla chiusura la campagna diventa un'evidenza della conformità, e resta nello storico per l'auditor.
+
+**Scadenze degli accessi.** L'accesso di una persona, un ruolo o un gruppo possono scadere a una data, anche già nell'invito. Alla scadenza si tolgono da soli, con un avviso sette giorni prima.
+
+→ [Revisione degli accessi](revisione-accessi.md)
+
 ## 28 novembre 2026: integrazioni aziendali, rilasci certificati, automazioni
 
 **Accessi aziendali senza lavoro manuale.** Regia si collega al login aziendale (OIDC) e ne legge i gruppi. Ogni gruppo aziendale si collega a mano a un gruppo di Regia, così è sempre chiaro chi dà quali permessi. Con SCIM 2.0 utenti e gruppi si sincronizzano da soli: chi lascia l'azienda perde l'accesso anche qui. Gli esterni entrano senza ruoli finché qualcuno non glieli dà, e nessuno può assegnare permessi che non ha. → [Identità aziendale](identita-aziendale.md)
@@ -18,17 +44,6 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 - Sonar, le vulnerabilità e la decisione del gate.
 
 Si genera in versioni numerate con impronta, e diventa un'evidenza per l'audit. → [Rilasci](rilasci.md#certificazione-del-rilascio)
-
-**Gestione dei test in Regia.** Per chi vuole lasciare ALM:
-- il piano dei test con cartelle e casi, ognuno con le precondizioni e i passi (azione, risultato atteso, dati), salvati in versioni;
-- i cicli su applicazione, versione, ambiente e numero di change, con chi esegue cosa;
-- l'esecuzione passo per passo, comoda anche dal telefono, e il bug aperto da un passo fallito già compilato;
-- i test automatici arrivano dalla pipeline come JUnit XML: ogni test diventa un caso automatico, senza doppioni;
-- i risultati e i bug entrano nella certificazione del rilascio e nel gate come quelli letti da ALM;
-- in configurazione scegli lo strumento dei test, ALM, Regia o entrambi, per l'organizzazione e per le singole applicazioni: si passa da ALM a Regia un'applicazione alla volta;
-- la migrazione da ALM porta in Regia un progetto intero con lo storico: Test Plan con i passi, test set, esecuzioni con gli esiti dei passi, difetti (gli aperti diventano bug), allegati come link. Ha l'anteprima, abbina le persone, si riesegue senza doppioni e si annulla.
-
-Un caso si collega alla story, all'epic o al requisito che verifica, e nella loro pagina compare la scheda «Test». Il modulo si accende da Configurazione → Moduli; chi resta su ALM continua a leggerlo come prima. → [Gestione dei test](test-management.md)
 
 **ServiceNow e ALM/Quality Center, in lettura.**
 - Da ServiceNow, incidenti e change entrano nelle metriche DORA, nel gate di rilascio e nella certificazione, con stato e approvazione della change.

@@ -26,6 +26,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Architettura enterprise](sviluppo/architettura-ea.md): capacità, applicazioni, dipendenze, diagrammi.
 - [Accessi e persone](sviluppo/accessi.md): OIDC, token API, MFA, webhook, permessi lungo i gruppi, moduli per tenant.
 - [Identità aziendale](sviluppo/identita-aziendale.md): OIDC completo con i gruppi dell'IdP mappati a mano sui gruppi di Regia, SCIM 2.0, esterni a zero ruoli, nessuna scalata dei permessi ([guida per chi amministra](identita-aziendale.md)).
+- [Revisione degli accessi](sviluppo/revisione-accessi.md): scadenze degli accessi, campagne di conferma o revoca su Regia e sulle applicazioni del catalogo, conti importati da CSV o API, evidenza `iam.access_review` ([guida](revisione-accessi.md)).
 - [Nomi per lingua di fasi e opzioni](sviluppo/etichette-lingua.md): `labels` di fasi e opzioni, traduzioni in Campi e nell'editor dei processi.
 - [Scorecard e catalogo dei requisiti](sviluppo/scorecard-catalogo.md): editor visuali, pesi, regole con il costruttore, import CSV delle voci.
 - [Processi guidati](sviluppo/processi-guidati.md): diagramma adattivo, «Aggiungi un passo», priorità, mappa dei processi, rischi e incidenti a righe.

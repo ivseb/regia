@@ -112,3 +112,18 @@ test("gestione dei test in inglese: configurazione, piano e cicli", async ({ pag
   await expect(page.getByRole("heading", { name: "Test cycles", level: 1 })).toBeVisible();
   await senzaItaliano(page);
 });
+
+test("revisione degli accessi in inglese", async ({ page }) => {
+  await paginaInInglese(page, "/configurazione/revisioni-accessi", "Access review");
+  await expect(page.getByRole("link", { name: "Application access" })).toBeVisible();
+  await page.getByRole("button", { name: "New campaign" }).click();
+  await expect(page.getByText("Roles granted to people")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create draft" })).toBeVisible();
+  await senzaItaliano(page);
+  await page.goto("/configurazione/revisioni-accessi?tab=applicazioni");
+  await expect(page.getByText("Accounts", { exact: true }).first()).toBeVisible();
+  await senzaItaliano(page);
+  await page.goto("/revisioni-accessi");
+  await expect(page.getByRole("heading", { name: "My access reviews", level: 1 })).toBeVisible();
+  await senzaItaliano(page);
+});

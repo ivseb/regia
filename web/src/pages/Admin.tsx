@@ -22,6 +22,7 @@ import { ErrorNote, SectionTitle, ago } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
+import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -269,8 +270,11 @@ function AddMember({ ssoOnly, emailAvailable, onDone }: { ssoOnly: boolean; emai
   const [mode, setMode] = useState<"invite" | "create">("invite");
   const [roleIDs, setRoleIDs] = useState<string[]>([]);
   const [groupIDs, setGroupIDs] = useState<string[]>([]);
+  const [until, setUntil] = useState("");
   const add = useMutation({
-    mutationFn: () => adminApi.addMember({ email: email.trim(), display_name: name, member_type: type, mode, role_ids: roleIDs, group_ids: groupIDs }),
+    mutationFn: () =>
+      adminApi.addMember({ email: email.trim(), display_name: name, member_type: type, mode, role_ids: roleIDs, group_ids: groupIDs,
+        access_until: until ? new Date(`${until}T23:59:59`).toISOString() : undefined }),
     onSuccess: () => invalidateAll(qc),
   });
   function submit(e: FormEvent) {
@@ -375,6 +379,11 @@ function AddMember({ ssoOnly, emailAvailable, onDone }: { ssoOnly: boolean; emai
         </div>
         <span className="text-[12px] text-muted">{t("configurazione.admin.tuttiIMembriSi")}</span>
       </fieldset>
+      <label className="flex flex-col gap-1.5">
+        <span className="label">{t("accessi.expiry.newMember")}</span>
+        <input className="field max-w-xs" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+        <span className="text-[12px] text-muted">{t("accessi.expiry.newMemberHelp")}</span>
+      </label>
       <ErrorNote error={add.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={add.isPending || !email.trim()}>
@@ -491,6 +500,8 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
         </div>
       </section>
 
+      <MemberExpiry id={x.id} until={x.access_until} self={self} />
+
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("configurazione.common.tipo")}</SectionTitle>
         <div className="flex flex-wrap items-center gap-2">
@@ -515,6 +526,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
                 {r.name}
                 {r.admin && <span className="text-flag"> {t("configurazione.admin.amministrazione")}</span>}
               </span>
+              <InlineExpiry at={r.expires_at} assignment={r.assignment_id} />
               <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={() => unassign.mutate(r.assignment_id)}>
                 {t("configurazione.common.togli2")}
               </button>
@@ -554,6 +566,9 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
           {x.groups.map((g) => (
             <li key={g.id} className="flex items-center gap-2 border-b border-hair py-1.5">
               <span className="flex-1">{g.name}</span>
+              {!g.system && !groups.data?.items.find((y) => y.id === g.id)?.idp_managed && (
+                <InlineExpiry at={g.expires_at} group={g.id} member={x.id} />
+              )}
               {!g.system && (
                 <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={() => leave.mutate(g.id)}>
                   {t("configurazione.common.togli2")}
