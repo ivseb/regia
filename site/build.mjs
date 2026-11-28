@@ -92,11 +92,49 @@ const GUIDE_GROUPS = [
   ["access", ["identita-aziendale", "revisione-accessi"]],
   ["ai", ["ai", "ai-mcp"]],
   ["process", ["automazioni"]],
-  ["devsecops", ["rilasci", "test-management", "devsecops-api", "devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm"]],
+  ["devsecops", ["rilasci", "test-management", "devsecops-api"]],
+  ["connectors", ["devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm"]],
   ["grc", ["continuita"]],
   ["reference", ["budget-api", "benchmark", "licenza", "licenze-dipendenze"]],
 ];
 const GUIDE_ORDER = GUIDE_GROUPS.flatMap(([, keys]) => keys);
+// Una riga per guida nell'indice (il primo paragrafo di alcune guide è tecnico). Chi non è qui usa
+// la descrizione presa dal documento.
+const GUIDE_BLURB = {
+  novita: "Che cosa è cambiato, dal più recente.",
+  operativo: "Backup, ripristino, aggiornamenti, chiavi e controlli di salute.",
+  import: "Portare in Regia progetti da Jira, YouTrack o un foglio di calcolo.",
+  "identita-aziendale": "Accesso con il login aziendale, gruppi dell'IdP e SCIM.",
+  "revisione-accessi": "Campagne di revisione, scadenze e accessi alle applicazioni.",
+  ai: "Fornitori, livelli, budget, assistente e funzioni dell'AI.",
+  "ai-mcp": "Collegare Claude Desktop, Claude Code o un IDE con il server MCP.",
+  automazioni: "Regole che scattano su un campo, su una data o a calendario.",
+  rilasci: "Pagina del rilascio, note, «In produzione dal…» e certificazione.",
+  "test-management": "Piano dei test, cicli, esecuzione e migrazione da ALM.",
+  "devsecops-api": "Inviare rilasci, controlli, SBOM e commit da qualunque pipeline.",
+  "devsecops-github": "Leggere rilasci, deployment e controlli da GitHub.",
+  "devsecops-gitlab": "Leggere rilasci e artefatti da GitLab.",
+  "devsecops-gitea": "Leggere rilasci e commit da Gitea o Forgejo.",
+  "devsecops-servicenow": "Incidenti e change da ServiceNow, in sola lettura.",
+  "devsecops-alm": "Test set e difetti da ALM/Quality Center, in sola lettura.",
+  continuita: "BIA, RTO e RPO, incoerenze sul grafo e test di resilienza.",
+  "budget-api": "L'API del budget gerarchico.",
+  benchmark: "Tempi misurati con un milione di elementi per organizzazione.",
+  licenza: "La licenza di Regia (AGPL-3.0).",
+  "licenze-dipendenze": "Le licenze delle librerie usate.",
+};
+// Note per sviluppatori raggruppate per area (stesso principio: una nota nuova va aggiunta qui).
+const DEV_GROUPS = [
+  ["d_base", ["sviluppo", "esercizio", "interfaccia", "testi-e-lingue", "etichette-lingua", "test", "organizzazioni", "primo-avvio", "modello-persona-sola", "ambiente-prova"]],
+  ["d_access", ["accessi", "identita-aziendale", "revisione-accessi"]],
+  ["d_demand", ["demand", "percorso-richiesta", "governance", "cabina-portafoglio", "catalogo-portale", "scorecard-catalogo", "budget-collegamento"]],
+  ["d_process", ["processi-guidati", "regole-frase", "automazioni", "coinvolgi-team", "percorso-guidato-mappa", "versioni-vigore"]],
+  ["d_work", ["progetti", "lavoro", "board-team", "tipi-lavoro", "timesheet-approvazioni"]],
+  ["d_devsecops", ["devsecops", "commit-elementi", "requisiti", "test-management"]],
+  ["d_grc", ["grc", "controlli-vivi", "vista-dpo", "spazio-auditor", "continuita"]],
+  ["d_arch", ["architettura-ea", "knowledge", "knowledge-blocchi"]],
+  ["d_ai", ["ai"]],
+];
 function ordered() {
   const guides = [], dev = [];
   for (const d of docs.values()) (d.key === "sviluppo" || d.key.startsWith("sviluppo/") ? dev : guides).push(d);
@@ -114,14 +152,19 @@ function ordered() {
   return { guides, dev };
 }
 const { guides: GUIDES, dev: DEVDOCS } = ordered();
-// Le guide divise nei gruppi (vuoti esclusi), più «Altre guide» per quelle non assegnate.
-const GUIDE_SECTIONS = (() => {
-  const byKey = new Map(GUIDES.map((d) => [d.key, d]));
-  const out = GUIDE_GROUPS.map(([id, keys]) => ({ id, docs: keys.map((k) => byKey.get(k)).filter(Boolean) })).filter((g) => g.docs.length);
-  const rest = GUIDES.filter((d) => !GUIDE_ORDER.includes(d.key));
-  if (rest.length) out.push({ id: "other", docs: rest });
+// Documenti divisi nei gruppi (vuoti esclusi), più «Altre…» per quelli non assegnati.
+function sections(list, groups, prefix, otherId) {
+  const byKey = new Map(list.map((d) => [d.key, d]));
+  const all = new Set(groups.flatMap(([, keys]) => keys.map((k) => prefix + k)));
+  const out = groups.map(([id, keys]) => ({ id, docs: keys.map((k) => byKey.get(prefix + k)).filter(Boolean) })).filter((g) => g.docs.length);
+  const rest = list.filter((d) => !all.has(d.key));
+  if (rest.length) out.push({ id: otherId, docs: rest });
   return out;
-})();
+}
+const GUIDE_SECTIONS = sections(GUIDES, GUIDE_GROUPS, "", "other");
+// Le chiavi delle note sono «sviluppo/<nome>»; l'indice per sviluppatori è «sviluppo».
+const DEV_SECTIONS = sections(DEVDOCS, DEV_GROUPS.map(([id, keys]) => [id, keys.map((k) => (k === "sviluppo" ? k : "sviluppo/" + k))]), "", "d_other");
+
 
 const docUrl = (key) => url(`${DOCS_DIR}/${key}/`);
 const sourceUrl = (rel) => `${REPO}/blob/main/${rel}`;
@@ -663,21 +706,45 @@ make web build`;
 
 /* ------------------------------------------------------------------ documentazione */
 
+// Etichetta corta per menu e sommario: il titolo fino a «:» o «(» (la pagina tiene il titolo intero).
+const shortTitle = (t) => t.split(/:\s|\s\(/)[0].trim();
+// Etichette scritte a mano per i titoli che non si accorciano bene.
+const NAV_LABEL = {
+  "ai-mcp": "Collegare un client MCP",
+  rilasci: "Rilasci e certificazione",
+  "devsecops-github": "Connettore GitHub",
+  "sviluppo/knowledge-blocchi": "Knowledge: editor a blocchi",
+  "sviluppo/ai": "Intelligenza artificiale",
+  sviluppo: "Indice per sviluppatori",
+};
+// Doppioni dentro lo stesso elenco (guide o note): lì si usa il titolo senza la parentesi finale.
+const dupsOf = (list) => {
+  const n = new Map();
+  for (const d of list) n.set(shortTitle(d.title), (n.get(shortTitle(d.title)) ?? 0) + 1);
+  return new Set([...n].filter(([, c]) => c > 1).map(([t]) => t));
+};
+const DUP_GUIDES = dupsOf(GUIDES), DUP_DEV = dupsOf(DEVDOCS);
+function navTitle(d) {
+  if (NAV_LABEL[d.key]) return NAV_LABEL[d.key];
+  const dev = d.key === "sviluppo" || d.key.startsWith("sviluppo/");
+  return (dev ? DUP_DEV : DUP_GUIDES).has(shortTitle(d.title)) ? d.title.replace(/\s\(.*\)$/, "") : shortTitle(d.title);
+}
+
+// Menu laterale: due schede (Guide, Sviluppatori) e, sotto, solo i gruppi della scheda della pagina
+// in cui si è. Sul telefono il menu parte chiuso.
 function docNav(currentKey) {
-  const G = it.docsIndex.groups;
-  // Nel menu un'etichetta corta: il titolo fino a «:» o «(» (la pagina tiene il titolo intero).
-  const short = (t) => t.split(/:\s|\s\(/)[0].trim();
-  const item = (d) => `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}${short(d.title) !== d.title ? ` title="${esc(d.title)}"` : ""}>${esc(short(d.title))}</a></li>`;
+  const D = it.docsIndex;
   const isDev = currentKey === "sviluppo" || currentKey.startsWith("sviluppo/");
-  // Le guide per gruppo, sempre visibili; le note per sviluppatori (una cinquantina) in una voce
-  // chiusa, che si apre solo quando si sta leggendo una di quelle pagine.
-  const guides = GUIDE_SECTIONS.map((g) => `<h2>${esc(G[g.id])}</h2><ul>${g.docs.map(item).join("")}</ul>`).join("");
-  return `<nav class="docs-nav" aria-label="${esc(it.docsIndex.nav)}">
-      <details open id="docs-menu"><summary>${esc(it.docsIndex.nav)}</summary>
-        ${guides}
-        <details class="docs-dev"${isDev ? " open" : ""}><summary>${esc(it.docsIndex.dev)} <span class="count">${DEVDOCS.length}</span></summary>
-          <ul>${DEVDOCS.map(item).join("")}</ul>
-        </details>
+  const item = (d) => {
+    const s = navTitle(d);
+    return `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}${s !== d.title ? ` title="${esc(d.title)}"` : ""}>${esc(s)}</a></li>`;
+  };
+  const groups = (isDev ? DEV_SECTIONS : GUIDE_SECTIONS).map((g) => `<div class="nav-group"><h2>${esc(D.groups[g.id])}</h2><ul>${g.docs.map(item).join("")}</ul></div>`).join("");
+  const tab = (dev, label, href) => `<a href="${href}"${dev === isDev ? ' aria-current="true"' : ""}>${esc(label)}</a>`;
+  return `<nav class="docs-nav" aria-label="${esc(D.nav)}">
+      <details open id="docs-menu"><summary>${esc(D.nav)}</summary>
+        <div class="nav-tabs">${tab(false, D.guides, url(P.it.docs) + "#guide")}${tab(true, D.devShort, docUrl("sviluppo"))}</div>
+        ${groups}
       </details>
     </nav>
     <script>if (window.matchMedia("(max-width: 1000px)").matches) document.getElementById("docs-menu").removeAttribute("open");</script>`;
@@ -715,26 +782,37 @@ ${html}
   emit(`${DOCS_DIR}/${doc.key}/index.html`, layout({ L, kind: "doc", path: `${DOCS_DIR}/${doc.key}/`, title: doc.title, description: doc.description || L.docsIndex.description, body }));
 }
 
+// Indice della documentazione: un sommario. In alto da dove partire, poi le guide in colonne per
+// argomento (titolo e una riga), poi le note per sviluppatori per area (solo i titoli).
 function docsIndexPage(L) {
   const D = L.docsIndex;
   const isIt = L.lang === "it";
-  const list = (arr) =>
-    `<ul class="doc-cards"${isIt ? "" : ' lang="it"'}>${arr
-      .map((d) => { const m = docModule(d.key); return `<li class="m-${m}" data-reveal><a href="${docUrl(d.key)}"><span class="chip">${icon(m)}</span><strong>${esc(d.title)}</strong>${d.description ? `<span class="desc">${esc(d.description)}</span>` : ""}</a></li>`; })
-      .join("")}</ul>`;
-  const notice = isIt
-    ? ""
-    : `<div class="notice" role="note"><strong>${esc(D.lead)}</strong>${esc(D.leadMore)}</div>`;
+  const lang = isIt ? "" : ' lang="it"';
+  const oneLine = (t) => (t.length > 110 ? t.slice(0, 110).replace(/\s+\S*$/, "").replace(/[,;:.\s]+$/, "") + "…" : t);
+  const guide = (d) => {
+    const blurb = GUIDE_BLURB[d.key] ?? (d.description ? oneLine(d.description) : "");
+    return `<li><a href="${docUrl(d.key)}">${esc(navTitle(d))}</a>${blurb ? `<span class="desc">${esc(blurb)}</span>` : ""}</li>`;
+  };
+  const dev = (d) => `<li><a href="${docUrl(d.key)}"${navTitle(d) !== d.title ? ` title="${esc(d.title)}"` : ""}>${esc(navTitle(d))}</a></li>`;
+  const toc = (secs, fn, cls) => `<div class="doc-toc ${cls}"${lang}>${secs.map((g) => `<section><h3>${esc(D.groups[g.id])}</h3><ul>${g.docs.map(fn).join("")}</ul></section>`).join("")}</div>`;
+  const start = [
+    { href: url(P[L.lang].install), title: L.nav.install, text: D.startInstall },
+    { href: docUrl("novita"), title: D.startNewsTitle, text: D.startNews },
+    { href: docUrl("operativo"), title: D.startOpsTitle, text: D.startOps },
+  ].map((c) => `<li><a href="${c.href}"><strong>${esc(c.title)}</strong><span>${esc(c.text)}</span></a></li>`).join("");
+  const notice = isIt ? "" : `<div class="notice" role="note"><strong>${esc(D.lead)}</strong>${esc(D.leadMore)}</div>`;
   const body = `
     ${pageBand({ label: D.nav, title: esc(D.title), lead: isIt ? esc(D.lead) : "" })}
     <div class="wrap page"><div>
       ${notice}
+      <h2 class="h-plain">${esc(D.startTitle)}</h2>
+      <ul class="doc-start">${start}</ul>
       <h2 id="guide" class="h-plain">${esc(D.guides)}</h2>
-      <p>${esc(D.guidesText)}</p>
-      ${GUIDE_SECTIONS.map((g) => `<h3 class="doc-group">${esc(D.groups[g.id])}</h3>${list(g.docs)}`).join("")}
+      <p class="muted">${esc(D.guidesText)}</p>
+      ${toc(GUIDE_SECTIONS, guide, "doc-toc-guides")}
       <h2 id="sviluppatori" class="h-plain">${esc(D.dev)}</h2>
-      <p>${esc(D.devText)}</p>
-      ${list(DEVDOCS)}
+      <p class="muted">${esc(D.devText)} <a href="${docUrl("sviluppo")}">${esc(D.devIndex)}</a></p>
+      ${toc(DEV_SECTIONS.map((g) => ({ ...g, docs: g.docs.filter((d) => d.key !== "sviluppo") })).filter((g) => g.docs.length), dev, "doc-toc-dev")}
     </div></div>`;
   emit(P[L.lang].docs + "index.html", layout({ L, kind: "doc", path: P[L.lang].docs, title: D.title, description: D.description, body }));
 }

@@ -460,20 +460,39 @@ main { display: block; }
 /* ---------------------------------------------------------------- documentazione */
 .docs-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 0 48px; padding-top: 32px; padding-bottom: 72px; align-items: start; }
 .docs-nav { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; font-size: 15px; padding-right: 8px; }
-.docs-nav h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; padding-top: 12px; border-top: 2px solid var(--rule); }
-.docs-nav h2:not(:first-child) { margin-top: 24px; }
+.docs-nav summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+@media (min-width: 1001px) { .docs-nav summary { display: none; } }
 .docs-nav ul { list-style: none; padding: 0; margin: 0; }
 .docs-nav li { margin: 0; }
-.docs-nav a { display: block; padding: 5px 8px; margin-left: -8px; color: var(--fg); text-decoration: none; line-height: 1.35; border-left: 2px solid transparent; }
+.docs-nav a { display: block; padding: 4px 10px; margin-left: -10px; color: var(--fg); text-decoration: none; line-height: 1.35; border-left: 2px solid transparent; }
 .docs-nav a:hover { background: var(--sel); }
 .docs-nav a[aria-current="page"] { border-left-color: var(--accent); font-weight: 700; background: var(--sel); }
-.docs-nav summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
-.docs-nav h2:first-of-type { margin-top: 8px; }
-.docs-dev { margin-top: 24px; border-top: 2px solid var(--rule); }
-.docs-dev > summary { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.docs-dev > summary .count { font-family: var(--mono, monospace); letter-spacing: 0; text-transform: none; margin-left: 4px; }
-.docs-dev[open] > summary { color: var(--fg); }
-.doc-group { font-size: 18px; margin: 32px 0 12px; }
+/* Due schede: Guide e Sviluppatori. */
+.nav-tabs { display: flex; gap: 4px; margin: 4px 0 18px; border-bottom: 2px solid var(--rule); }
+.nav-tabs a { flex: 1; text-align: center; margin: 0 0 -2px; padding: 8px 6px; border: 0; border-bottom: 3px solid transparent; font-weight: 600; color: var(--muted); }
+.nav-tabs a:hover { background: transparent; color: var(--fg); }
+.nav-tabs a[aria-current="true"] { color: var(--fg); border-bottom-color: var(--accent); background: transparent; }
+/* Gruppi leggeri: un titolo piccolo, niente righe pesanti. */
+.nav-group + .nav-group { margin-top: 18px; }
+.nav-group h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); margin: 0 0 4px; padding: 0; border: 0; text-transform: none; }
+/* Indice: da dove partire. */
+.doc-start { list-style: none; padding: 0; margin: 16px 0 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.doc-start a { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 2px solid var(--rule); color: var(--fg); text-decoration: none; height: 100%; }
+.doc-start a:hover { background: var(--sel); }
+.doc-start strong { font-size: 17px; }
+.doc-start span { color: var(--muted); font-size: 15px; }
+/* Indice: sommario in colonne, per gruppo. */
+.doc-toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px 40px; margin: 18px 0 8px; }
+.doc-toc section { min-width: 0; }
+.doc-toc h3 { font-size: 15px; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--hair); }
+.doc-toc ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.doc-toc-dev ul { gap: 4px; }
+.doc-toc li { margin: 0; }
+.doc-toc a { font-weight: 600; text-decoration: none; }
+.doc-toc a:hover { text-decoration: underline; }
+.doc-toc .desc { display: block; color: var(--muted); font-size: 14.5px; line-height: 1.4; margin-top: 2px; }
+.doc-toc-dev a { font-weight: 500; }
+.page .muted { color: var(--muted); }
 .docs-toggle { display: none; }
 .article { min-width: 0; max-width: 84ch; }
 .article h1 { font-size: clamp(30px, 4vw, 42px); margin-bottom: 20px; }
