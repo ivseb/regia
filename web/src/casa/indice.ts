@@ -22,6 +22,7 @@ type Def = {
 const DEFS: Def[] = [
   { id: "people", goal: "people", to: "/configurazione/persone", perms: ["tenant.admin"] },
   { id: "audit", goal: "people", to: "/configurazione/audit", perms: ["tenant.admin", "audit.read"] },
+  { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "tenant.admin"] },
   { id: "org", goal: "organization", to: "/configurazione/organizzazione", perms: ["tenant.admin", "finance.write"] },
   { id: "modules", goal: "organization", to: "/configurazione/moduli", perms: ["tenant.admin"] },
   { id: "avvio", goal: "organization", to: "/configurazione/avvio", perms: ["tenant.admin"] },

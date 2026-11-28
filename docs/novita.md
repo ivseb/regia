@@ -2,6 +2,19 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 28 novembre 2026: revisione degli accessi
+
+**Revisione periodica degli accessi.** Con una campagna chi è responsabile conferma o revoca gli accessi a Regia (ruoli, gruppi, esterni) e alle applicazioni del catalogo. I conti delle applicazioni si importano da CSV o dall'API.
+- Le revoche seguono le regole di sempre: nessuno toglie ciò che non potrebbe dare.
+- Sui gruppi governati dall'IdP la revoca diventa una segnalazione da fare nell'IdP.
+- Sulle applicazioni la revoca si verifica da sola al primo import in cui il conto non c'è più.
+- I revisori ricevono promemoria e trovano le voci in Da fare.
+- Alla chiusura la campagna diventa un'evidenza della conformità, e resta nello storico per l'auditor.
+
+**Scadenze degli accessi.** L'accesso di una persona, un ruolo o un gruppo possono scadere a una data, anche già nell'invito. Alla scadenza si tolgono da soli, con un avviso sette giorni prima.
+
+→ [Revisione degli accessi](revisione-accessi.md)
+
 ## 28 novembre 2026: integrazioni aziendali, rilasci certificati, automazioni
 
 **Accessi aziendali senza lavoro manuale.** Regia si collega al login aziendale (OIDC) e ne legge i gruppi. Ogni gruppo aziendale si collega a mano a un gruppo di Regia, così è sempre chiaro chi dà quali permessi. Con SCIM 2.0 utenti e gruppi si sincronizzano da soli: chi lascia l'azienda perde l'accesso anche qui. Gli esterni entrano senza ruoli finché qualcuno non glieli dà, e nessuno può assegnare permessi che non ha. → [Identità aziendale](identita-aziendale.md)

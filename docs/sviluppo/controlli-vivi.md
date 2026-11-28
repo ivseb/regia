@@ -24,7 +24,8 @@ non ce n'è nessuna, tutte le applicazioni), in `internal/modules/grc/living.go`
 | `giorni_riesame_accessi` | ultima evidenza valida del collettore `iam.access_review` (assente se non c'è) |
 | `evidenze_valide`, `evidenze_scadute` | evidenze del controllo |
 
-Il riesame degli accessi non ha una sorgente nel grafo: lo alimenta un collettore esterno
+Il riesame degli accessi lo alimentano le campagne della [revisione degli accessi](revisione-accessi.md), che alla
+chiusura registrano un'evidenza del collettore `iam.access_review`. Resta possibile anche un collettore esterno
 (`POST /api/v1/grc/evidence/automatic` con `collector: iam.access_review`).
 
 ## Decisioni

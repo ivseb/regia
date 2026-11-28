@@ -28,6 +28,7 @@ import { Describe } from "./Notifications";
 import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, weekLabel } from "../tempoApi";
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
+import { AccessTodo } from "./access/AccessTodo";
 
 const SECTION_ID = {
   decisions: "da-fare-decisioni",
@@ -85,6 +86,7 @@ export function DaFare() {
             <Impacts items={data.impacts} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
             <Mentions data={data} />
+            <AccessTodo />
           </>
         )}
         <Today items={todayItems} loading={mine.isPending} />

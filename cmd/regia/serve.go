@@ -167,6 +167,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	go eng.RunVersioni(ctx, rt.db, time.Minute, log)
 	go reqSvc.RunExpiry(ctx, rt.db, time.Hour, log)
 	go kbSvc.RunReminders(ctx, rt.db, time.Hour, log)
+	// Revisione degli accessi: scadenze, promemoria delle campagne, segnalazioni all'IdP verificate.
+	go apiSrv.Access().Run(ctx, 15*time.Minute, log)
 	go riskSvc.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	// Automazioni: regole dei processi a tempo e periodiche (docs/sviluppo/automazioni.md).
 	go eng.RunAutomations(ctx, rt.db, 15*time.Minute, log)

@@ -21,6 +21,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
 	"regia/internal/engine/webhooks"
+	"regia/internal/modules/access"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/collab"
 	"regia/internal/modules/continuity"
@@ -120,6 +121,8 @@ type Server struct {
 	prob *problems.Service
 	// Continuità operativa (continuity.go).
 	cont *continuity.Service
+	// Revisione degli accessi (access.go).
+	acc *access.Service
 	// Vista DPO (privacy.go).
 	privacy *privacy.Service
 	// AI: impostazioni, assistente e strumenti (ai.go; replica/ai.md).
@@ -289,6 +292,8 @@ func New(o Options) *Server {
 	s.prob = problems.New(o.Engine)
 	// Continuità operativa (continuity.go): dopo la conformità, per le evidenze dei test.
 	s.continuityInit(o)
+	// Revisione degli accessi (access.go): dopo la conformità, per le evidenze delle campagne.
+	s.accessInit(o)
 	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
 	s.privacy = privacy.New()
 	// AI (replica/ai.md, ondata 1): dopo i moduli, perché gli strumenti li usano.
@@ -325,6 +330,7 @@ func (s *Server) Handler() http.Handler {
 	s.languageRoutes(mux)
 	s.problemRoutes(mux)
 	s.continuityRoutes(mux)
+	s.accessRoutes(mux)
 	s.moduleRoutes(mux)
 	s.avvioRoutes(mux)
 	s.mappaRoutes(mux)

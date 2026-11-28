@@ -602,7 +602,44 @@ const guidaAdminRoutes = [
 // Organizzazioni (tenant) dall'interfaccia, solo per il superamministratore dell'istanza.
 const OrganizationsPage = lazyRouteComponent(() => import("./pages/Organizations"), "OrganizationsPage");
 const organizationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/piattaforma/organizzazioni", component: OrganizationsPage });
-const accessRoutes = [organizationsRoute, adminRoute, auditRoute, modulesRoute, avvioRoute, provaRoute, webhooksRoute, inviteRoute, passwordRoute];
+// Revisione degli accessi (docs/sviluppo/revisione-accessi.md): campagne, conti delle applicazioni,
+// scadenze e «Le mie revisioni» per i revisori.
+const ReviewsPage = lazyRouteComponent(() => import("./pages/access/ReviewsPage"), "ReviewsPage");
+const CampaignPage = lazyRouteComponent(() => import("./pages/access/CampaignPage"), "CampaignPage");
+const AppAccountsPage = lazyRouteComponent(() => import("./pages/access/AppAccountsPage"), "AppAccountsPage");
+const MyReviewsPage = lazyRouteComponent(() => import("./pages/access/MyReviewsPage"), "MyReviewsPage");
+const REVIEW_TABS = ["campagne", "applicazioni", "scadenze"] as const;
+type ReviewTab = (typeof REVIEW_TABS)[number];
+const accessReviewsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/revisioni-accessi",
+  validateSearch: (s: Record<string, unknown>): { tab?: ReviewTab } => ({
+    tab: REVIEW_TABS.includes(s.tab as ReviewTab) ? (s.tab as ReviewTab) : undefined,
+  }),
+  component: function AccessReviewsRoute() {
+    const { tab } = accessReviewsRoute.useSearch();
+    return <ReviewsPage tab={tab ?? "campagne"} />;
+  },
+});
+const accessCampaignRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/revisioni-accessi/$number",
+  component: function AccessCampaignRoute() {
+    const { number } = accessCampaignRoute.useParams();
+    return <CampaignPage key={number} number={number} />;
+  },
+});
+const accessAppRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/revisioni-accessi/applicazioni/$app",
+  component: function AccessAppRoute() {
+    const { app } = accessAppRoute.useParams();
+    return <AppAccountsPage key={app} app={app} />;
+  },
+});
+const myReviewsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/revisioni-accessi", component: MyReviewsPage });
+const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRoute, myReviewsRoute];
+const accessRoutes = [organizationsRoute, adminRoute, auditRoute, modulesRoute, avvioRoute, provaRoute, webhooksRoute, inviteRoute, passwordRoute, ...accessReviewRoutes];
 // Governance → Rischi e incidenti (piano, passo 20): cruscotto, registri e configurazione.
 const RisksPage = lazyRouteComponent(() => import("./pages/Risks"), "RisksPage");
 type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "incidenti" | "configurazione";

@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -262,30 +263,16 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 	return id, err
 }
 
-// Unassign toglie un'assegnazione di ruolo.
+// Unassign toglie un'assegnazione di ruolo (stesse regole delle revoche della revisione, review.go).
 func (s *Service) Unassign(ctx context.Context, a Actor, assignmentID string) error {
 	if !ValidID(assignmentID) {
 		return ErrNotFound
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var roleID string
-		var memberID, groupID *string
-		var perms []string
-		if err := tx.QueryRow(ctx, `select ra.role_id, ra.member_id, ra.group_id, r.permissions from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1`, assignmentID).
-			Scan(&roleID, &memberID, &groupID, &perms); err != nil {
-			return notFound(err)
+		err := a.unassign(ctx, tx, assignmentID, nil)
+		if errors.Is(err, ErrGone) {
+			return ErrNotFound
 		}
-		// Non si toglie un ruolo che non si potrebbe dare (permessi letti prima di toglierlo).
-		if err := a.canGrant(ctx, tx, perms); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, "delete from role_assignments where id = $1", assignmentID); err != nil {
-			return err
-		}
-		if err := ensureAdmin(ctx, tx); err != nil {
-			return err
-		}
-		return a.audit(ctx, tx, "role.unassign", "role", roleID, map[string]any{"assignment": assignmentID, "member": memberID, "group": groupID})
+		return err
 	})
 }
