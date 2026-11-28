@@ -74,7 +74,10 @@ function loadDocs() {
       .split(/\n{2,}/)
       .map((b) => b.trim())
       .find((b) => b && !/^(#|\||```|>|[-*]\s|\d+\.\s)/.test(b));
-    const description = para ? plainText(para).slice(0, 180) : "";
+    // Descrizione: il primo paragrafo, tagliato a fine parola entro 180 caratteri (con «…»).
+    const full = para ? plainText(para) : "";
+    const cut = full.length > 180 ? full.slice(0, 180).replace(/\s+\S*$/, "").replace(/[,;:.\s]+$/, "") + "…" : full;
+    const description = cut;
     docs.set(key, { key, file, rel, md, title, description });
   }
   return { docs, assets };
@@ -82,10 +85,18 @@ function loadDocs() {
 
 const { docs, assets: docAssets } = loadDocs();
 
-const GUIDE_ORDER = [
-  "operativo", "import", "devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-api",
-  "budget-api", "benchmark", "licenza", "licenze-dipendenze",
+// Guide raggruppate per argomento, nell'ordine in cui si mostrano (menu laterale e indice). Una guida
+// nuova che non è in nessun gruppo finisce in «Altre guide», in fondo: va aggiunta qui.
+const GUIDE_GROUPS = [
+  ["start", ["novita", "operativo", "import"]],
+  ["access", ["identita-aziendale", "revisione-accessi"]],
+  ["ai", ["ai", "ai-mcp"]],
+  ["process", ["automazioni"]],
+  ["devsecops", ["rilasci", "test-management", "devsecops-api", "devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm"]],
+  ["grc", ["continuita"]],
+  ["reference", ["budget-api", "benchmark", "licenza", "licenze-dipendenze"]],
 ];
+const GUIDE_ORDER = GUIDE_GROUPS.flatMap(([, keys]) => keys);
 function ordered() {
   const guides = [], dev = [];
   for (const d of docs.values()) (d.key === "sviluppo" || d.key.startsWith("sviluppo/") ? dev : guides).push(d);
@@ -103,6 +114,14 @@ function ordered() {
   return { guides, dev };
 }
 const { guides: GUIDES, dev: DEVDOCS } = ordered();
+// Le guide divise nei gruppi (vuoti esclusi), più «Altre guide» per quelle non assegnate.
+const GUIDE_SECTIONS = (() => {
+  const byKey = new Map(GUIDES.map((d) => [d.key, d]));
+  const out = GUIDE_GROUPS.map(([id, keys]) => ({ id, docs: keys.map((k) => byKey.get(k)).filter(Boolean) })).filter((g) => g.docs.length);
+  const rest = GUIDES.filter((d) => !GUIDE_ORDER.includes(d.key));
+  if (rest.length) out.push({ id: "other", docs: rest });
+  return out;
+})();
 
 const docUrl = (key) => url(`${DOCS_DIR}/${key}/`);
 const sourceUrl = (rel) => `${REPO}/blob/main/${rel}`;
@@ -645,11 +664,20 @@ make web build`;
 /* ------------------------------------------------------------------ documentazione */
 
 function docNav(currentKey) {
-  const item = (d) => `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}>${esc(d.title)}</a></li>`;
+  const G = it.docsIndex.groups;
+  // Nel menu un'etichetta corta: il titolo fino a «:» o «(» (la pagina tiene il titolo intero).
+  const short = (t) => t.split(/:\s|\s\(/)[0].trim();
+  const item = (d) => `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}${short(d.title) !== d.title ? ` title="${esc(d.title)}"` : ""}>${esc(short(d.title))}</a></li>`;
+  const isDev = currentKey === "sviluppo" || currentKey.startsWith("sviluppo/");
+  // Le guide per gruppo, sempre visibili; le note per sviluppatori (una cinquantina) in una voce
+  // chiusa, che si apre solo quando si sta leggendo una di quelle pagine.
+  const guides = GUIDE_SECTIONS.map((g) => `<h2>${esc(G[g.id])}</h2><ul>${g.docs.map(item).join("")}</ul>`).join("");
   return `<nav class="docs-nav" aria-label="${esc(it.docsIndex.nav)}">
       <details open id="docs-menu"><summary>${esc(it.docsIndex.nav)}</summary>
-        <h2>${esc(it.docsIndex.guides)}</h2><ul>${GUIDES.map(item).join("")}</ul>
-        <h2>${esc(it.docsIndex.dev)}</h2><ul>${DEVDOCS.map(item).join("")}</ul>
+        ${guides}
+        <details class="docs-dev"${isDev ? " open" : ""}><summary>${esc(it.docsIndex.dev)} <span class="count">${DEVDOCS.length}</span></summary>
+          <ul>${DEVDOCS.map(item).join("")}</ul>
+        </details>
       </details>
     </nav>
     <script>if (window.matchMedia("(max-width: 1000px)").matches) document.getElementById("docs-menu").removeAttribute("open");</script>`;
@@ -658,7 +686,8 @@ function docNav(currentKey) {
 // Modulo (e quindi colore e icona) a cui appartiene un documento, dal suo nome.
 function docModule(key) {
   const rules = [
-    [/devsecops|pipeline|sbom/, "devsecops"], [/budget|finanz/, "budget"],
+    [/devsecops|pipeline|sbom|rilasci|test-management|commit/, "devsecops"], [/budget|finanz/, "budget"],
+    [/continuita/, "grc"], [/automazioni/, "demand"],
     [/import|lavoro|board|timesheet|coinvolgi|delivery/, "work"], [/knowledge|licen/, "knowledge"],
     [/grc|rischi|conformit|controlli|auditor|dpo|requisiti|versioni/, "grc"],
     [/demand|percorso|processi|scorecard|regole|cabina|governance|catalogo/, "demand"], [/architett/, "arch"],
@@ -702,7 +731,7 @@ function docsIndexPage(L) {
       ${notice}
       <h2 id="guide" class="h-plain">${esc(D.guides)}</h2>
       <p>${esc(D.guidesText)}</p>
-      ${list(GUIDES)}
+      ${GUIDE_SECTIONS.map((g) => `<h3 class="doc-group">${esc(D.groups[g.id])}</h3>${list(g.docs)}`).join("")}
       <h2 id="sviluppatori" class="h-plain">${esc(D.dev)}</h2>
       <p>${esc(D.devText)}</p>
       ${list(DEVDOCS)}

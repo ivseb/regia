@@ -13,6 +13,8 @@ Il modulo si accende da **Configurazione → Moduli → Gestione dei test**; il 
 
 Dove: **Lavoro → Test**.
 
+![Il piano dei test: le cartelle a sinistra, i casi con chiave, tipo, numero di passi ed esito a destra](img/test-piano.webp)
+
 I casi di test stanno negli spazi di lavoro, accanto alle story che verificano. Ogni spazio ha il suo piano, diviso in **cartelle** ad albero.
 - A sinistra le cartelle, con il numero di casi (una cartella conta anche le sue sottocartelle).
 - A destra i casi della cartella scelta, con tipo, numero di passi, cosa verificano e l'ultimo esito.
@@ -45,6 +47,8 @@ Nella pagina di story, epic, bug e requisiti compare la scheda **Test**, con i c
 ## Cicli di test
 
 Dove: **Lavoro → Test → Cicli**.
+
+![Un ciclo di regressione: applicazione, versione e ambiente, avanzamento come lo conta il gate, esito di ogni caso e il bug creato dal passo fallito](img/test-ciclo.webp)
 
 Un **ciclo** raccoglie i casi da eseguire su una versione di un'applicazione, in un ambiente. **Nuovo ciclo** chiede:
 - nome, applicazione, versione e ambiente (per esempio «collaudo»);

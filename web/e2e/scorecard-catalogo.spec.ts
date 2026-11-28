@@ -43,8 +43,9 @@ test("scorecard: peso e regola di proposta dal modulo, poi pubblica", async ({ p
   await expect(editor.getByRole("button", { name: /^Pubblica la v/ })).toBeDisabled();
   const lista = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/scorecards");
   const key = lista.items[0].key;
+  // Il pulsante si disabilita già mentre la pubblicazione è in corso: si aspetta che la bozza sparisca.
+  await expect.poll(async () => (await call<{ draft: unknown }>(page.request, "GET", `/api/v1/scorecards/${key}`)).draft, { timeout: 15000 }).toBeNull();
   const sc = await call<{ current: { definition: Def }; draft: unknown }>(page.request, "GET", `/api/v1/scorecards/${key}`);
-  expect(sc.draft).toBeNull();
   const c0 = sc.current.definition.criteria[0];
   expect(c0.weight).toBe(prima + 7);
   expect(c0.suggest?.length ?? 0).toBeGreaterThan(0);

@@ -81,9 +81,20 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
   const { id } = await newRequest(req, uniq("Richiesta con regola a frase"));
   await req.dispose();
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
+  // La richiesta deve seguire il processo di prova (priorità 1). Se non è così, il messaggio dice in
+  // quale versione è finita: è la prima cosa da sapere quando il test fallisce solo in CI.
+  const proc = await call<{ versions: { id: string; number: number; status: string }[] }>(page.request, "GET", `/api/v1/processes/${key}`);
+  const nostre = proc.versions.map((v) => v.id);
+  const el = await call<{ element: { process_version_id: string | null } }>(dm, "GET", `/api/v1/elements/${id}`);
+  expect(nostre, `la richiesta segue la versione ${el.element.process_version_id}, non il processo di prova ${key}`).toContain(el.element.process_version_id);
   for (const to of ["Triage", "Valutazione"]) await call(dm, "POST", `/api/v1/elements/${id}/transitions`, { to, comment: "Passaggio dei test end-to-end." });
   await expect
-    .poll(async () => JSON.stringify((await call(dm, "GET", `/api/v1/elements/${id}/reviews`)).items))
+    .poll(async () => JSON.stringify((await call(dm, "GET", `/api/v1/elements/${id}/reviews`)).items), {
+      timeout: 20000,
+      message: `parere non aperto; voci delle regole nella storia: ${JSON.stringify(
+        ((await call<{ items?: { kind?: string; payload?: unknown }[] }>(dm, "GET", `/api/v1/elements/${id}/activity`)).items ?? []).filter((a) => a.kind === "rule").slice(-8),
+      )}`,
+    })
     .toContain("parere_compliance");
   await dm.dispose();
   // Il processo di prova vale per le richieste nuove (priorità 1: la più alta): lo si archivia subito.

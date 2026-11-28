@@ -437,6 +437,7 @@ main { display: block; }
 .rel-list span { display: block; color: var(--muted); font-size: 15.5px; }
 .doc-cards { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .doc-cards li { margin: 0; }
+.doc-cards .m-platform { grid-column: auto; }
 .doc-cards a {
   display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 18px 20px; border: 2px solid var(--rule); color: var(--fg); text-decoration: none;
   background: linear-gradient(color-mix(in srgb, var(--mc) 6%, var(--bg)), var(--bg) 70%);
@@ -467,6 +468,12 @@ main { display: block; }
 .docs-nav a:hover { background: var(--sel); }
 .docs-nav a[aria-current="page"] { border-left-color: var(--accent); font-weight: 700; background: var(--sel); }
 .docs-nav summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.docs-nav h2:first-of-type { margin-top: 8px; }
+.docs-dev { margin-top: 24px; border-top: 2px solid var(--rule); }
+.docs-dev > summary { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.docs-dev > summary .count { font-family: var(--mono, monospace); letter-spacing: 0; text-transform: none; margin-left: 4px; }
+.docs-dev[open] > summary { color: var(--fg); }
+.doc-group { font-size: 18px; margin: 32px 0 12px; }
 .docs-toggle { display: none; }
 .article { min-width: 0; max-width: 84ch; }
 .article h1 { font-size: clamp(30px, 4vw, 42px); margin-bottom: 20px; }

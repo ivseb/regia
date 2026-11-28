@@ -40,6 +40,24 @@ END=$(python3 -c "import datetime; print((datetime.date.today()+datetime.timedel
 CYCLE=$(call admin POST /api/v1/testing/cycles "{\"name\":\"Regressione area riservata 3.2\",\"application\":\"WEB-AR\",\"version\":\"3.2.0\",\"environment\":\"collaudo\",\"starts_on\":\"$START\",\"ends_on\":\"$END\"}" | py 'd.get("id","")')
 if [ -n "$CYCLE" ]; then
   call admin POST /api/v1/testing/cycles/$CYCLE/items "{\"folder\":\"$F_AREA\",\"deep\":true,\"assignee\":\"$ADMIN\"}" > /dev/null
+  # Due esecuzioni, così il ciclo mostra l'avanzamento: il primo caso superato, il secondo fallito
+  # al secondo passo con il bug creato dal passo (collegato al ciclo).
+  ITEMS=$(call admin GET /api/v1/testing/cycles/$CYCLE | py '" ".join(i["id"]+":"+str(i["steps"]) for i in d["items"][:2])')
+  K=0
+  for it in $ITEMS; do
+    K=$((K+1)); IID=${it%%:*}; NS=${it##*:}
+    RUN=$(call admin POST /api/v1/testing/items/$IID/runs | py 'd.get("id","")')
+    [ -z "$RUN" ] && continue
+    for n in $(seq 1 "$NS"); do
+      if [ $K -eq 2 ] && [ $n -eq 2 ]; then
+        call admin PUT /api/v1/testing/runs/$RUN/steps/$n '{"status":"failed","actual":"Dopo il rinnovo la pagina torna al login invece che all area riservata."}' > /dev/null
+        call admin POST /api/v1/testing/runs/$RUN/steps/$n/bug '{"space":"WEB","title":"Dopo il rinnovo della password si torna al login","priority":"Alta"}' > /dev/null
+      else
+        call admin PUT /api/v1/testing/runs/$RUN/steps/$n '{"status":"passed"}' > /dev/null
+      fi
+    done
+    call admin POST /api/v1/testing/runs/$RUN/finish '{}' > /dev/null
+  done
 fi
 
 N=$(call admin GET "/api/v1/testing/plan?space=WEB" | py 'd["total"]')
