@@ -227,7 +227,11 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           {canCreate && (
             <button className="btn btn-primary flex-1 justify-center" aria-haspopup="dialog" aria-keyshortcuts="c" onClick={() => openCreate()}>
               {t("tastiera.create.button")}
-              <kbd className="font-mono text-[11px] font-normal opacity-80">c</kbd>
+              {/* La scorciatoia come un tasto: piena opacità, centrata sulla riga e con un bordo, così
+                  sul colore d'accento non sembra una lettera tagliata. */}
+              <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-current/50 px-1 font-mono text-[11px] leading-none font-semibold">
+                C
+              </kbd>
             </button>
           )}
           <button className="btn flex-1 justify-center md:flex-none" aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t("tastiera.help.open")} title={t("tastiera.help.open")} onClick={() => setHelpOpen(true)}>

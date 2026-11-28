@@ -1,0 +1,96 @@
+# Novità
+
+Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
+
+## 28 novembre 2026: integrazioni aziendali, rilasci certificati, automazioni
+
+**Accessi aziendali senza lavoro manuale.** Regia si collega al login aziendale (OIDC) e ne legge i gruppi. Ogni gruppo aziendale si collega a mano a un gruppo di Regia, così è sempre chiaro chi dà quali permessi. Con SCIM 2.0 utenti e gruppi si sincronizzano da soli: chi lascia l'azienda perde l'accesso anche qui. Gli esterni entrano senza ruoli finché qualcuno non glieli dà, e nessuno può assegnare permessi che non ha. → [Identità aziendale](identita-aziendale.md)
+
+**Rilasci che si raccontano da soli.**
+- Ogni rilascio ha la sua pagina, con le novità e le correzioni che contiene, e le note di rilascio pronte da copiare. Con l'AI le puoi riscrivere in linguaggio da business.
+- Su richieste, epic e story compare «In produzione dal…», con la percentuale del lavoro già uscito.
+- Un commit con `fixes HL-12` chiude l'elemento passando dal suo processo, se lo accendi.
+
+→ [Rilasci](rilasci.md)
+
+**Certificazione del rilascio.** Una pagina per ogni change, a un indirizzo fisso da incollare nella change. Raccoglie:
+- la change, gli elementi e i test;
+- Sonar, le vulnerabilità e la decisione del gate.
+
+Si genera in versioni numerate con impronta, e diventa un'evidenza per l'audit. → [Rilasci](rilasci.md#certificazione-del-rilascio)
+
+**ServiceNow e ALM/Quality Center, in lettura.**
+- Da ServiceNow, incidenti e change entrano nelle metriche DORA, nel gate di rilascio e nella certificazione, con stato e approvazione della change.
+- Da ALM/Quality Center arrivano i test set e i difetti aperti della change. Una regola del gate può fermare un rilascio con test non superati.
+
+→ [ServiceNow](devsecops-servicenow.md), [ALM/Quality Center](devsecops-alm.md)
+
+**Automazioni.** Le regole dei processi scattano anche quando cambia un campo, qualche giorno prima o dopo una data, oppure ogni giorno o ogni settimana. Possono:
+- impostare campi;
+- mandare notifiche;
+- commentare;
+- creare elementi collegati;
+- chiamare un webhook.
+
+Ogni regola si legge come una frase, con l'anteprima di quanti elementi toccherà. → [Automazioni](automazioni.md)
+
+**Continuità operativa.** BIA delle funzioni di business, RTO e RPO richiesti contro quelli dichiarati, piani e test di resilienza. Il punto di forza sono le incoerenze trovate sul grafo, come un servizio che promette di ripartire in un'ora ma dipende da uno che riparte in un giorno. Il modulo si accende da Configurazione → Moduli. → [Continuità operativa](continuita.md)
+
+**Questionari precompilati dall'AI.** Nelle valutazioni l'AI propone le risposte e dice da dove le ha prese e quanto è sicura. Tu confermi, correggi o scarti. → [AI](ai.md)
+
+**Assistente più rapido.**
+- Risponde in pochi secondi invece che in oltre un minuto.
+- Formatta le risposte in modo leggibile e mostra subito la tua domanda nella conversazione.
+- Quando gli chiedi di aggiornare un elemento, può proporre anche assegnatario, responsabile, campi e fase.
+
+→ [AI](ai.md)
+
+## 27 novembre 2026: l'intelligenza artificiale, in sei ondate
+
+**Un assistente che lavora con i tuoi permessi.** Fa domande in linguaggio naturale sui dati di Regia, legge e cerca con gli stessi permessi della persona, e propone modifiche che restano da confermare. Ogni chiamata è registrata, con un budget mensile.
+
+**Domande sul grafo.** «Quali applicazioni critiche hanno vulnerabilità scadute?» diventa una query di Regia, visibile e salvabile come vista.
+
+**Server MCP.** I client AI esterni, per esempio quelli degli sviluppatori, interrogano Regia con il token della persona. → [Collegare i client MCP](ai-mcp.md)
+
+**Assistente nella scheda.**
+- Riassunto dell'elemento, «Cosa manca per decidere» e bozze di testo.
+- Quando crei una richiesta, cerca i duplicati e propone i campi.
+
+**Wiki personale.** Le tue pagine di appunti su progetti, comitati e decisioni, aggiornate in background dall'AI con quello che segui. Ogni modifica si può annullare.
+
+**Conformità assistita.**
+- Proposte di collegamento fra evidenze e controlli.
+- Bozze di policy e runbook.
+- Bozza della notifica DORA di un incidente.
+
+**Il fornitore che preferisci.** Claude, anche via AWS Bedrock e Google Vertex con i dati in Europa; OpenAI; Gemini; Ollama o qualunque servizio compatibile OpenAI sulla tua rete. Puoi scegliere quanto ragiona ogni modello. → [AI](ai.md)
+
+**Progetti, completati.** Dipendenze tra progetti, progetti sulle applicazioni, budget e status report sul progetto, riepilogo dei report sulla richiesta.
+
+**Linguaggio di query più potente.** Relazioni e sottoquery: «applicazioni collegate a rischi aperti».
+
+## 26 novembre 2026: progetti e un'interfaccia più leggera
+
+**Progetti.**
+- Il progetto sta sopra le epiche, con un piano a fasi e un Gantt con percorso critico e baseline.
+- Il lavoro si consegna in modo agile, a cascata o dal fornitore, con SAL e deliverable.
+- Ci sono change request e tolleranze, e la Panoramica del project manager.
+
+**Commit collegati agli elementi.** Da GitHub e Gitea, con il blocco «Codice» nella scheda e il lead time DORA dal primo commit.
+
+**Un'interfaccia più semplice.**
+- Il menu dell'amministratore passa da circa 59 a 24 voci.
+- Le pagine principali hanno i colori dei moduli.
+- Il tema scuro è più riposante.
+
+**Lavoro di ogni giorno.**
+- Timesheet da approvare direttamente da «Da fare».
+- Ore importabili da CSV.
+- Board e backlog per ogni tipo di lavoro.
+
+**Modello «Persona sola / home lab».** Un passo solo per partire da soli: tipi, flusso a quattro fasi e board kanban.
+
+## 25 novembre 2026: prima versione pubblica
+
+Regia diventa open source (AGPL). Demand e portafoglio, SDLC con stage-gate, work management, knowledge, DevSecOps, rischi e conformità, architettura enterprise: un solo binario con Postgres incluso, e i dati restano a casa tua.

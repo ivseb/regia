@@ -25,6 +25,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Budget collegato all'albero](sviluppo/budget-collegamento.md): «Attinge da» nel budget di un elemento, disponibile del nodo, budget di progetto nella scheda del nodo.
 - [Architettura enterprise](sviluppo/architettura-ea.md): capacità, applicazioni, dipendenze, diagrammi.
 - [Accessi e persone](sviluppo/accessi.md): OIDC, token API, MFA, webhook, permessi lungo i gruppi, moduli per tenant.
+- [Identità aziendale](sviluppo/identita-aziendale.md): OIDC completo con i gruppi dell'IdP mappati a mano sui gruppi di Regia, SCIM 2.0, esterni a zero ruoli, nessuna scalata dei permessi ([guida per chi amministra](identita-aziendale.md)).
 - [Nomi per lingua di fasi e opzioni](sviluppo/etichette-lingua.md): `labels` di fasi e opzioni, traduzioni in Campi e nell'editor dei processi.
 - [Scorecard e catalogo dei requisiti](sviluppo/scorecard-catalogo.md): editor visuali, pesi, regole con il costruttore, import CSV delle voci.
 - [Processi guidati](sviluppo/processi-guidati.md): diagramma adattivo, «Aggiungi un passo», priorità, mappa dei processi, rischi e incidenti a righe.
@@ -33,6 +34,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Primo avvio guidato](sviluppo/primo-avvio.md): «Inizia da qui», modelli per tipo di azienda (banca/assicurazione), cosa è applicato e ripristino, stati vuoti.
 - [Modello «Persona sola / home lab»](sviluppo/modello-persona-sola.md): in un passo moduli, tipi Attività/Bug/Idea, flusso a quattro fasi, solo la priorità e una board kanban senza sprint con la chiave scelta.
 - [Regole a frase](sviluppo/regole-frase.md): «Quando… solo se… allora…» nell'editor dei processi e «Quando si apre» nelle valutazioni.
+- [Automazioni](sviluppo/automazioni.md): regole su cambio di campo, a tempo e periodiche; azioni che impostano campi, notificano, commentano, creano elementi collegati e chiamano webhook; idempotenza e niente cicli ([guida](automazioni.md)).
 - [Catalogo del portale](sviluppo/catalogo-portale.md): voci di catalogo, editor visivo del modulo, instradamento, richieste simili e una bozza per voce.
 - [Percorso della richiesta](sviluppo/percorso-richiesta.md): dove siamo, chi è coinvolto, catena richiesta → impatti → epic → story, cosa succede dopo, «Cosa faccio adesso» e termini spiegati.
 - [Coinvolgi un team](sviluppo/coinvolgi-team.md): procedura guidata che scrive tipo di valutazione, regola (parere e/o impatto) e nuova versione del processo, con anteprima.
@@ -45,14 +47,15 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Lavoro](sviluppo/lavoro.md): pianificazione e tempo, commenti e notifiche, work management, import, viste salvate, «Da fare», etichette nelle liste (`etichetta:`) e board paginata con tutti gli sprint.
 - [Timesheet nel motore delle approvazioni](sviluppo/timesheet-approvazioni.md): settimana inviata come richiesta `timesheet` in «Le mie approvazioni», deleghe, notifiche di invio ed esito.
 - [Requisiti e gate di rilascio](sviluppo/requisiti.md): requisiti, verifica, deroghe, gate; requisiti veri dalle regole dei questionari (origine `questionnaire`).
-- [AI](sviluppo/ai.md): impostazioni del tenant, adattatori Anthropic e compatibile OpenAI (cache del prompt e streaming), registro e budget, strumenti con i permessi della persona, assistente, domande sul grafo, server MCP, wiki personale, GRC assistito (collegamenti evidenza → controllo, bozze di policy e runbook, notifica DORA), fornitore finto ([guida per chi amministra](ai.md), [collegare i client MCP](ai-mcp.md)).
-- [DevSecOps](sviluppo/devsecops.md): vulnerabilità, connettori GitHub, GitLab e Gitea ([guida Gitea](devsecops-gitea.md)), gate, politica della pipeline, DORA.
-- [Commit collegati agli elementi](sviluppo/commit-elementi.md): commit e PR unite di GitHub e Gitea con le chiavi degli spazi (`HL-12`), blocco «Codice» nella scheda, lead time DORA dal primo commit.
+- [AI](sviluppo/ai.md): impostazioni del tenant, adattatori Anthropic e compatibile OpenAI (cache del prompt e streaming), registro e budget, strumenti con i permessi della persona, assistente, domande sul grafo, server MCP, wiki personale, GRC assistito (collegamenti evidenza → controllo, bozze di policy e runbook, notifica DORA), questionari precompilati con fonte e confidenza, ragionamento configurabile, fornitore finto ([guida per chi amministra](ai.md), [collegare i client MCP](ai-mcp.md)).
+- [DevSecOps](sviluppo/devsecops.md): vulnerabilità, connettori GitHub, GitLab, Gitea, ServiceNow e ALM/Quality Center in lettura ([guida Gitea](devsecops-gitea.md), [ServiceNow](devsecops-servicenow.md), [ALM](devsecops-alm.md)), gate, politica della pipeline, DORA.
+- [Commit collegati agli elementi](sviluppo/commit-elementi.md): commit e PR unite di GitHub e Gitea con le chiavi degli spazi (`HL-12`), blocco «Codice» nella scheda, lead time DORA dal primo commit; pagina del rilascio, note di rilascio, «In produzione dal…», chiusura con le parole chiave e certificazione del rilascio ([guida](rilasci.md)).
 - [Knowledge](sviluppo/knowledge.md): documenti della knowledge base.
 - [Editor Knowledge a blocchi](sviluppo/knowledge-blocchi.md): blocchi sopra il Markdown, «/», maniglia, pannello «evidenza di…», nota clean-room.
 - [Rischi, conformità e crisi](sviluppo/grc.md): rischi, fornitori ICT, incidenti, conformità, vista di crisi.
 - [Vista DPO](sviluppo/vista-dpo.md): registro dei trattamenti, DPIA, violazioni con le 72 ore, flussi di dati.
 - [Spazio dell'auditor](sviluppo/spazio-auditor.md): incarico, campionamento, richieste di evidenza, rilievi.
 - [Controlli vivi](sviluppo/controlli-vivi.md): efficacia proposta dal sistema e confermata, evidenze automatiche, rischio ↔ controlli, mappatura guidata.
+- [Continuità operativa](sviluppo/continuita.md): BIA delle capability, RTO e RPO richiesti e dichiarati, incoerenze sul grafo, piani e test di resilienza ([guida](continuita.md)).
 
 Una funzione nuova si documenta in un file nuovo sotto `docs/sviluppo/`; l'indice qui sopra lo aggiorna chi unisce.

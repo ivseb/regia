@@ -114,8 +114,10 @@ File: `certification.go`, `web/src/pages/Certificazione.tsx`. Il PDF è la stamp
   idempotente per change e versione). Senza mappatura non nasce nulla e la pagina lo dice.
   Con un controllo mappato sulla sorgente `tests` nasce anche l'evidenza dell'esito dei test del change
   (collettore `devsecops.tests`).
-- Stato e approvazione della change da ServiceNow: si aggiungono quando la sessione ServiceNow avrà
-  fissato i campi di `changes`.
+- Stato e approvazione della change da ServiceNow: la sezione della change legge `servicenow_changes`
+  (migrazione 0095) per numero o per alias, se la tabella c'è. Mostra lo stato grezzo, l'approvazione, il
+  tipo, le finestre pianificata ed effettiva e il link al record. Vedi
+  [devsecops-servicenow.md](../devsecops-servicenow.md).
 
 ## Dati (migrazione 0105)
 `devsecops_release_settings` (chiusura e sezioni della certificazione), `devsecops_space_close`
