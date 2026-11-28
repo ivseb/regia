@@ -19,13 +19,18 @@ func cmdDevServiceNow(ctx context.Context, args []string) error {
 	password := fs.String("password", "finta-password-sviluppo", "password dell'utente di servizio")
 	clientID := fs.String("client-id", "regia-finto", "id del client OAuth (client credentials)")
 	clientSecret := fs.String("client-secret", "finto-segreto-sviluppo", "segreto del client OAuth")
+	regiaDemo := fs.Bool("regia-demo", false, "dati allineati al tenant «demo» di Regia (applicazioni e numeri di change dei dati demo)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	s := fakeservicenow.New()
 	s.AddUser(*user, *password)
 	s.AddClient(*clientID, *clientSecret)
-	fakeservicenow.Demo(s, time.Now())
+	if *regiaDemo {
+		fakeservicenow.DemoRegia(s, time.Now())
+	} else {
+		fakeservicenow.Demo(s, time.Now())
+	}
 	fmt.Printf(`Finto ServiceNow in ascolto su http://%s (dati inventati).
 
 Per provarlo in Regia (serve --dev: la protezione SSRF accetta http e localhost):

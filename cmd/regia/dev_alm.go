@@ -21,6 +21,7 @@ func cmdDevALM(ctx context.Context, args []string) error {
 	clientSecret := fs.String("client-secret", "finto-segreto-sviluppo", "segreto dell'API key")
 	legacy := fs.Bool("legacy", false, "si comporta come ALM 12.60-14.x: l'API key entra solo da rest/oauth2/login")
 	xsrf := fs.Bool("xsrf", true, "come ALM 16.00 e successivi: le chiamate non GET vogliono X-XSRF-TOKEN")
+	regiaDemo := fs.Bool("regia-demo", false, "dati allineati al tenant «demo» di Regia (applicazioni e numeri di change dei dati demo)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -31,7 +32,11 @@ func cmdDevALM(ctx context.Context, args []string) error {
 	if loc, err := time.LoadLocation("Europe/Rome"); err == nil {
 		s.Loc = loc
 	}
-	fakealm.Demo(s, time.Now())
+	if *regiaDemo {
+		fakealm.DemoRegia(s, time.Now())
+	} else {
+		fakealm.Demo(s, time.Now())
+	}
 	fmt.Printf(`Finto ALM/Quality Center in ascolto su http://%s/qcbin (dati inventati).
 
 Per provarlo in Regia (serve --dev: la protezione SSRF accetta http e localhost):

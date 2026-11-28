@@ -32,8 +32,8 @@ func cmdDev(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] != "fake-github" {
 		return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
 			"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
-			"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …]\n" +
-			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …]")
+			"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
+			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]")
 	}
 	fs := flag.NewFlagSet("dev fake-github", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8122", "indirizzo di ascolto")

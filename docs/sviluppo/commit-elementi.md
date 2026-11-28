@@ -3,6 +3,13 @@
 Nato dal pilota «Home lab»: i connettori leggevano release, deploy e controlli ma non i commit, quindi
 «HL-12» in un messaggio non legava nulla e il lead time DORA restava vuoto.
 
+## Commit dall'API di push
+`POST /api/v1/devsecops/commits` (`Service.PushCommits` in `push.go`, permesso `devsecops.write`) per le
+pipeline senza connettore: servizio già registrato (altrimenti 422), al massimo 1000 commit, `sha` e `at`
+obbligatori. Passa da `IngestCommits` come i connettori, chiusura con le parole chiave compresa. La
+ricevuta dice i collegamenti nuovi; un invio ripetuto risponde 200. Test:
+`internal/itest/devsecops_push_commits_test.go`. Guida: [devsecops-api.md](../devsecops-api.md).
+
 ## Lettura dei commit (GitHub e Gitea)
 - Pacchetto `internal/modules/devsecops/connectors/commitsync`: la logica dei cursori è una sola, i
   connettori forniscono solo la lettura (`Source`). GitLab resta fuori.
