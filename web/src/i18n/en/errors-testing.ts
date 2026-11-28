@@ -15,7 +15,7 @@ export default {
   "errors.validation.testing.application": "The application does not exist.",
   "errors.validation.testing.automation_exists": "There is already a case with this identifier for the application.",
   "errors.validation.testing.version_conflict": "Someone changed the steps in the meantime: reload and try again.",
-  "errors.validation.testing.imported": "The case comes from ALM and is read-only.",
+  "errors.validation.testing.imported": "The cycle comes from ALM and is read-only.",
   "errors.validation.testing.cover_target": "A case verifies a story, an epic, a bug or a requirement, not another case.",
   "errors.validation.testing.cycle_status": "Invalid cycle status.",
   "errors.validation.testing.case_obsolete": "An obsolete case cannot be planned.",
@@ -35,4 +35,9 @@ export default {
   "errors.validation.testing.junit_empty": "The file contains no tests.",
   "errors.validation.testing.junit_too_many": "At most 5000 tests per file: split the file.",
   "errors.validation.testing.junit_space": "There is no work space for automated cases: specify one.",
+  "errors.validation.testing.alm_unavailable": "The ALM connector is not available in this instance.",
+  "errors.validation.testing.alm_project": "The project is not one of the ALM integration's projects.",
+  "errors.validation.testing.alm_session": "Could not sign in to ALM: test the connection in the connector.",
+  "errors.validation.testing.alm_busy": "A migration of this project is already running.",
+  "errors.validation.testing.alm_not_running": "The migration is not running.",
 } satisfies Translation<typeof it>;

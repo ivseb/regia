@@ -522,6 +522,27 @@ func (c *Client) Entities(ctx context.Context, q Query, each func(Entity) (stop 
 	return nil
 }
 
+// Count dice quante entità della collezione rispondono al filtro (TotalResults), leggendo una
+// pagina di un'entità sola: serve all'anteprima della migrazione.
+func (c *Client) Count(ctx context.Context, q Query) (int, error) {
+	path := "/rest/domains/" + url.PathEscape(q.Domain) + "/projects/" + url.PathEscape(q.Project) + "/" + q.Collection
+	v := url.Values{}
+	if q.Filter != "" {
+		v.Set("query", "{"+q.Filter+"}")
+	}
+	v.Set("fields", "id")
+	v.Set("page-size", "1")
+	v.Set("start-index", "1")
+	var out entitiesJSON
+	if err := c.get(ctx, path, v, &out); err != nil {
+		return 0, err
+	}
+	return out.TotalResults, nil
+}
+
+// BaseURL è l'indirizzo di qcbin del client (per i link agli allegati).
+func (c *Client) BaseURL() string { return c.o.BaseURL }
+
 // ParseTime legge una data di ALM nell'ora del server; vuota o non valida = nil. Accetta anche
 // la sola data (exec-date) e la data con l'ora separata (execution-date ed execution-time).
 func (c *Client) ParseTime(s string) *time.Time { return ParseTime(s, c.o.Location) }

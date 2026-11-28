@@ -861,7 +861,9 @@ const testRunRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 const TestConfigPageTM = lazy(() => import("./pages/test/TestConfigPage").then((m) => ({ default: m.TestConfigPage }))); // i18n-ok: codice TypeScript letto come testo
 const testConfigRoute = eaPage("/configurazione/test", TestConfigPageTM);
-const testingRoutes = [testPlanRoute, testCyclesRoute, testCycleRoute, testRunRoute, testConfigRoute];
+const MigrationPageTM = lazy(() => import("./pages/test/MigrationPage").then((m) => ({ default: m.MigrationPage }))); // i18n-ok: codice TypeScript letto come testo
+const testMigrationRoute = eaPage("/test/migrazione", MigrationPageTM);
+const testingRoutes = [testPlanRoute, testCyclesRoute, testCycleRoute, testRunRoute, testConfigRoute, testMigrationRoute];
 
 // DevSecOps: connettore GitHub e profili di pipeline (Configurazione → Integrazioni → GitHub).
 const GitHubPage = lazyRouteComponent(() => import("./pages/GitHub"), "GitHubPage");

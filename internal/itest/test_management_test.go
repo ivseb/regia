@@ -12,16 +12,19 @@ import (
 	"time"
 
 	"regia/internal/api"
+	"regia/internal/devtools/fakealm"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
+	almconn "regia/internal/modules/devsecops/connectors/alm"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/secretbox"
 	"regia/internal/platform/tenant"
 )
 
@@ -35,7 +38,10 @@ type tmEnv struct {
 	admin, qa, tester, viewer *user
 }
 
-func newTMEnv(t *testing.T, prefix string) *tmEnv {
+func newTMEnv(t *testing.T, prefix string) *tmEnv { return newTMEnvWith(t, prefix, nil) }
+
+// newTMEnvWith come newTMEnv, con il connettore ALM (per la migrazione).
+func newTMEnvWith(t *testing.T, prefix string, almSvc *almconn.Service) *tmEnv {
 	t.Helper()
 	d := needDB(t)
 	ctx := context.Background()
@@ -46,7 +52,7 @@ func newTMEnv(t *testing.T, prefix string) *tmEnv {
 		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
 		Requirements: rq, Devsecops: devsecops.Register(eng, rq), GRC: grc.Register(eng),
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(), ALM: almSvc,
 	})
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
@@ -499,5 +505,170 @@ func TestGestioneTestJUnitEStrumento(t *testing.T) {
 	qa.do("PUT", base+"/settings", map[string]any{"source": "both"}, http.StatusOK)
 	if planned() != 3 {
 		t.Fatal("di nuovo entrambi")
+	}
+}
+
+// Gestione dei test, ondata 4: migrazione da ALM con lo storico (finto ALM): anteprima con le
+// persone da abbinare, cartelle e casi con i passi dal Test Plan, test set importati con gli
+// esiti, esecuzioni con i passi, difetti (gli aperti come bug), allegati come link; rieseguire
+// non duplica; annullare toglie tutto.
+func TestGestioneTestMigrazioneALM(t *testing.T) {
+	d := needDB(t)
+	fake := fakealm.New()
+	fake.AddAPIKey("regia-client", "segreto-api-key-di-prova")
+	rome, _ := time.LoadLocation("Europe/Rome")
+	fake.Loc = rome
+	now := time.Now()
+	fakealm.Demo(fake, now)
+	fakealm.DemoPlan(fake, now)
+	fakeSrv := httptest.NewServer(fake.Handler())
+	t.Cleanup(fakeSrv.Close)
+	box := secretbox.Random()
+	svc := almconn.New(almconn.Options{DB: d, Box: box, AllowPrivate: true, Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})), Timeout: 5 * time.Second})
+	e := newTMEnvWith(t, "tm4", svc)
+	const base = "/api/v1/testing"
+	admin, qa, viewer, tester := e.admin, e.qa, e.viewer, e.tester
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	num := func(v any) int { f, _ := v.(float64); return int(f) }
+
+	admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Ordini online", "code": "ORD"}, http.StatusCreated)
+	integ := admin.do("POST", "/api/v1/devsecops/alm/integrations", map[string]any{"name": "ALM", "base_url": fakeSrv.URL, "auth": "apikey", "client_id": "regia-client",
+		"client_secret": "segreto-api-key-di-prova", "private_network": true,
+		"projects": []any{map[string]any{"domain": "QUALITA", "project": "Ordini_online"}}}, http.StatusCreated)["id"].(string)
+
+	// --- Fonti e anteprima ---------------------------------------------------------------------
+	viewer.do("GET", base+"/alm-imports/sources", nil, http.StatusForbidden)
+	src := list(qa.do("GET", base+"/alm-imports/sources", nil, http.StatusOK)["items"])
+	if len(src) != 1 || list(cObj(src[0])["projects"])[0] != "QUALITA/Ordini_online" {
+		t.Fatalf("fonti: %s", jsonString(src))
+	}
+	qa.do("POST", base+"/alm-imports/preview", map[string]any{"integration": integ, "project": "QUALITA/Pagamenti"}, http.StatusUnprocessableEntity)
+	pv := qa.do("POST", base+"/alm-imports/preview", map[string]any{"integration": integ, "project": "QUALITA/Ordini_online"}, http.StatusOK)
+	cnt := cObj(pv["counts"])
+	if num(cnt["tests"]) != 5 || num(cnt["test-folders"]) != 4 || num(cnt["design-steps"]) != 8 || num(cnt["runs"]) < 8 || len(list(pv["users"])) != 1 ||
+		cObj(list(pv["users"])[0])["login"] != "tester.finto" {
+		t.Fatalf("anteprima: %s", jsonString(pv))
+	}
+
+	// --- Migrazione --------------------------------------------------------------------------
+	in := map[string]any{"integration": integ, "project": "QUALITA/Ordini_online", "space": "WEB", "application": "ORD",
+		"options": map[string]any{"runs": true, "run_steps": true, "defects": true, "users": map[string]string{"tester.finto": tester.member}}}
+	viewer.do("POST", base+"/alm-imports", in, http.StatusForbidden)
+	job := qa.do("POST", base+"/alm-imports", in, http.StatusAccepted)
+	jid := job["id"].(string)
+	wait := func() map[string]any {
+		t.Helper()
+		for range 300 {
+			v := qa.do("GET", base+"/alm-imports/"+jid, nil, http.StatusOK)
+			if v["status"] != "queued" && v["status"] != "running" {
+				return v
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatal("la migrazione non finisce")
+		return nil
+	}
+	done := wait()
+	c := cObj(done["counts"])
+	if done["status"] != "done" || num(c["folders"]) != 3 || num(c["cases"]) != 5 || num(c["steps"]) != 8 || num(c["sets"]) != 3 || num(c["items"]) != 12 ||
+		num(c["runs"]) < 8 || num(c["run_steps"]) < 16 || num(c["defects"]) != 2 || num(c["bugs"]) != 1 || num(c["attachments"]) != 1 {
+		t.Fatalf("migrazione: %s", jsonString(done))
+	}
+
+	// Piano: cartelle dal Test Plan, casi con i passi senza HTML, fase dallo stato di ALM.
+	pl := viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusOK)
+	folders := []string{}
+	for _, f := range list(pl["folders"]) {
+		folders = append(folders, cObj(f)["name"].(string))
+	}
+	if strings.Join(folders, ",") != "Acquisto,Automatici,Funzionali" && !strings.Contains(strings.Join(folders, ","), "Acquisto") {
+		t.Fatalf("cartelle: %v", folders)
+	}
+	var login map[string]any
+	for _, it := range list(pl["items"]) {
+		if strings.HasPrefix(cObj(it)["title"].(string), "Login") {
+			login = cObj(it)
+		}
+	}
+	if login == nil {
+		t.Fatalf("caso Login non importato: %s", jsonString(pl))
+	}
+	cv := viewer.do("GET", base+"/cases/"+login["key"].(string), nil, http.StatusOK)
+	steps := list(cv["step_list"])
+	if cv["imported"] != true || cv["state"] != "Pronto" || len(steps) != 2 || cObj(steps[1])["action"] != "Completa l'operazione\ncon i dati di prova" ||
+		cObj(steps[1])["expected"] != "Conferma a video" || len(list(cv["links"])) != 1 || cv["folder_path"] != "Funzionali / Acquisto" || cObj(qa.do("GET", base+"/cases/"+login["key"].(string), nil, http.StatusOK)["can"])["edit"] != true {
+		t.Fatalf("caso importato: %s", jsonString(cv))
+	}
+	// Storia delle esecuzioni, con il tester abbinato e i passi.
+	runs := list(viewer.do("GET", base+"/cases/"+login["key"].(string)+"/runs", nil, http.StatusOK)["items"])
+	if len(runs) == 0 || cObj(runs[0])["origin"] != "import" || cObj(runs[0])["tester"] != "tester" {
+		t.Fatalf("esecuzioni importate: %s", jsonString(runs))
+	}
+	rv := viewer.do("GET", base+"/runs/"+cObj(runs[0])["id"].(string), nil, http.StatusOK)
+	if len(list(rv["steps"])) != 2 || rv["in_progress"] != false {
+		t.Fatalf("passi dell'esecuzione: %s", jsonString(rv))
+	}
+	// Cicli importati, chiusi; il bug del difetto aperto.
+	cs := list(viewer.do("GET", base+"/cycles?status=closed", nil, http.StatusOK)["items"])
+	if len(cs) != 3 || cObj(cs[0])["origin"] != "import" {
+		t.Fatalf("cicli importati: %s", jsonString(cs))
+	}
+
+	// Certificazione con lo storico: il change CHG0045120 vede i test set importati (origine import).
+	ci := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
+	bearerDo(t, e.url, ci, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
+		"service": map[string]any{"name": "ordini-api", "repository": "acme/ordini-api", "provider": "github", "application": "ORD"},
+		"version": "2.5.0", "commit": strings.Repeat("e", 40), "environment": "prod", "change_number": "CHG0045120", "at": time.Now().UTC().Format(time.RFC3339)}, http.StatusAccepted)
+	cert := viewer.do("GET", "/api/v1/devsecops/changes/CHG0045120/certification", nil, http.StatusOK)
+	imported := 0
+	for _, r := range list(cert["tests"]) {
+		if cObj(r)["origin"] == "import" {
+			imported++
+		}
+	}
+	if imported != 2 || num(cObj(cert["defects"])["open"]) != 1 {
+		t.Fatalf("certificazione con lo storico importato: %s / %s", jsonString(cert["tests"]), jsonString(cert["defects"]))
+	}
+	planned := num(cObj(cert["test_totals"])["planned"])
+
+	// Il connettore continua a leggere lo stesso progetto: con «entrambi» lo stesso test non conta
+	// due volte (conta la copia migrata), e la lettura non tocca le righe di Regia.
+	admin.do("POST", "/api/v1/devsecops/alm/integrations/"+integ+"/sync", nil, http.StatusAccepted)
+	svc.WaitIdle()
+	cert = viewer.do("GET", "/api/v1/devsecops/changes/CHG0045120/certification", nil, http.StatusOK)
+	byOrigin := map[string]int{}
+	for _, r := range list(cert["tests"]) {
+		byOrigin[cObj(r)["origin"].(string)]++
+	}
+	if byOrigin["alm"] != 0 || byOrigin["import"] != 2 || num(cObj(cert["test_totals"])["planned"]) != planned || num(cObj(cert["defects"])["open"]) != 1 {
+		t.Fatalf("doppioni con il connettore: %v / %s / %s", byOrigin, jsonString(cert["test_totals"]), jsonString(cert["defects"]))
+	}
+	if pl := viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusOK); num(pl["total"]) != 5 {
+		t.Fatalf("la lettura del connettore ha toccato i casi: %v", pl["total"])
+	}
+
+	// --- Rieseguire non duplica ------------------------------------------------------------------
+	qa.do("POST", base+"/alm-imports/"+jid+"/retry", nil, http.StatusOK)
+	again := wait()
+	if again["status"] != "done" || num(cObj(again["counts"])["cases"]) != 0 || num(cObj(again["counts"])["cases_existing"]) != 5 || num(cObj(again["counts"])["bugs"]) != 0 {
+		t.Fatalf("seconda esecuzione: %s", jsonString(again))
+	}
+	if pl := viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusOK); num(pl["total"]) != 5 {
+		t.Fatalf("casi dopo la seconda esecuzione: %v", pl["total"])
+	}
+
+	// --- Annullare la migrazione toglie tutto ----------------------------------------------------
+	qa.do("POST", base+"/alm-imports/"+jid+"/rollback", nil, http.StatusOK)
+	if pl := viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusOK); num(pl["total"]) != 0 || len(list(pl["folders"])) != 0 {
+		t.Fatalf("piano dopo l'annullamento: %s", jsonString(pl))
+	}
+	if cs := list(viewer.do("GET", base+"/cycles?status=closed", nil, http.StatusOK)["items"]); len(cs) != 0 {
+		t.Fatalf("cicli dopo l'annullamento: %s", jsonString(cs))
+	}
+	if v := qa.do("GET", base+"/alm-imports/"+jid, nil, http.StatusOK); v["status"] != "rolled_back" {
+		t.Fatalf("stato dopo l'annullamento: %v", v["status"])
+	}
+	if fake.Open() != 0 {
+		t.Fatalf("sessioni ALM rimaste aperte: %d", fake.Open())
 	}
 }

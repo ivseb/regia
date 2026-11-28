@@ -335,9 +335,14 @@ var baseFields = map[string][]string{
 	"test-sets":        {"id", "name", "parent-id", "status", "last-modified"},
 	"test-instances":   {"id", "cycle-id", "test-id", "status", "exec-date", "exec-time", "assign-rcyc", "last-modified"},
 	"runs":             {"id", "name", "cycle-id", "testcycl-id", "test-id", "status", "execution-date", "execution-time", "duration", "owner", "last-modified"},
-	"tests":            {"id", "name", "last-modified"},
-	"defects":          {"id", "name", "status", "severity", "detected-in-rel", "detected-in-rcyc", "last-modified"},
-	"defect-links":     {"id", "first-endpoint-id", "second-endpoint-id", "second-endpoint-type", "last-modified"},
+	"tests":            {"id", "name", "parent-id", "subtype-id", "status", "description", "owner", "last-modified"},
+	"defects":          {"id", "name", "status", "severity", "detected-in-rel", "detected-in-rcyc", "description", "last-modified"},
+	// Test Plan e dettagli, per la migrazione verso la gestione dei test di Regia.
+	"test-folders": {"id", "name", "parent-id", "last-modified"},
+	"design-steps": {"id", "parent-id", "step-order", "name", "description", "expected", "last-modified"},
+	"run-steps":    {"id", "parent-id", "step-order", "name", "description", "expected", "actual", "status", "execution-date", "execution-time", "last-modified"},
+	"attachments":  {"id", "name", "parent-id", "parent-type", "file-size", "description", "last-modified"},
+	"defect-links": {"id", "first-endpoint-id", "second-endpoint-id", "second-endpoint-type", "last-modified"},
 }
 
 func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
@@ -609,6 +614,56 @@ func Demo(s *Server, now time.Time) {
 			for i, st := range []string{"Passed", "Passed", "Passed"} {
 				id := inst(pay, tests[i], c1, st, time.Duration(30-i)*time.Hour)
 				run(pay, id, tests[i], st, time.Duration(30-i)*time.Hour)
+			}
+		}
+	}
+}
+
+// DemoPlan aggiunge ai progetti di Demo il Test Plan (cartelle, passi di progetto in HTML, un
+// allegato) e i passi delle esecuzioni, per provare la migrazione dello storico verso la
+// gestione dei test di Regia. Va chiamata dopo Demo: non cambia gli id né le date delle entità
+// che il connettore in lettura usa già.
+func DemoPlan(s *Server, now time.Time) {
+	const dom = "QUALITA"
+	old := s.Time(now.Add(-60 * 24 * time.Hour))
+	for _, p := range []string{"Ordini_online", "Pagamenti"} {
+		subject := s.Put(dom, p, "test-folders", map[string]string{"name": "Subject", "parent-id": "0", "last-modified": old})
+		area := s.Put(dom, p, "test-folders", map[string]string{"name": "Funzionali", "parent-id": subject, "last-modified": old})
+		sub := s.Put(dom, p, "test-folders", map[string]string{"name": "Acquisto", "parent-id": area, "last-modified": old})
+		auto := s.Put(dom, p, "test-folders", map[string]string{"name": "Automatici", "parent-id": subject, "last-modified": old})
+		tests := s.List(dom, p, "tests")
+		for i, t := range tests {
+			e := map[string]string{}
+			for k, v := range t {
+				e[k] = v
+			}
+			e["parent-id"], e["subtype-id"], e["status"], e["owner"] = sub, "MANUAL", "Ready", "progettista.finto"
+			e["description"] = "<html><body><p>Verifica di <b>" + t["name"] + "</b> per il cliente registrato.</p></body></html>"
+			if i == len(tests)-1 {
+				e["parent-id"], e["subtype-id"], e["status"] = auto, "QUICKTEST_TEST", "Design"
+			}
+			s.Put(dom, p, "tests", e) // last-modified resta quello di prima
+			if i == len(tests)-1 {
+				continue
+			}
+			for n, st := range [][2]string{{"Apri la pagina di <i>" + t["name"] + "</i>", "La pagina si apre"}, {"Completa l'operazione<br>con i dati di prova", "<p>Conferma a video</p>"}} {
+				s.Put(dom, p, "design-steps", map[string]string{"parent-id": t["id"], "step-order": strconv.Itoa(n + 1), "name": "Step " + strconv.Itoa(n+1),
+					"description": "<html><body>" + st[0] + "</body></html>", "expected": "<html><body>" + st[1] + "</body></html>", "last-modified": old})
+			}
+		}
+		if len(tests) > 0 {
+			s.Put(dom, p, "attachments", map[string]string{"name": "schermata-login.png", "parent-id": tests[0]["id"], "parent-type": "test",
+				"file-size": "48213", "last-modified": old})
+		}
+		for _, r := range s.List(dom, p, "runs") {
+			for n := 1; n <= 2; n++ {
+				st, actual := "Passed", ""
+				if n == 2 && r["status"] == "Failed" {
+					st, actual = "Failed", "<html><body>Errore 500 alla conferma</body></html>"
+				}
+				s.Put(dom, p, "run-steps", map[string]string{"parent-id": r["id"], "step-order": strconv.Itoa(n), "name": "Step " + strconv.Itoa(n),
+					"description": "<html><body>Passo " + strconv.Itoa(n) + "</body></html>", "expected": "<html><body>Atteso</body></html>",
+					"actual": actual, "status": st, "execution-date": r["execution-date"], "execution-time": r["execution-time"], "last-modified": r["last-modified"]})
 			}
 		}
 	}

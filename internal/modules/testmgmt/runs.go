@@ -2,6 +2,7 @@ package testmgmt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -51,6 +52,7 @@ type RunView struct {
 	Duration      *int       `json:"duration_seconds"`
 	Notes         string     `json:"notes"`
 	URL           string     `json:"url"`
+	Links         []Link     `json:"links"` // allegati rimasti in ALM
 	Steps         []RunStep  `json:"steps"`
 	BugSpaces     []string   `json:"bug_spaces"`
 	BugPriorities []string   `json:"bug_priorities"`
@@ -74,13 +76,14 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	v := &RunView{Steps: []RunStep{}, BugSpaces: []string{}, BugPriorities: []string{}}
+	v := &RunView{Steps: []RunStep{}, BugSpaces: []string{}, BugPriorities: []string{}, Links: []Link{}}
+	var links []byte
 	var caseID, caseKey, caseTitle, setID *string
 	var cyc CycleRef
 	var completed *time.Time
 	err := tx.QueryRow(ctx, `select r.id, r.origin, r.status, r.completed_at, r.test_case_id::text, sc.key || '-' || c.number, coalesce(c.title, r.name),
 			r.case_version, coalesce(x.preconditions, ''), r.item_id::text, coalesce(m.display_name, r.tester, ''), r.started_at, r.executed_at,
-			r.duration_seconds, r.notes, r.url, s.id::text, coalesce(s.name, ''), coalesce(s.release, ''), coalesce(s.environment, r.environment), coalesce(s.change_number, ''),
+			r.duration_seconds, r.notes, r.url, r.links, s.id::text, coalesce(s.name, ''), coalesce(s.release, ''), coalesce(s.environment, r.environment), coalesce(s.change_number, ''),
 			coalesce(a.title, '')
 		from test_runs r
 		left join elements c on c.tenant_id = r.tenant_id and c.id = r.test_case_id and c.deleted_at is null
@@ -91,13 +94,14 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		left join elements a on a.tenant_id = s.tenant_id and a.id = s.application_element_id
 		where r.id::text = $1 and r.origin in ('native', 'import')`, id).
 		Scan(&v.ID, &v.Origin, &v.Status, &completed, &caseID, &caseKey, &caseTitle, &v.CaseVersion, &v.Preconditions, &v.ItemID, &v.Tester,
-			&v.StartedAt, &v.ExecutedAt, &v.Duration, &v.Notes, &v.URL, &setID, &cyc.Name, &cyc.Version, &cyc.Environment, &cyc.ChangeNumber, &cyc.Application)
+			&v.StartedAt, &v.ExecutedAt, &v.Duration, &v.Notes, &v.URL, &links, &setID, &cyc.Name, &cyc.Version, &cyc.Environment, &cyc.ChangeNumber, &cyc.Application)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("run", "", "esecuzione inesistente")
 	}
 	if err != nil {
 		return nil, err
 	}
+	_ = json.Unmarshal(links, &v.Links)
 	if caseID != nil {
 		if ok, err := s.eng.CanRead(ctx, tx, actor, *caseID); err != nil {
 			return nil, err

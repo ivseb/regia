@@ -25,7 +25,8 @@ Si genera in versioni numerate con impronta, e diventa un'evidenza per l'audit. 
 - l'esecuzione passo per passo, comoda anche dal telefono, e il bug aperto da un passo fallito già compilato;
 - i test automatici arrivano dalla pipeline come JUnit XML: ogni test diventa un caso automatico, senza doppioni;
 - i risultati e i bug entrano nella certificazione del rilascio e nel gate come quelli letti da ALM;
-- in configurazione scegli lo strumento dei test, ALM, Regia o entrambi, per l'organizzazione e per le singole applicazioni: si passa da ALM a Regia un'applicazione alla volta.
+- in configurazione scegli lo strumento dei test, ALM, Regia o entrambi, per l'organizzazione e per le singole applicazioni: si passa da ALM a Regia un'applicazione alla volta;
+- la migrazione da ALM porta in Regia un progetto intero con lo storico: Test Plan con i passi, test set, esecuzioni con gli esiti dei passi, difetti (gli aperti diventano bug), allegati come link. Ha l'anteprima, abbina le persone, si riesegue senza doppioni e si annulla.
 
 Un caso si collega alla story, all'epic o al requisito che verifica, e nella loro pagina compare la scheda «Test». Il modulo si accende da Configurazione → Moduli; chi resta su ALM continua a leggerlo come prima. → [Gestione dei test](test-management.md)
 

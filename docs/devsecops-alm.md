@@ -3,7 +3,7 @@
 OpenText ALM/Quality Center è lo strumento dei test. Regia può restare a leggerlo, oppure sostituirlo **per gradi**:
 1. **lettura:** Regia legge da ALM test set, istanze di test, esecuzioni e difetti, e li usa nella certificazione del rilascio, nel gate e nelle evidenze GRC (questa pagina);
 2. **gestione dei test di Regia:** piano dei test, cicli, esecuzione e test automatici da JUnit ([guida](test-management.md));
-3. **migrazione dello storico** da ALM.
+3. **migrazione dello storico** da ALM: Test Plan, test set, esecuzioni con i passi, difetti, allegati come link ([guida](test-management.md#migrazione-da-alm-con-lo-storico)).
 
 Quale fonte conta per certificazione, gate ed evidenze lo decide lo **strumento dei test**, per l'organizzazione e per ogni applicazione: ALM, Regia o entrambi ([guida](test-management.md#strumento-dei-test)).
 

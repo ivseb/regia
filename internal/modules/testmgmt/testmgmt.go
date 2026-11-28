@@ -52,6 +52,7 @@ var starterFiles = []string{"test_case_standard.json"}
 // Service è il modulo.
 type Service struct {
 	eng *engine.Service
+	imp *importer // migrazione da ALM (almimport.go)
 	Now func() time.Time
 }
 

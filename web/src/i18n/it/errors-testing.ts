@@ -15,7 +15,7 @@ export default {
   "errors.validation.testing.application": "Applicazione inesistente.",
   "errors.validation.testing.automation_exists": "C'è già un caso con questo identificativo per l'applicazione.",
   "errors.validation.testing.version_conflict": "Qualcuno ha cambiato i passi nel frattempo: ricarica e riprova.",
-  "errors.validation.testing.imported": "Il caso viene da ALM e si legge soltanto.",
+  "errors.validation.testing.imported": "Il ciclo viene da ALM e si legge soltanto.",
   "errors.validation.testing.cover_target": "Un caso verifica una story, un'epic, un bug o un requisito, non un altro caso.",
   "errors.validation.testing.cycle_status": "Stato del ciclo non valido.",
   "errors.validation.testing.case_obsolete": "Un caso obsoleto non si pianifica.",
@@ -35,4 +35,9 @@ export default {
   "errors.validation.testing.junit_empty": "Il file non contiene test.",
   "errors.validation.testing.junit_too_many": "Al massimo 5000 test per file: dividi il file.",
   "errors.validation.testing.junit_space": "Non c'è uno spazio di lavoro per i casi automatici: indicalo.",
+  "errors.validation.testing.alm_unavailable": "Il connettore ALM non è disponibile in questa istanza.",
+  "errors.validation.testing.alm_project": "Il progetto non è tra quelli dell'integrazione ALM.",
+  "errors.validation.testing.alm_session": "Accesso ad ALM non riuscito: prova la connessione nel connettore.",
+  "errors.validation.testing.alm_busy": "C'è già una migrazione in corso per questo progetto.",
+  "errors.validation.testing.alm_not_running": "La migrazione non è in corso.",
 } satisfies Source;

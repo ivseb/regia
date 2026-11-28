@@ -73,6 +73,7 @@ type CaseView struct {
 	StepList      []Step  `json:"step_list"`
 	StepsVersion  int     `json:"steps_version"`
 	Imported      bool    `json:"imported"`
+	Links         []Link  `json:"links"` // allegati rimasti in ALM
 	Verifies      []Cover `json:"verifies"`
 	Can           struct {
 		Edit bool `json:"edit"`
@@ -130,23 +131,26 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	var raw []byte
 	var appID, appKey, appTitle *string
 	var source string
-	err = tx.QueryRow(ctx, `select x.kind, x.folder_id, x.automation_key, x.preconditions, x.steps, x.steps_version, x.source_key,
+	var links []byte
+	err = tx.QueryRow(ctx, `select x.kind, x.folder_id, x.automation_key, x.preconditions, x.steps, x.steps_version, x.source_key, x.links,
 			a.id::text, sa.key || '-' || a.number, a.title
 		from ext_test_case x
 		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null
 		left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-		where x.element_id = $1`, el.ID).Scan(&v.Kind, &v.FolderID, &v.AutomationKey, &v.Preconditions, &raw, &v.StepsVersion, &source,
+		where x.element_id = $1`, el.ID).Scan(&v.Kind, &v.FolderID, &v.AutomationKey, &v.Preconditions, &raw, &v.StepsVersion, &source, &links,
 		&appID, &appKey, &appTitle)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Caso creato dall'interfaccia generica («Nuovo elemento»): l'estensione nasce vuota.
 		if _, err := tx.Exec(ctx, `insert into ext_test_case (tenant_id, element_id) values (app_tenant(), $1) on conflict do nothing`, el.ID); err != nil {
 			return nil, err
 		}
-		v.Kind, v.StepsVersion, raw = KindManual, 1, []byte("[]")
+		v.Kind, v.StepsVersion, raw, links = KindManual, 1, []byte("[]"), []byte("[]")
 	} else if err != nil {
 		return nil, err
 	}
 	v.Imported = source != ""
+	v.Links = []Link{}
+	_ = json.Unmarshal(links, &v.Links)
 	if err := json.Unmarshal(raw, &v.StepList); err != nil {
 		return nil, err
 	}
@@ -180,7 +184,7 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		if err != nil {
 			return nil, err
 		}
-		v.Can.Edit = r.Write && !v.Imported
+		v.Can.Edit = r.Write // anche i casi migrati da ALM: dopo la migrazione si curano in Regia
 	}
 	return v, nil
 }
@@ -383,9 +387,6 @@ func (s *Service) UpdateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if !cur.Can.Edit {
-		if cur.Imported {
-			return nil, engine.InvalidCode("validation.testing.imported", "case", "il caso viene da ALM: si modifica dopo averlo staccato dall'import")
-		}
 		return nil, engine.ErrForbidden
 	}
 	if _, err := tx.Exec(ctx, `select 1 from ext_test_case where element_id = $1 for update`, cur.ID); err != nil {

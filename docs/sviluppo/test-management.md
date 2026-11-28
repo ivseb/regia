@@ -5,7 +5,7 @@ Il test management nativo di Regia, accanto al connettore ALM in lettura ([devse
 Codice:
 - `internal/modules/testmgmt`: piano dei test (cartelle, casi, passi, versioni, copertura);
 - `internal/api/testing.go`;
-- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql` e `0127_strumento_dei_test.sql` (riservate 0125–0139);
+- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139);
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
 - dati di esempio `scripts/dev-demo-test.sh`.
 
@@ -17,7 +17,7 @@ Codice:
   - `folder_id`, `application_id`;
   - `kind` (`manual`, `automated`) e `automation_key`, unico per applicazione (indice `ext_test_case_automation_uq`);
   - `preconditions` e `steps` (jsonb `[{action, expected, data}]`), `steps_version`;
-  - `source_key` per l'import da ALM: un caso importato si legge soltanto.
+  - `source_key` per la migrazione da ALM (il caso resta modificabile: dopo la migrazione si cura in Regia), `links` per gli allegati rimasti in ALM (0128).
 - **Versioni dei passi:** `test_case_versions` (caso, versione, precondizioni, passi, autore). Ogni salvataggio che cambia passi o precondizioni incrementa `steps_version` e aggiunge una riga. Il PUT con `steps_version` diverso da quello attuale risponde `validation.testing.version_conflict`.
 - **Cartelle:** `test_folders` per spazio, ad albero (`parent_id`), nome unico fra fratelli senza maiuscole, al massimo 12 livelli, niente cicli. Si cancella solo una cartella vuota.
 - **Copertura:** relazione `verifies` (caso → qualunque elemento tranne un altro caso). La copertura di un elemento conta i casi collegati a lui o ai suoi figli diretti (le story di un'epic).
@@ -36,13 +36,37 @@ Codice:
   - Cambiare il numero di change del ciclo riallinea `change_numbers` dei suoi difetti nativi.
 - **Ultimo esito di un caso** (`lastOutcomes`): l'esecuzione conclusa più recente in qualunque ciclo (nativo o importato).
 
+## Migrazione da ALM (0128)
+
+`almimport.go`. Legge un progetto con l'integrazione del connettore ALM in lettura (`alm.Service.Session`: stessa configurazione e stessi segreti, sola lettura, sessione chiusa alla fine) e scrive nella gestione dei test. Gira in background in un lavoro registrato in `alm_imports` (stato `queued`, `running`, `done`, `failed`, `cancelled`, `rolled_back`; fase; numeri in `counts`), una transazione ogni 200 entità, con il controllo dell'annullamento fra un lotto e l'altro. All'avvio del server `ResumeImports` riprende quelli rimasti in coda o in corso.
+
+| Fase | Da ALM | In Regia |
+|---|---|---|
+| `folders` | `test-folders` (la radice «Subject» si salta) | `test_folders` nello spazio scelto; una cartella con lo stesso nome nello stesso punto si adotta |
+| `cases` | `tests` | elementi `test_case` (titolo, descrizione senza HTML, `subtype-id` MANUAL = manuale, altrimenti automatico); stato Ready → «Pronto», Repair/Review → «In revisione» (transizione di sistema, ignorata se il processo non la prevede) |
+| `steps` | `design-steps` per `step-order` | passi (azione = descrizione, atteso), versione 1 |
+| `sets` | `test-set-folders`, `test-sets` | `test_sets` di origine `import`, chiusi, con cartella, numero di change (come il connettore: campo del test set o nome, con l'espressione configurata) e applicazione scelta |
+| `items` | `test-instances`, `release-cycles`, `releases` | `test_set_items` con lo stato attuale, ciclo e release sul test set |
+| `runs` | `runs` (da `history_from`) | `test_runs` di origine `import`, con `tester_member_id` dall'abbinamento delle persone o il nome utente di ALM |
+| `run_steps` | `run-steps`, a gruppi di 100 esecuzioni (`parent-id[… or …]`) | `test_run_steps` |
+| `defects` | `defects`, `defect-links` | `test_defects` di origine `import` (aperto secondo gli stati chiusi dell'integrazione, gravità normalizzata); un difetto aperto diventa anche un bug di Regia (`element_id`, poi lo allinea il trigger della 0126), verificato dai casi falliti dei suoi test set |
+| `attachments` | `attachments` di test ed esecuzioni | `links` su `ext_test_case` e `test_runs`: nome, dimensione e indirizzo REST in ALM; i file non si copiano |
+
+- **Chiavi:** ogni riga ha `source_key = alm:<integrazione>/<dominio>/<progetto>/<collezione>/<id>`. Rieseguire (`retry`) aggiunge ciò che manca e aggiorna test set, esecuzioni e difetti; i casi già migrati non si sovrascrivono (si curano in Regia).
+- **Annullamento** (`rollback`): cancella esecuzioni, test set, difetti e cartelle con il prefisso; casi e bug nati dalla migrazione si cancellano come elementi (`deleted_at`); tutte le migrazioni del progetto passano a `rolled_back`.
+- **Anteprima:** `almapi.Client.Count` (una pagina di un'entità, `TotalResults`) per collezione; gli utenti delle esecuzioni (fino a 50000) con il membro proposto per parte locale dell'email o nome.
+- **Testo:** `htmlText` toglie l'HTML dei campi di ALM e tiene gli a capo.
+- **Finto ALM:** `fakealm.DemoPlan` aggiunge Test Plan, passi di progetto, passi delle esecuzioni e un allegato (`regia dev fake-alm` lo carica).
+
 ## Strumento dei test (0127)
 
 - `testing_settings` (una riga per tenant): `source` (`alm`, `native`, `both`; senza riga vale `both`) e `junit_space_id`.
 - `testing_app_source`: eccezione per applicazione.
 - `test_origin_counts(origin, application_id)`: l'origine conta per l'applicazione? `alm` → solo `alm`; `native` → `native` e `import`; `both` → tutto. Un test set senza applicazione segue il tenant.
 - `test_defect_counts(origin, test_set_ids)`: un difetto conta se la sua origine conta per almeno uno dei suoi test set (o per il tenant, se non ne ha).
+- **Niente doppioni (0129):** `test_set_superseded(origin, source_key)` e `test_defect_superseded(origin, source_key)` sono veri per una riga `alm` che ha la copia migrata (`import` con la chiave `alm:<integrazione>/<dominio>/<progetto>/test-sets/<id>` o `…/defects/<id>`, dalla chiave del connettore `…/set/<id>` o `…/defect/<id>`). Quella riga non conta: vale la copia migrata.
 - Le usano `certTests`, `certDefects` (`certification_tests.go`) e `ruleTests` (`gate_tests.go`): sono gli unici punti in cui si filtra l'origine. Il messaggio del gate senza test è neutro rispetto alla fonte.
+- Il connettore scrive solo righe `origin = 'alm'` (chiave `(origin, source_key)`) e aggiorna i difetti per `integration_id`, che le righe native e migrate non hanno: non tocca mai la gestione dei test di Regia.
 
 ## JUnit (0127)
 
@@ -90,11 +114,16 @@ Codice:
 | `GET /settings` | strumento dei test, eccezioni, numeri di ALM e di Regia | lettura |
 | `PUT /settings` `{"source","junit_space"}` | strumento dell'organizzazione | `testing.admin` o `tenant.admin` |
 | `PUT /settings/applications/{ref}` `{"source"}` | eccezione per applicazione (`""` la toglie) | `testing.admin` o `tenant.admin` |
+| `GET /alm-imports/sources` | integrazioni ALM e progetti | `testing.admin` o `tenant.admin` |
+| `POST /alm-imports/preview` `{"integration","project","options":{"history_from"}}` | conteggi per collezione, persone, già migrati | `testing.admin` o `tenant.admin` |
+| `POST /alm-imports` `{"integration","project","space","application","options":{"history_from","runs","run_steps","defects","users":{login: membro}}}` | avvia la migrazione (`202`) | `testing.admin` o `tenant.admin` |
+| `GET /alm-imports`, `GET /alm-imports/{id}` | migrazioni con stato, fase e numeri | `testing.admin` o `tenant.admin` |
+| `POST /alm-imports/{id}/cancel\|retry\|rollback` | ferma, riesegue, annulla | `testing.admin` o `tenant.admin` |
 | `POST /junit?application=&version=&environment=&change=&cycle=&space=` | corpo JUnit XML (`Content-Type: application/xml`, anche gzip, fino a 32 MB); risponde `202` con `cycle`, `tests`, `passed`, `failed`, `skipped`, `cases_created`, `duplicate` | `devsecops.write` o `testing.execute` |
 
 Titolo, descrizione e fase del caso si cambiano con le API generiche degli elementi.
 
-Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.create|update|link|unlink`, `testing.cycle.create|update|plan|unplan`, `testing.run.start|finish|abort|bug`, `testing.settings.update|application`, `testing.junit`.
+Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.create|update|link|unlink`, `testing.cycle.create|update|plan|unplan`, `testing.run.start|finish|abort|bug`, `testing.settings.update|application`, `testing.junit`, `testing.alm_import.start|cancel|retry|rollback`.
 
 Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts`).
 
@@ -107,10 +136,13 @@ Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts
 - Nella pagina del caso, «Esecuzioni» con la storia.
 - `/configurazione/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).
 - Nella certificazione del rilascio l'origine `import` si legge «storico ALM».
+- `/test/migrazione` (`MigrationPage.tsx`, solo per chi configura): nuova migrazione con anteprima e abbinamento delle persone, elenco con avanzamento (si aggiorna ogni 2 secondi mentre una migrazione gira), «Riesegui», «Annulla la migrazione» con conferma, «Passa l'applicazione a Regia».
+- Allegati rimasti in ALM nella pagina del caso e nell'esecuzione (`AttachmentLinks`).
 
 ## Prove
 
 - `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo; JUnit, file rimandato, strumento dei test per organizzazione e applicazione);
 - `go test ./internal/itest -run Alm` (il connettore e il gate con l'origine `alm`);
+- `go test ./internal/itest -run GestioneTestMigrazione` (migrazione completa contro il finto ALM, ripetizione, annullamento, certificazione con lo storico);
 - `go test ./internal/modules/testmgmt`;
-- `cd web && pnpm e2e e2e/test-management.spec.ts e2e/lingua-configurazione.spec.ts`.
+- `cd web && pnpm e2e e2e/test-management.spec.ts e2e/test-management-alm.spec.ts e2e/lingua-configurazione.spec.ts`.

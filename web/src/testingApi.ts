@@ -39,6 +39,7 @@ export type CaseView = CaseBrief & {
   step_list: Step[];
   steps_version: number;
   imported: boolean;
+  links: AttachmentLink[];
   verifies: Cover[];
   can: { edit: boolean };
 };
@@ -139,6 +140,7 @@ export type RunView = {
   duration_seconds: number | null;
   notes: string;
   url: string;
+  links: AttachmentLink[];
   steps: RunStep[];
   bug_spaces: string[];
   bug_priorities: string[];
@@ -158,6 +160,34 @@ export type CaseRun = {
   case_version: number | null;
 };
 export type MyItem = CycleItem & { cycle: CycleRef };
+
+export type AttachmentLink = { name: string; size: number; url: string };
+
+export type ImportOptions = { history_from?: string; runs: boolean; run_steps: boolean; defects: boolean; users: Record<string, string> };
+export type ImportInput = { integration: string; project: string; space?: string; application?: string; options: ImportOptions };
+export type ImportView = {
+  id: string;
+  integration_id: string;
+  domain: string;
+  project: string;
+  space: string;
+  application: Ref | null;
+  options: ImportOptions;
+  status: "queued" | "running" | "done" | "failed" | "cancelled" | "rolled_back";
+  phase: string;
+  counts: Record<string, number>;
+  error: string;
+  created_by: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+export type ImportSource = { id: string; name: string; projects: string[] };
+export type ImportPreview = {
+  counts: Record<string, number>;
+  users: { login: string; runs: number; member_id: string | null; member_name: string }[];
+  existing: Record<string, number>;
+};
 
 export type TestSource = "alm" | "native" | "both";
 export type TestSettings = {
@@ -210,6 +240,11 @@ export const testingApi = {
   settings: () => call<TestSettings>("GET", `${B}/settings`),
   saveSettings: (p: { source?: TestSource; junit_space?: string }) => call<TestSettings>("PUT", `${B}/settings`, p),
   setAppSource: (app: string, source: TestSource | "") => call<TestSettings>("PUT", `${B}/settings/applications/${q(app)}`, { source }),
+  imports: () => call<{ items: ImportView[] }>("GET", `${B}/alm-imports`),
+  importSources: () => call<{ items: ImportSource[] }>("GET", `${B}/alm-imports/sources`),
+  importPreview: (i: ImportInput) => call<ImportPreview>("POST", `${B}/alm-imports/preview`, i),
+  startImport: (i: ImportInput) => call<ImportView>("POST", `${B}/alm-imports`, i),
+  importAction: (id: string, action: "cancel" | "retry" | "rollback") => call<ImportView>("POST", `${B}/alm-imports/${q(id)}/${action}`),
 };
 
 /** Percentuale eseguita sul totale senza i non applicabili (come il gate). */

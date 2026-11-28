@@ -31,7 +31,9 @@ func cmdDevALM(ctx context.Context, args []string) error {
 	if loc, err := time.LoadLocation("Europe/Rome"); err == nil {
 		s.Loc = loc
 	}
-	fakealm.Demo(s, time.Now())
+	now := time.Now()
+	fakealm.Demo(s, now)
+	fakealm.DemoPlan(s, now) // Test Plan e passi delle esecuzioni, per la migrazione verso Regia
 	fmt.Printf(`Finto ALM/Quality Center in ascolto su http://%s/qcbin (dati inventati).
 
 Per provarlo in Regia (serve --dev: la protezione SSRF accetta http e localhost):

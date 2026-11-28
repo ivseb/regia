@@ -8,7 +8,7 @@ import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { cleanSteps, folderPathOf, testingApi, type CaseView, type Step } from "../../testingApi";
-import { KindTag, OutcomeTag } from "./ui";
+import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
 
 const EMPTY: Step = { action: "", expected: "", data: "" };
 
@@ -23,6 +23,7 @@ export function CaseSection({ refKey }: { refKey: string }) {
       <CaseFacts v={v} />
       <StepsEditor v={v} />
       <Verifies v={v} />
+      <AttachmentLinks links={v.links} />
       <CaseRuns v={v} />
       <Versions v={v} />
       {v.imported && <p className="m-0 text-[12px] text-muted">{t("testing.case.importedNote")}</p>}

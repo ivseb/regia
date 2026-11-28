@@ -2,6 +2,7 @@ package api
 
 import (
 	"compress/gzip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/auth"
 )
@@ -49,6 +51,12 @@ import (
 //	GET    /api/v1/testing/settings                  strumento dei test (ALM, Regia, entrambi) ed eccezioni
 //	PUT    /api/v1/testing/settings                  {"source","junit_space"}
 //	PUT    /api/v1/testing/settings/applications/{ref} {"source"} ("" = come l'organizzazione)
+//	GET    /api/v1/testing/alm-imports               migrazioni da ALM
+//	GET    /api/v1/testing/alm-imports/sources       integrazioni ALM e progetti da migrare
+//	POST   /api/v1/testing/alm-imports/preview       anteprima: quante entità, chi ha eseguito i test
+//	POST   /api/v1/testing/alm-imports               avvia una migrazione in background
+//	GET    /api/v1/testing/alm-imports/{id}          stato e numeri
+//	POST   /api/v1/testing/alm-imports/{id}/cancel|retry|rollback
 //	POST   /api/v1/testing/junit?application=&version=&environment=&change=&cycle=&space=
 //	                                                 risultati JUnit XML dalla pipeline (anche gzip)
 
@@ -57,6 +65,11 @@ func (s *Server) testingInit(o Options) {
 		return
 	}
 	s.tm = testmgmt.Register(o.Engine)
+	// Migrazione da ALM con lo storico: usa il connettore in lettura, se c'è.
+	if o.ALM != nil && o.DB != nil {
+		s.tm.UseALM(o.ALM, o.DB, o.Log)
+		go s.tm.ResumeImports(context.Background())
+	}
 }
 
 func (s *Server) testingRoutes(mux *http.ServeMux) {
@@ -93,6 +106,12 @@ func (s *Server) testingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+base+"/settings", inTenant(s.tmSaveSettings))
 	mux.HandleFunc("PUT "+base+"/settings/applications/{ref}", inTenant(s.tmAppSource))
 	mux.HandleFunc("POST "+base+"/junit", inTenant(s.tmJUnit))
+	mux.HandleFunc("GET "+base+"/alm-imports", inTenant(s.tmImports))
+	mux.HandleFunc("GET "+base+"/alm-imports/sources", inTenant(s.tmImportSources))
+	mux.HandleFunc("POST "+base+"/alm-imports/preview", inTenant(s.tmImportPreview))
+	mux.HandleFunc("POST "+base+"/alm-imports", inTenant(s.tmStartImport))
+	mux.HandleFunc("GET "+base+"/alm-imports/{id}", inTenant(s.tmImport))
+	mux.HandleFunc("POST "+base+"/alm-imports/{id}/{action}", inTenant(s.tmImportAction))
 }
 
 func (s *Server) tmSetup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -416,5 +435,65 @@ func (s *Server) tmJUnit(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		var err error
 		rep, err = s.tm.ImportJUnit(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in, raw)
 		return rep, err
+	})
+}
+
+func (s *Server) tmImports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.tm.Imports(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) tmImportSources(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.tm.ImportSources(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) tmImportPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in testmgmt.ImportInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	// L'anteprima parla con ALM: niente transazione aperta durante le chiamate.
+	pv, err := s.tm.PreviewImport(r.Context(), p.TenantID, actorOf(r, p), in)
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, pv)
+}
+
+func (s *Server) tmStartImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in testmgmt.ImportInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusAccepted, func(tx pgx.Tx) (*testmgmt.ImportView, error) {
+		return s.tm.StartImport(langCtx(r.Context(), tx, p), tx, p.TenantID, actorOf(r, p), in)
+	})
+}
+
+func (s *Server) tmImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.ImportView, error) {
+		return s.tm.Import(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+func (s *Server) tmImportAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	id := r.PathValue("id")
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.ImportView, error) {
+		ctx := langCtx(r.Context(), tx, p)
+		switch r.PathValue("action") {
+		case "cancel":
+			return s.tm.CancelImport(ctx, tx, actorOf(r, p), id)
+		case "retry":
+			return s.tm.RetryImport(ctx, tx, p.TenantID, actorOf(r, p), id)
+		case "rollback":
+			return s.tm.RollbackImport(ctx, tx, actorOf(r, p), id)
+		}
+		return nil, engine.NotFound("action", "", "azione inesistente")
 	})
 }

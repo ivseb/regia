@@ -677,6 +677,29 @@ func (s *Service) client(c Config, sec secrets) (*almapi.Client, error) {
 		ClientID: c.ClientID, ClientSecret: sec.ClientSecret, HTTP: hc, Location: loc, MaxWait: s.o.MaxWait, Sleep: s.o.Sleep, Now: s.o.Now})
 }
 
+// Session apre una sessione in sola lettura con la configurazione salvata dell'integrazione,
+// per la migrazione dello storico verso la gestione dei test di Regia. Il chiamante la chiude
+// con Logout: una sessione aperta occupa una licenza di ALM.
+func (s *Service) Session(ctx context.Context, tenantID, id string) (*almapi.Client, Config, error) {
+	var it *Integration
+	var sec secrets
+	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		it, sec, err = s.load(ctx, tx, id)
+		return err
+	}); err != nil {
+		return nil, Config{}, err
+	}
+	cl, err := s.client(it.Config, sec)
+	if err != nil {
+		return nil, it.Config, err
+	}
+	if err := cl.Login(ctx); err != nil {
+		return nil, it.Config, err
+	}
+	return cl, it.Config, nil
+}
+
 // TestResult è l'esito della prova di connessione.
 type TestResult struct {
 	OK       bool          `json:"ok"`

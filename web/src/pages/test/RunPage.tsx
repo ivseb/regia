@@ -11,7 +11,7 @@ import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
 import { Dialog } from "../work-ui";
 import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } from "../../testingApi";
-import { OutcomeTag, TestNav } from "./ui";
+import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },
@@ -61,6 +61,7 @@ export function RunPage({ id }: { id: string }) {
               ))}
             </ol>
             {d.steps.length === 0 && <p className="m-0 text-muted">{t("testing.run.noSteps")}</p>}
+            <AttachmentLinks links={d.links} />
             {d.in_progress ? <Finish d={d} onDone={set} /> : <Concluded d={d} />}
           </>
         )}

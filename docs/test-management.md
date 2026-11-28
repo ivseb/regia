@@ -117,6 +117,10 @@ Lo **strumento dei test** dice quali risultati contano per la certificazione del
 
 Con «ALM» i cicli di Regia restano visibili e si possono usare, ma non contano; con «Regia» i test set di ALM restano visibili nel connettore, ma non contano.
 
+**Nessun test conta due volte.** Con «Entrambi», un test set o un difetto di ALM che è stato migrato in Regia e che il connettore continua a leggere conta una volta sola: vale la copia migrata, la lettura del connettore si ignora. Test diversi di ALM e di Regia invece si sommano: se gli stessi test automatici arrivano sia da ALM sia da JUnit, scegli per quell'applicazione uno strumento solo.
+
+La lettura di ALM non tocca mai cicli, casi ed esecuzioni di Regia, né quelli migrati: scrive solo le sue righe.
+
 ## Test automatici da JUnit
 
 La pipeline manda il file **JUnit XML** dei test, il formato comune di Java (Surefire, Gradle), JavaScript (Jest, Vitest), Python (pytest), .NET e altri:
@@ -135,6 +139,34 @@ curl -X POST "https://regia.azienda.it/api/v1/testing/junit?application=ORD&vers
 - Lo stesso file rimandato non crea doppioni (la risposta dice `"duplicate": true`). Il file può essere compresso con `Content-Encoding: gzip`, fino a 32 MB; al massimo 5000 test per file.
 - Con il numero di change, i test automatici entrano nella certificazione e nel gate come i cicli manuali.
 
+## Migrazione da ALM con lo storico
+
+Dove: **Lavoro → Test → Migrazione da ALM**. Serve il permesso «Configurare la gestione dei test» e un'integrazione del [connettore ALM](devsecops-alm.md): la migrazione usa le sue credenziali e **legge soltanto**.
+
+1. Scegli l'integrazione e il progetto, lo **spazio** in cui nascono i casi e l'**applicazione**.
+2. Scegli cosa portare: il Test Plan c'è sempre; poi lo storico delle esecuzioni (anche solo da una data), gli esiti dei passi, i difetti.
+3. **Anteprima** legge da ALM quante cartelle, casi, passi, test set, esecuzioni, difetti e allegati ci sono, e chi ha eseguito i test.
+4. Abbina gli **utenti di ALM alle persone di Regia**: le esecuzioni importate portano il loro nome. Regia propone l'abbinamento dall'email o dal nome; senza abbinamento resta il nome utente di ALM.
+5. **Avvia la migrazione**. Gira in background: la pagina mostra fase e numeri. Si può fermare.
+
+Cosa diventa cosa:
+
+| In ALM | In Regia |
+|---|---|
+| Cartelle del Test Plan | cartelle del piano dei test |
+| Test, con descrizione e passi | casi di test con i passi (azione e risultato atteso), senza formattazione HTML; Ready diventa «Pronto» |
+| Test set del Test Lab, con i test pianificati | cicli chiusi, con il numero di change e gli esiti attuali |
+| Esecuzioni e passi eseguiti | storia delle esecuzioni dei casi, con chi le ha eseguite e gli esiti dei passi |
+| Difetti | difetti dei cicli e dei change; quelli ancora aperti diventano **bug** di Regia nello spazio scelto |
+| Allegati | link ad ALM nella pagina del caso e dell'esecuzione: i file restano in ALM |
+
+Dopo la migrazione:
+- i casi si curano in Regia: si modificano, si pianificano nei cicli nuovi, si eseguono;
+- lo storico conta nella certificazione del rilascio (origine «storico ALM») se lo strumento dei test dell'applicazione è «Regia» o «Entrambi»;
+- **Passa l'applicazione a Regia** imposta Regia come strumento dei test dell'applicazione migrata.
+
+**Riesegui** legge di nuovo il progetto e aggiunge solo ciò che manca o è cambiato (nuove esecuzioni, stato dei difetti): i casi già migrati non si sovrascrivono. **Annulla la migrazione** toglie tutto ciò che è stato migrato da quel progetto; ALM non cambia mai.
+
 ## Permessi
 
 | Permesso | Ruolo | Cosa permette |
@@ -149,3 +181,5 @@ Leggere il piano richiede solo di leggere gli elementi. In uno spazio riservato 
 ## Provarlo
 
 Con i dati di esempio (`scripts/dev-demo-data.sh`) il modulo è acceso e nello spazio **WEB** ci sono le cartelle «Area riservata» e «API» con alcuni casi, e il ciclo «Regressione area riservata 3.2» assegnato all'amministratore.
+
+Per la migrazione: `regia dev fake-alm` avvia un finto ALM con il Test Plan e lo storico ([guida ALM](devsecops-alm.md#9-provarlo)); crea l'integrazione e poi la migrazione del progetto `QUALITA/Pagamenti` o `QUALITA/Ordini_online`.

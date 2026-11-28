@@ -1,13 +1,16 @@
 // Pezzi comuni della gestione dei test: navigazione fra le pagine, esito, tipo di caso.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
-import type { Outcome } from "../../testingApi";
+import type { AttachmentLink, Outcome } from "../../testingApi";
+import { useMe } from "../../shell";
 
-export type TestTab = "piano" | "cicli";
+export type TestTab = "piano" | "cicli" | "migrazione";
 
 /** Schede della gestione dei test. */
 export function TestNav({ active }: { active: TestTab }) {
   const t = useT();
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const admin = perms.includes("*") || perms.includes("tenant.admin") || perms.includes("testing.admin");
   const cls = (on: boolean) => `border-b-2 px-1 pb-1 no-underline ${on ? "border-mc font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`;
   return (
     <nav className="flex gap-4 text-[13.5px]" aria-label={t("testing.nav.label")}>
@@ -17,6 +20,11 @@ export function TestNav({ active }: { active: TestTab }) {
       <Link to="/test/cicli" className={cls(active === "cicli")} aria-current={active === "cicli" ? "page" : undefined}>
         {t("testing.nav.cycles")}
       </Link>
+      {admin && (
+        <Link to="/test/migrazione" className={cls(active === "migrazione")} aria-current={active === "migrazione" ? "page" : undefined}>
+          {t("testing.nav.migration")}
+        </Link>
+      )}
     </nav>
   );
 }
@@ -62,5 +70,27 @@ export function CountsBar({ c }: { c: import("../../testingApi").Counts }) {
         {t("testing.counts.line", { planned: c.planned, passed: c.passed, failed: c.failed, blocked: c.blocked, noRun: c.no_run + c.not_completed })}
       </span>
     </span>
+  );
+}
+
+/** Allegati rimasti in ALM: si aprono in ALM, non si copiano. */
+export function AttachmentLinks({ links }: { links: AttachmentLink[] }) {
+  const t = useT();
+  if (!links?.length) return null;
+  return (
+    <section className="flex flex-col gap-1" aria-label={t("testing.links.title")}>
+      <span className="label">{t("testing.links.title")}</span>
+      <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
+        {links.map((l) => (
+          <li key={l.url}>
+            <a href={l.url} target="_blank" rel="noreferrer noopener">
+              {l.name}
+            </a>{" "}
+            <span className="text-[11.5px] text-muted">{t("testing.links.size", { kb: Math.max(1, Math.round(l.size / 1024)) })}</span>
+          </li>
+        ))}
+      </ul>
+      <span className="text-[11.5px] text-muted">{t("testing.links.hint")}</span>
+    </section>
   );
 }

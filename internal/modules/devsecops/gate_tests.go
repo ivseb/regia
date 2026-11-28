@@ -53,7 +53,7 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 	err = tx.QueryRow(ctx, `select count(distinct s.id), `+countCols+`
 		from test_sets s left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 		where s.change_number = any($1) and (s.application_element_id is null or s.application_element_id::text = $2)
-			and test_origin_counts(s.origin, s.application_element_id)`, numbers, g.appID).
+			and test_origin_counts(s.origin, s.application_element_id) and not test_set_superseded(s.origin, s.source_key)`, numbers, g.appID).
 		Scan(&sets, &c.planned, &c.passed, &c.failed, &c.blocked, &c.notCompleted, &c.noRun, &c.na)
 	if err != nil {
 		return nil, err
@@ -83,7 +83,7 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 	open := 0
 	if sevs := severitiesFrom(p.DefectsSeverity); sevs != nil {
 		if err := tx.QueryRow(ctx, `select count(*) from test_defects where open and change_numbers && $1::text[] and severity = any($2)
-			and test_defect_counts(origin, test_set_ids)`,
+			and test_defect_counts(origin, test_set_ids) and not test_defect_superseded(origin, source_key)`,
 			numbers, sevs).Scan(&open); err != nil {
 			return nil, err
 		}
