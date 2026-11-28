@@ -110,7 +110,9 @@ export const landing = {
           text: "Una pagina per numero di change raccoglie le versioni rilasciate, gli elementi contenuti, i test della pipeline e di ALM, le vulnerabilità e la decisione del gate. Si genera in versioni con impronta e diventa un'evidenza per l'audit.",
           points: ["Stato e approvazione della change da ServiceNow", "Note di rilascio pronte, anche riscritte per il business", "«In produzione dal…» su richieste, epic e story"],
           img: "certificazione-scuro",
-          alt: "La certificazione del rilascio di una change, con versioni rilasciate e test superati, in tema scuro",
+          img2: "rilascio",
+          alt: "La certificazione del rilascio di una change, con l'approvazione da ServiceNow e i test di ALM, in tema scuro",
+          alt2: "La pagina di un rilascio con le novità, le correzioni e le note di rilascio",
         },
         {
           m: "grc",
@@ -311,7 +313,9 @@ export const landing = {
           text: "One page per change number gathers the versions released, the items they contain, pipeline and ALM tests, vulnerabilities and the gate decision. It is generated in fingerprinted versions and becomes audit evidence.",
           points: ["Change state and approval from ServiceNow", "Ready-made release notes, also rewritten for the business", "«In production since…» on requests, epics and stories"],
           img: "certificazione-scuro",
-          alt: "The release certification of a change, with released versions and passed tests, in dark theme",
+          img2: "rilascio",
+          alt: "The release certification of a change, with the ServiceNow approval and the ALM tests, in dark theme",
+          alt2: "A release page with new features, fixes and release notes",
         },
         {
           m: "grc",
