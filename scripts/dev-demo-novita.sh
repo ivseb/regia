@@ -476,16 +476,26 @@ def _access():
 
 
 # ---------------------------------------------------------------------------
-# 7. Identità aziendale: gruppi dell'IdP mappati sui gruppi di Regia (dati dimostrativi).
+# 7. Identità aziendale: gruppi dell'IdP mappati su gruppi di Regia (dati dimostrativi).
+# Un gruppo di Regia mappato è governato dall'IdP: i suoi membri li decide solo l'IdP, e la
+# mappatura toglie quelli messi a mano. Per questo la demo mappa gruppi propri, nuovi, e non
+# tocca quelli che il resto della demo usa per ruoli e regole (Demand management, Architetture…).
 @part("gruppi dell'IdP")
 def _idp():
     idp = api("GET", "/api/v1/admin/idp")
     groups = {g.get("external_id"): g for g in idp.get("groups") or []}
-    regia = api("GET", "/api/v1/admin/groups")
-    regia = {g["name"]: g for g in (regia.get("items") or regia.get("groups") or [])}
-    wanted = [("grp-regia-demand", "Demand management (IdP)", "Demand management"),
-              ("grp-regia-architetture", "Architetture (IdP)", "Architetture"),
-              ("grp-fornitore-acme", "Fornitore Acme (IdP)", None)]
+    def regia_groups():
+        r = api("GET", "/api/v1/admin/groups")
+        return {g["name"]: g for g in (r.get("items") or r.get("groups") or [])}
+    regia = regia_groups()
+    targets = ["Fornitori del portale (dall'IdP)", "Utenti dell'area clienti (dall'IdP)"]
+    for name in targets:
+        if name not in regia:
+            api("POST", "/api/v1/admin/groups", {"name": name})
+    regia = regia_groups()
+    wanted = [("grp-fornitori-portale", "Fornitori del portale", targets[0]),
+              ("grp-utenti-area-clienti", "Utenti dell'area clienti", targets[1]),
+              ("grp-fornitore-acme", "Fornitore Acme", None)]
     n = 0
     for ext, disp, target in wanted:
         g = groups.get(ext) or api("POST", "/api/v1/admin/idp/groups", {"external_id": ext, "display_name": disp})
@@ -494,7 +504,7 @@ def _idp():
         if target and target in regia and regia[target]["id"] not in mapped:
             api("POST", "/api/v1/admin/idp/mappings", {"idp_group_id": gid, "group_id": regia[target]["id"]})
             n += 1
-    print(f"Identità aziendale: {len(wanted)} gruppi dell'IdP, {n} mappature nuove.")
+    print(f"Identità aziendale: {len(wanted)} gruppi dell'IdP, {n} mappature nuove (su gruppi propri della demo).")
 
 
 # ---------------------------------------------------------------------------
