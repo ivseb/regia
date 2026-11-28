@@ -78,11 +78,16 @@ const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => (
 
 export type TabKey =
   | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
-  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti";
+  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test";
 export const TAB_KEYS: TabKey[] = [
   "sintesi", "panoramica", "attivita", "dettagli", "analisi", "valutazioni", "requisiti", "piano", "wp", "milestone",
-  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti",
+  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test",
 ];
+
+// Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
+const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
+const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
+const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
 
 // Progetti (replica/progetti.md, passi 1 e 2): Panoramica del PM, Piano, Work package e Milestone del
 // progetto; «Dettagli» delle voci di piano; il progetto della richiesta nella scheda «Piano».
@@ -99,7 +104,7 @@ const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 type Tab = { key: TabKey; label: string; count?: number };
 
 /** Schede presenti per tipo di elemento. */
-function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false): Tab[] {
+function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
@@ -116,6 +121,8 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "control" || ty === "evidence") tabs.push({ key: "dettagli", label: ty === "control" ? t("lavoro.elementpage.tabCompliance") : t("lavoro.elementpage.tabEvidence") });
   if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuita.biaSection.title") });
   if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuita.test.title") });
+  if (ty === "test_case") tabs.push({ key: "dettagli", label: t("testing.steps.title") });
+  if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request") tabs.push({ key: "analisi", label: t("lavoro.elementpage.tabAnalysis") });
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
@@ -143,7 +150,7 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   const has = (k: TabKey) => tabs.some((t) => t.key === k);
   if (window.location.hash === "#commenti") return "attivita";
   if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
-  if ((d.element.type === "incident" || d.element.type === "control" || d.element.type === "bia" || d.element.type === "resilience_test") && has("dettagli")) return "dettagli";
+  if ((d.element.type === "incident" || d.element.type === "control" || d.element.type === "bia" || d.element.type === "resilience_test" || d.element.type === "test_case") && has("dettagli")) return "dettagli";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (d.element.type === "business_request" && mine.size > 0 && [...mine].every((r) => r === "requester" || r === "business_owner") && has("stato")) return "stato";
   if (mine.has("compliance") && has("gate")) return "gate";
@@ -169,7 +176,7 @@ export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabK
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   if (!d) return <div className="px-4 py-6 md:px-7"><ErrorNote error={detail.error} /></div>;
   if (d.element.type === "page" && d.element.key) return <Navigate to="/documenti/$key" params={{ key: d.element.key }} replace />;
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"));
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"));
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
   return (
     <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
@@ -513,6 +520,12 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
       );
     case "attivita":
       return <ActivityFeed detail={detail} />;
+    case "test":
+      return (
+        <Suspense fallback={<Loading className="text-muted" />}>
+          <CoverageBlock refKey={key} />
+        </Suspense>
+      );
     case "dettagli":
       return (
         <>
@@ -529,6 +542,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {(el.type === "application" || el.type === "logical_asset" || el.type === "capability") && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <EaSection refKey={key} />
+            </Suspense>
+          )}
+          {el.type === "test_case" && (
+            <Suspense fallback={<Loading className="text-muted" />}>
+              <CaseSection refKey={key} />
             </Suspense>
           )}
           {(el.type === "bia" || el.type === "resilience_test") && (

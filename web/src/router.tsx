@@ -800,6 +800,27 @@ const continuityTestsRoute = createRoute({
 const continuityConfigRoute = eaPage("/configurazione/continuita", ContinuityConfigPage);
 const continuityRoutes = [continuityRoute, continuityBiaRoute, continuityTestsRoute, continuityConfigRoute];
 
+// Gestione dei test (docs/sviluppo/test-management.md): piano dei test, cicli, esecuzione e configurazione.
+const TestPlanPageTM = lazy(() => import("./pages/test/TestPlanPage").then((m) => ({ default: m.TestPlanPage }))); // i18n-ok: codice TypeScript letto come testo
+const testPlanRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/test",
+  validateSearch: (s: Record<string, unknown>): { spazio?: string; cartella?: string; q?: string } => ({
+    spazio: str(s.spazio),
+    cartella: str(s.cartella),
+    q: str(s.q),
+  }),
+  component: function TestPlanRoute() {
+    const search = testPlanRoute.useSearch();
+    return (
+      <Suspense fallback={eaLoading}>
+        <TestPlanPageTM search={search} />
+      </Suspense>
+    );
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+const testingRoutes = [testPlanRoute];
+
 // DevSecOps: connettore GitHub e profili di pipeline (Configurazione → Integrazioni → GitHub).
 const GitHubPage = lazyRouteComponent(() => import("./pages/GitHub"), "GitHubPage");
 type GitHubTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
@@ -1031,6 +1052,7 @@ export const router = createRouter({
     ...knowledgeRoutes,
     ...eaRoutes,
     ...continuityRoutes,
+    ...testingRoutes,
     risksRoute,
     crisisRoute,
     ...grcRoutes,

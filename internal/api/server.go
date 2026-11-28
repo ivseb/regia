@@ -46,6 +46,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
+	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -120,6 +121,8 @@ type Server struct {
 	prob *problems.Service
 	// Continuità operativa (continuity.go).
 	cont *continuity.Service
+	// Gestione dei test (testing.go).
+	tm *testmgmt.Service
 	// Vista DPO (privacy.go).
 	privacy *privacy.Service
 	// AI: impostazioni, assistente e strumenti (ai.go; replica/ai.md).
@@ -289,6 +292,8 @@ func New(o Options) *Server {
 	s.prob = problems.New(o.Engine)
 	// Continuità operativa (continuity.go): dopo la conformità, per le evidenze dei test.
 	s.continuityInit(o)
+	// Gestione dei test (testing.go).
+	s.testingInit(o)
 	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
 	s.privacy = privacy.New()
 	// AI (replica/ai.md, ondata 1): dopo i moduli, perché gli strumenti li usano.
@@ -325,6 +330,7 @@ func (s *Server) Handler() http.Handler {
 	s.languageRoutes(mux)
 	s.problemRoutes(mux)
 	s.continuityRoutes(mux)
+	s.testingRoutes(mux)
 	s.moduleRoutes(mux)
 	s.avvioRoutes(mux)
 	s.mappaRoutes(mux)

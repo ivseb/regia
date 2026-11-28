@@ -488,6 +488,7 @@ const MODULE_NAMES: Record<ModuleKey, Key> = {
   grc: "shell.module.grc",
   architecture: "shell.module.architecture",
   continuity: "continuita.module.name",
+  testing: "testing.module.name",
 };
 
 /** Pagina di un modulo spento per l'organizzazione: dice perché e dove si riaccende. */

@@ -19,6 +19,8 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 Si genera in versioni numerate con impronta, e diventa un'evidenza per l'audit. → [Rilasci](rilasci.md#certificazione-del-rilascio)
 
+**Gestione dei test in Regia.** Per chi vuole lasciare ALM: il piano dei test con cartelle e casi, ognuno con le precondizioni e i passi (azione, risultato atteso, dati), salvati in versioni. Un caso si collega alla story, all'epic o al requisito che verifica, e nella loro pagina compare la scheda «Test». Il modulo si accende da Configurazione → Moduli; chi resta su ALM continua a leggerlo come prima. → [Gestione dei test](test-management.md)
+
 **ServiceNow e ALM/Quality Center, in lettura.**
 - Da ServiceNow, incidenti e change entrano nelle metriche DORA, nel gate di rilascio e nella certificazione, con stato e approvazione della change.
 - Da ALM/Quality Center arrivano i test set e i difetti aperti della change. Una regola del gate può fermare un rilascio con test non superati.

@@ -84,7 +84,8 @@ export function uiModuleOfPath(path: string): UiModule {
   if (!m) return "platform";
   // I progetti hanno il colore del lavoro: il piano del PM sta sopra le board dei team.
   // La continuità sta dentro Architettura e ne prende il colore.
-  return m === "architecture" || m === "continuity" ? "arch" : m === "projects" ? "work" : m;
+  // La gestione dei test sta nel lavoro e ne prende il colore.
+  return m === "architecture" || m === "continuity" ? "arch" : m === "projects" || m === "testing" ? "work" : m;
 }
 
 /** Icona del percorso: come la sezione del menu (stella per le pagine personali, elenco, impostazioni). */

@@ -1,0 +1,25 @@
+{
+  "format": "regia.process/v1",
+  "key": "test_case_standard",
+  "name": "Ciclo di vita del caso di test",
+  "description": "Pacchetto di partenza: un caso di test si scrive in bozza, si rivede, è pronto per i cicli e diventa obsoleto quando non serve più.",
+  "type": "test_case",
+  "priority": 100,
+  "notes": "Pacchetto di partenza",
+  "definition": {
+    "phases": [
+      {"name": "Bozza", "category": "todo", "color": "#6B7280", "description": "Il caso si sta scrivendo."},
+      {"name": "In revisione", "category": "in_progress", "color": "#0B6E8E", "description": "Passi e risultati attesi da rivedere."},
+      {"name": "Pronto", "category": "done", "color": "#3A7A1C", "description": "Il caso si può pianificare nei cicli."},
+      {"name": "Obsoleto", "category": "cancelled", "color": "#1F2937", "off_path": true, "description": "Il caso non si esegue più; le esecuzioni passate restano."}
+    ],
+    "initial": "Bozza",
+    "transitions": [
+      {"from": ["Bozza"], "to": "In revisione", "label": "Invia in revisione"},
+      {"from": ["Bozza", "In revisione"], "to": "Pronto", "label": "Segna come pronto"},
+      {"from": ["In revisione", "Pronto"], "to": "Bozza", "label": "Riporta in bozza"},
+      {"from": ["Bozza", "In revisione", "Pronto"], "to": "Obsoleto", "label": "Rendi obsoleto", "comment_required": true},
+      {"from": ["Obsoleto"], "to": "Bozza", "label": "Riprendi"}
+    ]
+  }
+}

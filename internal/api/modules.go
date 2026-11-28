@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/continuity"
+	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -87,6 +88,13 @@ var moduleDefs = []Module{
 		Description: "BIA delle capability, RTO e RPO richiesti contro dichiarati, incoerenze lungo le dipendenze, piani di continuità e test di resilienza.",
 		Effect:      "Spariscono la scheda Continuità, il livello sulla mappa e i blocchi nelle applicazioni; le API della continuità rispondono 404. BIA e test restano come elementi.",
 		prefixes:    []string{"continuity"},
+		defaultOff:  true,
+	},
+	{
+		Key: "testing", Name: "Gestione dei test",
+		Description: "Piano dei test con casi, passi e cartelle, cicli su versione e ambiente, esecuzione passo per passo, bug dai passi, test automatici da JUnit e migrazione da ALM.",
+		Effect:      "Spariscono il piano dei test, i cicli e l'esecuzione; le API dei test rispondono 404. I casi restano come elementi; la certificazione e il gate continuano a leggere i risultati già registrati.",
+		prefixes:    []string{"testing"},
 		defaultOff:  true,
 	},
 }
@@ -366,6 +374,12 @@ func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		// Accendere la continuità la prepara anche (tipi, processi, configurazione): un passo solo.
 		if in.Modules["continuity"] {
 			if err := continuity.Provision(ctx, tx, p.MemberID); err != nil {
+				return nil, err
+			}
+		}
+		// Anche la gestione dei test si prepara quando si accende.
+		if in.Modules["testing"] {
+			if err := testmgmt.Provision(ctx, tx, p.MemberID); err != nil {
 				return nil, err
 			}
 		}

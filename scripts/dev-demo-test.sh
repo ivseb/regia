@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Gestione dei test di esempio nel tenant "demo" (docs/sviluppo/test-management.md; solo sviluppo
+# e prova): accende e prepara il modulo, crea le cartelle del piano dei test nello spazio WEB e
+# alcuni casi con i passi, collegati alle story dell'area riservata.
+# Uso: scripts/dev-demo-test.sh [url]  — dopo dev-demo-work.sh (lo richiama dev-demo-data.sh).
+set -euo pipefail
+B=${1:-http://127.0.0.1:8080}; PW=${REGIA_DEV_PASSWORD:-'prova-locale-2026!'}; T=$(mktemp -d)
+login() { curl -s -c $T/$1 -H 'Content-Type: application/json' -d "{\"email\":\"$1@demo.test\",\"password\":\"$PW\"}" $B/api/v1/auth/login > $T/$1.me; }
+call() { local who=$1 m=$2 p=$3 body=${4:-} o=$T/.risposta c; if [ -n "$body" ]; then c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m -H 'Content-Type: application/json' -d "$body" "$B$p"); else c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m "$B$p"); fi; [ "$c" -lt 400 ] 2>/dev/null || echo "ATTENZIONE: $m $p ha risposto HTTP $c: $(head -c 300 $o)" >&2; cat $o; }
+py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+login admin
+DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T/admin.me)
+call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null
+
+# Il modulo parte spento: accenderlo lo prepara (tipo, processo, ruoli, relazione «verifica»).
+call admin PUT /api/v1/tenant/modules '{"modules":{"testing":true}}' > /dev/null
+
+folder() { call admin POST /api/v1/testing/folders "{\"space\":\"WEB\",\"name\":\"$1\"${2:+,\"parent_id\":\"$2\"}}" | py 'd.get("id","")'; }
+F_AREA=$(folder "Area riservata"); F_ACC=$(folder "Accesso" "$F_AREA"); F_CON=$(folder "Contratti" "$F_AREA"); F_API=$(folder "API")
+# La story dell'accesso con SPID (dev-demo-work.sh), per la copertura.
+STORY=$(call admin GET "/api/v1/elements?q=SPID&limit=20" | py 'next((e["key"] for e in d.get("items") or [] if e.get("type")=="story"), "")')
+VER=""; [ -n "$STORY" ] && VER=",\"verifies\":[\"$STORY\"]"
+call admin POST /api/v1/testing/cases "{\"space\":\"WEB\",\"folder_id\":\"$F_ACC\",\"title\":\"Accesso con SPID all'area riservata\",\"preconditions\":\"Cliente con identità SPID di livello 2\"$VER,
+  \"steps\":[{\"action\":\"Apri la pagina di accesso e scegli «Entra con SPID»\",\"expected\":\"Compare l'elenco dei gestori\"},
+             {\"action\":\"Scegli il gestore e autenticati\",\"expected\":\"Torni all'area riservata con il tuo nome in alto\",\"data\":\"utente di prova del gestore\"},
+             {\"action\":\"Esci\",\"expected\":\"La sessione si chiude e torni alla pagina pubblica\"}]}" > /dev/null
+call admin POST /api/v1/testing/cases "{\"space\":\"WEB\",\"folder_id\":\"$F_ACC\",\"title\":\"Password scaduta: rinnovo obbligatorio\",
+  \"steps\":[{\"action\":\"Accedi con un utente con la password scaduta\",\"expected\":\"Si apre il cambio password\"},
+             {\"action\":\"Inserisci una password nuova conforme\",\"expected\":\"Accesso riuscito\"}]}" > /dev/null
+call admin POST /api/v1/testing/cases "{\"space\":\"WEB\",\"folder_id\":\"$F_CON\",\"title\":\"Download del contratto firmato in PDF\",
+  \"steps\":[{\"action\":\"Apri «I miei contratti»\",\"expected\":\"Compare l'elenco con la data di firma\"},
+             {\"action\":\"Scarica il primo contratto\",\"expected\":\"Si scarica un PDF firmato digitalmente\"}]}" > /dev/null
+call admin POST /api/v1/testing/cases "{\"space\":\"WEB\",\"folder_id\":\"$F_API\",\"title\":\"API contratti: elenco per cliente\",\"kind\":\"automated\",\"automation_key\":\"it.esempio.contratti.ContrattiApiTest.elencoPerCliente\"}" > /dev/null
+
+N=$(call admin GET "/api/v1/testing/plan?space=WEB" | py 'd["total"]')
+echo "gestione dei test di esempio pronta: $N casi in /test"
+rm -rf $T

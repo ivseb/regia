@@ -68,6 +68,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     { to: "/delivery/mio-lavoro", label: tr("shell.nav.mywork") },
     // Una sola voce: Timesheet, Report e Team sono schede dentro «Tempo» (pages/tempo-ui.tsx).
     { to: has("element.write") ? "/tempo" : "/tempo/report", label: tr("shell.nav.time"), count: c.timePending, countLabel: tr("shell.nav.toApprove"), match: "/tempo", hot: true },
+    // Gestione dei test (modulo «testing», spento di default): piano, cicli ed esecuzione.
+    ...(has("element.read") ? [{ to: "/test", label: tr("testing.nav.menu") }] : []),
   ];
 
   // L'ex sezione «Governance» è divisa per modulo: rischi e conformità, DevSecOps, documenti, architettura.

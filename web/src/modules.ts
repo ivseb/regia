@@ -3,7 +3,7 @@
 // barra laterale, ⌘K e pagine; i suoi dati restano e le sue API rispondono 404.
 import { call, type Me } from "./api";
 
-export type ModuleKey = "demand" | "projects" | "work" | "knowledge" | "devsecops" | "grc" | "architecture" | "continuity";
+export type ModuleKey = "demand" | "projects" | "work" | "knowledge" | "devsecops" | "grc" | "architecture" | "continuity" | "testing";
 
 export type ModuleInfo = {
   key: ModuleKey;
@@ -34,6 +34,8 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   architecture: ["/architettura", "/elenco/applicazioni", "/elenco/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
   continuity: ["/architettura/continuita", "/configurazione/continuita"],
+  // Gestione dei test: piano, cicli, esecuzione e configurazione.
+  testing: ["/test", "/configurazione/test"],
 };
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
@@ -63,6 +65,7 @@ export const MODULE_TYPES: Record<ModuleKey, string[]> = {
   grc: ["risk", "incident", "ict_provider", "control", "evidence"],
   architecture: ["application", "logical_asset", "capability"],
   continuity: ["bia", "resilience_test"],
+  testing: ["test_case"],
 };
 
 /** Il modulo è acceso? Senza informazioni (versione vecchia del server) tutto è acceso. */
