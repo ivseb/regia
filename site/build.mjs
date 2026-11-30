@@ -650,7 +650,7 @@ function installPage(L) {
   const DOCKER_BUILD = `git clone https://github.com/ivseb/regia && cd regia
 docker build -f deploy/Dockerfile -t regia .`;
   const DOCKER_RUN = `docker run -d --name regia -p 8080:8080 \\
-  -v regia-data:/data --stop-timeout 60 regia`;
+  -v regia-data:/data --stop-timeout 60 ghcr.io/ivseb/regia:latest`;
   const BIN_BUILD = `git clone https://github.com/ivseb/regia && cd regia
 make web build`;
   const BIN_RUN = `./bin/regia serve --data ./data`;
@@ -671,8 +671,8 @@ make web build`;
     <div class="wrap page"><div class="narrow steps">
 
       <h2 id="docker">${esc(I.docker.title)}</h2>
-      <p>${esc(I.docker.intro)}</p>${code(DOCKER_BUILD)}
-      <p>${esc(I.docker.build)}</p>${code(DOCKER_RUN)}
+      <p>${esc(I.docker.intro)}</p>${code(DOCKER_RUN)}
+      <p>${esc(I.docker.build)}</p>${code(DOCKER_BUILD)}
       <p>${esc(I.docker.run)}</p>
       <ul>${I.docker.opts.map((o) => `<li>${inline(o)}</li>`).join("")}</ul>
       <h3>${esc(I.docker.health)}</h3>

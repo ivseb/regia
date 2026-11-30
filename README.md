@@ -2,45 +2,80 @@
 
 # Regia
 
-Piattaforma enterprise per governare il lavoro di un'azienda, dalla richiesta alla produzione: demand e portafoglio, SDLC con stage-gate, work management, Knowledge, DevSecOps, conformità (DORA, NIS2, ISO 27001, GDPR, AgID) e architettura enterprise.
+**One self-hosted platform for the whole journey of a change: from the business request to production, with the budget, the risks, the tests and the audit evidence in the same place.**
 
-**Un solo binario Go, che avvia e gestisce da sé il suo Postgres** (nell'immagine Docker c'è già Postgres 18). Multi-tenant con Row Level Security, interfaccia in italiano e inglese, AI facoltativa.
+Demand and portfolio management, stage-gate SDLC, projects, work management, knowledge, DevSecOps, compliance (DORA, NIS2, ISO 27001, GDPR) and enterprise architecture — as a single Go binary that runs its own Postgres. Your data stays on your servers.
 
-- **Sito e documentazione:** <https://ivseb.github.io/regia/>
-- **Licenza:** [AGPL-3.0-only](LICENSE), © 2026 Ivan Sebben. Dettagli e componenti di terze parti: [docs/licenza.md](docs/licenza.md) e [NOTICE](NOTICE).
+[Website and documentation](https://ivseb.github.io/regia/) · [Italiano](README.it.md) · [What's new](docs/novita.md) · License: [AGPL-3.0-only](LICENSE)
 
-## Moduli
+![The assistant answering with links to the items it found](docs/img/assistente.webp)
 
-- **Demand e portafoglio:** richieste di business con processi versionati e stage-gate, valutazioni con questionari, approvazioni, graduatoria, cabina di portafoglio, budget gerarchico.
-- **Work e delivery:** spazi di team, backlog, board, sprint, epic collegati alle richieste, timesheet con approvazioni.
-- **Knowledge:** spazi di documentazione, pagine a blocchi, commenti in linea, conferme di lettura.
-- **DevSecOps:** connettori GitHub, GitLab e Gitea, API per le pipeline, SBOM, vulnerabilità governate, politiche della pipeline, gate di rilascio.
-- **Conformità e rischi:** cataloghi normativi, controlli, rischi ICT, fornitori, registro delle informazioni, incidenti, vista DPO.
-- **Architettura enterprise:** capacità, applicazioni, dipendenze e diagrammi.
+## Why Regia
 
-## Provarlo
+Large organisations usually spread one change across many tools: requests in one, projects in another, tickets in Jira, tests in ALM, changes in ServiceNow, applications in LeanIX, controls in a GRC suite. Regia keeps them in **one data model**, so a request links to the budget that pays for it, the risks and controls it touches, the code that implements it, the tests that verify it and the applications it lands on.
 
-Con Docker:
+- **Self-hosted and simple to run.** One binary (or one Docker image) that starts and manages its own Postgres. Multi-tenant, isolated by Postgres row-level security.
+- **Built for regulated companies.** Release certification per change, audit trail, live controls with automatic evidence, DORA/NIS2 catalogues, business continuity, periodic access reviews.
+- **Connects to what you already use.** GitHub, GitLab, Gitea, ServiceNow and ALM/Quality Center (read-only), a push API for any pipeline, corporate sign-in with OIDC and SCIM.
+- **Optional AI, with your provider.** Claude (also via AWS Bedrock or Google Vertex in the EU), OpenAI, Gemini or a model on your own network (Ollama). It proposes, people confirm, with the same permissions as the person asking. Every feature works without it.
+
+## What's inside
+
+| Area | Highlights |
+|---|---|
+| **Demand and portfolio** | Request portal with catalogue, versioned processes with stage-gates and approvals, assessments and scorecards, portfolio cockpit, hierarchical budget, automations |
+| **Projects and work** | Projects above epics with Gantt, baselines and change requests; team boards, backlog, sprints, timesheets; import from Jira, YouTrack and CSV |
+| **DevSecOps** | Releases linked to the items they contain, release notes, «in production since…», release certification, release gate, SBOMs and vulnerabilities, DORA metrics |
+| **Tests** | Test plan with step-by-step cases, cycles, JUnit from the pipeline, migration from ALM with history — or keep ALM and read it |
+| **Risk and compliance** | Risk register, controls with automatic evidence, regulatory catalogues, incidents, DPO view, auditor space, business continuity (BIA, RTO/RPO) |
+| **Enterprise architecture** | Capabilities, applications, dependencies as a graph, impact analysis, C4 diagrams |
+| **Knowledge** | Block editor, versions, inline comments, controlled documents with reviews |
+
+<table>
+<tr>
+<td><img src="docs/img/rilascio.webp" alt="A release page with new features, fixes and release notes"></td>
+<td><img src="docs/img/certificazione.webp" alt="A release certification with the ServiceNow approval and the ALM tests"></td>
+</tr>
+<tr>
+<td><img src="docs/img/test-ciclo.webp" alt="A test cycle with progress, outcomes and an open bug"></td>
+<td><img src="docs/img/continuita.webp" alt="Business continuity: inconsistencies, missing BIAs, tests and plans"></td>
+</tr>
+</table>
+
+## Quick start
+
+With Docker (the image includes Postgres 18):
 
 ```bash
-docker build -f deploy/Dockerfile -t regia .
-docker run -d --name regia -p 8080:8080 -v regia-data:/data --stop-timeout 60 regia
+docker run -d --name regia -p 8080:8080 -v regia-data:/data --stop-timeout 60 ghcr.io/ivseb/regia:latest
 ```
 
-Dal sorgente (servono Go, Node 24 con pnpm e i binari di Postgres ≥ 16, oppure `REGIA_PG_BIN`):
+Create the first organisation and its administrator (the command asks for the password):
 
 ```bash
-make web build   # frontend e binario in bin/regia
-make seed        # organizzazioni di prova "demo" e "altro"
+docker exec -it regia regia tenant create --data /data --slug acme --name "ACME Inc." --admin-email you@example.com --platform-admin
+```
+
+Then open <http://localhost:8080> and sign in.
+
+Prebuilt binaries for Linux and macOS are attached to each [release](https://github.com/ivseb/regia/releases): they need the Postgres binaries (16 or later) in the `PATH` or in `REGIA_PG_BIN`. To build from source you need Go, Node 24 with pnpm and Postgres:
+
+```bash
+make web build   # interface and binary in bin/regia
+make seed        # sample organisations "demo" and "altro"
 make run         # http://127.0.0.1:8080
 ```
 
-Esercizio, backup, aggiornamenti e Docker: [docs/operativo.md](docs/operativo.md). Sviluppo e test: [docs/sviluppo.md](docs/sviluppo.md).
+Operations, backups, upgrades and keys: [docs/operativo.md](docs/operativo.md).
 
-## Contributi
+## Documentation
 
-Per ora il repository **non accetta contributi di codice esterni**: tutto il codice resta di un solo titolare (motivo in [docs/licenza.md](docs/licenza.md)). Segnalazioni e idee sono benvenute nelle issue.
+The documentation lives in [`docs/`](docs/) and is published at <https://ivseb.github.io/regia/documentazione/>. It is written in Italian; the interface is available in Italian and English.
 
----
+## Contributing
 
-**English.** Regia is an enterprise platform for demand and portfolio management, stage-gate SDLC, work management, knowledge, DevSecOps, compliance (DORA, NIS2, ISO 27001, GDPR) and enterprise architecture. It ships as a single Go binary that runs and manages its own Postgres (bundled in the Docker image), is multi-tenant with row-level security, and has an Italian and English UI. Website: <https://ivseb.github.io/regia/>. Licensed under AGPL-3.0-only. The documentation is currently in Italian.
+Bug reports and ideas are welcome in the [issues](https://github.com/ivseb/regia/issues). For now the repository does not accept external code contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
+
+## License
+
+[AGPL-3.0-only](LICENSE), © 2026 Ivan Sebben. Third-party components: [NOTICE](NOTICE) and [docs/licenza.md](docs/licenza.md).

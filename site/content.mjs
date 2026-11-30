@@ -131,8 +131,8 @@ export const it = {
     lead: "Regia è un solo programma. Si avvia con Docker oppure compilandolo dal sorgente, e porta con sé il proprio Postgres: non serve installare nient'altro.",
     docker: {
       title: "Con Docker",
-      intro: "L'immagine contiene il binario e Postgres 18, su Alpine, e gira con un utente non privilegiato. Si costruisce dal repository:",
-      build: "Poi si avvia con un volume per i dati:",
+      intro: "L'immagine contiene il binario e Postgres 18, su Alpine, gira con un utente non privilegiato ed è pubblicata su GitHub Container Registry. Si avvia con un volume per i dati:",
+      build: "In alternativa la si costruisce dal repository (con `docker run` si usa poi il nome `regia`):",
       run: "Cosa significano le opzioni:",
       opts: [
         "`-p 8080:8080`: l'interfaccia e l'API ascoltano sulla porta 8080.",
@@ -347,8 +347,8 @@ export const en = {
     lead: "Regia is a single program. Start it with Docker or build it from source; it brings its own Postgres, so there is nothing else to install.",
     docker: {
       title: "With Docker",
-      intro: "The image contains the binary and Postgres 18, on Alpine, and runs as an unprivileged user. Build it from the repository:",
-      build: "Then start it with a volume for the data:",
+      intro: "The image contains the binary and Postgres 18, on Alpine, runs as an unprivileged user and is published on GitHub Container Registry. Start it with a volume for the data:",
+      build: "Or build it from the repository (then use the name `regia` in `docker run`):",
       run: "What the options mean:",
       opts: [
         "`-p 8080:8080`: the interface and the API listen on port 8080.",

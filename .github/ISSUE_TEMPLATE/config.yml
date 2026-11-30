@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://ivseb.github.io/regia/documentazione/
+    about: Guides for installing, running and connecting Regia.
+  - name: Security vulnerability
+    url: https://github.com/ivseb/regia/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.
