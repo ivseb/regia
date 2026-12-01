@@ -1,0 +1,20 @@
+# Immagine demo di Regia: l'immagine normale più gli script dei dati di prova. Al primo avvio crea le
+# organizzazioni di prova e carica la demo completa (richieste, progetti, rilasci, test, conformità,
+# AI con il fornitore finto…), poi resta in ascolto; agli avvii successivi trova i dati già pronti.
+# Gira in modalità sviluppo (--dev): fornitore AI finto e connettori finti. SOLO PER PROVARE:
+# le password sono quelle di sviluppo, pubbliche (docs/operativo.md). Non usarla con dati veri.
+#
+#   docker build -f deploy/Dockerfile.demo --build-arg BASE=regia -t regia-demo .
+#   docker run -d --name regia-demo -p 8080:8080 regia-demo
+ARG BASE=ghcr.io/ivseb/regia:latest
+FROM ${BASE}
+USER root
+RUN apk add --no-cache bash coreutils curl python3
+COPY scripts/ /opt/regia-demo/scripts/
+COPY deploy/demo-avvio.sh /usr/local/bin/regia-demo
+RUN chmod 755 /usr/local/bin/regia-demo /opt/regia-demo/scripts/*.sh
+USER regia
+ENV REGIA_DEMO=1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=600s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/regia-demo"]

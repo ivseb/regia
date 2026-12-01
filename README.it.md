@@ -20,7 +20,15 @@ Piattaforma enterprise per governare il lavoro di un'azienda, dalla richiesta al
 
 ## Provarlo
 
-Con Docker (l'immagine contiene già Postgres 18):
+Per provarlo subito, l'immagine demo parte con le organizzazioni di prova già piene di dati (il primo avvio richiede qualche minuto):
+
+```bash
+docker run -d --name regia-demo -p 8080:8080 ghcr.io/ivseb/regia:demo
+```
+
+Si entra da <http://localhost:8080> come `admin@demo.test`, password `prova-locale-2026!`. Le password della demo sono pubbliche: solo per provare, mai con dati veri.
+
+Per un'installazione vera, con Docker (l'immagine contiene già Postgres 18):
 
 ```bash
 docker run -d --name regia -p 8080:8080 -v regia-data:/data --stop-timeout 60 ghcr.io/ivseb/regia:latest

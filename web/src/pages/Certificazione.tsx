@@ -243,6 +243,19 @@ const SN_APPROVAL: Record<string, { k: Key; tone: string }> = {
   rejected: { k: "rilasci.certificazione.sn.approvazione.rejected", tone: "text-danger" },
 };
 
+/** Stati standard di una change request in ServiceNow (modello da Geneva in poi): il codice
+ * numerico diventa un nome; uno stato personalizzato resta com'è. */
+const SN_STATE: Record<string, Key> = {
+  "-5": "rilasci.certificazione.sn.stato.new",
+  "-4": "rilasci.certificazione.sn.stato.assess",
+  "-3": "rilasci.certificazione.sn.stato.authorize",
+  "-2": "rilasci.certificazione.sn.stato.scheduled",
+  "-1": "rilasci.certificazione.sn.stato.implement",
+  "0": "rilasci.certificazione.sn.stato.review",
+  "3": "rilasci.certificazione.sn.stato.closed",
+  "4": "rilasci.certificazione.sn.stato.canceled",
+};
+
 /** Finestra «dal … al …» (o solo un estremo); nulla se mancano entrambi. */
 function windowText(t: ReturnType<typeof useT>, from?: string | null, to?: string | null): string | null {
   if (from && to) return t("rilasci.certificazione.sn.finestra", { from: fmtDateTime(from), to: fmtDateTime(to) });
@@ -258,7 +271,17 @@ function ServiceNowRows({ sn }: { sn: ServiceNowChange }) {
   const actual = windowText(t, sn.actual_start, sn.actual_end);
   return (
     <>
-      {sn.state && <Row k="rilasci.certificazione.sn.stato"><span className="font-mono">{sn.state}</span></Row>}
+      {sn.state && (
+        <Row k="rilasci.certificazione.sn.stato">
+          {SN_STATE[sn.state] ? (
+            <>
+              {t(SN_STATE[sn.state])} <span className="font-mono text-[0.9em] text-muted">({sn.state})</span>
+            </>
+          ) : (
+            <span className="font-mono">{sn.state}</span>
+          )}
+        </Row>
+      )}
       {sn.approval && (
         <Row k="rilasci.certificazione.sn.approvazione">
           <span className={`font-semibold ${approval?.tone ?? ""}`}>{approval ? t(approval.k) : sn.approval}</span>

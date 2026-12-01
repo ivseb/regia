@@ -88,10 +88,12 @@ function ReleaseBody({ d }: { d: ReleaseDetail }) {
         </p>
         {r.change && (
           <p className="m-0 text-[13px]">
-            <span className="font-mono">{r.change.number}</span>
+            {/* Quando il numero della change è la chiave della richiesta (change legata per chiave),
+                si mostra una volta sola, come link alla richiesta. */}
+            {r.change.request_key !== r.change.number && <span className="font-mono">{r.change.number}</span>}
             {r.change.request_key && (
               <>
-                {" · "}
+                {r.change.request_key !== r.change.number && " · "}
                 <Link to="/e/$key" params={{ key: r.change.request_key }}>
                   {r.change.request_key} {r.change.request_title}
                 </Link>
