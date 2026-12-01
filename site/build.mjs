@@ -88,7 +88,7 @@ const { docs, assets: docAssets } = loadDocs();
 // Guide raggruppate per argomento, nell'ordine in cui si mostrano (menu laterale e indice). Una guida
 // nuova che non è in nessun gruppo finisce in «Altre guide», in fondo: va aggiunta qui.
 const GUIDE_GROUPS = [
-  ["start", ["novita", "operativo", "import"]],
+  ["start", ["come-funziona", "novita", "operativo", "import"]],
   ["access", ["identita-aziendale", "revisione-accessi"]],
   ["ai", ["ai", "ai-mcp"]],
   ["process", ["automazioni"]],
@@ -101,6 +101,7 @@ const GUIDE_ORDER = GUIDE_GROUPS.flatMap(([, keys]) => keys);
 // Una riga per guida nell'indice (il primo paragrafo di alcune guide è tecnico). Chi non è qui usa
 // la descrizione presa dal documento.
 const GUIDE_BLURB = {
+  "come-funziona": "Lo schema degli oggetti, chi li usa e il glossario dei termini.",
   novita: "Che cosa è cambiato, dal più recente.",
   operativo: "Backup, ripristino, aggiornamenti, chiavi e controlli di salute.",
   import: "Portare in Regia progetti da Jira, YouTrack o un foglio di calcolo.",
@@ -125,7 +126,7 @@ const GUIDE_BLURB = {
 };
 // Note per sviluppatori raggruppate per area (stesso principio: una nota nuova va aggiunta qui).
 const DEV_GROUPS = [
-  ["d_base", ["sviluppo", "esercizio", "interfaccia", "testi-e-lingue", "etichette-lingua", "test", "organizzazioni", "primo-avvio", "modello-persona-sola", "ambiente-prova"]],
+  ["d_base", ["sviluppo", "esercizio", "interfaccia", "testi-e-lingue", "etichette-lingua", "test", "organizzazioni", "primo-avvio", "visita-guidata", "modello-persona-sola", "ambiente-prova"]],
   ["d_access", ["accessi", "identita-aziendale", "revisione-accessi"]],
   ["d_demand", ["demand", "percorso-richiesta", "governance", "cabina-portafoglio", "catalogo-portale", "scorecard-catalogo", "budget-collegamento"]],
   ["d_process", ["processi-guidati", "regole-frase", "automazioni", "coinvolgi-team", "percorso-guidato-mappa", "versioni-vigore"]],

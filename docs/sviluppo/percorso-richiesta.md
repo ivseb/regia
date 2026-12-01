@@ -15,7 +15,7 @@ Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si tr
 - Testi in `i18n/{it,en}/percorso.ts`, errore in `errors-percorso.ts`.
 
 ## Spiegazione dei termini
-`web/src/help.tsx`: `<Term k="impatto">impatto</Term>` sottolinea la parola e mostra una frase semplice al mouse, al focus da tastiera o al tocco (resta aperta finché non si tocca di nuovo o si preme Esc). È un pulsante, il testo è un `role="tooltip"` collegato con `aria-describedby`, ed è `fixed` e contenuto nello schermo. Il glossario è in `i18n/{it,en}/help.ts` (`help.term.<k>`): richiesta, fase, valutazione, impatto, epic, story, approvazione, regola, processo, versione. Un termine nuovo: aggiungerlo a `TERMS` in `help.tsx` e le due frasi nel catalogo.
+`web/src/help.tsx`: `<Term k="impatto">impatto</Term>` sottolinea la parola e mostra una frase semplice al mouse, al focus da tastiera o al tocco (resta aperta finché non si tocca di nuovo o si preme Esc). È un pulsante, il testo è un `role="tooltip"` collegato con `aria-describedby`, ed è `fixed` e contenuto nello schermo. Il glossario è in `i18n/{it,en}/help.ts` (`help.term.<k>`): richiesta, fase, valutazione, impatto, epic, story, approvazione, regola, processo, versione. Un termine nuovo: aggiungerlo a `TERMS` in `help.tsx`, le frasi e il nome (`help.name.<k>`) nel catalogo e la voce nel glossario di `docs/come-funziona.md`. Accanto alle intestazioni c'è anche il «?» (`TermHint`): vedi [Visita guidata](visita-guidata.md).
 
 ## Test
 `go test ./internal/api -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/semplicita-percorso.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).

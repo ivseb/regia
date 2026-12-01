@@ -2,6 +2,16 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: come funziona Regia
+
+**Visita guidata «La storia di una richiesta».** **Come funziona Regia**, in fondo al menu o nel pannello «?», segue una richiesta vera in dieci passi: richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit, rilascio, certificazione. Ogni passo apre la pagina giusta e spiega in due righe cosa si vede e chi lo usa. Si va avanti e indietro con i pulsanti o con le frecce, Esc esce. Nella demo segue DEM-3 «Portale clienti B2B, seconda fase».
+
+**Termini spiegati.** Accanto al tipo di richiesta, impatto, progetto, work package, epic e story c'è un «?»: una definizione di una riga e il link al glossario.
+
+**Chi sei per Regia.** In testa a «Da fare» Regia dice in che veste la usi (demand manager, sponsor, project manager, team, finanza, sicurezza e conformità, richiedente), dai ruoli che hai davvero, e da dove partire per ognuno.
+
+→ [Come si collegano le cose](come-funziona.md)
+
 ## 1 dicembre 2026: regressione per rischio
 
 **Proponi la regressione.** Nella pagina di un ciclo di test Regia propone i casi da rieseguire, ognuno con un punteggio di rischio e i motivi:

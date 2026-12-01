@@ -1,0 +1,77 @@
+# Come si collegano le cose
+
+Regia segue una richiesta dall'idea alla produzione. Ogni oggetto nasce dal precedente e ne tiene il collegamento: da qualunque pagina risali alla richiesta che l'ha fatto nascere. Questa pagina mostra lo schema, dice chi usa cosa e spiega le parole.
+
+Nell'app la stessa storia si vede dal vivo: **Come funziona Regia**, in fondo al menu o nel pannello «?», avvia una visita guidata in dieci passi su una richiesta vera della demo, DEM-3 «Portale clienti B2B, seconda fase».
+
+## Lo schema
+
+```text
+Richiesta
+  │  i team competenti danno un parere          → Valutazioni
+  │  ogni applicazione toccata riceve un impatto → Impatti (uno per team)
+  ▼
+Approvazione   (sponsor o organo di governo: sì, no, sì con condizioni)
+  ▼
+Progetto       (il piano del PM)
+  │  diviso in work package, uno per team o fornitore
+  ▼
+Epic e story   (nello spazio del team, sulla board)
+  ▼
+Commit         (il messaggio cita la chiave della story)
+  ▼
+Rilascio       (una versione in produzione: «In produzione dal…»)
+  ▼
+Certificazione (le prove del change: rilasci, test, sicurezza, gate)
+```
+
+| passo | che cos'è | chi lo usa | dove lo trovi |
+| --- | --- | --- | --- |
+| Richiesta | ciò che qualcuno chiede: un progetto, un cambiamento, una spesa | chi chiede, dal portale; il demand manager | Demand → Richieste; Portale |
+| Valutazioni | i pareri dei team competenti, con un questionario | sicurezza, architettura, privacy | scheda «Valutazioni» della richiesta; Valutazioni |
+| Impatti | quale applicazione cambia e quale team ci lavora | demand manager; responsabili dei team | scheda «Piano» della richiesta |
+| Approvazione | la decisione che fa andare avanti la richiesta | sponsor; organi di governo | scheda «Approvazioni»; Da fare; Governance |
+| Progetto e work package | il piano: fasi, date, persone, pezzi di lavoro | project manager; PMO | Progetti |
+| Epic e story | il lavoro del team, diviso in pezzi piccoli | i team di sviluppo | Delivery → Board dei team, Backlog e sprint |
+| Commit | il codice che realizza una story | chi sviluppa, tramite la pipeline | sezione «Codice» della story |
+| Rilascio | una versione di un servizio arrivata in produzione | i team; chi gestisce i rilasci | pagina del rilascio; «In produzione dal…» sulla story |
+| Certificazione | il documento con le prove di un change | sicurezza, conformità, audit | Certificazione del change |
+
+Accanto a questo filo ci sono i moduli che lo sorvegliano: i **rischi** e i **controlli** di conformità, i **documenti**, i **test** con i loro cicli e il **gate** di rilascio. Si agganciano agli stessi oggetti: un controllo raccoglie le evidenze delle certificazioni, un caso di test verifica una story, un rischio cita la richiesta.
+
+Per i dettagli: [Rilasci e certificazione](rilasci.md), [Gestione dei test](test-management.md), [Automazioni](automazioni.md).
+
+## Da dove parte ognuno
+
+- **Chi chiede** apre una richiesta dal portale e ne segue lo stato.
+- **Il demand manager** porta la richiesta da una fase all'altra: apre le valutazioni e gli impatti e prepara la decisione.
+- **Chi decide**, sponsor o organo, trova le approvazioni in «Da fare».
+- **Il project manager** parte dal progetto: piano, work package, milestone, status report.
+- **I team** lavorano nel proprio spazio: accettano gli impatti, aprono epic e story, le portano avanti sulla board.
+- **Sicurezza e conformità** compilano le valutazioni, guardano il gate e le certificazioni.
+
+Per tutti, ogni giorno, il punto di partenza è **Da fare**: ci trovi ciò che aspetta te, e in testa chi sei per Regia e il prossimo passo.
+
+## Glossario
+
+- **Richiesta.** Ciò che qualcuno chiede all'organizzazione: un progetto, un cambiamento, una spesa. Segue un processo fino alla decisione.
+- **Processo.** Il percorso che una richiesta segue: le fasi, i passaggi consentiti, chi li può fare e le regole che scattano.
+- **Fase.** Un tratto del processo. La richiesta è sempre in una sola fase; per passare alla successiva servono alcune condizioni.
+- **Versione.** Ogni modifica al processo crea una nuova versione. Le richieste già avviate restano sulla versione con cui sono partite.
+- **Regola.** Fa succedere qualcosa da sola quando la richiesta entra in una fase, per esempio aprire un parere o assegnare un ruolo.
+- **Valutazione.** Il parere di un team competente, con un questionario: dice se la richiesta va bene dal suo punto di vista (sicurezza, architettura, privacy).
+- **Impatto.** L'effetto della richiesta su un'applicazione e sul team che la gestisce. Ogni team coinvolto ne riceve uno, lo stima e lo accetta.
+- **Approvazione.** La decisione di una persona o di un organo (sì, no, sì con condizioni) che serve per entrare in una fase.
+- **Organo di governo.** Un comitato che decide con una seduta e un verbale, per esempio il comitato investimenti.
+- **Progetto.** Il piano di una richiesta approvata: fasi, date, persone e work package. Lo guida il project manager.
+- **Work package.** Un pezzo del progetto affidato a un team o a un fornitore, con date e stima. Se lo fa un team, diventa un epic nel suo spazio.
+- **Spazio.** Il posto di lavoro di un team: lì stanno i suoi epic, le story, la board e gli sprint.
+- **Epic.** Il lavoro che un team apre nel proprio spazio quando accetta un impatto. Raccoglie le story che lo realizzano.
+- **Story.** Un pezzo di lavoro piccolo e concreto dentro un epic. Quando si chiudono tutte, l'epic è finito.
+- **Commit.** Una modifica al codice. Se il messaggio cita la chiave di una story (per esempio `WEB-2`), la story sa quale codice la realizza.
+- **Rilascio.** Una versione di un servizio arrivata in produzione, con le story e i bug che contiene.
+- **Change.** La modifica alla produzione autorizzata, con il suo numero (per esempio in ServiceNow). Raccoglie i rilasci che la realizzano.
+- **Gate.** Un controllo che dice se si può andare avanti: il cancello di una fase del progetto o il gate prima della produzione.
+- **Certificazione.** Il documento con le prove di un change: cosa è stato rilasciato, i test, i controlli di sicurezza e il gate. Si firma con un'impronta e resta nello storico.
+- **Ciclo di test.** Un giro di prove su un'applicazione, una versione e un ambiente: chi esegue quali casi e con che esito.
+- **Da fare.** La pagina con tutto ciò che aspetta una persona: decisioni, valutazioni, impatti del suo team, lavoro di oggi.
