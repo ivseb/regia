@@ -128,7 +128,8 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Wiki personale | rapido | profilo → «La mia wiki»: aggiornamento in background |
 | GRC assistito | approfondito | schede di evidenze, controlli e rischi; requisito normativo; notifica DORA dell'incidente (sezione 10) |
 | Questionari precompilati | approfondito | valutazione: «Proponi le risposte» in testa a ogni sezione (sezione 11) |
- Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA e questionari non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
+| Casi di test dalla story | approfondito | story, scheda «Test»: «Proponi casi di test» (sezione 12) |
+ Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari e casi di test non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
 
 **Quanto è veloce l'assistente.** Il tempo di una risposta dipende da quanti giri fa con gli strumenti e da quanto dura ogni giro: ogni giro è una chiamata al modello, e quasi sempre sceglie solo uno strumento, con poche decine di token di uscita. Conta quindi la latenza del modello più della sua capacità: per questo l'assistente sta di default sul livello **rapido** (con un modello grande ogni giro può durare 8-10 secondi anche con una risposta di due righe). L'assistente riceve con le istruzioni il **catalogo** dei tipi di elemento e delle loro fasi (da fare, in corso, chiuse), e scrive la query giusta al primo colpo invece di provare; chiama insieme gli strumenti indipendenti e risponde appena ha i dati. Se il modello rapido non sa usare gli strumenti e quello approfondito sì, l'assistente usa l'approfondito. Per risposte più ragionate spostalo sull'approfondito in **Funzioni**: lì in automatico ragiona a medio.
 
@@ -287,6 +288,14 @@ Accettare è rispondere: valgono i permessi sulla sezione, e punteggio, prescriz
 
 **Registro.** Ogni chiamata è nel registro con la funzione «questionari». Le decisioni vi compaiono come «proposta confermata» o «rifiutata». Budget, mascheramento dei dati personali e contenuto come dato valgono come per le altre funzioni.
 
+## 12. Casi di test dalla story
+
+Serve il modello della funzione **Casi di test dalla story** (livello approfondito) e il modulo **Gestione dei test** acceso. Nella scheda **Test** di una story, chi può scrivere casi trova **Proponi casi di test**: l'AI legge la story con i **criteri di accettazione**, i requisiti e i bug collegati e i casi che già la verificano, e propone fino a sei casi nuovi con precondizioni, passi (azione, risultato atteso, dati), motivo e confidenza. Regia toglie i doppioni dei casi esistenti e i casi senza passi.
+
+È sempre una proposta: si spuntano i casi da creare, si cambia il titolo se serve, e **Crea i casi selezionati** li crea nello spazio della story con i passi e la relazione «verifica», con i permessi della persona; **Scarta** toglie gli altri. Le proposte restano finché non si decide e le vede solo chi le ha chieste. Guida: [Gestione dei test](test-management.md#casi-di-test-proposti-dallai).
+
+**Registro.** Ogni chiamata è nel registro con la funzione «casi_test»; le decisioni come «proposta confermata», «rifiutata» o, se il caso non si è potuto creare, «errore». Gli esiti, comprese le proposte modificate prima di crearle, contano nella **resa delle proposte** (sezione 6). Budget, mascheramento dei dati personali e contenuto passato come dato valgono come per le altre funzioni.
+
 ## Sicurezza in breve
 
 - L'assistente usa gli stessi permessi della persona: passa dagli stessi servizi dell'interfaccia, con l'isolamento tra organizzazioni e la visibilità degli spazi.
@@ -296,5 +305,6 @@ Accettare è rispondere: valgono i permessi sulla sezione, e punteggio, prescriz
 - La wiki personale è separata per persona anche nel database (Row Level Security sul membro); l'assistente la aggiorna con i permessi della persona e ogni sua modifica si annulla.
 - Nel GRC l'assistente non collega, non approva e non invia niente: i collegamenti si accettano uno per uno con i permessi della persona (`grc.evidence.link` nel registro di audit), le policy nascono come documenti controllati in bozza (`ai.grc.draft.save`), la notifica DORA si salva come versione (`regulatory_notification.draft_version`) e si invia fuori da Regia.
 - Nei questionari l'assistente non risponde da sé: ogni proposta si accetta, si cambia o si scarta con i permessi della persona, e la risposta accettata porta nella storia la sorgente «proposta AI» con chi l'ha accettata.
+- Nei casi di test l'assistente non crea niente da sé: i casi si creano solo quelli scelti dalla persona, con i suoi permessi sulla gestione dei test e sullo spazio.
 - Chiavi e credenziali dei fornitori sono dell'organizzazione: Regia non usa mai quelle del server (variabili d'ambiente di Anthropic, AWS o Google, profili, ruolo dell'istanza, chiavi di Ollama sul disco), così un'organizzazione non usa le credenziali di un'altra né quelle di chi gestisce l'installazione.
 - Ogni modifica della configurazione è nel registro di audit (`ai.settings.update`, `ai.provider.*` compresa la prova di connessione `ai.provider.test`, `ai.proposal.apply`; `wiki.promote` per le pagine della wiki promosse a Knowledge).

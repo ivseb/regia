@@ -2,6 +2,8 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.validation.testing.ai_nothing": "Scegli almeno una proposta da creare o da scartare.",
+  "errors.validation.testing.ai_title": "Il titolo del caso è vuoto.",
   "errors.validation.testing.not_ready": "La gestione dei test non è ancora preparata in questa organizzazione.",
   "errors.validation.testing.space_kind": "I casi di test stanno negli spazi di lavoro.",
   "errors.validation.testing.folder_name": "Il nome della cartella non può contenere «/».",

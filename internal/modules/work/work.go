@@ -43,6 +43,8 @@ const (
 	FieldPriority = "priorita"
 	FieldPoints   = "punti"
 	FieldEstimate = "stima"
+	// FieldCriteria: criteri di accettazione della story (campo di sistema, testo in Markdown).
+	FieldCriteria = "criteri_accettazione"
 
 	// PermWrite: gestire spazi e sprint (oltre a tenant.admin e ai referenti).
 	permArch = "architecture.write"

@@ -1,12 +1,13 @@
 // Blocco «Test» nella pagina di story, epic, bug e requisiti: i casi che li verificano (per
 // un'epic anche quelli delle sue story) con l'ultimo esito. Senza casi e senza permesso di
-// scriverne, il blocco non compare.
+// scriverne, il blocco non compare. In una story, chi scrive casi può farsene proporre dall'AI.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { testingApi } from "../../testingApi";
 import { KindTag, OutcomeTag } from "./ui";
+import { AiCaseProposals } from "./AiCaseProposals";
 
 export function CoverageBlock({ refKey }: { refKey: string }) {
   const t = useT();
@@ -48,6 +49,7 @@ export function CoverageBlock({ refKey }: { refKey: string }) {
           </li>
         ))}
       </ul>
+      {d.element.type === "story" && d.can.write && <AiCaseProposals story={d.element.key} />}
     </section>
   );
 }

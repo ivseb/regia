@@ -75,6 +75,26 @@ export type CaseUpdate = {
 export type CoveredCase = CaseBrief & { via: Cover | null };
 export type Coverage = { element: Cover; cases: CoveredCase[]; summary: { cases: number; passed: number; failed: number; not_run: number }; can: Can };
 
+// Casi di test proposti dall'AI per una story (funzione «casi_test»).
+export type AICaseProposal = {
+  id: string;
+  title: string;
+  preconditions: string;
+  steps: Step[];
+  reason: string;
+  confidence: "alta" | "media" | "bassa";
+  status: string;
+  created_at: string;
+};
+export type AICaseProposals = { story: string; story_id: string; space_key: string; existing?: number; skipped?: number; proposals: AICaseProposal[] };
+export type AICaseDecision = { element: string; space?: string; folder_id?: string; accept?: { id: string; title?: string }[]; discard?: string[] };
+export type AICaseDecided = {
+  created: { id: string; case_id: string; case_key: string; title: string; edited: boolean }[];
+  failed: { id: string; title: string; error: string }[];
+  discarded: number;
+  proposals: AICaseProposal[];
+};
+
 export type Counts = { planned: number; passed: number; failed: number; blocked: number; not_completed: number; no_run: number; na: number };
 export type CycleBrief = {
   id: string;
@@ -219,6 +239,9 @@ export const testingApi = {
   link: (ref: string, target: string) => call<Cover>("POST", `${B}/cases/${q(ref)}/verifies`, { target }),
   unlink: (ref: string, target: string) => call<void>("DELETE", `${B}/cases/${q(ref)}/verifies?target=${q(target)}`),
   coverage: (ref: string) => call<Coverage>("GET", `${B}/coverage/${q(ref)}`),
+  aiOpen: (story: string) => call<AICaseProposals>("GET", `${B}/ai/proposals?element=${q(story)}`),
+  aiPropose: (story: string) => call<AICaseProposals>("POST", `${B}/ai/proposals`, { element: story }),
+  aiDecide: (d: AICaseDecision) => call<AICaseDecided>("POST", `${B}/ai/proposals/decide`, d),
   caseRuns: (ref: string) => call<{ items: CaseRun[] }>("GET", `${B}/cases/${q(ref)}/runs`),
 
   cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${qs(f)}`),

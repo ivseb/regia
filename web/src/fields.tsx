@@ -14,6 +14,7 @@ import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel }
 import { useMe } from "./shell";
 import { EntitySelect, type EntityKind, type Opt } from "./select";
 import { ErrorNote } from "./ui";
+import { Markdown } from "./markdown";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
 export const COLOR_DOT: Record<string, string> = {
@@ -172,6 +173,12 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
     case "decimal":
       return <span className="tabular">{Number(vals[0]).toLocaleString(loc())}</span>;
     case "text":
+      if (f.settings.markdown)
+        return (
+          <div className="min-w-0 break-words" data-markdown>
+            <Markdown text={String(vals[0])} />
+          </div>
+        );
       return <span className="break-words whitespace-pre-line">{String(vals[0])}</span>;
     default:
       return f.multi ? (

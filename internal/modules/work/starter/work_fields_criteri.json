@@ -1,0 +1,13 @@
+{
+  "format": "regia.fields/v1",
+  "fields": [
+    {
+      "key": "criteri_accettazione", "name": "Criteri di accettazione", "data_type": "text", "aliases": ["acceptance_criteria"],
+      "help": "Quando la story è fatta: un criterio per riga (Markdown, anche elenchi). Servono a chi sviluppa, a chi collauda e ai casi di test proposti dall'AI.",
+      "settings": {"markdown": true},
+      "types": [
+        {"type": "story", "required": false, "section": "Accettazione", "ordinal": 0}
+      ]
+    }
+  ]
+}

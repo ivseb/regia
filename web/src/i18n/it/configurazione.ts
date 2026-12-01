@@ -976,6 +976,7 @@ export default {
   "configurazione.fields.minimo": "Minimo",
   "configurazione.fields.massimoMinuti": "Massimo (minuti)",
   "configurazione.fields.massimo": "Massimo",
+  "configurazione.fields.markdown": "Mostra il testo come Markdown (titoli, elenchi, grassetto, link)",
   "configurazione.fields.orePerGiornata": "Ore per giornata",
   "configurazione.fields.insiemeDiValori": "Insieme di valori",
   "configurazione.fields.siPuoCondividereL": "Si può condividere l'insieme di un altro campo: le opzioni restano uguali per entrambi.",

@@ -44,6 +44,24 @@ Un caso **verifica** una story, un'epic, un bug o un requisito: si collega nella
 
 Nella pagina di story, epic, bug e requisiti compare la scheda **Test**, con i casi che li verificano e l'ultimo esito. Per un'epic contano anche i casi delle sue story.
 
+### Criteri di accettazione
+
+La story ha il campo **Criteri di accettazione**: un testo lungo in Markdown, di solito un criterio per riga in un elenco. Nella scheda della story si legge con gli elenchi e il grassetto, come la descrizione. È un campo di sistema del lavoro: nelle organizzazioni nuove c'è da subito, in quelle esistenti arriva con l'aggiornamento (`regia tenant provision`). Servono a chi sviluppa, a chi collauda e ai casi proposti dall'AI.
+
+### Casi di test proposti dall'AI
+
+Se l'AI è accesa e la funzione **Casi di test dalla story** ha un modello ([Intelligenza artificiale](ai.md), sezione 12), nella scheda **Test** di una story chi può scrivere casi trova **Proponi casi di test**.
+
+- L'AI legge, con i tuoi permessi, la story (titolo, descrizione, criteri di accettazione), i requisiti e i bug collegati e i casi che già la verificano, con i loro passi.
+- Propone fino a **sei casi nuovi**: titolo, precondizioni, passi (azione, risultato atteso, dati), il motivo (quale criterio, requisito o bug verifica) e la confidenza (alta se verifica un criterio scritto, media se lo ricava dalla descrizione, bassa se è un'ipotesi).
+- Regia toglie i **doppioni** dei casi esistenti (stesso titolo) e i casi senza passi, e lo dice.
+
+**Decidere.** Ogni proposta ha una casella e il titolo modificabile:
+- **Crea i casi selezionati** crea i casi spuntati, con il titolo come l'hai lasciato, nello spazio della story, in Bozza, con i passi e la relazione «verifica» verso la story;
+- **Scarta** toglie le proposte spuntate.
+
+Niente si crea finché non scegli. Le proposte restano finché non decidi, così riaprendo la scheda non si rifà la chiamata; le vedi solo tu. **Proponi di nuovo** sostituisce quelle ancora aperte. I casi creati si rileggono e si completano dal piano dei test come gli altri; gli esiti (create, modificate, scartate) contano nella **resa delle proposte** del consumo dell'AI.
+
 ## Cicli di test
 
 Dove: **Lavoro → Test → Cicli**.

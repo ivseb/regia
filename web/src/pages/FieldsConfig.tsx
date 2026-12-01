@@ -524,17 +524,23 @@ function Labeled({ label, hint, children }: { label: string; hint?: string; chil
   );
 }
 
-/** Vincoli per tipo: tipi ammessi, gruppo dei membri, gruppi ammessi, valuta, limiti. */
+/** Vincoli per tipo: tipi ammessi, gruppo dei membri, gruppi ammessi, valuta, limiti; Markdown per i testi lunghi. */
 function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog; onChange: (s: FieldSettings) => void }) {
   const t = useT();
   const s = d.settings;
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v.replace(",", ".")));
   const toggle = (list: string[] | undefined, v: string) => ((list ?? []).includes(v) ? (list ?? []).filter((x) => x !== v) : [...(list ?? []), v]);
   const numeric = ["integer", "decimal", "money", "duration"].includes(d.data_type);
-  if (!numeric && !["element", "member", "group"].includes(d.data_type)) return null;
+  if (!numeric && !["element", "member", "group", "text"].includes(d.data_type)) return null;
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>{t("configurazione.fields.vincoli")}</SectionTitle>
+      {d.data_type === "text" && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!s.markdown} onChange={(e) => onChange({ ...s, markdown: e.target.checked || undefined })} />
+          {t("configurazione.fields.markdown")}
+        </label>
+      )}
       {d.data_type === "element" && (
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
           <legend className="label mb-1.5 p-0">{t("configurazione.fields.tipiDiElementoAmmessi")}</legend>

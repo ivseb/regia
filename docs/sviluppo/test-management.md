@@ -5,7 +5,8 @@ Il test management nativo di Regia, accanto al connettore ALM in lettura ([devse
 Codice:
 - `internal/modules/testmgmt`: piano dei test (cartelle, casi, passi, versioni, copertura);
 - `internal/api/testing.go`;
-- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139);
+- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139), più `0150_casi_di_test_ai.sql` per i casi proposti dall'AI;
+- casi di test proposti dall'AI per una story: `internal/ai/testcases.go` e `internal/api/testing_ai.go`, descritti in [ai.md](ai.md#casi-di-test-dalla-story-internalaitestcasesgo-internalapitesting_aigo-ondata-a);
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
 - dati di esempio `scripts/dev-demo-test.sh`.
 
@@ -119,6 +120,7 @@ Codice:
 | `POST /alm-imports` `{"integration","project","space","application","options":{"history_from","runs","run_steps","defects","users":{login: membro}}}` | avvia la migrazione (`202`) | `testing.admin` o `tenant.admin` |
 | `GET /alm-imports`, `GET /alm-imports/{id}` | migrazioni con stato, fase e numeri | `testing.admin` o `tenant.admin` |
 | `POST /alm-imports/{id}/cancel\|retry\|rollback` | ferma, riesegue, annulla | `testing.admin` o `tenant.admin` |
+| `GET /ai/proposals?element=`, `POST /ai/proposals` `{"element"}`, `POST /ai/proposals/decide` | casi proposti dall'AI per una story, vedi [ai.md](ai.md) | `testing.write` (la lettura: chi le ha chieste) |
 | `POST /junit?application=&version=&environment=&change=&cycle=&space=` | corpo JUnit XML (`Content-Type: application/xml`, anche gzip, fino a 32 MB); risponde `202` con `cycle`, `tests`, `passed`, `failed`, `skipped`, `cases_created`, `duplicate` | `devsecops.write` o `testing.execute` |
 
 Titolo, descrizione e fase del caso si cambiano con le API generiche degli elementi.
@@ -131,7 +133,8 @@ Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts
 
 - `/test`: piano dei test (`pages/test/TestPlanPage.tsx`), voce «Test» nella sezione Lavoro del menu.
 - Pagina del caso: scheda «Passi» (`pages/test/CaseSection.tsx`).
-- Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso.
+- Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso; nella story, con la funzione `casi_test` pronta e `testing.write`, i casi proposti dall'AI (`pages/test/AiCaseProposals.tsx`).
+- Criteri di accettazione della story: campo di sistema `criteri_accettazione` del modulo work (testo in Markdown).
 - `/test/cicli` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cicli/$id` (`CyclePage.tsx`), `/test/esecuzioni/$id` (`RunPage.tsx`, il runner).
 - Nella pagina del caso, «Esecuzioni» con la storia.
 - `/configurazione/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).

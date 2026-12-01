@@ -37,6 +37,7 @@ export type FieldSettings = {
   min?: number;
   max?: number;
   hours_per_day?: number;
+  markdown?: boolean;
 };
 export type Money = { amount: number; currency: string };
 

@@ -51,6 +51,8 @@ type FieldSettings struct {
 	Max *float64 `json:"max,omitempty"`
 	// HoursPerDay: per "duration", ore di una giornata lavorativa (default 8).
 	HoursPerDay float64 `json:"hours_per_day,omitempty"`
+	// Markdown: per "text", il valore si mostra come Markdown (titoli, elenchi, grassetto, link).
+	Markdown bool `json:"markdown,omitempty"`
 }
 
 // FieldDef è un campo personalizzato associato a un tipo, con le regole dell'associazione.

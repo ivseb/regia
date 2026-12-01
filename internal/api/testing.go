@@ -75,6 +75,7 @@ func (s *Server) testingInit(o Options) {
 func (s *Server) testingRoutes(mux *http.ServeMux) {
 	const base = "/api/v1/testing"
 	mux.HandleFunc("POST "+base+"/setup", inTenant(s.tmSetup))
+	s.testingAIRoutes(mux)
 	mux.HandleFunc("GET "+base+"/spaces", inTenant(s.tmSpaces))
 	mux.HandleFunc("GET "+base+"/plan", inTenant(s.tmPlan))
 	mux.HandleFunc("POST "+base+"/folders", inTenant(s.tmCreateFolder))

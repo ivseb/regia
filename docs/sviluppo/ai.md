@@ -1,4 +1,4 @@
-# AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati
+# AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story
 
 Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql` e `0089_ai_fornitori_nativi.sql`; test in `internal/itest/ai_test.go`, `ai_ondata2_test.go`, `ai_scheda_test.go`, `ai_wiki_test.go`, `ai_grc_test.go`, `ai_ondata6_test.go` e `query_relazioni_test.go`, nei package `internal/ai/...` e in `web/e2e/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
 
@@ -245,9 +245,32 @@ Ogni fonte ha un alias `fN`.
 |---|---|---|
 | `ai_proposals` (`feature` vuota = `assistente`) | assistente, client MCP, `bozze` | `applied` → accettata, `rejected` → scartata, `pending`, `failed`; `edited` nullo |
 | `questionnaire_ai_proposals` | `questionari` | `accepted` ed `edited` → accettate, `edited` → modificate, `discarded`, `proposed` → in attesa; `superseded` non conta |
+| `test_case_ai_proposals` (0150) | `casi_test` | come i questionari, più `failed` → non riuscita |
 | `ai_calls` con `provider = 'regia'` e `model like 'proposta:%'` | solo `classificazione` e `grc` (`decisionOnlyFeatures`), che non conservano le proposte | `accepted_by_user`, `rejected_by_user`, `error` → non riuscita; `pending` nullo |
 
 Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da lì: si conterebbero due volte. Il costo è la somma di `ai_calls.cost_usd` della funzione nel periodo; `calls` esclude le righe `regia`. Le funzioni che propongono (`proposingFeatures`) compaiono anche senza dati, prima delle altre e nell'ordine di `Features`. Interfaccia: `web/src/pages/AiYield.tsx` (`YieldPanel`), dentro `AiUsage.tsx`. Test: `internal/itest/ai_resa_test.go`.
+
+## Casi di test dalla story (`internal/ai/testcases.go`, `internal/api/testing_ai.go`, ondata A)
+
+Funzione `casi_test` (approfondito, senza strumenti). Migrazione `0150_casi_di_test_ai.sql`; test `internal/itest/ai_casi_test_test.go`, `web/e2e/ai-casi-test.spec.ts`.
+
+- **Campo:** `criteri_accettazione` (testo, `settings.markdown = true`, `is_system`) sulla story, sezione «Accettazione». Lo aggiunge `work.Provision` (`provisionCriteria`, file `starter/work_fields_criteri.json`) se la chiave non c'è: tenant nuovi ed esistenti con `regia tenant provision`; un campo già presente, anche rinominato o archiviato, non si tocca. `FieldSettings.Markdown` vale solo per `text`; `web/src/fields.tsx` mostra il valore con `Markdown`.
+- **Contesto** (`Service.TestCases`, letto con i permessi della persona, `Engine.Get` per ogni elemento): la story (titolo, fase, descrizione, criteri, fino a 4000 caratteri l'uno), fino a 20 requisiti (`requirement`) e bug collegati in tutte e due le direzioni (600 caratteri di testo), fino a 50 casi che la verificano (`verifies` dal caso alla story) con i primi 10 passi. Solo le story: altrimenti `ai.test_cases_story_only` (422).
+- **Messaggio:** `testCasesSystem` più `testCasesTask` (marcatori `TestCasesSystemMarker` e `TestCasesTaskMarker`); i dati stanno fra `<dati origine="story">`, `<dati origine="collegati">` e `<dati origine="casi_esistenti">`, mascherati. Risposta JSON `{"casi":[{"titolo","precondizioni","passi":[{"azione","atteso","dati"}],"motivo","confidenza"}]}`.
+- **Controlli di Regia:** testi smascherati e tagliati, al massimo 20 passi per caso e 6 casi; scartati (e contati in `skipped`) i casi senza titolo, senza passi con un'azione o con il titolo di un caso esistente o di un'altra proposta (`normTitle`: minuscole, solo lettere e cifre); confidenza `alta`, `media` o `bassa`.
+- **Proposte:** `test_case_ai_proposals` (story, posizione, titolo, precondizioni, passi, motivo, confidenza, stato `proposed|accepted|edited|discarded|superseded|failed`, `case_id`, `error`, autore). Una nuova richiesta della stessa persona per la stessa story porta le aperte a `superseded`. Le legge solo chi le ha create (filtro su `created_by`).
+- **Decisione** (`tmAIDecide` nell'API): per ogni accettata, in una transazione sua, `testmgmt.CreateCase` con lo spazio della story (o `space`), `folder_id`, passi e `Verifies: [story]`; `edited` se titolo, precondizioni o passi cambiano; un errore di validazione o di permesso diventa `failed` con il motivo, senza fermare le altre. `Service.TestCasesDecided` aggiorna gli stati e registra in `ai_calls` le righe `regia` con il modello `proposta:caso_di_test` (`accepted_by_user`, `rejected_by_user`, `error`).
+- **Stato:** `casi_test` in `Status.features` quando la funzione ha un modello; il riquadro compare solo con la funzione pronta, nella scheda «Test» (modulo acceso) di una story, a chi ha `testing.write`.
+
+### API dei casi di test dalla story (sotto `/api/v1/testing`: con il modulo spento `module.disabled`)
+
+- `POST /api/v1/testing/ai/proposals` `{"element"}` → `{story, story_id, space_key, existing, skipped, proposals, status}`; serve `testing.write` (403), poi i controlli dell'AI (`ai.disabled` 409, budget…).
+- `GET /api/v1/testing/ai/proposals?element=KEY` → le proposte aperte della persona.
+- `POST /api/v1/testing/ai/proposals/decide` `{"element","space","folder_id","accept":[{"id","title","preconditions","steps"}],"discard":["id"]}` → `{created:[{id,case_id,case_key,title,edited}], failed:[{id,title,error}], discarded, proposals}`; senza niente da decidere `validation.testing.ai_nothing`. Le proposte già decise, di altri o inesistenti si ignorano.
+
+### Interfaccia e fornitore finto
+
+`web/src/pages/test/AiCaseProposals.tsx` dentro `CoverageBlock.tsx`; client in `testingApi.ts` (`aiOpen`, `aiPropose`, `aiDecide`), testi in `i18n/{it,en}/ai-casi-test.ts`. `internal/devtools/fakeai/casitest.go`: un caso per ogni riga di elenco dei criteri (confidenza alta, due passi), uno di regressione per ogni bug collegato (media), uno dal titolo se non c'è altro (bassa); in più il titolo del primo caso esistente in maiuscolo e un caso senza passi, che Regia deve scartare.
 
 ## Server MCP (`internal/ai/mcpserver`)
 

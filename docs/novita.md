@@ -2,6 +2,22 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: casi di test proposti dall'AI e resa delle proposte
+
+**Casi di test dalla story.** La story ha il campo **Criteri di accettazione**, in Markdown. Nella scheda **Test** di una story, con l'AI accesa, **Proponi casi di test** prepara fino a sei casi nuovi:
+- li ricava dalla story, dai criteri, dai requisiti e dai bug collegati;
+- non ripete i casi che la verificano già;
+- ognuno ha precondizioni, passi (azione, risultato atteso, dati), il motivo e la confidenza.
+
+Spunti quelli che vuoi, cambi il titolo se serve e **Crea i casi selezionati**: nascono nello spazio della story con i passi e la relazione «verifica». Gli altri si scartano. → [Gestione dei test](test-management.md#casi-di-test-proposti-dallai)
+
+**Resa delle proposte dell'AI.** In Configurazione → Consumo dell'AI, per ogni funzione e per gli ultimi 30, 90 o 365 giorni:
+- quante proposte sono nate e quante sono state accettate, modificate, scartate, lasciate in attesa o non riuscite;
+- il tasso di accettazione;
+- il costo per proposta accettata.
+
+→ [Intelligenza artificiale](ai.md#resa-delle-proposte)
+
 ## 28 novembre 2026: gestione dei test
 
 **Gestione dei test in Regia.** Per chi vuole lasciare ALM:

@@ -975,6 +975,7 @@ export default {
   "configurazione.fields.minimo": "Minimum",
   "configurazione.fields.massimoMinuti": "Maximum (minutes)",
   "configurazione.fields.massimo": "Maximum",
+  "configurazione.fields.markdown": "Show the text as Markdown (headings, lists, bold, links)",
   "configurazione.fields.orePerGiornata": "Hours per day",
   "configurazione.fields.insiemeDiValori": "Set of values",
   "configurazione.fields.siPuoCondividereL": "You can share another field's set: the options stay the same for both.",

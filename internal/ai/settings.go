@@ -60,6 +60,9 @@ var Features = []Feature{
 	// Questionari precompilati: per le domande di una sezione, risposte proposte con la fonte
 	// (risposte confermate, fatti del grafo, pagine, allegati). Non chiama strumenti.
 	{Key: "questionari", Tier: TierDeep, Active: true},
+	// Casi di test dalla story: fino a sei casi proposti da story, criteri, requisiti e bug
+	// collegati e casi esistenti. Non chiama strumenti.
+	{Key: "casi_test", Tier: TierDeep, Active: true},
 }
 
 func featureByKey(key string) (Feature, bool) {

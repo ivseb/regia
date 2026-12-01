@@ -362,6 +362,9 @@ func validateSettings(ctx context.Context, tx pgx.Tx, dataType string, in FieldS
 			return out, invalid("settings.max", "il massimo è minore del minimo")
 		}
 	}
+	if dataType == "text" {
+		out.Markdown = in.Markdown
+	}
 	if dataType == "duration" && in.HoursPerDay != 0 {
 		if in.HoursPerDay < 1 || in.HoursPerDay > 24 {
 			return out, OutOfRange("settings.hours_per_day", 1, 24, "ore per giornata tra 1 e 24")

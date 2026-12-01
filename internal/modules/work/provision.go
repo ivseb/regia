@@ -26,7 +26,8 @@ var impactPatch = engine.Rule{
 // architettura (la regola dell'epic si aggiunge al processo degli impatti).
 //   - tipi epic, story, task, bug e sprint con i processi dei pacchetti di partenza;
 //   - relazione "pianificato in";
-//   - campi priorità, punti e stima associati ai tipi;
+//   - campi priorità, punti e stima associati ai tipi; campo di sistema «Criteri di accettazione»
+//     sulla story (anche nei tenant già preparati);
 //   - regola create_epic sul processo degli impatti (nuova versione pubblicata).
 //
 // Gli spazi dei team si creano dalla scheda Team (o alla creazione del team).
@@ -95,7 +96,33 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return fmt.Errorf("campi del work management: %w", err)
 		}
 	}
+	if err := provisionCriteria(ctx, tx, eng, actor); err != nil {
+		return err
+	}
 	return s.patchImpactProcess(ctx, tx, actor)
+}
+
+// provisionCriteria aggiunge alla story il campo di sistema «Criteri di accettazione» (testo lungo
+// in Markdown), ai tenant nuovi e a quelli esistenti con «regia tenant provision». Se il campo c'è
+// già (anche archiviato o rinominato) non si tocca.
+func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor) error {
+	var has bool
+	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", FieldCriteria).Scan(&has); err != nil || has {
+		return err
+	}
+	raw, err := starters.ReadFile("starter/work_fields_criteri.json")
+	if err != nil {
+		return err
+	}
+	fb, err := engine.ParseFieldsBundle(raw)
+	if err != nil {
+		return err
+	}
+	if _, err := eng.ImportFields(ctx, tx, actor, fb); err != nil {
+		return fmt.Errorf("campo dei criteri di accettazione: %w", err)
+	}
+	_, err = tx.Exec(ctx, "update field_defs set is_system = true where key = $1", FieldCriteria)
+	return err
 }
 
 func typeKeys() []string {
