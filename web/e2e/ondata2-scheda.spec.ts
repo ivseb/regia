@@ -2,7 +2,7 @@
 // Richiesta «decisione prima» (numeri coerenti con la graduatoria), apertura predefinita per ruolo
 // invariata, applicazione 360, telefono a 375 px e una vista in inglese.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login } from "./fixtures";
+import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
 
 const MOBILE = { width: 375, height: 812 };
 
@@ -33,15 +33,29 @@ test("richiesta: si apre sulla sintesi, con i numeri della graduatoria e cosa ma
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
 });
 
-test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", async ({ page }) => {
-  await login(page, "admin");
-  await page.goto("/e/DEM-3");
+test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", async ({ page, playwright, baseURL }) => {
+  // Una richiesta propria in approvazione (sotto 50 k€ decide lo sponsor): DEM-3 della demo è già
+  // approvata dal comitato (scripts/dev-demo-progetto.sh).
+  const r = await apiAs(playwright, baseURL!, "richiedente");
+  const { id, key } = await newRequest(r.req, uniq("Archivio delle decisioni"));
+  await r.req.dispose();
+  const dm = await apiAs(playwright, baseURL!, "dm");
+  await advance(dm.req, id, "Triage", "Valutazione");
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await advance(dm.req, id, "Prioritizzazione");
+  const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await advance(dm.req, id, "Approvazione");
+  await dm.req.dispose();
+
+  await login(page, "sponsor");
+  await page.goto(`/e/${key}`);
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
   // Con la scheda indicata nel link vale il link.
-  await page.goto("/e/DEM-3?scheda=sintesi");
+  await page.goto(`/e/${key}?scheda=sintesi`);
   await expect(page.getByRole("tab", { name: "Sintesi" })).toHaveAttribute("aria-selected", "true");
   // I link ai commenti (notifiche) aprono l'attività.
-  await page.goto("/e/DEM-3#commenti");
+  await page.goto(`/e/${key}#commenti`);
   await expect(page.getByRole("tab", { name: "Attività" })).toHaveAttribute("aria-selected", "true");
 });
 

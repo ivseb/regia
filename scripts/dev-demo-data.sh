@@ -58,6 +58,8 @@ bash "$(dirname "$0")/dev-demo-grc.sh" "$B"
 bash "$(dirname "$0")/dev-demo-gate.sh" "$B"
 bash "$(dirname "$0")/dev-demo-viste.sh" "$B"
 bash "$(dirname "$0")/dev-demo-vulnerabilita.sh" "$B"
+# Il Portale B2B approvato dal comitato diventa un progetto: dopo gli altri, che lo vogliono in attesa.
+bash "$(dirname "$0")/dev-demo-progetto.sh" "$B"
 bash "$(dirname "$0")/dev-demo-novita.sh" "$B"
 rm -rf $T
 echo "Richieste di esempio create."

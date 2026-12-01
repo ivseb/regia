@@ -57,11 +57,15 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   await expectStep(page, 4, /L'approvazione/);
   await expect(page).toHaveURL(/scheda=approvazioni/);
 
-  // DEM-3 è in approvazione: il progetto non c'è ancora e il passo lo dice senza cambiare pagina.
+  // Il comitato ha approvato DEM-3 (scripts/dev-demo-progetto.sh): il passo apre il progetto, sui
+  // work package delle applicazioni impattate.
   await next();
   await expectStep(page, 5, /Il progetto/);
-  await expect(tour(page)).toContainText("non è ancora approvata");
-  await expect(page).toHaveURL(/scheda=approvazioni/);
+  await expect(tour(page)).not.toContainText("non è ancora approvata");
+  await expect(page).toHaveURL(/\/e\/PRJ-\d+\?scheda=wp/);
+  await expect(page.getByRole("heading", { name: /Portale clienti B2B, seconda fase/, level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Work package/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toContainText("Frontend area riservata");
 
   await next();
   await expectStep(page, 6, /Epic e story dei team/);
