@@ -1,4 +1,4 @@
-# AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio
+# AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio, impatti dalla richiesta
 
 Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql` e `0089_ai_fornitori_nativi.sql`; test in `internal/itest/ai_test.go`, `ai_ondata2_test.go`, `ai_scheda_test.go`, `ai_wiki_test.go`, `ai_grc_test.go`, `ai_ondata6_test.go` e `query_relazioni_test.go`, nei package `internal/ai/...` e in `web/e2e/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
 
@@ -246,6 +246,7 @@ Ogni fonte ha un alias `fN`.
 | `ai_proposals` (`feature` vuota = `assistente`) | assistente, client MCP, `bozze` | `applied` → accettata, `rejected` → scartata, `pending`, `failed`; `edited` nullo |
 | `questionnaire_ai_proposals` | `questionari` | `accepted` ed `edited` → accettate, `edited` → modificate, `discarded`, `proposed` → in attesa; `superseded` non conta |
 | `test_case_ai_proposals` (0150) | `casi_test` | come i questionari, più `failed` → non riuscita |
+| `impact_ai_proposals` (0156) | `impatti` | come i casi di test; `edited` = creato con un altro tipo di intervento |
 | `ai_calls` con `provider = 'regia'` e `model like 'proposta:%'` | solo `classificazione` e `grc` (`decisionOnlyFeatures`), che non conservano le proposte | `accepted_by_user`, `rejected_by_user`, `error` → non riuscita; `pending` nullo |
 
 Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da lì: si conterebbero due volte. Il costo è la somma di `ai_calls.cost_usd` della funzione nel periodo; `calls` esclude le righe `regia`. Le funzioni che propongono (`proposingFeatures`) compaiono anche senza dati, prima delle altre e nell'ordine di `Features`. Interfaccia: `web/src/pages/AiYield.tsx` (`YieldPanel`), dentro `AiUsage.tsx`. Test: `internal/itest/ai_resa_test.go`.
@@ -283,6 +284,31 @@ Funzione `regressione` (rapido, senza strumenti, facoltativa). I candidati e il 
 - **Fornitore finto** (`internal/devtools/fakeai/regressione.go`): prima i candidati con «fallito» nei motivi, poi per punteggio; motivo «Da rieseguire: » più il primo motivo; in più una chiave inventata (`NONCE-999`) che Regia deve scartare.
 
 Test: `internal/itest/test_regressione_test.go`, `web/e2e/test-regressione.spec.ts`.
+
+## Impatti dalla richiesta (`internal/ai/impacts.go`, `internal/api/demand_ai_impacts.go`, ondata C)
+
+Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_proposti_ai.sql`; test `internal/itest/ai_impatti_test.go` (`TestAIImpatti`, anche la prova all'indietro), `web/e2e/ai-impatti.spec.ts`.
+
+- **Fonti** (`impactsContext`, una transazione in lettura con il membro; tutto con i permessi della persona):
+  - la richiesta (`Engine.Get`, solo `business_request`, altrimenti `ai.impacts_request_only` 422) con unità (`ext_demand.requesting_unit_id`) e richiedente (ruolo `requester`);
+  - gli asset citati (`concerns`, ognuno con `CanRead`) e le applicazioni che li compongono o li usano (`composed_of`, `uses`);
+  - il catalogo: `Arch.Applications` meno le dismesse (categoria `done` o `cancelled`), ognuna con `CanRead`; capability (relazioni con `ea_category = 'capability'`, 8 per applicazione) e dipendenze fra applicazioni del catalogo (`depends_on` o `ea_category = 'dependency'`, nei due versi). Se sono più di 150 restano prima quelle legate da asset e richieste simili, poi le già impattate, poi per parole in comune con la richiesta (`searchWords`);
+  - le richieste simili con almeno un impatto, al massimo 8: `similar` (testo, come l'analisi alla creazione), poi le 5 più recenti dello stesso richiedente e le 5 della stessa unità, ognuna con `Engine.Get`; i loro impatti non annullati si leggono da `ext_impact` e si citano solo le applicazioni del catalogo visibile;
+  - gli impatti della richiesta (non cancellati, anche annullati): si escludono.
+- **Messaggio:** `impactsSystem` più `impactsTask` (marcatori `ImpactsSystemMarker` e `ImpactsTaskMarker`); fra `<dati origine="richiesta">`, `"asset_citati"`, `"gia_impattate"`, `"catalogo"` e `"richieste_simili"`, mascherati. Risposta `{"impatti":[{"applicazione","motivo","fonti":[…],"intervento","confidenza"}]}`.
+- **Controlli di Regia** (`checkImpacts`): l'applicazione si cerca per chiave o codice del catalogo visibile; scartate (e contate in `skipped`) le inesistenti, le già impattate, i doppioni, quelle con la sola fonte `dipendenze` e oltre le 8. Fonti: `testo` e `catalogo` se il modello le cita; `asset` e `simili` le aggiunge Regia quando le trova (con il dettaglio: nomi degli asset, chiavi delle richieste); `dipendenze` vale solo verso un'applicazione impattata o proposta con un'altra fonte. Senza fonti riconoscibili la fonte è `catalogo`. Confidenza `alta` solo con `asset` o `simili`, altrimenti al massimo `media`; tipo di intervento fra `new`, `change`, `config`, `decommission`, `none` (altrimenti `change`).
+- **Proposte:** `impact_ai_proposals` (richiesta, applicazione, posizione, tipo di intervento, motivo, confidenza, `sources` jsonb `[{kind, detail}]`, stato `proposed|accepted|edited|discarded|superseded|failed`, `impact_id`, `error`, autore). Una nuova richiesta della stessa persona supera le aperte. Le legge solo chi le ha create.
+- **Decisione** (`impAIDecide` nell'API): per ogni accettata, in una transazione sua, `architecture.CreateImpact` con l'applicazione e il tipo di intervento (quello della proposta o quello scelto: allora `edited`); un errore diventa `failed` con il motivo, senza fermare le altre. `Service.ImpactsDecided` aggiorna gli stati e registra le righe `regia` con il modello `proposta:impatto`.
+- **Visibilità:** `impatti` in `Status.features` quando la funzione ha un modello; il riquadro (`web/src/pages/AiImpactProposals.tsx`, dentro `TechnicalAnalysis` di `Analysis.tsx`) compare con la funzione pronta, l'architettura accesa (`moduleOn`) e `can_edit` dell'analisi. Le rotte controllano lo stesso (`impAIGate`: modulo `architecture` spento → `module.disabled` 404, poi `Arch.Analysis` e `CanEdit`, altrimenti 403). La proposta e la prova non pubblicano l'evento «changed» (`events.go`); la decisione sì.
+- **Prova all'indietro** (`Service.BacktestImpacts`): le richieste più recenti con almeno un impatto non annullato, visibili a chi la lancia, al massimo `limit` (20; oltre 100 `ai.backtest_limit`). Per ognuna `proposeImpacts` con `backtest`: gli impatti non si mostrano né si escludono e sono la verità (non annullati); la chiamata si registra con la funzione `impatti_prova` (stesso modello di `impatti`, `FeatureImpactsBacktest`) e niente si salva in `impact_ai_proposals`. Per richiesta: veri, proposti, trovati, mancati, in più, costo (`CostCached`); totali con richiamo (trovati/veri) e precisione (trovati/proposti), token e costo; un errore di budget, AI spenta o non configurata ferma la prova (`stopped`). `Text` è il riepilogo in italiano.
+- **Fornitore finto** (`internal/devtools/fakeai/impatti.go`): le applicazioni degli asset citati (alta), quelle delle richieste simili (alta), quelle con una parola del nome di almeno cinque lettere nel testo (fonti testo e catalogo, «alta» che Regia riporta a media), quelle che dipendono da una già proposta (solo dipendenze, scartate); in più la prima già impattata e `APP-999`, che Regia scarta.
+
+### API degli impatti dalla richiesta (sotto `/api/v1/demand/requests/{ref}`: con il demand spento `module.disabled`)
+
+- `POST …/ai-impacts` → `{request, request_id, skipped, read: {assets, catalog, similar, impacted}, proposals, status}`; poi i controlli dell'AI (`ai.disabled` 409, budget…).
+- `GET …/ai-impacts` → le proposte aperte della persona.
+- `POST …/ai-impacts/decide` `{"accept":[{"id","change_kind"}],"discard":["id"]}` → `{created:[{id, impact_id, impact_key, application, edited}], failed:[{id, application, error}], discarded, proposals}`; senza niente da decidere `validation.demand.ai_impacts_nothing`. Le proposte già decise, di altri o inesistenti si ignorano.
+- `POST /api/v1/ai/backtest/impacts` `{"limit"}` (`tenant.admin`, anche con un token) → `{model, requests, with_errors, truth, proposed, found, recall, precision, cost_usd, input_tokens, output_tokens, stopped, rows:[{request, title, truth, proposed, found, missed, extra, cost_usd, error}], text}`; con `Accept: text/plain` solo `text`. La scadenza di scrittura si allunga a un'ora.
 
 ## Server MCP (`internal/ai/mcpserver`)
 

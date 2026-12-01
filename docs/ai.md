@@ -130,7 +130,8 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Questionari precompilati | approfondito | valutazione: «Proponi le risposte» in testa a ogni sezione (sezione 11) |
 | Casi di test dalla story | approfondito | story, scheda «Test»: «Proponi casi di test» (sezione 12) |
 | Regressione per rischio | rapido | ciclo di test: «Proponi la regressione» (sezione 13) |
- Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari, casi di test e regressione non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
+| Impatti dalla richiesta | approfondito | richiesta, scheda «Analisi»: «Proponi gli impatti» (sezione 14) |
+ Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari, casi di test, regressione e impatti non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
 
 **Quanto è veloce l'assistente.** Il tempo di una risposta dipende da quanti giri fa con gli strumenti e da quanto dura ogni giro: ogni giro è una chiamata al modello, e quasi sempre sceglie solo uno strumento, con poche decine di token di uscita. Conta quindi la latenza del modello più della sua capacità: per questo l'assistente sta di default sul livello **rapido** (con un modello grande ogni giro può durare 8-10 secondi anche con una risposta di due righe). L'assistente riceve con le istruzioni il **catalogo** dei tipi di elemento e delle loro fasi (da fare, in corso, chiuse), e scrive la query giusta al primo colpo invece di provare; chiama insieme gli strumenti indipendenti e risponde appena ha i dati. Se il modello rapido non sa usare gli strumenti e quello approfondito sì, l'assistente usa l'approfondito. Per risposte più ragionate spostalo sull'approfondito in **Funzioni**: lì in automatico ragiona a medio.
 
@@ -182,7 +183,7 @@ Nella stessa pagina il riquadro **Resa delle proposte** dice, per ogni funzione 
 - il **tasso di accettazione**: le accettate, comprese le modificate, su quelle decise;
 - il **costo** delle chiamate della funzione nel periodo e il **costo per proposta accettata**.
 
-Le funzioni che non propongono niente (riassunti, cosa manca, domande sul grafo, wiki) mostrano solo il costo. «—» vuol dire che la funzione non conserva quel dato: l'assistente non sa se una proposta è stata cambiata prima della conferma; classificazione e GRC conservano solo le decisioni, quindi non hanno proposte in attesa.
+Le funzioni che non propongono niente (riassunti, cosa manca, domande sul grafo, wiki, prova degli impatti sulle richieste passate) mostrano solo il costo. «—» vuol dire che la funzione non conserva quel dato: l'assistente non sa se una proposta è stata cambiata prima della conferma; classificazione e GRC conservano solo le decisioni, quindi non hanno proposte in attesa.
 
 Un'accettazione alta senza modifiche va letta con cautela: può voler dire «firmato senza leggere». Le proposte superate da una nuova richiesta (questionari) non contano.
 
@@ -302,6 +303,41 @@ Serve il modello della funzione **Casi di test dalla story** (livello approfondi
 Facoltativa: la proposta della regressione di un ciclo di test la calcola Regia, senza AI ([Gestione dei test](test-management.md#regressione-per-rischio)). Se la funzione **Regressione per rischio** (livello rapido) ha un modello, il modello riceve il ciclo, cosa è cambiato e i casi candidati con il punteggio e i motivi calcolati, e restituisce l'ordine con una riga di spiegazione per caso. Non aggiunge casi: quelli che non conosce si scartano, quelli che non cita restano in fondo. Se non risponde, la proposta resta quella di Regia e la pagina lo dice.
 
 **Registro.** Ogni chiamata è nel registro con la funzione «regressione»; le decisioni sulle proposte ordinate dall'AI come «proposta confermata», «rifiutata» o, se il caso non si è potuto aggiungere, «errore». Nella **resa delle proposte** (sezione 6) contano solo le proposte ordinate dall'AI; «modificate» resta vuoto, perché un caso proposto si aggiunge o si scarta.
+
+## 14. Impatti proposti dalla richiesta
+
+Serve il modello della funzione **Impatti dalla richiesta** (livello approfondito) e il modulo **Architettura** acceso. Nella scheda **Analisi** di una richiesta, chi può aprire gli impatti (chi analizza la richiesta) trova **Proponi gli impatti**. L'AI legge, con i permessi della persona:
+- il testo della richiesta, l'unità richiedente e il richiedente;
+- gli asset logici citati, con le applicazioni che li compongono o li usano;
+- il catalogo delle applicazioni non dismesse, con team, criticità, capability e dipendenze (fino a 150, prima quelle più vicine alla richiesta);
+- le richieste simili del passato che hanno impatti: per testo, dello stesso richiedente o della stessa unità (fino a 8), con le applicazioni che hanno impattato.
+
+Propone fino a otto applicazioni, ognuna con il motivo, la confidenza, le fonti e il tipo di intervento. Regia controlla la risposta:
+- scarta le applicazioni che non esistono nel catalogo, quelle che hanno già un impatto e quelle che hanno come unico motivo una dipendenza;
+- aggiunge le fonti che conosce (l'asset citato, le richieste simili) e verifica le dipendenze;
+- dà confidenza **alta** solo se un asset citato o una richiesta simile indicano l'applicazione: altrimenti al massimo media.
+
+È sempre una proposta: si spuntano le applicazioni, si cambia il tipo di intervento se serve, e **Crea gli impatti selezionati** li apre come quelli aperti a mano (team owner dell'applicazione, fase iniziale, stima da fare), con i permessi della persona; **Scarta** toglie gli altri. Le proposte restano finché non si decide e le vede solo chi le ha chieste.
+
+**Registro.** Ogni chiamata è nel registro con la funzione «impatti»; le decisioni come «proposta confermata», «rifiutata» o, se l'impatto non si è potuto creare, «errore». Gli esiti contano nella **resa delle proposte** (sezione 6): «modificata» vuol dire creata con un altro tipo di intervento.
+
+### Prova sulle richieste passate
+
+Prima di darla alle persone, chi amministra può misurare la funzione sulle richieste che hanno già impatti. Per ognuna Regia nasconde gli impatti, chiede la proposta come se la richiesta fosse nuova e la confronta con quelli veri:
+- **richiamo** (recall): quanti impatti veri ha trovato, su tutti quelli veri;
+- **precisione** (precision): quanti dei proposti erano veri, su tutti i proposti;
+- **costo** stimato e token.
+
+Non salva proposte e non crea niente. Le chiamate vanno nel registro con la funzione «impatti_prova», così il loro costo resta separato; il budget vale come sempre, e se si esaurisce la prova si ferma e lo dice. Un buon richiamo con una precisione bassa, o un richiamo basso, di solito vuol dire che il catalogo è povero (descrizioni, capability, asset): conviene completarlo prima di accendere la funzione per tutti.
+
+Si lancia con un token API di chi amministra (Profilo → Token), sulle richieste più recenti che hanno impatti (20 se non indichi `limit`, al massimo 100):
+
+```bash
+curl -s -X POST "$REGIA/api/v1/ai/backtest/impacts" -H "Authorization: Bearer $REGIA_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: text/plain' -d '{"limit": 20}'
+```
+
+Con `Accept: text/plain` la risposta è il riepilogo testuale; senza, è JSON con i numeri e il dettaglio per richiesta (impatti veri, proposti, trovati, mancati, in più). Ogni richiesta è una chiamata al modello: con un modello approfondito conta qualche secondo per richiesta.
 
 ## Sicurezza in breve
 

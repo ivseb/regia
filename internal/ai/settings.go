@@ -66,6 +66,9 @@ var Features = []Feature{
 	// Regressione per rischio: ordina e spiega in una riga i casi candidati che Regia ha già
 	// calcolato. Facoltativa: senza, la proposta c'è lo stesso. Non chiama strumenti.
 	{Key: "regressione", Tier: TierFast, Active: true},
+	// Impatti proposti dalla richiesta: fino a otto applicazioni da testo, asset citati, catalogo
+	// con le capability e impatti di richieste simili. Non chiama strumenti.
+	{Key: "impatti", Tier: TierDeep, Active: true},
 }
 
 func featureByKey(key string) (Feature, bool) {

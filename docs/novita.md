@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: impatti proposti dall'AI
+
+**Proponi gli impatti.** Nella scheda **Analisi** di una richiesta, con l'AI accesa e l'architettura accesa, chi apre gli impatti trova **Proponi gli impatti**. L'AI legge la richiesta, gli asset citati, il catalogo delle applicazioni con capability e dipendenze e gli impatti delle richieste simili (per testo, stesso richiedente, stessa unità), e propone fino a otto applicazioni, ognuna con motivo, confidenza e fonti. Regia scarta quelle che non esistono o che hanno già un impatto. Spunti le applicazioni, cambi il tipo di intervento se serve e **Crea gli impatti selezionati**; gli esiti contano nella resa delle proposte. → [Intelligenza artificiale](ai.md#14-impatti-proposti-dalla-richiesta)
+
+**Prova sulle richieste passate.** Prima di accendere la funzione per tutti, chi amministra la misura sulle richieste che hanno già impatti: Regia li nasconde, chiede la proposta e dice quanti impatti veri ha trovato (richiamo), quanti dei proposti erano veri (precisione) e quanto è costato. → [Prova sulle richieste passate](ai.md#prova-sulle-richieste-passate)
+
 ## 1 dicembre 2026: valutazioni nel progetto
 
 **Valutazioni sul progetto e sul work package.** Un tipo di valutazione può avere come ambito il progetto nell'insieme o ogni work package, cioè ogni applicazione toccata o costruita. Funzionano come quelle sulla richiesta: questionario, team, esiti, chi decide, requisiti che ne derivano. Si vedono nella scheda «Valutazioni» del progetto e del work package.

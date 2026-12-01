@@ -1,0 +1,203 @@
+// Impatti proposti dall'AI nella sezione «Analisi tecnica» della richiesta (funzione «impatti»):
+// la persona chiede le proposte, sceglie quali creare (anche cambiando il tipo di intervento) e
+// scarta le altre. Compare solo con l'AI accesa, la funzione pronta, l'architettura accesa e il
+// permesso di creare gli impatti della richiesta (can_edit dell'analisi).
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { aiApi } from "../aiApi";
+import { impactsAiApi, type AIImpactDecided, type AIImpactProposal, type ImpactSource } from "../impactsAiApi";
+import { moduleOn } from "../modules";
+import { useMe } from "../shell";
+import { Select } from "../select";
+import { CHANGE_KINDS, ErrorNote } from "../ui";
+import { useT } from "../i18n/react";
+import type { Key } from "../i18n/core";
+
+const confCls: Record<string, string> = {
+  alta: "text-ok",
+  media: "text-fg",
+  bassa: "text-flag",
+};
+
+export function AiImpactProposals({ request, canEdit, onCreated }: { request: string; canEdit: boolean; onCreated: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const me = useMe();
+  const status = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: aiApi.status,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const ready = canEdit && moduleOn(me.data, "architecture") && status.data?.features?.impatti === true;
+  const qk = ["ai-impacts", request];
+  const open = useQuery({
+    queryKey: qk,
+    queryFn: () => impactsAiApi.open(request),
+    enabled: ready,
+    retry: false,
+  });
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [kinds, setKinds] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<AIImpactDecided | null>(null);
+  const [skipped, setSkipped] = useState<number | null>(null);
+
+  const propose = useMutation({
+    mutationFn: () => impactsAiApi.propose(request),
+    onSuccess: (r) => {
+      qc.setQueryData(qk, r);
+      setPicked({});
+      setKinds({});
+      setDone(null);
+      setSkipped(r.skipped ?? 0);
+    },
+  });
+  const decide = useMutation({
+    mutationFn: (discard: boolean) => {
+      const ids = (open.data?.proposals ?? []).filter((p) => picked[p.id]).map((p) => p.id);
+      return discard
+        ? impactsAiApi.decide(request, { discard: ids })
+        : impactsAiApi.decide(request, {
+            accept: ids.map((id) => (kinds[id] ? { id, change_kind: kinds[id] } : { id })),
+          });
+    },
+    onSuccess: (r) => {
+      setDone(r);
+      setPicked({});
+      if (open.data) qc.setQueryData(qk, { ...open.data, proposals: r.proposals });
+      if (r.created.length > 0) onCreated();
+    },
+  });
+
+  if (!ready) return null;
+  const props = open.data?.proposals ?? [];
+  const n = props.filter((p) => picked[p.id]).length;
+  const busy = propose.isPending || decide.isPending;
+  return (
+    <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.impatti.title")} data-testid="proposte-impatti">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="label m-0 flex-1">{t("ai.impatti.title")}</h3>
+        <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
+          {props.length > 0 ? t("ai.impatti.again") : t("ai.impatti.propose")}
+        </button>
+      </div>
+      {props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.impatti.help")}</p>}
+      {propose.isPending && (
+        <p className="m-0 text-muted" role="status">
+          {t("ai.impatti.working")}
+        </p>
+      )}
+      <ErrorNote error={propose.error ?? decide.error ?? open.error} />
+      {skipped !== null && !propose.isPending && (
+        <p className="m-0 text-[12.5px] text-muted" role="status">
+          {props.length === 0 ? t("ai.impatti.nothing") : t("ai.impatti.result", { n: props.length })}
+          {propose.data?.read ? ` ${t("ai.impatti.read", propose.data.read)}` : ""}
+          {skipped > 0 ? ` ${t("ai.impatti.skipped", { n: skipped })}` : ""}
+        </p>
+      )}
+      {done && (
+        <div className="flex flex-col gap-1 text-[13px]" role="status">
+          {done.created.length > 0 && (
+            <p className="m-0">
+              {t("ai.impatti.created", { n: done.created.length })}{" "}
+              {done.created.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 && ", "}
+                  <Link to="/e/$key" params={{ key: c.impact_key }} className="font-mono text-accent">
+                    {c.impact_key}
+                  </Link>{" "}
+                  {c.application}
+                </span>
+              ))}
+            </p>
+          )}
+          {done.discarded > 0 && <p className="m-0 text-muted">{t("ai.impatti.discarded", { n: done.discarded })}</p>}
+          {done.failed.map((f) => (
+            <p key={f.id} className="m-0 text-danger">
+              {t("ai.impatti.failed", { app: f.application, error: f.error })}
+            </p>
+          ))}
+        </div>
+      )}
+      {props.length > 0 && (
+        <>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {props.map((p) => (
+              <ProposalItem
+                key={p.id}
+                p={p}
+                picked={!!picked[p.id]}
+                onPick={(v) => setPicked((s) => ({ ...s, [p.id]: v }))}
+                kind={kinds[p.id] ?? p.change_kind}
+                onKind={(k) => setKinds((s) => ({ ...s, [p.id]: k }))}
+              />
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(false)}>
+              {t("ai.impatti.create", { n })}
+            </button>
+            <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
+              {t("ai.impatti.discard")}
+            </button>
+          </div>
+          <p className="m-0 text-[12px] text-muted">{t("ai.impatti.note")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function sourceText(t: ReturnType<typeof useT>, s: ImpactSource): string {
+  const name = t(`ai.impatti.source.${s.kind}` as Key);
+  return s.detail ? `${name}: ${s.detail}` : name;
+}
+
+function ProposalItem({
+  p,
+  picked,
+  onPick,
+  kind,
+  onKind,
+}: {
+  p: AIImpactProposal;
+  picked: boolean;
+  onPick: (v: boolean) => void;
+  kind: string;
+  onKind: (k: string) => void;
+}) {
+  const t = useT();
+  const id = `proposta-impatto-${p.id}`;
+  return (
+    <li className="flex items-start gap-2 border-b border-hair pb-2" data-testid="proposta-impatto">
+      <input id={id} type="checkbox" className="mt-1" checked={picked} onChange={(e) => onPick(e.target.checked)} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <label htmlFor={id} className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-medium">{p.application}</span>
+          <span className="font-mono text-[12px] text-muted">{p.code ?? p.application_key}</span>
+          <span className="text-[12px] text-muted">· {p.team ?? t("ai.impatti.noTeam")}</span>
+        </label>
+        <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
+          <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.impatti.confidence.${p.confidence}` as Key)}</span>
+          {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
+        </span>
+        <span className="text-[12px] break-words text-muted">
+          {t("ai.impatti.sources")} {p.sources.map((s) => sourceText(t, s)).join(" · ")}
+        </span>
+        <Select
+          aria-label={t("ai.impatti.kind", { app: p.application })}
+          className="field w-48 py-1 text-[12.5px]"
+          value={kind}
+          onChange={(e) => onKind(e.target.value)}
+        >
+          {Object.entries(CHANGE_KINDS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </li>
+  );
+}

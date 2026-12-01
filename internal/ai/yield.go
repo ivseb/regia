@@ -15,7 +15,8 @@ import (
 // Fonti:
 //   - ai_proposals (assistente, client MCP e bozze della scheda; feature vuota = «assistente»):
 //     la tabella non sa se la persona ha cambiato la proposta, quindi «modificate» resta vuoto;
-//   - questionnaire_ai_proposals (questionari) e test_case_ai_proposals (casi di test dalla story):
+//   - questionnaire_ai_proposals (questionari), test_case_ai_proposals (casi di test dalla story)
+//     e impact_ai_proposals (impatti proposti dalla richiesta; «modificata» = tipo di intervento cambiato):
 //     accettate, modificate e accettate, scartate; le proposte superate da una nuova richiesta non
 //     contano;
 //   - test_regression_proposals (regressione per rischio): solo le proposte ordinate dall'AI
@@ -32,7 +33,7 @@ var YieldDays = []int{30, 90, 365}
 var decisionOnlyFeatures = []string{FeatureTriage, FeatureGRC}
 
 // proposingFeatures sono le funzioni che fanno proposte da decidere.
-var proposingFeatures = []string{"assistente", FeatureDrafts, FeatureTriage, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression}
+var proposingFeatures = []string{"assistente", FeatureDrafts, FeatureTriage, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts}
 
 // YieldRow è la resa di una funzione. I puntatori nulli dicono «dato non disponibile».
 type YieldRow struct {
@@ -95,6 +96,9 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		`select '` + FeatureTestCases + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
 			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
 		from test_case_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
+		`select '` + FeatureImpacts + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
+		from impact_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
 		`select '` + FeatureRegression + `', count(*), count(*) filter (where status = 'accepted'), -1::int8,
 			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
 		from test_regression_proposals where created_at >= $1 and ai and status <> 'superseded' having count(*) > 0`,

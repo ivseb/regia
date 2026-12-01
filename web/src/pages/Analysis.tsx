@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail, type Impact } from "../api";
 import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
+import { AiImpactProposals } from "./AiImpactProposals";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -125,37 +126,42 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       )}
 
       {a.impacts.length > 0 && (
-        <table className="w-full border-collapse text-[12.5px]">
-          <thead>
-            <tr className="label h-8 text-left">
-              <th scope="col" className="border-b border-rule pr-2">{t("lavoro.analysis.colImpact")}</th>
-              <th scope="col" className="border-b border-rule px-2">{t("lavoro.analysis.colApplication")}</th>
-              <th scope="col" className="border-b border-rule px-2">{t("lavoro.analysis.colTeam")}</th>
-              <th scope="col" className="border-b border-rule px-2 text-right">{t("lavoro.analysis.colDays")}</th>
-              <th scope="col" className="border-b border-rule pl-2">{t("lavoro.analysis.colStage")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {a.impacts.map((i) => (
-              <tr key={i.id} className={`border-b border-hair ${i.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
-                <td className="py-1.5 pr-2 font-mono text-[12px]">
-                  <Link to="/e/$key" params={{ key: i.key }} className="text-accent no-underline hover:underline">
-                    {i.key}
-                  </Link>
-                </td>
-                <td className="px-2 py-1.5">
-                  <span className="font-medium">{i.application}</span>{" "}
-                  <span className="text-muted">· {CHANGE_KINDS[i.change_kind] ?? i.change_kind}</span>
-                  {i.depends_on.length > 0 && <span className="block text-[11.5px] text-muted">{t("lavoro.analysis.after", { list: i.depends_on.join(", ") })}</span>}
-                </td>
-                <td className="px-2 py-1.5">{i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}</td>
-                <td className="px-2 py-1.5 text-right font-mono tabular">{i.estimate_effort_days ?? <span className="text-flag">—</span>}</td>
-                <td className="py-1.5 pl-2 whitespace-nowrap">{i.state}</td>
+        // Su un telefono la tabella scorre dentro il suo riquadro, non la pagina.
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[12.5px]">
+            <thead>
+              <tr className="label h-8 text-left">
+                <th scope="col" className="border-b border-rule pr-2">{t("lavoro.analysis.colImpact")}</th>
+                <th scope="col" className="border-b border-rule px-2">{t("lavoro.analysis.colApplication")}</th>
+                <th scope="col" className="border-b border-rule px-2">{t("lavoro.analysis.colTeam")}</th>
+                <th scope="col" className="border-b border-rule px-2 text-right">{t("lavoro.analysis.colDays")}</th>
+                <th scope="col" className="border-b border-rule pl-2">{t("lavoro.analysis.colStage")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {a.impacts.map((i) => (
+                <tr key={i.id} className={`border-b border-hair ${i.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
+                  <td className="py-1.5 pr-2 font-mono text-[12px]">
+                    <Link to="/e/$key" params={{ key: i.key }} className="text-accent no-underline hover:underline">
+                      {i.key}
+                    </Link>
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <span className="font-medium">{i.application}</span>{" "}
+                    <span className="text-muted">· {CHANGE_KINDS[i.change_kind] ?? i.change_kind}</span>
+                    {i.depends_on.length > 0 && <span className="block text-[11.5px] text-muted">{t("lavoro.analysis.after", { list: i.depends_on.join(", ") })}</span>}
+                  </td>
+                  <td className="px-2 py-1.5">{i.team ?? <span className="text-flag">{t("lavoro.analysis.none")}</span>}</td>
+                  <td className="px-2 py-1.5 text-right font-mono tabular">{i.estimate_effort_days ?? <span className="text-flag">—</span>}</td>
+                  <td className="py-1.5 pl-2 whitespace-nowrap">{i.state}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
+
+      <AiImpactProposals request={key} canEdit={a.can_edit} onCreated={refresh} />
 
       {a.can_edit &&
         (!adding ? (
