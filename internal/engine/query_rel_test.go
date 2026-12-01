@@ -2,8 +2,52 @@ package engine
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
+
+// Forme della condizione «col è tra gli elementi della sottoquery» (inSQL): elenco di id,
+// sottoquery annidata come join solo al primo livello di una risoluzione in id, altrimenti
+// exists riga per riga; le colonne di «e» passano da un alias perché la sottoquery ridefinisce «e».
+func TestInSQLSottoqueryAnnidata(t *testing.T) {
+	sub := subSQL(func(*sqlb) string { return "e.type_id = 'x'" })
+	contains := func(t *testing.T, s, part string) {
+		t.Helper()
+		if !strings.Contains(s, part) {
+			t.Errorf("%q non contiene %q", s, part)
+		}
+	}
+	sb := &sqlb{}
+	if got := inSQL(sb, "r.target_id", []string{"a", "b"}, nil); got != "r.target_id = any($1::uuid[])" || sb.nested {
+		t.Errorf("elenco: %q (annidata %v)", got, sb.nested)
+	}
+	if got := inSQL(&sqlb{}, "r.target_id", nil, nil); got != "r.target_id = any($1::uuid[])" {
+		t.Errorf("elenco vuoto: %q", got)
+	}
+	sb = &sqlb{}
+	got := inSQL(sb, "r.target_id", nil, []subSQL{sub})
+	contains(t, got, "exists (select 1")
+	contains(t, got, "where e.id = r.target_id and e.type_id = 'x' offset 0)")
+	if !sb.nested || len(sb.execArgs()) != 1 {
+		t.Error("la query con la sottoquery annidata va eseguita con il piano per i valori veri")
+	}
+	got = inSQL(&sqlb{}, "e.parent_id", nil, []subSQL{sub})
+	contains(t, got, "from (select e.parent_id) ref(id)")
+	contains(t, got, "e.id = ref.id")
+	got = inSQL(&sqlb{set: true}, "e.parent_id", nil, []subSQL{sub})
+	if !strings.HasPrefix(got, "e.parent_id in (select e.id") {
+		t.Errorf("risoluzione in id: %q", got)
+	}
+	// Con un elenco o dentro row() torna il predicato riga per riga.
+	got = inSQL(&sqlb{set: true}, "e.parent_id", []string{"a"}, []subSQL{sub})
+	contains(t, got, "e.parent_id = $1::uuid or exists")
+	sb = &sqlb{set: true}
+	got = sb.row(func() string { return inSQL(sb, "v.v_ref", nil, []subSQL{sub}) })
+	contains(t, got, "where e.id = v.v_ref and")
+	if !sb.set {
+		t.Error("row deve ripristinare set")
+	}
+}
 
 // Sintassi delle sottoquery e delle relazioni (query_rel.go).
 func TestParseSottoquery(t *testing.T) {

@@ -63,24 +63,37 @@ func TestQueryRelazioni(t *testing.T) {
 		}
 	}
 
-	// Chi vede tutto (editor).
-	want(e.ed, `collegata: (tipo: business_request Alfa)`, c1, r2)
-	want(e.ed, `"dipende da": (Alfa)`, c1, r2)
-	want(e.ed, `dipende_da: `+r1, c1, r2)
-	want(e.ed, `"è prerequisito di": `+c1, r1)
-	want(e.ed, `depends_on: presente`, c1, r2)
-	want(e.ed, `collegata: `+c2+`, `+r1, c1, r2)
-	want(e.ed, `tipo: business_request -collegata: presente`, r3)
-	want(e.ed, `collegata: (collegata: (Gamma))`, c1, r2)
-	want(e.ed, `"è usata da": (Zeta)`, r2)
-	want(e.ed, `collegata: (Inesistentissimo)`)
+	// Ogni caso con le sottoquery risolte in id (2000, il valore normale), sempre annidate nella
+	// query (0) e annidate appena trovano più di un elemento (1): stessi risultati.
+	old := engine.SubqueryMaxIDs
+	for _, strat := range []int{2000, 0, 1} {
+		engine.SubqueryMaxIDs = strat
+		// Chi vede tutto (editor).
+		want(e.ed, `collegata: (tipo: business_request Alfa)`, c1, r2)
+		want(e.ed, `"dipende da": (Alfa)`, c1, r2)
+		want(e.ed, `dipende_da: `+r1, c1, r2)
+		want(e.ed, `"è prerequisito di": `+c1, r1)
+		want(e.ed, `depends_on: presente`, c1, r2)
+		want(e.ed, `collegata: `+c2+`, `+r1, c1, r2)
+		want(e.ed, `tipo: business_request -collegata: presente`, r3)
+		want(e.ed, `collegata: (collegata: (Gamma))`, c1, r2)
+		want(e.ed, `"è usata da": (Zeta)`, r2)
+		want(e.ed, `collegata: (Inesistentissimo)`)
+		want(e.ed, `collegata: (tipo: business_request)`, r1, r2, c1, c2, c3)
+		want(e.ed, `tipo: business_request -collegata: (Alfa), (Gamma)`, r3, c3)
+		want(e.ed, `collegata: (Alfa), (Zeta)`, c1, r2)
+		want(e.ed, `collegata: (Zeta), (collegata: (Gamma))`, c1, r2)
 
-	// Il richiedente vede solo le sue richieste: i collegamenti verso le altre non contano e una
-	// chiave che non vede vale come inesistente.
-	want(e.cur, `collegata: presente`, c1, c2)
-	want(e.cur, `-collegata: presente`, c3)
-	want(e.cur, `collegata: (Alfa)`)
-	want(e.cur, `collegata: (Delta)`, c1)
+		// Il richiedente vede solo le sue richieste: i collegamenti verso le altre non contano e una
+		// chiave che non vede vale come inesistente.
+		want(e.cur, `collegata: presente`, c1, c2)
+		want(e.cur, `-collegata: presente`, c3)
+		want(e.cur, `collegata: (Alfa)`)
+		want(e.cur, `collegata: (Delta)`, c1)
+		want(e.cur, `collegata: (tipo: business_request)`, c1, c2)
+		want(e.cur, `-collegata: (tipo: business_request)`, c3)
+	}
+	engine.SubqueryMaxIDs = old
 	r := e.cur.do("GET", "/api/v1/elements?q="+url.QueryEscape("collegata: "+r1), nil, http.StatusUnprocessableEntity)
 	if !strings.Contains(r["detail"].(string), "inesistente") {
 		t.Fatalf("chiave non visibile: %v", r)
@@ -98,15 +111,6 @@ func TestQueryRelazioni(t *testing.T) {
 		if r["code"] != "query.invalid" || !strings.Contains(r["detail"].(string), c.msg) || int(r["pos"].(float64)) != strings.Index(c.q, c.frag) {
 			t.Errorf("%q: %v (atteso %q in %q)", c.q, r, c.msg, c.frag)
 		}
-	}
-
-	// Una sottoquery che trova troppi elementi si restringe.
-	old := engine.SubqueryMaxIDs
-	engine.SubqueryMaxIDs = 2
-	r = e.ed.do("GET", "/api/v1/elements?q="+url.QueryEscape("collegata: (tipo: business_request)"), nil, http.StatusUnprocessableEntity)
-	engine.SubqueryMaxIDs = old
-	if !strings.Contains(r["detail"].(string), "più di 2") {
-		t.Fatalf("sottoquery troppo larga: %v", r)
 	}
 
 	// Autocompletamento dentro la sottoquery: si propongono i campi come in una query a sé.

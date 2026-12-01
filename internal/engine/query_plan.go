@@ -37,11 +37,30 @@ import (
 // denso e resta un predicato. Regolabile per i test (0 = mai risolvere).
 var QueryMaxIDs = 5000
 
-type sqlb struct{ args []any }
+// sqlb raccoglie i parametri di una query. set: la query è una risoluzione in id
+// (resolveIDs), dove una sottoquery annidata al primo livello si scrive come insieme (inSQL);
+// nested: la query contiene una sottoquery annidata.
+type sqlb struct {
+	args   []any
+	set    bool
+	nested bool
+}
 
 func (b *sqlb) arg(v any) string {
 	b.args = append(b.args, v)
 	return "$" + strconv.Itoa(len(b.args))
+}
+
+// execArgs sono gli argomenti per eseguire la query. Con una sottoquery annidata si esegue
+// senza istruzione preparata, quindi sempre con il piano per i valori veri: il piano generico
+// (che Postgres sceglie dalla sesta esecuzione di un'istruzione preparata) non conosce tipi,
+// fasi e id della sottoquery, sbaglia il verso dei join (3,5 → 155 ms) e confronta gli elenchi
+// di id uno per uno invece che con una tabella hash (benchmark.md, 2026-12-01).
+func (b *sqlb) execArgs() []any {
+	if b.nested {
+		return append([]any{pgx.QueryExecModeCacheDescribe}, b.args...)
+	}
+	return b.args
 }
 
 // cond è una condizione su "e" (elements).
@@ -161,7 +180,7 @@ func (b *binder) bind(q *Query) (*plan, error) {
 		var cd cond
 		var err error
 		if rel != nil {
-			cd, err = b.bindRelation(rel, c)
+			cd, err = b.bindRelation(pl, rel, c)
 		} else {
 			if err := b.subAllowed(f, c); err != nil {
 				return nil, err
@@ -173,7 +192,9 @@ func (b *binder) bind(q *Query) (*plan, error) {
 		}
 		if c.Negated {
 			p := cd.pred
-			cd = cond{pred: func(sb *sqlb) string { return "not coalesce((" + p(sb) + "), false)" }}
+			cd = cond{pred: func(sb *sqlb) string {
+				return sb.row(func() string { return "not coalesce((" + p(sb) + "), false)" })
+			}}
 		}
 		pl.conds = append(pl.conds, cd)
 	}
@@ -274,6 +295,7 @@ func (b *binder) bindClause(pl *plan, f *qfield, c *QClause) (cond, error) {
 type bval struct {
 	op     string // in | span | eq | gt | ge | lt | le | range | empty | present
 	ids    []string
+	subs   []subSQL // per «in»: sottoquery annidate oltre SubqueryMaxIDs (query_rel.go)
 	sp     span
 	a, bb  any // numeri o testi
 	hasA   bool
@@ -285,10 +307,7 @@ type bval struct {
 func valSQL(b *sqlb, col string, v bval) string {
 	switch v.op {
 	case "in":
-		if len(v.ids) == 1 {
-			return col + " = " + b.arg(v.ids[0]) + "::uuid"
-		}
-		return col + " = any(" + b.arg(v.ids) + "::uuid[])"
+		return inSQL(b, col, v.ids, v.subs)
 	case "span":
 		var parts []string
 		bound := func(t time.Time) string {
@@ -335,6 +354,14 @@ func valSQL(b *sqlb, col string, v bval) string {
 }
 
 func orSQL(b *sqlb, col string, vals []bval) string {
+	if len(vals) > 1 {
+		// Dentro un «or» una sottoquery annidata resta un predicato riga per riga (inSQL).
+		return b.row(func() string { return orSQLParts(b, col, vals) })
+	}
+	return orSQLParts(b, col, vals)
+}
+
+func orSQLParts(b *sqlb, col string, vals []bval) string {
 	parts := make([]string, 0, len(vals))
 	for _, v := range vals {
 		parts = append(parts, valSQL(b, col, v))
@@ -356,13 +383,17 @@ func columnCond(sf *sysField, vals []bval, resolvable bool) cond {
 	return c
 }
 
-// refFlags: «vuoto», «presente» e almeno una sottoquery (che può non trovare niente).
-type refFlags struct{ empty, present, sub bool }
+// refFlags: «vuoto», «presente» e almeno una sottoquery (che può non trovare niente); subs
+// sono le sottoquery annidate perché trovano più di SubqueryMaxIDs elementi.
+type refFlags struct {
+	empty, present, sub bool
+	subs                []subSQL
+}
 
 func refVals(ids []string, f refFlags) []bval {
 	var out []bval
 	if len(ids) > 0 || f.sub {
-		out = append(out, bval{op: "in", ids: ids})
+		out = append(out, bval{op: "in", ids: ids, subs: f.subs})
 	}
 	if f.empty {
 		out = append(out, bval{op: "empty"})
@@ -608,7 +639,10 @@ func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool)
 			if err != nil {
 				return nil, nil, flags, err
 			}
-			subIDs, matched[i], flags.sub = append(subIDs, got...), true, true
+			subIDs, matched[i], flags.sub = append(subIDs, got.ids...), true, true
+			if got.sql != nil {
+				flags.subs = append(flags.subs, got.sql)
+			}
 			continue
 		}
 		if err := b.noOps(c, v, f.nullable()); err != nil {
@@ -1031,7 +1065,7 @@ func (b *binder) bindCustom(f *qfield, c *QClause) (cond, error) {
 		}
 		empty, present = flags.empty, flags.present
 		if len(ids) > 0 || flags.sub {
-			vals = append(vals, bval{op: "in", ids: ids})
+			vals = append(vals, bval{op: "in", ids: ids, subs: flags.subs})
 		}
 	}
 	fieldID := cf.ID
@@ -1043,20 +1077,22 @@ func (b *binder) bindCustom(f *qfield, c *QClause) (cond, error) {
 		return s + " offset 0)"
 	}
 	cd := cond{pred: func(sb *sqlb) string {
-		var ors []string
-		if len(vals) > 0 {
-			ors = append(ors, exists(sb, orSQL(sb, col, vals)))
-		}
-		if present {
-			ors = append(ors, exists(sb, ""))
-		}
-		if empty {
-			ors = append(ors, "not "+exists(sb, ""))
-		}
-		if len(ors) == 1 {
-			return ors[0]
-		}
-		return "(" + strings.Join(ors, " or ") + ")"
+		return sb.row(func() string {
+			var ors []string
+			if len(vals) > 0 {
+				ors = append(ors, exists(sb, orSQL(sb, col, vals)))
+			}
+			if present {
+				ors = append(ors, exists(sb, ""))
+			}
+			if empty {
+				ors = append(ors, "not "+exists(sb, ""))
+			}
+			if len(ors) == 1 {
+				return ors[0]
+			}
+			return "(" + strings.Join(ors, " or ") + ")"
+		})
 	}}
 	if !empty {
 		cd.res = func(sb *sqlb) string {
@@ -1117,7 +1153,10 @@ func (b *binder) bindModule(f *qfield, c *QClause) (cond, error) {
 			}
 		}
 		empty, present = flags.empty, flags.present
-		if flags.sub && len(ids) == 0 {
+		if len(flags.subs) > 0 {
+			// Sottoquery annidate (più di SubqueryMaxIDs elementi).
+			vals = append(vals, bval{op: "in", subs: flags.subs})
+		} else if flags.sub && len(ids) == 0 {
 			// La sottoquery non trova niente: la condizione non vale per nessun elemento.
 			vals = append(vals, bval{op: "in", ids: []string{}})
 		}
@@ -1148,23 +1187,25 @@ func (b *binder) bindModule(f *qfield, c *QClause) (cond, error) {
 		return "exists (select 1 from " + src + " where src.element_id = e.id and " + inner + " offset 0)"
 	}
 	cd := cond{pred: func(sb *sqlb) string {
-		var ors []string
-		if len(vals) > 0 {
-			ors = append(ors, exists(sb, orSQL(sb, "src.v", vals)))
-		}
-		if present {
-			ors = append(ors, exists(sb, "src.v is not null"))
-		}
-		if empty {
-			ors = append(ors, "not "+exists(sb, "src.v is not null"))
-		}
-		if len(ors) == 0 {
-			return "false"
-		}
-		if len(ors) == 1 {
-			return ors[0]
-		}
-		return "(" + strings.Join(ors, " or ") + ")"
+		return sb.row(func() string {
+			var ors []string
+			if len(vals) > 0 {
+				ors = append(ors, exists(sb, orSQL(sb, "src.v", vals)))
+			}
+			if present {
+				ors = append(ors, exists(sb, "src.v is not null"))
+			}
+			if empty {
+				ors = append(ors, "not "+exists(sb, "src.v is not null"))
+			}
+			if len(ors) == 0 {
+				return "false"
+			}
+			if len(ors) == 1 {
+				return ors[0]
+			}
+			return "(" + strings.Join(ors, " or ") + ")"
+		})
 	}}
 	if !empty {
 		cd.res = func(sb *sqlb) string {
@@ -1372,9 +1413,9 @@ func resolveIDs(ctx context.Context, tx pgx.Tx, c *cond) ([]string, bool, error)
 	if c.res == nil || QueryMaxIDs <= 0 {
 		return nil, true, nil
 	}
-	sb := &sqlb{}
+	sb := &sqlb{set: true}
 	sql := "select r.id::text from (" + c.res(sb) + ") r(id) limit " + sb.arg(QueryMaxIDs+1)
-	rows, err := tx.Query(ctx, sql, sb.args...)
+	rows, err := tx.Query(ctx, sql, sb.execArgs()...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1450,7 +1491,7 @@ func buildBucket(pl *plan, bk *bucket, actor Actor, ids []string, mode textMode,
 	sql := "select" + elementColumns + ", (" + bk.expr + ")::text" + elementFrom + join +
 		" where " + strings.Join(where, " and ") +
 		fmt.Sprintf(" order by %s %s, e.id %s limit %s", bk.expr, dir, dir, sb.arg(n))
-	return sql, sb.args
+	return sql, sb.execArgs()
 }
 
 // visibleWhere sono le condizioni di visibilità di un elemento con alias a (le stesse di

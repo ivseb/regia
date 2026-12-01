@@ -24,7 +24,7 @@ Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione
 | `internal/ai/assistant.go` | assistente: conversazioni, giro con gli strumenti, proposte, conservazione; `AskStream` con gli eventi |
 | `internal/ai/graph.go` | domande sul grafo: traduzione in query, prova con il motore, una correzione |
 | `internal/ai/card.go` | assistente nella scheda: riassunto, mancanze, bozze (`Card`), inserimento (`Insert`), analisi alla creazione (`Triage`), asset accettati (`Links`) |
-| `internal/engine/query_rel.go` | clausola di relazione e sottoquery del linguaggio di query; relazioni dagli impatti (`impatta`, `impattata_da`, `impatti` su `ext_impact`, dall'ondata 4) |
+| `internal/engine/query_rel.go` | clausola di relazione e sottoquery del linguaggio di query, senza tetto di elementi (oltre 2.000 la sottoquery si annida nella query: [demand.md](demand.md), [benchmark.md](../benchmark.md#sottoquery-oltre-2000-elementi-2026-12-01)); relazioni dagli impatti (`impatta`, `impattata_da`, `impatti` su `ext_impact`, dall'ondata 4) |
 | `internal/ai/wiki` | wiki personale: pagine, revisioni (istantanee), annullamento e ripristino, condivisione (con tutta l'organizzazione o con persone e gruppi scelti), fonti a mano, stato dell'aggiornamento, collegamenti (chiavi e codici), pagine pertinenti, esportazione in Markdown (pagina con intestazione, wiki in zip con i link relativi), conservazione; non chiama il modello |
 | `internal/ai/wikiai.go` | aggiornamento della wiki con il modello (`UpdateWiki`), lavoro in background (`RunWiki`), conservazione (`PurgeWiki`), contesto per l'assistente (`wikiContext`), attore di un membro (`MemberActor`) |
 | `internal/api/wiki.go` | rotte `/api/v1/wiki/...` |

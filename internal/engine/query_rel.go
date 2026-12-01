@@ -21,9 +21,79 @@ import (
 // un collegamento con un elemento nascosto. Una chiave scritta a mano che la persona non può
 // leggere vale come inesistente.
 
-// SubqueryMaxIDs è il numero massimo di elementi che una sottoquery può trovare: oltre, si
-// chiede di restringerla (la condizione diventerebbe un elenco troppo lungo).
+// SubqueryMaxIDs è il numero massimo di elementi di una sottoquery che si leggono come elenco
+// di id: fino a questo numero la condizione usa l'elenco (il piano di sempre); oltre, la
+// sottoquery entra nella query come SQL annidato (subSQL), con la stessa visibilità, e non c'è
+// più un tetto. Regolabile per i test (0 = sempre annidata).
 var SubqueryMaxIDs = 2000
+
+// subSQL è una sottoquery annidata: le sue condizioni su «e» (planWhere con l'attore).
+type subSQL func(sb *sqlb) string
+
+// row scrive f con le sottoquery annidate come predicati riga per riga: serve dentro exists,
+// «or» e «not», dove una sottoquery non può diventare un join (inSQL).
+func (b *sqlb) row(f func() string) string {
+	if !b.set {
+		return f()
+	}
+	b.set = false
+	defer func() { b.set = true }()
+	return f()
+}
+
+// subRef è il risultato di una sottoquery: gli id trovati oppure, se sono più di
+// SubqueryMaxIDs, la sottoquery annidata (sql non nil, ids vuoto).
+type subRef struct {
+	ids []string
+	sql subSQL
+}
+
+// inSQL è la condizione «col è uno degli id o uno degli elementi delle sottoquery annidate».
+// Senza id né sottoquery vale falso (col = any di un elenco vuoto), come un elenco vuoto.
+//
+// Una sottoquery annidata si scrive in due modi (misure in benchmark.md, 2026-12-01):
+//   - nei predicati, exists per chiave primaria con «offset 0», valutato riga per riga mentre si
+//     scorre l'indice ordinato: costa uguale con 3.000 o 300.000 elementi nella sottoquery e non
+//     dipende dalla memoria di lavoro (con «in (select …)» Postgres univa tutti i 33.000 figli
+//     di «genitore: (tipo: epic)» prima di ordinarli: 236 ms contro 0,8);
+//   - nella risoluzione in id (sb.set), «col in (select …)», che Postgres trasforma in un join
+//     scegliendo da che parte partire («genitore: (tipo: epic)» risolto in 6 ms invece dei 58
+//     dello scorrimento di tutti gli elementi). Solo al primo livello della query e se è
+//     l'unica alternativa: dentro un exists, un «or» o un «not» Postgres non può farne un join
+//     (diventerebbe una tabella hash, o peggio una rilettura per ogni riga), quindi lì sb.row
+//     torna al predicato riga per riga.
+func inSQL(sb *sqlb, col string, ids []string, subs []subSQL) string {
+	var parts []string
+	if len(ids) > 0 || len(subs) == 0 {
+		if len(ids) == 1 {
+			parts = append(parts, col+" = "+sb.arg(ids[0])+"::uuid")
+		} else {
+			parts = append(parts, col+" = any("+sb.arg(ids)+"::uuid[])")
+		}
+	}
+	if len(subs) > 0 {
+		sb.nested = true
+	}
+	if sb.set && len(parts) == 0 && len(subs) == 1 {
+		return col + " in (select e.id" + elementFrom + " where " + subs[0](sb) + ")"
+	}
+	for _, s := range subs {
+		ref := col
+		if strings.HasPrefix(col, "e.") {
+			// La sottoquery ridefinisce «e»: la colonna passa da un alias suo.
+			ref = "ref.id"
+		}
+		x := "exists (select 1" + elementFrom + " where e.id = " + ref + " and " + s(sb) + " offset 0)"
+		if ref != col {
+			x = "exists (select 1 from (select " + col + ") ref(id) where " + x + ")"
+		}
+		parts = append(parts, x)
+	}
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	return "(" + strings.Join(parts, " or ") + ")"
+}
 
 // linkWords sono i nomi della relazione generica: qualsiasi tipo, nei due versi.
 var linkWords = map[string]bool{"collegata": true, "collegato": true, "collegate": true, "collegati": true, "collegamento": true,
@@ -151,46 +221,54 @@ func planWhere(sb *sqlb, pl *plan, actor Actor, ids []string, mode textMode) []s
 	return where
 }
 
-// subIDs risolve la sottoquery di un valore negli id degli elementi che la persona può leggere.
-func (b *binder) subIDs(v QValue) ([]string, error) {
+// subIDs risolve la sottoquery di un valore negli elementi che la persona può leggere: gli id
+// fino a SubqueryMaxIDs, oltre la sottoquery annidata (inSQL). Quella ha le stesse condizioni
+// (planWhere con l'attore: visibilità, spazi riservati, clausole, testo), quindi la visibilità
+// non si allarga.
+func (b *binder) subIDs(v QValue) (subRef, error) {
 	pl, err := b.bind(v.Sub)
 	if err != nil {
-		return nil, err
+		return subRef{}, err
 	}
 	ids, err := pl.resolve(b.ctx, b.tx)
 	if errors.Is(err, errNoMatch) {
-		return []string{}, nil
+		return subRef{ids: []string{}}, nil
 	}
 	if err != nil {
-		return nil, err
+		return subRef{}, err
 	}
-	mode, err := b.svc.textStrategy(b.ctx, b.tx, pl)
+	mode, err := b.svc.textStrategy(b.ctx, b.tx, pl, true)
 	if err != nil {
-		return nil, err
+		return subRef{}, err
 	}
 	if mode.ids != nil {
 		if ids = intersect(ids, mode.ids); len(ids) == 0 {
-			return []string{}, nil
+			return subRef{ids: []string{}}, nil
 		}
 	}
+	actor := b.actor
+	nested := func(sb *sqlb) string { return strings.Join(planWhere(sb, pl, actor, ids, mode.mode), " and ") }
+	if SubqueryMaxIDs <= 0 {
+		return subRef{sql: nested}, nil
+	}
 	sb := &sqlb{}
-	sql := "select e.id::text" + elementFrom + " where " + strings.Join(planWhere(sb, pl, b.actor, ids, mode.mode), " and ") +
+	sql := "select e.id::text" + elementFrom + " where " + strings.Join(planWhere(sb, pl, actor, ids, mode.mode), " and ") +
 		" limit " + sb.arg(SubqueryMaxIDs+1)
-	rows, err := b.tx.Query(b.ctx, sql, sb.args...)
+	rows, err := b.tx.Query(b.ctx, sql, sb.execArgs()...)
 	if err != nil {
-		return nil, err
+		return subRef{}, err
 	}
 	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return nil, err
+		return subRef{}, err
 	}
 	if len(out) > SubqueryMaxIDs {
-		return nil, b.err(v.Pos, v.End, "la sottoquery trova più di %d elementi: aggiungi condizioni per restringerla", SubqueryMaxIDs)
+		return subRef{sql: nested}, nil
 	}
 	if out == nil {
 		out = []string{}
 	}
-	return out, nil
+	return subRef{ids: out}, nil
 }
 
 // visibleIDs tiene degli id solo quelli che la persona può leggere.
@@ -252,8 +330,9 @@ func (e relEnd) typeSQL(sb *sqlb) string {
 
 // bindRelation: elementi collegati (nel verso e con i tipi della relazione) a uno degli
 // elementi indicati (chiavi o sottoquery), oppure con o senza collegamenti («presente», «vuoto»).
-func (b *binder) bindRelation(rs *relSpec, c *QClause) (cond, error) {
+func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
 	var ids []string
+	var subs []subSQL
 	hasIDs, present, empty := false, false, false
 	for _, v := range c.Values {
 		switch v.Op {
@@ -262,7 +341,10 @@ func (b *binder) bindRelation(rs *relSpec, c *QClause) (cond, error) {
 			if err != nil {
 				return cond{}, err
 			}
-			ids, hasIDs = append(ids, got...), true
+			ids, hasIDs = append(ids, got.ids...), true
+			if got.sql != nil {
+				subs = append(subs, got.sql)
+			}
 		case "empty":
 			empty = true
 		case "present":
@@ -304,13 +386,13 @@ func (b *binder) bindRelation(rs *relSpec, c *QClause) (cond, error) {
 	}
 	actor := b.actor
 	ends := rs.ends()
-	// any: c'è un collegamento verso uno degli id; visible: verso un elemento leggibile.
+	// any: c'è un collegamento verso uno degli id o degli elementi delle sottoquery annidate;
+	// visible: verso un elemento leggibile.
 	toIDs := func(sb *sqlb) string {
-		arg := sb.arg(ids)
 		var ors []string
 		for _, e := range ends {
 			ors = append(ors, "exists (select 1 from "+e.from()+" where r.tenant_id = e.tenant_id and "+e.self+" = e.id"+e.typeSQL(sb)+
-				" and "+e.other+" = any("+arg+"::uuid[]) offset 0)")
+				" and "+inSQL(sb, e.other, ids, subs)+" offset 0)")
 		}
 		return "(" + strings.Join(ors, " or ") + ")"
 	}
@@ -323,31 +405,45 @@ func (b *binder) bindRelation(rs *relSpec, c *QClause) (cond, error) {
 		return "(" + strings.Join(ors, " or ") + ")"
 	}
 	cd := cond{pred: func(sb *sqlb) string {
-		var ors []string
-		if hasIDs {
-			ors = append(ors, toIDs(sb))
-		}
-		if present {
-			ors = append(ors, toVisible(sb))
-		}
-		if empty {
-			ors = append(ors, "not "+toVisible(sb))
-		}
-		if len(ors) == 1 {
-			return ors[0]
-		}
-		return "(" + strings.Join(ors, " or ") + ")"
+		return sb.row(func() string {
+			var ors []string
+			if hasIDs {
+				ors = append(ors, toIDs(sb))
+			}
+			if present {
+				ors = append(ors, toVisible(sb))
+			}
+			if empty {
+				ors = append(ors, "not "+toVisible(sb))
+			}
+			if len(ors) == 1 {
+				return ors[0]
+			}
+			return "(" + strings.Join(ors, " or ") + ")"
+		})
 	}}
 	if !empty {
 		// Gli elementi candidati si risolvono dagli indici delle relazioni (un superinsieme va bene).
+		// Con una sottoquery annidata (più di SubqueryMaxIDs elementi) si contano gli elementi
+		// distinti (un impatto o una relazione per riga ripeterebbero lo stesso elemento e
+		// farebbero sembrare densa una condizione selettiva) e (benchmark.md, 2026-12-01):
+		//   - se la query esterna ha un tipo, come per «presente» si prendono tutti gli elementi con
+		//     una relazione del tipo, letti in ordine dall'indice: la pagina si fa poi scorrendo
+		//     l'indice del tipo con il predicato riga per riga (5-40 ms su 300.000 elementi, contro
+		//     60-300 ms per unire relazioni e sottoquery);
+		//   - senza tipo quello scorrimento leggerebbe tutti gli elementi quando i risultati sono
+		//     pochi (1 s su 300.000), quindi la relazione si unisce alla sottoquery (inSQL, sb.set).
 		cd.res = func(sb *sqlb) string {
 			var parts []string
 			for _, e := range ends {
-				where := "true"
-				if hasIDs && !present {
-					where = e.other + " = any(" + sb.arg(ids) + "::uuid[])"
+				sel, where := "select ", "true"
+				if len(subs) > 0 {
+					sel = "select distinct "
 				}
-				parts = append(parts, "select "+e.self+" from "+e.from()+" where "+where+e.typeSQL(sb))
+				if hasIDs && !present && (len(subs) == 0 || pl.ftsTypes == nil) {
+					where = inSQL(sb, e.other, ids, subs)
+				}
+				parts = append(parts, sel+e.self+" from "+e.from()+" where "+where+e.typeSQL(sb))
 			}
 			return strings.Join(parts, " union all ")
 		}

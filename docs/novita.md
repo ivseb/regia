@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: sottoquery senza limite di elementi
+
+**Sottoquery grandi.** Una query con una sottoquery, come «applicazioni impattate da richieste aperte» (`tipo: application impattata_da: (tipo: business_request fase: aperta)`), non si ferma più con «la sottoquery trova più di 2000 elementi»: funziona anche quando la sottoquery trova decine di migliaia di elementi, negata, annidata e sul genitore. Vedi sempre e solo quello che potevi già vedere: la sottoquery non mostra elementi nascosti né i loro collegamenti. Le query piccole restano veloci come prima. Quelle grandi rispondono di solito in pochi millisecondi se la query indica un tipo piccolo (applicazioni, sprint); senza tipo, o con un tipo con molti elementi, possono servire alcuni decimi di secondo. → [Intelligenza artificiale](ai.md)
+
 ## 1 dicembre 2026: wiki personale, condivisione con chi scegli ed esportazione in Markdown
 
 **Condividi con persone o gruppi.** Nella pagina della tua wiki, **Condivisione** apre il pannello: oltre a **Tutta l'organizzazione** scegli membri e gruppi dell'organizzazione con gli stessi selettori del resto dell'app. L'elenco dice con chi è condivisa e **Togli** toglie l'accesso. Chi la riceve la legge e basta: la modifica resta tua. Chi non è stato scelto non la legge, nemmeno con l'API, e neanche chi amministra l'organizzazione; i richiedenti del portale restano esclusi. La regola è nel database. Le pagine condivise con te, o con un tuo gruppo, compaiono in «Condivise con te».

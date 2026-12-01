@@ -86,7 +86,7 @@ func (s *Service) search(ctx context.Context, tx pgx.Tx, actor Actor, q string, 
 	if err != nil {
 		return Page{}, err
 	}
-	mode, err := s.textStrategy(ctx, tx, pl)
+	mode, err := s.textStrategy(ctx, tx, pl, false)
 	if err != nil {
 		return Page{}, err
 	}
@@ -114,28 +114,39 @@ type textChoice struct {
 //
 // I prefissi ("regis*", migrazione 0015) non hanno statistiche: con almeno tre lettere
 // si prova l'indice GIN (fts_match_prefix), altrimenti si scorre l'indice ordinato.
-func (s *Service) textStrategy(ctx context.Context, tx pgx.Tx, pl *plan) (textChoice, error) {
+//
+// sub: il testo di una sottoquery (query_rel.go). Lì serve l'insieme intero, non una pagina:
+// scorrere l'indice ordinato vuol dire leggere tutto il tenant (400 ms su 300.000 elementi
+// per un termine in 2.100), quindi si salta la stima di frequenza e si leggono dall'indice GIN
+// fino a ftsSubMaxIDs corrispondenze.
+func (s *Service) textStrategy(ctx context.Context, tx pgx.Tx, pl *plan, sub bool) (textChoice, error) {
 	if pl.key != nil || (pl.text == "" && pl.prefix == "") {
 		return textChoice{mode: textNone}, nil
+	}
+	max := ftsMaxIDs
+	if sub {
+		max = ftsSubMaxIDs
 	}
 	var rows pgx.Rows
 	var err error
 	if pl.prefix == "" {
-		var freq float64
-		if err := tx.QueryRow(ctx, "select fts_frequency($1)", pl.text).Scan(&freq); err != nil {
-			return textChoice{}, err
-		}
-		if freq >= FTSDenseFrequency {
-			return textChoice{mode: textWalk}, nil
+		if !sub {
+			var freq float64
+			if err := tx.QueryRow(ctx, "select fts_frequency($1)", pl.text).Scan(&freq); err != nil {
+				return textChoice{}, err
+			}
+			if freq >= FTSDenseFrequency {
+				return textChoice{mode: textWalk}, nil
+			}
 		}
 		rows, err = tx.Query(ctx, `select fts_match($1, $2, $3, $4, $5, $6)`,
-			pl.text, ftsMaxIDs, nilIfEmpty(pl.ftsTypes), nilIfEmpty(pl.ftsStates), nilIfEmpty(pl.ftsSpaces), pl.ftsOpen)
+			pl.text, max, nilIfEmpty(pl.ftsTypes), nilIfEmpty(pl.ftsStates), nilIfEmpty(pl.ftsSpaces), pl.ftsOpen)
 	} else {
 		if shortestPrefix(pl.prefix) < 3 {
 			return textChoice{mode: textWalk}, nil
 		}
 		rows, err = tx.Query(ctx, `select fts_match_prefix($1, $2, $3, $4, $5, $6, $7)`,
-			pl.text, pl.prefix, ftsMaxIDs, nilIfEmpty(pl.ftsTypes), nilIfEmpty(pl.ftsStates), nilIfEmpty(pl.ftsSpaces), pl.ftsOpen)
+			pl.text, pl.prefix, max, nilIfEmpty(pl.ftsTypes), nilIfEmpty(pl.ftsStates), nilIfEmpty(pl.ftsSpaces), pl.ftsOpen)
 	}
 	if err != nil {
 		return textChoice{}, err
@@ -144,7 +155,7 @@ func (s *Service) textStrategy(ctx context.Context, tx pgx.Tx, pl *plan) (textCh
 	if err != nil {
 		return textChoice{}, err
 	}
-	if len(matches) >= ftsMaxIDs {
+	if len(matches) >= max {
 		return textChoice{mode: textWalk}, nil
 	}
 	if matches == nil {
@@ -260,6 +271,9 @@ const (
 	// Raggiunto il massimo, le corrispondenze sono dense nel filtro: si scorre l'indice
 	// ordinato senza limite di tempo, sapendo che la pagina si riempie presto.
 	ftsMaxIDs = 2000
+	// ftsSubMaxIDs: lo stesso massimo per il testo di una sottoquery (textStrategy con sub),
+	// che ha bisogno di tutte le corrispondenze; oltre, si scorre come per la ricerca.
+	ftsSubMaxIDs = 20000
 )
 
 type textMode int

@@ -195,3 +195,42 @@ Con `REGIA_PPROF=127.0.0.1:8189` il server espone i profili di Go (nuovo, solo l
 - **Ricerca** (`runBuckets`): è il 38% delle allocazioni; ogni pagina legge il testo del corpo e i filtri sono array da 5.000 id.
 - `TestKnowledge` fallisce tra mezzanotte e l'una (ora italiana) perché confronta la data locale con quella UTC: non dipende da queste modifiche.
 - Misure a 1 milione di elementi e con Postgres 18, come sopra.
+
+## Sottoquery oltre 2.000 elementi (2026-12-01)
+
+Prima una sottoquery del linguaggio di query («applicazioni impattate da richieste aperte») si risolveva in un elenco di id e oltre 2.000 elementi si fermava con «la sottoquery trova più di 2000 elementi: aggiungi condizioni per restringerla». Ora funziona senza tetto. Stesso dataset di sopra (300.000 elementi, tenant `bench`, più 2.100 richieste «Massa visibile» aggiunte per il testo), Apple M3 condiviso con altri agenti (carico tra 4 e 6). Tempi di `Engine.Search` (prima pagina, fino a 200 risultati) come mediana di 10 esecuzioni; tra parentesi gli `Execution Time` di `EXPLAIN (ANALYZE)` delle istruzioni principali.
+
+### Le misure
+
+| query | prima | dopo |
+| --- | ---: | ---: |
+| *piccola:* `tipo: application impattata_da: (tipo: business_request segnalatore: "Persona 042")` | 6,3 ms (pagina 2,0) | 5,5 ms (pagina 2,0): stesso piano |
+| *piccola:* `tipo: story collegata: (tipo: sprint)` | 3,7 ms | 3,7 ms: stesso piano |
+| *piccola:* `tipo: story genitore: (tipo: epic segnalatore: "Persona 042")` | 2,9 ms | 2,8 ms: stesso piano |
+| `tipo: application impattata_da: (tipo: business_request fase: aperta)` (74.000 richieste) | errore | 7,2 ms (1,5 + 2,4 + 0,8) |
+| `tipo: sprint collegata: (tipo: story)` (33.000 story) | errore | 16 ms |
+| `genitore: (tipo: epic)` (5.500 epic, 33.000 figli) | errore | 8,8 ms (1,0 + 5,4 + 2,2) |
+| `tipo: story genitore: (tipo: epic fase: aperta)` | errore | 6,0 ms |
+| `tipo: sprint -collegata: (tipo: story fase: aperta)` | errore | 7,8 ms |
+| `tipo: application -impattata_da: (tipo: business_request fase: aperta)` | errore | 2,7 ms |
+| `tipo: sprint collegata: (genitore: (tipo: epic))` (due livelli grandi) | errore | 42 ms |
+| `impattata_da: (tipo: business_request fase: aperta)` (senza tipo) | errore | 60 ms |
+| `collegata: (tipo: story)` (senza tipo) | errore | 110 ms |
+| `collegata: (massa)` (testo in 2.100 elementi, senza tipo) | errore | 162 ms |
+| `tipo: business_request collegata: (tipo: story)` (tipo grande, nessun risultato) | errore | 245 ms |
+
+Le prime tre righe restano sotto i 2.000 elementi e hanno lo stesso piano e gli stessi tempi di prima: la soglia resta, e decide solo se la sottoquery diventa un elenco di id (come prima) o entra nella query.
+
+### Come funziona
+- **Fino a 2.000 elementi** (`engine.SubqueryMaxIDs`) la sottoquery è ancora un elenco di id. Annidarla sempre costava di più nei casi piccoli: 30 ms invece di 5,5 per la prima riga.
+- **Oltre**, la condizione contiene la sottoquery con le sue condizioni (`planWhere` con la persona: visibilità, spazi riservati, clausole, testo), quindi la visibilità non si allarga. Nei predicati è un `exists` per chiave primaria con `offset 0`, valutato riga per riga mentre si scorre l'indice ordinato (la lezione del 2026-11-24): costa uguale con 3.000 o 300.000 elementi nella sottoquery. Con `e.parent_id in (select …)` Postgres univa invece tutti i 33.000 figli di `genitore: (tipo: epic)` prima di ordinarli: 236 ms contro 0,8.
+- **La risoluzione in id** dei candidati (`resolveIDs`) scrive la sottoquery come `in (select …)`, che Postgres trasforma in un join: `genitore: (tipo: epic)` si risolve in 5 ms invece dei 58 dello scorrimento di tutti gli elementi. Solo al primo livello: dentro un `exists`, un `or` o un `not` diventerebbe una tabella hash o una rilettura per riga, e lì resta il predicato riga per riga (`sqlb.row`).
+- **Relazioni:** si contano gli elementi distinti, perché un impatto o una relazione per riga ripetono lo stesso elemento e facevano sembrare densa una condizione selettiva (45.000 impatti per 60 applicazioni). Se la query esterna ha un tipo si prendono tutti gli elementi con una relazione del tipo, letti in ordine dall'indice, e la pagina si fa scorrendo l'indice del tipo: 5-40 ms. Unire relazioni e sottoquery costava 60-300 ms. Senza tipo quello scorrimento leggerebbe tutti gli elementi quando i risultati sono pochi (1 s), quindi la relazione si unisce alla sottoquery: 60-160 ms.
+- **Piano per i valori veri:** dalla sesta esecuzione di un'istruzione preparata Postgres può passare al piano generico, che non conosce tipi, fasi e id della sottoquery: la risoluzione di `tipo: story genitore: (tipo: epic fase: aperta)` passava da 3,5 a 155 ms. Le query con una sottoquery annidata si eseguono quindi senza istruzione preparata (`pgx.QueryExecModeCacheDescribe`), sempre con il piano per i valori veri.
+- **Testo nella sottoquery:** la ricerca legge al massimo 2.000 corrispondenze dall'indice GIN (`ftsMaxIDs`) e oltre scorre l'indice ordinato. Per una pagina va bene, per una sottoquery no: serve l'insieme intero, e scorrere voleva dire leggere tutto il tenant (400 ms per un termine in 2.100 elementi). Nelle sottoquery si saltano la stima di frequenza e lo scorrimento, e si leggono fino a 20.000 corrispondenze dal GIN (`ftsSubMaxIDs`): `collegata: (massa)` passa da 1,3 s a 162 ms. `ftsMaxIDs` non è un tetto che dà errore: sceglie solo la strategia, e per la ricerca normale resta com'era.
+- **Elenco di id senza tetto:** l'ho misurato come alternativa. Con 74.000 id il predicato confronta l'elenco riga per riga: 573 ms per la prima query grande, 89 per la seconda, 77 per `genitore: (tipo: epic)`. Scartato.
+
+### Limiti
+- **Senza tipo o con un tipo grande e pochi risultati** si va oltre i 100 ms: 110-245 ms su 300.000 elementi, da rimisurare su 1 milione. Prima queste query davano errore.
+- **Statistiche:** la risoluzione con il join dipende dalle statistiche del planner. Su tabelle mai analizzate (database appena creato, prima del primo `ANALYZE` dell'autovacuum) Postgres stima una riga e sceglie join annidati quadratici: 3-5 s per 2.000 elementi nel test di integrazione, che per questo esegue `analyze` dopo il caricamento come farebbe l'autovacuum.
+- **Test:** `TestQuerySottoqueryGrande` (2.130 elementi, editor e richiedente del portale, tre strategie: tutti id, scelta automatica, sempre annidata) e `TestQueryRelazioni` con le sottoquery sempre annidate. Il richiedente non vede le 30 masse riservate: attraverso la sottoquery annidata non trova né loro né i loro collegamenti, anche con la negazione.
