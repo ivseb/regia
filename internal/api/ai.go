@@ -89,6 +89,8 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	s.reviewsAIRoutes(mux)
 	// Impatti proposti dalla richiesta e prova all'indietro.
 	s.impactsAIRoutes(mux)
+	// Story dall'epic con i criteri di accettazione.
+	s.storiesAIRoutes(mux)
 	// GRC assistito (ondata 5).
 	mux.HandleFunc("POST "+b+"/grc/map", inTenant(s.aiGRCMap))
 	mux.HandleFunc("POST "+b+"/grc/map/decide", inTenant(s.aiGRCDecide))

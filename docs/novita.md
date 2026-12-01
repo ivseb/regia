@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: story proposte dall'AI dall'epic
+
+**Proponi le story.** Nella scheda di un epic, con l'AI accesa e il modulo Work e delivery acceso, chi crea elementi di lavoro trova **Proponi le story** sotto la descrizione. L'AI legge l'epic, da dove nasce (l'impatto con la richiesta, oppure il work package con il progetto), le applicazioni coinvolte e le story che l'epic ha già, e propone fino a dieci story nuove con descrizione, **criteri di accettazione** in elenco e una stima indicativa in punti. Regia scarta le story simili a quelle esistenti, anche scritte con altre parole, e quelle senza criteri. Spunti le story, cambi titolo, criteri, descrizione e punti se serve e **Crea le story selezionate**: nascono sotto l'epic con i criteri nel loro campo, pronti anche per i casi di test proposti dall'AI. Gli esiti contano nella resa delle proposte. → [Intelligenza artificiale](ai.md#15-story-dallepic)
+
 ## 1 dicembre 2026: entità del registro DORA e notifiche NIS2 e volontarie
 
 **Entità del gruppo.** In Rischi e incidenti → **Entità del gruppo** il registro delle informazioni ha anche le entità:

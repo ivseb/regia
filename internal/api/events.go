@@ -176,6 +176,8 @@ func (s *Server) notify(next http.Handler) http.Handler {
 			(strings.HasPrefix(r.URL.Path, "/api/v1/reviews/") && strings.HasSuffix(r.URL.Path, "/ai-proposals")) ||
 			// Impatti proposti dall'AI e prova all'indietro: li vede solo chi li chiede (le decisioni pubblicano).
 			(strings.HasPrefix(r.URL.Path, "/api/v1/demand/requests/") && strings.HasSuffix(r.URL.Path, "/ai-impacts")) || r.URL.Path == "/api/v1/ai/backtest/impacts" ||
+			// Story proposte dall'AI per un epic: le vede solo chi le chiede (le decisioni pubblicano).
+			(strings.HasPrefix(r.URL.Path, "/api/v1/work/elements/") && strings.HasSuffix(r.URL.Path, "/ai-stories")) ||
 			// Salvataggio automatico dei questionari e controllo dei modelli: non cambiano le viste degli altri.
 			(strings.HasPrefix(r.URL.Path, "/api/v1/reviews/") && strings.HasSuffix(r.URL.Path, "/answers")) || r.URL.Path == "/api/v1/review-config/templates/validate" {
 			return

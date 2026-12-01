@@ -89,6 +89,8 @@ export const TAB_KEYS: TabKey[] = [
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
 const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
+// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story», docs/sviluppo/ai.md).
+const AiStoryProposals = lazy(() => import("./AiStoryProposals").then((m) => ({ default: m.AiStoryProposals })));
 
 // Progetti (replica/progetti.md, passi 1 e 2): Panoramica del PM, Piano, Work package e Milestone del
 // progetto; «Dettagli» delle voci di piano; il progetto della richiesta nella scheda «Piano».
@@ -197,6 +199,12 @@ export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabK
           <CardAssistantGate detail={d} onTab={onTab} />
           {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. */}
           {active !== "sintesi" && <Description detail={d} />}
+          {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
+          {d.element.type === "epic" && d.element.key && (
+            <Suspense fallback={null}>
+              <AiStoryProposals epic={d.element.key} />
+            </Suspense>
+          )}
           <Tabs tabs={tabs} active={active} onTab={onTab} />
           <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
             <TabBody detail={d} tab={active} onTab={onTab} />

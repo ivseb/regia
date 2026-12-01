@@ -69,6 +69,9 @@ var Features = []Feature{
 	// Impatti proposti dalla richiesta: fino a otto applicazioni da testo, asset citati, catalogo
 	// con le capability e impatti di richieste simili. Non chiama strumenti.
 	{Key: "impatti", Tier: TierDeep, Active: true},
+	// Story dall'epic: fino a dieci story con criteri di accettazione da epic, origine (impatto e
+	// richiesta o work package e progetto), applicazioni e story esistenti. Non chiama strumenti.
+	{Key: "story", Tier: TierDeep, Active: true},
 }
 
 func featureByKey(key string) (Feature, bool) {

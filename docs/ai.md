@@ -131,7 +131,8 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Casi di test dalla story | approfondito | story, scheda «Test»: «Proponi casi di test» (sezione 12) |
 | Regressione per rischio | rapido | ciclo di test: «Proponi la regressione» (sezione 13) |
 | Impatti dalla richiesta | approfondito | richiesta, scheda «Analisi»: «Proponi gli impatti» (sezione 14) |
- Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari, casi di test, regressione e impatti non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
+| Story dall'epic | approfondito | epic, sotto la descrizione: «Proponi le story» (sezione 15) |
+ Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari, casi di test, regressione, impatti e story non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
 
 **Quanto è veloce l'assistente.** Il tempo di una risposta dipende da quanti giri fa con gli strumenti e da quanto dura ogni giro: ogni giro è una chiamata al modello, e quasi sempre sceglie solo uno strumento, con poche decine di token di uscita. Conta quindi la latenza del modello più della sua capacità: per questo l'assistente sta di default sul livello **rapido** (con un modello grande ogni giro può durare 8-10 secondi anche con una risposta di due righe). L'assistente riceve con le istruzioni il **catalogo** dei tipi di elemento e delle loro fasi (da fare, in corso, chiuse), e scrive la query giusta al primo colpo invece di provare; chiama insieme gli strumenti indipendenti e risponde appena ha i dati. Se il modello rapido non sa usare gli strumenti e quello approfondito sì, l'assistente usa l'approfondito. Per risposte più ragionate spostalo sull'approfondito in **Funzioni**: lì in automatico ragiona a medio.
 
@@ -338,6 +339,23 @@ curl -s -X POST "$REGIA/api/v1/ai/backtest/impacts" -H "Authorization: Bearer $R
 ```
 
 Con `Accept: text/plain` la risposta è il riepilogo testuale; senza, è JSON con i numeri e il dettaglio per richiesta (impatti veri, proposti, trovati, mancati, in più). Ogni richiesta è una chiamata al modello: con un modello approfondito conta qualche secondo per richiesta.
+
+## 15. Story dall'epic
+
+Serve il modello della funzione **Story dall'epic** (livello approfondito) e il modulo **Work e delivery** acceso. Nella scheda di un **epic**, sotto la descrizione, chi può creare elementi di lavoro (lo stesso permesso della board) trova **Proponi le story**. L'AI legge, con i permessi della persona:
+- il titolo e la descrizione dell'epic;
+- da dove nasce: l'impatto con la sua richiesta, oppure il work package con il progetto (e l'impatto da cui nasce il work package, se c'è);
+- le applicazioni coinvolte: quella dell'impatto o del work package e quelle collegate all'epic;
+- le story già sotto l'epic, con i loro criteri di accettazione.
+
+Propone fino a dieci story nuove, ognuna con un titolo («Come … voglio … per …» o breve), una descrizione, i **criteri di accettazione** in elenco, la **stima indicativa** in punti (se la story ha il campo «Punti»), il motivo e la confidenza. Regia controlla la risposta:
+- scarta le story con un titolo simile a una story già sotto l'epic o a un'altra proposta, anche scritto con altre parole («Come cliente voglio il bonifico istantaneo» e «Bonifico istantaneo» sono la stessa story);
+- scarta le story senza criteri di accettazione e quelle oltre le dieci;
+- tiene la stima solo fra 0 e 100 punti.
+
+È sempre una proposta: si spuntano le story da creare, si cambiano il titolo e, con **Modifica**, i criteri, la descrizione e i punti, e **Crea le story selezionate** le crea sotto l'epic, nel suo spazio, in fondo al backlog, con i criteri nel campo «Criteri di accettazione» (gli stessi che usano i [casi di test proposti](#12-casi-di-test-dalla-story)), con i permessi della persona; **Scarta** toglie le altre. Una story con i criteri lasciati vuoti non si crea e lo dice. Le proposte restano finché non si decide e le vede solo chi le ha chieste; una nuova richiesta prende il posto di quelle ancora aperte.
+
+**Registro.** Ogni chiamata è nel registro con la funzione «story»; le decisioni come «proposta confermata», «rifiutata» o, se la story non si è potuta creare, «errore». Gli esiti contano nella **resa delle proposte** (sezione 6): «modificata» vuol dire creata dopo aver cambiato titolo, descrizione, criteri o punti.
 
 ## Sicurezza in breve
 

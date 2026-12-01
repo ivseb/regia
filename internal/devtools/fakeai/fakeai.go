@@ -490,6 +490,9 @@ func rules(req ai.Request) Step {
 	if strings.Contains(req.System, ai.ImpactsSystemMarker) {
 		return impactsRules(req.Messages[len(req.Messages)-1].Text)
 	}
+	if strings.Contains(req.System, ai.StoriesSystemMarker) {
+		return storiesRules(req.Messages[len(req.Messages)-1].Text)
+	}
 	if strings.Contains(req.System, ai.TestCasesSystemMarker) {
 		return testCasesRules(req.Messages[len(req.Messages)-1].Text)
 	}
