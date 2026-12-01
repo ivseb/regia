@@ -20,19 +20,21 @@ type Ref struct {
 
 // Info sono i dati della valutazione per la pagina di compilazione ed esame.
 type Info struct {
-	ID              string     `json:"id"`
-	Key             string     `json:"key"`
-	Title           string     `json:"title"`
-	TypeKey         string     `json:"type_key"`
-	TypeName        string     `json:"type_name"`
-	Scope           string     `json:"scope"`
-	Mandatory       bool       `json:"mandatory"`
-	TeamID          string     `json:"team_id"`
-	Team            string     `json:"team"`
-	Deciders        string     `json:"deciders"`
-	Stage           string     `json:"stage"`
-	Request         Ref        `json:"request"`
-	Impact          *Ref       `json:"impact"`
+	ID        string `json:"id"`
+	Key       string `json:"key"`
+	Title     string `json:"title"`
+	TypeKey   string `json:"type_key"`
+	TypeName  string `json:"type_name"`
+	Scope     string `json:"scope"`
+	Mandatory bool   `json:"mandatory"`
+	TeamID    string `json:"team_id"`
+	Team      string `json:"team"`
+	Deciders  string `json:"deciders"`
+	Stage     string `json:"stage"`
+	Request   Ref    `json:"request"`
+	Impact    *Ref   `json:"impact"`
+	// OnProject: Request è il progetto e Impact il work package.
+	OnProject       bool       `json:"on_project"`
 	Application     *string    `json:"application"`
 	SubmittedAt     *time.Time `json:"submitted_at"`
 	DueOn           *string    `json:"due_on"`
@@ -143,7 +145,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		TeamID: r.TeamID, Team: r.Team, Deciders: r.Deciders, Stage: r.Stage, SubmittedAt: r.SubmittedAt, Paused: r.PausedOn != nil,
 		Outcome: r.Outcome, OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity, DecisionNote: r.DecisionNote,
 		DecidedAt: r.DecidedAt, DecidedBy: r.DecidedByName, SupersededBy: r.SupersededByKey, OpenedByRule: r.OpenedByRule,
-		TemplateVersion: version}
+		TemplateVersion: version, OnProject: r.OnProject}
 	if r.DueOn != nil {
 		d := r.DueOn.Format(time.DateOnly)
 		info.DueOn = &d
@@ -159,7 +161,18 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		Scan(&info.Request.ID, &info.Request.Key, &info.Request.Title, &info.TemplateKey, &info.TemplateCurrent); err != nil {
 		return nil, err
 	}
-	if r.ImpactID != nil {
+	if r.ImpactID != nil && r.OnProject {
+		imp := Ref{}
+		var app *string
+		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.title
+			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+			left join ext_work_package x on x.tenant_id = e.tenant_id and x.element_id = e.id
+			left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			where e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
+			return nil, err
+		}
+		info.Impact, info.Application = &imp, app
+	} else if r.ImpactID != nil {
 		imp := Ref{}
 		var app string
 		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.title
@@ -292,6 +305,8 @@ type Summary struct {
 	Superseded      bool       `json:"superseded"`
 	CreatedAt       time.Time  `json:"created_at"`
 	Role            string     `json:"role,omitempty"` // inbox: compile | team
+	// OnProject: la valutazione è di un progetto (request_* sono il progetto, impact_key il work package).
+	OnProject bool `json:"on_project"`
 }
 
 const selectSummary = `
@@ -299,19 +314,20 @@ const selectSummary = `
 	       coalesce(o.name, ''), coalesce(o.category, ''), rs.key || '-' || re.number, re.title,
 	       case when ie.id is null then null else is_.key || '-' || ie.number end, ap.title,
 	       x.due_on, x.paused_on is not null, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
-	       x.superseded_by is not null, e.created_at
+	       x.superseded_by is not null, e.created_at, x.project_id is not null
 	from ext_review x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
 	join review_teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-	join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id
+	join elements re on re.tenant_id = x.tenant_id and re.id = coalesce(x.request_id, x.project_id)
 	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-	left join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.impact_id
+	left join elements ie on ie.tenant_id = x.tenant_id and ie.id = coalesce(x.impact_id, x.work_package_id)
 	left join spaces is_ on is_.tenant_id = ie.tenant_id and is_.id = ie.space_id
 	left join ext_impact xi on xi.tenant_id = x.tenant_id and xi.element_id = x.impact_id
-	left join elements ap on ap.tenant_id = xi.tenant_id and ap.id = xi.application_id`
+	left join ext_work_package xw on xw.tenant_id = x.tenant_id and xw.element_id = x.work_package_id
+	left join elements ap on ap.tenant_id = x.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)`
 
 func (s *Service) scanSummaries(rows pgx.Rows) ([]Summary, error) {
 	today := s.today()
@@ -322,7 +338,7 @@ func (s *Service) scanSummaries(rows pgx.Rows) ([]Summary, error) {
 		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.TypeKey, &x.TypeName, &x.Scope, &x.Mandatory, &x.Team, &x.Stage,
 			&x.State, &x.StateCategory, &x.RequestKey, &x.RequestTitle, &x.ImpactKey, &x.Application,
 			&x.DueOn, &x.Paused, &x.OutcomeLabel, &x.OutcomePolarity, &x.RequiredTotal, &x.RequiredMissing,
-			&x.Superseded, &x.CreatedAt)
+			&x.Superseded, &x.CreatedAt, &x.OnProject)
 		if x.DueOn != nil {
 			d := x.DueOn.Format(time.DateOnly)
 			x.Due = &d
@@ -373,17 +389,18 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	out := &ElementReviews{Items: []Summary{}, Types: []TypeOption{}, Impacts: []ImpactOption{}, Facts: map[string]any{}}
 	var where string
 	var req *engine.Element
+	col := map[string]string{RequestType: "request_id", ImpactType: "impact_id", ProjectType: "project_id", WorkPackageType: "work_package_id"}[el.TypeKey]
 	switch el.TypeKey {
-	case RequestType:
-		where, req = ` where x.request_id = $1`, el
-	case ImpactType:
-		where = ` where x.impact_id = $1`
+	case RequestType, ProjectType:
+		req = el
+	case ImpactType, WorkPackageType:
 		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 	default:
 		return nil, engine.ErrNotFound
 	}
+	where = ` where x.` + col + ` = $1`
 	rows, err := tx.Query(ctx, selectSummary+where+` order by x.superseded_by is not null, coalesce(ie.number, 0), rt.name, e.number desc`, el.ID)
 	if err != nil {
 		return nil, err
@@ -392,11 +409,12 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	f := engine.Facts{}
-	col := "request_id"
-	if el.TypeKey == ImpactType {
-		col = "impact_id"
+	count := func() error { return s.counts(ctx, tx, col, el.ID, f) }
+	if el.TypeKey == ProjectType {
+		// Anche le due parti per i cancelli: il progetto nell'insieme e i work package.
+		count = func() error { return s.projectFacts(ctx, tx, el, f) }
 	}
-	if err := s.counts(ctx, tx, col, el.ID, f); err != nil {
+	if err := count(); err != nil {
 		return nil, err
 	}
 	for k, v := range f {
@@ -418,7 +436,8 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	for _, t := range types {
-		if t.Archived || t.TemplateIDCu == nil || (el.TypeKey == ImpactType && t.Scope == "request") {
+		if t.Archived || t.TemplateIDCu == nil || !slices.Contains(scopesOn(el.TypeKey), t.Scope) ||
+			(el.TypeKey == ImpactType && t.Scope == ScopeRequest) {
 			continue
 		}
 		ok := general
@@ -438,6 +457,21 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		if out.Impacts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ImpactOption]); err != nil {
+			return nil, err
+		}
+	}
+	if el.TypeKey == ProjectType {
+		// Per i tipi con ambito work package: i work package aperti, con l'applicazione se c'è.
+		rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, coalesce(ap.title, e.title) from ext_work_package x
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+			left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
 		if err != nil {
 			return nil, err
 		}

@@ -79,7 +79,9 @@ func TestAvvioModelloERipristino(t *testing.T) {
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.
 	ms := list(adm.do("GET", "/api/v1/avvio/modelli", nil, http.StatusOK)["items"])
-	if len(ms) != 6 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" || obj(ms[2])["available"] != false {
+	// Il terzo è «Demand snello, valutazioni nel progetto» (valutazioni_progetto_test.go).
+	if len(ms) != 7 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" ||
+		obj(ms[2])["key"] != "demand_snello" || obj(ms[2])["available"] != true || obj(ms[3])["available"] != false {
 		t.Fatalf("modelli: %v", ms)
 	}
 	adm.do("GET", "/api/v1/avvio/modelli/software_house", nil, http.StatusUnprocessableEntity)

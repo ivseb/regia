@@ -9,9 +9,11 @@ import (
 	"os"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/term"
 
 	"regia/internal/api"
+	"regia/internal/modules/reviews"
 	"regia/internal/platform/config"
 	"regia/internal/platform/tenant"
 )
@@ -20,8 +22,11 @@ func cmdTenant(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "provision" {
 		return cmdTenantProvision(ctx, args[1:])
 	}
+	if len(args) > 0 && args[0] == "apply-model" {
+		return cmdTenantApplyModel(ctx, args[1:])
+	}
 	if len(args) == 0 || args[0] != "create" {
-		return errors.New("uso: regia tenant create --slug acme --name \"ACME S.p.A.\" --admin-email nome@dominio | regia tenant provision --slug acme")
+		return errors.New("uso: regia tenant create --slug acme --name \"ACME S.p.A.\" --admin-email nome@dominio | regia tenant provision --slug acme | regia tenant apply-model --slug acme --model demand_snello")
 	}
 	fs := flag.NewFlagSet("tenant create", flag.ContinueOnError)
 	slug := fs.String("slug", "", "identificativo del tenant (minuscole, cifre, trattini)")
@@ -134,4 +139,48 @@ func cmdPlatformAdmin(ctx context.Context, args []string) error {
 		fmt.Printf("%s non è più superamministratore dell'istanza\n", *email)
 	}
 	return nil
+}
+
+// cmdTenantApplyModel applica un modello di partenza a un'organizzazione che esiste già (per esempio
+// «Demand snello, valutazioni nel progetto»): nuove versioni dei processi e tipi nuovi, niente di
+// cancellato; le richieste già avviate restano sulla loro versione. Senza password, audit «sistema».
+func cmdTenantApplyModel(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("tenant apply-model", flag.ContinueOnError)
+	slug := fs.String("slug", "", "identificativo del tenant")
+	model := fs.String("model", "", "chiave del modello (es. "+api.LeanModelKey+")")
+	cfg, err := config.Load(fs, args)
+	if err != nil {
+		return err
+	}
+	if *slug == "" || *model == "" {
+		return errors.New("uso: regia tenant apply-model --slug acme --model " + api.LeanModelKey)
+	}
+	rt, err := start(ctx, cfg, newLogger(cfg))
+	if err != nil {
+		return err
+	}
+	defer rt.close()
+	var lean *reviews.LeanResult
+	if err := tenant.Apply(ctx, rt.db, *slug, func(tx pgx.Tx, adminID string) error {
+		lean, err = api.ApplyModel(ctx, tx, adminID, *model)
+		return err
+	}); err != nil {
+		return err
+	}
+	fmt.Printf("Modello %s applicato al tenant %s\n", *model, *slug)
+	if lean != nil {
+		fmt.Printf("  tipi di valutazione nuovi: %s\n", listOrDash(lean.Types))
+		fmt.Printf("  nuove versioni dei processi: %s\n", listOrDash(lean.Processes))
+		if len(lean.Skipped) > 0 {
+			fmt.Printf("  lasciati com'erano (hanno una bozza aperta): %s\n", strings.Join(lean.Skipped, ", "))
+		}
+	}
+	return nil
+}
+
+func listOrDash(xs []string) string {
+	if len(xs) == 0 {
+		return "nessuno"
+	}
+	return strings.Join(xs, ", ")
 }

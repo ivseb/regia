@@ -361,12 +361,13 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 						ps = append(ps, Problem{"error", ap + "." + f.Key, fmt.Sprintf("manca %q: %s", f.Key, f.Name), "validation.rule.param_required"})
 					}
 				} else if d.check != nil {
-					msgs, err := d.check(ctx, tx, a)
+					msgs, err := d.check(withRuleType(ctx, tx, typeID), tx, a)
 					if err != nil {
 						return nil, err
 					}
 					for _, m := range msgs {
-						ps = append(ps, Problem{"error", ap, m, "validation.rule.param_invalid"})
+						code, msg := splitRuleProblem(m)
+						ps = append(ps, Problem{"error", ap, msg, code})
 					}
 				}
 			}
@@ -475,4 +476,38 @@ func RuleCodeError(ps []Problem) error {
 		}
 	}
 	return nil
+}
+
+// --- Valutazioni sul progetto (docs/sviluppo/valutazioni-progetto.md) ---
+
+type ruleTypeKey struct{}
+
+// withRuleType mette nel contesto la chiave del tipo di elemento del processo che si valida:
+// i controlli delle azioni dei moduli la leggono con RuleType (es. open_review, che si apre
+// solo su certi tipi).
+func withRuleType(ctx context.Context, tx pgx.Tx, typeID string) context.Context {
+	var key string
+	if typeID != "" {
+		_ = tx.QueryRow(ctx, "select key from element_types where id::text = $1", typeID).Scan(&key)
+	}
+	return context.WithValue(ctx, ruleTypeKey{}, key)
+}
+
+// RuleType è la chiave del tipo di elemento del processo che si sta validando ("" se non noto).
+func RuleType(ctx context.Context) string {
+	k, _ := ctx.Value(ruleTypeKey{}).(string)
+	return k
+}
+
+// RuleProblem è un problema di un controllo d'azione con un code proprio (validation.rule.xxx)
+// al posto del generico validation.rule.param_invalid.
+func RuleProblem(code, msg string) string { return code + ruleProblemSep + msg }
+
+const ruleProblemSep = "\u0000"
+
+func splitRuleProblem(m string) (code, msg string) {
+	if c, rest, ok := strings.Cut(m, ruleProblemSep); ok {
+		return c, rest
+	}
+	return "validation.rule.param_invalid", m
 }

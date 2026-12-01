@@ -22,18 +22,21 @@ func lateDays(due, today time.Time) int        { return calendar.Late(due, today
 
 // reviewRow è la riga di ext_review con i dati di tipo e team che servono al modulo.
 type reviewRow struct {
-	ID, Key, Title    string
-	TypeID, TypeKey   string
-	TypeName, Scope   string
-	TeamID, Team      string
-	GroupID           string
-	LeadID            *string
-	SLADays           int
-	Deciders          string
-	Outcomes          []Outcome
-	TemplateID        string
+	ID, Key, Title  string
+	TypeID, TypeKey string
+	TypeName, Scope string
+	TeamID, Team    string
+	GroupID         string
+	LeadID          *string
+	SLADays         int
+	Deciders        string
+	Outcomes        []Outcome
+	TemplateID      string
+	// RequestID è l'oggetto principale: la richiesta, oppure il progetto (OnProject);
+	// ImpactID l'oggetto per applicazione: l'impatto, oppure il work package.
 	RequestID         string
 	ImpactID          *string
+	OnProject         bool
 	Mandatory         bool
 	Stage             string
 	Answers           map[string]storedAnswer
@@ -80,13 +83,13 @@ type AnswerAI struct {
 
 const selectReview = `
 	select e.id, s.key || '-' || e.number, e.title, rt.id, rt.key, rt.name, rt.scope, t.id, t.name, t.group_id, t.lead_id,
-	       t.sla_days, rt.deciders, rt.outcomes, x.template_id, x.request_id, x.impact_id, x.mandatory, x.stage, x.answers,
+	       t.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id), coalesce(x.impact_id, x.work_package_id), x.mandatory, x.stage, x.answers,
 	       x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
 	       x.decided_by, x.superseded_by, x.opened_by_rule, x.required_missing, t.escalation_days, t.reminder_days,
 	       x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, ''), coalesce(o.name, ''), e.created_at,
 	       e.version, e.process_version_id,
 	       (select ss.key || '-' || se.number from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where se.id = x.superseded_by),
-	       dm.display_name
+	       dm.display_name, x.project_id is not null
 	from ext_review x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -103,7 +106,7 @@ func scanReview(row pgx.Row) (*reviewRow, error) {
 		&r.SubmittedAt, &r.DueOn, &r.PausedOn, &r.Outcome, &r.OutcomeLabel, &r.OutcomePolarity, &r.DecisionNote, &r.DecidedAt,
 		&r.DecidedBy, &r.SupersededBy, &r.OpenedByRule, &r.RequiredMissing, &r.EscalationDays, &r.ReminderDays,
 		&r.RemindedAt, &r.OverdueNotifiedAt, &r.EscalatedAt, &r.ElementStateCat, &r.ElementState, &r.ElementCreatedAt,
-		&r.ElementVersion, &r.ElementProcessVer, &r.SupersededByKey, &r.DecidedByName)
+		&r.ElementVersion, &r.ElementProcessVer, &r.SupersededByKey, &r.DecidedByName, &r.OnProject)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -153,8 +156,9 @@ func (r *reviewRow) answerValues() map[string]any {
 }
 
 // contextFacts sono i fatti su cui si valutano condizioni e precompilazioni: quelli
-// dell'oggetto valutato (impatto o richiesta) e, per un impatto, anche quelli della
-// richiesta con il prefisso "richiesta.".
+// dell'oggetto valutato (impatto o richiesta, work package o progetto) e, per un impatto,
+// anche quelli della richiesta con il prefisso "richiesta." (per un work package quelli del
+// progetto con il prefisso "progetto.").
 func (s *Service) contextFacts(ctx context.Context, tx pgx.Tx, r *reviewRow) (engine.Facts, error) {
 	sys := reader("")
 	req, err := s.eng.Get(ctx, tx, sys, r.RequestID)
@@ -176,8 +180,12 @@ func (s *Service) contextFacts(ctx context.Context, tx pgx.Tx, r *reviewRow) (en
 	if err != nil {
 		return nil, err
 	}
+	prefix := "richiesta."
+	if r.OnProject {
+		prefix = "progetto."
+	}
 	for k, v := range rf {
-		f["richiesta."+k] = v
+		f[prefix+k] = v
 	}
 	return f, nil
 }
@@ -264,7 +272,7 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		return nil, err
 	}
 	var prevID, prevStage string
-	err := tx.QueryRow(ctx, `select element_id, stage from ext_review where review_type_id = $1 and coalesce(impact_id, request_id) = $2
+	err := tx.QueryRow(ctx, `select element_id, stage from ext_review where review_type_id = $1 and coalesce(impact_id, work_package_id, request_id, project_id) = $2
 		and superseded_by is null and stage <> 'cancelled'`, typ.ID, target).Scan(&prevID, &prevStage)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -277,7 +285,16 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		return nil, engine.Duplicate("type", "c'è già una valutazione %s aperta", typ.Name)
 	}
 	title := typ.Name + " · " + req.Title
-	if imp != nil {
+	onProject := req.TypeKey == ProjectType
+	if imp != nil && onProject {
+		// Work package: il nome dell'applicazione che tocca, altrimenti il suo titolo.
+		var app *string
+		if err := tx.QueryRow(ctx, `select ap.title from ext_work_package x left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			where x.element_id = $1`, imp.ID).Scan(&app); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		title = typ.Name + " · " + derefOr(app, imp.Title) + " · " + req.Title
+	} else if imp != nil {
 		var app string
 		if err := tx.QueryRow(ctx, `select ap.title from ext_impact x join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			where x.element_id = $1`, imp.ID).Scan(&app); err != nil {
@@ -301,13 +318,20 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 			return nil, err
 		}
 	}
-	var impID any
+	var impID, requestID, projectID, wpID any
 	if imp != nil {
 		impID = imp.ID
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_review (tenant_id, element_id, review_type_id, team_id, template_id, request_id, impact_id, mandatory, opened_by_rule)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-		el.ID, typ.ID, typ.TeamID, *typ.TemplateIDCu, req.ID, impID, typ.Mandatory, nullable(rule)); err != nil {
+	if onProject {
+		projectID, wpID = req.ID, impID
+		impID = nil
+	} else {
+		requestID = req.ID
+	}
+	if _, err := tx.Exec(ctx, `insert into ext_review (tenant_id, element_id, review_type_id, team_id, template_id, request_id, impact_id,
+		project_id, work_package_id, mandatory, opened_by_rule)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		el.ID, typ.ID, typ.TeamID, *typ.TemplateIDCu, requestID, impID, projectID, wpID, typ.Mandatory, nullable(rule)); err != nil {
 		return nil, err
 	}
 	// Ruoli: il team (gruppo), il suo responsabile, chi compila.
@@ -433,10 +457,35 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if typ.Scope == "request" {
 			imp = nil
 		}
+	case ProjectType:
+		req = el
+		if typ.Scope == ScopeWorkPackage {
+			if impactRef == "" {
+				return nil, engine.Required("impact", "indica il work package da valutare")
+			}
+			if imp, err = s.eng.Get(ctx, tx, actor, impactRef); err != nil {
+				return nil, err
+			}
+		}
+	case WorkPackageType:
+		imp = el
+		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+			return nil, err
+		}
+		if typ.Scope == ScopeProject {
+			imp = nil
+		}
 	default:
-		return nil, engine.InvalidCode("validation.reviews.element_kind", "element", "le valutazioni si aprono su richieste e impatti")
+		return nil, engine.InvalidCode("validation.reviews.element_kind", "element", "le valutazioni si aprono su richieste, impatti, progetti e work package")
 	}
-	if imp != nil && (imp.TypeKey != ImpactType || deref(imp.ParentID) != req.ID) {
+	if onProjectScope(typ.Scope) != (req.TypeKey == ProjectType) {
+		return nil, engine.InvalidParams("validation.reviews.scope_mismatch", "type", map[string]any{"name": typ.Name},
+			"il tipo %s non si apre su questo elemento: guarda il suo ambito", typ.Name)
+	}
+	if imp != nil && req.TypeKey == ProjectType && (imp.TypeKey != WorkPackageType || deref(imp.ParentID) != req.ID) {
+		return nil, engine.InvalidCode("validation.reviews.wp_not_of_project", "impact", "il work package non è di questo progetto")
+	}
+	if imp != nil && req.TypeKey != ProjectType && (imp.TypeKey != ImpactType || deref(imp.ParentID) != req.ID) {
 		return nil, engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
 	}
 	ok, err := s.canOpen(ctx, tx, actor, req, typ)

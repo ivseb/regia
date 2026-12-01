@@ -155,18 +155,24 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var appID string
 	if r.ImpactID != nil {
-		imp, app := Ref{}, Ref{}
-		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.id, aps.key || '-' || ap.number, ap.title
+		imp := Ref{}
+		var appIDp, appKey, appTitle *string
+		// Impatto o work package (che può non avere un'applicazione).
+		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.id::text, aps.key || '-' || ap.number, ap.title
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
-			where e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app.ID, &app.Key, &app.Title); err != nil {
+			left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
+			left join ext_work_package w on w.tenant_id = e.tenant_id and w.element_id = e.id
+			left join elements ap on ap.tenant_id = e.tenant_id and ap.id = coalesce(x.application_id, w.application_id)
+			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
+			where e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &appIDp, &appKey, &appTitle); err != nil {
 			return nil, err
 		}
 		out.Impact = &imp
 		out.ElementIDs = append(out.ElementIDs, imp.ID)
-		if ok, err := s.eng.CanRead(ctx, tx, actor, app.ID); err != nil {
+		app := Ref{ID: deref(appIDp), Key: deref(appKey), Title: deref(appTitle)}
+		if appIDp == nil {
+			// Nessuna applicazione: niente da aggiungere.
+		} else if ok, err := s.eng.CanRead(ctx, tx, actor, app.ID); err != nil {
 			return nil, err
 		} else if ok {
 			out.App, appID = &app, app.ID
@@ -178,7 +184,7 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// Fatti: dell'oggetto valutato (come li vedono le condizioni) e dell'applicazione.
-	if err := s.aiFacts(ctx, tx, actor, out, facts, appID); err != nil {
+	if err := s.aiFacts(ctx, tx, actor, out, facts, appID, r.OnProject); err != nil {
 		return nil, err
 	}
 
@@ -219,7 +225,7 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 // aiFacts aggiunge i fatti con un nome (quelli che l'editor dei processi descrive), senza i
 // fatti di base e senza i ruoli (sono persone, non servono a rispondere).
-func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *AIContext, facts engine.Facts, appID string) error {
+func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *AIContext, facts engine.Facts, appID string, onProject bool) error {
 	// I nomi dei fatti sono configurazione (il catalogo dell'editor dei processi, riservato a chi
 	// amministra i processi): si leggono con un attore di servizio e se ne usano solo chiave e
 	// nome. I valori vengono dagli elementi che la persona può leggere.
@@ -248,14 +254,18 @@ func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ou
 		}
 		return nil
 	}
+	rootType, subType, prefix := RequestType, ImpactType, "richiesta."
+	if onProject {
+		rootType, subType, prefix = ProjectType, WorkPackageType, "progetto."
+	}
 	if out.Impact != nil {
-		if err := add(ImpactType, facts, *out.Impact, ""); err != nil {
+		if err := add(subType, facts, *out.Impact, ""); err != nil {
 			return err
 		}
-		if err := add(RequestType, facts, out.Request, "richiesta."); err != nil {
+		if err := add(rootType, facts, out.Request, prefix); err != nil {
 			return err
 		}
-	} else if err := add(RequestType, facts, out.Request, ""); err != nil {
+	} else if err := add(rootType, facts, out.Request, ""); err != nil {
 		return err
 	}
 	if appID == "" {

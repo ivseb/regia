@@ -93,6 +93,8 @@ var defaultPhaseTexts = map[string]string{
 	"Sospesa":          "È ferma in attesa di una decisione o di una risorsa. Ti avviseremo quando riparte.",
 	"Respinta":         "Non è stata approvata: trovi la motivazione nei commenti.",
 	"Ritirata":         "È stata ritirata.",
+	// Modello «Demand snello, valutazioni nel progetto».
+	"Stima di massima": "Stiamo stimando a grandi linee tempi, costi e sistemi coinvolti. Potremmo chiederti qualche chiarimento.",
 }
 
 func canPortal(a engine.Actor) bool { return a.Has(rbac.PortalSubmit) || a.Has(rbac.ElementWrite) }

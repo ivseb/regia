@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"regia/internal/modules/risk"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -47,6 +49,9 @@ type avvioModel struct {
 	Bodies    []avvioBody
 	// Persona: modello «persona sola / home lab», con i suoi passi (avvio_persona.go).
 	Persona bool
+	// Lean: modello «Demand snello, valutazioni nel progetto» (reviews.ApplyLean): dopo le Provision
+	// sposta le valutazioni dalla richiesta al progetto e ai work package, con nuove versioni dei processi.
+	Lean bool
 }
 
 // avvioCatalogo: il primo modello è banca/assicurazione; gli altri hanno la struttura ma sono «in arrivo».
@@ -63,6 +68,10 @@ var avvioCatalogo = []avvioModel{
 		},
 	},
 	{Key: personaKey, Available: true, Persona: true, ModulesOn: personaOn},
+	// Valutazioni nel progetto (docs/sviluppo/valutazioni-progetto.md): la richiesta decide cosa fare e il
+	// budget con una stima di massima; sicurezza, architettura e compliance si valutano sul progetto.
+	{Key: LeanModelKey, Available: true, Lean: true,
+		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"}},
 	{Key: "software_house"},
 	{Key: "pmi"},
 	{Key: "pa"},
@@ -154,12 +163,64 @@ func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
 
 // runModel porta nel tenant ciò che il modello prevede. Serve sia all'applicazione sia all'anteprima
 // (che lo esegue in un punto di salvataggio e lo annulla).
-func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, lang string) error {
+func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, lang string) (*reviews.LeanResult, error) {
+	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor)
+}
+
+// LeanModelKey è la chiave del modello «Demand snello, valutazioni nel progetto».
+const LeanModelKey = "demand_snello"
+
+// ApplyModel applica un modello per tipo di azienda a un'organizzazione che esiste già, da riga di
+// comando («regia tenant apply-model»). Le Provision ricevono l'amministratore (responsabile dei team
+// nuovi, come «tenant provision»); le nuove versioni dei processi e l'audit sono dell'attore di sistema.
+// Dice cosa ha fatto il modello snello (nil per gli altri). I modelli con i passi (persona sola) si
+// applicano solo dal primo avvio guidato.
+func ApplyModel(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (*reviews.LeanResult, error) {
+	m, ok := avvioModelByKey(key)
+	if !ok || !m.Available {
+		return nil, fmt.Errorf("modello %q inesistente o non disponibile", key)
+	}
+	if m.Persona {
+		return nil, fmt.Errorf("il modello %q ha i suoi passi: si applica dal primo avvio guidato", key)
+	}
+	lang, err := i18n.TenantLang(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	actor := engine.Actor{Permissions: []string{"*"}}
+	g := grc.Register(engine.New())
+	lean, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor)
+	if err != nil {
+		return nil, err
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "avvio.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": lean}}); err != nil {
+		return nil, err
+	}
+	return lean, nil
+}
+
+type importStarterFn = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, publish bool) (*grc.StarterResult, error)
+
+func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor) (*reviews.LeanResult, error) {
 	for _, prov := range avvioProvisioners() {
-		if err := prov(ctx, tx, p.MemberID); err != nil {
-			return err
+		if err := prov(ctx, tx, memberID); err != nil {
+			return nil, err
 		}
 	}
+	var lean *reviews.LeanResult
+	if m.Lean {
+		var err error
+		if lean, err = reviews.ApplyLean(ctx, tx, actorID); err != nil {
+			return nil, err
+		}
+	}
+	if err := runModelRest(ctx, tx, memberID, m, lang, importStarter, actor); err != nil {
+		return nil, err
+	}
+	return lean, nil
+}
+
+func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor) error {
 	for _, key := range m.Catalogs {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from frameworks where owner_tenant_id = app_tenant() and key = $1)`, key).Scan(&exists); err != nil {
@@ -168,7 +229,7 @@ func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, act
 		if exists {
 			continue
 		}
-		if _, err := s.grc.ImportStarter(ctx, tx, actor, key, true); err != nil {
+		if _, err := importStarter(ctx, tx, actor, key, true); err != nil {
 			return err
 		}
 	}
@@ -181,16 +242,16 @@ func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, act
 			continue
 		}
 		id := db.NewID()
-		if _, err := tx.Exec(ctx, `insert into governance_bodies (tenant_id, id, name, kind, chair_id) values (app_tenant(), $1, $2, $3, $4)`, id, b.name(lang), b.Kind, p.MemberID); err != nil {
+		if _, err := tx.Exec(ctx, `insert into governance_bodies (tenant_id, id, name, kind, chair_id) values (app_tenant(), $1, $2, $3, $4)`, id, b.name(lang), b.Kind, memberID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), $1, $2)`, id, p.MemberID); err != nil {
+		if _, err := tx.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), $1, $2)`, id, memberID); err != nil {
 			return err
 		}
 	}
 	for _, mod := range m.ModulesOn {
 		if _, err := tx.Exec(ctx, `insert into tenant_modules (tenant_id, module, enabled, updated_by) values (app_tenant(), $1, true, $2)
-			on conflict (tenant_id, module) do update set enabled = true, updated_by = excluded.updated_by, updated_at = now()`, mod, p.MemberID); err != nil {
+			on conflict (tenant_id, module) do update set enabled = true, updated_by = excluded.updated_by, updated_at = now()`, mod, memberID); err != nil {
 			return err
 		}
 	}
@@ -307,14 +368,43 @@ func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if err != nil {
 		return nil, err
 	}
-	if err := s.runModel(ctx, tx, p, actor, m, lang); err != nil {
+	lean, err := s.runModel(ctx, tx, p, actor, m, lang)
+	if err != nil {
 		return nil, err
 	}
 	after, err := takeSnap(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	return s.buildItems(ctx, tx, actor, m, lang, before, after)
+	items, err := s.buildItems(ctx, tx, actor, m, lang, before, after)
+	if err != nil || lean == nil {
+		return items, err
+	}
+	return append(items, leanItems(ctx, tx, lean)...), nil
+}
+
+// leanItems: tipi di valutazione e nuove versioni dei processi del modello snello.
+func leanItems(ctx context.Context, tx pgx.Tx, lean *reviews.LeanResult) []avvioItem {
+	var out []avvioItem
+	state := func(list []string, k string) string {
+		if slices.Contains(list, k) {
+			return "new"
+		}
+		return "present"
+	}
+	for _, k := range reviews.LeanTypeKeys() {
+		var name string
+		if tx.QueryRow(ctx, "select name from review_types where key = $1", k).Scan(&name) == nil {
+			out = append(out, avvioItem{Kind: "review_type", Key: k, Name: name, State: state(lean.Types, k)})
+		}
+	}
+	for _, k := range reviews.LeanProcesses {
+		var name string
+		if tx.QueryRow(ctx, "select name from process_definitions where key = $1", k).Scan(&name) == nil {
+			out = append(out, avvioItem{Kind: "version", Key: k, Name: name, State: state(lean.Processes, k)})
+		}
+	}
+	return out
 }
 
 func (s *Server) avvioModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

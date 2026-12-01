@@ -17,6 +17,10 @@ $M platform-admin grant --data "$DATA" --email admin@demo.test
 $M tenant provision --data "$DATA" --slug demo
 $M tenant provision --data "$DATA" --slug altro
 $M tenant provision --data "$DATA" --slug avvio
+# Organizzazione con il modello classico: le valutazioni sulla richiesta (come «demo»), per confrontarla con
+# un'organizzazione portata al modello «Demand snello, valutazioni nel progetto» (regia tenant apply-model).
+$M tenant create --data "$DATA" --slug classica --name "Classica S.p.A." --admin-email admin@demo.test || true
+$M tenant provision --data "$DATA" --slug classica
 # Tenant per provare l'ambiente di prova (la prova «prova-prova» la crea il test e2e); solo l'account prova@.
 $M tenant create --data "$DATA" --slug prova --name "Azienda con prova S.r.l." --admin-email prova@demo.test --admin-name "Admin Prova" || true
 $M tenant provision --data "$DATA" --slug prova

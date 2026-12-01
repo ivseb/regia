@@ -298,8 +298,8 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 	if ok, err := typeExists(ctx, tx, TypeKey); err != nil || !ok {
 		return err
 	}
-	var polarity, requestID, teamID string
-	var impactID *string
+	var polarity, teamID string
+	var requestID, impactID *string
 	err := tx.QueryRow(ctx, `select coalesce(outcome_polarity, ''), request_id::text, impact_id::text, team_id::text
 		from ext_review where element_id = $1`, ev.Element.ID).Scan(&polarity, &requestID, &impactID, &teamID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -318,14 +318,25 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 // FromReview crea i requisiti dalle prescrizioni accettate di una valutazione conclusa che
 // non li hanno ancora. È idempotente. Restituisce le chiavi create.
 func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID string) ([]string, error) {
-	var requestID, teamID, reviewKey string
-	var impactID *string
-	if err := tx.QueryRow(ctx, `select x.request_id::text, x.impact_id::text, x.team_id::text, s.key || '-' || e.number
+	var teamID, reviewKey string
+	var requestIDp, impactID *string
+	// Valutazione di un progetto (o di un suo work package): i requisiti vanno sulla prima
+	// richiesta confluita nel progetto e sull'impatto da cui nasce il work package. Un progetto
+	// senza richiesta d'origine non ha dove metterli: le prescrizioni restano sulla valutazione.
+	if err := tx.QueryRow(ctx, `select coalesce(x.request_id,
+		         (select pr.request_id from project_requests pr where pr.project_id = x.project_id order by pr.created_at, pr.request_id limit 1))::text,
+		       coalesce(x.impact_id, (select w.impact_id from ext_work_package w join ext_impact i on i.tenant_id = w.tenant_id and i.element_id = w.impact_id
+		         where w.element_id = x.work_package_id))::text,
+		       x.team_id::text, s.key || '-' || e.number
 		from ext_review x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1`, reviewID).
-		Scan(&requestID, &impactID, &teamID, &reviewKey); err != nil {
+		Scan(&requestIDp, &impactID, &teamID, &reviewKey); err != nil {
 		return nil, err
 	}
+	if requestIDp == nil {
+		return nil, nil
+	}
+	requestID := *requestIDp
 	var polarity string
 	if err := tx.QueryRow(ctx, "select coalesce(outcome_polarity, '') from ext_review where element_id = $1", reviewID).Scan(&polarity); err != nil {
 		return nil, err

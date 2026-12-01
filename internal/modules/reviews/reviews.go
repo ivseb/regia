@@ -27,6 +27,15 @@ const (
 	SpaceKey    = "DEM" // le valutazioni stanno nello spazio delle richieste, come gli impatti
 	RequestType = "business_request"
 	ImpactType  = "impact"
+	// Valutazioni sul progetto (docs/sviluppo/valutazioni-progetto.md).
+	ProjectType     = "project"
+	WorkPackageType = "work_package"
+
+	// Ambiti dei tipi di valutazione.
+	ScopeRequest     = "request"
+	ScopeImpact      = "impact"
+	ScopeProject     = "project"
+	ScopeWorkPackage = "work_package"
 
 	// Ruoli sulla valutazione.
 	RoleOwner    = "review_owner"    // avvia e invia il questionario (PM, referente)
@@ -64,17 +73,19 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(RequestType, s.requestFacts)
 	eng.Facts(ImpactType, s.impactFacts)
 	eng.Facts(TypeKey, s.reviewFacts)
+	eng.Facts(ProjectType, s.projectFacts)
+	eng.Facts(WorkPackageType, s.workPackageFacts)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)
 	eng.Action(ActionStage, s.actionStage, checkStage)
 	// Descrizioni per l'editor visuale dei processi.
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionOpen, Name: "Apri una valutazione",
-		Description: "Apre una valutazione del tipo indicato: per la richiesta, oppure una per ogni impatto che soddisfa la condizione.",
+		Description: "Apre una valutazione del tipo indicato: per la richiesta o il progetto, oppure una per ogni impatto o work package che soddisfa la condizione.",
 		Fields: []engine.ActionField{
 			{Key: "ref", Name: "Tipo di valutazione (chiave)", Kind: "text", Required: true,
 				Help: "La chiave del tipo, da Configurazione → Valutazioni → Tipi (es. security_review)."},
-			{Key: "when", Name: "Solo per gli impatti con", Kind: "text",
-				Help: "Condizione sui fatti di ciascun impatto, per i tipi con ambito impatto (es. criticita: alta, critica)."},
+			{Key: "when", Name: "Solo per gli impatti o i work package con", Kind: "text",
+				Help: "Condizione sui fatti di ciascun impatto o work package, per i tipi con ambito impatto o work package (es. criticita: alta, critica)."},
 		}})
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionSync, Name: "Allinea le valutazioni del nuovo impatto",
 		Description: "Su un impatto creato dopo l'apertura delle valutazioni, applica le regole «apri una valutazione» della fase della richiesta.",
@@ -107,11 +118,32 @@ func (s *Service) checkOpen(ctx context.Context, tx pgx.Tx, a engine.Action) ([]
 	if err != nil {
 		return nil, err
 	}
-	if scope == "request" && a.When != "" {
-		return []string{"\"when\" dell'azione vale solo per i tipi con ambito impatto: usa il \"when\" della regola"}, nil
+	if (scope == ScopeRequest || scope == ScopeProject) && a.When != "" {
+		return []string{"\"when\" dell'azione vale solo per i tipi con ambito impatto o work package: usa il \"when\" della regola"}, nil
+	}
+	// Il tipo di valutazione deve potersi aprire sugli elementi del processo.
+	if typ := engine.RuleType(ctx); typ != "" && !slices.Contains(scopesOn(typ), scope) {
+		return []string{engine.RuleProblem("validation.rule.review_scope",
+			fmt.Sprintf("il tipo di valutazione %q (ambito %s) non si apre sugli elementi di questo processo", a.Ref, scope))}, nil
 	}
 	return nil, nil
 }
+
+// scopesOn: gli ambiti dei tipi di valutazione che si aprono dalle regole del processo di un tipo.
+// Sulla richiesta e sull'impatto quelli della richiesta, sul progetto e sul work package quelli
+// del progetto; su altri tipi nessuno (open_review non vi ha effetto).
+func scopesOn(typeKey string) []string {
+	switch typeKey {
+	case RequestType, ImpactType:
+		return []string{ScopeRequest, ScopeImpact}
+	case ProjectType, WorkPackageType:
+		return []string{ScopeProject, ScopeWorkPackage}
+	}
+	return nil
+}
+
+// onProjectScope dice se un ambito sta sul progetto (progetto o work package).
+func onProjectScope(scope string) bool { return scope == ScopeProject || scope == ScopeWorkPackage }
 
 func checkStage(_ context.Context, _ pgx.Tx, a engine.Action) ([]string, error) {
 	if !slices.Contains(stages, a.Ref) {
@@ -120,9 +152,14 @@ func checkStage(_ context.Context, _ pgx.Tx, a engine.Action) ([]string, error) 
 	return nil, nil
 }
 
-// actionOpen apre le valutazioni del tipo indicato. Sulla richiesta: per la richiesta
-// (ambito richiesta) o per ogni impatto non annullato che soddisfa "when" (ambito
-// impatto). Su un impatto: solo per quell'impatto. Una valutazione già aperta non si riapre.
+// actionOpen apre le valutazioni del tipo indicato.
+//   - Sulla richiesta: per la richiesta (ambito richiesta) o per ogni impatto non annullato che
+//     soddisfa "when" (ambito impatto). Su un impatto: solo per quell'impatto.
+//   - Sul progetto: per il progetto (ambito progetto) o per ogni work package non annullato che
+//     soddisfa "when" (ambito work package). Su un work package: solo per quello, oppure per il
+//     suo progetto (ambito progetto).
+//
+// Una valutazione già aperta non si riapre.
 func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
 	typ, err := s.reviewType(ctx, tx, a.Ref)
 	if errors.Is(err, engine.ErrNotFound) {
@@ -134,41 +171,53 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if typ.Archived {
 		return "tipo di valutazione " + typ.Name + " archiviato", nil
 	}
-	var requestID string
-	var impacts []string
+	if !slices.Contains(scopesOn(el.TypeKey), typ.Scope) {
+		if scopesOn(el.TypeKey) == nil {
+			return "open_review vale solo su richieste, impatti, progetti e work package", nil
+		}
+		return "il tipo di valutazione " + typ.Name + " non si apre su questo elemento (ambito " + typ.Scope + ")", nil
+	}
+	perItem := typ.Scope == ScopeImpact || typ.Scope == ScopeWorkPackage
+	var rootID string
+	var items []string
 	switch el.TypeKey {
-	case RequestType:
-		requestID = el.ID
-		if typ.Scope == "impact" {
-			rows, err := tx.Query(ctx, `select x.element_id from ext_impact x
+	case RequestType, ProjectType:
+		rootID = el.ID
+		if perItem {
+			q := `select x.element_id from ext_impact x
 				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-				where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
+				where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
+			if el.TypeKey == ProjectType {
+				q = `select x.element_id from ext_work_package x
+				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+				where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
+			}
+			rows, err := tx.Query(ctx, q, el.ID)
 			if err != nil {
 				return "", err
 			}
-			if impacts, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			if items, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 				return "", err
 			}
 		}
-	case ImpactType:
+	default: // impatto o work package
 		if el.ParentID == nil {
-			return "impatto senza richiesta", nil
+			return "elemento senza richiesta o progetto", nil
 		}
-		requestID = *el.ParentID
-		if typ.Scope == "impact" {
-			impacts = []string{el.ID}
+		rootID = *el.ParentID
+		if perItem {
+			items = []string{el.ID}
 		}
-	default:
-		return "open_review vale solo su richieste e impatti", nil
 	}
 	sys := reader(actor.MemberID)
-	req, err := s.eng.Get(ctx, tx, sys, requestID)
+	req, err := s.eng.Get(ctx, tx, sys, rootID)
 	if err != nil {
 		return "", err
 	}
 	var opened []string
-	if typ.Scope == "request" {
+	if !perItem {
 		r, err := s.open(ctx, tx, actor, typ, req, nil, a.Ref, true)
 		if err != nil {
 			return "", err
@@ -183,7 +232,7 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				return "condizione non valida: " + err.Error(), nil
 			}
 		}
-		for _, id := range impacts {
+		for _, id := range items {
 			imp, err := s.eng.Get(ctx, tx, sys, id)
 			if err != nil {
 				return "", err
@@ -356,6 +405,69 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 
 func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	return s.counts(ctx, tx, "impact_id", el.ID, f)
+}
+
+// projectFacts: le valutazioni del progetto, comprese quelle dei suoi work package (come la
+// richiesta con i suoi impatti), più le due parti separate per i cancelli: quelle del progetto
+// nell'insieme e quelle dei work package.
+func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	if err := s.counts(ctx, tx, "project_id", el.ID, f); err != nil {
+		return err
+	}
+	var projOpen, projNeg, wpOpen, wpNeg int
+	if err := tx.QueryRow(ctx, `select
+		count(*) filter (where work_package_id is null and mandatory and stage not in ('concluded','cancelled'))::int,
+		count(*) filter (where work_package_id is null and stage = 'concluded' and outcome_polarity = 'negative')::int,
+		count(*) filter (where work_package_id is not null and mandatory and stage not in ('concluded','cancelled'))::int,
+		count(*) filter (where work_package_id is not null and stage = 'concluded' and outcome_polarity = 'negative')::int
+		from ext_review where project_id = $1 and stage <> 'cancelled' and superseded_by is null`, el.ID).
+		Scan(&projOpen, &projNeg, &wpOpen, &wpNeg); err != nil {
+		return err
+	}
+	f.Set("valutazioni_progetto_obbligatorie_aperte", projOpen)
+	f.Set("valutazioni_progetto_non_favorevoli", projNeg)
+	f.Set("valutazioni_work_package_obbligatorie_aperte", wpOpen)
+	f.Set("valutazioni_work_package_non_favorevoli", wpNeg)
+	return nil
+}
+
+// workPackageFacts: le valutazioni del work package e, per le condizioni delle regole che le
+// aprono, criticità e funzione critica dell'applicazione che tocca.
+func (s *Service) workPackageFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	if err := s.counts(ctx, tx, "work_package_id", el.ID, f); err != nil {
+		return err
+	}
+	var app, crit, class *string
+	var critical *bool
+	err := tx.QueryRow(ctx, `select ap.title, a.criticality, a.supports_critical_function, a.data_classification
+		from ext_work_package x
+		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id and ap.deleted_at is null
+		left join ext_application a on a.tenant_id = x.tenant_id and a.element_id = x.application_id
+		where x.element_id = $1`, el.ID).Scan(&app, &crit, &critical, &class)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	f.Set("applicazione", app)
+	if crit != nil {
+		f.Set("criticita", *crit, critNames[*crit])
+	}
+	if critical != nil {
+		f.Set("funzione_critica", *critical)
+	}
+	f.Set("classificazione_dati", class)
+	return nil
+}
+
+var critNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
+
+func derefOr(p *string, def string) string {
+	if p == nil || *p == "" {
+		return def
+	}
+	return *p
 }
 
 // reviewFacts: stadio, esito, team, tipo, domande obbligatorie mancanti (calcolate sulle

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -273,7 +274,7 @@ type ReviewType struct {
 	Description  string    `json:"description"`
 	TeamID       string    `json:"team_id"`
 	Team         string    `json:"team"`
-	Scope        string    `json:"scope"` // request | impact
+	Scope        string    `json:"scope"` // request | impact | project | work_package
 	TemplateKey  string    `json:"template_key"`
 	Template     *string   `json:"template"`         // nome della versione corrente
 	TemplateVer  *int      `json:"template_version"` // numero della versione corrente
@@ -399,8 +400,8 @@ func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
 			return engine.TooLong("name", 120, "nome obbligatorio (massimo 120 caratteri)")
 		}
 	}
-	if in.Scope != nil && *in.Scope != "request" && *in.Scope != "impact" {
-		return engine.InvalidValue("scope", "ambito non ammesso (request, impact)")
+	if in.Scope != nil && !slices.Contains([]string{ScopeRequest, ScopeImpact, ScopeProject, ScopeWorkPackage}, *in.Scope) {
+		return engine.InvalidValue("scope", "ambito non ammesso (request, impact, project, work_package)")
 	}
 	if in.Deciders != nil && *in.Deciders != "team" && *in.Deciders != "lead" {
 		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team oppure lead")
