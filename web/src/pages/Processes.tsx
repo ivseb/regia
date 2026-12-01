@@ -86,6 +86,13 @@ export function Processes() {
       />
       {creating && <NewProcess items={list.data?.items ?? []} onClose={() => setCreating(false)} />}
       <Intro />
+      <p className="mx-4 mt-0 mb-3 max-w-3xl text-[13px] text-muted md:mx-7">
+        {t("configurazione.automazioni.linkPrima")}{" "}
+        <Link to="/configurazione/automazioni" className="text-accent">
+          {t("configurazione.automazioni.link")}
+        </Link>
+        .
+      </p>
       <div className="mx-4 md:mx-7 flex flex-col gap-2">
         <ErrorNote error={imp.error ?? list.error} />
         {imp.error instanceof SyntaxError && <p className="text-danger">{t("configurazione.common.ilFileNonE")}</p>}

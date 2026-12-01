@@ -25,9 +25,10 @@ const (
 	ActionComment      = "add_comment"
 	ActionCreateLinked = "create_linked"
 	ActionWebhook      = "webhook"
+	ActionSetPhase     = "set_phase"
 )
 
-var automationKinds = map[string]bool{ActionSetField: true, ActionNotify: true, ActionComment: true, ActionCreateLinked: true, ActionWebhook: true}
+var automationKinds = map[string]bool{ActionSetField: true, ActionNotify: true, ActionComment: true, ActionCreateLinked: true, ActionWebhook: true, ActionSetPhase: true}
 
 // automationSchemas descrivono le azioni all'editor (che le mostra con i suoi testi tradotti).
 var automationSchemas = []ActionSchema{
@@ -58,6 +59,11 @@ var automationSchemas = []ActionSchema{
 		}},
 	{Kind: ActionWebhook, Name: "Invia un webhook", Description: "Invia l'evento automation.rule a uno dei webhook configurati dall'amministratore.",
 		Fields: []ActionField{{Key: "webhook", Name: "Webhook (nome)", Kind: "text", Required: true}}},
+	{Kind: ActionSetPhase, Name: "Cambia fase", Description: "Porta l'elemento in una fase con un passaggio ammesso dal processo, rispettando gate, campi obbligatori e motivazione.",
+		Fields: []ActionField{
+			{Key: "phase", Name: "Fase di arrivo", Kind: "text", Required: true},
+			{Key: "comment", Name: "Motivazione (modello)", Kind: "text", Help: "Serve se il passaggio chiede una motivazione."},
+		}},
 }
 
 // SystemReader legge ogni elemento del tenant (escluse le bozze personali): lo usano il
@@ -87,6 +93,8 @@ func (s *Service) runAutomation(ctx context.Context, tx pgx.Tx, actor Actor, el 
 		return s.actCreateLinked(ctx, tx, actor, el, a, f, run)
 	case ActionWebhook:
 		return s.actWebhook(ctx, tx, actor, el, a, f, run)
+	case ActionSetPhase:
+		return s.actSetPhase(ctx, tx, actor, el, a, f, run)
 	}
 	return "azione " + a.Kind + " non disponibile", nil
 }
@@ -374,6 +382,40 @@ func (s *Service) actWebhook(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 		return "", err
 	}
 	return "webhook " + a.Params["webhook"], nil
+}
+
+// --- Cambia fase ---
+
+// actSetPhase porta l'elemento nella fase scelta come farebbe una persona: serve un passaggio
+// del processo dalla fase attuale (non di sistema, con la sua condizione vera), i gate devono
+// passare, i campi obbligatori della fase di arrivo devono esserci e, se il passaggio la chiede,
+// serve la motivazione. Non servono i ruoli del passaggio: la regola agisce con l'autorità della
+// versione pubblicata. Se qualcosa manca, l'errore diventa «non applicata: …» (runRuleAction).
+// Le regole di uscita e di entrata della nuova fase scattano come sempre, nei limiti della
+// catena (automation.go): un solo passo, e mai la regola stessa.
+func (s *Service) actSetPhase(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, a Action, f Facts, run *RuleRun) (string, error) {
+	to := strings.TrimSpace(a.Params["phase"])
+	var current string
+	if err := tx.QueryRow(ctx, `select coalesce(o.name, '') from elements e
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id where e.id = $1`, el.ID).Scan(&current); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	if strings.EqualFold(current, to) {
+		return "", ErrNoEffect // già nella fase: niente da fare
+	}
+	comment := strings.TrimSpace(Render(a.Params["comment"], el, f, run))
+	if r := []rune(comment); len(r) > 2000 {
+		comment = string(r[:2000])
+	}
+	after, err := s.Transition(ctx, tx, actor, el.ID, to, comment, TransitionOpts{Rule: true})
+	if err != nil {
+		return "", err
+	}
+	el.Version = after.Version
+	return "fase: " + current + " → " + to, nil
 }
 
 // --- Validazione alla pubblicazione ---

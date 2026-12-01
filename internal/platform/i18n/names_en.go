@@ -467,4 +467,10 @@ var namesEn = map[string]string{
 	"Spazio (chiave)":                  "Space (key)",
 	"Vuoto = lo spazio dell'elemento.": "Empty = the item's space.",
 	"Webhook (nome)":                   "Webhook (name)",
+	// Automazioni: azione «Cambia fase».
+	"Cambia fase":           "Change phase",
+	"Fase di arrivo":        "Target phase",
+	"Motivazione (modello)": "Reason (template)",
+	"Serve se il passaggio chiede una motivazione.": "Needed if the transition asks for a reason.",
+	"Porta l'elemento in una fase con un passaggio ammesso dal processo, rispettando gate, campi obbligatori e motivazione.": "Moves the item to a phase through a transition the process allows, respecting gates, required fields and reason.",
 }

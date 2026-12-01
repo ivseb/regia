@@ -9,7 +9,7 @@ import { describeCondition, splitOn } from "./model.ts";
 type T = typeof tr;
 
 /** Azioni offerte a frase, nell'ordine del menu. Le altre azioni di una regola restano modificabili a campi. */
-export const SENTENCE_ACTIONS = ["open_review", "apply_baseline", "assign_role", "set_field", "notify", "add_comment", "create_linked", "webhook"] as const;
+export const SENTENCE_ACTIONS = ["open_review", "apply_baseline", "assign_role", "set_field", "set_phase", "notify", "add_comment", "create_linked", "webhook"] as const;
 export type SentenceAction = (typeof SENTENCE_ACTIONS)[number];
 export const isSentence = (kind: string): kind is SentenceAction => (SENTENCE_ACTIONS as readonly string[]).includes(kind);
 
@@ -242,6 +242,10 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
     }
     case "webhook":
       return t("configurazione.regole.azione.webhook", { name: p.webhook || none });
+    case "set_phase": {
+      const phase = p.phase || none;
+      return p.comment?.trim() ? t("configurazione.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) }) : t("configurazione.regole.azione.set_phase", { phase });
+    }
   }
   return t("configurazione.regole.azione.altra", { name: (names.schemas?.find((s) => s.kind === a.kind)?.name ?? a.kind).toLowerCase() });
 }

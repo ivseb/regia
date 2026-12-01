@@ -82,6 +82,23 @@ const architectureRoute = createRoute({
 });
 
 const processesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/processi", component: Processes });
+// Automazioni: impostazioni dell'organizzazione e registro delle esecuzioni (process.admin).
+const AutomazioniPage = lazyRouteComponent(() => import("./pages/Automazioni"), "AutomazioniPage");
+const AUTOMAZIONI_ESITI = ["problems", "applied", "not_applied", "error"] as const;
+type AutomazioniEsito = (typeof AUTOMAZIONI_ESITI)[number];
+const automazioniRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/automazioni",
+  // ?esito=…&processo=…&giorni=… (giorni: 1, 7, 30, 90; 0 = sempre; senza = 30).
+  validateSearch: (s: Record<string, unknown>): { esito?: AutomazioniEsito; processo?: string; giorni?: number } => ({
+    esito: AUTOMAZIONI_ESITI.includes(s.esito as AutomazioniEsito) ? (s.esito as AutomazioniEsito) : undefined,
+    processo: typeof s.processo === "string" && s.processo ? s.processo : undefined,
+    giorni: s.giorni !== undefined && s.giorni !== "" && [0, 1, 7, 90].includes(Number(s.giorni)) ? Number(s.giorni) : undefined,
+  }),
+  component: function AutomazioniRoute() {
+    return <AutomazioniPage search={automazioniRoute.useSearch()} />;
+  },
+});
 const processRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/processi/$key",
@@ -1104,6 +1121,7 @@ export const router = createRouter({
     todoRoute,
     processesRoute,
     processRoute,
+    automazioniRoute,
     architectureRoute,
     roadmapRoute,
     planRoute,

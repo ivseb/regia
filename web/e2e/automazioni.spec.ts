@@ -85,3 +85,29 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
   expect(suCambio.actions[0]).toMatchObject({ kind: "notify", params: { message: "Prima era: {{prima.titolo}}", followers: "true" } });
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "automazioni" });
 });
+
+test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la frase si legge", async ({ page }) => {
+  await login(page, "admin");
+  const key = await nuovoProcesso(page);
+  await page.goto(`/processi/${key}`);
+  await page.getByRole("button", { name: "+ Nuova regola" }).click();
+  const frase = page.getByTestId("regola-frase");
+  await scegli(frase.getByLabel("Evento della regola"), "cambia un campo…");
+  await scegli(frase.getByLabel("Campo che cambia"), "Titolo");
+  await scegli(frase.getByLabel("Aggiungi un'azione…"), "Cambia fase");
+  await scegli(frase.getByLabel("Fase di arrivo"), "Bozza");
+  await expect(frase).toContainText("Vale come il pulsante di una persona");
+  await frase.getByLabel("Motivazione (se il passaggio la chiede)").fill("Titolo cambiato: ");
+  await scegli(frase.getByLabel("Inserisci un dato"), { value: "titolo" });
+  const elenco = page.getByTestId("regola-frase-elenco").last();
+  await expect(elenco).toContainText("porta l'elemento nella fase «Bozza» con la motivazione «Titolo cambiato: {{titolo}}»");
+  await expect(elenco).not.toContainText("set_phase");
+
+  await page.getByRole("button", { name: "Salva bozza" }).click();
+  await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("change:titolo");
+  expect((await regole(page, key)).at(-1)!.actions).toEqual([{ kind: "set_phase", params: { phase: "Bozza", comment: "Titolo cambiato: {{titolo}}" } }]);
+  await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "cambia fase" });
+  // Le esecuzioni di tutte le regole sono a un clic dalla pagina delle automazioni.
+  await page.goto(`/configurazione/automazioni?processo=${key}`);
+  await expect(page.getByTestId("automazioni-vuoto")).toBeVisible();
+});

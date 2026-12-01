@@ -90,6 +90,8 @@ export default {
   "casa.indice.e.fields.d": "Which data each type collects, from which stage it's required and when it shows.",
   "casa.indice.e.processes.t": "Processes, stages and gates",
   "casa.indice.e.processes.d": "Stages, transitions, gates and rules of each process; when it applies and with what priority.",
+  "casa.indice.e.automations.t": "Automations",
+  "casa.indice.e.automations.d": "The runs of the process rules with their outcome; timed runs on or suspended and the time of the daily run.",
   "casa.indice.e.reviews.t": "Reviews",
   "casa.indice.e.reviews.d": "Review teams, review types, questionnaires, reminders and escalation; when a review opens.",
   "casa.indice.e.progress.t": "Status reports and portal",

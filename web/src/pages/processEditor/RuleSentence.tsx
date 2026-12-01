@@ -160,6 +160,7 @@ export function RuleSentence({
                 <SentenceActionRow
                   action={a}
                   on={rule.on}
+                  phases={def.phases.map((p) => p.name)}
                   meta={meta}
                   refs={refs}
                   kinds={kinds}
@@ -381,6 +382,9 @@ function RuleRuns({ processKey, ruleKey }: { processKey: string; ruleKey: string
           ))}
         </ul>
       )}
+      <Link to="/configurazione/automazioni" search={{ processo: processKey }} className="inline-flex min-h-11 items-center text-[12.5px] text-accent">
+        {t("configurazione.regole.esecuzioniTutte")}
+      </Link>
     </details>
   );
 }
@@ -451,6 +455,7 @@ function TemplateField({ label, value, onChange, meta, on, multiline }: { label:
 function SentenceActionRow({
   action,
   on,
+  phases,
   meta,
   refs,
   kinds,
@@ -460,6 +465,8 @@ function SentenceActionRow({
   action: RuleAction;
   /** Evento della regola: con «change:» i modelli offrono anche il valore precedente. */
   on: string;
+  /** Fasi del processo, per «Cambia fase». */
+  phases: string[];
   meta: ProcessMeta;
   refs: RuleRefs;
   kinds: readonly SentenceAction[];
@@ -651,6 +658,22 @@ function SentenceActionRow({
               {t("configurazione.regole.seguaci")}
             </label>
           </fieldset>
+        </>
+      )}
+
+      {kind === "set_phase" && (
+        <>
+          <Select aria-label={t("configurazione.regole.faseArrivo")} className="field" value={p.phase ?? ""} onChange={(e) => setParams({ phase: e.target.value })}>
+            <option value="">{t("configurazione.regole.scegli")}</option>
+            {!!p.phase && !phases.includes(p.phase) && <option value={p.phase}>{p.phase}</option>}
+            {phases.map((ph) => (
+              <option key={ph} value={ph}>
+                {ph}
+              </option>
+            ))}
+          </Select>
+          <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.faseArrivoHint")}</p>
+          <TemplateField label={t("configurazione.regole.motivazione")} value={p.comment ?? ""} onChange={(v) => setParams({ comment: v })} {...templ} />
         </>
       )}
 

@@ -1,8 +1,8 @@
 # Automazioni
 
-Le regole dei processi (`engine.Rule`, editor «Quando… allora…», vedi [regole-frase.md](regole-frase.md)) sono automazioni vere, come quelle di Jira Automation o i workflow di YouTrack. Oltre alla creazione e alle fasi, reagiscono al cambio di un campo, a una data dell'elemento e al calendario. Fanno anche più cose: impostano campi, mandano notifiche, commentano, creano elementi collegati e chiamano webhook.
+Le regole dei processi (`engine.Rule`, editor «Quando… allora…», vedi [regole-frase.md](regole-frase.md)) sono automazioni vere, come quelle di Jira Automation o i workflow di YouTrack. Oltre alla creazione e alle fasi, reagiscono al cambio di un campo, a una data dell'elemento e al calendario. Fanno anche più cose: impostano campi, mandano notifiche, commentano, creano elementi collegati, chiamano webhook e cambiano fase.
 
-Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. Cambiano solo i valori ammessi per `on` e i tipi di azione. Le regole già pubblicate non cambiano. Codice: `internal/engine/automation*.go`, migrazione `0100_automazioni.sql`.
+Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. Cambiano solo i valori ammessi per `on` e i tipi di azione. Le regole già pubblicate non cambiano. Codice: `internal/engine/automation*.go`, migrazioni `0100_automazioni.sql` e `0153_registro_automazioni.sql` (registro delle esecuzioni).
 
 ## Eventi (`on`)
 
@@ -37,6 +37,18 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 | `add_comment` | `params.text` (modello) | commento sull'elemento: l'autore è chi ha causato l'evento, oppure nessuno («Automazione») |
 | `create_linked` | `params.type`, `params.title` (modello), `params.relation`, `params.direction` = `out` (predefinito) \| `in`, `params.space` (vuoto = lo spazio dell'elemento) | crea un elemento collegato con la relazione; l'elemento nuovo avvia il suo processo |
 | `webhook` | `params.webhook` (nome di un webhook configurato) | manda l'evento `automation.rule` solo a quel webhook |
+| `set_phase` | `params.phase` (nome della fase), `params.comment` (modello, facoltativo) | porta l'elemento nella fase con un passaggio ammesso (`actSetPhase`) |
+
+**Set_phase** («Cambia fase») chiama `Service.Transition` con `TransitionOpts{Rule: true}`:
+- vale come una persona: niente passaggi `system`, la condizione `when` del passaggio, i gate, il gate implicito dei campi obbligatori della fase di arrivo, `approvalExitMissing` e la motivazione se `comment_required` (il commento è `params.comment` reso con `Render`);
+- ma con l'autorità della versione pubblicata: niente `mayRun` (ruoli del passaggio o `element.write`) e niente controllo di lettura di chi ha causato l'evento; l'elemento si blocca come per `update(…, byRule)` e si rilegge con `SystemReader`;
+- già nella fase: `ErrNoEffect`, nessuna voce;
+- un errore di validazione (passaggio non previsto, gate, campi, motivazione) diventa «non applicata: …» come per le altre azioni (`runRuleAction`, savepoint): la modifica di chi ha causato l'evento va avanti;
+- la voce `state` della storia porta `rule` (nome della regola), l'audit `element.transition` porta `rule`, `rule_version` e `process_id` (`withRuleAudit`);
+- le regole `exit:`/`enter:` del passaggio scattano come sempre, dentro `ruleChain`: `set_phase` è un'azione delle automazioni, quindi alza il livello. Una regola su `enter:X` che porta in Y fa scattare le regole di Y solo se è al primo livello, e mai sé stessa.
+- L'elemento `el` della regola in corso non cambia fase in memoria: le reazioni dei moduli (`AfterTransition`) del passaggio esterno vedono l'elemento del loro passaggio. Le regole dello stesso evento valutate dopo trovano già la fase nuova nel database.
+
+Validazione: `validation.rule.phase_target_unknown` se la fase non esiste; un avviso se nessun passaggio non di sistema porta alla fase.
 
 **Set_field.** Il valore passa per la stessa normalizzazione dell'interfaccia:
 - le opzioni si scrivono per nome;
@@ -83,7 +95,7 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 
 **Storia e audit.**
 - La voce `rule` della storia porta `rule` (nome), `key`, `event`, `process_id`, `version` e, per i giri, `occurrence` e `system`.
-- Le modifiche fatte da una regola hanno `rule`, `rule_version` e `process_id` nel payload dell'audit (`element.update`, `element.create`).
+- Le modifiche fatte da una regola hanno `rule`, `rule_version` e `process_id` nel payload dell'audit (`element.update`, `element.create`, `element.transition`).
 - Ogni esecuzione a tempo scrive `automation.run`, con l'esito.
 
 **Permessi.**
@@ -97,9 +109,25 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 - Una data senza ora (salvata a mezzanotte UTC) vale quel giorno, cioè da mezzanotte ora del tenant.
 - Una data e ora si porta nel fuso del tenant.
 
+## Registro delle esecuzioni
+
+Tabella `automation_log` (migrazione `0153_registro_automazioni.sql`, codice `internal/engine/automation_log.go`): una riga ogni volta che una regola scatta su un elemento e lascia almeno una voce nella storia, sugli eventi (`runRulesWith`) e nei giri (`execute`).
+- `status`: `applied`; `not_applied` se almeno una nota d'azione inizia con «non applicata: » (`runOutcome`); `error` per un giro a tempo fallito, con gli effetti annullati.
+- `note`: le note delle azioni unite da «; », come nella storia.
+- `process_id`, `version`, `rule_key`, `rule_name`, `event`, `occurrence`, `system`, `actor_id` (chi ha causato l'evento; nullo nei giri).
+- Le regole con la condizione falsa e quelle le cui azioni sono tutte senza effetto non scrivono righe.
+- La riga sta nella transazione dell'esecuzione: se la modifica di chi ha causato l'evento fallisce, sparisce anche lei.
+- Il lavoratore cancella le righe più vecchie di `logKeepDays` (365 giorni) a ogni giro.
+- La migrazione riempie il registro con le esecuzioni già fatte: le voci `rule` della storia, raggruppate per elemento, regola e istante, e le righe `error` di `rule_runs`.
+
 ## Impostazioni e API (process.admin)
 
-- `GET|PUT /api/v1/automation/settings`: `{enabled, run_hour, max_per_run}`. Spente, le regole a tempo e periodiche non girano; quelle sugli eventi girano sempre.
+- `GET|PUT /api/v1/automation/settings`: `{enabled, run_hour, max_per_run}`. Spente, le regole a tempo e periodiche non girano; quelle sugli eventi girano sempre. Si cambiano dalla pagina «Automazioni».
+- `GET /api/v1/automation/runs?status=&process=&days=&before=&limit=`: il registro, dal più recente, `{items, more}`.
+  - `status`: `applied`, `not_applied`, `error` o `problems` (le ultime due); un valore diverso è un 422.
+  - `process`: chiave o id del processo; `days`: ultimi N giorni (0 o assente: sempre).
+  - `before`: id dell'ultima riga della pagina precedente; `limit` fino a 200 (predefinito 50).
+  - Ogni voce ha `id`, `at`, regola, processo (chiave e nome), versione, elemento (chiave e titolo), evento, occorrenza, esito, nota, `system` e `actor`.
 - `POST /api/v1/rules/preview` `{type, on, condition, days}`: anteprima dell'editor.
   - Per `at:` conta gli elementi con un'occorrenza tra oggi e oggi + `days` e la condizione vera oggi.
   - Per `every:` conta quelli del prossimo giro (`from`).
@@ -108,22 +136,26 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 - `GET /api/v1/processes/{ref}/meta` porta anche `fields`, `dates`, `types`, `relations`, `webhooks`, `spaces` e `templates` per l'editor.
 - Lavoratore: `engine.RunAutomations`, ogni 15 minuti, avviato in `cmd/regia/serve.go`.
 
+## Pagina «Automazioni»
+
+`web/src/pages/Automazioni.tsx`, rotta `/configurazione/automazioni` (`?esito=problems|applied|not_applied|error&processo=<chiave>&giorni=1|7|90|0`; senza `giorni` vale 30). Voce dell'indice della configurazione `automations` (obiettivo «processi», `process.admin`), link sotto l'introduzione di `/processi` e da «Ultime esecuzioni» dell'editor (con `?processo=`). Due sezioni: le impostazioni (interruttore, ora del giro, tetto) e le esecuzioni con i filtri, a pagine da 50 («Mostra altre esecuzioni»). Testi nell'area `configurazione-automazioni`. Prova: `web/e2e/automazioni-esecuzioni.spec.ts`, in un'organizzazione propria, anche a 375 px con axe.
+
 ## Validazione
 
 Nuovi codici `validation.rule.*`:
 - `field_unknown`: il campo di `change:` non è del tipo;
 - `date_unknown`: la data di `at:` non è del tipo;
-- `event_invalid`: anche per i formati nuovi sbagliati.
+- `event_invalid`: anche per i formati nuovi sbagliati;
+- `phase_target_unknown`: la fase di arrivo di `set_phase` non è del processo.
 
 I parametri delle azioni nuove si controllano come quelli dei moduli (`param_required` e `param_invalid`).
 
 ## Fuori, per ora
 
 - Cambi fatti fuori da `engine.Update`.
-- Un'azione «cambia fase».
 - Rami se/altrimenti, attese e catene con ritardi.
 - Condizioni su più elementi.
 - Pianificazione al minuto.
-- Una pagina del registro delle esecuzioni.
 - «Esegui ora».
+- Sospendere anche le regole sugli eventi: le loro azioni dei moduli (valutazioni, ruoli, baseline) reggono i processi, e l'interruttore vale solo per le regole a tempo e periodiche.
 - Creazione collegata di tipi con dati del modulo.

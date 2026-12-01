@@ -72,6 +72,7 @@ func TestAutomazioni(t *testing.T) {
 		{"key": "nota_auto", "name": "Nota", "data_type": "string"},
 		{"key": "esito_auto", "name": "Esito", "data_type": "string"},
 		{"key": "fine_contratto", "name": "Fine del contratto", "data_type": "date"},
+		{"key": "fase_auto", "name": "Fase voluta", "data_type": "string"},
 	} {
 		admin.do("POST", "/api/v1/fields", f, http.StatusCreated)
 		admin.do("PUT", "/api/v1/fields/"+f["key"].(string)+"/types/business_request", map[string]any{}, http.StatusOK)
@@ -119,11 +120,12 @@ func TestAutomazioni(t *testing.T) {
 		return map[string]any{"kind": kind, "params": params}
 	}
 	for want, r := range map[string]map[string]any{
-		"validation.rule.date_unknown":   {"key": "x", "name": "x", "on": "at:campo.inventato:-3", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
-		"validation.rule.field_unknown":  {"key": "x", "name": "x", "on": "change:inventato", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
-		"validation.rule.event_invalid":  {"key": "x", "name": "x", "on": "every:month", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
-		"validation.rule.param_invalid":  {"key": "x", "name": "x", "on": "create", "actions": []any{act("create_linked", map[string]any{"type": "business_request", "title": "x", "relation": "segue"})}},
-		"validation.rule.param_required": {"key": "x", "name": "x", "on": "create", "actions": []any{act("add_comment", map[string]any{})}},
+		"validation.rule.date_unknown":         {"key": "x", "name": "x", "on": "at:campo.inventato:-3", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
+		"validation.rule.field_unknown":        {"key": "x", "name": "x", "on": "change:inventato", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
+		"validation.rule.event_invalid":        {"key": "x", "name": "x", "on": "every:month", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
+		"validation.rule.param_invalid":        {"key": "x", "name": "x", "on": "create", "actions": []any{act("create_linked", map[string]any{"type": "business_request", "title": "x", "relation": "segue"})}},
+		"validation.rule.param_required":       {"key": "x", "name": "x", "on": "create", "actions": []any{act("add_comment", map[string]any{})}},
+		"validation.rule.phase_target_unknown": {"key": "x", "name": "x", "on": "create", "actions": []any{act("set_phase", map[string]any{"phase": "Inesistente"})}},
 	} {
 		if codes := check(r); !strings.Contains(strings.Join(codes, " "), want) {
 			t.Errorf("%s: codici %v", want, codes)
@@ -284,5 +286,83 @@ func TestAutomazioni(t *testing.T) {
 	admin.do("PUT", "/api/v1/automation/settings", map[string]any{"enabled": false, "run_hour": 8, "max_per_run": 50}, http.StatusOK)
 	if n, err := eng.CheckAutomationsTenant(ctx, d, ten.TenantID, at(12).AddDate(0, 0, 14)); err != nil || n != 0 {
 		t.Fatalf("disattivate: %d %v", n, err)
+	}
+
+	// --- Cambia fase: un passaggio ammesso, la catena di un solo passo, i rifiuti senza blocchi.
+	proc = admin.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
+	def = proc["current"].(map[string]any)
+	rules, _ = def["rules"].([]any)
+	def["rules"] = append(append([]any{}, rules...),
+		map[string]any{"key": "a_inviata", "name": "Invia da sola", "on": "change:fase_auto", "when": "fase_auto: inviata", "actions": []any{
+			act("set_phase", map[string]any{"phase": "Inviata", "comment": "Inviata da {{regola}}"}),
+		}},
+		// Entrando in Inviata passa al triage: è il secondo passo della catena, quindi le regole
+		// di Triage non scattano più.
+		map[string]any{"key": "catena_fase", "name": "Dritta al triage", "on": "enter:Inviata", "actions": []any{
+			act("set_phase", map[string]any{"phase": "Triage"}),
+		}},
+		map[string]any{"key": "in_triage", "name": "Commento del triage", "on": "enter:Triage", "actions": []any{
+			act("add_comment", map[string]any{"text": "In triage"}),
+		}},
+		// Da Triage a Prioritizzazione non c'è un passaggio: non applicata.
+		map[string]any{"key": "salto", "name": "Salto di fase", "on": "change:fase_auto", "when": "fase_auto: salta", "actions": []any{
+			act("set_phase", map[string]any{"phase": "Prioritizzazione"}),
+		}},
+		// Il ritorno in Bozza chiede una motivazione: senza, non applicata.
+		map[string]any{"key": "indietro", "name": "Torna in bozza", "on": "change:fase_auto", "when": "fase_auto: indietro", "actions": []any{
+			act("set_phase", map[string]any{"phase": "Bozza"}),
+		}},
+	)
+	admin.do("PUT", "/api/v1/processes/demand_standard/draft", map[string]any{"definition": def, "notes": "Cambia fase"}, http.StatusOK)
+	admin.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{"notes": "Cambia fase"}, http.StatusOK)
+	cID, cKey := newRequest("Richiesta che si muove da sola")
+	patch(cID, map[string]any{"fase_auto": "inviata"})
+	c := element(cKey)
+	if c["state"] != "Triage" {
+		t.Fatalf("fase dopo «cambia fase» e la catena: %v", c["state"])
+	}
+	if comments(cID) != 0 {
+		t.Fatal("le regole del secondo passo della catena non scattano")
+	}
+	if n := count(`select count(*) from activities where element_id = $1 and kind = 'state' and added->>'rule' is not null`, cID); n != 2 {
+		t.Fatalf("passaggi fatti dalle regole nella storia: %d", n)
+	}
+	if n := count(`select count(*) from activities where element_id = $1 and kind = 'state' and added->>'comment' = 'Inviata da Invia da sola'`, cID); n != 1 {
+		t.Fatalf("motivazione da modello: %d", n)
+	}
+	if n := auditCount(`action = 'element.transition' and entity_id = $2 and payload->>'rule' = 'catena_fase'`, cID); n != 1 {
+		t.Fatalf("audit del passaggio fatto dalla regola: %d", n)
+	}
+	patch(cID, map[string]any{"fase_auto": "salta"})
+	patch(cID, map[string]any{"fase_auto": "indietro"})
+	if c = element(cKey); c["state"] != "Triage" {
+		t.Fatalf("i passaggi non ammessi non cambiano la fase: %v", c["state"])
+	}
+	// Il registro delle esecuzioni: le due regole di fase applicate (dopo quelle della creazione),
+	// due non applicate con il motivo.
+	runsOf := func(q string) []map[string]any {
+		var out []map[string]any
+		for _, it := range admin.do("GET", "/api/v1/automation/runs?"+q, nil, http.StatusOK)["items"].([]any) {
+			if m := it.(map[string]any); m["element_key"] == cKey {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	if got := runsOf("process=demand_standard&status=applied&days=7"); len(got) != 4 || got[0]["rule_key"] != "a_inviata" || got[1]["rule_key"] != "catena_fase" || got[0]["note"] != "fase: Bozza → Inviata" || got[0]["process_key"] != "demand_standard" {
+		t.Fatalf("esecuzioni applicate: %v", got)
+	}
+	notApplied := runsOf("status=not_applied")
+	if len(notApplied) != 2 || notApplied[0]["rule_key"] != "indietro" || !strings.Contains(notApplied[0]["note"].(string), "motivazione") ||
+		!strings.Contains(notApplied[1]["note"].(string), "non previsto") {
+		t.Fatalf("esecuzioni non applicate: %v", notApplied)
+	}
+	if got := runsOf("status=problems&limit=1"); len(got) != 1 {
+		t.Fatalf("filtro dei problemi con limite: %v", got)
+	}
+	admin.do("GET", "/api/v1/automation/runs?status=strano", nil, http.StatusUnprocessableEntity)
+	// I giri a tempo di prima sono nel registro, come esecuzioni di sistema.
+	if n := count(`select count(*) from automation_log where system and rule_key in ('promemoria', 'settimanale')`); n < 4 {
+		t.Fatalf("giri a tempo nel registro: %d", n)
 	}
 }

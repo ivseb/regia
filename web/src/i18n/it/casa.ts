@@ -91,6 +91,8 @@ export default {
   "casa.indice.e.fields.d": "Quali dati raccoglie ogni tipo, da quale fase sono obbligatori e quando si vedono.",
   "casa.indice.e.processes.t": "Processi, fasi e gate",
   "casa.indice.e.processes.d": "Fasi, passaggi, gate e regole di ogni processo; quando si applica e con che priorità.",
+  "casa.indice.e.automations.t": "Automazioni",
+  "casa.indice.e.automations.d": "Le esecuzioni delle regole dei processi con il loro esito; giri a tempo accesi o sospesi e ora del giro giornaliero.",
   "casa.indice.e.reviews.t": "Valutazioni",
   "casa.indice.e.reviews.d": "Team valutatori, tipi di valutazione, questionari, sollecito ed escalation; quando si apre una valutazione.",
   "casa.indice.e.progress.t": "Status report e portale",

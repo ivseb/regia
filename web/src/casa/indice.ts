@@ -34,6 +34,7 @@ const DEFS: Def[] = [
   { id: "types", goal: "types", to: "/configurazione/tipi", perms: ["tenant.admin"] },
   { id: "fields", goal: "types", to: "/configurazione/campi", perms: ["fields.admin", "tenant.admin"] },
   { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"] },
+  { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"] },
   { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"] },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },
   { id: "progress", goal: "processes", to: "/configurazione/avanzamento", perms: ["portfolio.admin", "tenant.admin"] },

@@ -388,6 +388,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/processes/{ref}/rules/{rule}/runs", pa(s.ruleRuns))
 	mux.HandleFunc("GET /api/v1/automation/settings", pa(s.automationSettings))
 	mux.HandleFunc("PUT /api/v1/automation/settings", pa(s.setAutomationSettings))
+	mux.HandleFunc("GET /api/v1/automation/runs", pa(s.automationRuns))
 	mux.HandleFunc("POST /api/v1/processes/{ref}/check", pa(s.checkDefinition))
 
 	mux.HandleFunc("GET /api/v1/teams", inTenant(s.listTeams))

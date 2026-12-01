@@ -248,6 +248,9 @@ func (s *Service) CheckAutomationsTenant(ctx context.Context, d *db.DB, tenantID
 		if _, err := tx.Exec(ctx, `delete from rule_runs where status = 'skipped' and fired_at < $1`, now.AddDate(0, 0, -skippedKeepDays)); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `delete from automation_log where at < $1`, now.AddDate(0, 0, -logKeepDays)); err != nil {
+			return err
+		}
 		loc = TenantLocation(ctx, tx)
 		local := now.In(loc)
 		today = dateOnly(local)
@@ -484,6 +487,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 		}
 		var notes []string
 		failed := ""
+		did := false
 		for _, a := range c.r.rule.Actions {
 			actx := context.WithValue(withRule(ctx, id, automationKinds[a.Kind]), runKey{}, run)
 			note, err := s.runRuleAction(actx, sp, system, el, a)
@@ -500,6 +504,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 				failed = err.Error()
 				break
 			}
+			did = true
 			if note != "" {
 				notes = append(notes, note)
 			}
@@ -519,6 +524,17 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 			p["note"] = note
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "automation.run", EntityType: el.TypeKey, EntityID: el.ID, Payload: p}); err != nil {
+			return err
+		}
+		// Il registro delle esecuzioni (automation_log.go): gli errori e le esecuzioni che hanno fatto qualcosa.
+		switch {
+		case failed != "":
+			err = logRun(ctx, tx, run, el.ID, "", RunError, failed)
+		case did:
+			st, n := runOutcome(notes)
+			err = logRun(ctx, tx, run, el.ID, "", st, n)
+		}
+		if err != nil {
 			return err
 		}
 		ok = failed == ""

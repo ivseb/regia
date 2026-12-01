@@ -21,4 +21,5 @@ export default {
   "errors.validation.rule.review_scope": "Questo tipo di valutazione non si apre dagli elementi di questo processo: i tipi per richiesta e impatto si aprono dal processo delle richieste, quelli per progetto e work package dai processi del progetto.",
   "errors.validation.rule.field_unknown": "Il campo dell'evento «cambia il campo» non è del tipo di elemento.",
   "errors.validation.rule.date_unknown": "La data dell'evento a tempo non è del tipo di elemento.",
+  "errors.validation.rule.phase_target_unknown": "La fase di arrivo dell'azione «Cambia fase» non esiste nel processo.",
 } satisfies Source;

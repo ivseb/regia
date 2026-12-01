@@ -238,6 +238,16 @@ func Validate(w *Workflow) []Problem {
 				if (a.Group == "") == (a.Member == "") {
 					errc("validation.rule.target_required", ap, "indica un gruppo oppure un membro")
 				}
+			case ActionSetPhase:
+				// Il parametro mancante lo segnala validateRefs (param_required); qui la fase deve
+				// esistere e almeno un passaggio non di sistema deve portarci.
+				if to := strings.TrimSpace(a.Params["phase"]); to != "" {
+					if !hasPhase(to) {
+						errc("validation.rule.phase_target_unknown", ap+".params.phase", "la fase %q non esiste", to)
+					} else if !slices.ContainsFunc(w.Transitions, func(t Transition) bool { return !t.System && strings.EqualFold(t.To, to) }) {
+						warn(ap+".params.phase", "nessun passaggio porta alla fase %q: l'azione non si applicherà", to)
+					}
+				}
 			case "":
 				errc("validation.rule.kind_required", ap+".kind", "indica il tipo di azione")
 			default:

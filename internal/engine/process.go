@@ -336,6 +336,8 @@ func (s *Service) runRulesWith(ctx context.Context, tx pgx.Tx, actor Actor, el *
 			}
 			run.Facts = f
 		}
+		var notes []string
+		did := false
 		for _, a := range r.Actions {
 			if kinds != nil && !slices.Contains(kinds, a.Kind) {
 				continue
@@ -351,6 +353,15 @@ func (s *Service) runRulesWith(ctx context.Context, tx pgx.Tx, actor Actor, el *
 			p := run.payload()
 			p["action"], p["note"] = a.Kind, note
 			if err := addActivity(ctx, tx, el.ID, actor.MemberID, "rule", r.Key, p, nil); err != nil {
+				return err
+			}
+			did = true
+			notes = append(notes, note)
+		}
+		// Il registro delle esecuzioni (automation_log.go): solo se la regola ha fatto qualcosa.
+		if did {
+			status, note := runOutcome(notes)
+			if err := logRun(ctx, tx, &run, el.ID, actor.MemberID, status, note); err != nil {
 				return err
 			}
 		}
@@ -388,7 +399,7 @@ func (s *Service) runRuleAction(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	}
 	_ = sp.Rollback(ctx)
 	if msg, ok := userError(err); ok {
-		return "non applicata: " + msg, nil
+		return notAppliedPrefix + msg, nil
 	}
 	return "", err
 }
@@ -423,7 +434,7 @@ func (s *Service) runAction(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 			return "", err
 		}
 		return "", nil
-	case ActionSetField, ActionNotify, ActionComment, ActionCreateLinked, ActionWebhook:
+	case ActionSetField, ActionNotify, ActionComment, ActionCreateLinked, ActionWebhook, ActionSetPhase:
 		return s.runAutomation(ctx, tx, actor, el, a)
 	default:
 		if d, ok := s.hooks.Actions[a.Kind]; ok {

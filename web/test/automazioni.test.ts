@@ -78,6 +78,9 @@ test("azioni delle automazioni in italiano", async () => {
     "crea un elemento «Attività» con titolo «T», collegato con «blocca» (dal nuovo a questo) nello spazio «Operazioni»",
   );
   assert.equal(a({ kind: "webhook", params: { webhook: "Ticketing" } }), "invia il webhook «Ticketing»");
+  assert.equal(a({ kind: "set_phase", params: { phase: "Triage" } }), "porta l'elemento nella fase «Triage»");
+  assert.equal(a({ kind: "set_phase", params: { phase: "Bozza", comment: "Manca il {{campo.costo}}" } }), "porta l'elemento nella fase «Bozza» con la motivazione «Manca il {{campo.costo}}»");
+  assert.equal(a({ kind: "set_phase", params: {} }), "porta l'elemento nella fase «…»");
   // Un testo lungo si accorcia nella frase.
   assert.ok(a({ kind: "add_comment", params: { text: "x".repeat(100) } }).endsWith("…»"));
 });
@@ -107,6 +110,7 @@ test("eventi, azioni e regole in inglese", async () => {
     assert.equal(a({ kind: "set_field", params: { field: "note", mode: "clear" } }), "clear “Note”");
     assert.equal(a({ kind: "notify", params: { message: "Hi", followers: "true" } }), "notify the item's followers: “Hi”");
     assert.equal(a({ kind: "webhook", params: { webhook: "Ticketing" } }), "send the webhook “Ticketing”");
+    assert.equal(a({ kind: "set_phase", params: { phase: "Triage" } }), "move the item to the phase “Triage”");
     assert.equal(ruleSentence(tr, { on: "every:day", actions: [{ kind: "add_comment", params: { text: "Check" } }] }, refs, names), "Every day, then add the comment “Check”.");
     assert.equal(ruleSentence(tr, { on: "at:scadenza:-30", actions: [{ kind: "webhook", params: { webhook: "T" } }] }, refs, names), "When it is 30 days before “Scadenza”, then send the webhook “T”.");
   } finally {

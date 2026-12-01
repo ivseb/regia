@@ -2,6 +2,18 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: automazioni, cambia fase ed esecuzioni
+
+**Azione «Cambia fase».** Una regola può portare l'elemento in un'altra fase: «quando la priorità diventa alta, porta la richiesta in Triage». Vale come il pulsante di una persona: serve un passaggio ammesso dal processo, i gate devono passare, i campi obbligatori devono esserci e, se il passaggio la chiede, la motivazione si scrive nella regola. Se qualcosa manca, la storia dice «non applicata» e perché, e la modifica di chi ha causato l'evento va avanti.
+
+**Pagina «Automazioni».** In Configurazione → Processi c'è l'elenco di tutte le volte che una regola è scattata su un elemento: quando, quale regola, di quale processo, su quale elemento e com'è andata, cioè applicata, non applicata con il motivo o in errore. Si filtra per esito, processo e periodo, e da ogni riga si apre l'elemento.
+
+**Impostazioni dall'interfaccia.** Nella stessa pagina chi amministra i processi accende o sospende le regole a tempo e periodiche, sceglie l'ora del giro giornaliero e quante esecuzioni al massimo per giro.
+
+**Demo.** Il Portale clienti B2B (DEM-3) è approvato dal comitato e ha il suo progetto: la visita guidata mostra anche il passo del progetto.
+
+→ [Automazioni](automazioni.md)
+
 ## 1 dicembre 2026: impatti proposti dall'AI
 
 **Proponi gli impatti.** Nella scheda **Analisi** di una richiesta, con l'AI accesa e l'architettura accesa, chi apre gli impatti trova **Proponi gli impatti**. L'AI legge la richiesta, gli asset citati, il catalogo delle applicazioni con capability e dipendenze e gli impatti delle richieste simili (per testo, stesso richiedente, stessa unità), e propone fino a otto applicazioni, ognuna con motivo, confidenza e fonti. Regia scarta quelle che non esistono o che hanno già un impatto. Spunti le applicazioni, cambi il tipo di intervento se serve e **Crea gli impatti selezionati**; gli esiti contano nella resa delle proposte. → [Intelligenza artificiale](ai.md#14-impatti-proposti-dalla-richiesta)

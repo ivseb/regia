@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -15,6 +16,11 @@ import (
 // non da una persona; solo così si eseguono le transizioni marcate "system".
 type TransitionOpts struct {
 	System bool
+	// Rule: la richiesta viene dall'azione «cambia fase» di una regola (automation_actions.go).
+	// Vale come una persona (niente passaggi di sistema; condizioni, gate, campi obbligatori e
+	// motivazione come sempre) ma con l'autorità della versione pubblicata del processo: non
+	// servono i ruoli del passaggio né i permessi di chi ha causato l'evento.
+	Rule bool
 }
 
 // Transition porta l'elemento nello stato "to" se il workflow lo consente.
@@ -22,7 +28,16 @@ type TransitionOpts struct {
 // o element.write), commento obbligatorio, guardie dei moduli. Poi stato, attività,
 // audit e reazioni dei moduli, tutto nella stessa transazione.
 func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elementID, to, comment string, o TransitionOpts) (*Element, error) {
-	el, err := s.lockForWrite(ctx, tx, actor, elementID)
+	var el *Element
+	var err error
+	if o.Rule {
+		el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = ErrNotFound
+		}
+	} else {
+		el, err = s.lockForWrite(ctx, tx, actor, elementID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +77,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		return nil, invalid("to", "passaggio da %q a %q non previsto dal processo", from.Name, to)
 	}
 	override := false
-	if !o.System {
+	if !o.System && !o.Rule {
 		allowed, ovr, err := s.mayRun(ctx, tx, actor, el, tr)
 		if err != nil {
 			return nil, err
@@ -118,8 +133,11 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		return nil, err
 	}
 	actorID := actor.MemberID
-	if err := addActivity(ctx, tx, el.ID, actorID, "state", "state",
-		map[string]any{"name": target.Name, "comment": comment}, map[string]any{"name": from.Name}); err != nil {
+	added := map[string]any{"name": target.Name, "comment": comment}
+	if run, ok := RunOf(ctx); ok && o.Rule {
+		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola
+	}
+	if err := addActivity(ctx, tx, el.ID, actorID, "state", "state", added, map[string]any{"name": from.Name}); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"from": from.Name, "to": target.Name}
@@ -131,6 +149,9 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	}
 	if len(gates) > 0 {
 		payload["gates"] = gates
+	}
+	if o.Rule {
+		payload = withRuleAudit(ctx, payload)
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "element.transition", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
@@ -154,6 +175,9 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		if err := fn(ctx, tx, ev); err != nil {
 			return nil, err
 		}
+	}
+	if o.Rule {
+		return s.Get(ctx, tx, SystemReader, el.ID)
 	}
 	return s.Get(ctx, tx, Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, el.ID)
 }

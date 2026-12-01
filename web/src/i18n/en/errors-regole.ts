@@ -21,4 +21,5 @@ export default {
   "errors.validation.rule.review_scope": "This review type does not open from the elements of this process: request and impact types open from the request process, project and work package types from the project processes.",
   "errors.validation.rule.field_unknown": "The field of the “field changes” event does not belong to the item type.",
   "errors.validation.rule.date_unknown": "The date of the timed event does not belong to the item type.",
+  "errors.validation.rule.phase_target_unknown": "The target phase of the “Change phase” action does not exist in the process.",
 } satisfies Translation<typeof it>;

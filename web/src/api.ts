@@ -1690,6 +1690,27 @@ export type RuleRunItem = {
   fired_at: string;
 };
 export type AutomationSettings = { enabled: boolean; run_hour: number; max_per_run: number };
+/** Esito di un'esecuzione nel registro delle automazioni. */
+export type AutomationOutcome = "applied" | "not_applied" | "error";
+/** Una riga del registro delle esecuzioni delle automazioni (docs/sviluppo/automazioni.md). */
+export type AutomationRun = {
+  id: number;
+  at: string;
+  rule_key: string;
+  rule_name: string;
+  event: string;
+  process_key?: string;
+  process_name?: string;
+  version?: number;
+  element_key: string;
+  element_title: string;
+  occurrence?: string;
+  status: AutomationOutcome;
+  note?: string;
+  system: boolean;
+  actor?: string;
+};
+export type AutomationRunFilter = { status?: AutomationOutcome | "problems"; process?: string; days?: number; before?: number; limit?: number };
 export type ProcessBundle = {
   format: string;
   key: string;
@@ -1719,6 +1740,12 @@ export const processEditorApi = {
   ruleRuns: (ref: string, rule: string, limit = 50) => call<{ items: RuleRunItem[] }>("GET", `/processes/${q(ref)}/rules/${q(rule)}/runs?limit=${limit}`),
   automationSettings: () => call<AutomationSettings>("GET", "/automation/settings"),
   setAutomationSettings: (s: AutomationSettings) => call<AutomationSettings>("PUT", "/automation/settings", s),
+  automationRuns: (f: AutomationRunFilter = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "" && v !== 0) qs.set(k, String(v));
+    const tail = qs.toString();
+    return call<{ items: AutomationRun[]; more: boolean }>("GET", `/automation/runs${tail ? `?${tail}` : ""}`);
+  },
   catalog: () => call<ProcessCatalog>("GET", "/process-catalog"),
   check: (ref: string, definition: Definition) => call<{ problems: Problem[] }>("POST", `/processes/${q(ref)}/check`, { definition }),
   create: (p: NewProcess) => call<ProcessInfo>("POST", "/processes", p),

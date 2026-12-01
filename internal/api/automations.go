@@ -86,3 +86,28 @@ func (s *Server) setAutomationSettings(w http.ResponseWriter, r *http.Request, p
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+// automationRuns elenca le esecuzioni delle automazioni dell'organizzazione (registro, migrazione
+// 0153), con i filtri della pagina: esito, processo, ultimi N giorni, pagina dopo un id.
+func (s *Server) automationRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	f := engine.AutomationRunFilter{Status: q.Get("status"), Process: q.Get("process")}
+	f.Days, _ = strconv.Atoi(q.Get("days"))
+	f.Limit, _ = strconv.Atoi(q.Get("limit"))
+	f.Before, _ = strconv.ParseInt(q.Get("before"), 10, 64)
+	var items []engine.AutomationRun
+	var more bool
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		items, more, err = s.eng.AutomationRuns(r.Context(), tx, actorOf(r, p), f)
+		return err
+	})
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	if items == nil {
+		items = []engine.AutomationRun{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "more": more})
+}
