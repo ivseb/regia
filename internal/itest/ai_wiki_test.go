@@ -299,15 +299,15 @@ func TestAIWiki(t *testing.T) {
 		t.Fatalf("avvisi ripetuti: %d", n)
 	}
 
-	// --- Esportazione in Markdown.
-	req, _ := http.NewRequest("GET", e.srv.URL+"/api/v1/wiki/export", nil)
+	// --- Esportazione in Markdown (il resto in ai_wiki_condivisione_test.go).
+	req, _ := http.NewRequest("GET", e.srv.URL+"/api/v1/wiki/pages/"+pid+"/export", nil)
 	resp, err := e.ed.c.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(raw), "# Comitato IT") || !strings.Contains(resp.Header.Get("Content-Disposition"), "wiki-") {
+	if resp.StatusCode != 200 || !strings.Contains(string(raw), "titolo: \"Comitato IT\"") || !strings.Contains(resp.Header.Get("Content-Disposition"), "comitato-it.md") {
 		t.Fatalf("esportazione: %d %.200s", resp.StatusCode, raw)
 	}
 

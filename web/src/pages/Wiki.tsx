@@ -4,10 +4,20 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { wikiApi, linkCodes, type WikiChange, type WikiHome as Home, type WikiRevision, type WikiState, type WikiSummary } from "../wikiApi";
+import {
+  wikiApi,
+  linkCodes,
+  type WikiChange,
+  type WikiHome as Home,
+  type WikiPageView as WikiPageViewData,
+  type WikiRevision,
+  type WikiShare,
+  type WikiState,
+  type WikiSummary,
+} from "../wikiApi";
 import { kb } from "../knowledgeApi";
 import { PageMarkdown } from "../kbMarkdown";
-import { Select } from "../select";
+import { EntitySelect, Select } from "../select";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, ago } from "../ui";
 import { useT } from "../i18n/react";
@@ -60,13 +70,6 @@ export function WikiHome() {
         {home.isPending ? <Loading className="text-muted" /> : h && <PageList pages={h.pages} />}
         {h && h.shared.length > 0 && <SharedList pages={h.shared} />}
         <WikiLog stamp={h?.state.last_run_at ?? ""} />
-        {h && h.pages.length > 0 && (
-          <p className="m-0">
-            <a className="touch-44 inline-flex items-center text-accent underline" href={wikiApi.exportUrl} download>
-              {t("ai.wiki.export")}
-            </a>
-          </p>
-        )}
       </div>
     </>
   );
@@ -212,11 +215,22 @@ function PageList({ pages }: { pages: WikiSummary[] }) {
                   })}
                 </span>
                 {p.shared && <span className="font-semibold text-accent">{t("ai.wiki.sharedBadge")}</span>}
+                {!!p.audience && <span className="font-semibold text-accent">{t("ai.wiki.audienceBadge", { count: p.audience })}</span>}
                 {p.promoted_key && <span>{t("ai.wiki.promotedBadge", { key: p.promoted_key })}</span>}
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {pages.length > 0 && (
+        <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <a className="btn touch-44" href={wikiApi.exportUrl} download aria-describedby="wiki-export-help">
+            {t("ai.wiki.exportAll")}
+          </a>
+          <span id="wiki-export-help" className="min-w-0 flex-1 basis-60 text-[12.5px] text-muted">
+            {t("ai.wiki.exportAllHelp")}
+          </span>
+        </p>
       )}
     </section>
   );
@@ -234,7 +248,8 @@ function SharedList({ pages }: { pages: WikiSummary[] }) {
               {p.title}
             </Link>
             <span className="text-[12px] text-muted">
-              {t("ai.wiki.sharedBy", { name: p.owner ?? "" })} · {ago(p.updated_at)}
+              {t("ai.wiki.sharedBy", { name: p.owner ?? "" })} · {p.scope === "scelta" ? t("ai.wiki.scope.chosen") : t("ai.wiki.scope.organization")} ·{" "}
+              {ago(p.updated_at)}
             </span>
           </li>
         ))}
@@ -335,12 +350,9 @@ export function WikiPageView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState(false);
   const [promote, setPromote] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: homeKey });
-  const share = useMutation({
-    mutationFn: (s: boolean) => wikiApi.share(id, s),
-    onSuccess: refresh,
-  });
   const remove = useMutation({
     mutationFn: () => wikiApi.remove(id),
     onSuccess: () => {
@@ -373,13 +385,21 @@ export function WikiPageView({ id }: { id: string }) {
                 })}
               </span>
               {p.shared && <span className="font-semibold text-accent">{t("ai.wiki.sharedBadge")}</span>}
+              {p.mine && !!v?.shares?.length && <span className="font-semibold text-accent">{t("ai.wiki.audienceBadge", { count: v.shares.length })}</span>}
               {p.promoted_key && (
                 <Link to="/documenti/$key" params={{ key: p.promoted_key }}>
                   {t("ai.wiki.promotedBadge", { key: p.promoted_key })}
                 </Link>
               )}
             </p>
-            {!p.mine && <p className="m-0 border-l-2 border-hair pl-3 text-[13px]">{t("ai.wiki.readOnly", { name: p.owner ?? "" })}</p>}
+            {!p.mine && (
+              <div className="flex flex-col gap-2" data-testid="wiki-azioni">
+                <p className="m-0 border-l-2 border-hair pl-3 text-[13px]">{t("ai.wiki.readOnly", { name: p.owner ?? "" })}</p>
+                <a className="btn touch-44 self-start" href={wikiApi.pageExportUrl(id)} download>
+                  {t("ai.wiki.exportPage")}
+                </a>
+              </div>
+            )}
             {p.mine && !editing && (
               <div className="flex flex-wrap gap-2" role="group" aria-label={t("ai.wiki.title")} data-testid="wiki-azioni">
                 <button type="button" className="btn btn-primary touch-44" onClick={() => setEditing(true)}>
@@ -388,9 +408,12 @@ export function WikiPageView({ id }: { id: string }) {
                 <button type="button" className="btn touch-44" aria-expanded={history} onClick={() => setHistory((h) => !h)}>
                   {history ? t("ai.wiki.hideHistory") : t("ai.wiki.history")}
                 </button>
-                <button type="button" className="btn touch-44" disabled={share.isPending} onClick={() => share.mutate(!p.shared)}>
-                  {p.shared ? t("ai.wiki.unshare") : t("ai.wiki.share")}
+                <button type="button" className="btn touch-44" aria-expanded={sharing} onClick={() => setSharing((x) => !x)}>
+                  {t("ai.wiki.sharing.open")}
                 </button>
+                <a className="btn touch-44" href={wikiApi.pageExportUrl(id)} download>
+                  {t("ai.wiki.exportPage")}
+                </a>
                 <button type="button" className="btn touch-44 whitespace-normal" aria-expanded={promote} onClick={() => setPromote((x) => !x)}>
                   {t("ai.wiki.promote")}
                 </button>
@@ -411,8 +434,8 @@ export function WikiPageView({ id }: { id: string }) {
               </div>
             )}
             {confirmDelete && <p className="m-0 text-[12.5px] text-muted">{t("ai.wiki.deleteNote")}</p>}
-            {p.shared && p.mine && <p className="m-0 text-[12.5px] text-muted">{t("ai.wiki.sharedNote")}</p>}
-            <ErrorNote error={share.error ?? remove.error} />
+            <ErrorNote error={remove.error} />
+            {sharing && p.mine && !editing && <SharePanel id={id} shared={p.shared} shares={v?.shares ?? []} />}
             {promote && p.mine && <Promote id={id} />}
             {editing ? (
               <Editor key={p.version} id={id} title={p.title} body={p.body} version={p.version} onDone={() => setEditing(false)} />
@@ -426,6 +449,114 @@ export function WikiPageView({ id }: { id: string }) {
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * Condivisione in sola lettura: con tutta l'organizzazione (non i richiedenti del portale) e/o
+ * con le persone e i gruppi scelti. La separazione la fa il database (migrazione 0160).
+ */
+function SharePanel({ id, shared, shares }: { id: string; shared: boolean; shares: WikiShare[] }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [members, setMembers] = useState<string[]>([]);
+  const [groups, setGroups] = useState<string[]>([]);
+  const after = (v: WikiPageViewData) => {
+    qc.setQueryData(["wiki", "page", id], v);
+    qc.invalidateQueries({ queryKey: homeKey });
+  };
+  const org = useMutation({ mutationFn: (s: boolean) => wikiApi.share(id, s), onSuccess: after });
+  const add = useMutation({
+    mutationFn: () => wikiApi.addShares(id, members, groups),
+    onSuccess: (v) => {
+      after(v);
+      setMembers([]);
+      setGroups([]);
+    },
+  });
+  const drop = useMutation({ mutationFn: (s: WikiShare) => wikiApi.removeShare(id, s.id), onSuccess: after });
+  const taken = useMemo(() => new Set(shares.map((s) => s.target_id)), [shares]);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    add.mutate();
+  }
+  return (
+    <section className="flex flex-col gap-4 border-l-2 border-accent bg-side px-4 py-3" aria-labelledby="wiki-share-title" data-testid="wiki-condivisione">
+      <h2 id="wiki-share-title" className="m-0 text-[15px] font-semibold">
+        {t("ai.wiki.sharing.title")}
+      </h2>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={shared} disabled={org.isPending} onChange={(e) => org.mutate(e.target.checked)} />
+        <span className="flex flex-col gap-0.5">
+          <span className="font-semibold">{t("ai.wiki.sharing.org")}</span>
+          <span className="text-[12.5px] text-muted">{t("ai.wiki.sharing.orgHelp")}</span>
+        </span>
+      </label>
+      <form onSubmit={submit} className="flex flex-col gap-2" aria-labelledby="wiki-share-chosen">
+        <h3 id="wiki-share-chosen" className="m-0 text-[13.5px] font-semibold">
+          {t("ai.wiki.sharing.chosen")}
+        </h3>
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
+            <span className="label" aria-hidden="true">
+              {t("ai.wiki.sharing.people")}
+            </span>
+            <EntitySelect
+              kind="member"
+              multiple
+              className="field w-full"
+              aria-label={t("ai.wiki.sharing.people")}
+              memory="wiki-condivisione-persone"
+              filter={(o) => !o.requester && !taken.has(o.value)}
+              value={members}
+              onChange={setMembers}
+            />
+          </div>
+          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
+            <span className="label" aria-hidden="true">
+              {t("ai.wiki.sharing.groups")}
+            </span>
+            <EntitySelect
+              kind="group"
+              multiple
+              className="field w-full"
+              aria-label={t("ai.wiki.sharing.groups")}
+              memory="wiki-condivisione-gruppi"
+              filter={(o) => !taken.has(o.value)}
+              value={groups}
+              onChange={setGroups}
+            />
+          </div>
+          <button className="btn btn-primary touch-44" disabled={add.isPending || members.length + groups.length === 0}>
+            {t("ai.wiki.sharing.add")}
+          </button>
+        </div>
+      </form>
+      {shares.length === 0 ? (
+        <p className="m-0 text-[13px] text-muted">{t("ai.wiki.sharing.none")}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("ai.wiki.sharing.list")}>
+          {shares.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
+              <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                {s.name} <span className="text-[12px] text-muted">· {s.kind === "group" ? t("ai.wiki.sharing.kindGroup") : t("ai.wiki.sharing.kindMember")}</span>
+              </span>
+              <button
+                type="button"
+                className="btn touch-44 py-1"
+                aria-label={t("ai.wiki.sharing.removeLabel", { name: s.name })}
+                disabled={drop.isPending}
+                onClick={() => drop.mutate(s)}
+              >
+                {t("ai.wiki.sharing.remove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="m-0 text-[12.5px] text-muted">{t("ai.wiki.sharing.readOnly")}</p>
+      <ErrorNote error={org.error ?? add.error ?? drop.error} />
+    </section>
   );
 }
 

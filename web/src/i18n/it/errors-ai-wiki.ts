@@ -15,6 +15,12 @@ export default {
   "errors.wiki.text_invalid": "Testo troppo lungo: al massimo 8000 caratteri.",
   "errors.wiki.space_required": "Scegli lo spazio Knowledge.",
   "errors.wiki.no_member": "La wiki è di chi lavora nell'organizzazione.",
+  "errors.wiki.share_empty": "Scegli almeno una persona o un gruppo.",
+  "errors.wiki.share_self": "La pagina è già tua: scegli altre persone.",
+  "errors.wiki.share_member_invalid": "Persona inesistente o non attiva.",
+  "errors.wiki.share_requester": "I richiedenti del portale non leggono la wiki: scegli chi lavora nell'organizzazione.",
+  "errors.wiki.share_group_invalid": "Gruppo inesistente.",
+  "errors.wiki.share_too_many": "Al massimo 100 persone e gruppi per pagina: usa un gruppo.",
   "errors.ai.wiki_running": "L'aggiornamento della wiki è già in corso.",
   "errors.ai.wiki_no_tools": "Il modello della wiki non sa usare gli strumenti: chi amministra l'organizzazione deve sceglierne un altro.",
 } satisfies Source;

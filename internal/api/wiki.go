@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -19,9 +20,10 @@ import (
 )
 
 // Wiki personale (replica/ai.md §2 punto 1, ondata 4). Ogni persona lavora sulla sua wiki con i
-// suoi permessi: le transazioni hanno il membro (app.member_id), così la RLS della migrazione
-// 0087 lascia vedere solo le sue pagine e quelle che gli altri hanno condiviso. Tutto funziona
-// anche senza AI; «Aggiorna adesso» e l'aggiornamento automatico richiedono la funzione «wiki».
+// suoi permessi: le transazioni hanno il membro (app.member_id), così la RLS delle migrazioni
+// 0087 e 0160 lascia vedere solo le sue pagine e quelle che gli altri hanno condiviso con tutta
+// l'organizzazione o con lei (direttamente o con un suo gruppo). Tutto funziona anche senza AI;
+// «Aggiorna adesso» e l'aggiornamento automatico richiedono la funzione «wiki».
 
 func (s *Server) wikiRoutes(mux *http.ServeMux) {
 	const b = "/api/v1/wiki"
@@ -39,6 +41,9 @@ func (s *Server) wikiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+b+"/pages/{id}/versions/{n}", inTenant(s.wikiVersion))
 	mux.HandleFunc("POST "+b+"/pages/{id}/restore", inTenant(s.wikiRestore))
 	mux.HandleFunc("POST "+b+"/pages/{id}/share", inTenant(s.wikiShare))
+	mux.HandleFunc("POST "+b+"/pages/{id}/shares", inTenant(s.wikiAddShares))
+	mux.HandleFunc("DELETE "+b+"/pages/{id}/shares/{share}", inTenant(s.wikiRemoveShare))
+	mux.HandleFunc("GET "+b+"/pages/{id}/export", inTenant(s.wikiExportPage))
 	mux.HandleFunc("POST "+b+"/pages/{id}/promote", inTenant(s.wikiPromote))
 	mux.HandleFunc("POST "+b+"/revisions/{id}/undo", inTenant(s.wikiUndo))
 }
@@ -128,21 +133,40 @@ func (s *Server) wikiLog(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
-// wikiPageView è la pagina con gli elementi citati, risolti con i permessi di chi legge.
-func (s *Server) wikiPageView(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (any, error) {
+// wikiReadable legge una pagina della persona o condivisa con lei. Le pagine condivise le
+// leggono le persone che lavorano negli spazi, non i richiedenti del portale (lo dice anche la
+// RLS della migrazione 0160).
+func wikiReadable(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*wiki.Page, error) {
 	pg, err := wiki.Get(ctx, tx, actor.MemberID, id)
 	if err != nil {
 		return nil, err
 	}
-	// Le pagine condivise le leggono le persone che lavorano negli spazi, non i richiedenti del portale.
 	if !pg.Mine && !actor.Has("element.read") {
 		return nil, wiki.ErrNotFound
+	}
+	return pg, nil
+}
+
+// wikiPageView è la pagina con gli elementi citati, risolti con i permessi di chi legge; per il
+// proprietario anche le persone e i gruppi con cui l'ha condivisa.
+func (s *Server) wikiPageView(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (any, error) {
+	pg, err := wikiReadable(ctx, tx, actor, id)
+	if err != nil {
+		return nil, err
 	}
 	refs, err := wiki.Refs(ctx, tx, s.eng, actor, pg.Body)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"page": pg, "refs": refs}, nil
+	out := map[string]any{"page": pg, "refs": refs}
+	if pg.Mine {
+		shares, err := wiki.Shares(ctx, tx, actor.MemberID, pg.ID)
+		if err != nil {
+			return nil, err
+		}
+		out["shares"] = shares
+	}
+	return out, nil
 }
 
 func (s *Server) wikiGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -253,6 +277,33 @@ func (s *Server) wikiShare(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// wikiAddShares condivide la pagina con le persone e i gruppi scelti, in sola lettura.
+func (s *Server) wikiAddShares(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Members []string `json:"members"`
+		Groups  []string `json:"groups"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	s.wikiTx(w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if err := wiki.AddShares(r.Context(), tx, p.MemberID, r.PathValue("id"), in.Members, in.Groups); err != nil {
+			return nil, err
+		}
+		return s.wikiPageView(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+// wikiRemoveShare toglie l'accesso a una persona o a un gruppo.
+func (s *Server) wikiRemoveShare(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	s.wikiTx(w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if err := wiki.RemoveShare(r.Context(), tx, p.MemberID, r.PathValue("id"), r.PathValue("share")); err != nil {
+			return nil, err
+		}
+		return s.wikiPageView(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
 // wikiPromote crea una pagina Knowledge dalla pagina della wiki, con i permessi della persona
 // sullo spazio scelto. La pagina della wiki resta com'è; quella Knowledge vive da sola.
 func (s *Server) wikiPromote(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -355,22 +406,49 @@ func (s *Server) wikiRefresh(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
-// wikiExport è la wiki della persona in un file Markdown (i dati personali sono suoi).
+// wikiExport è la wiki della persona in un archivio zip: una cartella con un file Markdown per
+// pagina (i dati personali sono suoi). Solo le sue pagine, mai quelle condivise da altri.
 func (s *Server) wikiExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if p.MemberID == "" {
 		writeProblem(w, r, http.StatusForbidden, "wiki.no_member", "la wiki è di chi lavora nell'organizzazione")
 		return
 	}
-	var md string
+	dir := "wiki-" + time.Now().Format("2006-01-02")
+	var buf bytes.Buffer
+	if err := s.ai.WikiTx(r.Context(), p.TenantID, p.MemberID, true, func(tx pgx.Tx) error {
+		return wiki.Archive(r.Context(), tx, p.MemberID, dir, &buf)
+	}); err != nil {
+		s.wikiError(w, r, err)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/zip")
+	h.Set("Content-Disposition", `attachment; filename="`+dir+`.zip"`)
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(buf.Bytes())
+}
+
+// wikiExportPage è una pagina in un file Markdown: la propria o una condivisa con chi la chiede.
+func (s *Server) wikiExportPage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if p.MemberID == "" {
+		writeProblem(w, r, http.StatusForbidden, "wiki.no_member", "la wiki è di chi lavora nell'organizzazione")
+		return
+	}
+	var pg *wiki.Page
 	if err := s.ai.WikiTx(r.Context(), p.TenantID, p.MemberID, true, func(tx pgx.Tx) error {
 		var err error
-		md, err = wiki.Export(r.Context(), tx, p.MemberID)
+		pg, err = wikiReadable(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
 		return err
 	}); err != nil {
 		s.wikiError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="wiki-`+time.Now().Format("2006-01-02")+`.md"`)
-	_, _ = w.Write([]byte(md))
+	name := wiki.FileName(pg.Title)
+	h := w.Header()
+	h.Set("Content-Type", "text/markdown; charset=utf-8")
+	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write([]byte(wiki.Markdown(*pg)))
 }

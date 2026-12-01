@@ -4,17 +4,23 @@
 //
 // Regole:
 //   - ogni funzione lavora in una transazione del tenant con il membro impostato
-//     (db.TenantOpts.Member): le politiche RLS della migrazione 0087 lasciano leggere e scrivere
-//     solo le pagine della persona, e leggere quelle che gli altri hanno condiviso;
+//     (db.TenantOpts.Member): le politiche RLS delle migrazioni 0087 e 0160 lasciano leggere e
+//     scrivere solo le pagine della persona, e leggere quelle che gli altri hanno condiviso con
+//     tutta l'organizzazione o con lei (direttamente o con un suo gruppo); le query ripetono la
+//     stessa condizione, così la regola vale anche se la RLS mancasse;
 //   - ogni modifica è una revisione con l'istantanea completa: annullare vuol dire tornare
 //     all'istantanea precedente con una revisione nuova, così anche l'annullamento si annulla;
 //   - il pacchetto non chiama il modello: l'aggiornamento con l'AI sta in internal/ai.
 package wiki
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"sort"
@@ -106,6 +112,11 @@ type Summary struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 	Excerpt     string    `json:"excerpt"`
 	Owner       string    `json:"owner,omitempty"`
+	// Audience: per le pagine della persona, con quante persone o gruppi scelti è condivisa.
+	Audience int `json:"audience,omitempty"`
+	// Scope: per le pagine condivise dagli altri, «organizzazione» o «scelta» (con la persona o
+	// con un suo gruppo).
+	Scope string `json:"scope,omitempty"`
 }
 
 // Revision è una modifica della storia.
@@ -134,10 +145,11 @@ type Revision struct {
 const pageCols = `p.id::text, p.title, p.body, p.version, p.updated_by, p.shared, coalesce(p.promoted_key, ''),
 	p.deleted_at is not null, p.created_at, p.updated_at, p.member_id::text = $1, coalesce(m.display_name, '')`
 
-func scanPage(row pgx.Row) (*Page, error) {
+// scanPage legge le colonne di pageCols, più quelle in extra.
+func scanPage(row pgx.Row, extra ...any) (*Page, error) {
 	var p Page
-	err := row.Scan(&p.ID, &p.Title, &p.Body, &p.Version, &p.UpdatedBy, &p.Shared, &p.PromotedKey, &p.Deleted,
-		&p.CreatedAt, &p.UpdatedAt, &p.Mine, &p.Owner)
+	err := row.Scan(append([]any{&p.ID, &p.Title, &p.Body, &p.Version, &p.UpdatedBy, &p.Shared, &p.PromotedKey, &p.Deleted,
+		&p.CreatedAt, &p.UpdatedAt, &p.Mine, &p.Owner}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -150,17 +162,26 @@ func scanPage(row pgx.Row) (*Page, error) {
 	return &p, nil
 }
 
+// sharedWithMember è vera se la pagina p è condivisa con il membro $1, direttamente o con un
+// suo gruppo (appartenenza non scaduta). Ripete la politica RLS della migrazione 0160.
+const sharedWithMember = `exists (select 1 from wiki_shares s where s.page_id = p.id and (s.member_id::text = $1
+	or s.group_id in (select g.group_id from group_members g where g.member_id::text = $1
+		and (g.expires_at is null or g.expires_at > now()))))`
+
+// readable: la pagina è della persona, oppure non è tolta ed è condivisa con tutti o con lei.
+const readable = `(p.member_id::text = $1 or (p.deleted_at is null and (p.shared or ` + sharedWithMember + `)))`
+
 // Get legge una pagina della persona o una pagina condivisa da un'altra persona.
 func Get(ctx context.Context, tx pgx.Tx, member, id string) (*Page, error) {
 	if !uuidRe.MatchString(id) {
 		return nil, ErrNotFound
 	}
 	p, err := scanPage(tx.QueryRow(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.id = $2 and (p.deleted_at is null or p.member_id::text = $1)`, member, id))
+		where p.id = $2 and `+readable, member, id))
 	if err != nil {
 		return nil, err
 	}
-	if p.Deleted || !p.Mine && !p.Shared {
+	if p.Deleted {
 		return nil, ErrNotFound
 	}
 	return p, nil
@@ -174,7 +195,7 @@ func own(ctx context.Context, tx pgx.Tx, member, id string) (*Page, error) {
 	// Prima senza blocco: una pagina condivisa da altri si legge (e la modifica si rifiuta con
 	// un errore chiaro), ma la RLS non la lascia bloccare per la modifica.
 	p, err := scanPage(tx.QueryRow(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.id = $2`, member, id))
+		where p.id = $2 and `+readable, member, id))
 	if err != nil {
 		return nil, err
 	}
@@ -219,28 +240,62 @@ func List(ctx context.Context, tx pgx.Tx, member string) ([]Summary, error) {
 	if err != nil {
 		return nil, err
 	}
+	audience := map[string]int{}
+	rows, err := tx.Query(ctx, `select page_id::text, count(*) from wiki_shares where owner_id::text = $1 group by page_id`, member)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		audience[id] = n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	out := make([]Summary, 0, len(pages))
 	for _, p := range pages {
-		out = append(out, summary(p))
+		s := summary(p)
+		s.Audience = audience[p.ID]
+		out = append(out, s)
 	}
 	return out, nil
 }
 
-// SharedWithMe sono le pagine che le altre persone hanno condiviso.
+// Scope di una pagina condivisa con la persona.
+const (
+	ScopeOrganization = "organizzazione"
+	ScopeChosen       = "scelta"
+)
+
+// SharedWithMe sono le pagine che le altre persone hanno condiviso con tutta l'organizzazione
+// o con la persona (direttamente o con un suo gruppo).
 func SharedWithMe(ctx context.Context, tx pgx.Tx, member string) ([]Summary, error) {
-	rows, err := tx.Query(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.member_id::text <> $1 and p.shared and p.deleted_at is null order by p.updated_at desc limit 100`, member)
+	rows, err := tx.Query(ctx, `select `+pageCols+`, p.shared from wiki_pages p left join members m on m.id = p.member_id
+		where p.member_id::text <> $1 and p.deleted_at is null and (p.shared or `+sharedWithMember+`)
+		order by p.updated_at desc limit 100`, member)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []Summary{}
 	for rows.Next() {
-		p, err := scanPage(rows)
+		var all bool
+		p, err := scanPage(rows, &all)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, summary(*p))
+		s := summary(*p)
+		s.Scope = ScopeChosen
+		if all {
+			s.Scope = ScopeOrganization
+		}
+		out = append(out, s)
 	}
 	return out, rows.Err()
 }
@@ -480,6 +535,118 @@ func SetShared(ctx context.Context, tx pgx.Tx, member, id string, shared bool) (
 		return nil, err
 	}
 	return Get(ctx, tx, member, p.ID)
+}
+
+// Share è una persona o un gruppo con cui la pagina è condivisa (in sola lettura).
+type Share struct {
+	ID string `json:"id"`
+	// Kind: «member» o «group».
+	Kind      string    `json:"kind"`
+	TargetID  string    `json:"target_id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// MaxShares è il numero massimo di persone e gruppi scelti per una pagina.
+const MaxShares = 100
+
+// Shares sono le persone e i gruppi con cui la persona ha condiviso una sua pagina.
+func Shares(ctx context.Context, tx pgx.Tx, member, id string) ([]Share, error) {
+	if !uuidRe.MatchString(id) {
+		return nil, ErrNotFound
+	}
+	rows, err := tx.Query(ctx, `select s.id::text, case when s.member_id is null then 'group' else 'member' end,
+			coalesce(s.member_id, s.group_id)::text, coalesce(m.display_name, g.name, ''), s.created_at
+		from wiki_shares s left join members m on m.id = s.member_id left join groups g on g.id = s.group_id
+		where s.page_id = $2 and s.owner_id::text = $1
+		order by 2 desc, lower(coalesce(m.display_name, g.name, '')), s.id`, member, id)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Share])
+}
+
+// AddShares condivide una pagina della persona con le persone e i gruppi scelti (chi c'è già
+// resta). Non si condivide con sé stessi, con chi non è attivo né con i richiedenti del portale.
+func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, groups []string) error {
+	p, err := own(ctx, tx, member, id)
+	if err != nil {
+		return err
+	}
+	if p.Deleted {
+		return ErrNotFound
+	}
+	if len(members)+len(groups) == 0 {
+		return invalid("members", "wiki.share_empty", "scegli almeno una persona o un gruppo")
+	}
+	for _, m := range members {
+		if !uuidRe.MatchString(m) {
+			return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
+		}
+		if m == member {
+			return invalid("members", "wiki.share_self", "la pagina è già tua: scegli altre persone")
+		}
+		var kind, status string
+		err := tx.QueryRow(ctx, `select member_type, status from members where id = $1`, m).Scan(&kind, &status)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && status != "active" {
+			return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
+		}
+		if err != nil {
+			return err
+		}
+		if kind == "requester" {
+			return invalid("members", "wiki.share_requester", "i richiedenti del portale non leggono la wiki: scegli chi lavora nell'organizzazione")
+		}
+	}
+	for _, g := range groups {
+		var ok bool
+		if uuidRe.MatchString(g) {
+			if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id = $1)`, g).Scan(&ok); err != nil {
+				return err
+			}
+		}
+		if !ok {
+			return invalid("groups", "wiki.share_group_invalid", "gruppo inesistente")
+		}
+	}
+	for _, m := range members {
+		if _, err := tx.Exec(ctx, `insert into wiki_shares (tenant_id, page_id, owner_id, member_id) values (app_tenant(), $1, $2, $3)
+			on conflict do nothing`, p.ID, member, m); err != nil {
+			return err
+		}
+	}
+	for _, g := range groups {
+		if _, err := tx.Exec(ctx, `insert into wiki_shares (tenant_id, page_id, owner_id, group_id) values (app_tenant(), $1, $2, $3)
+			on conflict do nothing`, p.ID, member, g); err != nil {
+			return err
+		}
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `select count(*) from wiki_shares where page_id = $1`, p.ID).Scan(&n); err != nil {
+		return err
+	}
+	if n > MaxShares {
+		return invalid("members", "wiki.share_too_many", "al massimo 100 persone e gruppi per pagina: usa un gruppo")
+	}
+	return nil
+}
+
+// RemoveShare toglie l'accesso a una persona o a un gruppo.
+func RemoveShare(ctx context.Context, tx pgx.Tx, member, id, shareID string) error {
+	if _, err := own(ctx, tx, member, id); err != nil {
+		return err
+	}
+	if !uuidRe.MatchString(shareID) {
+		return ErrNotFound
+	}
+	tag, err := tx.Exec(ctx, `delete from wiki_shares where id = $1 and page_id = $2 and owner_id::text = $3`, shareID, id, member)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // SetPromoted ricorda la pagina Knowledge creata dalla pagina.
@@ -959,21 +1126,118 @@ func Pertinent(pages []Page, text string, keys []string, maxChars int) []Page {
 // Esportazione e conservazione
 // ---------------------------------------------------------------------
 
-// Export è la wiki della persona in un solo file Markdown.
-func Export(ctx context.Context, tx pgx.Tx, member string) (string, error) {
+// Markdown è la pagina in un file Markdown: un'intestazione minima (titolo, data dell'ultima
+// modifica, chiavi degli elementi citate nel testo) e il testo così com'è. Nessun dato di altri
+// moduli: le chiavi sono quelle già scritte nella pagina.
+func Markdown(p Page) string {
+	return frontMatter(p) + p.Body + "\n"
+}
+
+func frontMatter(p Page) string {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(p.Title) // stringa tra virgolette, valida anche in YAML
+	keys, _ := Tokens(p.Body)
+	return fmt.Sprintf("---\ntitolo: %s\ndata: %s\nchiavi: [%s]\n---\n\n", strings.TrimSpace(b.String()),
+		p.UpdatedAt.UTC().Format(time.RFC3339), strings.Join(keys, ", "))
+}
+
+var slugFold = strings.NewReplacer("à", "a", "á", "a", "â", "a", "ä", "a", "è", "e", "é", "e", "ê", "e", "ì", "i", "í", "i",
+	"ò", "o", "ó", "o", "ô", "o", "ö", "o", "ù", "u", "ú", "u", "ü", "u", "ç", "c", "ñ", "n", "ß", "ss")
+
+// FileName è il nome del file di una pagina: il titolo in minuscolo, senza accenti, con i
+// trattini, e l'estensione .md.
+func FileName(title string) string {
+	s := slugFold.Replace(strings.ToLower(title))
+	var b strings.Builder
+	dash := true
+	for _, c := range s {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
+			b.WriteRune(c)
+			dash = false
+		} else if !dash {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if len(out) > 60 {
+		out = strings.Trim(out[:60], "-")
+	}
+	if out == "" {
+		out = "pagina"
+	}
+	return out + ".md"
+}
+
+var (
+	mdLinkRe   = regexp.MustCompile(`\[([^\]\n]*)\]\(([^)\s]+)\)`)
+	pageLinkRe = regexp.MustCompile(`^(?:https?://[^/\s]+)?/profilo/wiki/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?(?:\?[^#\s]*)?(#[^\s]*)?$`)
+)
+
+// RelinkPages riscrive i link Markdown alle pagine della wiki (/profilo/wiki/<id>, anche con
+// l'indirizzo completo) in link relativi ai file, per le pagine in files (id → nome del file).
+// I blocchi di codice restano com'erano; i link ad altre pagine pure.
+func RelinkPages(md string, files map[string]string) string {
+	lines := strings.Split(md, "\n")
+	inCode := false
+	for i, line := range lines {
+		if fenceRe.MatchString(line) {
+			inCode = !inCode
+			continue
+		}
+		if inCode || !strings.Contains(line, "/profilo/wiki/") {
+			continue
+		}
+		lines[i] = mdLinkRe.ReplaceAllStringFunc(line, func(link string) string {
+			m := mdLinkRe.FindStringSubmatch(link)
+			pm := pageLinkRe.FindStringSubmatch(m[2])
+			if pm == nil {
+				return link
+			}
+			name, ok := files[pm[1]]
+			if !ok {
+				return link
+			}
+			return "[" + m[1] + "](" + name + pm[2] + ")"
+		})
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Archive scrive la wiki della persona in uno zip: una cartella (dir) con un file Markdown per
+// pagina e i link tra le pagine riscritti come link relativi ai file. Solo le pagine della
+// persona, mai quelle che gli altri le hanno condiviso.
+func Archive(ctx context.Context, tx pgx.Tx, member, dir string, w io.Writer) error {
 	pages, err := All(ctx, tx, member)
 	if err != nil {
-		return "", err
+		return err
 	}
 	sort.SliceStable(pages, func(i, j int) bool { return strings.ToLower(pages[i].Title) < strings.ToLower(pages[j].Title) })
-	var b strings.Builder
-	for i, p := range pages {
-		if i > 0 {
-			b.WriteString("\n\n---\n\n")
+	files := map[string]string{}
+	used := map[string]bool{}
+	for _, p := range pages {
+		name := FileName(p.Title)
+		base := strings.TrimSuffix(name, ".md")
+		for n := 2; used[name]; n++ {
+			name = fmt.Sprintf("%s-%d.md", base, n)
 		}
-		fmt.Fprintf(&b, "# %s\n\n_v%d · %s · %s_\n\n%s\n", p.Title, p.Version, p.UpdatedBy, p.UpdatedAt.UTC().Format(time.RFC3339), p.Body)
+		used[name] = true
+		files[p.ID] = name
 	}
-	return b.String(), nil
+	zw := zip.NewWriter(w)
+	for _, p := range pages {
+		p.Body = RelinkPages(p.Body, files)
+		fw, err := zw.CreateHeader(&zip.FileHeader{Name: dir + "/" + files[p.ID], Method: zip.Deflate, Modified: p.UpdatedAt})
+		if err != nil {
+			return err
+		}
+		if _, err := io.WriteString(fw, Markdown(p)); err != nil {
+			return err
+		}
+	}
+	return zw.Close()
 }
 
 // Purge applica la conservazione del tenant alla wiki della persona: le pagine tolte da più di

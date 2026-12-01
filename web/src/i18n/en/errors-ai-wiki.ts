@@ -15,6 +15,12 @@ export default {
   "errors.wiki.text_invalid": "Text too long: up to 8,000 characters.",
   "errors.wiki.space_required": "Choose the Knowledge space.",
   "errors.wiki.no_member": "The wiki belongs to people who work in the organization.",
+  "errors.wiki.share_empty": "Choose at least one person or group.",
+  "errors.wiki.share_self": "The page is already yours: choose other people.",
+  "errors.wiki.share_member_invalid": "This person does not exist or is not active.",
+  "errors.wiki.share_requester": "Portal requesters don't read the wiki: choose people who work in the organization.",
+  "errors.wiki.share_group_invalid": "This group does not exist.",
+  "errors.wiki.share_too_many": "At most 100 people and groups per page: use a group.",
   "errors.ai.wiki_running": "The wiki update is already running.",
   "errors.ai.wiki_no_tools": "The wiki model cannot use tools. An organization admin must choose another one.",
 } satisfies Translation<typeof it>;

@@ -14,6 +14,8 @@ import { tr } from "./i18n/core";
 const SAFE_URL = /^(https?:\/\/|mailto:)/i;
 const ATTACHMENT_URL = /^\/api\/v1\/attachments\/[0-9a-f-]{36}\/content(\?download=1)?$/i;
 const KEY = /^[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]{0,17}$/;
+/** Link a una pagina della wiki personale (/profilo/wiki/<id>): resta nell'app. */
+const WIKI_PAGE = /^\/profilo\/wiki\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 export type Heading = { level: number; text: string; id: string };
 
@@ -132,6 +134,12 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
       if (KEY.test(href)) {
         out.push(
           <Link key={key} to="/e/$key" params={{ key: href }} className="text-accent underline">
+            {label}
+          </Link>,
+        );
+      } else if (WIKI_PAGE.test(href)) {
+        out.push(
+          <Link key={key} to="/profilo/wiki/$id" params={{ id: WIKI_PAGE.exec(href)![1] }} className="text-accent underline">
             {label}
           </Link>,
         );

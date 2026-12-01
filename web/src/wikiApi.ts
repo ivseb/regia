@@ -14,6 +14,10 @@ export type WikiSummary = {
   updated_at: string;
   excerpt: string;
   owner?: string;
+  /** Pagine proprie: con quante persone o gruppi scelti è condivisa. */
+  audience?: number;
+  /** Pagine degli altri: condivisa con tutta l'organizzazione o con te (direttamente o con un tuo gruppo). */
+  scope?: "organizzazione" | "scelta";
 };
 
 export type WikiPage = {
@@ -80,7 +84,17 @@ export type WikiHome = {
   context_tokens: number;
 };
 
-export type WikiPageView = { page: WikiPage; refs: WikiRef[] };
+/** Persona o gruppo con cui una pagina è condivisa (in sola lettura). */
+export type WikiShare = {
+  id: string;
+  kind: "member" | "group";
+  target_id: string;
+  name: string;
+  created_at: string;
+};
+
+/** shares c'è solo per chi possiede la pagina. */
+export type WikiPageView = { page: WikiPage; refs: WikiRef[]; shares?: WikiShare[] };
 
 export type WikiChange = {
   revision: WikiRevision;
@@ -122,9 +136,16 @@ export const wikiApi = {
     call<WikiPageView>("POST", `${b}/pages/${encodeURIComponent(id)}/share`, {
       shared,
     }),
+  addShares: (id: string, members: string[], groups: string[]) =>
+    call<WikiPageView>("POST", `${b}/pages/${encodeURIComponent(id)}/shares`, { members, groups }),
+  removeShare: (id: string, share: string) =>
+    call<WikiPageView>("DELETE", `${b}/pages/${encodeURIComponent(id)}/shares/${encodeURIComponent(share)}`),
   promote: (id: string, space: string) => call<{ key: string }>("POST", `${b}/pages/${encodeURIComponent(id)}/promote`, { space }),
   undo: (revisionId: string) => call<{ page: WikiPage }>("POST", `${b}/revisions/${encodeURIComponent(revisionId)}/undo`),
+  /** Tutta la propria wiki: un archivio .zip con un file Markdown per pagina. */
   exportUrl: "/api/v1/wiki/export",
+  /** Una pagina (propria o condivisa con te) in un file Markdown. */
+  pageExportUrl: (id: string) => `/api/v1/wiki/pages/${encodeURIComponent(id)}/export`,
 };
 
 /**
