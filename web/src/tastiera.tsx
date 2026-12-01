@@ -17,6 +17,8 @@ import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { createKinds, GO_KEYS, isWorkKind, SHORTCUT, useKindLabel, type CreateKind, type ItemAction } from "./shortcuts";
 import { useWorkTypes } from "./typesApi";
+import { startVisita } from "./visita";
+import { DOCS_COME_FUNZIONA } from "./help";
 
 // ---------------------------------------------------------------------
 // Pannello «?»
@@ -60,6 +62,27 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
   const go = GO_KEYS.filter((g) => allowed.has(g.to) || (g.to === "/tempo" && allowed.has("/tempo/report")));
   return (
     <Dialog title={t("tastiera.help.title")} onClose={onClose} wide>
+      {/* Per chi è nuovo: la visita guidata e la pagina che spiega come si collegano le cose. */}
+      <section aria-label={t("visita.start")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
+        <h3 className="m-0 text-[14px] font-bold">{t("visita.start")}</h3>
+        <p className="m-0 text-[13px]">{t("visita.startHint")}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              onClose();
+              startVisita();
+            }}
+          >
+            {t("visita.startButton")}
+          </button>
+          <a href={DOCS_COME_FUNZIONA} target="_blank" rel="noreferrer noopener" className="text-[13px] text-accent underline">
+            {t("visita.docs")}
+            <span className="sr-only"> {t("visita.newTab")}</span>
+          </a>
+        </div>
+      </section>
       <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
         {ROWS.map((g) => (
           <section key={g.title} aria-label={t(g.title)} className="flex flex-col">

@@ -16,6 +16,7 @@ import { tr } from "./i18n/core";
 import { useTypeNames, useWorkTypes } from "./typesApi";
 import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
+import { startVisita } from "./visita";
 
 const RECENT_KEY = "regia.palette.recenti";
 // Tipi cercati dalla palette, nell'ordine in cui compaiono i gruppi dei risultati.
@@ -312,6 +313,9 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     }
     if (onHelp && match(t("tastiera.cmd.help"), t("tastiera.kw.help"))) {
       out.push({ id: "cmd-help", group: cmd, label: t("tastiera.cmd.help"), keyText: "?", run: () => { onHelp(); onClose(); } });
+    }
+    if (match(t("visita.start"), t("visita.keywords"))) {
+      out.push({ id: "cmd-visita", group: cmd, label: t("visita.start"), detail: t("visita.title"), run: () => { onClose(); startVisita(); } });
     }
     // Elementi trovati, con le azioni dirette.
     if (q.length >= 2) {

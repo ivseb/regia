@@ -35,6 +35,7 @@ import { fmtDateTime } from "../i18n/format";
 import { useTypeNames } from "../typesApi";
 import { FaseChip } from "../faseChip";
 import { TypeMark } from "./work-ui";
+import { TermHint, type TermKey } from "../help";
 
 type T = ReturnType<typeof useT>;
 
@@ -222,6 +223,16 @@ function CardAssistantGate({ detail, onTab }: { detail: ElementDetail; onTab: (t
 // ---------------------------------------------------------------------
 // Intestazione
 
+/** I tipi con un «?» accanto all'intestazione: la definizione del glossario e il link a «Come si collegano le cose». */
+const TERM_OF_TYPE: Partial<Record<string, TermKey>> = {
+  business_request: "richiesta",
+  impact: "impatto",
+  project: "progetto",
+  work_package: "workpackage",
+  epic: "epic",
+  story: "story",
+};
+
 function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabKey; onTab: (t: TabKey) => void }) {
   const t = useT();
   const tn = useTypeNames();
@@ -243,6 +254,7 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
           / <span className="font-medium text-accent">{detail.application?.code ? <CatalogId code={detail.application.code} itemKey={el.key} /> : el.key || t("lavoro.elementpage.draft")}</span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
         </span>
+        {TERM_OF_TYPE[el.type] && <TermHint k={TERM_OF_TYPE[el.type]!} />}
         <span className="ml-auto flex items-center gap-2">
           <FollowButton refKey={key} />
           <MoreMenu detail={detail} />
@@ -760,7 +772,7 @@ function PlanPreview({ refKey }: { refKey: string }) {
                   <Link to="/e/$key" params={{ key: k.key }} className="font-mono text-accent no-underline hover:underline">{k.key}</Link> {k.application}
                   {k.team && <span className="text-muted"> · {k.team}</span>}
                 </span>
-                <span className="relative block h-3 bg-hair" aria-label={ok ? t("lavoro.elementpage.fromTo", { from: date(k.start), to: date(k.end) }) : t("lavoro.elementpage.unscheduled")}>
+                <span role="img" className="relative block h-3 bg-hair" aria-label={ok ? t("lavoro.elementpage.fromTo", { from: date(k.start), to: date(k.end) }) : t("lavoro.elementpage.unscheduled")}>
                   {ok && <span className={`absolute top-0 h-3 ${k.state_category === "done" ? "bg-fg" : "bg-accent"}`} style={{ left: `${left}%`, width: `${width}%` }} />}
                 </span>
               </li>

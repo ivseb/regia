@@ -22,6 +22,7 @@ import { ProvaBar } from "./pages/ProvaBar";
 import { OrganizationSuspended } from "./pages/OrganizationSuspended";
 import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
+import { startVisita, useVisita } from "./visita";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
@@ -29,6 +30,8 @@ const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.
 const KeyboardLayer = lazy(() => import("./tastiera").then((m) => ({ default: m.KeyboardLayer })));
 // Pannello «Assistente» (pages/Assistente.tsx): si carica alla prima apertura.
 const AssistantPanel = lazy(() => import("./pages/Assistente").then((m) => ({ default: m.AssistantPanel })));
+// Visita guidata «La storia di una richiesta» (pages/VisitaGuidata.tsx): si carica quando si avvia.
+const VisitaGuidata = lazy(() => import("./pages/VisitaGuidata").then((m) => ({ default: m.VisitaGuidata })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
 const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
 
@@ -94,6 +97,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   }, []);
   const canCreate = createKinds(me).length > 0;
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
+  const visita = useVisita();
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? me.tenants[0]?.name ?? "Regia";
   // Organizzazioni sospese: se l'account non ne ha di attive, la pagina lo dice invece di un errore generico.
   const suspendedOrgs = me.tenants.filter((o) => o.status && o.status !== "active");
@@ -249,6 +253,21 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           return <NavGroup key={key} id={key} sec={sec} path={path} closed={closed.has(key)} onToggle={toggleSection} />;
         })}
         <div className="mt-auto flex flex-col gap-3 border-t border-hair pt-4">
+          {me.active_tenant && (
+            <button
+              type="button"
+              className="flex min-h-11 items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg md:min-h-0"
+              aria-haspopup="dialog"
+              data-testid="avvia-visita"
+              onClick={() => {
+                setMenuOpen(false);
+                startVisita();
+              }}
+            >
+              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold" aria-hidden="true">?</span>
+              {t("visita.start")}
+            </button>
+          )}
           <ThemeSwitch />
           <div className="flex items-center gap-2.5">
             <Link to="/profilo" title={t("shell.profileLink")} className="flex min-w-0 flex-1 items-center gap-2.5 text-fg no-underline hover:text-accent">
@@ -325,6 +344,11 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             }}
             notify={notify}
           />
+        </Suspense>
+      )}
+      {me.active_tenant && visita && (
+        <Suspense fallback={null}>
+          <VisitaGuidata me={me} step={visita.step} />
         </Suspense>
       )}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-20 z-[80] flex justify-center md:bottom-6">
