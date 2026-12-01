@@ -25,6 +25,13 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	// I test calcolano «oggi», «domani» e le scadenze con l'ora della macchina, mentre Regia usa il
+	// fuso dell'organizzazione (predefinito Europe/Rome). Con la macchina in UTC (la CI), tra la
+	// mezzanotte di Roma e quella UTC i due giorni non coincidono e i test sulle date falliscono:
+	// l'ora locale dei test è quindi quella delle organizzazioni di prova.
+	if rome, err := time.LoadLocation("Europe/Rome"); err == nil {
+		time.Local = rome
+	}
 	os.Exit(run(m))
 }
 
