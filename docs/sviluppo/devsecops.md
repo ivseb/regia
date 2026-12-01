@@ -174,3 +174,36 @@ Guida per chi configura in [devsecops-alm.md](../devsecops-alm.md). È il primo 
   - Implementa accesso, sessione, domini e lettura delle collezioni, con un sottoinsieme della sintassi delle query (`campo[valore]`, `>=`, `<=`, `>`, `<`, `<>`, ` or `, condizioni unite da `;`).
   - Un campo sconosciuto risponde 400; le collezioni negate 403.
   - Gli stessi dati (`fakealm.Demo`) e lo stesso server servono ai test.
+
+## DevSecOps, connettore SonarQube in sola lettura
+
+Guida per chi configura in [devsecops-sonar.md](../devsecops-sonar.md). Legge il quality gate e le metriche principali dei progetti di SonarQube Server o SonarQube Cloud associati alle applicazioni. **Non scrive mai** su Sonar: solo GET della Web API pubblica.
+- **Migrazione:** `0157_connettore_sonar.sql`.
+  - Ammette il kind `sonar`.
+  - Crea `code_quality`, con RLS: una riga per progetto associato (`repository_id` → `connector_repositories`), sovrascritta a ogni lettura. Stato del gate (`ok`, `warn`, `error`, `none`), `conditions` in jsonb, metriche (bug, vulnerabilità, hotspot da rivedere, code smell, copertura, duplicazioni, righe), rating A-E, `analysis_at`, `url`, `branch`.
+  - L'applicazione non si copia: è quella confermata in `connector_repositories`, così un cambio di associazione vale subito.
+  - Per i progetti riusa `connector_repositories`: `external_id` e `full_name` = chiave del progetto, `description` `project`, `service_name` con prefisso `sonar:`, `last_error` per l'errore dell'ultima lettura del progetto.
+- **Test:** `go test ./internal/itest -run Sonar` e i package `connectors/sonar/...`; e2e `web/e2e/sonar.spec.ts`.
+- **Codice:**
+  - `connectors/sonar/sonarapi`: client con la sola libreria standard.
+    - Token come `Authorization: Bearer`; a un 401 riprova una volta come utente di Basic (SonarQube 9.x) e lo ricorda (`Basic()`).
+    - `Projects` pagina `api/components/search` (500 per pagina, `organization` se configurata); `Branches`, `LastAnalysis`, `QualityGate`, `Measures` (le chiavi in `Metrics`); `Version` legge il testo semplice.
+    - 429 con `Retry-After` atteso fino a `MaxWait`, 5xx ritentati due volte; il token non compare negli errori.
+  - `connectors/sonar`, un file per parte:
+    - `service.go`: configurazione (`Cloud` dall'indirizzo, organizzazione obbligatoria su Cloud), token cifrato, prova di connessione;
+    - `projects.go`: elenco dei progetti, proposta (`match`: chiave contro i nomi dei servizi e dei repository Git confermati, poi `ghconn.Suggest` sul nome e sulle parti della chiave), conferma;
+    - `sync.go`: lease, elenco dei progetti, poi per ogni progetto confermato rami, gate e metriche (`saveQuality`); 401, rete e limite di velocità fermano, gli altri errori restano sul progetto;
+    - `records.go`: `Qualities` per la scheda dell'applicazione.
+- **Effetti sul modulo devsecops** (SQL diretto su `code_quality`, nessuna dipendenza dal connettore):
+  - `sonarfacts.go`: fatti `sonar_*` sull'applicazione (`registerSonarFacts` in `Register`), solo progetti confermati, non scomparsi, di integrazioni attive;
+  - `gate_quality.go`: regola `code_quality` (`qualityParams` in `gate_policy.go`: `require_analysis`, `max_age_days`).
+- **Collegamento:** `serve.go` crea il servizio con `devsecopsSonar` e avvia `sonarSvc.Run(ctx, time.Minute)`; in `api.New` senza `Options.Sonar` il servizio si crea senza job.
+- **API** (`internal/api/devsecops_sonar.go`):
+  - `/api/v1/devsecops/sonar/integrations[/{id}]` con `test`, `projects`, `projects/{id}` (PUT `{"status","application_id"}`), `projects/accept`, `discover`, `sync` e `runs`: richiede `tenant.admin`, e le modifiche della configurazione solo una sessione;
+  - `GET /api/v1/devsecops/sonar/quality?application=&integration=&limit=` con `element.read`.
+- **Interfaccia:** `/configurazione/integrazioni/sonar` (`Sonar.tsx`), riquadro «Qualità del codice» nella scheda «Servizi e rilasci» dell'applicazione (`SonarQuality.tsx`), regola «Qualità del codice» in Gate di rilascio.
+- **Finto Sonar:** `regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]`, da usare con `--dev`.
+  - Implementa le sette chiamate del client, con paginazione, organizzazione obbligatoria se impostata, 403 sui progetti negati e 404 sugli sconosciuti.
+  - Gli stessi dati (`fakesonar.Demo`) e lo stesso server servono ai test. `fakesonar.DemoRegia` usa le chiavi dei servizi del tenant demo.
+  - Gli script demo (`scripts/dev-demo-novita.sh`) non lo avviano ancora: si aggiungerebbe una parte come quella di ALM, con `start_fake("fake-sonar", port)` e `--regia-demo`, l'integrazione con `{"base_url": f"http://127.0.0.1:{port}", "token": "squ_finto_sviluppo", "private_network": True}`, `projects/accept` delle proposte e una sincronizzazione.
+- **Limiti di questa ondata:** le vulnerabilità di Sonar non entrano nel registro delle vulnerabilità (`findings`); nessuna sorgente di evidenza GRC propria (vale quella del gate superato); un ramo per integrazione; solo l'ultima lettura, niente storico.

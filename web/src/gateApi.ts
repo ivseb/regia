@@ -7,7 +7,7 @@ import { tr } from "./i18n/core";
 const q = encodeURIComponent;
 
 export type GateResult = "pass" | "warn" | "fail";
-export type RuleKind = "requirements" | "vulnerabilities" | "change_approved" | "window" | "checks" | "tests" | "condition";
+export type RuleKind = "requirements" | "vulnerabilities" | "change_approved" | "window" | "checks" | "tests" | "code_quality" | "condition";
 
 export type GateRule = {
   id: string;
@@ -61,6 +61,24 @@ export function testsParams(p: Record<string, unknown> | undefined): TestsParams
     defects_severity: SEVERITIES.includes(v.defects_severity as DefectsSeverity) ? (v.defects_severity as DefectsSeverity) : TESTS_DEFAULTS.defects_severity,
     max_open_defects: int(v.max_open_defects, TESTS_DEFAULTS.max_open_defects, 100000),
     require_results: typeof v.require_results === "boolean" ? v.require_results : TESTS_DEFAULTS.require_results,
+  };
+}
+
+/**
+ * Parametri della regola code_quality (quality gate di Sonar dal connettore in sola lettura):
+ * require_analysis = senza progetti Sonar letti il gate non passa; max_age_days = l'ultima
+ * analisi non può essere più vecchia di tanti giorni (0 = non conta).
+ */
+export type QualityParams = { require_analysis: boolean; max_age_days: number };
+export const QUALITY_DEFAULTS: QualityParams = { require_analysis: false, max_age_days: 0 };
+
+/** I parametri della regola code_quality completi: i mancanti o sbagliati prendono il predefinito. */
+export function qualityParams(p: Record<string, unknown> | undefined): QualityParams {
+  const v = p ?? {};
+  const days = v.max_age_days;
+  return {
+    require_analysis: typeof v.require_analysis === "boolean" ? v.require_analysis : QUALITY_DEFAULTS.require_analysis,
+    max_age_days: typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= 3650 ? days : QUALITY_DEFAULTS.max_age_days,
   };
 }
 
@@ -212,6 +230,7 @@ export const RULE_NAMES: Record<RuleKind, string> = {
   get window() { return tr("governance.gateapi.finestra_di_rilascio"); },
   get checks() { return tr("governance.gateapi.controlli_della_pipeline"); },
   get tests() { return tr("altro.alm.gate.name"); },
+  get code_quality() { return tr("altro.sonar.gate.name"); },
   get condition() { return tr("governance.gateapi.condizione_libera"); },
 };
 
@@ -222,6 +241,7 @@ export const RULE_HELP: Record<RuleKind, string> = {
   get window() { return tr("governance.gateapi.si_rilascia_solo_nei_giorni"); },
   get checks() { return tr("governance.gateapi.i_controlli_scelti_sono_superati"); },
   get tests() { return tr("altro.alm.gate.help"); },
+  get code_quality() { return tr("altro.sonar.gate.help"); },
   get condition() { return tr("governance.gateapi.una_condizione_sui_dati_dell"); },
 };
 

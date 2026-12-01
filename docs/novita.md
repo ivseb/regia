@@ -2,6 +2,17 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: SonarQube in sola lettura
+
+**Connettore SonarQube.** In Configurazione → Integrazioni → **SonarQube** colleghi SonarQube Server o SonarQube Cloud con il token di un utente tecnico che ha solo il permesso «Browse». Il token è cifrato e non si rivede. Regia legge l'elenco dei progetti e propone l'applicazione di ognuno: dalla chiave, se è il nome di un servizio della pipeline o di un repository già associato, altrimenti dal nome. Tu confermi. Poi legge, a intervallo, il quality gate con le condizioni e le metriche principali dei progetti associati. Non scrive mai su Sonar. → [Connettore SonarQube](devsecops-sonar.md)
+
+**Qualità del codice nella scheda dell'applicazione.** Nella scheda «Servizi e rilasci» di un'applicazione il riquadro **Qualità del codice** mostra, per ogni progetto Sonar:
+- lo stato del quality gate e le condizioni non superate, con valore e soglia;
+- bug, vulnerabilità, hotspot da rivedere, code smell, copertura, duplicazioni e rating;
+- la data dell'ultima analisi e il link al progetto in Sonar.
+
+**Regola «Qualità del codice» nel gate.** Il gate di rilascio può chiedere il quality gate di Sonar superato per tutti i progetti dell'applicazione, anche con un'analisi non più vecchia di tanti giorni. Per regole più fini ci sono i fatti `sonar_*`, per esempio `sonar_copertura: >=80` in una condizione. → [Gate di rilascio e condizioni](devsecops-sonar.md#7-gate-di-rilascio-e-condizioni)
+
 ## 1 dicembre 2026: story proposte dall'AI dall'epic
 
 **Proponi le story.** Nella scheda di un epic, con l'AI accesa e il modulo Work e delivery acceso, chi crea elementi di lavoro trova **Proponi le story** sotto la descrizione. L'AI legge l'epic, da dove nasce (l'impatto con la richiesta, oppure il work package con il progetto), le applicazioni coinvolte e le story che l'epic ha già, e propone fino a dieci story nuove con descrizione, **criteri di accettazione** in elenco e una stima indicativa in punti. Regia scarta le story simili a quelle esistenti, anche scritte con altre parole, e quelle senza criteri. Spunti le story, cambi titolo, criteri, descrizione e punti se serve e **Crea le story selezionate**: nascono sotto l'epic con i criteri nel loro campo, pronti anche per i casi di test proposti dall'AI. Gli esiti contano nella resa delle proposte. → [Intelligenza artificiale](ai.md#15-story-dallepic)

@@ -32,6 +32,7 @@ import (
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	glconn "regia/internal/modules/devsecops/connectors/gitlab"
 	snconn "regia/internal/modules/devsecops/connectors/servicenow"
+	sonarconn "regia/internal/modules/devsecops/connectors/sonar"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
@@ -105,6 +106,8 @@ type Server struct {
 	sn *snconn.Service
 	// DevSecOps: connettore ALM/Quality Center in sola lettura (devsecops_alm.go).
 	alm *almconn.Service
+	// DevSecOps: connettore SonarQube in sola lettura (devsecops_sonar.go).
+	sonar *sonarconn.Service
 	// DevSecOps: API di push, pannello dell'asset, configurazione (piano, passo 21; devsecops.go).
 	dso *devsecops.Service
 	// Knowledge: spazi di documentazione e pagine (piano, passo 19; knowledge.go).
@@ -194,6 +197,9 @@ type Options struct {
 	// DevSecOps, connettore ALM/Quality Center in sola lettura (devsecops_alm.go).
 	// ALM nil = servizio creato qui, senza job periodico.
 	ALM *almconn.Service
+	// DevSecOps, connettore SonarQube in sola lettura (devsecops_sonar.go).
+	// Sonar nil = servizio creato qui, senza job periodico.
+	Sonar *sonarconn.Service
 	// Devsecops è il modulo DevSecOps (piano, passo 21); nil = il server lo registra sul
 	// motore, con la verifica automatica dei requisiti.
 	Devsecops *devsecops.Service
@@ -280,6 +286,8 @@ func New(o Options) *Server {
 	s.servicenowInit(o)
 	// DevSecOps: connettore ALM/Quality Center in sola lettura (devsecops_alm.go).
 	s.almInit(o)
+	// DevSecOps: connettore SonarQube in sola lettura (devsecops_sonar.go).
+	s.sonarInit(o)
 	// Rischi, fornitori ICT e incidenti (piano, passo 20): fatti, azioni e accettazione.
 	s.risk = o.Risk
 	if s.risk == nil && o.Engine != nil {
@@ -532,6 +540,8 @@ func (s *Server) Handler() http.Handler {
 	s.servicenowRoutes(mux)
 	// DevSecOps: ALM/Quality Center in sola lettura, unità, sincronizzazioni e test set (devsecops_alm.go).
 	s.almRoutes(mux)
+	// DevSecOps: SonarQube in sola lettura, progetti, sincronizzazioni e qualità del codice (devsecops_sonar.go).
+	s.sonarRoutes(mux)
 	// DevSecOps: push delle pipeline, pannello, panoramica e configurazione (devsecops.go).
 	s.devsecopsRoutes(mux)
 	s.gateRoutes(mux)

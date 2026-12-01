@@ -19,12 +19,16 @@ import (
 //	                          connettore DevSecOps senza un GitHub vero
 //	regia dev fake-servicenow un finto ServiceNow (incidenti, change, CMDB) con dati inventati
 //	regia dev fake-alm        un finto ALM/Quality Center (test set, esecuzioni, difetti) con dati inventati
+//	regia dev fake-sonar      un finto SonarQube (progetti, quality gate, metriche) con dati inventati
 func cmdDev(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "fake-gitlab" { // un finto GitLab: dev_gitlab.go
 		return cmdDevGitLab(ctx, args[1:])
 	}
 	if len(args) > 0 && args[0] == "fake-alm" { // un finto ALM/Quality Center: dev_alm.go
 		return cmdDevALM(ctx, args[1:])
+	}
+	if len(args) > 0 && args[0] == "fake-sonar" { // un finto SonarQube: dev_sonar.go
+		return cmdDevSonar(ctx, args[1:])
 	}
 	if len(args) > 0 && args[0] == "fake-servicenow" { // un finto ServiceNow: dev_servicenow.go
 		return cmdDevServiceNow(ctx, args[1:])
@@ -33,7 +37,8 @@ func cmdDev(ctx context.Context, args []string) error {
 		return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
 			"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
 			"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
-			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]")
+			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]\n" +
+			"     regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]")
 	}
 	fs := flag.NewFlagSet("dev fake-github", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8122", "indirizzo di ascolto")

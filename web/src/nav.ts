@@ -149,6 +149,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
           { to: "/configurazione/integrazioni/gitea", label: tr("shell.nav.gitea") },
           { to: "/configurazione/integrazioni/servicenow", label: tr("shell.nav.servicenow") },
           { to: "/configurazione/integrazioni/alm", label: tr("shell.nav.alm") },
+          { to: "/configurazione/integrazioni/sonar", label: tr("shell.nav.sonar") },
           { to: "/configurazione/test", label: tr("testing.config.nav") },
           { to: "/configurazione/ai", label: tr("ai.nav.settings") },
           { to: "/configurazione/ai/consumo", label: tr("ai.nav.usage") },

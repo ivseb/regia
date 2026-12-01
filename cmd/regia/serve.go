@@ -127,6 +127,12 @@ func cmdServe(ctx context.Context, args []string) error {
 		return err
 	}
 	go almSvc.Run(ctx, time.Minute)
+	// DevSecOps, connettore SonarQube in sola lettura: quality gate e metriche dei progetti associati.
+	sonarSvc, err := devsecopsSonar(rt.db, box, cfg, log)
+	if err != nil {
+		return err
+	}
+	go sonarSvc.Run(ctx, time.Minute)
 	// Inviti e link della password per email: solo con SMTP (altrimenti link da copiare).
 	var inviteMail notify.Sender
 	if mc := (notify.SMTPConfig{Host: cfg.Collab.SMTPHost, Port: cfg.Collab.SMTPPort, User: cfg.Collab.SMTPUser,
@@ -148,6 +154,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		Gitea:      gtSvc,
 		ServiceNow: snSvc,
 		ALM:        almSvc,
+		Sonar:      sonarSvc,
 		Risk:       riskSvc,
 		GRC:        grcSvc,
 		// Import di progetti: connettori verso Jira o YouTrack nella rete interna solo se consentito.

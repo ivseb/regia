@@ -1009,6 +1009,24 @@ export const almRoute = createRoute({
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
+// DevSecOps: connettore SonarQube in sola lettura (Configurazione → Integrazioni → SonarQube).
+const SonarPage = lazyRouteComponent(() => import("./pages/Sonar"), "SonarPage");
+type SonarTabKey = "integrazioni" | "progetti" | "sincronizzazioni";
+const SONAR_TAB_KEYS: SonarTabKey[] = ["integrazioni", "progetti", "sincronizzazioni"];
+export const sonarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/integrazioni/sonar",
+  validateSearch: (s: Record<string, unknown>): { tab?: SonarTabKey; sel?: string; integrazione?: string } => ({
+    tab: SONAR_TAB_KEYS.includes(s.tab as SonarTabKey) ? (s.tab as SonarTabKey) : undefined,
+    sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
+    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+  }),
+  component: function SonarRoute() {
+    const { tab, sel, integrazione } = sonarRoute.useSearch();
+    return <SonarPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+
 // Conformità (piano, passo 20): Governance → Conformità, caricata alla prima visita. Scheda,
 // normativa, requisito aperto, perimetro e stato delle evidenze stanno nella query.
 const CompliancePage = lazy(() => import("./pages/Compliance").then((m) => ({ default: m.Compliance }))); // i18n-ok: codice TypeScript letto come testo
@@ -1145,6 +1163,7 @@ export const router = createRouter({
     giteaRoute,
     servicenowRoute,
     almRoute,
+    sonarRoute,
     ...devsecopsRoutes,
     ...vulnerabilityRoutes,
     ...pipelineRoutes,

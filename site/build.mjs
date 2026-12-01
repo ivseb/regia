@@ -93,7 +93,7 @@ const GUIDE_GROUPS = [
   ["ai", ["ai", "ai-mcp"]],
   ["process", ["valutazioni", "automazioni"]],
   ["devsecops", ["rilasci", "test-management", "devsecops-api"]],
-  ["connectors", ["devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm"]],
+  ["connectors", ["devsecops-github", "devsecops-gitlab", "devsecops-gitea", "devsecops-servicenow", "devsecops-alm", "devsecops-sonar"]],
   ["grc", ["continuita"]],
   ["reference", ["budget-api", "benchmark", "licenza", "licenze-dipendenze"]],
 ];
@@ -119,6 +119,7 @@ const GUIDE_BLURB = {
   "devsecops-gitea": "Leggere rilasci e commit da Gitea o Forgejo.",
   "devsecops-servicenow": "Incidenti e change da ServiceNow, in sola lettura.",
   "devsecops-alm": "Test set e difetti da ALM/Quality Center, in sola lettura.",
+  "devsecops-sonar": "Quality gate e metriche da SonarQube, in sola lettura.",
   continuita: "BIA, RTO e RPO, incoerenze sul grafo e test di resilienza.",
   "budget-api": "L'API del budget gerarchico.",
   benchmark: "Tempi misurati con un milione di elementi per organizzazione.",

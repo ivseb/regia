@@ -292,6 +292,8 @@ func RuleLabel(kind string) string {
 		return "Controlli della pipeline"
 	case RuleTests:
 		return "Test del change"
+	case RuleCodeQuality:
+		return "Qualità del codice"
 	case RuleCondition:
 		return "Condizione"
 	}
@@ -355,6 +357,8 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 			rs, err = s.ruleChecks(ctx, tx, g, r)
 		case RuleTests:
 			rs, err = s.ruleTests(ctx, tx, g, r)
+		case RuleCodeQuality:
+			rs, err = s.ruleQuality(ctx, tx, g, r)
 		case RuleCondition:
 			rs, err = s.ruleCondition(ctx, tx, g, r)
 		}

@@ -76,6 +76,7 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 	)
 	s.registerVuln(eng)        // vulnerabilità governate (vulnfacts.go)
 	s.registerPolicyFacts(eng) // politica della pipeline (adherence.go, fase 3)
+	s.registerSonarFacts(eng)  // qualità del codice dal connettore Sonar (sonarfacts.go)
 	return s
 }
 

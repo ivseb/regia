@@ -32,13 +32,14 @@ const (
 	RuleCondition       = "condition"       // condizione libera sui fatti
 	RuleChecks          = "checks"          // controlli della pipeline superati
 	RuleTests           = "tests"           // test del change (ALM in lettura, poi test management)
+	RuleCodeQuality     = "code_quality"    // quality gate di Sonar (connettore in lettura)
 	gateWildcard        = "*"               // ambiente: tutti gli altri
 	gateOverrideStage   = "@gate_override"  // approval_policies.stage
 	gateOverrideSubject = "gate_override"   // approval_requests.subject
 	maxGateRules        = 30
 )
 
-var ruleKinds = []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCondition}
+var ruleKinds = []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCodeQuality, RuleCondition}
 
 // GateRule è una regola di un ambiente.
 type GateRule struct {
@@ -286,6 +287,15 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		case "", "critical", "high", "medium", "low":
 		default:
 			return r, bad("la gravità dei difetti è critical, high, medium, low o vuota (non contano)")
+		}
+		out = p
+	case RuleCodeQuality:
+		var p qualityParams
+		if err := strictDecode(r.Params, &p); err != nil {
+			return r, bad("parametri non validi")
+		}
+		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
+			return r, bad("l'età massima dell'analisi va da 0 (non conta) a 3650 giorni")
 		}
 		out = p
 	case RuleCondition:

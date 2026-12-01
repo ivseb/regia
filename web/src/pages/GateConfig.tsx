@@ -10,6 +10,9 @@ import {
   RULE_HELP,
   RULE_NAMES,
   TESTS_DEFAULTS,
+  QUALITY_DEFAULTS,
+  qualityParams,
+  type QualityParams,
   checkLabel,
   gateApi,
   testsParams,
@@ -42,7 +45,7 @@ const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
 
 /** Giorni della settimana abbreviati nella lingua corrente (lunedì = 1). */
 const dayNames = () => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)));
-const KINDS: RuleKind[] = ["requirements", "vulnerabilities", "change_approved", "checks", "tests", "window", "condition"];
+const KINDS: RuleKind[] = ["requirements", "vulnerabilities", "change_approved", "checks", "tests", "code_quality", "window", "condition"];
 
 const asNum = (v: unknown, d: number) => (typeof v === "number" ? v : d);
 const asStr = (v: unknown, d = "") => (typeof v === "string" ? v : d);
@@ -240,8 +243,9 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
                     className="btn py-1 text-[12.5px]"
                     onClick={() => {
                       const base = cfg.default_rules.find((r) => r.kind === k);
-                      const rule: GateRule = base ? { ...base, id: "", enabled: true } : { id: "", kind: k, enabled: true, level: "block", params: k === "condition" ? { when: "", on: "application" } : k === "tests" ? { ...TESTS_DEFAULTS } : {} };
+                      const rule: GateRule = base ? { ...base, id: "", enabled: true } : { id: "", kind: k, enabled: true, level: "block", params: k === "condition" ? { when: "", on: "application" } : k === "tests" ? { ...TESTS_DEFAULTS } : k === "code_quality" ? { ...QUALITY_DEFAULTS } : {} };
                       if (k === "tests") rule.params = testsParams(rule.params);
+                      if (k === "code_quality") rule.params = qualityParams(rule.params);
                       setDraft({ ...draft, rules: [...draft.rules, rule] });
                     }}
                   >
@@ -418,6 +422,7 @@ function RuleEditor({ rule, cfg, disabled, onChange, onRemove }: { rule: GateRul
           )}
           {rule.kind === "checks" && <ChecksField names={asList<string>(p.names)} known={cfg.evidence.check_names} disabled={disabled} onChange={(names) => set({ names })} />}
           {rule.kind === "tests" && <TestsFields p={testsParams(p)} disabled={disabled} onChange={(x) => onChange({ ...rule, params: x })} />}
+          {rule.kind === "code_quality" && <QualityFields p={qualityParams(p)} disabled={disabled} onChange={(x) => onChange({ ...rule, params: x })} />}
           {rule.kind === "window" && <WindowFields p={p} disabled={disabled} set={set} />}
           {rule.kind === "condition" && (
             <div className="flex min-w-0 flex-col gap-2">
@@ -585,6 +590,31 @@ function TestsFields({ p, disabled, onChange }: { p: TestsParams; disabled: bool
       <label className="flex items-center gap-2 text-[13px]">
         <input type="checkbox" disabled={disabled} checked={p.require_results} onChange={(e) => set({ require_results: e.target.checked })} />
         {t("altro.alm.gate.requireResults")}
+      </label>
+    </div>
+  );
+}
+
+/** Regola «Qualità del codice»: il quality gate di Sonar (connettore in sola lettura). */
+function QualityFields({ p, disabled, onChange }: { p: QualityParams; disabled: boolean; onChange: (p: QualityParams) => void }) {
+  const t = useT();
+  const set = (patch: Partial<QualityParams>) => onChange({ ...p, ...patch });
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <label className="flex flex-wrap items-center gap-2 text-[13px]">
+        {t("altro.sonar.gate.maxAge")}
+        <input
+          className="field w-20 py-1 font-mono"
+          inputMode="numeric"
+          disabled={disabled}
+          value={p.max_age_days}
+          onChange={(e) => set({ max_age_days: Math.min(3650, Number(e.target.value.replace(/\D/g, "")) || 0) })}
+        />
+      </label>
+      <span className="text-[12px] text-muted">{t("altro.sonar.gate.maxAgeHelp")}</span>
+      <label className="flex items-center gap-2 text-[13px]">
+        <input type="checkbox" disabled={disabled} checked={p.require_analysis} onChange={(e) => set({ require_analysis: e.target.checked })} />
+        {t("altro.sonar.gate.requireAnalysis")}
       </label>
     </div>
   );
