@@ -87,6 +87,43 @@ export type AICaseProposal = {
   created_at: string;
 };
 export type AICaseProposals = { story: string; story_id: string; space_key: string; existing?: number; skipped?: number; proposals: AICaseProposal[] };
+// Regressione per rischio di un ciclo (funzione «regressione», AI facoltativa).
+export type RiskReason = {
+  kind: "changed" | "files" | "failed" | "bugs" | "dependent" | "application";
+  points: number;
+  ref?: string;
+  title?: string;
+  path?: string;
+  more?: number;
+  at?: string;
+  via?: string;
+  level?: number;
+};
+export type RegressionProposal = {
+  id: string;
+  case_id: string;
+  case_key: string;
+  case_title: string;
+  score: number;
+  reasons: RiskReason[];
+  ai: boolean;
+  ai_reason: string;
+  status: string;
+  created_at: string;
+};
+export type ServiceChanges = { service_id: string; service: string; basis: "release" | "unreleased"; from: string | null; to: string; commits: number };
+export type RegressionView = {
+  proposals: RegressionProposal[];
+  ai_ready: boolean;
+  ai: boolean;
+  ai_error?: string;
+  services?: ServiceChanges[];
+  changed?: number;
+  files?: number;
+  dependents?: number;
+};
+export type RegressionDecided = { added: string[]; failed: { id: string; case_key: string; error: string }[]; discarded: number; proposals: RegressionProposal[] };
+
 export type AICaseAccept = { id: string; title?: string; preconditions?: string; steps?: Step[] };
 export type AICaseDecision = { element: string; space?: string; folder_id?: string; accept?: AICaseAccept[]; discard?: string[] };
 export type AICaseDecided = {
@@ -243,6 +280,9 @@ export const testingApi = {
   aiOpen: (story: string) => call<AICaseProposals>("GET", `${B}/ai/proposals?element=${q(story)}`),
   aiPropose: (story: string) => call<AICaseProposals>("POST", `${B}/ai/proposals`, { element: story }),
   aiDecide: (d: AICaseDecision) => call<AICaseDecided>("POST", `${B}/ai/proposals/decide`, d),
+  regressionOpen: (cycle: string) => call<RegressionView>("GET", `${B}/cycles/${q(cycle)}/regression`),
+  regressionPropose: (cycle: string) => call<RegressionView>("POST", `${B}/cycles/${q(cycle)}/regression`),
+  regressionDecide: (cycle: string, d: { accept?: string[]; discard?: string[] }) => call<RegressionDecided>("POST", `${B}/cycles/${q(cycle)}/regression/decide`, d),
   caseRuns: (ref: string) => call<{ items: CaseRun[] }>("GET", `${B}/cases/${q(ref)}/runs`),
 
   cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${qs(f)}`),

@@ -103,11 +103,11 @@ test.describe("Casi di test dalla story", () => {
     await expect(box.getByText("Creati 2 casi:")).toBeVisible();
     const edited = (await box.getByRole("link").last().textContent())!.trim();
     const { req: api } = await apiAs(playwright, baseURL!, "admin", TENANT);
-    const c = await call<{ preconditions: string; steps: { action: string; expected: string }[] }>(api, "GET", `/api/v1/testing/cases/${edited}`);
+    const c = await call<{ preconditions: string; step_list: { action: string; expected: string }[] }>(api, "GET", `/api/v1/testing/cases/${edited}`);
     await api.dispose();
     expect(c.preconditions).toBe("Cliente con OTP attivo");
-    expect(c.steps[0].expected).toBe("Chiede il codice OTP");
-    expect(c.steps.at(-1)!.action).toBe("Inserisce un OTP scaduto");
+    expect(c.step_list[0].expected).toBe("Chiede il codice OTP");
+    expect(c.step_list.at(-1)!.action).toBe("Inserisce un OTP scaduto");
     const coverage = page.getByRole("region", { name: "Test" });
     await expect(coverage.getByText("Sopra soglia serve la conferma con OTP")).toBeVisible();
     await expect(coverage.getByText("Verifica: Il bonifico sotto soglia parte subito").first()).toBeVisible();

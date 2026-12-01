@@ -56,8 +56,8 @@ Se l'AI è accesa e la funzione **Casi di test dalla story** ha un modello ([Int
 - Propone fino a **sei casi nuovi**: titolo, precondizioni, passi (azione, risultato atteso, dati), il motivo (quale criterio, requisito o bug verifica) e la confidenza (alta se verifica un criterio scritto, media se lo ricava dalla descrizione, bassa se è un'ipotesi).
 - Regia toglie i **doppioni** dei casi esistenti (stesso titolo) e i casi senza passi, e lo dice.
 
-**Decidere.** Ogni proposta ha una casella e il titolo modificabile:
-- **Crea i casi selezionati** crea i casi spuntati, con il titolo come l'hai lasciato, nello spazio della story, in Bozza, con i passi e la relazione «verifica» verso la story;
+**Decidere.** Ogni proposta ha una casella e il titolo modificabile; **Modifica** apre anche le precondizioni e i passi (azione, risultato atteso, dati), con l'aggiunta e la rimozione dei passi:
+- **Crea i casi selezionati** crea i casi spuntati, come li hai lasciati, nello spazio della story, in Bozza, con i passi e la relazione «verifica» verso la story;
 - **Scarta** toglie le proposte spuntate.
 
 Niente si crea finché non scegli. Le proposte restano finché non decidi, così riaprendo la scheda non si rifà la chiamata; le vedi solo tu. **Proponi di nuovo** sostituisce quelle ancora aperte. I casi creati si rileggono e si completano dal piano dei test come gli altri; gli esiti (create, modificate, scartate) contano nella **resa delle proposte** del consumo dell'AI.
@@ -83,6 +83,25 @@ Nella pagina del ciclo:
 **Chiudi il ciclo** impedisce nuove esecuzioni; **Riapri il ciclo** le permette di nuovo. Un caso con esecuzioni non si toglie dal ciclo: si segna come non applicabile.
 
 In cima alla pagina dei cicli, **Da eseguire** elenca i casi assegnati a te nei cicli aperti.
+
+### Regressione per rischio
+
+Nella pagina di un ciclo aperto, chi può scrivere casi trova **Proponi la regressione**. Serve l'applicazione del ciclo: da lì Regia sa quali servizi guardare. Regia cerca, con i tuoi permessi, i casi da rieseguire e per ognuno dà un **punteggio di rischio** con i motivi:
+
+| Motivo | Peso |
+|---|---|
+| il caso verifica un elemento **cambiato in questa versione** (o il suo genitore): un elemento con commit sui servizi dell'applicazione | 5 |
+| il caso verifica lavoro passato che ha toccato **file cambiati adesso** (stesso percorso) | 4 |
+| l'ultima esecuzione del caso, negli ultimi 90 giorni, è **fallita o bloccata** | 3 |
+| il caso verifica **bug aperti** | 2, fino a 4 |
+| il caso è di un'**applicazione dipendente** nel grafo dell'architettura (fino a tre passi) | 2, 1 se non diretta |
+| il caso è dell'applicazione del ciclo (da solo non basta) | 1 |
+
+**Cosa è cambiato.** Per ogni servizio dell'applicazione: se c'è un rilascio con la versione del ciclo, i commit della sua finestra (come nella pagina del rilascio); altrimenti i commit dopo l'ultimo rilascio in produzione. I file cambiati arrivano dai connettori GitHub e Gitea o dall'[API di push dei commit](devsecops-api.md): solo percorso e righe, mai il contenuto. Sopra l'elenco Regia dice su cosa si è basata.
+
+**Con l'AI.** Se la funzione **Regressione per rischio** ha un modello ([Intelligenza artificiale](ai.md), sezione 13), l'AI ordina i casi e spiega ciascuno in una riga; sotto restano i motivi calcolati da Regia. Senza AI, o se l'AI non risponde, la proposta c'è lo stesso, nell'ordine del punteggio.
+
+**Decidere.** Spunti i casi (anche **Seleziona tutti**) e **Aggiungi al ciclo**, oppure **Scarta**. Niente si aggiunge finché non scegli. Le proposte restano finché non decidi e le vedi solo tu; **Ricalcola** sostituisce quelle ancora aperte. I casi già nel ciclo, obsoleti o che non puoi leggere non si propongono. Al massimo 40 casi per volta.
 
 ## Eseguire un test
 

@@ -25,6 +25,10 @@ func (s commitSource) Commits(ctx context.Context, since time.Time, each func(gh
 	return s.cl.Commits(ctx, s.repo, s.branch, since, commitPages, each)
 }
 
+func (s commitSource) CommitFiles(ctx context.Context, sha string) ([]ghapi.ChangedFile, error) {
+	return s.cl.CommitFiles(ctx, s.repo, sha)
+}
+
 func (s commitSource) ClosedPulls(ctx context.Context, each func(ghapi.PullRequest) (bool, error)) error {
 	return s.cl.ClosedPulls(ctx, s.repo, pullPages, each)
 }

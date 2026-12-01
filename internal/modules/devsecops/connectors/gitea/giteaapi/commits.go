@@ -40,3 +40,15 @@ func (c *Client) ClosedPulls(ctx context.Context, repo string, maxPages int, eac
 		return each(x)
 	})
 }
+
+// CommitFiles legge i file cambiati da un commit: Gitea dà percorso e stato, non le righe.
+func (c *Client) CommitFiles(ctx context.Context, repo, sha string) ([]ghapi.ChangedFile, error) {
+	var x struct {
+		Files []ghapi.ChangedFile `json:"files"`
+	}
+	q := url.Values{"stat": {"false"}, "verification": {"false"}, "files": {"true"}}
+	if err := c.Get(ctx, repoPath(repo)+"/git/commits/"+esc(sha), q, &x); err != nil {
+		return nil, err
+	}
+	return x.Files, nil
+}

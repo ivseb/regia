@@ -24,6 +24,21 @@ type Commit struct {
 	URL      string    `json:"url,omitempty"`
 	Source   string    `json:"source,omitempty"` // commit | pull_request
 	PRNumber int       `json:"pr_number,omitempty"`
+	// Files: i file cambiati (percorso e righe, mai il contenuto), facoltativi. Si conservano al
+	// massimo MaxCommitFiles file per commit.
+	Files []CommitFile `json:"files,omitempty"`
+}
+
+// MaxCommitFiles è il tetto di file cambiati conservati per commit.
+const MaxCommitFiles = 300
+
+// CommitFile è un file cambiato da un commit: percorso, stato e righe aggiunte e tolte (nulle se
+// il fornitore non le dà, come Gitea).
+type CommitFile struct {
+	Path      string `json:"path"`
+	Status    string `json:"status,omitempty"` // added | modified | removed | renamed
+	Additions *int   `json:"additions,omitempty"`
+	Deletions *int   `json:"deletions,omitempty"`
 }
 
 // CommitIngestor salva i commit legati agli elementi. Lo implementa il modulo devsecops;

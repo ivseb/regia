@@ -42,6 +42,16 @@ func (c Commit) Who() string {
 	return c.Commit.Author.Name
 }
 
+// ChangedFile è un file cambiato da un commit (GET /repos/{r}/commits/{sha}, campo files; Gitea:
+// GET /repos/{r}/git/commits/{sha}?files=true, senza le righe). Mai il contenuto: la patch non si
+// legge.
+type ChangedFile struct {
+	Filename  string `json:"filename"`
+	Status    string `json:"status"`
+	Additions *int   `json:"additions"`
+	Deletions *int   `json:"deletions"`
+}
+
 // PullRequest è una pull request di un elenco (GET /repos/{r}/pulls). Gitea ha la stessa forma.
 type PullRequest struct {
 	Number         int        `json:"number"`
@@ -97,4 +107,19 @@ func (c *Client) ClosedPulls(ctx context.Context, full string, maxPages int, eac
 		}
 		return each(x)
 	})
+}
+
+// CommitFiles legge i file cambiati da un commit (al massimo i primi 300, come li dà GitHub).
+func (c *Client) CommitFiles(ctx context.Context, full, sha string) ([]ChangedFile, error) {
+	p, err := repoPath(full)
+	if err != nil {
+		return nil, err
+	}
+	var x struct {
+		Files []ChangedFile `json:"files"`
+	}
+	if err := c.Get(ctx, p+"/commits/"+esc(sha), nil, &x); err != nil {
+		return nil, err
+	}
+	return x.Files, nil
 }

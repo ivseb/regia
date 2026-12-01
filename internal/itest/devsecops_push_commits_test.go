@@ -2,6 +2,7 @@ package itest
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -76,6 +77,29 @@ func TestDevsecopsPushCommits(t *testing.T) {
 	bad := body()
 	bad["commits"] = []any{map[string]any{"sha": "c1", "message": key}}
 	bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/commits", bad, http.StatusUnprocessableEntity)
+
+	// File cambiati, facoltativi: si conservano per il commit legato, non per quello senza chiave;
+	// oltre il tetto per commit il push è rifiutato.
+	withFiles := body()
+	files := []any{map[string]any{"path": "src/pdf/genera.go", "status": "modified", "additions": 12, "deletions": 3}, map[string]any{"path": "src/pdf/genera_test.go", "status": "added", "additions": 40}}
+	for _, c := range withFiles["commits"].([]any) {
+		c.(map[string]any)["files"] = files
+	}
+	bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/commits", withFiles, http.StatusOK)
+	var nFiles, adds int
+	if err := d.Owner.QueryRow(ctx, `select count(*), coalesce(sum(additions), 0) from element_commit_files f join tenants t on t.id = f.tenant_id where t.slug = $1`, slug).Scan(&nFiles, &adds); err != nil {
+		t.Fatal(err)
+	}
+	if nFiles != 2 || adds != 52 {
+		t.Fatalf("file cambiati salvati: %d (righe aggiunte %d)", nFiles, adds)
+	}
+	many := make([]any, 301)
+	for i := range many {
+		many[i] = map[string]any{"path": fmt.Sprintf("f%d.go", i)}
+	}
+	tooMany := body()
+	tooMany["commits"].([]any)[0].(map[string]any)["files"] = many
+	bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/commits", tooMany, http.StatusUnprocessableEntity)
 
 	// La scheda dell'elemento ha il commit.
 	cs := list(admin.do("GET", "/api/v1/elements/"+key+"/commits", nil, http.StatusOK)["commits"])

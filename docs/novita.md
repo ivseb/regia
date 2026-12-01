@@ -2,6 +2,20 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: regressione per rischio
+
+**Proponi la regressione.** Nella pagina di un ciclo di test Regia propone i casi da rieseguire, ognuno con un punteggio di rischio e i motivi:
+- verifica qualcosa cambiato in questa versione;
+- verifica lavoro passato che ha toccato gli stessi file;
+- è fallito di recente, o verifica bug aperti;
+- è di un'applicazione che dipende da quella del ciclo.
+
+Spunti i casi e **Aggiungi al ciclo**. Funziona senza AI; con l'AI accesa l'ordine e una riga di spiegazione vengono dal modello, e gli esiti contano nella resa delle proposte. → [Gestione dei test](test-management.md#regressione-per-rischio)
+
+**File cambiati dei commit.** I connettori GitHub e Gitea, e l'API di push dei commit, salvano anche i file cambiati dai commit legati agli elementi: percorso e righe, mai il contenuto. → [API di push](devsecops-api.md)
+
+**Casi proposti dall'AI.** Prima di crearli, oltre al titolo si cambiano anche precondizioni e passi (**Modifica**). → [Gestione dei test](test-management.md#casi-di-test-proposti-dallai)
+
 ## 1 dicembre 2026: casi di test proposti dall'AI e resa delle proposte
 
 **Casi di test dalla story.** La story ha il campo **Criteri di accettazione**, in Markdown. Nella scheda **Test** di una story, con l'AI accesa, **Proponi casi di test** prepara fino a sei casi nuovi:

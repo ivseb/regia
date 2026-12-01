@@ -52,6 +52,7 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if sha == "" || c.At.IsZero() {
 			continue
 		}
+		linked := false
 		closes := map[contract.ElementRef]contract.CloseKey{}
 		for _, ck := range contract.CloseKeys(c.Message) {
 			closes[ck.Ref] = ck
@@ -70,6 +71,7 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 			if id == "" {
 				continue
 			}
+			linked = true
 			source := c.Source
 			if source != "pull_request" {
 				source = "commit"
@@ -104,8 +106,64 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 				}
 			}
 		}
+		// I file cambiati si conservano solo per i commit legati ad almeno un elemento.
+		if linked && len(c.Files) > 0 {
+			if err := saveCommitFiles(ctx, tx, serviceID, clip(sha, 64), c.Files); err != nil {
+				return n, err
+			}
+		}
 	}
 	return n, nil
+}
+
+// saveCommitFiles conserva i file cambiati di un commit (percorso, stato, righe; mai il
+// contenuto), al massimo contract.MaxCommitFiles. Idempotente: un file già visto resta com'era.
+func saveCommitFiles(ctx context.Context, tx pgx.Tx, serviceID, sha string, files []contract.CommitFile) error {
+	var paths, states []string
+	var adds, dels []*int32
+	seen := map[string]bool{}
+	for _, f := range files {
+		p := clip(strings.TrimSpace(f.Path), 1000)
+		if p == "" || seen[p] {
+			continue
+		}
+		if len(paths) >= contract.MaxCommitFiles {
+			break
+		}
+		seen[p] = true
+		paths = append(paths, p)
+		states = append(states, fileStatus(f.Status))
+		adds, dels = append(adds, lines(f.Additions)), append(dels, lines(f.Deletions))
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `insert into element_commit_files (tenant_id, service_id, sha, path, status, additions, deletions)
+		select app_tenant(), $1, $2, p, s, a, d from unnest($3::text[], $4::text[], $5::int[], $6::int[]) as u(p, s, a, d)
+		on conflict do nothing`, serviceID, sha, paths, states, adds, dels)
+	return err
+}
+
+// fileStatus normalizza lo stato del file (GitHub: added, removed, modified, renamed, copied,
+// changed, unchanged; Gitea: added, modified, deleted, renamed).
+func fileStatus(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "added", "copied":
+		return "added"
+	case "removed", "deleted":
+		return "removed"
+	case "renamed":
+		return "renamed"
+	}
+	return "modified"
+}
+
+func lines(n *int) *int32 {
+	if n == nil || *n < 0 {
+		return nil
+	}
+	v := int32(min(*n, 1<<30))
+	return &v
 }
 
 // RecomputeDoraIfEmpty ricalcola le metriche DORA se non ce n'è ancora nessuna (la prima

@@ -519,3 +519,4 @@ def _continuity():
 
 print(f"Novità della demo: fatte {len(done)} parti" + (f", non riuscite: {', '.join(skipped)}" if skipped else "") + ".")
 PY
+bash "$(dirname "$0")/dev-demo-file-cambiati.sh" "$B" || echo "ATTENZIONE: file cambiati dei commit demo non caricati" >&2

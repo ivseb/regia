@@ -8,6 +8,9 @@
 //   - Alla prima lettura (o con Full) si parte da 90 giorni fa.
 //   - Un tetto per giro (MaxCommits, MaxPulls): se lo si raggiunge, i commit più vecchi del
 //     tetto non si leggono e c'è un avviso.
+//   - File cambiati (FileSource, facoltativo): solo per i commit che citano una chiave, al massimo
+//     MaxFileReads per giro e MaxCommitFiles per commit; percorso e righe, mai il contenuto. Un
+//     errore è un avviso: i commit si consegnano lo stesso, senza file.
 package commitsync
 
 import (
@@ -25,6 +28,9 @@ const (
 	// MaxCommits e MaxPulls sono i tetti di elementi letti per repository a ogni giro.
 	MaxCommits = 1000
 	MaxPulls   = 250
+	// MaxFileReads è il tetto di commit di cui si leggono i file cambiati a ogni giro (una
+	// chiamata ciascuno).
+	MaxFileReads = 200
 )
 
 // Cursor è il cursore dei commit di un repository (dentro i cursori del repository).
@@ -40,6 +46,12 @@ type Source interface {
 	Commits(ctx context.Context, since time.Time, each func(ghapi.Commit) (stop bool, err error)) error
 	// ClosedPulls: dalla modificata più di recente; each può fermare (stop).
 	ClosedPulls(ctx context.Context, each func(ghapi.PullRequest) (stop bool, err error)) error
+}
+
+// FileSource legge i file cambiati da un commit. Facoltativa: chi non la implementa consegna i
+// commit senza file.
+type FileSource interface {
+	CommitFiles(ctx context.Context, sha string) ([]ghapi.ChangedFile, error)
 }
 
 // Result è ciò che si è letto: i commit che citano una chiave, il cursore nuovo, gli avvisi.
@@ -116,5 +128,38 @@ func Read(ctx context.Context, src Source, svc contract.Service, cur Cursor, ful
 	if err != nil {
 		return Result{Next: cur}, fmt.Errorf("pull request: %w", err)
 	}
+	if fs, ok := src.(FileSource); ok {
+		if err := readFiles(ctx, fs, &res); err != nil {
+			return Result{Next: cur}, err
+		}
+	}
 	return res, nil
+}
+
+// readFiles aggiunge i file cambiati ai commit che citano una chiave. Un errore del fornitore
+// ferma la lettura dei file con un avviso; solo l'annullamento del contesto è un errore.
+func readFiles(ctx context.Context, fs FileSource, res *Result) error {
+	for i := range res.Commits {
+		if i >= MaxFileReads {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("più di %d commit con una chiave: dei più vecchi non si leggono i file cambiati", MaxFileReads))
+			return nil
+		}
+		files, err := fs.CommitFiles(ctx, res.Commits[i].SHA)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			res.Warnings = append(res.Warnings, fmt.Sprintf("file cambiati non letti: %v", err))
+			return nil
+		}
+		for _, f := range files {
+			if len(res.Commits[i].Files) >= contract.MaxCommitFiles {
+				break
+			}
+			if f.Filename != "" {
+				res.Commits[i].Files = append(res.Commits[i].Files, contract.CommitFile{Path: f.Filename, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions})
+			}
+		}
+	}
+	return nil
 }

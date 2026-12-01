@@ -18,6 +18,8 @@ import (
 //   - questionnaire_ai_proposals (questionari) e test_case_ai_proposals (casi di test dalla story):
 //     accettate, modificate e accettate, scartate; le proposte superate da una nuova richiesta non
 //     contano;
+//   - test_regression_proposals (regressione per rischio): solo le proposte ordinate dall'AI
+//     (ai = true); un caso proposto non si modifica, quindi «modificate» resta vuoto;
 //   - le funzioni che non conservano le proposte (classificazione e GRC) si leggono dalle decisioni
 //     nel registro delle chiamate (righe «regia» con il modello «proposta:…»): si conoscono solo
 //     quelle decise, quindi «in attesa» resta vuoto;
@@ -30,7 +32,7 @@ var YieldDays = []int{30, 90, 365}
 var decisionOnlyFeatures = []string{FeatureTriage, FeatureGRC}
 
 // proposingFeatures sono le funzioni che fanno proposte da decidere.
-var proposingFeatures = []string{"assistente", FeatureDrafts, FeatureTriage, FeatureGRC, FeatureQuestionnaire, FeatureTestCases}
+var proposingFeatures = []string{"assistente", FeatureDrafts, FeatureTriage, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression}
 
 // YieldRow è la resa di una funzione. I puntatori nulli dicono «dato non disponibile».
 type YieldRow struct {
@@ -93,6 +95,9 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		`select '` + FeatureTestCases + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
 			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
 		from test_case_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
+		`select '` + FeatureRegression + `', count(*), count(*) filter (where status = 'accepted'), -1::int8,
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
+		from test_regression_proposals where created_at >= $1 and ai and status <> 'superseded' having count(*) > 0`,
 		`select feature, count(*), count(*) filter (where outcome = 'accepted_by_user'), -1::int8,
 			count(*) filter (where outcome = 'rejected_by_user'), -1::int8, count(*) filter (where outcome = 'error')
 		from ai_calls where created_at >= $1 and provider = 'regia' and model like 'proposta:%' and feature = any($2) group by 1`,

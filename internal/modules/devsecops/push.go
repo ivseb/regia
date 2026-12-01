@@ -56,6 +56,14 @@ func (s *Service) PushCommits(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if strings.TrimSpace(c.SHA) == "" || c.At.IsZero() {
 			return nil, engine.InvalidValue("commits", "commit %d: servono sha e at", i+1)
 		}
+		if len(c.Files) > contract.MaxCommitFiles {
+			return nil, engine.InvalidValue("commits", "commit %d: al massimo %d file cambiati", i+1, contract.MaxCommitFiles)
+		}
+		for _, f := range c.Files {
+			if strings.TrimSpace(f.Path) == "" || (f.Additions != nil && *f.Additions < 0) || (f.Deletions != nil && *f.Deletions < 0) {
+				return nil, engine.InvalidValue("commits", "commit %d: ogni file vuole il percorso e righe non negative", i+1)
+			}
+		}
 	}
 	var serviceID string
 	if err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", clip(name, 200)).Scan(&serviceID); err != nil {

@@ -190,6 +190,15 @@ func Demo(s *Server, now time.Time) {
 		{Name: "ci / Verdict", Status: "completed", Conclusion: "success", CompletedAt: day(1)},
 	})
 
+	// Commit che citano una chiave, con i file cambiati (regressione per rischio): legano qualcosa
+	// solo se nel tenant c'è lo spazio ORD con quegli elementi.
+	s.AddCommit("esempio/ordini-api", "ORD-12 rate: calcolo dell'ultima rata", "dev-due", day(3),
+		File{Path: "src/rate/calcolo.ts", Status: "modified", Additions: 18, Deletions: 4},
+		File{Path: "src/rate/calcolo.test.ts", Status: "modified", Additions: 30, Deletions: 0})
+	s.AddCommit("esempio/ordini-api", "fixes ORD-15 totale dell'ordine con lo sconto", "dev-uno", day(2),
+		File{Path: "src/ordini/totale.ts", Status: "modified", Additions: 6, Deletions: 2},
+		File{Path: "src/rate/calcolo.ts", Status: "modified", Additions: 1, Deletions: 1})
+
 	pag := s.AddRepo("esempio", "pagamenti-api")
 	pag.Description = "Servizio dei pagamenti"
 	s.AddRelease("esempio/pagamenti-api", "v2.1.0", "dev-tre", day(12), nil)

@@ -24,6 +24,16 @@ ricevuta dice i collegamenti nuovi; un invio ripetuto risponde 200. Test:
 - Nuovo ambito `Commits` nello `Scope` (etichetta «commit») e contatore `commits` in `Stats` (collegamenti
   nuovi creati).
 
+## File cambiati (migrazione 0151)
+Per la [regressione per rischio](test-management.md#regressione-per-rischio-0151): percorso, stato e righe aggiunte e tolte dei file cambiati dai commit legati agli elementi, **mai il contenuto** (codice di livello 1).
+- `contract.Commit.Files` (`[]CommitFile{path, status, additions, deletions}`), al massimo `contract.MaxCommitFiles` = 300 per commit.
+- Connettori: `commitsync.FileSource` (facoltativa) legge i file solo dei commit che citano una chiave, al massimo `MaxFileReads` = 200 per giro, una chiamata ciascuno. GitHub: `GET /repos/{r}/commits/{sha}` (`ghapi.CommitFiles`, campo `files`, la patch non si legge). Gitea: `GET /repos/{r}/git/commits/{sha}?files=true` (`giteaapi.CommitFiles`): solo percorso e stato, righe nulle. Un errore è un avviso: i commit si consegnano senza file, il cursore avanza.
+- API di push: `files` facoltativo; oltre 300 file o un file senza percorso o con righe negative → 422.
+- `IngestCommits` → `saveCommitFiles`: solo per i commit legati ad almeno un elemento esistente; tabella `element_commit_files` (tenant, servizio, sha, percorso; stato normalizzato `added|modified|removed|renamed`; righe nulle se non note), RLS, `on conflict do nothing`. I file sono del commit, non dell'elemento.
+- `devsecops.ChangesOf` (`changes.go`): per ogni servizio dell'applicazione la finestra della versione (rilascio con quella versione → `releaseWindow`; altrimenti dopo l'ultimo deploy o rilascio di produzione riuscito, fino ad adesso), gli elementi con commit nella finestra e i file cambiati con il numero di commit.
+- Finto GitHub: `AddCommit` (elenco del branch predefinito senza `path` e singolo commit con i file); `Demo` ne aggiunge due a `esempio/ordini-api`.
+- Test: `commitsync/files_test.go`, `fakegithub/commits_test.go`, `internal/itest/devsecops_commit_elementi_test.go` (Gitea), `devsecops_push_commits_test.go` (push).
+
 ## Riconoscimento delle chiavi
 `contract.CommitKeys`: `\b([A-Z][A-Z0-9]{1,19})-([0-9]+)\b` sul messaggio intero (commit) o su titolo e branch
 (PR); il trattino basso conta come separatore (`HL-12_fix`). `IngestCommits` tiene solo le coppie con uno

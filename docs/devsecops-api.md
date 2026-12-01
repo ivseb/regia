@@ -128,6 +128,7 @@ Per le pipeline senza connettore (Jenkins, Azure DevOps, Bitbucket…): i commit
 
 - `service`: il servizio, già registrato (con un rilascio, un controllo o `POST /services`); se è sconosciuto la risposta è 422.
 - `commits`: al massimo 1000 per invio. Per ognuno `sha` e `at` sono obbligatori; poi `message` (messaggio intero), `branch`, `author` (nome, mai l'email), `url`, e per una pull request unita `source: "pull_request"` con `pr_number`.
+- `files`, facoltativo: i file cambiati dal commit, al massimo 300, ognuno con `path` (obbligatorio), `status` (`added`, `modified`, `removed`, `renamed`) e le righe `additions` e `deletions`. Solo nomi e numeri, mai il contenuto. Si conservano per i commit legati a un elemento e servono alla [regressione per rischio](test-management.md#regressione-per-rischio); rimandare un commit già inviato aggiunge i file che mancano.
 - I commit senza chiavi, o con chiavi di elementi che non esistono, si ignorano. Lo stesso commit inviato di nuovo non crea niente (200).
 
 ```bash

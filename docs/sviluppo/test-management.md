@@ -5,10 +5,11 @@ Il test management nativo di Regia, accanto al connettore ALM in lettura ([devse
 Codice:
 - `internal/modules/testmgmt`: piano dei test (cartelle, casi, passi, versioni, copertura);
 - `internal/api/testing.go`;
-- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139), più `0150_casi_di_test_ai.sql` per i casi proposti dall'AI;
+- migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139), più `0150_casi_di_test_ai.sql` per i casi proposti dall'AI e `0151_regressione_per_rischio.sql` per la regressione per rischio (con i file cambiati dei commit);
 - casi di test proposti dall'AI per una story: `internal/ai/testcases.go` e `internal/api/testing_ai.go`, descritti in [ai.md](ai.md#casi-di-test-dalla-story-internalaitestcasesgo-internalapitesting_aigo-ondata-a);
+- regressione per rischio: `internal/modules/testmgmt/regression.go`, `internal/api/testing_regression.go`, `internal/modules/devsecops/changes.go`, `internal/ai/regression.go` (sotto, [Regressione per rischio](#regressione-per-rischio-0151));
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
-- dati di esempio `scripts/dev-demo-test.sh`.
+- dati di esempio `scripts/dev-demo-test.sh` (con i criteri di accettazione delle story verificate) e `scripts/dev-demo-file-cambiati.sh` (file cambiati dei commit demo, richiamato da `dev-demo-novita.sh`).
 
 ## Modello
 
@@ -121,6 +122,7 @@ Codice:
 | `GET /alm-imports`, `GET /alm-imports/{id}` | migrazioni con stato, fase e numeri | `testing.admin` o `tenant.admin` |
 | `POST /alm-imports/{id}/cancel\|retry\|rollback` | ferma, riesegue, annulla | `testing.admin` o `tenant.admin` |
 | `GET /ai/proposals?element=`, `POST /ai/proposals` `{"element"}`, `POST /ai/proposals/decide` | casi proposti dall'AI per una story, vedi [ai.md](ai.md) | `testing.write` (la lettura: chi le ha chieste) |
+| `GET /cycles/{id}/regression`, `POST /cycles/{id}/regression`, `POST /cycles/{id}/regression/decide` `{"accept":[id],"discard":[id]}` | regressione per rischio, vedi sotto | `testing.write` (la lettura: chi le ha chieste) |
 | `POST /junit?application=&version=&environment=&change=&cycle=&space=` | corpo JUnit XML (`Content-Type: application/xml`, anche gzip, fino a 32 MB); risponde `202` con `cycle`, `tests`, `passed`, `failed`, `skipped`, `cases_created`, `duplicate` | `devsecops.write` o `testing.execute` |
 
 Titolo, descrizione e fase del caso si cambiano con le API generiche degli elementi.
@@ -129,13 +131,33 @@ Audit: `testing.setup`, `testing.folder.create|update|delete`, `testing.case.cre
 
 Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts`).
 
+## Regressione per rischio (0151)
+
+`RegressionCandidates` (`regression.go`) riceve dal chiamante cosa è cambiato (`devsecops.ChangesOf`: elementi con commit nella finestra della versione e file cambiati) e le applicazioni dipendenti (`architecture.Impact`, `dependents`, profondità 3, con i permessi della persona: senza la lettura dell'architettura il segnale manca). Un motivo per tipo e per caso (`RiskReason`, strutturato: il testo lo compone l'interfaccia; `Describe` è l'italiano per il modello):
+
+| Tipo | Come | Punti |
+|---|---|---|
+| `changed` | relazione `verifies` dal caso a un elemento cambiato o al genitore (`parent_id`) di uno cambiato | 5 |
+| `files` | il caso verifica elementi **non cambiati** i cui commit (`element_commit_files` ⋈ `element_commits`, qualunque servizio) hanno toccato un file cambiato adesso; il primo file è quello cambiato da più commit | 4 |
+| `failed` | ultima esecuzione conclusa (`test_runs`, qualunque ciclo) `failed` o `blocked` negli ultimi 90 giorni | 3 |
+| `bugs` | `verifies` verso bug in fase non `done`/`cancelled` | 2, +1 per bug fino a 4 |
+| `dependent` | `ext_test_case.application_id` di un'applicazione dipendente | 2 al primo livello, poi 1 |
+| `application` | `ext_test_case.application_id` dell'applicazione del ciclo; da solo non basta | 1 |
+
+Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la persona non legge; gli elementi citati nei motivi che non legge non compaiono. Al massimo `MaxRegression` = 40, per punteggio e chiave.
+
+- **API** (`testing_regression.go`, `testing.write`): il ciclo deve essere nativo (`validation.testing.imported`) e avere l'applicazione (`validation.testing.regression_application`). Il calcolo è in una transazione in sola lettura, la chiamata all'AI fuori, poi `SaveRegression` in un'altra transazione. La risposta ha anche `services` (finestra per servizio: `basis` `release|unreleased`, `commits`), `changed`, `files`, `dependents`, `ai`, `ai_ready`, `ai_error`.
+- **Proposte:** `test_regression_proposals` (ciclo, caso, posizione, punteggio, `reasons` jsonb, `ai`, `ai_reason`, stato `proposed|accepted|discarded|superseded|failed`, `error`, autore). Una nuova richiesta della persona per lo stesso ciclo supera le aperte; le legge solo chi le ha create.
+- **Decisione:** ogni caso accettato in una transazione sua con `AddItems` (un caso diventato obsoleto non ferma gli altri: `failed` con il motivo); poi `DecideRegression` e, per le proposte ordinate dall'AI, `ai.RegressionDecided`.
+- **Interfaccia:** `pages/test/RegressionProposals.tsx` nella pagina del ciclo (aperto, a chi scrive), testi in `i18n/{it,en}/ai-regressione.ts`.
+
 ## Interfaccia
 
 - `/test`: piano dei test (`pages/test/TestPlanPage.tsx`), voce «Test» nella sezione Lavoro del menu.
 - Pagina del caso: scheda «Passi» (`pages/test/CaseSection.tsx`).
 - Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso; nella story, con la funzione `casi_test` pronta e `testing.write`, i casi proposti dall'AI (`pages/test/AiCaseProposals.tsx`).
 - Criteri di accettazione della story: campo di sistema `criteri_accettazione` del modulo work (testo in Markdown).
-- `/test/cicli` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cicli/$id` (`CyclePage.tsx`), `/test/esecuzioni/$id` (`RunPage.tsx`, il runner).
+- `/test/cicli` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cicli/$id` (`CyclePage.tsx`, con «Proponi la regressione»), `/test/esecuzioni/$id` (`RunPage.tsx`, il runner).
 - Nella pagina del caso, «Esecuzioni» con la storia.
 - `/configurazione/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).
 - Nella certificazione del rilascio l'origine `import` si legge «storico ALM».
@@ -147,5 +169,6 @@ Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts
 - `go test ./internal/itest -run GestioneTest` (permessi, cartelle, versioni, conflitti, copertura, modulo spento; cicli, esecuzioni, bug dal passo, trigger dei difetti, certificazione e gate con il ciclo nativo; JUnit, file rimandato, strumento dei test per organizzazione e applicazione);
 - `go test ./internal/itest -run Alm` (il connettore e il gate con l'origine `alm`);
 - `go test ./internal/itest -run GestioneTestMigrazione` (migrazione completa contro il finto ALM, ripetizione, annullamento, certificazione con lo storico);
+- `go test ./internal/itest -run GestioneTestRegressione` (regressione per rischio con e senza AI, decisioni, resa);
 - `go test ./internal/modules/testmgmt`;
-- `cd web && pnpm e2e e2e/test-management.spec.ts e2e/test-management-alm.spec.ts e2e/lingua-configurazione.spec.ts`.
+- `cd web && pnpm e2e e2e/test-management.spec.ts e2e/test-management-alm.spec.ts e2e/test-regressione.spec.ts e2e/lingua-configurazione.spec.ts`.

@@ -484,6 +484,9 @@ func rules(req ai.Request) Step {
 	if strings.Contains(req.System, ai.QuestionnaireSystemMarker) {
 		return questionnaireRules(req)
 	}
+	if strings.Contains(req.System, ai.RegressionSystemMarker) {
+		return regressionRules(req.Messages[len(req.Messages)-1].Text)
+	}
 	if strings.Contains(req.System, ai.TestCasesSystemMarker) {
 		return testCasesRules(req.Messages[len(req.Messages)-1].Text)
 	}

@@ -63,6 +63,9 @@ var Features = []Feature{
 	// Casi di test dalla story: fino a sei casi proposti da story, criteri, requisiti e bug
 	// collegati e casi esistenti. Non chiama strumenti.
 	{Key: "casi_test", Tier: TierDeep, Active: true},
+	// Regressione per rischio: ordina e spiega in una riga i casi candidati che Regia ha già
+	// calcolato. Facoltativa: senza, la proposta c'è lo stesso. Non chiama strumenti.
+	{Key: "regressione", Tier: TierFast, Active: true},
 }
 
 func featureByKey(key string) (Feature, bool) {

@@ -1,4 +1,4 @@
-# AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story
+# AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio
 
 Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql` e `0089_ai_fornitori_nativi.sql`; test in `internal/itest/ai_test.go`, `ai_ondata2_test.go`, `ai_scheda_test.go`, `ai_wiki_test.go`, `ai_grc_test.go`, `ai_ondata6_test.go` e `query_relazioni_test.go`, nei package `internal/ai/...` e in `web/e2e/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
 
@@ -270,7 +270,19 @@ Funzione `casi_test` (approfondito, senza strumenti). Migrazione `0150_casi_di_t
 
 ### Interfaccia e fornitore finto
 
-`web/src/pages/test/AiCaseProposals.tsx` dentro `CoverageBlock.tsx`; client in `testingApi.ts` (`aiOpen`, `aiPropose`, `aiDecide`), testi in `i18n/{it,en}/ai-casi-test.ts`. `internal/devtools/fakeai/casitest.go`: un caso per ogni riga di elenco dei criteri (confidenza alta, due passi), uno di regressione per ogni bug collegato (media), uno dal titolo se non c'è altro (bassa); in più il titolo del primo caso esistente in maiuscolo e un caso senza passi, che Regia deve scartare.
+`web/src/pages/test/AiCaseProposals.tsx` dentro `CoverageBlock.tsx` (titolo sempre modificabile, «Modifica» apre precondizioni e passi; i passi lasciati vuoti il server li ignora); client in `testingApi.ts` (`aiOpen`, `aiPropose`, `aiDecide`), testi in `i18n/{it,en}/ai-casi-test.ts`. `internal/devtools/fakeai/casitest.go`: un caso per ogni riga di elenco dei criteri (confidenza alta, due passi), uno di regressione per ogni bug collegato (media), uno dal titolo se non c'è altro (bassa); in più il titolo del primo caso esistente in maiuscolo e un caso senza passi, che Regia deve scartare.
+
+## Regressione per rischio (`internal/ai/regression.go`, `internal/api/testing_regression.go`, ondata B)
+
+Funzione `regressione` (rapido, senza strumenti, facoltativa). I candidati e il punteggio li calcola la gestione dei test senza AI (`testmgmt.RegressionCandidates`, vedi [test-management.md](test-management.md#regressione-per-rischio-0151)); qui c'è solo l'ordine con la spiegazione.
+
+- **Messaggio** (`Service.Regression`): `regressionSystem` più `regressionTask` (marcatori `RegressionSystemMarker` e `RegressionTaskMarker`); fra `<dati origine="ciclo">` il ciclo con applicazione, versione, finestre dei servizi e numeri dei cambiamenti, fra `<dati origine="candidati">` una riga per caso con chiave, titolo, punteggio e motivi (`RiskReason.Describe`, in italiano), mascherati. Risposta `{"ordine":[{"caso","motivo"}]}`.
+- **Controlli di Regia:** solo le chiavi dei candidati, una volta; motivo smascherato e tagliato a 300 caratteri; i candidati non citati restano in fondo nell'ordine del punteggio (`reorder` nell'API). Un errore della chiamata non toglie la proposta: `ai_error` con il codice e l'ordine del punteggio.
+- **Proposte:** `test_regression_proposals` (migrazione 0151) con `ai = true` e `ai_reason`. La resa conta solo quelle (`yield.go`: «modificate» non noto, -1). Le decisioni vanno nel registro con `RegressionDecided` (righe `regia`, modello `proposta:regressione`).
+- **Stato:** `regressione` in `Status.features`; la pagina usa `ai_ready` della risposta per il testo d'aiuto.
+- **Fornitore finto** (`internal/devtools/fakeai/regressione.go`): prima i candidati con «fallito» nei motivi, poi per punteggio; motivo «Da rieseguire: » più il primo motivo; in più una chiave inventata (`NONCE-999`) che Regia deve scartare.
+
+Test: `internal/itest/test_regressione_test.go`, `web/e2e/test-regressione.spec.ts`.
 
 ## Server MCP (`internal/ai/mcpserver`)
 

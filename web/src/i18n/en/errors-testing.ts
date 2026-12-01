@@ -3,6 +3,7 @@ import type it from "../it/errors-testing";
 
 export default {
   "errors.validation.testing.ai_nothing": "Choose at least one proposal to create or discard.",
+  "errors.validation.testing.regression_application": "Set the cycle's application: it tells what has changed.",
   "errors.validation.testing.ai_title": "The case title is empty.",
   "errors.validation.testing.not_ready": "Test management is not set up in this organization yet.",
   "errors.validation.testing.space_kind": "Test cases live in work spaces.",

@@ -12,6 +12,7 @@ import { Dialog } from "../work-ui";
 import { executedPct, folderPathOf, testingApi, type CycleView } from "../../testingApi";
 import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
+import { RegressionProposals } from "./RegressionProposals";
 
 export function CyclePage({ id }: { id: string }) {
   const t = useT();
@@ -60,6 +61,7 @@ export function CyclePage({ id }: { id: string }) {
         {d && (
           <>
             <CycleFacts d={d} />
+            {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <section className="flex flex-col gap-2" aria-label={t("testing.cycle.items")}>
               <SectionTitle
                 aside={

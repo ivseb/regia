@@ -101,6 +101,15 @@ func (f *fakeCommitsGitea) server() *httptest.Server {
 		from := min((p-1)*l, len(all))
 		_ = json.NewEncoder(w).Encode(all[from:min(from+l, len(all))])
 	}))
+	// File cambiati di un commit: Gitea dà percorso e stato, non le righe.
+	mux.HandleFunc("GET /api/v1/repos/acme/ordini/git/commits/{sha}", auth(func(w http.ResponseWriter, r *http.Request) {
+		sha := r.PathValue("sha")
+		if r.URL.Query().Get("files") != "true" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"sha":"` + sha + `","files":[{"filename":"src/totale.go","status":"modified"},{"filename":"src/` + sha[:1] + `.go","status":"added"}]}`))
+	}))
 	mux.HandleFunc("GET /api/v1/repos/acme/ordini/pulls", auth(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") != "1" {
 			empty(w, r)
@@ -235,6 +244,16 @@ func TestCommitElementi(t *testing.T) {
 	}
 	if got := countLinks(); got != 4 {
 		t.Fatalf("righe in element_commits: %d", got)
+	}
+	// I file cambiati dei commit legati (due commit e la PR, due file ciascuno), senza righe; il
+	// commit con chiavi inesistenti non lascia file.
+	var nFiles, nAdds, nOrphan int
+	if err := d.Owner.QueryRow(ctx, `select count(*), count(additions), count(*) filter (where sha like 'd%') from element_commit_files where tenant_id = $1`,
+		ten.TenantID).Scan(&nFiles, &nAdds, &nOrphan); err != nil {
+		t.Fatal(err)
+	}
+	if nFiles != 6 || nAdds != 0 || nOrphan != 0 {
+		t.Fatalf("file cambiati: %d righe, %d con le righe aggiunte, %d del commit senza elementi", nFiles, nAdds, nOrphan)
 	}
 	cur := cursorOf()
 	wantAt := now.Add(-4 * day).Format(time.RFC3339)

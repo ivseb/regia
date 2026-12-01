@@ -87,6 +87,7 @@ type Repo struct {
 	Pulls         []*PullRequest
 	Files         map[string]map[string][]byte
 	FileCommits   map[string]time.Time // branch\x00path → ultimo commit
+	Commits       []*Commit            // commit con messaggio e file cambiati (AddCommit), dal più recente
 }
 
 type Release struct {
@@ -365,6 +366,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/deployments/{id}/statuses", s.authed(true, s.deploymentStatuses))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits/{ref}/check-runs", s.authed(true, s.checkRuns))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits", s.authed(true, s.commits))
+	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits/{ref}", s.authed(true, s.commit))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/branches/{branch}", s.authed(true, s.branch))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/contents/{path...}", s.authed(true, s.contents))
 	// Scritture (pulls.go): adozione guidata di Regia.
@@ -838,6 +840,10 @@ func (s *Server) commits(w http.ResponseWriter, r *http.Request) {
 		branch = rp.DefaultBranch
 	}
 	branch = rp.branchOf(branch)
+	if r.URL.Query().Get("path") == "" && branch == rp.DefaultBranch {
+		writeJSON(w, rp.listCommits(r.URL.Query().Get("since")))
+		return
+	}
 	at, ok := rp.FileCommits[branch+"\x00"+r.URL.Query().Get("path")]
 	if !ok {
 		writeJSON(w, []any{})
