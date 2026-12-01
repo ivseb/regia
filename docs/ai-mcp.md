@@ -2,6 +2,8 @@
 
 Con il server MCP un assistente esterno (Claude Desktop, Claude Code, VS Code, Cursor…) cerca, legge e propone modifiche su Regia **con i permessi della persona** che si collega. Il modello è quello del client della persona: Regia non chiama nessun fornitore e il budget dell'AI dell'organizzazione non si consuma.
 
+Ci si collega in due modi: **con il consenso (OAuth)**, dando all'app solo l'indirizzo del server (l'app apre Regia, accedi e dai il consenso), oppure **con un token API personale** nell'intestazione.
+
 Guida generale dell'AI: [ai.md](ai.md). Dettagli tecnici: [sviluppo/ai.md](sviluppo/ai.md).
 
 > Gli esempi usano `https://regia.example.org` e il segnaposto `<token>`. Non mettere mai un token vero in un file che finisce in un repository: usa una variabile d'ambiente, come negli esempi.
@@ -14,7 +16,35 @@ Guida generale dell'AI: [ai.md](ai.md). Dettagli tecnici: [sviluppo/ai.md](svilu
 
 Per spegnerlo togli la spunta: i client ricevono un errore (403) e il resto di Regia non cambia.
 
-## 2. Ogni persona: creare un token
+**Collegamento con OAuth.** Con il server acceso, nella stessa pagina c'è la sezione **Collegamento con OAuth**: acceso di default, permette alle persone di collegare un'app con il consenso invece che con un token. Sotto c'è l'elenco delle **app collegate** da tutte le persone dell'organizzazione, con chi l'ha collegata, se legge soltanto o propone anche modifiche e quando è stata usata l'ultima volta: **Scollega** la ferma subito. Se togli la spunta, tutte le app collegate con OAuth smettono di funzionare subito; i token personali restano.
+
+**Per chi gestisce l'istanza.**
+
+- Imposta `REGIA_BASE_URL` con l'indirizzo pubblico (per esempio `https://regia.example.org`): è l'identità del server di autorizzazione e della risorsa che i client controllano. Senza, Regia lo ricava da ogni richiesta, che va bene solo in prova.
+- Il superamministratore, in **Organizzazioni → OAuth del server MCP**, può spegnere l'OAuth in tutta l'istanza o solo la **registrazione delle app** (le app si registrano da sole la prima volta: spenta, si collegano solo quelle già registrate), vedere le app registrate e **revocarne** una in tutte le organizzazioni. Un'app registrata e mai usata si cancella dopo un giorno; le app registrate sono al massimo 500.
+- Un proxy inverso deve lasciar passare anche `/.well-known/oauth-protected-resource…`, `/.well-known/oauth-authorization-server` e `/oauth/…`.
+
+## 2. Ogni persona: collegare l'app
+
+### Con il consenso (OAuth): basta l'indirizzo
+
+Aggiungi il server nell'app con il solo indirizzo, `https://regia.example.org/api/v1/mcp`, senza intestazioni (gli esempi per ogni app sono più sotto). Al primo uso:
+
+1. l'app si registra da sola presso Regia e apre il browser su Regia;
+2. se non hai una sessione, accedi come sempre (anche con l'accesso unico);
+3. la pagina **Collegare «…» a Regia?** mostra il nome che l'app dichiara di sé (Regia non lo verifica: continua solo se hai appena avviato tu il collegamento), dove torni dopo il consenso (questo computer, oppure un servizio su Internet come `claude.ai`), l'**organizzazione** (se ne hai più d'una scegli quale) e che cosa può fare: **Solo leggere** oppure **Leggere e proporre modifiche**, la stessa differenza dei token di sola lettura;
+4. **Consenti** e torni all'app, che è collegata. **Rifiuta** e l'app riceve un rifiuto.
+
+Il collegamento:
+
+- vale in una sola organizzazione, con i tuoi permessi di adesso: se te ne tolgono uno, l'app lo perde;
+- si rinnova da solo (l'app riceve un accesso che dura un'ora e lo rinnova) per al massimo un anno, poi l'app ti chiede di nuovo il consenso;
+- si vede nel profilo, sezione **App collegate**, con l'ultimo uso: **Scollega** lo ferma subito. Lo possono fermare anche chi amministra l'organizzazione e il superamministratore;
+- non mostra mai un token da copiare: l'app conserva i suoi.
+
+Se la pagina dice che l'indirizzo di ritorno non è registrato, o che l'app non è registrata, ricomincia il collegamento dall'app; se l'app chiede di tornare a un indirizzo che non è `https://…` né questo computer, Regia rifiuta la registrazione e serve il token personale.
+
+### Con un token personale
 
 Nel profilo, sezione **Token API**: un nome, la scadenza, i permessi, poi **Crea token**. Il token:
 
@@ -23,7 +53,7 @@ Nel profilo, sezione **Token API**: un nome, la scadenza, i permessi, poi **Crea
 - scade (90 giorni di default, al massimo un anno) e si revoca dal profilo;
 - si vede una volta sola, alla creazione: copialo nel gestore di password o in una variabile d'ambiente.
 
-Il server accetta solo il token, non la sessione del browser.
+Il server accetta il token personale o l'accesso dato con il consenso, non la sessione del browser.
 
 ## 3. Che cosa vede il client
 
@@ -79,7 +109,15 @@ Il client chiede il tuo permesso prima di usare uno strumento che registra qualc
 
 ## 4. Claude Code
 
-Con il comando, per te sola (`--scope user`) o per il progetto (`--scope project`, scrive `.mcp.json`):
+**Con OAuth**, senza token:
+
+```bash
+claude mcp add --transport http regia https://regia.example.org/api/v1/mcp --scope user
+```
+
+Poi, dentro Claude Code, `/mcp`: scegli `regia` e **Authenticate**. Si apre il browser su Regia per l'accesso e il consenso; poi torni a Claude Code, che conserva e rinnova da sé l'accesso.
+
+**Con un token personale**, con il comando, per te sola (`--scope user`) o per il progetto (`--scope project`, scrive `.mcp.json`):
 
 ```bash
 claude mcp add --transport http regia https://regia.example.org/api/v1/mcp --scope user --header "Authorization: Bearer ${REGIA_TOKEN}"
@@ -109,7 +147,7 @@ Oppure nel file `.mcp.json` alla radice del progetto, che si può condividere pe
 
 Claude Desktop collega i server remoti in due modi.
 
-**Connettore personalizzato** (Impostazioni → Connettori → Aggiungi connettore personalizzato), con l'indirizzo del server. L'intestazione con il token si può inserire solo se nel dialogo compare la sezione **Request headers**, che oggi è in beta e disponibile solo per alcune organizzazioni: in quel caso scrivi `Authorization` come nome e `Bearer <token>` come valore. Il connettore passa dal cloud di Anthropic, quindi Regia deve essere raggiungibile da Internet (e dagli indirizzi `160.79.104.0/21`, se c'è un filtro in ingresso). Il server MCP di Regia non offre ancora l'accesso con OAuth.
+**Connettore personalizzato con OAuth** (Impostazioni → Connettori → Aggiungi connettore personalizzato, anche su claude.ai): un nome e l'indirizzo `https://regia.example.org/api/v1/mcp`, nient'altro, poi **Connetti**. Si apre Regia per l'accesso e il consenso; la pagina dice che torni a `claude.ai`. Il connettore passa dal cloud di Anthropic, quindi Regia deve essere raggiungibile da Internet (e dagli indirizzi `160.79.104.0/21`, se c'è un filtro in ingresso). In alternativa l'intestazione con il token si può inserire se nel dialogo compare la sezione **Request headers**: `Authorization` come nome e `Bearer <token>` come valore.
 
 **Con `mcp-remote`**, un programma di terze parti (non di Anthropic né di Regia) che Claude Desktop avvia in locale e che inoltra al server remoto con l'intestazione. Serve Node.js. Nel file `claude_desktop_config.json`:
 
@@ -139,7 +177,20 @@ La forma `Authorization:${AUTH_HEADER}`, senza spazio, evita un problema noto di
 
 ## 6. VS Code
 
-Nel file `.vscode/mcp.json` del progetto; VS Code chiede il token al primo avvio e lo conserva in modo sicuro:
+**Con OAuth**, nel file `.vscode/mcp.json` del progetto basta l'indirizzo; al primo avvio VS Code chiede di autenticarsi e apre Regia per il consenso:
+
+```json
+{
+  "servers": {
+    "regia": {
+      "type": "http",
+      "url": "https://regia.example.org/api/v1/mcp"
+    }
+  }
+}
+```
+
+**Con un token personale**, VS Code lo chiede al primo avvio e lo conserva in modo sicuro:
 
 ```json
 {
@@ -167,6 +218,8 @@ Le versioni recenti di VS Code introducono anche il formato `mcpServers` in `.mc
 
 ## 7. Cursor
 
+Con il solo `"url"` Cursor prova il collegamento con OAuth. Se chiede di tornare a un indirizzo `cursor://…`, Regia rifiuta la registrazione (accetta solo `https://…` e questo computer): in quel caso usa il token personale.
+
 In `~/.cursor/mcp.json` (per tutti i progetti) o `.cursor/mcp.json` (per uno):
 
 ```json
@@ -188,10 +241,16 @@ Imposta `REGIA_TOKEN` nel profilo della shell o nell'ambiente del sistema.
 
 | Risposta | Causa |
 |---|---|
-| 401 `auth.token_required` | manca l'intestazione `Authorization: Bearer …` (o il client manda la sessione del browser) |
-| 401 `auth.invalid_token` | token sbagliato, scaduto o revocato |
+| 401 `auth.token_required` | manca l'intestazione `Authorization: Bearer …` (o il client manda la sessione del browser); un client con OAuth a questo punto apre il collegamento |
+| 401 `auth.invalid_token` | token sbagliato, scaduto o revocato; con OAuth: app scollegata, collegamento revocato, OAuth spento nell'organizzazione o nell'istanza, oppure l'indirizzo usato non è quello di `REGIA_BASE_URL` |
 | 403 `ai.mcp_disabled` | chi amministra non ha acceso il server MCP |
-| mancano gli strumenti che scrivono | il token è di sola lettura |
+| mancano gli strumenti che scrivono | il token è di sola lettura, o nel consenso hai scelto **Solo leggere** |
+| «L'indirizzo a cui l'app chiede di tornare non è tra quelli che ha registrato» | l'app ha cambiato indirizzo di ritorno (per esempio la porta): ricomincia il collegamento dall'app |
+| «La richiesta di collegamento dell'app non è valida» | l'app non usa PKCE con S256, chiede permessi diversi da `mcp:read` e `mcp:write` o un'altra risorsa: Regia non la rimanda all'app e la pagina dice il motivo |
+| nel consenso la tua organizzazione non si può scegliere | lì il server MCP o il collegamento con OAuth sono spenti |
+| l'app non trova il server di autorizzazione | il proxy non lascia passare `/.well-known/…` e `/oauth/…`, oppure `REGIA_BASE_URL` non è l'indirizzo pubblico |
 | «elemento inesistente o non visibile» | con i tuoi permessi non lo vedi, come nell'interfaccia |
 
 Il server usa il trasporto HTTP «streamable» dell'MCP, senza sessioni. Un proxy inverso davanti a Regia deve lasciar passare l'intestazione `Authorization` e le richieste POST su `/api/v1/mcp`.
+
+Se un collegamento con OAuth si comporta in modo strano (per esempio un accesso usato due volte), Regia lo revoca da sé per sicurezza: l'app ti chiede di nuovo il consenso.

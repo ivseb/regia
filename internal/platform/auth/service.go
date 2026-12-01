@@ -86,10 +86,15 @@ type Principal struct {
 	MemberID    string
 	MemberType  string
 	Permissions []string
-	// AuthMethod è come si è autenticata la richiesta: "password", "oidc" (sessione) o "token".
+	// AuthMethod è come si è autenticata la richiesta: "password", "oidc" (sessione), "token"
+	// (token API personale) o "oauth" (access token OAuth del server MCP, oauth.go).
 	AuthMethod string
-	// TokenID è valorizzato se la richiesta usa un token API (niente sessione né cookie).
+	// TokenID è valorizzato se la richiesta usa un token API (niente sessione né cookie); con
+	// un access token OAuth è l'id del consenso.
 	TokenID string
+	// OAuthClientID e OAuthAudience: client e risorsa dell'access token OAuth (vuoti altrimenti).
+	OAuthClientID string
+	OAuthAudience string
 	// MFA: la sessione è passata dal secondo fattore TOTP.
 	MFA bool
 }
@@ -333,7 +338,11 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 		if _, err := tx.Exec(ctx, "delete from mfa_challenges where expires_at < now()"); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "delete from password_resets where expires_at < now() - interval '30 days'")
+		if _, err = tx.Exec(ctx, "delete from password_resets where expires_at < now() - interval '30 days'"); err != nil {
+			return err
+		}
+		// OAuth del server MCP (migrazione 0161): richieste e token scaduti, client mai usati.
+		_, err = tx.Exec(ctx, "select oauth_purge()")
 		return err
 	})
 	return n, err

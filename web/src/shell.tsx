@@ -46,6 +46,11 @@ export function Root() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   if (path.startsWith("/invito/") || path.startsWith("/password/")) return <Outlet />;
   if (me.isPending) return null;
+  // Consenso al collegamento di un'app (OAuth): senza menu; senza sessione prima l'accesso, poi si torna qui.
+  if (path === "/autorizza") {
+    const needsLogin = me.error instanceof ApiError && me.error.status === 401 && new URLSearchParams(window.location.search).has("richiesta");
+    return needsLogin ? <Suspense fallback={null}><Login /></Suspense> : <Outlet />;
+  }
   if (me.error instanceof ApiError && me.error.status === 401) return <Suspense fallback={null}><Login /></Suspense>;
   if (me.error) return <div className="p-8"><ErrorNote error={me.error} /></div>;
   // Portale del richiedente (piano, passo 14): i membri «requester» non vedono i menu interni.

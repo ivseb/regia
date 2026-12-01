@@ -13,6 +13,7 @@ import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
+import { TenantOAuthSection } from "./AppCollegate";
 
 /** Regioni d'esempio (codici dei cloud, non testi): una europea per ciascuno. */
 const REGION_EXAMPLE = { aws: "eu-central-1", gcp: "europe-west8" } as const;
@@ -649,6 +650,7 @@ export function AiConfig() {
                 </button>
               </div>
             </form>
+            <TenantOAuthSection />
           </>
         )}
       </div>

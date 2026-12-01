@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: collegare Claude e gli IDE con il consenso, senza token
+
+**Basta l'indirizzo.** Claude (anche come connettore su claude.ai), Claude Code e VS Code si collegano al server MCP con il solo indirizzo `…/api/v1/mcp`: l'app apre Regia, accedi come sempre (anche con l'accesso unico) e nella pagina **Collegare «…» a Regia?** scegli l'organizzazione e se l'app può **solo leggere** o anche **proporre modifiche**, che restano da confermare. Nessun token da copiare: l'app rinnova da sé un accesso che dura un'ora e il collegamento vale al massimo un anno. I token personali continuano a funzionare.
+
+**App collegate.** Nel profilo, accanto ai token, la sezione **App collegate** mostra le app che hai collegato, con l'ultimo uso: **Scollega** le ferma subito. Chi amministra vede e scollega quelle di tutta l'organizzazione in Configurazione → Intelligenza artificiale e può spegnere il collegamento con OAuth; il superamministratore può spegnerlo in tutta l'istanza, fermare la registrazione di app nuove e revocare un'app ovunque. → [Collegare un assistente con il server MCP](ai-mcp.md#2-ogni-persona-collegare-lapp)
+
 ## 1 dicembre 2026: sottoquery senza limite di elementi
 
 **Sottoquery grandi.** Una query con una sottoquery, come «applicazioni impattate da richieste aperte» (`tipo: application impattata_da: (tipo: business_request fase: aperta)`), non si ferma più con «la sottoquery trova più di 2000 elementi»: funziona anche quando la sottoquery trova decine di migliaia di elementi, negata, annidata e sul genitore. Vedi sempre e solo quello che potevi già vedere: la sottoquery non mostra elementi nascosti né i loro collegamenti. Le query piccole restano veloci come prima. Quelle grandi rispondono di solito in pochi millisecondi se la query indica un tipo piccolo (applicazioni, sprint); senza tipo, o con un tipo con molti elementi, possono servire alcuni decimi di secondo. → [Intelligenza artificiale](ai.md)

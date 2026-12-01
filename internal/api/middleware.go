@@ -125,6 +125,10 @@ func sameOrigin(r *http.Request) bool {
 		// Token API: la richiesta non usa i cookie (withPrincipal li ignora), quindi niente CSRF.
 		return true
 	}
+	if oauthPublic(r) {
+		// Endpoint OAuth per i client (token, registrazione, revoca): non leggono i cookie.
+		return true
+	}
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		// Client non browser (CLI, integrazioni): niente cookie di terze parti in gioco.
@@ -137,6 +141,11 @@ func sameOrigin(r *http.Request) bool {
 // withPrincipal risolve il cookie di sessione; non blocca le richieste anonime.
 func (s *Server) withPrincipal(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if oauthPublic(r) {
+			// I client OAuth si identificano con client_id (anche in Basic): niente sessione né token.
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.Header.Get("Authorization") != "" {
 			s.withToken(w, r, next) // con un token API il cookie non si guarda
 			return
@@ -164,15 +173,40 @@ func bearer(r *http.Request) bool {
 // withToken autentica con un token API. Un token non valido è un 401 subito, senza
 // ripiegare sul cookie; un token di sola lettura non può fare richieste che modificano.
 func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Handler) {
+	mcp := r.URL.Path == MCPPath
+	// Sul server MCP la risposta 401 indica i metadati OAuth (RFC 9728 §5.1).
+	challenge := func(errCode string) string {
+		if mcp {
+			return s.mcpChallenge(r, errCode)
+		}
+		if errCode != "" {
+			return `Bearer realm="regia", error="` + errCode + `"`
+		}
+		return `Bearer realm="regia"`
+	}
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="regia"`)
+		w.Header().Set("WWW-Authenticate", challenge(""))
 		writeProblem(w, r, http.StatusUnauthorized, "auth.invalid_token", "serve Authorization: Bearer myt_…")
 		return
 	}
-	p, err := s.auth.AuthenticateToken(r.Context(), strings.TrimSpace(raw))
+	raw = strings.TrimSpace(raw)
+	var (
+		p   *auth.Principal
+		err error
+	)
+	oauth := strings.HasPrefix(raw, auth.OAuthAccessPrefix)
+	if oauth {
+		// Access token OAuth (oauth.go): vale solo sul server MCP e solo per la sua risorsa.
+		p, err = s.auth.AuthenticateOAuth(r.Context(), raw)
+		if err == nil && (!mcp || p.OAuthAudience != s.mcpResource(r)) {
+			err = auth.ErrTokenInvalid
+		}
+	} else {
+		p, err = s.auth.AuthenticateToken(r.Context(), raw)
+	}
 	if errors.Is(err, auth.ErrTokenInvalid) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="regia", error="invalid_token"`)
+		w.Header().Set("WWW-Authenticate", challenge("invalid_token"))
 		writeProblem(w, r, http.StatusUnauthorized, "auth.invalid_token", err.Error())
 		return
 	}
@@ -186,12 +220,17 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 	default:
 		// Il server MCP usa POST anche per leggere: con un token di sola lettura espone solo
 		// gli strumenti di lettura (internal/ai/mcpserver).
-		if p.ReadOnly() && r.URL.Path != MCPPath {
+		if p.ReadOnly() && !mcp {
 			writeProblem(w, r, http.StatusForbidden, "auth.token_read_only", "token API di sola lettura")
 			return
 		}
 	}
-	ctx := audit.WithAPIToken(context.WithValue(r.Context(), keyPrincipal, p), p.TokenID)
+	ctx := context.WithValue(r.Context(), keyPrincipal, p)
+	if oauth {
+		ctx = audit.WithOAuthGrant(ctx, p.TokenID)
+	} else {
+		ctx = audit.WithAPIToken(ctx, p.TokenID)
+	}
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 

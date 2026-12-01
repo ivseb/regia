@@ -100,7 +100,8 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/grc/notice/save", inTenant(s.aiGRCNoticeSave))
 	mux.HandleFunc("POST "+b+"/proposals/{id}/confirm", inTenant(s.aiConfirm))
 	mux.HandleFunc("POST "+b+"/proposals/{id}/reject", inTenant(s.aiReject))
-	// Server MCP (ondata 2): solo con un token API, nel tenant del token.
+	// Server MCP (ondata 2): solo con un token API personale o un access token OAuth (oauth.go),
+	// nel tenant del token.
 	mux.Handle(MCPPath, mcpserver.Handler(mcpserver.Options{AI: s.ai, DB: s.db, Version: s.version, BaseURL: s.adm.baseURL, Log: s.log,
 		Caller: func(r *http.Request) *mcpserver.Caller {
 			p := principal(r.Context())
@@ -112,7 +113,9 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 		Changed: func(tenantID, memberID string) {
 			s.events.publish(tenantID, Event{Kind: "changed", Path: MCPPath, Actor: memberID, At: time.Now().UnixMilli()})
 		},
-		ModulesOff: s.modulesOff}))
+		ModulesOff: s.modulesOff,
+		// Senza token valido il 401 indica i metadati OAuth della risorsa protetta (oauth.go).
+		Challenge: func(r *http.Request) string { return s.mcpChallenge(r, "") }}))
 }
 
 // MCPPath è l'indirizzo del server MCP.

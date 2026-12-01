@@ -41,6 +41,15 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 		p["api_token"] = id
 		payload = p
 	}
+	if id := OAuthGrant(ctx); id != "" {
+		// Richiesta fatta con un access token OAuth (server MCP): l'evento dice di quale consenso.
+		p := make(map[string]any, len(payload)+1)
+		for k, v := range payload {
+			p[k] = v
+		}
+		p["oauth_grant"] = id
+		payload = p
+	}
 	_, err := tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
 		e.Action, e.EntityType, nullable(e.EntityID), payload, nullable(e.ActorAccountID), nullable(e.ActorMemberID), ip)
 	return err
@@ -69,6 +78,20 @@ type ctxKey struct{}
 // ogni evento scritto in quel contesto riporta l'id del token nel payload.
 func WithAPIToken(ctx context.Context, tokenID string) context.Context {
 	return context.WithValue(ctx, ctxKey{}, tokenID)
+}
+
+type oauthKey struct{}
+
+// WithOAuthGrant segna il contesto di una richiesta autenticata con un access token OAuth:
+// ogni evento scritto in quel contesto riporta l'id del consenso nel payload.
+func WithOAuthGrant(ctx context.Context, grantID string) context.Context {
+	return context.WithValue(ctx, oauthKey{}, grantID)
+}
+
+// OAuthGrant è l'id del consenso OAuth della richiesta, vuoto altrimenti.
+func OAuthGrant(ctx context.Context) string {
+	id, _ := ctx.Value(oauthKey{}).(string)
+	return id
 }
 
 // APIToken è l'id del token API della richiesta, vuoto per le sessioni.

@@ -15,6 +15,8 @@ const TenantAppearanceSection = lazy(() => import("./Appearance").then((m) => ({
 // Autenticazione a due fattori con TOTP (Mfa.tsx, piano passo 15).
 const MfaSection = lazy(() => import("./Mfa").then((m) => ({ default: m.MfaSection })));
 // Lingua personale e predefinita dell'organizzazione (LanguageSettings.tsx).
+// App collegate con OAuth al server MCP (AppCollegate.tsx).
+const ConnectedApps = lazy(() => import("./AppCollegate").then((m) => ({ default: m.ConnectedApps })));
 const LanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.LanguageSection })));
 const TenantLanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })));
 
@@ -120,6 +122,11 @@ export function Profile() {
             <TenantAppearanceSection tenantName={orgName} />
           )}
         </Suspense>
+        {me.data?.active_tenant && a && a.method !== "token" && (
+          <Suspense fallback={null}>
+            <ConnectedApps tenantName={orgName} />
+          </Suspense>
+        )}
         {me.data?.active_tenant && <Tokens tenantName={orgName} />}
       </div>
     </>

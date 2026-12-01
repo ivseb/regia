@@ -12,6 +12,7 @@ import { ConfirmButton } from "./adminUi";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { useT, useLang } from "../i18n/react";
 import { LANGUAGES, isLang } from "../i18n/languages";
+import { PlatformOAuthSection } from "./AppCollegate";
 
 /** Dal nome all'identificativo: minuscole, cifre e trattini. */
 function slugOf(name: string): string {
@@ -65,6 +66,7 @@ export function OrganizationsPage() {
                 </ul>
               )}
             </section>
+            <PlatformOAuthSection />
           </>
         )}
       </div>

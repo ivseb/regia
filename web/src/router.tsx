@@ -582,6 +582,21 @@ const inviteRoute = createRoute({
     return <InvitePage token={token} />;
   },
 });
+// Consenso al collegamento di un'app con OAuth (server MCP): /autorizza?richiesta=<id> o ?errore=<codice>.
+const ConsentPage = lazyRouteComponent(() => import("./pages/AppCollegate"), "ConsentPage");
+const consentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/autorizza",
+  validateSearch: (s: Record<string, unknown>): { richiesta?: string; errore?: string; motivo?: string } => ({
+    richiesta: typeof s.richiesta === "string" && s.richiesta ? s.richiesta : undefined,
+    errore: typeof s.errore === "string" && s.errore ? s.errore : undefined,
+    motivo: typeof s.motivo === "string" && s.motivo ? s.motivo : undefined,
+  }),
+  component: function ConsentRoute() {
+    const { richiesta, errore, motivo } = consentRoute.useSearch();
+    return <ConsentPage request={richiesta} error={errore} reason={motivo} />;
+  },
+});
 const passwordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/password/$token",
@@ -656,7 +671,7 @@ const accessAppRoute = createRoute({
 });
 const myReviewsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/revisioni-accessi", component: MyReviewsPage });
 const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRoute, myReviewsRoute];
-const accessRoutes = [organizationsRoute, adminRoute, auditRoute, modulesRoute, avvioRoute, provaRoute, webhooksRoute, inviteRoute, passwordRoute, ...accessReviewRoutes];
+const accessRoutes = [organizationsRoute, adminRoute, auditRoute, modulesRoute, avvioRoute, provaRoute, webhooksRoute, inviteRoute, passwordRoute, consentRoute, ...accessReviewRoutes];
 // Governance → Rischi e incidenti (piano, passo 20): cruscotto, registri e configurazione.
 const RisksPage = lazyRouteComponent(() => import("./pages/Risks"), "RisksPage");
 type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";

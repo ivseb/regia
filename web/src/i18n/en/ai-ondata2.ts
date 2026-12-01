@@ -16,9 +16,9 @@ export default {
   "ai.mcp.title": "MCP server",
   "ai.mcp.intro": "With the MCP server, Claude Desktop, Claude Code or an IDE work on Regia with the permissions of the person who connects. The model is that person's: Regia calls no provider, counts no tokens and cannot mask personal data, because the client reads it. Changes stay proposals, which the person confirms.",
   "ai.mcp.enable": "MCP server on",
-  "ai.mcp.enableHelp": "Independent of Regia's AI: no provider needed. Each person connects with their own API token, created in their profile; with a read-only token they only see the read tools.",
+  "ai.mcp.enableHelp": "Independent of Regia's AI: no provider needed. Each person connects their app with consent (OAuth), giving only the address, or with a personal API token created in their profile; with read only they only see the read tools.",
   "ai.mcp.url": "Address for the client",
-  "ai.mcp.urlHelp": "With the Authorization: Bearer header followed by the token. The administrators' guide has examples for Claude Desktop, Claude Code and IDEs.",
+  "ai.mcp.urlHelp": "The address is enough: the app opens Regia for sign-in and consent. With a personal token the Authorization: Bearer header followed by the token is also needed. The guide has examples for Claude, Claude Code and IDEs.",
 
   "ai.panel.usingTools": "Using: {tools}…",
 

@@ -4,9 +4,10 @@
 // Regole:
 //   - trasporto HTTP «streamable» dell'MCP, senza sessioni (ogni richiesta sta da sé), con
 //     l'SDK ufficiale github.com/modelcontextprotocol/go-sdk;
-//   - autenticazione con il token API del membro (Authorization: Bearer myt_…): il token
-//     vale nel suo tenant, con i permessi attuali del membro ridotti a quelli del token; con
-//     un token di sola lettura si vedono solo gli strumenti di lettura;
+//   - autenticazione con il token API del membro (Authorization: Bearer myt_…) o con un access
+//     token OAuth (myo_…, internal/platform/auth/oauth.go): il token vale nel suo tenant, con i
+//     permessi attuali del membro ridotti a quelli del token; con un token di sola lettura si
+//     vedono solo gli strumenti di lettura;
 //   - gli strumenti sono quelli di internal/ai/tools così come sono (tools.Services), con
 //     l'attore della persona: RLS ed engine.CanRead valgono come nell'interfaccia;
 //   - le scritture sui dati condivisi restano proposte: crea, aggiorna, collega, commenta e
@@ -65,6 +66,9 @@ type Options struct {
 	// ModulesOff dice quali moduli sono spenti nel tenant (nil = tutti accesi): gli strumenti delle
 	// proposte rispondono come le API corrispondenti quando il loro modulo è spento.
 	ModulesOff func(ctx context.Context, tenantID string) (map[string]bool, error)
+	// Challenge, se c'è, è l'intestazione WWW-Authenticate della risposta 401 senza token (con
+	// l'OAuth acceso indica i metadati della risorsa protetta); nil = Bearer realm="regia".
+	Challenge func(r *http.Request) string
 }
 
 // Nomi degli strumenti propri del server MCP, oltre a quelli di internal/ai/tools.
@@ -111,8 +115,12 @@ func Handler(o Options) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := o.Caller(r)
 		if c == nil {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="regia"`)
-			writeProblem(w, http.StatusUnauthorized, "auth.token_required", "il server MCP vuole un token API: Authorization: Bearer myt_…")
+			challenge := `Bearer realm="regia"`
+			if o.Challenge != nil {
+				challenge = o.Challenge(r)
+			}
+			w.Header().Set("WWW-Authenticate", challenge)
+			writeProblem(w, http.StatusUnauthorized, "auth.token_required", "il server MCP vuole un token: Authorization: Bearer seguito da un token API personale o da un access token OAuth")
 			return
 		}
 		var on bool
