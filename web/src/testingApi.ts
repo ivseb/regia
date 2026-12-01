@@ -84,6 +84,8 @@ export type AICaseProposal = {
   reason: string;
   confidence: "alta" | "media" | "bassa";
   status: string;
+  /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */
+  origin?: "regia" | "mcp";
   created_at: string;
 };
 export type AICaseProposals = { story: string; story_id: string; space_key: string; existing?: number; skipped?: number; proposals: AICaseProposal[] };

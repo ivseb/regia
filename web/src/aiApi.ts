@@ -89,6 +89,8 @@ export type AIStatus = {
   retention_days: number;
   /** Funzioni della scheda pronte (ondata 3): riassunti, mancanze, bozze, classificazione. */
   features?: Record<string, boolean>;
+  /** Server MCP acceso: la scheda mostra anche le proposte scritte da un client MCP. */
+  mcp?: boolean;
 };
 
 export type ProviderInput = {
@@ -127,6 +129,8 @@ export type CallView = {
 };
 export type YieldRow = {
   feature: string;
+  /** «mcp» = proposte scritte da un client MCP (riga a parte); assente = del modello di Regia. */
+  origin?: string;
   proposes: boolean;
   created: number;
   accepted: number;

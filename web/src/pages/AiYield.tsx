@@ -63,9 +63,14 @@ export function YieldPanel() {
             </thead>
             <tbody>
               {y.features.map((r) => (
-                <tr key={r.feature} className="border-b border-hair" data-feature={r.feature}>
+                <tr
+                  key={`${r.feature}:${r.origin ?? ""}`}
+                  className="border-b border-hair"
+                  data-feature={r.origin ? `${r.feature}:${r.origin}` : r.feature}
+                >
                   <td className="py-1.5 pr-3 [overflow-wrap:anywhere]">
                     {featureName(r.feature)}
+                    {r.origin === "mcp" && <span className="block text-[12px] text-muted">{t("ai.yield.originMcp")}</span>}
                     {!r.proposes && <span className="block text-[12px] text-muted">{t("ai.yield.noProposals")}</span>}
                   </td>
                   {cols.map((c) => (

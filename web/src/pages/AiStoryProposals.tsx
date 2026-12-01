@@ -1,7 +1,9 @@
 // Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story»): la persona chiede
 // le proposte, sceglie quali creare (anche cambiando titolo, criteri, descrizione e punti) e scarta
 // le altre. Compare solo con l'AI accesa, la funzione pronta, il modulo «work» acceso e il
-// permesso di creare elementi di lavoro (element.write, come la board).
+// permesso di creare elementi di lavoro (element.write, come la board). Con il server MCP acceso
+// compare anche quando ci sono proposte scritte da un assistente collegato (ondata E), senza il
+// pulsante per chiederne altre se la funzione non è pronta.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +13,7 @@ import { moduleOn } from "../modules";
 import { useMe } from "../shell";
 import { Markdown } from "../markdown";
 import { ErrorNote } from "../ui";
+import { OriginBadge } from "./AiOrigin";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
@@ -23,7 +26,9 @@ export function AiStoryProposals({ epic }: { epic: string }) {
   const perms = me.data?.active_tenant?.permissions ?? [];
   const canWork = perms.includes("*") || perms.includes("element.write");
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
-  const ready = canWork && moduleOn(me.data, "work") && status.data?.features?.story === true;
+  const allowed = canWork && moduleOn(me.data, "work");
+  const featureReady = allowed && status.data?.features?.story === true;
+  const ready = featureReady || (allowed && status.data?.mcp === true);
   const qk = ["ai-stories", epic];
   const open = useQuery({ queryKey: qk, queryFn: () => storiesAiApi.open(epic), enabled: ready, retry: false });
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -58,8 +63,8 @@ export function AiStoryProposals({ epic }: { epic: string }) {
     },
   });
 
-  if (!ready) return null;
   const props = open.data?.proposals ?? [];
+  if (!ready || (!featureReady && props.length === 0 && !done)) return null;
   const n = props.filter((p) => picked[p.id]).length;
   const busy = propose.isPending || decide.isPending;
   const read = propose.data?.read;
@@ -67,11 +72,14 @@ export function AiStoryProposals({ epic }: { epic: string }) {
     <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.story.title")} data-testid="proposte-story">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.story.title")}</h3>
-        <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
-          {props.length > 0 ? t("ai.story.again") : t("ai.story.propose")}
-        </button>
+        {featureReady && (
+          <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
+            {props.length > 0 ? t("ai.story.again") : t("ai.story.propose")}
+          </button>
+        )}
       </div>
-      {props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.story.help")}</p>}
+      {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
+      {featureReady && props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.story.help")}</p>}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
           {t("ai.story.working")}
@@ -174,6 +182,7 @@ function ProposalItem({
           <input id={`${id}-titolo`} className="field" value={title} maxLength={500} onChange={(e) => onDraft({ title: e.target.value })} />
           <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
             <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.story.confidence.${p.confidence}` as Key)}</span>
+            <OriginBadge origin={p.origin} />
             {withPoints && points != null && <span className="font-mono tabular">{t("ai.story.points", { n: points })}</span>}
             {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
             <button type="button" className="btn ml-auto px-2 py-0.5 text-[12px]" aria-expanded={editing} aria-controls={`${id}-modifica`} onClick={() => setEditing((v) => !v)}>

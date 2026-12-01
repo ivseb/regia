@@ -20,6 +20,9 @@ import (
 //     e story_ai_proposals (story dall'epic; «modificata» = titolo, descrizione, criteri o punti cambiati):
 //     accettate, modificate e accettate, scartate; le proposte superate da una nuova richiesta non
 //     contano;
+//   - le proposte di casi di test, impatti e story scritte da un client MCP (origin = 'mcp', ondata
+//     E) stanno in una riga a parte della stessa funzione, con Origin «mcp»: costo e chiamate zero
+//     (il modello è del client);
 //   - test_regression_proposals (regressione per rischio): solo le proposte ordinate dall'AI
 //     (ai = true); un caso proposto non si modifica, quindi «modificate» resta vuoto;
 //   - le funzioni che non conservano le proposte (classificazione e GRC) si leggono dalle decisioni
@@ -38,7 +41,9 @@ var proposingFeatures = []string{"assistente", FeatureDrafts, FeatureTriage, Fea
 
 // YieldRow è la resa di una funzione. I puntatori nulli dicono «dato non disponibile».
 type YieldRow struct {
-	Feature   string `json:"feature"`
+	Feature string `json:"feature"`
+	// Origin: vuoto = le proposte del modello di Regia; «mcp» = quelle scritte da un client MCP.
+	Origin    string `json:"origin,omitempty"`
 	Proposes  bool   `json:"proposes"`
 	Created   int64  `json:"created"`
 	Accepted  int64  `json:"accepted"`
@@ -77,11 +82,15 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		return nil, err
 	}
 	rows := map[string]*YieldRow{}
-	get := func(f string) *YieldRow {
-		r, ok := rows[f]
+	get := func(f, origin string) *YieldRow {
+		if origin == OriginRegia {
+			origin = ""
+		}
+		k := f + "\x00" + origin
+		r, ok := rows[k]
 		if !ok {
-			r = &YieldRow{Feature: f, Proposes: slices.Contains(proposingFeatures, f)}
-			rows[f] = r
+			r = &YieldRow{Feature: f, Origin: origin, Proposes: slices.Contains(proposingFeatures, f)}
+			rows[k] = r
 		}
 		return r
 	}
@@ -89,25 +98,25 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 	// non noto), scartate, in attesa (-1 = non noto), non riuscite.
 	sources := []string{
 		`select coalesce(nullif(feature, ''), 'assistente'), count(*), count(*) filter (where status = 'applied'), -1::int8,
-			count(*) filter (where status = 'rejected'), count(*) filter (where status = 'pending'), count(*) filter (where status = 'failed')
+			count(*) filter (where status = 'rejected'), count(*) filter (where status = 'pending'), count(*) filter (where status = 'failed'), ''
 		from ai_proposals where created_at >= $1 group by 1`,
 		`select '` + FeatureQuestionnaire + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), 0::int8
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), 0::int8, ''
 		from questionnaire_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
 		`select '` + FeatureTestCases + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
-		from test_case_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), origin
+		from test_case_ai_proposals where created_at >= $1 and status <> 'superseded' group by origin`,
 		`select '` + FeatureImpacts + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
-		from impact_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), origin
+		from impact_ai_proposals where created_at >= $1 and status <> 'superseded' group by origin`,
 		`select '` + FeatureStories + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
-		from story_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), origin
+		from story_ai_proposals where created_at >= $1 and status <> 'superseded' group by origin`,
 		`select '` + FeatureRegression + `', count(*), count(*) filter (where status = 'accepted'), -1::int8,
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed')
+			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), ''
 		from test_regression_proposals where created_at >= $1 and ai and status <> 'superseded' having count(*) > 0`,
 		`select feature, count(*), count(*) filter (where outcome = 'accepted_by_user'), -1::int8,
-			count(*) filter (where outcome = 'rejected_by_user'), -1::int8, count(*) filter (where outcome = 'error')
+			count(*) filter (where outcome = 'rejected_by_user'), -1::int8, count(*) filter (where outcome = 'error'), ''
 		from ai_calls where created_at >= $1 and provider = 'regia' and model like 'proposta:%' and feature = any($2) group by 1`,
 	}
 	for i, q := range sources {
@@ -120,13 +129,13 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 			return nil, err
 		}
 		for rs.Next() {
-			var f string
+			var f, origin string
 			var created, accepted, edited, discarded, pending, failed int64
-			if err := rs.Scan(&f, &created, &accepted, &edited, &discarded, &pending, &failed); err != nil {
+			if err := rs.Scan(&f, &created, &accepted, &edited, &discarded, &pending, &failed, &origin); err != nil {
 				rs.Close()
 				return nil, err
 			}
-			r := get(f)
+			r := get(f, origin)
 			r.Proposes = true
 			r.Created += created
 			r.Accepted += accepted
@@ -158,10 +167,10 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 			rs.Close()
 			return nil, err
 		}
-		if calls == 0 && cost == 0 && rows[f] == nil {
+		if calls == 0 && cost == 0 && rows[f+"\x00"] == nil {
 			continue
 		}
-		r := get(f)
+		r := get(f, "")
 		r.Calls, r.CostUSD = calls, cost
 	}
 	rs.Close()
@@ -170,7 +179,7 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 	}
 	// Le funzioni che propongono compaiono anche senza dati, nell'ordine di Features.
 	for _, f := range proposingFeatures {
-		get(f)
+		get(f, "")
 	}
 	order := func(k string) int {
 		for i, f := range Features {
@@ -207,7 +216,14 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		if oa, ob := order(a.Feature), order(b.Feature); oa != ob {
 			return oa - ob
 		}
-		if a.Feature < b.Feature {
+		if a.Feature != b.Feature {
+			if a.Feature < b.Feature {
+				return -1
+			}
+			return 1
+		}
+		// Nella stessa funzione prima le proposte di Regia, poi quelle del client MCP.
+		if a.Origin < b.Origin {
 			return -1
 		}
 		return 1

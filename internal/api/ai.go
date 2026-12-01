@@ -111,7 +111,8 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 		},
 		Changed: func(tenantID, memberID string) {
 			s.events.publish(tenantID, Event{Kind: "changed", Path: MCPPath, Actor: memberID, At: time.Now().UnixMilli()})
-		}}))
+		},
+		ModulesOff: s.modulesOff}))
 }
 
 // MCPPath è l'indirizzo del server MCP.

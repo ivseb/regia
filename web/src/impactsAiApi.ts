@@ -18,6 +18,8 @@ export type AIImpactProposal = {
   confidence: "alta" | "media" | "bassa";
   sources: ImpactSource[];
   status: string;
+  /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */
+  origin?: "regia" | "mcp";
   created_at: string;
 };
 

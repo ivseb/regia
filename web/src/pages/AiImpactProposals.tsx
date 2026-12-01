@@ -1,7 +1,9 @@
 // Impatti proposti dall'AI nella sezione «Analisi tecnica» della richiesta (funzione «impatti»):
 // la persona chiede le proposte, sceglie quali creare (anche cambiando il tipo di intervento) e
 // scarta le altre. Compare solo con l'AI accesa, la funzione pronta, l'architettura accesa e il
-// permesso di creare gli impatti della richiesta (can_edit dell'analisi).
+// permesso di creare gli impatti della richiesta (can_edit dell'analisi). Con il server MCP acceso
+// compare anche quando ci sono proposte scritte da un assistente collegato (ondata E), senza il
+// pulsante per chiederne altre se la funzione non è pronta.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +13,7 @@ import { moduleOn } from "../modules";
 import { useMe } from "../shell";
 import { Select } from "../select";
 import { CHANGE_KINDS, ErrorNote } from "../ui";
+import { OriginBadge } from "./AiOrigin";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
@@ -30,7 +33,9 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
     staleTime: 60_000,
     retry: false,
   });
-  const ready = canEdit && moduleOn(me.data, "architecture") && status.data?.features?.impatti === true;
+  const allowed = canEdit && moduleOn(me.data, "architecture");
+  const featureReady = allowed && status.data?.features?.impatti === true;
+  const ready = featureReady || (allowed && status.data?.mcp === true);
   const qk = ["ai-impacts", request];
   const open = useQuery({
     queryKey: qk,
@@ -70,19 +75,22 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
     },
   });
 
-  if (!ready) return null;
   const props = open.data?.proposals ?? [];
+  if (!ready || (!featureReady && props.length === 0 && !done)) return null;
   const n = props.filter((p) => picked[p.id]).length;
   const busy = propose.isPending || decide.isPending;
   return (
     <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.impatti.title")} data-testid="proposte-impatti">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.impatti.title")}</h3>
-        <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
-          {props.length > 0 ? t("ai.impatti.again") : t("ai.impatti.propose")}
-        </button>
+        {featureReady && (
+          <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
+            {props.length > 0 ? t("ai.impatti.again") : t("ai.impatti.propose")}
+          </button>
+        )}
       </div>
-      {props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.impatti.help")}</p>}
+      {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
+      {featureReady && props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.impatti.help")}</p>}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
           {t("ai.impatti.working")}
@@ -180,6 +188,7 @@ function ProposalItem({
         </label>
         <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
           <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.impatti.confidence.${p.confidence}` as Key)}</span>
+          <OriginBadge origin={p.origin} />
           {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
         </span>
         <span className="text-[12px] break-words text-muted">

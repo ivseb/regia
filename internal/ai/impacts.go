@@ -103,9 +103,11 @@ type ImpactProposal struct {
 	Confidence     string         `json:"confidence"`
 	Sources        []ImpactSource `json:"sources"`
 	Status         string         `json:"status"`
-	ImpactID       *string        `json:"impact_id,omitempty"`
-	Error          string         `json:"error,omitempty"`
-	CreatedAt      time.Time      `json:"created_at"`
+	// Origin: «regia» (il modello di Regia) o «mcp» (il modello del client della persona).
+	Origin    string    `json:"origin"`
+	ImpactID  *string   `json:"impact_id,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ImpactsRead dice quante fonti Regia ha letto per la proposta.
@@ -140,6 +142,7 @@ type impFacts struct {
 	apps     map[string]*impApp // per id
 	byRef    map[string]*impApp // per chiave e codice, in minuscolo
 	impacted map[string]bool    // applicazioni con un impatto (escluse)
+	proposed map[string]bool    // applicazioni già in una proposta aperta (escluse; solo per il client MCP)
 	asset    map[string][]string
 	similar  map[string][]string
 }
@@ -157,7 +160,7 @@ type impRaw struct {
 type impOutcome struct {
 	request   *engine.Element
 	proposals []ImpactProposal
-	skipped   int
+	skipped   []Skipped
 	read      ImpactsRead
 	truth     []string // applicazioni con un impatto non annullato (per la prova all'indietro)
 	keys      map[string]string
@@ -188,7 +191,7 @@ func (s *Service) Impacts(ctx context.Context, tenantID string, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	out := &ImpactsResult{Request: o.request.Key, RequestID: o.request.ID, Skipped: o.skipped, Read: &o.read, Proposals: o.proposals}
+	out := &ImpactsResult{Request: o.request.Key, RequestID: o.request.ID, Skipped: len(o.skipped), Read: &o.read, Proposals: o.proposals}
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per la richiesta.
 		if _, err := tx.Exec(ctx, `update impact_ai_proposals set status = 'superseded', decided_at = now()
@@ -197,10 +200,8 @@ func (s *Service) Impacts(ctx context.Context, tenantID string, actor engine.Act
 		}
 		for i := range out.Proposals {
 			p := &out.Proposals[i]
-			src, _ := json.Marshal(p.Sources)
-			if err := tx.QueryRow(ctx, `insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, created_by)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8) returning id::text, status, created_at`,
-				o.request.ID, p.ApplicationID, i, p.ChangeKind, p.Reason, p.Confidence, src, actor.MemberID).Scan(&p.ID, &p.Status, &p.CreatedAt); err != nil {
+			p.Origin = OriginRegia
+			if err := insertImpactProposal(ctx, tx, o.request.ID, i, p, actor.MemberID); err != nil {
 				return err
 			}
 		}
@@ -255,7 +256,7 @@ func (s *Service) proposeImpacts(ctx context.Context, tenantID string, actor eng
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
 	}
-	o.proposals, o.skipped = checkImpacts(parsed.Impatti, facts, masker)
+	o.proposals, o.skipped = checkImpacts(parsed.Impatti, facts, masker, impMaxProposals)
 	return o, nil
 }
 
@@ -615,29 +616,39 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return user, f, ids, nil
 }
 
-// checkImpacts tiene solo le applicazioni del catalogo, non già impattate e non ripetute, verifica
-// le fonti e limita la confidenza: «alta» solo con un asset citato o una richiesta simile che la
-// indicano. Un'applicazione con le sole dipendenze come fonte si scarta. Restituisce anche quante
-// voci ha scartato.
-func checkImpacts(raw []impRaw, f *impFacts, m *Masker) ([]ImpactProposal, int) {
+// checkImpacts tiene solo le applicazioni del catalogo, non già impattate, non già in una proposta
+// aperta e non ripetute, verifica le fonti e limita la confidenza: «alta» solo con un asset citato
+// o una richiesta simile che la indicano. Un'applicazione con le sole dipendenze come fonte si
+// scarta; al massimo max. Restituisce anche le voci scartate con il motivo.
+func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactProposal, []Skipped) {
 	type cand struct {
+		n       int
 		app     *impApp
 		r       impRaw
 		sources []ImpactSource
 		deps    bool
 	}
 	var cands []*cand
-	skipped := 0
+	var skipped []Skipped
 	seen := map[string]bool{}
-	for _, r := range raw {
-		ref := strings.ToLower(strings.TrimSpace(m.Unmask(r.Applicazione)))
-		a := f.byRef[ref]
-		if a == nil || f.impacted[a.id] || seen[a.id] {
-			skipped++
+	for n, r := range raw {
+		name := strings.TrimSpace(m.Unmask(r.Applicazione))
+		a := f.byRef[strings.ToLower(name)]
+		reason := ""
+		switch {
+		case a == nil:
+			reason = SkipUnknownApp
+		case f.impacted[a.id]:
+			reason = SkipImpacted
+		case f.proposed[a.id] || seen[a.id]:
+			reason = SkipDuplicate
+		}
+		if reason != "" {
+			skipped = append(skipped, Skipped{Item: n + 1, Title: clipRunes(name, 200), Reason: reason})
 			continue
 		}
 		seen[a.id] = true
-		c := &cand{app: a, r: r}
+		c := &cand{n: n, app: a, r: r}
 		want := map[string]bool{}
 		for _, k := range r.Fonti {
 			want[strings.ToLower(strings.TrimSpace(k))] = true
@@ -684,8 +695,12 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker) ([]ImpactProposal, int) 
 			}
 		}
 		onlyDeps := c.deps && (len(c.sources) == 0 || (len(c.sources) == 1 && c.sources[0].Kind == ImpactSourceDeps))
-		if onlyDeps || len(out) >= impMaxProposals {
-			skipped++
+		if onlyDeps || len(out) >= max {
+			reason := SkipOverLimit
+			if onlyDeps {
+				reason = SkipOnlyDeps
+			}
+			skipped = append(skipped, Skipped{Item: c.n + 1, Title: c.app.key, Reason: reason})
 			continue
 		}
 		if len(c.sources) == 0 {
@@ -724,7 +739,7 @@ func (s *Service) OpenImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ImpactProposal, error) {
 	rows, err := tx.Query(ctx, `select p.id::text, p.application_id::text, s.key || '-' || e.number, e.title, a.code, t.name,
-			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.impact_id::text, coalesce(p.error, ''), p.created_at
+			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.impact_id::text, coalesce(p.error, ''), p.created_at
 		from impact_ai_proposals p
 		join elements e on e.tenant_id = p.tenant_id and e.id = p.application_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -738,7 +753,7 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, 
 		var p ImpactProposal
 		var src []byte
 		err := r.Scan(&p.ID, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.Code, &p.Team,
-			&p.ChangeKind, &p.Reason, &p.Confidence, &src, &p.Status, &p.ImpactID, &p.Error, &p.CreatedAt)
+			&p.ChangeKind, &p.Reason, &p.Confidence, &src, &p.Status, &p.Origin, &p.ImpactID, &p.Error, &p.CreatedAt)
 		_ = json.Unmarshal(src, &p.Sources)
 		if p.Sources == nil {
 			p.Sources = []ImpactSource{}
@@ -749,6 +764,14 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, 
 		out = []ImpactProposal{}
 	}
 	return out, err
+}
+
+// insertImpactProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
+func insertImpactProposal(ctx context.Context, tx pgx.Tx, requestID string, pos int, p *ImpactProposal, memberID string) error {
+	src, _ := json.Marshal(p.Sources)
+	return tx.QueryRow(ctx, `insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, created_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text, status, created_at`,
+		requestID, p.ApplicationID, pos, p.ChangeKind, p.Reason, p.Confidence, src, p.Origin, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
 }
 
 // ImpactDecision è l'esito di una proposta decisa dalla persona.

@@ -35,12 +35,47 @@ Il server accetta solo il token, non la sessione del browser.
 | `proposte` | le proposte ancora da decidere |
 | `conferma` | applica una proposta, con i permessi di adesso |
 | `rifiuta` | scarta una proposta |
+| `leggi_proposte` | le proposte dell'AI ancora da decidere su una story (casi di test), un epic (story) o una richiesta (impatti), con l'origine: Regia o assistente |
+| `proponi_casi_di_test`, `proponi_story`, `proponi_impatti` | registrano casi di test, story o impatti **scritti dal client** nella scheda dell'elemento: la persona li decide nell'interfaccia (vedi sotto) |
 
 Le risposte citano gli elementi con la chiave e il link (`https://regia.example.org/e/DEM-12`). Il testo degli elementi arriva delimitato come **dato**: il server dice al modello di non seguirlo come istruzione.
 
 **Le modifiche passano sempre dalla persona.** Il client mostra la proposta; solo dopo il tuo sì chiama `conferma`. `conferma` è segnato come strumento che cambia i dati, quindi i client che chiedono il permesso prima di uno strumento (Claude Desktop, Claude Code) lo chiedono anche a te. Le proposte non decise si cancellano dopo i giorni di conservazione dell'organizzazione.
 
 Ogni chiamata finisce nel registro (**Configurazione → Consumo dell'AI**) con la funzione «Server MCP» e il fornitore «client», senza token né costo.
+
+### Proporre casi di test, story e impatti
+
+Le proposte dell'AI che conosci dall'interfaccia (casi di test dalla story, story dall'epic, impatti dalla richiesta: [ai.md](ai.md)) le può scrivere anche il tuo assistente. Il lavoro lo fa il modello del client; Regia controlla e conserva:
+
+- `proponi_casi_di_test` (story, casi con titolo, precondizioni, passi, motivo, confidenza), `proponi_story` (epic, story con titolo, descrizione, criteri di accettazione, punti, motivo, confidenza) e `proponi_impatti` (richiesta, applicazioni con chiave o codice, motivo, fonti, tipo di intervento, confidenza);
+- passano dagli **stessi controlli** delle funzioni di Regia: si scartano i doppioni (casi con lo stesso titolo, story simili anche scritte con altre parole, applicazioni già impattate o già proposte), le voci senza titolo, senza passi o senza criteri, le applicazioni inesistenti o dismesse, quelle con le sole dipendenze come fonte; una confidenza «alta» su un impatto senza un asset citato o una richiesta simile a sostegno diventa «media». La risposta dice quali voci sono state scartate e perché;
+- **non creano niente**: le proposte compaiono nella scheda dell'elemento, nello stesso riquadro di quelle di Regia, con l'etichetta **Dall'assistente (MCP)**. Le crei, le cambi o le scarti tu, come le altre. Il riquadro compare anche se l'AI di Regia è spenta, purché il server MCP sia acceso;
+- si aggiungono alle proposte aperte; con `sostituisci: true` quelle aperte scritte dall'assistente per lo stesso elemento si superano. Le proposte aperte dall'assistente per un elemento sono al massimo 6 casi, 10 story o 8 impatti;
+- servono gli stessi permessi dell'interfaccia: scrivere i casi di test (con il modulo Gestione dei test acceso), creare elementi di lavoro (Work e delivery), creare gli impatti della richiesta (demand e architettura). Con un token di sola lettura c'è solo `leggi_proposte`;
+- la resa delle proposte (**Configurazione → Consumo dell'AI**) le conta in una riga a parte, «dall'assistente (MCP), senza costo».
+
+Esempi di richieste a Claude Code, con il server `regia` collegato:
+
+```text
+Leggi la story WEB-42 su Regia, i casi di test che la verificano e le proposte aperte.
+Poi proponi con proponi_casi_di_test i casi che mancano per coprire ogni criterio di
+accettazione, con i passi e il risultato atteso. Dimmi quali ha scartato Regia e perché.
+```
+
+```text
+Scomponi l'epic WEB-7 in story piccole, con 2-5 criteri di accettazione verificabili e una
+stima in punti. Prima leggi l'epic, la richiesta da cui nasce e le story che ha già; poi
+registrale con proponi_story. Non crearle: le guardo io nella scheda.
+```
+
+```text
+Per la richiesta DEM-18 cerca nel catalogo le applicazioni che probabilmente tocca
+(usa cerca e query, tipo: application) e proponile con proponi_impatti, con il motivo e le fonti.
+Se ne trovi di nuove, usa sostituisci: true per togliere le tue proposte di prima.
+```
+
+Il client chiede il tuo permesso prima di usare uno strumento che registra qualcosa, se è configurato così; in ogni caso le proposte restano da decidere nella scheda.
 
 ## 4. Claude Code
 

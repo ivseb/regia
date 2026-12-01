@@ -384,12 +384,15 @@ type Status struct {
 	// Features: le funzioni della scheda pronte (AI accesa e modello del loro livello), per
 	// mostrare solo i pulsanti che funzionano. Senza AI è vuoto e la scheda non cambia.
 	Features map[string]bool `json:"features"`
+	// MCP: il server MCP è acceso; la scheda mostra anche le proposte scritte da un client MCP
+	// (casi di test, story, impatti) quando le funzioni di Regia non sono pronte.
+	MCP bool `json:"mcp"`
 }
 
 // StatusFor dice se l'assistente è usabile nel tenant.
 func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 	t, st, err := s.Resolve(ctx, tx, "assistente")
-	out := Status{Enabled: st.Enabled, RetentionDays: st.RetentionDays}
+	out := Status{Enabled: st.Enabled, RetentionDays: st.RetentionDays, MCP: st.MCPEnabled}
 	var ae *Error
 	if err != nil && !errors.As(err, &ae) {
 		return out, err

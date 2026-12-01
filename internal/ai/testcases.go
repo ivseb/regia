@@ -80,9 +80,11 @@ type TestCaseProposal struct {
 	Reason        string     `json:"reason"`
 	Confidence    string     `json:"confidence"`
 	Status        string     `json:"status"`
-	CaseID        *string    `json:"case_id,omitempty"`
-	Error         string     `json:"error,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
+	// Origin: «regia» (il modello di Regia) o «mcp» (il modello del client della persona).
+	Origin    string    `json:"origin"`
+	CaseID    *string   `json:"case_id,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // TestCasesResult sono le proposte aperte della persona per una story.
@@ -143,57 +145,12 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		} else {
 			fmt.Fprintf(&sb, "criteri di accettazione:\n  %s\n", indent(clipRunes(strings.TrimSpace(criteria), tcBodyRunes)))
 		}
-		// Elementi collegati alla story, in tutte e due le direzioni; si leggono con i permessi.
-		rows, err := tx.Query(ctx, `select case when r.source_id = $1 then r.target_id else r.source_id end::text, rt.key, r.source_id <> $1
-			from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-			where r.source_id = $1 or r.target_id = $1 order by r.created_at limit 300`, story.ID)
-		if err != nil {
-			return err
-		}
-		type link struct {
-			id, rel string
-			inward  bool
-		}
-		var links []link
-		for rows.Next() {
-			var l link
-			if err := rows.Scan(&l.id, &l.rel, &l.inward); err != nil {
-				rows.Close()
-				return err
-			}
-			links = append(links, l)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		linked := 0
-		for _, l := range links {
-			el, err := s.o.Tools.Engine.Get(ctx, tx, actor, l.id)
-			if err != nil {
-				continue // non visibile alla persona
-			}
-			switch {
-			case el.TypeKey == "test_case" && l.rel == "verifies" && l.inward && len(existing) < tcExisting:
-				c := tcExistingCase{key: el.Key, title: el.Title}
-				var raw []byte
-				if err := tx.QueryRow(ctx, `select coalesce(steps, '[]') from ext_test_case where element_id = $1`, el.ID).Scan(&raw); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return err
-				}
-				_ = json.Unmarshal(raw, &c.steps)
-				existing = append(existing, c)
-				ids = append(ids, el.ID)
-			case (el.TypeKey == "requirement" || el.TypeKey == "bug") && linked < tcLinked:
-				what := "requisito"
-				if el.TypeKey == "bug" {
-					what = "bug"
-				}
-				fmt.Fprintf(&lb, "- %s %s «%s» · fase: %s\n  %s\n", what, el.Key, el.Title, el.State, indent(clipRunes(strings.TrimSpace(el.BodyText), tcLinkedRunes)))
-				linked++
-				ids = append(ids, el.ID)
-			}
-		}
-		return nil
+		var linked string
+		var more []string
+		linked, existing, more, err = s.storyLinks(ctx, tx, actor, story)
+		lb.WriteString(linked)
+		ids = append(ids, more...)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -224,47 +181,19 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		return nil, err
 	}
 	var parsed struct {
-		Casi []struct {
-			Titolo        string `json:"titolo"`
-			Precondizioni string `json:"precondizioni"`
-			Passi         []struct {
-				Azione string `json:"azione"`
-				Atteso string `json:"atteso"`
-				Dati   string `json:"dati"`
-			} `json:"passi"`
-			Motivo     string `json:"motivo"`
-			Confidenza string `json:"confidenza"`
-		} `json:"casi"`
+		Casi []tcRaw `json:"casi"`
 	}
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
 	}
-	out := &TestCasesResult{Story: story.Key, StoryID: story.ID, SpaceKey: story.SpaceKey, Existing: len(existing), Proposals: []TestCaseProposal{}}
-	seen := map[string]bool{}
+	out := &TestCasesResult{Story: story.Key, StoryID: story.ID, SpaceKey: story.SpaceKey, Existing: len(existing)}
+	seen := make([]string, 0, len(existing))
 	for _, c := range existing {
-		seen[normTitle(c.title)] = true
+		seen = append(seen, c.title)
 	}
-	for _, c := range parsed.Casi {
-		p := TestCaseProposal{Title: clipRunes(strings.TrimSpace(masker.Unmask(c.Titolo)), 500),
-			Preconditions: clipRunes(strings.TrimSpace(masker.Unmask(c.Precondizioni)), 4000),
-			Reason:        clipRunes(strings.TrimSpace(masker.Unmask(c.Motivo)), 1000),
-			Confidence:    normTestConfidence(c.Confidenza), Steps: []TestStep{}}
-		for _, st := range c.Passi {
-			step := TestStep{Action: clipRunes(strings.TrimSpace(masker.Unmask(st.Azione)), tcStepRunes),
-				Expected: clipRunes(strings.TrimSpace(masker.Unmask(st.Atteso)), tcStepRunes),
-				Data:     clipRunes(strings.TrimSpace(masker.Unmask(st.Dati)), tcStepRunes)}
-			if step.Action != "" && len(p.Steps) < tcMaxSteps {
-				p.Steps = append(p.Steps, step)
-			}
-		}
-		k := normTitle(p.Title)
-		if p.Title == "" || len(p.Steps) == 0 || seen[k] || len(out.Proposals) >= tcMaxProposals {
-			out.Skipped++
-			continue
-		}
-		seen[k] = true
-		out.Proposals = append(out.Proposals, p)
-	}
+	var skipped []Skipped
+	out.Proposals, skipped = checkTestCases(parsed.Casi, seen, masker, tcMaxProposals)
+	out.Skipped = len(skipped)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per la story.
 		if _, err := tx.Exec(ctx, `update test_case_ai_proposals set status = 'superseded', decided_at = now()
@@ -273,10 +202,8 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		}
 		for i := range out.Proposals {
 			p := &out.Proposals[i]
-			steps, _ := json.Marshal(p.Steps)
-			if err := tx.QueryRow(ctx, `insert into test_case_ai_proposals (tenant_id, story_id, position, title, preconditions, steps, reason, confidence, created_by)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8) returning id::text, status, created_at`,
-				story.ID, i, p.Title, p.Preconditions, steps, p.Reason, p.Confidence, actor.MemberID).Scan(&p.ID, &p.Status, &p.CreatedAt); err != nil {
+			p.Origin = OriginRegia
+			if err := insertTestCaseProposal(ctx, tx, story.ID, i, p, actor.MemberID); err != nil {
 				return err
 			}
 		}
@@ -285,6 +212,134 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		return err
 	})
 	return out, err
+}
+
+// storyLinks legge, con i permessi della persona, gli elementi collegati alla story: i requisiti e
+// i bug (testo per il modello) e i casi di test che la verificano (con i passi). Restituisce anche
+// gli elementi letti, per il registro.
+func (s *Service) storyLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor, story *engine.Element) (string, []tcExistingCase, []string, error) {
+	var (
+		lb       strings.Builder
+		existing []tcExistingCase
+		ids      []string
+	)
+	// Elementi collegati alla story, in tutte e due le direzioni; si leggono con i permessi.
+	rows, err := tx.Query(ctx, `select case when r.source_id = $1 then r.target_id else r.source_id end::text, rt.key, r.source_id <> $1
+		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
+		where r.source_id = $1 or r.target_id = $1 order by r.created_at limit 300`, story.ID)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	type link struct {
+		id, rel string
+		inward  bool
+	}
+	var links []link
+	for rows.Next() {
+		var l link
+		if err := rows.Scan(&l.id, &l.rel, &l.inward); err != nil {
+			rows.Close()
+			return "", nil, nil, err
+		}
+		links = append(links, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return "", nil, nil, err
+	}
+	linked := 0
+	for _, l := range links {
+		el, err := s.o.Tools.Engine.Get(ctx, tx, actor, l.id)
+		if err != nil {
+			continue // non visibile alla persona
+		}
+		switch {
+		case el.TypeKey == "test_case" && l.rel == "verifies" && l.inward && len(existing) < tcExisting:
+			c := tcExistingCase{key: el.Key, title: el.Title}
+			var raw []byte
+			if err := tx.QueryRow(ctx, `select coalesce(steps, '[]') from ext_test_case where element_id = $1`, el.ID).Scan(&raw); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return "", nil, nil, err
+			}
+			_ = json.Unmarshal(raw, &c.steps)
+			existing = append(existing, c)
+			ids = append(ids, el.ID)
+		case (el.TypeKey == "requirement" || el.TypeKey == "bug") && linked < tcLinked:
+			what := "requisito"
+			if el.TypeKey == "bug" {
+				what = "bug"
+			}
+			fmt.Fprintf(&lb, "- %s %s «%s» · fase: %s\n  %s\n", what, el.Key, el.Title, el.State, indent(clipRunes(strings.TrimSpace(el.BodyText), tcLinkedRunes)))
+			linked++
+			ids = append(ids, el.ID)
+		}
+	}
+	return lb.String(), existing, ids, nil
+}
+
+// tcRaw è un caso nella forma della risposta del modello (e dell'input dello strumento MCP).
+type tcRaw struct {
+	Titolo        string `json:"titolo"`
+	Precondizioni string `json:"precondizioni"`
+	Passi         []struct {
+		Azione string `json:"azione"`
+		Atteso string `json:"atteso"`
+		Dati   string `json:"dati"`
+	} `json:"passi"`
+	Motivo     string `json:"motivo"`
+	Confidenza string `json:"confidenza"`
+}
+
+// checkTestCases tiene i casi con un titolo e almeno un passo con l'azione, non doppioni (stesso
+// titolo di un caso esistente, di una proposta aperta o di un altro caso), al massimo max.
+// Restituisce anche le voci scartate con il motivo.
+func checkTestCases(raw []tcRaw, existing []string, m *Masker, max int) ([]TestCaseProposal, []Skipped) {
+	out := []TestCaseProposal{}
+	var skipped []Skipped
+	seen := map[string]bool{}
+	for _, t := range existing {
+		seen[normTitle(t)] = true
+	}
+	for n, c := range raw {
+		p := TestCaseProposal{Title: clipRunes(strings.TrimSpace(m.Unmask(c.Titolo)), 500),
+			Preconditions: clipRunes(strings.TrimSpace(m.Unmask(c.Precondizioni)), 4000),
+			Reason:        clipRunes(strings.TrimSpace(m.Unmask(c.Motivo)), 1000),
+			Confidence:    normTestConfidence(c.Confidenza), Steps: []TestStep{}}
+		for _, st := range c.Passi {
+			step := TestStep{Action: clipRunes(strings.TrimSpace(m.Unmask(st.Azione)), tcStepRunes),
+				Expected: clipRunes(strings.TrimSpace(m.Unmask(st.Atteso)), tcStepRunes),
+				Data:     clipRunes(strings.TrimSpace(m.Unmask(st.Dati)), tcStepRunes)}
+			if step.Action != "" && len(p.Steps) < tcMaxSteps {
+				p.Steps = append(p.Steps, step)
+			}
+		}
+		k := normTitle(p.Title)
+		reason := ""
+		switch {
+		case p.Title == "":
+			reason = SkipNoTitle
+		case len(p.Steps) == 0:
+			reason = SkipNoSteps
+		case seen[k]:
+			reason = SkipDuplicate
+		case len(out) >= max:
+			reason = SkipOverLimit
+		}
+		if reason != "" {
+			skipped = append(skipped, Skipped{Item: n + 1, Title: p.Title, Reason: reason})
+			continue
+		}
+		seen[k] = true
+		out = append(out, p)
+	}
+	return out, skipped
+}
+
+// insertTestCaseProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
+func insertTestCaseProposal(ctx context.Context, tx pgx.Tx, storyID string, pos int, p *TestCaseProposal, memberID string) error {
+	steps, _ := json.Marshal(p.Steps)
+	return tx.QueryRow(ctx, `insert into test_case_ai_proposals (tenant_id, story_id, position, title, preconditions, steps, reason, confidence, origin, created_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text, status, created_at`,
+		storyID, pos, p.Title, p.Preconditions, steps, p.Reason, p.Confidence, p.Origin, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
 }
 
 // OpenTestCases sono le proposte ancora aperte della persona per una story (riaprendo la scheda
@@ -308,7 +363,7 @@ func (s *Service) TestCaseProposalsByID(ctx context.Context, tx pgx.Tx, actor en
 }
 
 func (s *Service) testCaseProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]TestCaseProposal, error) {
-	rows, err := tx.Query(ctx, `select id::text, title, preconditions, steps, reason, confidence, status, case_id::text, coalesce(error, ''), created_at
+	rows, err := tx.Query(ctx, `select id::text, title, preconditions, steps, reason, confidence, status, origin, case_id::text, coalesce(error, ''), created_at
 		from test_case_ai_proposals where `+where+` order by created_at, position`, args...)
 	if err != nil {
 		return nil, err
@@ -316,7 +371,7 @@ func (s *Service) testCaseProposals(ctx context.Context, tx pgx.Tx, where string
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TestCaseProposal, error) {
 		var p TestCaseProposal
 		var steps []byte
-		err := r.Scan(&p.ID, &p.Title, &p.Preconditions, &steps, &p.Reason, &p.Confidence, &p.Status, &p.CaseID, &p.Error, &p.CreatedAt)
+		err := r.Scan(&p.ID, &p.Title, &p.Preconditions, &steps, &p.Reason, &p.Confidence, &p.Status, &p.Origin, &p.CaseID, &p.Error, &p.CreatedAt)
 		_ = json.Unmarshal(steps, &p.Steps)
 		if p.Steps == nil {
 			p.Steps = []TestStep{}

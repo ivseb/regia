@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: casi di test, story e impatti proposti dal tuo assistente
+
+**Il tuo assistente propone, tu decidi.** Con il server MCP acceso, Claude Code, Claude Desktop o il tuo IDE possono scrivere i casi di test di una story, le story di un epic o le applicazioni impattate da una richiesta e registrarle in Regia come proposte (`proponi_casi_di_test`, `proponi_story`, `proponi_impatti`; `leggi_proposte` legge quelle aperte). Regia le controlla come le proprie: scarta i doppioni, le voci senza passi o senza criteri e le applicazioni inesistenti o già impattate, e dice all'assistente perché. Non si crea niente: le proposte compaiono nella scheda dell'elemento con l'etichetta **Dall'assistente (MCP)**, anche se l'AI di Regia è spenta, e le crei, cambi o scarti tu. Servono gli stessi permessi dell'interfaccia; il modello è quello del tuo client, quindi nessun costo per l'organizzazione. La resa delle proposte le conta in una riga a parte. → [Collegare un assistente con il server MCP](ai-mcp.md#proporre-casi-di-test-story-e-impatti)
+
 ## 1 dicembre 2026: SonarQube in sola lettura
 
 **Connettore SonarQube.** In Configurazione → Integrazioni → **SonarQube** colleghi SonarQube Server o SonarQube Cloud con il token di un utente tecnico che ha solo il permesso «Browse». Il token è cifrato e non si rivede. Regia legge l'elenco dei progetti e propone l'applicazione di ognuno: dalla chiave, se è il nome di un servizio della pipeline o di un repository già associato, altrimenti dal nome. Tu confermi. Poi legge, a intervallo, il quality gate con le condizioni e le metriche principali dei progetti associati. Non scrive mai su Sonar. → [Connettore SonarQube](devsecops-sonar.md)

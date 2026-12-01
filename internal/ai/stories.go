@@ -72,17 +72,19 @@ Rispondi solo con un oggetto JSON, senza altro testo:
 
 // StoryProposal è una story proposta.
 type StoryProposal struct {
-	ID          string    `json:"id"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	Criteria    string    `json:"criteria"` // Markdown, un punto d'elenco per criterio
-	Points      *float64  `json:"points"`
-	Reason      string    `json:"reason"`
-	Confidence  string    `json:"confidence"`
-	Status      string    `json:"status"`
-	StoryID     *string   `json:"story_id,omitempty"`
-	Error       string    `json:"error,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Criteria    string   `json:"criteria"` // Markdown, un punto d'elenco per criterio
+	Points      *float64 `json:"points"`
+	Reason      string   `json:"reason"`
+	Confidence  string   `json:"confidence"`
+	Status      string   `json:"status"`
+	// Origin: «regia» (il modello di Regia) o «mcp» (il modello del client della persona).
+	Origin    string    `json:"origin"`
+	StoryID   *string   `json:"story_id,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // StoriesRead dice che cosa Regia ha letto per la proposta.
@@ -196,7 +198,9 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
 	}
-	out.Proposals, out.Skipped = checkStories(parsed.Story, existing, masker, out.Points)
+	var skipped []Skipped
+	out.Proposals, skipped = checkStories(parsed.Story, existing, masker, out.Points, stMaxProposals)
+	out.Skipped = len(skipped)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per l'epic.
 		if _, err := tx.Exec(ctx, `update story_ai_proposals set status = 'superseded', decided_at = now()
@@ -205,9 +209,8 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 		}
 		for i := range out.Proposals {
 			p := &out.Proposals[i]
-			if err := tx.QueryRow(ctx, `insert into story_ai_proposals (tenant_id, epic_id, position, title, description, criteria, points, reason, confidence, created_by)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text, status, created_at`,
-				epic.ID, i, p.Title, p.Description, p.Criteria, p.Points, p.Reason, p.Confidence, actor.MemberID).Scan(&p.ID, &p.Status, &p.CreatedAt); err != nil {
+			p.Origin = OriginRegia
+			if err := insertStoryProposal(ctx, tx, epic.ID, i, p, actor.MemberID); err != nil {
 				return err
 			}
 		}
@@ -383,13 +386,13 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 // checkStories tiene le story con un titolo e almeno un criterio, non simili a una story esistente
-// o a un'altra proposta, al massimo dieci; i criteri diventano un elenco Markdown. Restituisce
-// anche quante voci ha scartato.
-func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool) ([]StoryProposal, int) {
+// (o a una proposta aperta, nei titoli di existing) o a un'altra proposta, al massimo max; i
+// criteri diventano un elenco Markdown. Restituisce anche le voci scartate con il motivo.
+func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool, max int) ([]StoryProposal, []Skipped) {
 	out := []StoryProposal{}
-	skipped := 0
+	var skipped []Skipped
 	seen := slices.Clone(existing)
-	for _, r := range raw {
+	for n, r := range raw {
 		p := StoryProposal{
 			Title:       clipRunes(strings.Join(strings.Fields(m.Unmask(r.Titolo)), " "), 500),
 			Description: clipRunes(strings.TrimSpace(m.Unmask(r.Descrizione)), 4000),
@@ -403,8 +406,19 @@ func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool) ([
 				crit = append(crit, c)
 			}
 		}
-		if p.Title == "" || len(crit) == 0 || len(out) >= stMaxProposals || slices.ContainsFunc(seen, func(t string) bool { return SimilarTitle(t, p.Title) }) {
-			skipped++
+		reason := ""
+		switch {
+		case p.Title == "":
+			reason = SkipNoTitle
+		case len(crit) == 0:
+			reason = SkipNoCriteria
+		case slices.ContainsFunc(seen, func(t string) bool { return SimilarTitle(t, p.Title) }):
+			reason = SkipDuplicate
+		case len(out) >= max:
+			reason = SkipOverLimit
+		}
+		if reason != "" {
+			skipped = append(skipped, Skipped{Item: n + 1, Title: p.Title, Reason: reason})
 			continue
 		}
 		p.Criteria = "- " + strings.Join(crit, "\n- ")
@@ -540,20 +554,27 @@ func (s *Service) OpenStories(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (s *Service) storyProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]StoryProposal, error) {
-	rows, err := tx.Query(ctx, `select id::text, title, description, criteria, points::float8, reason, confidence, status, story_id::text, coalesce(error, ''), created_at
+	rows, err := tx.Query(ctx, `select id::text, title, description, criteria, points::float8, reason, confidence, status, origin, story_id::text, coalesce(error, ''), created_at
 		from story_ai_proposals where `+where+` order by created_at, position`, args...)
 	if err != nil {
 		return nil, err
 	}
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (StoryProposal, error) {
 		var p StoryProposal
-		err := r.Scan(&p.ID, &p.Title, &p.Description, &p.Criteria, &p.Points, &p.Reason, &p.Confidence, &p.Status, &p.StoryID, &p.Error, &p.CreatedAt)
+		err := r.Scan(&p.ID, &p.Title, &p.Description, &p.Criteria, &p.Points, &p.Reason, &p.Confidence, &p.Status, &p.Origin, &p.StoryID, &p.Error, &p.CreatedAt)
 		return p, err
 	})
 	if out == nil {
 		out = []StoryProposal{}
 	}
 	return out, err
+}
+
+// insertStoryProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
+func insertStoryProposal(ctx context.Context, tx pgx.Tx, epicID string, pos int, p *StoryProposal, memberID string) error {
+	return tx.QueryRow(ctx, `insert into story_ai_proposals (tenant_id, epic_id, position, title, description, criteria, points, reason, confidence, origin, created_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text, status, created_at`,
+		epicID, pos, p.Title, p.Description, p.Criteria, p.Points, p.Reason, p.Confidence, p.Origin, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
 }
 
 // StoryDecision è l'esito di una proposta decisa dalla persona.

@@ -13,6 +13,8 @@ export type AIStoryProposal = {
   reason: string;
   confidence: "alta" | "media" | "bassa";
   status: string;
+  /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */
+  origin?: "regia" | "mcp";
   created_at: string;
 };
 

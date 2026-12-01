@@ -6,10 +6,16 @@ import (
 	"testing"
 )
 
-// Gli schemi degli strumenti sono JSON Schema validi per tutti i fornitori: niente elenchi nulli
+// Gli schemi degli strumenti (anche quelli delle proposte del server MCP) sono JSON Schema validi per tutti i fornitori: niente elenchi nulli
 // (Gemini rifiuta «required»: null), sempre un oggetto con le proprietà.
 func TestSchemiValidi(t *testing.T) {
+	var all []Spec
 	for _, tl := range (&Services{}).List() {
+		all = append(all, Spec{Name: tl.Name, Schema: tl.Schema})
+	}
+	// Anche gli strumenti delle proposte del server MCP (ondata E).
+	all = append(all, ProposalSpecs()...)
+	for _, tl := range all {
 		b, err := json.Marshal(tl.Schema)
 		if err != nil {
 			t.Fatalf("%s: %v", tl.Name, err)
@@ -19,6 +25,23 @@ func TestSchemiValidi(t *testing.T) {
 		}
 		if tl.Schema["type"] != "object" || tl.Schema["properties"] == nil {
 			t.Errorf("%s: schema non è un oggetto con proprietà: %s", tl.Name, b)
+		}
+	}
+}
+
+// I nomi degli strumenti delle proposte non si scontrano con quelli di tools.Services.
+func TestNomiUnici(t *testing.T) {
+	seen := map[string]bool{}
+	for _, tl := range (&Services{}).List() {
+		seen[tl.Name] = true
+	}
+	for _, sp := range ProposalSpecs() {
+		if seen[sp.Name] {
+			t.Errorf("nome ripetuto: %s", sp.Name)
+		}
+		seen[sp.Name] = true
+		if sp.Description == "" {
+			t.Errorf("%s senza descrizione", sp.Name)
 		}
 	}
 }
