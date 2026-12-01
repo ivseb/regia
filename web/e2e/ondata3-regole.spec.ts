@@ -59,46 +59,52 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
 test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un elemento", async ({ page, playwright, baseURL }) => {
   await login(page, "admin");
   const { key, name } = await nuovoProcesso(page, 1);
-  await page.goto("/configurazione/valutazioni?tab=tipi");
-  const tipo = page.getByRole("listitem").filter({ hasText: "Parere compliance e DORA" }).filter({ has: page.getByTestId("quando-si-apre") }).last();
-  await tipo.getByRole("button", { name: "Aggiungi una regola" }).click();
-  await scegli(tipo.getByLabel("In quale processo?"), name);
-  await tipo.getByRole("button", { name: "Imposta la regola" }).click();
+  // Il processo di prova ha la priorità più alta: va archiviato anche se il test fallisce, altrimenti
+  // al nuovo tentativo vince lui (stessa priorità, chiave prima in ordine alfabetico).
+  try {
+    await page.goto("/configurazione/valutazioni?tab=tipi");
+    const tipo = page.getByRole("listitem").filter({ hasText: "Parere compliance e DORA" }).filter({ has: page.getByTestId("quando-si-apre") }).last();
+    await tipo.getByRole("button", { name: "Aggiungi una regola" }).click();
+    await scegli(tipo.getByLabel("In quale processo?"), name);
+    await tipo.getByRole("button", { name: "Imposta la regola" }).click();
 
-  // L'editor si apre con la regola già impostata su «apri la valutazione di questo tipo».
-  await expect(page).toHaveURL(new RegExp(`/processi/${key}`));
-  const frase = page.getByTestId("regola-frase");
-  await expect(frase).toBeVisible();
-  await expect(frase.getByLabel("Tipo di valutazione")).toContainText("Parere compliance e DORA");
-  await expect(page.getByTestId("regola-frase-elenco").last()).toContainText("allora apri la valutazione «Parere compliance e DORA»");
-  await page.getByRole("button", { name: "Salva bozza" }).click();
-  await expect.poll(async () => JSON.stringify((await bozzaOCorrente(page, key)).rules)).toContain("parere_compliance");
-  await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "aggiungi una regola" });
+    // L'editor si apre con la regola già impostata su «apri la valutazione di questo tipo».
+    await expect(page).toHaveURL(new RegExp(`/processi/${key}`));
+    const frase = page.getByTestId("regola-frase");
+    await expect(frase).toBeVisible();
+    await expect(frase.getByLabel("Tipo di valutazione")).toContainText("Parere compliance e DORA");
+    await expect(page.getByTestId("regola-frase-elenco").last()).toContainText("allora apri la valutazione «Parere compliance e DORA»");
+    await page.getByRole("button", { name: "Salva bozza" }).click();
+    await expect.poll(async () => JSON.stringify((await bozzaOCorrente(page, key)).rules)).toContain("parere_compliance");
+    await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "aggiungi una regola" });
 
-  // La regola scatta: la richiesta entra in Valutazione e il parere (che lo standard apre solo per le
-  // funzioni critiche) si apre comunque.
-  const { req } = await apiAs(playwright, baseURL!, "richiedente");
-  const { id } = await newRequest(req, uniq("Richiesta con regola a frase"));
-  await req.dispose();
-  const { req: dm } = await apiAs(playwright, baseURL!, "dm");
-  // La richiesta deve seguire il processo di prova (priorità 1). Se non è così, il messaggio dice in
-  // quale versione è finita: è la prima cosa da sapere quando il test fallisce solo in CI.
-  const proc = await call<{ versions: { id: string; number: number; status: string }[] }>(page.request, "GET", `/api/v1/processes/${key}`);
-  const nostre = proc.versions.map((v) => v.id);
-  const el = await call<{ element: { process_version_id: string | null } }>(dm, "GET", `/api/v1/elements/${id}`);
-  expect(nostre, `la richiesta segue la versione ${el.element.process_version_id}, non il processo di prova ${key}`).toContain(el.element.process_version_id);
-  for (const to of ["Triage", "Valutazione"]) await call(dm, "POST", `/api/v1/elements/${id}/transitions`, { to, comment: "Passaggio dei test end-to-end." });
-  await expect
-    .poll(async () => JSON.stringify((await call(dm, "GET", `/api/v1/elements/${id}/reviews`)).items), {
-      timeout: 20000,
-      message: `parere non aperto; voci delle regole nella storia: ${JSON.stringify(
-        ((await call<{ items?: { kind?: string; payload?: unknown }[] }>(dm, "GET", `/api/v1/elements/${id}/activity`)).items ?? []).filter((a) => a.kind === "rule").slice(-8),
-      )}`,
-    })
-    .toContain("parere_compliance");
-  await dm.dispose();
-  // Il processo di prova vale per le richieste nuove (priorità 1: la più alta): lo si archivia subito.
-  await call(page.request, "PATCH", `/api/v1/processes/${key}`, { archived: true });
+    // La regola scatta: la richiesta entra in Valutazione e il parere (che lo standard apre solo per le
+    // funzioni critiche) si apre comunque.
+    const { req } = await apiAs(playwright, baseURL!, "richiedente");
+    const { id } = await newRequest(req, uniq("Richiesta con regola a frase"));
+    await req.dispose();
+    const { req: dm } = await apiAs(playwright, baseURL!, "dm");
+    // La richiesta deve seguire il processo di prova (priorità 1). Se non è così, il messaggio dice in
+    // quale versione è finita: è la prima cosa da sapere quando il test fallisce solo in CI.
+    const proc = await call<{ versions: { id: string; number: number; status: string }[] }>(page.request, "GET", `/api/v1/processes/${key}`);
+    const nostre = proc.versions.map((v) => v.id);
+    const el = await call<{ element: { process_version_id: string | null } }>(dm, "GET", `/api/v1/elements/${id}`);
+    expect(nostre, `la richiesta segue la versione ${el.element.process_version_id}, non il processo di prova ${key}`).toContain(el.element.process_version_id);
+    for (const to of ["Triage", "Valutazione"]) await call(dm, "POST", `/api/v1/elements/${id}/transitions`, { to, comment: "Passaggio dei test end-to-end." });
+    await expect
+      .poll(async () => JSON.stringify((await call(dm, "GET", `/api/v1/elements/${id}/reviews`)).items), {
+        timeout: 20000,
+        message: `parere non aperto; regole pubblicate con il parere: ${JSON.stringify(
+          ((await call<{ current?: { rules?: unknown[] } }>(page.request, "GET", `/api/v1/processes/${key}`)).current?.rules ?? []).filter((r) => JSON.stringify(r).includes("parere_compliance")),
+        )}; voci delle regole nella storia: ${JSON.stringify(
+          ((await call<{ items?: { kind?: string; payload?: unknown }[] }>(dm, "GET", `/api/v1/elements/${id}/activity`)).items ?? []).filter((a) => a.kind === "rule").slice(-8),
+        )}`,
+      })
+      .toContain("parere_compliance");
+    await dm.dispose();
+  } finally {
+    await call(page.request, "PATCH", `/api/v1/processes/${key}`, { archived: true });
+  }
 });
 
 test("375 px: la frase va a capo per parti, bersagli da 44 px, niente scorrimento orizzontale", async ({ page }) => {
