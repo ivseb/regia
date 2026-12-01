@@ -1,6 +1,6 @@
 // Casi di test dalla story (funzione «casi_test»): i criteri di accettazione si leggono nella
 // scheda della story in Markdown; nella scheda «Test», con l'AI accesa, «Proponi casi di test»
-// elenca i casi proposti con caselle e titolo modificabile; «Crea i casi selezionati» li crea
+// elenca i casi proposti con caselle e titolo modificabile («Modifica» apre precondizioni e passi); «Crea i casi selezionati» li crea
 // nello spazio della story con la relazione «verifica», «Scarta» li toglie; la resa delle proposte
 // li conta. Senza AI il pulsante non c'è. Anche a 375 px, con axe. Fornitore finto, in
 // un'organizzazione creata apposta: niente cambia per gli altri test.
@@ -91,8 +91,23 @@ test.describe("Casi di test dalla story", () => {
     await items.nth(0).getByRole("checkbox").check();
     await items.nth(1).getByRole("checkbox").check();
     await items.nth(1).getByRole("textbox").fill("Sopra soglia serve la conferma con OTP");
+    // Precondizioni e passi si cambiano dopo «Modifica».
+    await items.nth(1).getByRole("button", { name: "Modifica" }).click();
+    await items.nth(1).getByLabel("Precondizioni").fill("Cliente con OTP attivo");
+    await items.nth(1).getByLabel("Risultato atteso").first().fill("Chiede il codice OTP");
+    await items.nth(1).getByRole("button", { name: "Aggiungi un passo" }).click();
+    await items.nth(1).getByLabel("Azione").last().fill("Inserisce un OTP scaduto");
+    await items.nth(1).getByRole("button", { name: "Fatto" }).click();
+    await expect(items.nth(1).getByText("Cliente con OTP attivo")).toBeVisible();
     await box.getByRole("button", { name: "Crea i casi selezionati (2)" }).click();
     await expect(box.getByText("Creati 2 casi:")).toBeVisible();
+    const edited = (await box.getByRole("link").last().textContent())!.trim();
+    const { req: api } = await apiAs(playwright, baseURL!, "admin", TENANT);
+    const c = await call<{ preconditions: string; steps: { action: string; expected: string }[] }>(api, "GET", `/api/v1/testing/cases/${edited}`);
+    await api.dispose();
+    expect(c.preconditions).toBe("Cliente con OTP attivo");
+    expect(c.steps[0].expected).toBe("Chiede il codice OTP");
+    expect(c.steps.at(-1)!.action).toBe("Inserisce un OTP scaduto");
     const coverage = page.getByRole("region", { name: "Test" });
     await expect(coverage.getByText("Sopra soglia serve la conferma con OTP")).toBeVisible();
     await expect(coverage.getByText("Verifica: Il bonifico sotto soglia parte subito").first()).toBeVisible();

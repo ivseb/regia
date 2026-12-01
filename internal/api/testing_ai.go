@@ -144,7 +144,14 @@ func (s *Server) tmAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			ci.Preconditions = strings.TrimSpace(*a.Preconditions)
 		}
 		if a.Steps != nil {
-			ci.Steps = *a.Steps
+			// I passi lasciati vuoti nell'elenco modificato non contano.
+			ci.Steps = nil
+			for _, st := range *a.Steps {
+				st = testmgmt.Step{Action: strings.TrimSpace(st.Action), Expected: strings.TrimSpace(st.Expected), Data: strings.TrimSpace(st.Data)}
+				if st != (testmgmt.Step{}) {
+					ci.Steps = append(ci.Steps, st)
+				}
+			}
 		}
 		edited := ci.Title != orig.Title || ci.Preconditions != orig.Preconditions || !slices.Equal(ci.Steps, orig.Steps)
 		var cv *testmgmt.CaseView

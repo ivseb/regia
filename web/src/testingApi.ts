@@ -87,7 +87,8 @@ export type AICaseProposal = {
   created_at: string;
 };
 export type AICaseProposals = { story: string; story_id: string; space_key: string; existing?: number; skipped?: number; proposals: AICaseProposal[] };
-export type AICaseDecision = { element: string; space?: string; folder_id?: string; accept?: { id: string; title?: string }[]; discard?: string[] };
+export type AICaseAccept = { id: string; title?: string; preconditions?: string; steps?: Step[] };
+export type AICaseDecision = { element: string; space?: string; folder_id?: string; accept?: AICaseAccept[]; discard?: string[] };
 export type AICaseDecided = {
   created: { id: string; case_id: string; case_key: string; title: string; edited: boolean }[];
   failed: { id: string; title: string; error: string }[];

@@ -1,12 +1,13 @@
 // Casi di test proposti dall'AI nella scheda «Test» di una story (funzione «casi_test»): la
-// persona chiede le proposte, sceglie quali creare (anche cambiando il titolo) e scarta le altre.
+// persona chiede le proposte, sceglie quali creare (anche cambiando titolo, precondizioni e passi)
+// e scarta le altre.
 // Compare solo con l'AI accesa, la funzione configurata, il modulo «testing» acceso (la scheda
 // «Test» c'è solo allora) e il permesso di scrivere casi.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi } from "../../aiApi";
-import { testingApi, type AICaseDecided, type AICaseProposal } from "../../testingApi";
+import { testingApi, type AICaseAccept, type AICaseDecided, type AICaseProposal, type Step } from "../../testingApi";
 import { ErrorNote } from "../../ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
@@ -20,7 +21,7 @@ export function AiCaseProposals({ story }: { story: string }) {
   const ready = status.data?.features?.casi_test === true;
   const open = useQuery({ queryKey: ["testing", "ai-proposals", story], queryFn: () => testingApi.aiOpen(story), enabled: ready, retry: false });
   const [picked, setPicked] = useState<Record<string, boolean>>({});
-  const [titles, setTitles] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [done, setDone] = useState<AICaseDecided | null>(null);
   const [skipped, setSkipped] = useState<number | null>(null);
 
@@ -29,7 +30,7 @@ export function AiCaseProposals({ story }: { story: string }) {
     onSuccess: (r) => {
       qc.setQueryData(["testing", "ai-proposals", story], r);
       setPicked({});
-      setTitles({});
+      setDrafts({});
       setDone(null);
       setSkipped(r.skipped ?? 0);
     },
@@ -39,7 +40,7 @@ export function AiCaseProposals({ story }: { story: string }) {
       const ids = (open.data?.proposals ?? []).filter((p) => picked[p.id]).map((p) => p.id);
       return discard
         ? testingApi.aiDecide({ element: story, discard: ids })
-        : testingApi.aiDecide({ element: story, accept: ids.map((id) => (titles[id] !== undefined ? { id, title: titles[id] } : { id })) });
+        : testingApi.aiDecide({ element: story, accept: ids.map((id) => ({ id, ...drafts[id] })) });
     },
     onSuccess: (r) => {
       setDone(r);
@@ -106,8 +107,8 @@ export function AiCaseProposals({ story }: { story: string }) {
                 p={p}
                 picked={!!picked[p.id]}
                 onPick={(v) => setPicked((s) => ({ ...s, [p.id]: v }))}
-                title={titles[p.id] ?? p.title}
-                onTitle={(v) => setTitles((s) => ({ ...s, [p.id]: v }))}
+                draft={drafts[p.id] ?? {}}
+                onDraft={(d) => setDrafts((s) => ({ ...s, [p.id]: { ...s[p.id], ...d } }))}
               />
             ))}
           </ul>
@@ -126,9 +127,17 @@ export function AiCaseProposals({ story }: { story: string }) {
   );
 }
 
-function ProposalItem({ p, picked, onPick, title, onTitle }: { p: AICaseProposal; picked: boolean; onPick: (v: boolean) => void; title: string; onTitle: (v: string) => void }) {
+// Draft: solo ciò che la persona ha cambiato (il server confronta con la proposta per «modificata»).
+type Draft = Omit<AICaseAccept, "id">;
+
+function ProposalItem({ p, picked, onPick, draft, onDraft }: { p: AICaseProposal; picked: boolean; onPick: (v: boolean) => void; draft: Draft; onDraft: (d: Draft) => void }) {
   const t = useT();
   const id = `proposta-${p.id}`;
+  const [editing, setEditing] = useState(false);
+  const title = draft.title ?? p.title;
+  const pre = draft.preconditions ?? p.preconditions;
+  const steps = draft.steps ?? p.steps;
+  const setStep = (i: number, v: Partial<Step>) => onDraft({ steps: steps.map((s, j) => (j === i ? { ...s, ...v } : s)) });
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair pb-3" data-testid="proposta-caso">
       <div className="flex items-start gap-2">
@@ -137,27 +146,78 @@ function ProposalItem({ p, picked, onPick, title, onTitle }: { p: AICaseProposal
           <label htmlFor={`${id}-titolo`} className="sr-only">
             {t("ai.casiTest.titleLabel")}
           </label>
-          <input id={`${id}-titolo`} className="field" value={title} maxLength={500} onChange={(e) => onTitle(e.target.value)} />
-          <span className="flex flex-wrap gap-x-2 text-[12px]">
+          <input id={`${id}-titolo`} className="field" value={title} maxLength={500} onChange={(e) => onDraft({ title: e.target.value })} />
+          <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
             <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.casiTest.confidence.${p.confidence}` as Key)}</span>
             {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
+            <button type="button" className="btn ml-auto px-2 py-0.5 text-[12px]" aria-expanded={editing} aria-controls={`${id}-modifica`} onClick={() => setEditing((v) => !v)}>
+              {editing ? t("ai.casiTest.editDone") : t("ai.casiTest.edit")}
+            </button>
           </span>
         </div>
       </div>
-      {p.preconditions && (
-        <p className="m-0 pl-6 text-[12.5px] break-words">
-          <span className="text-muted">{t("ai.casiTest.preconditions")}</span> {p.preconditions}
-        </p>
+      {editing ? (
+        <div id={`${id}-modifica`} className="flex flex-col gap-2 pl-6">
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("testing.steps.preconditions")}</span>
+            <textarea className="field min-h-[3rem]" maxLength={4000} value={pre} onChange={(e) => onDraft({ preconditions: e.target.value })} />
+          </label>
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {steps.map((s, i) => (
+              <li key={i} className="flex flex-col gap-1.5 border-l-2 border-hair pl-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[12px] font-bold">{t("testing.steps.n", { n: i + 1 })}</span>
+                  <button
+                    type="button"
+                    className="btn ml-auto px-2 py-0.5 text-[12px]"
+                    aria-label={t("testing.steps.remove", { n: i + 1 })}
+                    disabled={steps.length <= 1}
+                    onClick={() => onDraft({ steps: steps.filter((_, j) => j !== i) })}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="grid gap-1.5 md:grid-cols-3">
+                  <label className="flex flex-col gap-0.5">
+                    <span className="label">{t("testing.steps.action")}</span>
+                    <textarea className="field min-h-[2.5rem]" maxLength={1000} value={s.action} onChange={(e) => setStep(i, { action: e.target.value })} />
+                  </label>
+                  <label className="flex flex-col gap-0.5">
+                    <span className="label">{t("testing.steps.expected")}</span>
+                    <textarea className="field min-h-[2.5rem]" maxLength={1000} value={s.expected} onChange={(e) => setStep(i, { expected: e.target.value })} />
+                  </label>
+                  <label className="flex flex-col gap-0.5">
+                    <span className="label">{t("testing.steps.data")}</span>
+                    <textarea className="field min-h-[2.5rem]" maxLength={1000} value={s.data} onChange={(e) => setStep(i, { data: e.target.value })} />
+                  </label>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div>
+            <button type="button" className="btn px-2 py-0.5 text-[12px]" disabled={steps.length >= 20} onClick={() => onDraft({ steps: [...steps, { action: "", expected: "", data: "" }] })}>
+              {t("testing.steps.add")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {pre && (
+            <p className="m-0 pl-6 text-[12.5px] break-words">
+              <span className="text-muted">{t("ai.casiTest.preconditions")}</span> {pre}
+            </p>
+          )}
+          <ol className="m-0 flex flex-col gap-0.5 pl-10 text-[12.5px]">
+            {steps.map((s, i) => (
+              <li key={i} className="break-words">
+                {s.action}
+                {s.expected && <span className="text-muted"> → {s.expected}</span>}
+                {s.data && <span className="text-muted"> ({t("ai.casiTest.data", { data: s.data })})</span>}
+              </li>
+            ))}
+          </ol>
+        </>
       )}
-      <ol className="m-0 flex flex-col gap-0.5 pl-10 text-[12.5px]">
-        {p.steps.map((s, i) => (
-          <li key={i} className="break-words">
-            {s.action}
-            {s.expected && <span className="text-muted"> → {s.expected}</span>}
-            {s.data && <span className="text-muted"> ({t("ai.casiTest.data", { data: s.data })})</span>}
-          </li>
-        ))}
-      </ol>
     </li>
   );
 }
