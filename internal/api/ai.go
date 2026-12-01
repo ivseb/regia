@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -73,6 +74,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+b+"/providers/{id}/models", adminOnly(s.aiProviderModels))
 	mux.HandleFunc("POST "+b+"/providers/{id}/test", adminSession(s.aiTestProvider))
 	mux.HandleFunc("GET "+b+"/usage", adminOnly(s.aiUsage))
+	mux.HandleFunc("GET "+b+"/yield", adminOnly(s.aiYield))
 	mux.HandleFunc("GET "+b+"/conversations", inTenant(s.aiConversations))
 	mux.HandleFunc("GET "+b+"/conversations/{id}", inTenant(s.aiConversation))
 	mux.HandleFunc("DELETE "+b+"/conversations/{id}", inTenant(s.aiDeleteConversation))
@@ -263,6 +265,21 @@ func (s *Server) aiTestProvider(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.ai.Usage(r.Context(), tx, r.URL.Query().Get("month"))
+	})
+}
+
+// aiYield è la resa delle proposte per funzione (?days=30|90|365), con gli stessi permessi del consumo.
+func (s *Server) aiYield(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	days := 0
+	if v := r.URL.Query().Get("days"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			n = -1
+		}
+		days = n
+	}
+	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.ai.Yield(r.Context(), tx, days)
 	})
 }
 

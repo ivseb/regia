@@ -26,6 +26,7 @@ export default {
   "errors.ai.price_range": "Price per million tokens between 0 and 10,000 dollars.",
   "errors.ai.provider_in_use": "A tier or a function uses this provider: change them before removing it.",
   "errors.ai.month_invalid": "The month isn't valid.",
+  "errors.ai.yield_days_invalid": "The period isn't valid: 30, 90 or 365 days.",
   "errors.ai.question_invalid": "Write a question (4,000 characters at most).",
   "errors.ai.proposal_decided": "This proposal has already been decided.",
   "errors.ai.provider_error": "The model provider returned an error ({reason}).",

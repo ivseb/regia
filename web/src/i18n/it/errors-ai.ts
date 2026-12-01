@@ -26,6 +26,7 @@ export default {
   "errors.ai.price_range": "Prezzo per milione di token tra 0 e 10000 dollari.",
   "errors.ai.provider_in_use": "Il fornitore è usato da un livello o da una funzione: cambiali prima di toglierlo.",
   "errors.ai.month_invalid": "Mese non valido.",
+  "errors.ai.yield_days_invalid": "Periodo non valido: 30, 90 o 365 giorni.",
   "errors.ai.question_invalid": "Scrivi una domanda (al massimo 4000 caratteri).",
   "errors.ai.proposal_decided": "La proposta è già stata decisa.",
   "errors.ai.provider_error": "Il fornitore del modello ha risposto con un errore ({reason}).",

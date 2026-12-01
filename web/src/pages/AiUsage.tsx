@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import { aiApi, usd, type UsageRow } from "../aiApi";
 import { PageHeader } from "../shell";
+import { YieldPanel } from "./AiYield";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
@@ -98,6 +99,7 @@ export function AiUsage() {
                   : t(`ai.budget.${b.state}`, { percent: fmtNumber(Math.floor(b.percent)) })}
               </p>
             )}
+            <YieldPanel />
             <Table title={t("ai.usage.byFeature")} rows={u.by_feature} label={(r) => featureName(r.label)} />
             <Table title={t("ai.usage.byMember")} rows={u.by_member} label={(r) => r.label || t("ai.usage.nobody")} />
             <Table title={t("ai.usage.byModel")} rows={u.by_model} label={(r) => r.key} />

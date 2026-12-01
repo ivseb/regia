@@ -172,6 +172,18 @@ Spunta **AI accesa** e **Salva le impostazioni** (serve almeno il modello di un 
 
 **Configurazione → Consumo dell'AI** mostra per mese: chiamate, token, costo stimato, chiamate non riuscite, poi i totali per funzione, per persona e per modello e le ultime 100 chiamate con esito e **impronta** (SHA-256) del testo inviato. Il testo non si registra mai.
 
+### Resa delle proposte
+
+Nella stessa pagina il riquadro **Resa delle proposte** dice, per ogni funzione e per gli ultimi 30, 90 o 365 giorni:
+
+- proposte **create**, **accettate**, **modificate** prima di accettarle (dove il dato c'è), **scartate**, **in attesa** e **non riuscite** (accettate ma non applicate, per esempio perché nel frattempo mancava il permesso);
+- il **tasso di accettazione**: le accettate, comprese le modificate, su quelle decise;
+- il **costo** delle chiamate della funzione nel periodo e il **costo per proposta accettata**.
+
+Le funzioni che non propongono niente (riassunti, cosa manca, domande sul grafo, wiki) mostrano solo il costo. «—» vuol dire che la funzione non conserva quel dato: l'assistente non sa se una proposta è stata cambiata prima della conferma; classificazione e GRC conservano solo le decisioni, quindi non hanno proposte in attesa.
+
+Un'accettazione alta senza modifiche va letta con cautela: può voler dire «firmato senza leggere». Le proposte superate da una nuova richiesta (questionari) non contano.
+
 ## 7. Server MCP
 
 Il server MCP permette a Claude Desktop, Claude Code o un IDE di cercare, leggere e proporre modifiche su Regia **con i permessi della persona** che si collega. Ha un **interruttore suo** in Configurazione → Intelligenza artificiale → **Server MCP**, spento di default e indipendente da «AI accesa»: il modello è quello della persona, quindi non serve un fornitore e il budget dell'organizzazione non si consuma.

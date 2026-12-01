@@ -125,6 +125,21 @@ export type CallView = {
   duration_ms: number;
   prompt_sha256: string;
 };
+export type YieldRow = {
+  feature: string;
+  proposes: boolean;
+  created: number;
+  accepted: number;
+  edited: number | null;
+  discarded: number;
+  pending: number | null;
+  failed: number;
+  acceptance_rate: number | null;
+  calls: number;
+  cost_usd: number;
+  cost_per_accepted: number | null;
+};
+export type AIYield = { days: number; since: string; features: YieldRow[]; total: YieldRow };
 export type AIUsage = { month: string; budget: AIBudget; total: UsageRow; by_feature: UsageRow[]; by_member: UsageRow[]; by_model: UsageRow[]; recent: CallView[] };
 
 export type Ref = { id: string; key: string; title: string; type: string };
@@ -238,6 +253,7 @@ export const aiApi = {
   deleteProvider: (id: string) => call<void>("DELETE", `/ai/providers/${q(id)}`),
   models: (id: string) => call<{ items: AIModel[] }>("GET", `/ai/providers/${q(id)}/models`),
   testProvider: (id: string, model?: string) => call<ProviderTest>("POST", `/ai/providers/${q(id)}/test`, model ? { model } : {}),
+  yield: (days: number) => call<AIYield>("GET", `/ai/yield?days=${days}`),
   usage: (month?: string) => call<AIUsage>("GET", `/ai/usage${month ? `?month=${q(month)}` : ""}`),
   conversations: () => call<{ items: Conversation[] }>("GET", "/ai/conversations"),
   conversation: (id: string) => call<{ conversation: Conversation; messages: ChatMessage[] }>("GET", `/ai/conversations/${q(id)}`),

@@ -237,6 +237,18 @@ Ogni fonte ha un alias `fN`.
 - per una scelta singola, il fatto con la stessa chiave, se coincide con un'opzione, con confidenza «alta» che Regia riporta a media;
 - con «inventa» nel testo della domanda, una fonte che non esiste.
 
+## Resa delle proposte (`internal/ai/yield.go`, ondata 0)
+
+`Service.Yield(tx, days)` (30, 90 o 365; altrimenti `ai.yield_days_invalid`) conta le proposte nate dopo `now() - days` e restituisce per funzione `created`, `accepted` (comprese le modificate), `edited`, `discarded`, `pending`, `failed`, `acceptance_rate` (accettate su accettate + scartate), `calls`, `cost_usd` e `cost_per_accepted`, più il totale. I campi nulli vogliono dire «la fonte non lo sa».
+
+| Fonte | Funzioni | Stati |
+|---|---|---|
+| `ai_proposals` (`feature` vuota = `assistente`) | assistente, client MCP, `bozze` | `applied` → accettata, `rejected` → scartata, `pending`, `failed`; `edited` nullo |
+| `questionnaire_ai_proposals` | `questionari` | `accepted` ed `edited` → accettate, `edited` → modificate, `discarded`, `proposed` → in attesa; `superseded` non conta |
+| `ai_calls` con `provider = 'regia'` e `model like 'proposta:%'` | solo `classificazione` e `grc` (`decisionOnlyFeatures`), che non conservano le proposte | `accepted_by_user`, `rejected_by_user`, `error` → non riuscita; `pending` nullo |
+
+Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da lì: si conterebbero due volte. Il costo è la somma di `ai_calls.cost_usd` della funzione nel periodo; `calls` esclude le righe `regia`. Le funzioni che propongono (`proposingFeatures`) compaiono anche senza dati, prima delle altre e nell'ordine di `Features`. Interfaccia: `web/src/pages/AiYield.tsx` (`YieldPanel`), dentro `AiUsage.tsx`. Test: `internal/itest/ai_resa_test.go`.
+
 ## Server MCP (`internal/ai/mcpserver`)
 
 - **SDK.** `github.com/modelcontextprotocol/go-sdk` (v1.8.0): `mcp.NewStreamableHTTPHandler` **senza sessioni** (`Stateless`, risposte JSON), un `mcp.Server` per richiesta con gli strumenti di chi chiama. `DisableLocalhostProtection`: l'accesso è il token nell'intestazione, non un cookie, e la protezione rifiuterebbe le richieste di un proxy inverso sulla stessa macchina.
@@ -254,6 +266,7 @@ Lettura e modifica delle impostazioni: `tenant.admin`; le modifiche solo da una 
 - `GET|PUT /api/v1/ai/settings`: impostazioni, fornitori (senza chiavi), tipi disponibili con i modelli proposti, funzioni, budget.
 - `POST /api/v1/ai/providers`, `PATCH|DELETE /api/v1/ai/providers/{id}` (con `region`, `project_id`, `aws_access_key_id`, `aws_secret_access_key`, `aws_session_token`, `service_account_json` per i cloud), `GET /api/v1/ai/providers/{id}/models` (verifica la chiave o l'indirizzo e elenca i modelli), `POST /api/v1/ai/providers/{id}/test` con `{"model"}` facoltativo → `{ok, models, model, no_tools, latency_ms}`.
 - `GET /api/v1/ai/usage?month=AAAA-MM`: totali, per funzione, per persona, per modello, ultime 100 chiamate.
+- `GET /api/v1/ai/yield?days=30|90|365` (stessi permessi del consumo): resa delle proposte per funzione, vedi «Resa delle proposte».
 - Assistente (tutti, con i propri permessi): `POST /api/v1/ai/ask` con `{"question", "conversation_id"}` (in SSE con `Accept: text/event-stream`), `GET /api/v1/ai/conversations[/{id}]`, `DELETE /api/v1/ai/conversations/{id}`, `POST /api/v1/ai/proposals/{id}/confirm|reject`.
 - Assistente nella scheda (tutti, con i propri permessi): `POST /api/v1/ai/card`, `/card/insert`, `/card/triage`, `/card/links` (vedi sopra).
 - Domande sul grafo (tutti): `POST /api/v1/ai/graph` con `{"question"}` → `{query, explanation, valid, corrected, first_query, first_error, error, status}`.

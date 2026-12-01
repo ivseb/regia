@@ -101,6 +101,13 @@ test.describe("AI: fondamenta e assistente", () => {
     await page.goto("/configurazione/ai/consumo");
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
     await expect(page.getByTestId("consumo-chiamate").getByRole("row").filter({ hasText: "finto-approfondito" }).first()).toBeVisible();
+    // Resa delle proposte: l'assistente compare, il periodo si cambia.
+    const resa = page.getByTestId("resa-proposte");
+    await expect(resa.getByRole("heading", { name: "Resa delle proposte" })).toBeVisible();
+    await expect(resa.locator('tr[data-feature="assistente"]')).toBeVisible();
+    await resa.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Ultimi 90 giorni" }).click();
+    await expect(resa.getByRole("combobox")).toContainText("Ultimi 90 giorni");
   });
 
   test("una scrittura resta una proposta finché la persona non la conferma", async ({ page }) => {
