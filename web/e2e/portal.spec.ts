@@ -6,7 +6,11 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await login(page, "richiedente");
   // Una sola bozza per tipo: «Inizia» riprende quella già aperta, quindi si parte senza bozze.
   const portal = await call(page.request, "GET", "/api/v1/portal");
-  for (const d of portal.drafts) await call(page.request, "DELETE", `/api/v1/portal/drafts/${d.id}`);
+  // Un altro test del richiedente, in parallelo, può averla già cancellata: il 404 va bene.
+  for (const d of portal.drafts) {
+    const r = await page.request.delete(`/api/v1/portal/drafts/${d.id}`);
+    expect([200, 204, 404], `DELETE bozza ${d.id}: ${r.status()}`).toContain(r.status());
+  }
   await page.goto("/richieste");
   // Il richiedente vede solo il portale: le pagine interne lo riportano lì.
   await expect(page).toHaveURL(/\/portale$/);
@@ -22,9 +26,13 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await next.click();
   await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
   await next.click();
-  await expect(page.getByRole("heading", { name: "Altri dettagli", level: 2 })).toBeVisible();
-  await next.click();
-  await expect(page.getByRole("heading", { name: "Controlla e invia", level: 2 })).toBeVisible();
+  // «Altri dettagli» c'è solo se il tipo ha campi in più da chiedere nel portale: altri test, sugli
+  // stessi dati demo e in parallelo, cambiano i campi, quindi il passo può mancare.
+  const altri = page.getByRole("heading", { name: "Altri dettagli", level: 2 });
+  const controlla = page.getByRole("heading", { name: "Controlla e invia", level: 2 });
+  await expect(altri.or(controlla)).toBeVisible();
+  if (await altri.isVisible()) await next.click();
+  await expect(controlla).toBeVisible();
   await expect(page.getByText(title)).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
 
