@@ -29,6 +29,7 @@ import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, week
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
+import { ChiSeiPerRegia } from "./DaFareRuolo";
 
 const SECTION_ID = {
   decisions: "da-fare-decisioni",
@@ -69,6 +70,7 @@ export function DaFare() {
         }
       />
       <div className="flex max-w-5xl flex-col gap-8 px-4 pb-12 md:px-7">
+        <ChiSeiPerRegia />
         <p className="m-0 text-muted" aria-live="polite">
           {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
           {msg && <span className="ml-3 font-semibold text-ok">{msg}</span>}

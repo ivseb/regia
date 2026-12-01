@@ -167,6 +167,7 @@ type todoResponse struct {
 func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/todo", inTenant(s.todo))
 	mux.HandleFunc("GET /api/v1/todo/count", inTenant(s.todoCount))
+	mux.HandleFunc("GET /api/v1/me/profilo", inTenant(s.myProfile)) // «Chi sei per Regia» (ruoli.go)
 	mux.HandleFunc("GET /api/v1/me/silenced", inTenant(s.listSilenced))
 	mux.HandleFunc("PUT /api/v1/me/silenced/{id}", inTenant(s.silenceElement))
 	mux.HandleFunc("DELETE /api/v1/me/silenced/{id}", inTenant(s.unsilenceElement))

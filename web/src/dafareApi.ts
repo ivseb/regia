@@ -119,4 +119,8 @@ export const dafareApi = {
     }),
   silenced: () => call<{ items: string[] }>("GET", "/me/silenced"),
   silence: (ref: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/me/silenced/${q(ref)}`),
+  /** «Chi sei per Regia» (internal/api/ruoli.go): i profili dai ruoli che la persona ha davvero. */
+  profile: () => call<MyProfile>("GET", "/me/profilo"),
 };
+
+export type MyProfile = { profiles: string[]; roles: string[]; object_roles: string[]; teams: string[] };
