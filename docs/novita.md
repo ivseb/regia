@@ -2,6 +2,20 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: entità del registro DORA e notifiche NIS2 e volontarie
+
+**Entità del gruppo.** In Rischi e incidenti → **Entità del gruppo** il registro delle informazioni ha anche le entità:
+- quale entità lo tiene;
+- le entità finanziarie del gruppo nel perimetro, con LEI, paese, tipo, autorità competente, date di inclusione ed esclusione ed entità madre.
+
+Nel contratto del fornitore scegli quali entità lo usano. L'export del registro ha le colonne delle entità e due nuove righe: **per entità** e **per entità e contratto**.
+
+**Notifiche NIS2 precompilate.** In una notifica dell'incidente, **Precompila dal modello** prepara la bozza con i dati dell'incidente e dell'entità che tiene il registro, senza AI. NIS2 ha preallarme entro 24 ore, notifica entro 72 ore e relazione finale entro un mese, verso il CSIRT. Vale anche per DORA.
+
+**Notifiche volontarie.** Dall'incidente si prepara la notifica volontaria di una minaccia informatica significativa (DORA, art. 19, par. 2) o la notifica volontaria NIS2 (art. 30). Non hanno scadenza; Regia le propone solo se la notifica non è già obbligatoria. Le strutture dei modelli NIS2 e volontari sono nostre e restano da verificare.
+
+→ [Registro delle informazioni e notifiche](registro-notifiche.md)
+
 ## 1 dicembre 2026: automazioni, cambia fase ed esecuzioni
 
 **Azione «Cambia fase».** Una regola può portare l'elemento in un'altra fase: «quando la priorità diventa alta, porta la richiesta in Triage». Vale come il pulsante di una persona: serve un passaggio ammesso dal processo, i gate devono passare, i campi obbligatori devono esserci e, se il passaggio la chiede, la motivazione si scrive nella regola. Se qualcosa manca, la storia dice «non applicata» e perché, e la modifica di chi ha causato l'evento va avanti.

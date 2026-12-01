@@ -69,6 +69,8 @@ func (s *Server) riskRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/risk-config/schemes/preview", inTenant(s.previewScheme))
 	mux.HandleFunc("GET /api/v1/risk-config/export", inTenant(s.exportRiskConfig))
 	mux.HandleFunc("POST /api/v1/risk-config/import", inTenant(s.importRiskConfig))
+	// Entità del registro, modelli delle notifiche e notifiche volontarie (risk_entities.go).
+	s.riskEntityRoutes(mux)
 }
 
 // ---------------------------------------------------------------------------

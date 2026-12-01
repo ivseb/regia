@@ -46,8 +46,8 @@ type DoraField struct {
 var DoraFields = []DoraField{
 	{Num: "1.1", Section: 1, NameEN: "Type of submission", Name: "Tipo di invio"},
 	{Num: "1.2", Section: 1, NameEN: "Name of the entity submitting the report", Name: "Nome dell'entità che invia la segnalazione", Hint: "ragione sociale completa di chi invia (anagrafica societaria)"},
-	{Num: "1.3", Section: 1, NameEN: "Identification code of the entity submitting the report", Name: "Codice identificativo dell'entità che invia", Hint: "LEI di 20 caratteri (ISO 17442-1:2020); Regia non lo conserva"},
-	{Num: "1.4", Section: 1, NameEN: "Type of financial entity affected", Name: "Tipo di entità finanziaria colpita", Hint: "categoria dell'art. 2, par. 1, del Reg. (UE) 2022/2554 (ente creditizio, istituto di pagamento, impresa di assicurazione…)"},
+	{Num: "1.3", Section: 1, NameEN: "Identification code of the entity submitting the report", Name: "Codice identificativo dell'entità che invia", Hint: "LEI di 20 caratteri (ISO 17442-1:2020): dal registro delle entità, se è indicata chi lo tiene"},
+	{Num: "1.4", Section: 1, NameEN: "Type of financial entity affected", Name: "Tipo di entità finanziaria colpita", Hint: "categoria dell'art. 2, par. 1, del Reg. (UE) 2022/2554 (ente creditizio, istituto di pagamento, impresa di assicurazione…): dal registro delle entità"},
 	{Num: "1.5", Section: 1, NameEN: "Name of the financial entity affected", Name: "Nome dell'entità finanziaria colpita", When: "se diversa da chi invia o in una segnalazione aggregata", Hint: "solo se diversa da chi invia"},
 	{Num: "1.6", Section: 1, NameEN: "LEI code of the financial entity affected", Name: "LEI dell'entità finanziaria colpita", When: "se diversa da chi invia o in una segnalazione aggregata", Hint: "solo se diversa da chi invia"},
 	{Num: "1.7", Section: 1, NameEN: "Primary contact person name", Name: "Nome del referente principale", Hint: "chi segue i rapporti con l'autorità sull'incidente"},
@@ -56,8 +56,8 @@ var DoraFields = []DoraField{
 	{Num: "1.10", Section: 1, NameEN: "Second contact person name", Name: "Nome del secondo referente", Hint: "una seconda persona o il team responsabile"},
 	{Num: "1.11", Section: 1, NameEN: "Second contact person email", Name: "Email del secondo referente", Hint: "anche una casella del team"},
 	{Num: "1.12", Section: 1, NameEN: "Second contact person telephone", Name: "Telefono del secondo referente", Hint: "con il prefisso internazionale"},
-	{Num: "1.13", Section: 1, NameEN: "Name of the ultimate parent undertaking", Name: "Nome della capogruppo", When: "se l'entità appartiene a un gruppo", Hint: "anagrafica del gruppo"},
-	{Num: "1.14", Section: 1, NameEN: "LEI code of the ultimate parent undertaking", Name: "LEI della capogruppo", When: "se l'entità appartiene a un gruppo", Hint: "anagrafica del gruppo"},
+	{Num: "1.13", Section: 1, NameEN: "Name of the ultimate parent undertaking", Name: "Nome della capogruppo", When: "se l'entità appartiene a un gruppo", Hint: "registro delle entità: entità madre"},
+	{Num: "1.14", Section: 1, NameEN: "LEI code of the ultimate parent undertaking", Name: "LEI della capogruppo", When: "se l'entità appartiene a un gruppo", Hint: "registro delle entità: entità madre"},
 	{Num: "1.15", Section: 1, NameEN: "Reporting currency", Name: "Valuta della segnalazione"},
 
 	{Num: "2.1", Section: 2, NameEN: "Incident reference code assigned by the financial entity", Name: "Codice dell'incidente assegnato dall'entità"},
@@ -133,8 +133,11 @@ var DoraSources = []string{
 }
 
 // IsDora dice se lo schema della notifica segue DORA (lo schema di partenza «dora», o uno
-// schema del tenant con il riferimento al regolamento).
+// schema del tenant con il riferimento al regolamento). La notifica volontaria non conta.
 func IsDora(n *Notification, reference string) bool {
+	if n.SchemeKey == VoluntaryDORA || n.SchemeKey == VoluntaryNIS2 {
+		return false
+	}
 	return n.SchemeKey == "dora" || strings.Contains(reference, "2022/2554")
 }
 
@@ -254,6 +257,21 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	set("1.1", submission, "tappa della notifica: "+n.StageName)
 	guess("1.2", tenantName, "nome dell'organizzazione in Regia")
+	// Chi invia e la capogruppo dal registro delle entità (entities.go), se è indicata chi lo tiene.
+	entities, err := s.Entities(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	for i := range entities {
+		if h := &entities[i]; h.RegisterHolder {
+			guess("1.2", h.Name, "entità che tiene il registro delle informazioni")
+			guess("1.3", h.LEI, "LEI dell'entità che tiene il registro delle informazioni")
+			guess("1.4", h.EntityType, "tipo dell'entità che tiene il registro")
+			name, lei := ultimateParent(h, entities)
+			guess("1.13", name, "registro delle entità: entità madre")
+			guess("1.14", lei, "registro delle entità: entità madre")
+		}
+	}
 	if iv.Lead != nil {
 		guess("1.7", *iv.Lead, "responsabile dell'incidente")
 		guess("1.8", leadEmail, "email del responsabile dell'incidente")
@@ -388,51 +406,5 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // DoraMarkdown scrive la bozza come documento Markdown da esportare (o da salvare come contenuto).
 func DoraMarkdown(n *Notification, fields []NoticeField, version int, source string, at time.Time) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "# %s · %s\n\n", n.SchemeName, n.StageName)
-	fmt.Fprintf(&b, "Incidente: %s · %s\n\n", n.IncidentKey, n.Incident)
-	if version > 0 {
-		who := "salvata a mano"
-		if source == DraftByAssistant {
-			who = "preparata con l'assistente e rivista dalla persona"
-		}
-		fmt.Fprintf(&b, "Bozza versione %d del %s, %s. Non inviata da Regia.\n\n", version, at.UTC().Format("2006-01-02 15:04 UTC"), who)
-	} else {
-		b.WriteString("Bozza non ancora salvata. Non inviata da Regia.\n\n")
-	}
-	b.WriteString("Riferimenti: " + strings.Join(DoraSources, "; ") + ".\n")
-	section := ""
-	names := map[string]string{"1": "Informazioni generali", "2": "Notifica iniziale", "3": "Relazione intermedia", "4": "Relazione finale"}
-	var missing []NoticeField
-	for _, f := range fields {
-		if sec, _, _ := strings.Cut(f.Num, "."); sec != section {
-			section = sec
-			fmt.Fprintf(&b, "\n## %s\n", names[sec])
-		}
-		fmt.Fprintf(&b, "\n**%s %s**", f.Num, f.Name)
-		switch {
-		case f.Status == "mancante" || strings.TrimSpace(f.Value) == "":
-			b.WriteString(" · *mancante*")
-			if f.Hint != "" {
-				b.WriteString(" (da: " + f.Hint + ")")
-			}
-			b.WriteString("\n")
-			missing = append(missing, f)
-		case f.Status == "da_verificare":
-			fmt.Fprintf(&b, " · *da verificare*\n\n%s\n", f.Value)
-		default:
-			fmt.Fprintf(&b, "\n\n%s\n", f.Value)
-		}
-	}
-	if len(missing) > 0 {
-		fmt.Fprintf(&b, "\n## Campi mancanti (%d)\n\n", len(missing))
-		for _, f := range missing {
-			line := "- " + f.Num + " " + f.Name
-			if f.Hint != "" {
-				line += ": " + f.Hint
-			}
-			b.WriteString(line + "\n")
-		}
-	}
-	return b.String()
+	return noticeMarkdown(&doraTemplate, n, fields, version, source, at)
 }

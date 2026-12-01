@@ -266,7 +266,7 @@ export default {
   "errors.validation.risk.currency_code": "Enter the currency as a three-letter ISO code (for example EUR).",
   "errors.validation.risk.datetime_invalid": "Invalid date and time. Use ISO 8601 (for example 2026-11-24T09:30:00Z).",
   "errors.validation.risk.detected_future": "The detection time can't be in the future.",
-  "errors.validation.risk.grain": "Choose rows per contract (contract) or per provider (provider).",
+  "errors.validation.risk.grain": "Choose rows per contract (contract), provider (provider), entity (entity) or entity and contract (entity_contract).",
   "errors.validation.risk.incident_link_kind": "An incident links to applications, assets (services), or risks (not to “{kind}”).",
   "errors.validation.risk.incidents_not_configured": "Incidents aren't set up in this organization.",
   "errors.validation.risk.levels_order": "Level values run from 1 to {n}, in order.",

@@ -56,7 +56,7 @@ func (s *Server) notificationDraftExport(w http.ResponseWriter, r *http.Request,
 			"format": "regia.notification-draft/v1", "incident": n.IncidentKey, "incident_title": n.Incident,
 			"scheme": n.SchemeKey, "scheme_name": n.SchemeName, "stage": n.StageKey, "stage_name": n.StageName,
 			"version": v.Version, "source": v.Source, "created_by": v.CreatedBy, "created_at": v.CreatedAt,
-			"submitted": false, "sources": risk.DoraSources, "fields": v.Fields, "content": v.Content,
+			"submitted": false, "sources": risk.SourcesFor(n), "fields": v.Fields, "content": v.Content,
 		})
 		return
 	}

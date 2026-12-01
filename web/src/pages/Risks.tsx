@@ -21,9 +21,10 @@ import { ServiceNowProposals } from "./ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../servicenowApi";
 
 const RiskConfig = lazy(() => import("./RiskConfig"));
+const EntitiesTab = lazy(() => import("./RiskEntities"));
 
-export type RiskTab = "cruscotto" | "rischi" | "fornitori" | "incidenti" | "configurazione";
-export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "incidenti", "configurazione"];
+export type RiskTab = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
+export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "entita", "incidenti", "configurazione"];
 
 export function RisksPage({ tab }: { tab: RiskTab }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
@@ -31,6 +32,7 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
     { id: "cruscotto", label: tr("governance.risks.cruscotto") },
     { id: "rischi", label: tr("governance.risks.rischi") },
     { id: "fornitori", label: tr("governance.risks.fornitori_ict") },
+    { id: "entita", label: tr("entita.tab") },
     { id: "incidenti", label: tr("governance.risks.incidenti") },
     { id: "configurazione", label: tr("governance.risks.configurazione") },
   ];
@@ -56,6 +58,11 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
         {tab === "cruscotto" && <DashboardTab />}
         {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin")} />}
         {tab === "fornitori" && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
+        {tab === "entita" && (
+          <Suspense fallback={<Loading className="text-muted" />}>
+            <EntitiesTab />
+          </Suspense>
+        )}
         {tab === "incidenti" && <IncidentsTab canReport={hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage")} />}
         {tab === "configurazione" && (
           <Suspense fallback={<Loading className="text-muted" />}>
@@ -699,6 +706,8 @@ function RegisterExport() {
           <Select className="field" value={grain} onChange={(e) => setGrain(e.target.value)}>
             <option value="contract">{tr("governance.risks.contratto")}</option>
             <option value="provider">{tr("governance.risks.fornitore")}</option>
+            <option value="entity">{tr("entita.grain.entity")}</option>
+            <option value="entity_contract">{tr("entita.grain.entity_contract")}</option>
           </Select>
         </label>
         <a className="btn btn-primary no-underline" href={riskApi.registerCSV(same ? [] : cols, grain)} download>{tr("governance.risks.esporta_il_registro_colonne", { length: cols.length })}</a>

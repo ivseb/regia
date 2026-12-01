@@ -147,12 +147,57 @@ export type Contract = {
   rto_minutes: number | null;
   rpo_minutes: number | null;
   applications: Ref[];
+  /** Entità del registro che usano il contratto (registro delle informazioni DORA). */
+  entities: EntityRef[];
   days_to_end: number | null;
   expiring: boolean;
   expired: boolean;
 };
-export type ContractInput = Partial<Omit<Contract, "id" | "provider_id" | "provider_key" | "provider" | "applications" | "days_to_end" | "expiring" | "expired" | "criticality_name">> & {
+export type ContractInput = Partial<Omit<Contract, "id" | "provider_id" | "provider_key" | "provider" | "applications" | "entities" | "days_to_end" | "expiring" | "expired" | "criticality_name">> & {
   applications?: string[];
+  /** Id o LEI delle entità che usano il contratto (sostituisce l'elenco). */
+  entities?: string[];
+};
+
+/** Entità del registro delle informazioni DORA (chi lo tiene e le entità del gruppo nel perimetro). */
+export type EntityRef = { id: string; lei: string; name: string };
+export type EntityContract = { id: string; reference: string; provider_key: string; provider: string };
+export type Entity = {
+  id: string;
+  lei: string;
+  name: string;
+  country: string | null;
+  entity_type: string;
+  competent_authority: string;
+  is_register_holder: boolean;
+  parent_lei: string | null;
+  parent_name: string;
+  included_on: string | null;
+  excluded_on: string | null;
+  notes: string;
+  in_scope: boolean;
+  contracts: EntityContract[];
+};
+export type EntityInput = Partial<Omit<Entity, "id" | "in_scope" | "contracts" | "country" | "parent_lei" | "included_on" | "excluded_on">> & {
+  country?: string;
+  parent_lei?: string;
+  included_on?: string;
+  excluded_on?: string;
+};
+
+/** Modello di una notifica (DORA, NIS2, volontarie) precompilato con i dati dell'incidente. */
+export type NoticeTemplate = { key: string; name: string; recipient: string; voluntary: boolean; sections: Record<string, string>; sources: string[]; note: string };
+export type NoticeField = { num: string; name: string; section: number; when?: string; hint?: string; value: string; status: "compilato" | "da_verificare" | "mancante"; source?: string };
+export type NoticePrefill = { notification: Notification; template: NoticeTemplate; reference: string; fields: NoticeField[]; missing: number; markdown: string };
+/** Notifica volontaria proposta per l'incidente. */
+export type VoluntaryOption = {
+  key: "dora_volontaria" | "nis2_volontaria";
+  regime: "dora" | "nis2";
+  name: string;
+  reference: string;
+  available: boolean;
+  reason?: "mandatory" | "regime_inactive" | "exists";
+  notification_id?: string;
 };
 export type ProviderView = Provider & {
   element: Element;
@@ -243,6 +288,7 @@ export type IncidentView = {
   postmortem_by: string | null;
   actions: ActionRef[];
   options: { data_loss: Record<string, string>; cause: Record<string, string> };
+  voluntary: VoluntaryOption[];
   can: { manage: boolean };
 };
 export type IncidentInput = Partial<{
@@ -359,6 +405,10 @@ export const riskApi = {
   deleteContract: (id: string) => call<void>("DELETE", `/ict/contracts/${q(id)}`),
   contracts: (expiring = false) => call<{ items: Contract[] }>("GET", `/ict/contracts${qs({ in_scadenza: expiring })}`),
   registerCSV: (columns: string[] = [], grain = "") => `/api/v1/ict/register.csv${qs({ columns: columns.join(","), grain })}`,
+  entities: () => call<{ items: Entity[]; entity_types: string[]; can_edit: boolean }>("GET", "/ict/entities"),
+  createEntity: (in_: EntityInput) => call<Entity>("POST", "/ict/entities", in_),
+  updateEntity: (id: string, in_: EntityInput) => call<Entity>("PATCH", `/ict/entities/${q(id)}`, in_),
+  deleteEntity: (id: string) => call<void>("DELETE", `/ict/entities/${q(id)}`),
 
   incidents: (f: { q?: string; aperti?: boolean; gravi?: boolean } = {}) => call<{ items: IncidentItem[] }>("GET", `/incidents${qs(f)}`),
   createIncident: (in_: IncidentInput) => call<IncidentView>("POST", "/incidents", in_),
@@ -376,6 +426,8 @@ export const riskApi = {
   submit: (id: string, body: { content?: string; submitted_at?: string; reference?: string; channel?: string; note?: string }) =>
     call<Notification>("POST", `/regulatory-notifications/${q(id)}/submit`, body),
   notRequired: (id: string, note: string) => call<Notification>("POST", `/regulatory-notifications/${q(id)}/not-required`, { note }),
+  noticeTemplate: (id: string) => call<NoticePrefill>("GET", `/regulatory-notifications/${q(id)}/template`),
+  createVoluntary: (ref: string, kind: string) => call<Notification>("POST", `/incidents/${q(ref)}/voluntary-notifications`, { kind }),
 
   config: () => call<RiskConfig>("GET", "/risk-config"),
   saveMatrix: (m: Matrix) => call<Matrix>("PUT", `/risk-config/matrices/${q(m.key)}`, m),

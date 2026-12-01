@@ -414,9 +414,11 @@ type Contract struct {
 	RTOMinutes         *int            `json:"rto_minutes"`
 	RPOMinutes         *int            `json:"rpo_minutes"`
 	Applications       []Ref           `json:"applications"`
-	DaysToEnd          *int            `json:"days_to_end"`
-	Expiring           bool            `json:"expiring"`
-	Expired            bool            `json:"expired"`
+	// Entities: le entità del registro che usano il contratto (entities.go).
+	Entities  []EntityRef `json:"entities"`
+	DaysToEnd *int        `json:"days_to_end"`
+	Expiring  bool        `json:"expiring"`
+	Expired   bool        `json:"expired"`
 }
 
 // Subcontractor è un subappaltatore della catena di fornitura.
@@ -482,6 +484,9 @@ func (s *Service) scanContracts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, n
 		if out[i].Applications, err = scanRefs(r); err != nil {
 			return nil, err
 		}
+		if out[i].Entities, err = contractEntities(ctx, tx, out[i].ID); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -507,6 +512,8 @@ type ContractInput struct {
 	GoverningLaw        *string          `json:"governing_law"`
 	AutoRenewal         *bool            `json:"auto_renewal"`
 	Applications        *[]string        `json:"applications"`
+	// Entities: le entità del registro che usano il contratto, per id o LEI (sostituisce l'elenco).
+	Entities *[]string `json:"entities"`
 	// Impegno contrattuale di ripristino (continuità operativa): presente e null = cancellato.
 	RTOMinutes optMinutes `json:"rto_minutes"`
 	RPOMinutes optMinutes `json:"rpo_minutes"`
@@ -706,6 +713,11 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if _, err := relate(ctx, tx, actor, RelProvidedBy, app.ID, providerID); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if in.Entities != nil {
+		if err := s.setContractEntities(ctx, tx, id, *in.Entities); err != nil {
+			return nil, err
 		}
 	}
 	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "saved", map[string]any{"contract": id, "reference": deref(in.Reference)}, nil); err != nil {
@@ -912,6 +924,36 @@ type colDef struct {
 type registerRow struct {
 	p Provider
 	c *Contract
+	// e: l'entità della riga (grain entity ed entity_contract); holder: chi tiene il registro.
+	e      *Entity
+	holder *Entity
+	// byID: le entità del registro, per leggere quelle di un contratto.
+	byID map[string]*Entity
+}
+
+// ev scrive un valore dell'entità: quello dell'entità della riga, oppure quelli delle entità che
+// usano il contratto della riga, separati da una virgola come le applicazioni.
+func ev(r registerRow, f func(*Entity) string) string {
+	if r.e != nil {
+		return f(r.e)
+	}
+	if r.c == nil {
+		return ""
+	}
+	var out []string
+	for _, ref := range r.c.Entities {
+		if e := r.byID[ref.ID]; e != nil {
+			out = append(out, f(e))
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+func hv(r registerRow, f func(*Entity) string) string {
+	if r.holder == nil {
+		return ""
+	}
+	return f(r.holder)
 }
 
 func yesNo(b bool) string {
@@ -944,6 +986,17 @@ func cv(c *Contract, f func(*Contract) string) string {
 // Il catalogo delle colonne segue la struttura del registro delle informazioni (entità,
 // accordi contrattuali, fornitori, funzioni, catena di subfornitura), con nomi nostri.
 var columnList = []colDef{
+	{ColumnInfo{"registro.lei", "LEI dell'entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.LEI }) }},
+	{ColumnInfo{"registro.nome", "Entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.Name }) }},
+	{ColumnInfo{"entita.lei", "LEI dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.LEI }) }},
+	{ColumnInfo{"entita.nome", "Nome dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.Name }) }},
+	{ColumnInfo{"entita.paese", "Paese dell'entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.Country) }) }},
+	{ColumnInfo{"entita.tipo", "Tipo di entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.EntityType }) }},
+	{ColumnInfo{"entita.autorita", "Autorità competente", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.CompetentAuthority }) }},
+	{ColumnInfo{"entita.inclusione", "Data di inclusione nel perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.IncludedOn) }) }},
+	{ColumnInfo{"entita.esclusione", "Data di esclusione dal perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.ExcludedOn) }) }},
+	{ColumnInfo{"entita.madre_lei", "LEI dell'entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.ParentLEI) }) }},
+	{ColumnInfo{"entita.madre_nome", "Entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.ParentName }) }},
 	{ColumnInfo{"contratto.riferimento", "Riferimento del contratto", "Accordo contrattuale", "Identificativo interno dell'accordo"}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Reference }) }},
 	{ColumnInfo{"contratto.tipo_servizio", "Tipo di servizio ICT", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ServiceType }) }},
 	{ColumnInfo{"contratto.servizi", "Servizi forniti", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Services }) }},
@@ -1063,9 +1116,18 @@ func defaultColumns() []Column {
 	return out
 }
 
-// RegisterExport scrive il registro delle informazioni in CSV: una riga per contratto
-// (grain "contract", i fornitori senza contratti compaiono con le colonne del contratto
-// vuote) oppure una per fornitore ("provider"). columns vuoto = quelle configurate.
+// Grani del registro: le righe del CSV.
+var registerGrains = []string{"contract", "provider", "entity", "entity_contract"}
+
+// RegisterExport scrive il registro delle informazioni in CSV. Le righe (grain):
+//   - "contract" (predefinito): una per contratto; i fornitori senza contratti compaiono con le
+//     colonne del contratto vuote; le colonne dell'entità elencano le entità che lo usano;
+//   - "provider": una per fornitore (con il primo contratto, per scadenza);
+//   - "entity": una per entità del registro (l'elenco delle entità nel perimetro);
+//   - "entity_contract": una per entità e contratto che usa (chi usa quali servizi ICT); le
+//     entità che non usano contratti compaiono con le colonne del contratto vuote.
+//
+// columns vuoto = quelle configurate.
 func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Actor, w io.Writer, keys []string, grain string) error {
 	if err := requireRead(actor); err != nil {
 		return err
@@ -1084,8 +1146,8 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return err
 		}
 	}
-	if grain != "" && grain != "contract" && grain != "provider" {
-		return engine.InvalidCode("validation.risk.grain", "grain", "righe per contratto (contract) o per fornitore (provider)")
+	if grain != "" && !slices.Contains(registerGrains, grain) {
+		return engine.InvalidCode("validation.risk.grain", "grain", "righe per contratto (contract), fornitore (provider), entità (entity) o entità e contratto (entity_contract)")
 	}
 	providers, err := s.Providers(ctx, tx, actor, "", false)
 	if err != nil {
@@ -1096,8 +1158,26 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return err
 	}
 	byProvider := map[string][]*Contract{}
+	contractByID := map[string]*Contract{}
 	for i := range contracts {
 		byProvider[contracts[i].ProviderID] = append(byProvider[contracts[i].ProviderID], &contracts[i])
+		contractByID[contracts[i].ID] = &contracts[i]
+	}
+	providerByID := map[string]Provider{}
+	for _, p := range providers {
+		providerByID[p.ID] = p
+	}
+	entities, err := s.Entities(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
+	byID := map[string]*Entity{}
+	var holder *Entity
+	for i := range entities {
+		byID[entities[i].ID] = &entities[i]
+		if entities[i].RegisterHolder {
+			holder = &entities[i]
+		}
 	}
 	if _, err := io.WriteString(w, "\ufeff"); err != nil {
 		return err
@@ -1112,11 +1192,31 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return err
 	}
 	write := func(r registerRow) error {
+		r.holder, r.byID = holder, byID
 		rec := make([]string, len(cols))
 		for i, c := range cols {
 			rec[i] = columnCatalog[c.Key].value(r)
 		}
 		return cw.Write(rec)
+	}
+	if grain == "entity" || grain == "entity_contract" {
+		for i := range entities {
+			e := &entities[i]
+			if grain == "entity" || len(e.Contracts) == 0 {
+				if err := write(registerRow{e: e}); err != nil {
+					return err
+				}
+				continue
+			}
+			for _, ec := range e.Contracts {
+				if c := contractByID[ec.ID]; c != nil {
+					if err := write(registerRow{p: providerByID[c.ProviderID], c: c, e: e}); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		providers = nil
 	}
 	for _, p := range providers {
 		cs := byProvider[p.ID]
@@ -1140,7 +1240,7 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := cw.Error(); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "ict_register.export", "ict_register", "", map[string]any{"columns": len(cols), "providers": len(providers), "grain": grain})
+	return audited(ctx, tx, actor, "ict_register.export", "ict_register", "", map[string]any{"columns": len(cols), "providers": len(providerByID), "entities": len(entities), "grain": grain})
 }
 
 // notifyContract avvisa il referente del fornitore e il gruppo Risk management.

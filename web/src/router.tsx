@@ -659,8 +659,8 @@ const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRo
 const accessRoutes = [organizationsRoute, adminRoute, auditRoute, modulesRoute, avvioRoute, provaRoute, webhooksRoute, inviteRoute, passwordRoute, ...accessReviewRoutes];
 // Governance → Rischi e incidenti (piano, passo 20): cruscotto, registri e configurazione.
 const RisksPage = lazyRouteComponent(() => import("./pages/Risks"), "RisksPage");
-type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "incidenti" | "configurazione";
-const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "incidenti", "configurazione"];
+type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
+const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "entita", "incidenti", "configurazione"];
 export const risksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rischi",

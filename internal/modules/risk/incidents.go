@@ -1437,7 +1437,9 @@ type IncidentView struct {
 	PostmortemBy  *string                      `json:"postmortem_by"`
 	Actions       []ActionRef                  `json:"actions"`
 	Options       map[string]map[string]string `json:"options"`
-	Can           map[string]bool              `json:"can"`
+	// Voluntary: le notifiche volontarie che si possono preparare (notice_templates.go).
+	Voluntary []VoluntaryOption `json:"voluntary"`
+	Can       map[string]bool   `json:"can"`
 }
 
 // IncidentView restituisce l'incidente con timeline, notifiche, postmortem e azioni.
@@ -1491,6 +1493,9 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	if v.Actions, err = correctiveActions(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	if v.Voluntary, err = s.VoluntaryOptions(ctx, tx, v); err != nil {
 		return nil, err
 	}
 	manage := actor.Has(PermIncident)

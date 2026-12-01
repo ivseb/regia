@@ -16,6 +16,7 @@ import {
   type IncidentInput,
   type IncidentView,
   type Notification,
+  type NoticePrefill,
   type PhaseMove,
   type ProviderView,
   type RiskView,
@@ -587,16 +588,49 @@ function Classification({ x, refKey }: { x: IncidentView; refKey: string }) {
 }
 
 function Notifications({ x, refKey }: { x: IncidentView; refKey: string }) {
-  if (x.notifications.length === 0) return null;
+  const voluntary = x.can.manage ? (x.voluntary ?? []) : [];
+  if (x.notifications.length === 0 && voluntary.length === 0) return null;
   return (
     <section id="notifiche" className="flex scroll-mt-4 flex-col gap-2" aria-label={tr("governance.riskdetail.notifiche_normative")}>
       <SectionTitle>{tr("governance.riskdetail.notifiche_normative")}</SectionTitle>
       {x.notifications.map((n) => (
         <NotificationCard key={n.id} n={n} refKey={refKey} manage={x.can.manage} />
       ))}
+      {voluntary.length > 0 && <VoluntaryNotices x={x} refKey={refKey} />}
     </section>
   );
 }
+
+// Notifiche volontarie (DORA, art. 19, par. 2; NIS2, art. 30): senza scadenza, le crea a mano chi
+// gestisce l'incidente; il server dice quali si possono preparare e perché le altre no.
+function VoluntaryNotices({ x, refKey }: { x: IncidentView; refKey: string }) {
+  const refresh = useRefresh(refKey);
+  const create = useMutation({ mutationFn: (kind: string) => riskApi.createVoluntary(refKey, kind), onSuccess: refresh });
+  return (
+    <div className="mt-2 flex flex-col gap-1.5" data-testid="notifiche-volontarie">
+      <p className="label m-0">{tr("notifiche.voluntary.title")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("notifiche.voluntary.intro")}</p>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {x.voluntary.map((o) => (
+          <li key={o.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
+            <span className="font-medium">{tr(`notifiche.voluntary.${o.key}`)}</span>
+            {o.available ? (
+              <button className="text-[12.5px] text-accent underline" disabled={create.isPending} onClick={() => create.mutate(o.key)}>
+                {tr("notifiche.voluntary.create")}
+              </button>
+            ) : (
+              <span className="text-[12.5px] text-muted">{tr(`notifiche.voluntary.${o.reason ?? "exists"}`)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ErrorNote error={create.error} />
+    </div>
+  );
+}
+
+// Modelli che il server sa precompilare (notice_templates.go).
+const TEMPLATED = ["dora", "nis2", "dora_volontaria", "nis2_volontaria"];
 
 // Bozza DORA con l'assistente (AI, ondata 5): caricata solo aprendo una notifica DORA; senza AI
 // mostra al più le versioni salvate (che esistono solo se l'assistente è stato usato).
@@ -620,11 +654,21 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
     },
   });
   const skip = useMutation({ mutationFn: () => riskApi.notRequired(n.id, note), onSuccess: refresh });
+  const [prefilled, setPrefilled] = useState<NoticePrefill | null>(null);
+  const prefill = useMutation({
+    mutationFn: () => riskApi.noticeTemplate(n.id),
+    onSuccess: (p) => {
+      setPrefilled(p);
+      setContent(p.markdown);
+    },
+  });
+  const voluntary = n.stage_key === "volontaria";
   return (
     <article className={`flex flex-col gap-2 border-l-2 pl-3 ${done ? "border-hair" : "border-flag"}`}>
       <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]">
         <span className="font-semibold">{n.stage_name}</span>
         <span className="text-muted">{n.scheme_name}</span>
+        {voluntary && <span className="text-[12px] text-muted">{tr("notifiche.voluntary.badge")}</span>}
         <span className={done ? "text-ok" : "text-muted"}>{NOTIFICATION_STATUS[n.status]}</span>
         <span className="ml-auto">
           {done ? (
@@ -664,6 +708,19 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
               />
             </Suspense>
           )}
+          {TEMPLATED.includes(n.scheme_key) && (
+            <div className="flex flex-col gap-1">
+              <button type="button" className="btn self-start" disabled={prefill.isPending} onClick={() => prefill.mutate()}>
+                {prefill.isPending ? tr("notifiche.prefill_busy") : tr("notifiche.prefill")}
+              </button>
+              {prefilled && (
+                <p className="m-0 max-w-3xl text-[12.5px] text-muted" role="status" data-testid="bozza-dal-modello">
+                  {tr("notifiche.prefilled", { count: prefilled.missing, name: prefilled.template.name })} {tr("notifiche.recipient", { recipient: prefilled.template.recipient })}{" "}
+                  {tr("notifiche.check")}
+                </p>
+              )}
+            </div>
+          )}
           <label className="flex flex-col gap-1">
             <span className="label">{tr("governance.riskdetail.contenuto")}</span>
             <textarea className="field min-h-28" value={content} onChange={(e) => setContent(e.target.value)} />
@@ -684,7 +741,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
             <input className="field min-w-0 flex-[1_1_260px]" placeholder={tr("governance.riskdetail.perche_non_e_dovuta")} aria-label={tr("governance.requirements.motivazione")} value={note} onChange={(e) => setNote(e.target.value)} />
             <button className="btn" disabled={skip.isPending} onClick={() => skip.mutate()}>{tr("governance.riskdetail.dichiara_non_dovuta")}</button>
           </fieldset>
-          <ErrorNote error={draft.error ?? submit.error ?? skip.error} />
+          <ErrorNote error={draft.error ?? submit.error ?? skip.error ?? prefill.error} />
         </div>
       )}
     </article>
@@ -1075,6 +1132,7 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           {tr("continuita.contract.values", { rto: fmtMinutes(c.rto_minutes), rpo: fmtMinutes(c.rpo_minutes) })}
         </Fact>
         <Fact k={tr("governance.compliance.applicazioni")}>{c.applications.map((a) => a.title).join(", ") || "—"}</Fact>
+        <Fact k={tr("entita.contract.fact")}>{c.entities.map((e) => e.name).join(", ") || "—"}</Fact>
       </Facts>
       <ErrorNote error={del.error} />
     </article>
@@ -1090,6 +1148,7 @@ const list = (s: string) =>
 function ContractForm({ p, refKey, c, onDone }: { p: ProviderView; refKey: string; c?: Contract; onDone?: () => void }) {
   const refresh = useRefresh(refKey);
   const [open, setOpen] = useState(!!c);
+  const entities = useQuery({ queryKey: ["risk", "entities"], queryFn: riskApi.entities, enabled: open });
   const [f, setF] = useState({
     reference: c?.reference ?? "",
     service_type: c?.service_type ?? "",
@@ -1110,6 +1169,7 @@ function ContractForm({ p, refKey, c, onDone }: { p: ProviderView; refKey: strin
     law: c?.governing_law ?? "",
     renewal: c?.auto_renewal ?? false,
     apps: c?.applications.map((a) => a.id) ?? [],
+    ents: c?.entities.map((e) => e.id) ?? [],
     rto: c?.rto_minutes ?? null,
     rpo: c?.rpo_minutes ?? null,
   });
@@ -1139,6 +1199,8 @@ function ContractForm({ p, refKey, c, onDone }: { p: ProviderView; refKey: strin
         governing_law: f.law,
         auto_renewal: f.renewal,
         applications: f.apps,
+        // Le entità si mandano solo se l'elenco è arrivato: così non si cancellano per sbaglio.
+        entities: entities.data ? f.ents : undefined,
         rto_minutes: f.rto,
         rpo_minutes: f.rpo,
       };
@@ -1227,6 +1289,18 @@ function ContractForm({ p, refKey, c, onDone }: { p: ProviderView; refKey: strin
             <label key={a.id} className="flex items-baseline gap-1.5 text-[13px]">
               <input type="checkbox" checked={f.apps.includes(a.id)} onChange={() => setF({ ...f, apps: f.apps.includes(a.id) ? f.apps.filter((x) => x !== a.id) : [...f.apps, a.id] })} />
               {a.title}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {entities.data && (
+        <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-0 p-0">
+          <legend className="label mb-1">{tr("entita.contract.legend")}</legend>
+          {entities.data.items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("entita.contract.none_defined")}</p>}
+          {entities.data.items.map((e) => (
+            <label key={e.id} className="flex items-baseline gap-1.5 text-[13px]">
+              <input type="checkbox" checked={f.ents.includes(e.id)} onChange={() => setF({ ...f, ents: f.ents.includes(e.id) ? f.ents.filter((x) => x !== e.id) : [...f.ents, e.id] })} />
+              {e.name}
             </label>
           ))}
         </fieldset>

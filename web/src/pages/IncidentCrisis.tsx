@@ -114,7 +114,7 @@ function Clock({ notifications, onPrepare, manage }: { notifications: Notificati
         <span className="label text-flag">{first ? t("crisi.clock.next") : n.scheme_name.split(" · ")[0]}</span>
         <span className="text-[14px] font-semibold">{n.scheme_name.split(" · ")[0]} · {n.stage_name}</span>
         <span className="text-[12.5px] text-muted tabular">
-          {n.due_at ? t("crisi.clock.due", { when: dateTime(n.due_at) }) : t("crisi.clock.waiting")}
+          {n.due_at ? t("crisi.clock.due", { when: dateTime(n.due_at) }) : n.stage_key === "volontaria" ? t("notifiche.voluntary.badge") : t("crisi.clock.waiting")}
           {n.status === "draft" ? ` · ${t("crisi.clock.draft")}` : ""}
         </span>
       </div>

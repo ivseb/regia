@@ -269,7 +269,7 @@ export default {
   "errors.validation.risk.currency_code": "Indica la valuta con il codice ISO di tre lettere (es. EUR).",
   "errors.validation.risk.datetime_invalid": "Data e ora non valide: usa il formato ISO 8601 (es. 2026-11-24T09:30:00Z).",
   "errors.validation.risk.detected_future": "La rilevazione non può essere nel futuro.",
-  "errors.validation.risk.grain": "Scegli le righe per contratto (contract) o per fornitore (provider).",
+  "errors.validation.risk.grain": "Scegli le righe per contratto (contract), fornitore (provider), entità (entity) o entità e contratto (entity_contract).",
   "errors.validation.risk.incident_link_kind": "Un incidente si collega ad applicazioni, asset (servizi) o rischi (non a «{kind}»).",
   "errors.validation.risk.incidents_not_configured": "Gli incidenti non sono configurati in questa organizzazione.",
   "errors.validation.risk.levels_order": "I valori dei livelli vanno da 1 a {n}, in ordine.",
