@@ -488,6 +488,9 @@ function SentenceActionRow({
   };
   const reviewType = refs.reviewTypes.find((x) => x.key === action.ref);
   const impactScope = reviewType?.scope === "impact";
+  const wpScope = reviewType?.scope === "work_package";
+  // Solo i tipi che si aprono dagli elementi di questo processo (valutazioni-progetto.md).
+  const reviewTypes = refs.reviewTypes.filter((x) => reviewScopeFits(meta.type?.key, x.scope));
   const unknownRef = (list: { key: string }[]) => !!action.ref && !list.some((x) => x.key === action.ref);
   const unknownIn = (list: { key: string }[] | undefined, v: string | undefined) => !!v && !(list ?? []).some((x) => x.key === v);
   const fields = meta.fields ?? [];
@@ -519,14 +522,15 @@ function SentenceActionRow({
         <>
           <Select aria-label={t("configurazione.regole.tipoValutazione")} className="field" value={action.ref ?? ""} onChange={(e) => withKey("ref", e.target.value)}>
             <option value="">{t("configurazione.regole.scegli")}</option>
-            {unknownRef(refs.reviewTypes) && <option value={action.ref}>{action.ref}</option>}
-            {refs.reviewTypes.map((x) => (
+            {unknownRef(reviewTypes) && <option value={action.ref}>{action.ref}</option>}
+            {reviewTypes.map((x) => (
               <option key={x.key} value={x.key}>
                 {x.name}
               </option>
             ))}
           </Select>
           {impactScope && <ImpactCondition value={action.when ?? ""} onChange={(v) => withKey("when", v)} />}
+          {wpScope && <ConditionBuilder label={t("valutazioni.progetto.regole.soloWp")} value={action.when ?? ""} onChange={(v) => withKey("when", v)} type="work_package" />}
         </>
       )}
 
@@ -724,6 +728,14 @@ function GroupSelect({ meta, value, none, onChange }: { meta: ProcessMeta; value
 }
 
 /** Condizione propria dell'azione, sui dati di ciascun impatto. */
+/** Un tipo di valutazione si apre dai processi dei tipi del suo ambito: richiesta e impatto, oppure progetto e work package. */
+export function reviewScopeFits(processType: string | undefined, scope: string): boolean {
+  if (!processType) return true;
+  if (processType === "business_request" || processType === "impact") return scope === "request" || scope === "impact";
+  if (processType === "project" || processType === "work_package") return scope === "project" || scope === "work_package";
+  return true;
+}
+
 function ImpactCondition({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT();
   return <ConditionBuilder label={t("configurazione.regole.soloImpatti")} value={value} onChange={onChange} type="impact" />;

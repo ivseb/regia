@@ -32,7 +32,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Processi guidati](sviluppo/processi-guidati.md): diagramma adattivo, «Aggiungi un passo», priorità, mappa dei processi, rischi e incidenti a righe.
 - [Cabina di portafoglio](sviluppo/cabina-portafoglio.md): graduatoria, budget dal plafond, capacità e roadmap insieme, scenari, pacchetto della seduta e verbale.
 - [Ambiente di prova](sviluppo/ambiente-prova.md): tenant di prova collegato, differenze e promozione selettiva.
-- [Primo avvio guidato](sviluppo/primo-avvio.md): «Inizia da qui», modelli per tipo di azienda (banca/assicurazione), cosa è applicato e ripristino, stati vuoti.
+- [Primo avvio guidato](sviluppo/primo-avvio.md): «Inizia da qui», modelli per tipo di azienda (banca/assicurazione, demand snello), cosa è applicato e ripristino, stati vuoti.
 - [Modello «Persona sola / home lab»](sviluppo/modello-persona-sola.md): in un passo moduli, tipi Attività/Bug/Idea, flusso a quattro fasi, solo la priorità e una board kanban senza sprint con la chiave scelta.
 - [Regole a frase](sviluppo/regole-frase.md): «Quando… solo se… allora…» nell'editor dei processi e «Quando si apre» nelle valutazioni.
 - [Automazioni](sviluppo/automazioni.md): regole su cambio di campo, a tempo e periodiche; azioni che impostano campi, notificano, commentano, creano elementi collegati e chiamano webhook; idempotenza e niente cicli ([guida](automazioni.md)).
@@ -44,6 +44,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Versioni in vigore](sviluppo/versioni-vigore.md): data di entrata in vigore e di fine, deprecazione, regola di transizione per fase con anteprima, guide allegate; componente riusabile per gli altri moduli.
 - [Organizzazioni](sviluppo/organizzazioni.md): il superamministratore dell'istanza crea organizzazioni dall'interfaccia e ci entra; comando `regia platform-admin`.
 - [Progetti](sviluppo/progetti.md): progetto sopra le epiche, dalla richiesta approvata o da zero; piano con fasi, work package agili, a cascata o del fornitore, attività, milestone, dipendenze fs/ss/ff; cancelli di fase; avanzamento pesato e Panoramica del PM.
+- [Valutazioni sul progetto](sviluppo/valutazioni-progetto.md): ambiti progetto e work package, `open_review` nei processi del progetto, fatti per i cancelli, modello «Demand snello, valutazioni nel progetto» e `regia tenant apply-model`.
 - [Board per team](sviluppo/board-team.md): colonne proprie con più fasi, WIP, corsie, modelli Scrum/Kanban/Supporto.
 - [Tipi del lavoro](sviluppo/tipi-lavoro.md): board, backlog e «Il mio lavoro» per ogni tipo del modulo work, «Nuovo elemento» con i tipi e i campi della board, tipi di sistema archiviabili senza elementi.
 - [Lavoro](sviluppo/lavoro.md): pianificazione e tempo, commenti e notifiche, work management, import, viste salvate, «Da fare», etichette nelle liste (`etichetta:`) e board paginata con tutti gli sprint.

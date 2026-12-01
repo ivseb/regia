@@ -28,6 +28,7 @@ export default {
   "visita.step.valutazioni.title": "Reviews",
   "visita.step.valutazioni.body": "Before the decision, the competent teams give an opinion. Each one fills in a questionnaire and says whether the request is fine from its point of view.",
   "visita.step.valutazioni.who": "the security, architecture and privacy teams.",
+  "visita.step.valutazioni.dove": "Reviews can sit on the request, as here, or on the project and on each application it touches: it depends on the chosen template. With “Lean demand, reviews in the project” the request only carries a rough estimate.",
 
   "visita.step.impatti.title": "Impacts",
   "visita.step.impatti.body": "An impact says which application changes and which team works on it. Every team involved gets one, estimates it and accepts it. Here you see them in the plan, one per row.",
@@ -40,6 +41,7 @@ export default {
   "visita.step.progetto.title": "The project",
   "visita.step.progetto.body": "Once the request is approved, the project is born. The project manager splits it into work packages: one piece of work per team or supplier, with dates and an estimate.",
   "visita.step.progetto.who": "the project manager and the PMO.",
+  "visita.step.progetto.valutazioni": "If the chosen template puts reviews in the project, they open here: on the project as a whole and on each work package, and the project starts once they are closed.",
   "visita.step.progetto.notYet": "This request isn't approved yet: its project will come later. This step explains it in words.",
 
   "visita.step.lavoro.title": "Team epics and stories",

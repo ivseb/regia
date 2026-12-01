@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
-import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewTeam, type ReviewType } from "../api";
+import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
 import { PageHeader } from "../shell";
@@ -262,7 +262,7 @@ function Types({ cfg }: { cfg: Config }) {
                   {t.description && <span className="text-[13px] text-muted">{t.description}</span>}
                   <span className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                     <span>{tr("configurazione.review.teamNamed", { name: t.team })}</span>
-                    <span>{t.scope === "impact" ? tr("configurazione.review.perApplicazioneImpatto") : tr("configurazione.review.perRichiesta")}</span>
+                    <span>{scopeLabel(t.scope)}</span>
                     <span>
                       {tr("configurazione.review.templateLabel")}{" "}
                       <Link to="/configurazione/valutazioni" search={{ tab: "modelli", modello: t.template_key }}>
@@ -304,6 +304,20 @@ const POLARITY: Record<string, string> = {
   get negative() { return tr("configurazione.review.polarity.negative"); },
 };
 
+/** Ambito del tipo in parole: per richiesta, per applicazione (impatto), per progetto, per work package. */
+function scopeLabel(scope: ReviewScope): string {
+  switch (scope) {
+    case "impact":
+      return tr("configurazione.review.perApplicazioneImpatto");
+    case "project":
+      return tr("valutazioni.progetto.config.perProgetto");
+    case "work_package":
+      return tr("valutazioni.progetto.config.perWp");
+    default:
+      return tr("configurazione.review.perRichiesta");
+  }
+}
+
 /** «Quando si apre»: le regole dei processi che aprono questo tipo di valutazione, come frasi. */
 function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   const t = useT();
@@ -313,7 +327,10 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   const mine = (cfg.triggers ?? []).filter((x) => x.review_type === type.key);
   const refs: RuleRefs = { reviewTypes: cfg.types.map((x) => ({ key: x.key, name: x.name, scope: x.scope })), catalogs: [], loaded: true };
   const procs = useQuery({ queryKey: ["processes"], queryFn: api.processes, enabled: adding });
-  const choices = (procs.data?.items ?? []).filter((p) => !p.archived && (p.type === "business_request" || p.type === "impact"));
+  // I tipi per progetto e work package si aprono dai processi del progetto, gli altri da quelli della richiesta.
+  const onProject = type.scope === "project" || type.scope === "work_package";
+  const procTypes = onProject ? ["project", "work_package"] : ["business_request", "impact"];
+  const choices = (procs.data?.items ?? []).filter((p) => !p.archived && procTypes.includes(p.type));
   const chosen = process || choices[0]?.key || "";
   return (
     <div className="flex flex-col gap-1 text-[12.5px]" data-testid="quando-si-apre">
@@ -523,10 +540,13 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.ambito")}</span>
-        <Select className="field" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value as "request" | "impact" })}>
+        <Select className="field" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value as ReviewScope })} aria-describedby="ambito-hint">
           <option value="request">{t("configurazione.review.interaRichiesta")}</option>
           <option value="impact">{t("configurazione.review.ogniApplicazioneImpatto")}</option>
+          <option value="project">{t("valutazioni.progetto.config.interoProgetto")}</option>
+          <option value="work_package">{t("valutazioni.progetto.config.ogniWp")}</option>
         </Select>
+        <span id="ambito-hint" className="text-[12px] text-muted">{t("valutazioni.progetto.config.ambitoHint")}</span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.modelloDiQuestionario")}</span>

@@ -138,7 +138,7 @@ function Steps() {
 // ---------------------------------------------------------------------
 // Modelli
 
-const KIND_ORDER: ItemKind[] = ["module", "type", "field", "process", "team", "board", "body", "catalog"];
+const KIND_ORDER: ItemKind[] = ["module", "type", "field", "process", "review_type", "version", "team", "board", "body", "catalog"];
 
 function Models() {
   const t = useT();

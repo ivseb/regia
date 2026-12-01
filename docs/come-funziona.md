@@ -28,7 +28,7 @@ Certificazione (le prove del change: rilasci, test, sicurezza, gate)
 | passo | che cos'è | chi lo usa | dove lo trovi |
 | --- | --- | --- | --- |
 | Richiesta | ciò che qualcuno chiede: un progetto, un cambiamento, una spesa | chi chiede, dal portale; il demand manager | Demand → Richieste; Portale |
-| Valutazioni | i pareri dei team competenti, con un questionario | sicurezza, architettura, privacy | scheda «Valutazioni» della richiesta; Valutazioni |
+| Valutazioni | i pareri dei team competenti, con un questionario | sicurezza, architettura, privacy | scheda «Valutazioni» della richiesta, oppure del progetto e del work package; Valutazioni |
 | Impatti | quale applicazione cambia e quale team ci lavora | demand manager; responsabili dei team | scheda «Piano» della richiesta |
 | Approvazione | la decisione che fa andare avanti la richiesta | sponsor; organi di governo | scheda «Approvazioni»; Da fare; Governance |
 | Progetto e work package | il piano: fasi, date, persone, pezzi di lavoro | project manager; PMO | Progetti |
@@ -36,6 +36,26 @@ Certificazione (le prove del change: rilasci, test, sicurezza, gate)
 | Commit | il codice che realizza una story | chi sviluppa, tramite la pipeline | sezione «Codice» della story |
 | Rilascio | una versione di un servizio arrivata in produzione | i team; chi gestisce i rilasci | pagina del rilascio; «In produzione dal…» sulla story |
 | Certificazione | il documento con le prove di un change | sicurezza, conformità, audit | Certificazione del change |
+
+### Dove stanno le valutazioni: sulla richiesta o sul progetto
+
+Lo schema sopra è il modello classico: le valutazioni si fanno sulla richiesta, prima dell'approvazione. Con il modello **«Demand snello, valutazioni nel progetto»** le cose cambiano:
+- nella richiesta si decide solo cosa fare e se c'è budget, con una **stima di massima** di tempi, costi e applicazioni toccate;
+- sicurezza, architettura, privacy e compliance si valutano dopo, **sul progetto**: sul progetto nell'insieme e su ogni **work package**, cioè su ogni applicazione toccata o costruita;
+- il progetto passa all'esecuzione quando le valutazioni obbligatorie sono chiuse.
+
+```text
+Richiesta  (stima di massima: tempi, costi, applicazioni toccate)
+  ▼
+Approvazione
+  ▼
+Progetto   → Valutazioni del progetto (per esempio il parere compliance)
+  │  work package → Valutazioni di ogni applicazione (sicurezza, architettura, privacy)
+  ▼
+Esecuzione (si parte quando le valutazioni obbligatorie sono chiuse)
+```
+
+Il modello si sceglie in «Inizia da qui» → Modelli. Come passarci e tornare indietro: [Valutazioni](valutazioni.md).
 
 Accanto a questo filo ci sono i moduli che lo sorvegliano: i **rischi** e i **controlli** di conformità, i **documenti**, i **test** con i loro cicli e il **gate** di rilascio. Si agganciano agli stessi oggetti: un controllo raccoglie le evidenze delle certificazioni, un caso di test verifica una story, un rischio cita la richiesta.
 
@@ -59,7 +79,8 @@ Per tutti, ogni giorno, il punto di partenza è **Da fare**: ci trovi ciò che a
 - **Fase.** Un tratto del processo. La richiesta è sempre in una sola fase; per passare alla successiva servono alcune condizioni.
 - **Versione.** Ogni modifica al processo crea una nuova versione. Le richieste già avviate restano sulla versione con cui sono partite.
 - **Regola.** Fa succedere qualcosa da sola quando la richiesta entra in una fase, per esempio aprire un parere o assegnare un ruolo.
-- **Valutazione.** Il parere di un team competente, con un questionario: dice se la richiesta va bene dal suo punto di vista (sicurezza, architettura, privacy).
+- **Valutazione.** Il parere di un team competente, con un questionario: dice se la richiesta va bene dal suo punto di vista (sicurezza, architettura, privacy). A seconda del modello scelto sta sulla richiesta o sul progetto e sui suoi work package.
+- **Stima di massima.** Nel modello «Demand snello» è la fase della richiesta in cui si stimano a grandi linee tempi, costi e applicazioni toccate, senza valutazioni.
 - **Impatto.** L'effetto della richiesta su un'applicazione e sul team che la gestisce. Ogni team coinvolto ne riceve uno, lo stima e lo accetta.
 - **Approvazione.** La decisione di una persona o di un organo (sì, no, sì con condizioni) che serve per entrare in una fase.
 - **Organo di governo.** Un comitato che decide con una seduta e un verbale, per esempio il comitato investimenti.

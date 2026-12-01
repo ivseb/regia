@@ -2,6 +2,16 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 dicembre 2026: valutazioni nel progetto
+
+**Valutazioni sul progetto e sul work package.** Un tipo di valutazione può avere come ambito il progetto nell'insieme o ogni work package, cioè ogni applicazione toccata o costruita. Funzionano come quelle sulla richiesta: questionario, team, esiti, chi decide, requisiti che ne derivano. Si vedono nella scheda «Valutazioni» del progetto e del work package.
+
+**Regole e cancelli nei processi del progetto.** «Quando un work package entra in Proposto, apri la security review» si scrive nel processo del work package come nel processo delle richieste. Un passaggio del progetto può aspettare le valutazioni chiuse, del progetto o di tutti i work package.
+
+**Modello «Demand snello, valutazioni nel progetto».** In «Inizia da qui» → Modelli: nella richiesta solo la stima di massima di tempi, costi e applicazioni toccate; sicurezza, architettura, privacy e compliance sul progetto. Pubblica nuove versioni dei processi, e le richieste già avviate restano sul loro percorso. Per un'organizzazione che lavora già c'è anche `regia tenant apply-model`.
+
+→ [Valutazioni](valutazioni.md) · [Applicare un modello](operativo.md#applicare-un-modello-a-unorganizzazione-esistente)
+
 ## 1 dicembre 2026: come funziona Regia
 
 **Visita guidata «La storia di una richiesta».** **Come funziona Regia**, in fondo al menu o nel pannello «?», segue una richiesta vera in dieci passi: richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit, rilascio, certificazione. Ogni passo apre la pagina giusta e spiega in due righe cosa si vede e chi lo usa. Si va avanti e indietro con i pulsanti o con le frecce, Esc esce. Nella demo segue DEM-3 «Portale clienti B2B, seconda fase».

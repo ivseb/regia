@@ -1350,6 +1350,8 @@ export type ReviewTeam = {
   escalation_days: number | null;
   archived: boolean;
 };
+/** Ambito di un tipo di valutazione: la richiesta o ogni impatto, il progetto o ogni work package. */
+export type ReviewScope = "request" | "impact" | "project" | "work_package";
 export type ReviewType = {
   id: string;
   key: string;
@@ -1357,7 +1359,7 @@ export type ReviewType = {
   description: string;
   team_id: string;
   team: string;
-  scope: "request" | "impact";
+  scope: ReviewScope;
   template_key: string;
   template: string | null;
   template_version: number | null;
@@ -1416,7 +1418,7 @@ export type ReviewSummary = {
   title: string;
   type_key: string;
   type_name: string;
-  scope: "request" | "impact";
+  scope: ReviewScope;
   mandatory: boolean;
   team: string;
   stage: string;
@@ -1436,10 +1438,12 @@ export type ReviewSummary = {
   superseded: boolean;
   created_at: string;
   role?: "compile" | "team";
+  /** Valutazione di un progetto: request_* sono il progetto, impact_key il work package. */
+  on_project?: boolean;
 };
 export type ElementReviews = {
   items: ReviewSummary[];
-  types: { key: string; name: string; scope: "request" | "impact"; team: string; mandatory: boolean }[];
+  types: { key: string; name: string; scope: ReviewScope; team: string; mandatory: boolean }[];
   impacts: { id: string; key: string; application: string }[];
   facts: Record<string, unknown>;
 };
@@ -1478,7 +1482,7 @@ export type ReviewView = {
     title: string;
     type_key: string;
     type_name: string;
-    scope: "request" | "impact";
+    scope: ReviewScope;
     mandatory: boolean;
     team_id: string;
     team: string;
@@ -1486,6 +1490,8 @@ export type ReviewView = {
     stage: string;
     request: { id: string; key: string; title: string };
     impact: { id: string; key: string; title: string } | null;
+    /** Valutazione di un progetto: request è il progetto, impact il work package. */
+    on_project?: boolean;
     application: string | null;
     submitted_at: string | null;
     due_on: string | null;

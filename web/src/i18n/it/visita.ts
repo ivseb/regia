@@ -29,6 +29,7 @@ export default {
   "visita.step.valutazioni.title": "Le valutazioni",
   "visita.step.valutazioni.body": "Prima di decidere, i team competenti danno un parere. Ognuno compila un questionario e dice se la richiesta va bene dal suo punto di vista.",
   "visita.step.valutazioni.who": "i team di sicurezza, architettura e privacy.",
+  "visita.step.valutazioni.dove": "Le valutazioni possono stare sulla richiesta, come qui, oppure sul progetto e su ogni applicazione toccata: dipende dal modello scelto. Con «Demand snello, valutazioni nel progetto» la richiesta porta solo una stima di massima.",
 
   "visita.step.impatti.title": "Gli impatti",
   "visita.step.impatti.body": "Un impatto dice quale applicazione cambia e quale team ci lavora. Ogni team coinvolto ne riceve uno, lo stima e lo accetta. Qui li vedi nel piano, uno per riga.",
@@ -41,6 +42,7 @@ export default {
   "visita.step.progetto.title": "Il progetto",
   "visita.step.progetto.body": "Approvata la richiesta, nasce il progetto. Il project manager lo divide in work package: un pezzo di lavoro per team o per fornitore, con date e stima.",
   "visita.step.progetto.who": "il project manager e il PMO.",
+  "visita.step.progetto.valutazioni": "Se il modello scelto mette le valutazioni nel progetto, si aprono qui: sul progetto nell'insieme e su ogni work package, e il progetto parte quando sono chiuse.",
   "visita.step.progetto.notYet": "Questa richiesta non è ancora approvata: il suo progetto nascerà dopo. Il passo lo spiega a parole.",
 
   "visita.step.lavoro.title": "Epic e story dei team",

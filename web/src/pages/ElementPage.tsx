@@ -126,6 +126,8 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request") tabs.push({ key: "analisi", label: t("lavoro.elementpage.tabAnalysis") });
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
+  // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
+  if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
   if (ty === "business_request" || ty === "project") tabs.push({ key: "piano", label: t("lavoro.elementpage.tabPlan") });
   if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
@@ -602,7 +604,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
     case "valutazioni":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
-          <ReviewsSection refKey={key} isImpact={el.type === "impact"} />
+          <ReviewsSection refKey={key} on={el.type === "impact" || el.type === "project" || el.type === "work_package" ? el.type : "request"} />
         </Suspense>
       );
     case "piano":

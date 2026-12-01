@@ -92,6 +92,12 @@ export default {
   "configurazione.avvio.kind.process": "Processes",
   "configurazione.avvio.kind.body": "Governance bodies",
   "configurazione.avvio.kind.catalog": "Regulatory catalogs",
+  // Modello «Demand snello, valutazioni nel progetto» (docs/sviluppo/valutazioni-progetto.md).
+  "configurazione.avvio.kind.review_type": "Review types",
+  "configurazione.avvio.kind.version": "New process versions",
+  "configurazione.avvio.modello.demand_snello.nome": "Lean demand, reviews in the project",
+  "configurazione.avvio.modello.demand_snello.testo":
+    "The request decides what to do and the budget with a rough estimate; security, architecture, privacy and compliance are reviewed on the project and on each application it touches. Publishes new process versions: requests already started stay on their path.",
 
   "configurazione.avvio.applicato.intro": "Everything that came from a template or from the starting package, and its state now. A modified process can be put back to its original: you first see what changes.",
   "configurazione.avvio.applicato.modelli": "Templates applied",

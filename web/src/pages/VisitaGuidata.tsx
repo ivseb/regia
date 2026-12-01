@@ -240,6 +240,12 @@ export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
         <p id={bodyId} className="m-0 leading-snug">
           {t(keys.body)}
         </p>
+        {/* Dove stanno le valutazioni dipende dal modello scelto (docs/sviluppo/valutazioni-progetto.md). */}
+        {(step === "valutazioni" || step === "progetto") && (
+          <p className="m-0 text-[13px] leading-snug" data-testid="visita-dove-valutazioni">
+            {t(step === "valutazioni" ? "visita.step.valutazioni.dove" : "visita.step.progetto.valutazioni")}
+          </p>
+        )}
         <p className="m-0 text-[13px] leading-snug">
           <span className="font-semibold">{t("visita.who")}</span> {t(keys.who)}
         </p>

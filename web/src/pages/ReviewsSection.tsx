@@ -3,15 +3,22 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
+import type { ReviewScope } from "../api";
 import { ErrorNote, SectionTitle } from "../ui";
 import { Due, Outcome } from "./Reviews";
 import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
 
-// Sezione «Valutazioni» nel dettaglio della richiesta e dell'impatto (piano, passo 4):
-// valutazioni aperte dalle regole o a mano, con team, ambito, fase, scadenza ed esito.
+// Sezione «Valutazioni» nel dettaglio della richiesta e dell'impatto (piano, passo 4), del progetto e
+// del work package (docs/sviluppo/valutazioni-progetto.md): valutazioni aperte dalle regole o a mano,
+// con team, ambito, fase, scadenza ed esito.
 
-export default function ReviewsSection({ refKey, isImpact }: { refKey: string; isImpact: boolean }) {
+/** Elemento su cui sta la sezione: richiesta o impatto, progetto o work package. */
+export type ReviewsOn = "request" | "impact" | "project" | "work_package";
+
+export default function ReviewsSection({ refKey, on }: { refKey: string; on: ReviewsOn }) {
+  const isImpact = on === "impact";
+  const isProject = on === "project";
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -55,11 +62,13 @@ export default function ReviewsSection({ refKey, isImpact }: { refKey: string; i
           {n("valutazioni_in_ritardo") > 0 && <span className="font-semibold text-danger">{t("lavoro.reviewssection.late", { n: n("valutazioni_in_ritardo") })}</span>}
           {n("valutazioni_non_favorevoli") > 0 && <span className="font-semibold text-danger">{t("lavoro.reviewssection.unfavorable", { n: n("valutazioni_non_favorevoli") })}</span>}
           {n("prescrizioni") > 0 && <span>{t("lavoro.reviewssection.prescriptions", { n: n("prescrizioni") })}</span>}
+          {isProject && n("valutazioni_progetto_obbligatorie_aperte") > 0 && <span>{t("valutazioni.progetto.section.projectOpen", { n: n("valutazioni_progetto_obbligatorie_aperte") })}</span>}
+          {isProject && n("valutazioni_work_package_obbligatorie_aperte") > 0 && <span>{t("valutazioni.progetto.section.wpOpen", { n: n("valutazioni_work_package_obbligatorie_aperte") })}</span>}
         </p>
       )}
       {data && items.length === 0 && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t(isImpact ? "lavoro.reviewssection.noneImpact" : "lavoro.reviewssection.none")}
+          {t(NONE[on])}
         </p>
       )}
       {items.length > 0 && (
@@ -78,7 +87,10 @@ export default function ReviewsSection({ refKey, isImpact }: { refKey: string; i
                 </span>
                 <span className="flex justify-between gap-3 text-[12.5px] text-muted">
                   <span className="min-w-0 break-words">
-                    {r.scope === "impact" ? r.application ?? r.impact_key : t("lavoro.reviewssection.wholeRequest")} · {r.team}
+                    {r.scope === "impact" || r.scope === "work_package"
+                      ? r.application ?? r.impact_key
+                      : t(r.scope === "project" ? "valutazioni.progetto.section.wholeProject" : "lavoro.reviewssection.wholeRequest")}{" "}
+                    · {r.team}
                   </span>
                   <span className="shrink-0">{r.state}</span>
                 </span>
@@ -101,16 +113,16 @@ export default function ReviewsSection({ refKey, isImpact }: { refKey: string; i
               <option value="">{t("lavoro.reviewssection.choose")}</option>
               {data.types.map((x) => (
                 <option key={x.key} value={x.key}>
-                  {x.name} · {x.team} ({t(x.scope === "impact" ? "lavoro.reviewssection.perApplication" : "lavoro.reviewssection.perRequest")})
+                  {x.name} · {x.team} ({t(PER[x.scope])})
                 </option>
               ))}
             </Select>
           </label>
-          {chosen?.scope === "impact" && !isImpact && (
+          {((chosen?.scope === "impact" && !isImpact) || (chosen?.scope === "work_package" && isProject)) && (
             <label className="flex flex-col gap-1">
-              <span className="label">{t("lavoro.reviewssection.application")}</span>
+              <span className="label">{t(isProject ? "valutazioni.progetto.section.workPackage" : "lavoro.reviewssection.application")}</span>
               <Select className="field" value={impact} onChange={(e) => setImpact(e.target.value)} required>
-                <option value="">{t("lavoro.reviewssection.chooseImpact")}</option>
+                <option value="">{t(isProject ? "valutazioni.progetto.section.chooseWp" : "lavoro.reviewssection.chooseImpact")}</option>
                 {data.impacts.map((i) => (
                   <option key={i.id} value={i.key}>
                     {i.application} ({i.key})
@@ -133,3 +145,17 @@ export default function ReviewsSection({ refKey, isImpact }: { refKey: string; i
     </section>
   );
 }
+
+const NONE = {
+  request: "lavoro.reviewssection.none",
+  impact: "lavoro.reviewssection.noneImpact",
+  project: "valutazioni.progetto.section.noneProject",
+  work_package: "valutazioni.progetto.section.noneWp",
+} as const satisfies Record<ReviewsOn, string>;
+
+const PER = {
+  request: "lavoro.reviewssection.perRequest",
+  impact: "lavoro.reviewssection.perApplication",
+  project: "valutazioni.progetto.section.perProject",
+  work_package: "valutazioni.progetto.section.perWp",
+} as const satisfies Record<ReviewScope, string>;

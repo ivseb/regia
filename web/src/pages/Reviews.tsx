@@ -697,12 +697,21 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
       <div className="flex flex-col gap-3 px-4 pb-4 md:px-7">
         <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           <span>
-            {t("lavoro.reviews.request")}{" "}
+            {t(r.on_project ? "valutazioni.progetto.review.project" : "lavoro.reviews.request")}{" "}
             <Link to="/e/$key" params={{ key: r.request.key }} className="font-mono text-[12.5px]">
               {r.request.key}
             </Link>{" "}
             {r.request.title}
           </span>
+          {r.on_project && r.impact && !r.application && (
+            <span>
+              {t("valutazioni.progetto.review.workPackage")}{" "}
+              <Link to="/e/$key" params={{ key: r.impact.key }} className="font-mono text-[12.5px]">
+                {r.impact.key}
+              </Link>{" "}
+              {r.impact.title}
+            </span>
+          )}
           {r.application && (
             <span>
               {t("lavoro.reviews.application")} <span className="font-semibold">{r.application}</span>

@@ -18,6 +18,7 @@ export default {
   "errors.validation.rule.member_unknown": "Il membro scelto non esiste o non è attivo.",
   "errors.validation.rule.param_required": "Nell'azione manca un dato obbligatorio.",
   "errors.validation.rule.param_invalid": "Un dato dell'azione non è valido.",
+  "errors.validation.rule.review_scope": "Questo tipo di valutazione non si apre dagli elementi di questo processo: i tipi per richiesta e impatto si aprono dal processo delle richieste, quelli per progetto e work package dai processi del progetto.",
   "errors.validation.rule.field_unknown": "Il campo dell'evento «cambia il campo» non è del tipo di elemento.",
   "errors.validation.rule.date_unknown": "La data dell'evento a tempo non è del tipo di elemento.",
 } satisfies Source;

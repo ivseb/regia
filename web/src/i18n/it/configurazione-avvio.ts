@@ -93,6 +93,12 @@ export default {
   "configurazione.avvio.kind.process": "Processi",
   "configurazione.avvio.kind.body": "Organi di governo",
   "configurazione.avvio.kind.catalog": "Cataloghi normativi",
+  // Modello «Demand snello, valutazioni nel progetto» (docs/sviluppo/valutazioni-progetto.md).
+  "configurazione.avvio.kind.review_type": "Tipi di valutazione",
+  "configurazione.avvio.kind.version": "Nuove versioni dei processi",
+  "configurazione.avvio.modello.demand_snello.nome": "Demand snello, valutazioni nel progetto",
+  "configurazione.avvio.modello.demand_snello.testo":
+    "La richiesta decide cosa fare e il budget con una stima di massima; sicurezza, architettura, privacy e compliance si valutano sul progetto e su ogni applicazione toccata. Pubblica nuove versioni dei processi: le richieste già avviate restano sul loro percorso.",
 
   "configurazione.avvio.applicato.intro": "Tutto ciò che è arrivato da un modello o dal pacchetto di partenza, e in che stato è adesso. Un processo modificato si può riportare all'originale: vedi prima cosa cambia.",
   "configurazione.avvio.applicato.modelli": "Modelli applicati",

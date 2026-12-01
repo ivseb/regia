@@ -18,6 +18,7 @@ export default {
   "errors.validation.rule.member_unknown": "The chosen member does not exist or is not active.",
   "errors.validation.rule.param_required": "An action is missing a required value.",
   "errors.validation.rule.param_invalid": "A value of an action is not valid.",
+  "errors.validation.rule.review_scope": "This review type does not open from the elements of this process: request and impact types open from the request process, project and work package types from the project processes.",
   "errors.validation.rule.field_unknown": "The field of the “field changes” event does not belong to the item type.",
   "errors.validation.rule.date_unknown": "The date of the timed event does not belong to the item type.",
 } satisfies Translation<typeof it>;

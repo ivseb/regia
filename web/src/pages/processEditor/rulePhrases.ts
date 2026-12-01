@@ -202,7 +202,9 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
   const p = a.params ?? {};
   switch (a.kind) {
     case "open_review": {
-      const name = refs.reviewTypes.find((x) => x.key === a.ref)?.name ?? (a.ref || none);
+      const rt = refs.reviewTypes.find((x) => x.key === a.ref);
+      const name = rt?.name ?? (a.ref || none);
+      if (when && rt?.scope === "work_package") return t("valutazioni.progetto.regole.open_reviewWp", { name, condition: when });
       return when ? t("configurazione.regole.azione.open_reviewImpatti", { name, condition: when }) : t("configurazione.regole.azione.open_review", { name });
     }
     case "apply_baseline": {
