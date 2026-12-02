@@ -55,11 +55,11 @@ func (s *Service) VerifyFromEvidence(ctx context.Context, tx pgx.Tx, actor engin
 	rows, err := tx.Query(ctx, `
 		select x.element_id::text, rs.key || '-' || re.number, c.target_element_id::text, isp.key || '-' || ie.number, x.verification_check
 		from ext_requirement x
-		join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null
+		join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		join applicability c on c.tenant_id = x.tenant_id and c.requirement_element_id = x.element_id
 		join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-		join elements ie on ie.tenant_id = xi.tenant_id and ie.id = xi.element_id and ie.deleted_at is null
+		join elements ie on ie.tenant_id = xi.tenant_id and ie.id = xi.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
 		where x.verification_method = 'evidence' and lower(x.verification_check) = any($1)

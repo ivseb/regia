@@ -497,7 +497,7 @@ func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and not e.is_draft and `+mineSQL+`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and `+mineSQL+`
 		order by e.updated_at desc limit 200`, actor.MemberID)
 	if err != nil {
 		return nil, err
@@ -595,7 +595,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	var mine bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id = $2 and t.portal_enabled and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $2 and t.portal_enabled and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
 		return nil, err
 	}
 	if !mine {
@@ -1084,7 +1084,7 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 		  and (`+mineSQL+` or $4::boolean)
 		  and (select count(*) from unnest($2::text[]) w where position(w in lower(e.title)) > 0) >= $3
 		order by (select count(*) from unnest($2::text[]) w where position(w in lower(e.title)) > 0) desc, e.updated_at desc

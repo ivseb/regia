@@ -217,7 +217,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	// --- Valutazioni in ritardo (della richiesta e dei suoi impatti).
 	rows, err := tx.Query(ctx, `select coalesce(sp.key || '-' || e.number, ''), e.title, rt.name, x.due_on, x.mandatory
 		from ext_review x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join review_teams rt on rt.tenant_id = x.tenant_id and rt.id = x.team_id
 		where x.request_id = $1 and x.stage in ('submitted', 'exam') and x.due_on < $2
@@ -243,9 +243,9 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 		with imp as (
 			select e.id, coalesce(sp.key || '-' || e.number, '') as key, ap.title as app
 			from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled')
 		)
@@ -253,7 +253,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 		from imp
 		join relations rel on rel.source_id = imp.id
 		join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
-		join elements p on p.tenant_id = rel.tenant_id and p.id = rel.target_id and p.deleted_at is null
+		join elements p on p.tenant_id = rel.tenant_id and p.id = rel.target_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 		left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
 		where coalesce(po.category, '') not in ('done', 'cancelled') and p.due_at < $2
@@ -439,9 +439,9 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 	rows, err := tx.Query(ctx, `
 		select '- ' || coalesce(sp.key || '-' || e.number, '') || ' ' || ap.title || ': ' || coalesce(o.name, '')
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $1 and o.category = 'done' and e.resolved_at >= $2 and e.resolved_at < $3
 		union all
@@ -464,9 +464,9 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 		       || case when e.start_at > $2 then ': inizio il ' || to_char(e.start_at, 'DD/MM/YYYY')
 		               else ': fine prevista il ' || to_char(e.due_at, 'DD/MM/YYYY') end
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled')
 		  and ((e.start_at > $2 and e.start_at <= $3) or (e.due_at > $2 and e.due_at <= $3))

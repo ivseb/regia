@@ -265,7 +265,7 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 				return nil, nil, engine.InvalidParams("validation.finance.target_ranking_between_units", "targets", map[string]any{"label": l.Label}, "«%s»: le richieste in graduatoria si ripartiscono tra unità", l.Label)
 			}
 			if err := tx.QueryRow(ctx, `select coalesce(sum(coalesce(d.estimate_high_cents, d.estimate_low_cents, 0)), 0)
-				from ext_demand d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
+				from ext_demand d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 				where d.requesting_unit_id in (select org_subtree($1::uuid)) and d.rank is not null and d.merged_into_element_id is null`,
 				*t.OrgUnitID).Scan(&l.WeightCents); err != nil {
 				return nil, nil, err
@@ -1090,7 +1090,7 @@ func (s *Service) anchorElement(ctx context.Context, tx pgx.Tx, from, to *Node) 
 		}
 	}
 	err := tx.QueryRow(ctx, `select e.id, e.type_id, t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where t.key in ('portfolio', 'business_request') and e.deleted_at is null and not e.is_draft
+		where t.key in ('portfolio', 'business_request') and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		order by (t.key = 'portfolio') desc, e.created_at limit 1`).Scan(&id, &typeID, &typeKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidCode("validation.finance.approval_no_anchor", "approval", "non c'è un elemento a cui agganciare l'approvazione: crea un portafoglio o una richiesta")

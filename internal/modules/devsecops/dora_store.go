@@ -229,7 +229,7 @@ func subjectName(ctx context.Context, tx pgx.Tx, scope, id string) (string, erro
 	case ScopeService:
 		q = `select name from services where id::text = $1`
 	case ScopeApplication, ScopeAsset:
-		q = `select s.key || '-' || e.number || ' ' || e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null`
+		q = `select s.key || '-' || e.number || ' ' || e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
 	default:
 		return "", engine.InvalidValue("scope", "ambito non valido")
 	}

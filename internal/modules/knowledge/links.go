@@ -123,7 +123,7 @@ func (s *Service) Documents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		select distinct on (e.id) s.key || '-' || e.number, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(k.controlled, false), k.approved_version, src.via, e.updated_at
 		from src
-		join elements e on e.id = src.page_id and e.deleted_at is null and not e.is_draft
+		join elements e on e.id = src.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id

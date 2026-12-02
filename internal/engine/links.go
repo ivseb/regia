@@ -49,7 +49,7 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		return nil, err
 	}
 	visible := func(list []LinkedElement) ([]LinkedElement, error) {
-		if actor.Has("element.read") && len(sc.hidden) == 0 {
+		if actor.Has("element.read") && len(sc.hidden) == 0 && len(sc.confHidden) == 0 {
 			return list, nil
 		}
 		keep := list[:0]

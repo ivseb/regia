@@ -143,7 +143,7 @@ func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []stri
 		coalesce(a.data_classification, ''), coalesce(e.fields ->> $1, '')
 		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where e.deleted_at is null and coalesce(a.lifecycle, '') <> 'retired'`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(a.lifecycle, '') <> 'retired'`
 	args := []any{exposureField}
 	if only != nil {
 		q += " and e.id = any($2)"
@@ -397,7 +397,7 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join relation_types rt on rt.tenant_id = e.tenant_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
 		left join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id and r.type_id = rt.id
-		where e.deleted_at is null group by 1, 2, 3 order by e.title limit 500`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by 1, 2, 3 order by e.title limit 500`)
 	if err != nil {
 		return nil, err
 	}

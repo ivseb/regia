@@ -1,0 +1,32 @@
+import type { Translation } from "../types";
+import type it from "../it/riservatezza";
+
+export default {
+  "riservatezza.label": "Confidential",
+  "riservatezza.listMark": "Confidential request",
+  "riservatezza.headerHint": "Only the people on the list can see it. For everyone else it does not exist: not in searches, not in lists, not in notifications.",
+  "riservatezza.title": "Confidentiality",
+  "riservatezza.intro": "Only the people and groups you choose here can see a confidential request. This also covers what comes out of the request: impacts and work.",
+  "riservatezza.always": "Always able to see it: whoever created it, its stakeholders, the administrator and the auditors.",
+  "riservatezza.toggle": "Make this request confidential",
+  "riservatezza.who": "Who can see it",
+  "riservatezza.members": "People",
+  "riservatezza.groups": "Groups",
+  "riservatezza.membersPlaceholder": "Add a person",
+  "riservatezza.groupsPlaceholder": "Add a group",
+  "riservatezza.none": "Nobody else: only the people who can always see it.",
+  "riservatezza.inherited": "It is confidential because {key} is. The list is changed there.",
+  "riservatezza.inheritedOpen": "Open {key}",
+  "riservatezza.save": "Save",
+  "riservatezza.saving": "Saving…",
+  "riservatezza.saved": "Done: the request is confidential.",
+  "riservatezza.savedList": "Done: the list has changed.",
+  "riservatezza.removed": "Done: the request is no longer confidential.",
+  "riservatezza.remove": "Remove confidentiality",
+  "riservatezza.removeConfirm": "Remove confidentiality? From now on everyone who can read requests can see this one again.",
+  "riservatezza.keepMe": "You stay on the list even if you don't pick yourself: you can't lose sight of your own request.",
+  "riservatezza.readOnly": "Only people who can edit the request change the list.",
+  "riservatezza.history.on": "made the request confidential",
+  "riservatezza.history.off": "removed the confidentiality",
+  "riservatezza.history.list": "changed who can see the confidential request",
+} satisfies Translation<typeof it>;

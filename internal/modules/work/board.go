@@ -440,7 +440,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		args = append(args, out.Sprint.ID)
 		from = `(select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 			where r.target_id = $3) ids
-		join elements e on e.id = ids.id`
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id`
 	} else {
 		args = append(args, time.Now().AddDate(0, 0, -st.DoneDays))
 		where += ` and (e.resolved_at is null or e.resolved_at >= $3)`
@@ -476,14 +476,14 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements p on p.tenant_id = e.tenant_id and p.id = e.parent_id
+		left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
 		left join element_types pt on pt.tenant_id = p.tenant_id and pt.id = p.type_id
-		left join elements gp on gp.tenant_id = p.tenant_id and gp.id = p.parent_id
+		left join elements gp on (gp.confidential_root_id is null or conf_viewer_ok(gp.confidential_root_id)) and gp.tenant_id = p.tenant_id and gp.id = p.parent_id
 		left join element_types gt on gt.tenant_id = gp.tenant_id and gt.id = gp.type_id
 		left join lateral (
 			select count(*)::int as total, count(*) filter (where co.category = 'done')::int as done
 			from elements c left join options co on co.tenant_id = c.tenant_id and co.id = c.state_id
-			where c.parent_id = e.id and c.deleted_at is null and coalesce(co.category, '') <> 'cancelled') ch on true
+			where c.parent_id = e.id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(co.category, '') <> 'cancelled') ch on true
 		where %s
 		order by %s
 		limit $%d`
@@ -593,9 +593,9 @@ func (s *Service) boardLabels(ctx context.Context, tx pgx.Tx, spaceID string, ou
 	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, '') from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and e.id in (
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id in (
 			select x.id from elements x where x.space_id = $2 and x.type_id = (select id from element_types where key = 'epic')
-			   and x.resolved_at is null and x.deleted_at is null and not x.is_draft
+			   and x.resolved_at is null and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id)) and not x.is_draft
 			union select unnest($1::uuid[]))
 		order by e.rank collate "C" nulls last, e.number`, keysOf(epics), spaceID)
 	if err != nil {

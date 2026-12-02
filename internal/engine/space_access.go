@@ -59,10 +59,16 @@ func (s *Service) Rights(ctx context.Context, tx pgx.Tx, actor Actor, spaceID st
 // interessati sono pochi (indice parziale sugli spazi riservati).
 type spaceScope struct {
 	hidden, granted []string
+	// confHidden: radici delle richieste riservate che l'attore non vede (riservatezza.go).
+	confHidden []string
 }
 
 func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (spaceScope, error) {
 	var sc spaceScope
+	var err error
+	if sc.confHidden, err = ConfHidden(ctx, tx, actor); err != nil {
+		return sc, err
+	}
 	if actor.Has("*") {
 		return sc, nil
 	}

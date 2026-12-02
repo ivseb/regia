@@ -1000,7 +1000,7 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 		  and upper(sp.key || '-' || e.number) = upper($2) and (`+mineSQL+` or $3::boolean)`,
 		actor.MemberID, ref, actor.Has(rbac.ElementRead)).Scan(&id, &key, &mine)
 	if errors.Is(err, pgx.ErrNoRows) {

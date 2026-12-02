@@ -60,6 +60,7 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 		  and ($2::timestamptz is null or (n.created_at, n.id) < ($2, $3::uuid))
 		  and (not $4 or n.read_at is null)
 		  and (e.id is null or e.deleted_at is null)
+		  and conf_can_see(e.confidential_root_id, n.member_id) -- richieste riservate (migrazione 0167)
 		order by n.created_at desc, n.id desc
 		limit $5`, memberID, beforeAt, beforeID, unreadOnly, limit+1)
 	if err != nil {
@@ -107,7 +108,9 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 // Unread conta le notifiche non lette (fino a 100: oltre basta "99+").
 func Unread(ctx context.Context, tx pgx.Tx, memberID string) (int, error) {
 	var n int
-	err := tx.QueryRow(ctx, `select count(*) from (select 1 from notifications where member_id = $1 and read_at is null limit 100) x`, memberID).Scan(&n)
+	err := tx.QueryRow(ctx, `select count(*) from (select 1 from notifications n
+		left join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id
+		where n.member_id = $1 and n.read_at is null and conf_can_see(e.confidential_root_id, n.member_id) limit 100) x`, memberID).Scan(&n)
 	return n, err
 }
 

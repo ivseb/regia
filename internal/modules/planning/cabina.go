@@ -48,7 +48,7 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	to := from.AddDate(0, 0, 26*7-1)
 	var last *time.Time
 	if err := tx.QueryRow(ctx, `select max(e.due_at) from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where e.deleted_at is null and e.due_at is not null and x.team_id is not null`).Scan(&last); err != nil {
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.due_at is not null and x.team_id is not null`).Scan(&last); err != nil {
 		return nil, err
 	}
 	if last != nil && last.After(to) {
@@ -76,7 +76,7 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	rows, err := tx.Query(ctx, `
 		select x.request_id::text, x.team_id::text, e.start_at, e.due_at, x.estimate_effort_days::float8
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.team_id is not null and e.start_at is not null and e.due_at is not null and x.estimate_effort_days > 0
 		  and x.request_id = any($3::uuid[]) and coalesce(o.category, '') not in ('done', 'cancelled')

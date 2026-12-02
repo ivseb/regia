@@ -328,7 +328,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	rows, err := tx.Query(ctx, `select st.id::text, rq.subject, t.key, coalesce(b.name, '')
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = rq.tenant_id and e.id = rq.element_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
 		where st.id::text = any($1)`, stepIDs)
@@ -363,7 +363,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 		return gap[id]
 	}
 	rows, err = tx.Query(ctx, `select x.request_id::text, count(*), count(*) filter (where x.mandatory)
-		from ext_review x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_review x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where x.request_id::text = any($1) and x.stage not in ('concluded', 'cancelled') and x.superseded_by is null
 		group by x.request_id`, elIDs)
 	if err != nil {
@@ -383,7 +383,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, `select x.request_id::text, count(*)
-		from ext_requirement x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_requirement x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where x.request_id::text = any($1) and x.stage = 'proposed' group by x.request_id`, elIDs)
 	if err != nil {
 		return nil, err
@@ -448,12 +448,12 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		       x.change_kind, x.team_id::text, t.name, x.estimate_effort_days::float8,
 		       to_char(e.start_at, 'YYYY-MM-DD'), to_char(e.due_at, 'YYYY-MM-DD')
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and not e.is_draft
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join elements r on r.tenant_id = x.tenant_id and r.id = x.request_id and r.deleted_at is null
+		join elements r on r.tenant_id = x.tenant_id and r.id = x.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where o.name = any($2)
 		  and (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
@@ -656,7 +656,7 @@ func dueReports(ctx context.Context, tx pgx.Tx, memberID string) ([]todoReport, 
 		select e.id::text, s.key || '-' || e.number, e.title, to_char(sc.next_due, 'YYYY-MM-DD'),
 		       exists (select 1 from status_reports sr where sr.element_id = e.id and sr.status = 'draft')
 		from status_report_schedules sc
-		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and e.resolved_at is null
+		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where o.name = any($1) and sc.next_due is not null and coalesce(sc.frequency, $2) <> 'off'

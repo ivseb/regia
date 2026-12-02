@@ -221,7 +221,7 @@ func resolveNode(ctx context.Context, tx pgx.Tx, ref string, types []string) (*n
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null and not e.is_draft and ($2::text[] is null or t.key = any($2)) and `
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($2::text[] is null or t.key = any($2)) and `
 	var rows pgx.Rows
 	var err error
 	low := strings.ToLower(ref)

@@ -36,15 +36,15 @@ const conflictsSQL = `
 	select w.element_id::text, ap.id::text, ap.title, o.element_id::text, os.key || '-' || oe.number, oe.title,
 	       op.id::text, ops.key || '-' || op.number, op.title, oe.start_at, oe.due_at, xa.owner_team_id::text
 	from ext_work_package w
-	join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null
+	join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
 	left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
-	join elements ap on ap.tenant_id = w.tenant_id and ap.id = w.application_id and ap.deleted_at is null
+	join elements ap on ap.tenant_id = w.tenant_id and ap.id = w.application_id and ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
 	left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
 	join ext_work_package o on o.tenant_id = w.tenant_id and o.application_id = w.application_id and o.project_id <> w.project_id
-	join elements oe on oe.tenant_id = o.tenant_id and oe.id = o.element_id and oe.deleted_at is null
+	join elements oe on oe.tenant_id = o.tenant_id and oe.id = o.element_id and oe.deleted_at is null and (oe.confidential_root_id is null or conf_viewer_ok(oe.confidential_root_id))
 	left join options oo on oo.tenant_id = oe.tenant_id and oo.id = oe.state_id
 	join spaces os on os.tenant_id = oe.tenant_id and os.id = oe.space_id
-	join elements op on op.tenant_id = o.tenant_id and op.id = o.project_id and op.deleted_at is null
+	join elements op on op.tenant_id = o.tenant_id and op.id = o.project_id and op.deleted_at is null and (op.confidential_root_id is null or conf_viewer_ok(op.confidential_root_id))
 	left join options opo on opo.tenant_id = op.tenant_id and opo.id = op.state_id
 	join spaces ops on ops.tenant_id = op.tenant_id and ops.id = op.space_id
 	where w.project_id = $1
@@ -152,12 +152,12 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		var mine string
 		if err := tx.QueryRow(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where e.id = $1`, projectID).Scan(&mine); err != nil {
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, projectID).Scan(&mine); err != nil {
 			return err
 		}
 		// Fine del periodo sovrapposto: la prima delle due fini.
 		var until string
-		if err := tx.QueryRow(ctx, `select to_char(least(a.due_at, b.due_at), 'DD/MM/YYYY') from elements a, elements b where a.id = $1 and b.id = $2`,
+		if err := tx.QueryRow(ctx, `select to_char(least(a.due_at, b.due_at), 'DD/MM/YYYY') from elements a, elements b where (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)) and a.id = $1 and b.id = $2`,
 			c.ItemID, c.otherID).Scan(&until); err != nil {
 			return err
 		}

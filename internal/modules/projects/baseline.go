@@ -322,7 +322,7 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		b.change_request_id::text, cs.key || '-' || c.number, c.title
 		from plan_baselines b
 		left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
-		left join elements c on c.tenant_id = b.tenant_id and c.id = b.change_request_id
+		left join elements c on (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.tenant_id = b.tenant_id and c.id = b.change_request_id
 		left join spaces cs on cs.tenant_id = c.tenant_id and cs.id = c.space_id
 		where b.id::text = $1 and b.project_id = $2`, id, proj.ID).
 		Scan(&b.ID, &b.Number, &b.Note, &start, &end, &b.CreatedAt, &b.CreatedBy, &cur, &approved, &forecast, &crID, &crKey, &crTitle)

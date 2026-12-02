@@ -1,0 +1,60 @@
+// Riservatezza della singola richiesta: dalla scheda si marca la richiesta «Riservata» e si sceglie chi la
+// vede; chi non è nell'elenco non la trova (lettura, ricerca); chi è nell'elenco, lo sponsor e
+// l'amministratore sì; si può togliere. La vista da telefono non scorre in orizzontale.
+import { test, expect } from "@playwright/test";
+import { apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+
+test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", async ({ page, playwright, baseURL }) => {
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  const titolo = uniq("Segreta");
+  const { key } = await newRequest(req, titolo);
+  const lead = (await apiAs(playwright, baseURL!, "lead")).req;
+  const dev = (await apiAs(playwright, baseURL!, "dev")).req;
+  const sponsor = (await apiAs(playwright, baseURL!, "sponsor")).req;
+
+  await login(page, "admin");
+  await page.goto(`/e/${key}`);
+  const box = page.getByRole("group", { name: "Riservatezza" }).or(page.locator("details", { hasText: "Riservatezza" })).first();
+  await expect(box).toBeVisible();
+  await box.getByRole("checkbox", { name: "Rendi riservata questa richiesta" }).check();
+  // Scelta multipla: la lista resta aperta dopo ogni voce, si chiude con Esc.
+  await box.getByRole("combobox", { name: "Persone" }).click();
+  await page.getByRole("combobox", { name: /^Cerca/ }).fill("Paolo");
+  await page.getByRole("option", { name: "Paolo Riva" }).click();
+  await page.keyboard.press("Escape");
+  await expect(box.getByText("Paolo Riva")).toBeVisible();
+  await box.getByRole("button", { name: "Salva" }).click();
+  await expect(box.getByRole("status")).toContainText("la richiesta è riservata");
+  // Etichetta ben visibile nell'intestazione.
+  await expect(page.locator("header").getByText("Riservata", { exact: true })).toBeVisible();
+
+  // Chi è nell'elenco, lo sponsor (stakeholder) e l'amministratore la vedono; l'editor estraneo no.
+  await call(lead, "GET", `/api/v1/elements/${key}`);
+  await call(sponsor, "GET", `/api/v1/elements/${key}`);
+  const r = await dev.fetch(`/api/v1/elements/${key}`);
+  expect(r.status()).toBe(404);
+  const found = await call<{ items: { key: string }[] }>(dev, "GET", `/api/v1/elements?q=${encodeURIComponent(titolo)}`);
+  expect(found.items.map((i) => i.key)).not.toContain(key);
+  const mine = await call<{ items: { key: string }[] }>(lead, "GET", `/api/v1/elements?q=${encodeURIComponent(titolo)}`);
+  expect(mine.items.map((i) => i.key)).toContain(key);
+
+  // Negli elenchi un segno «Riservata» accanto al titolo.
+  await page.goto("/richieste");
+  await expect(page.getByText("Riservata", { exact: true }).first()).toBeVisible();
+
+  // Vista da telefono: niente scorrimento orizzontale.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/e/${key}`);
+  await expect(page.locator("header").getByText("Riservata", { exact: true })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`/e/${key}`);
+
+  // Si toglie: serve la conferma, poi la richiesta torna visibile a tutti.
+  const box2 = page.locator("details", { hasText: "Riservatezza" }).first();
+  await box2.getByRole("checkbox", { name: "Rendi riservata questa richiesta" }).uncheck();
+  page.once("dialog", (d) => d.accept());
+  await box2.getByRole("button", { name: "Togli la riservatezza" }).click();
+  await expect(box2.getByRole("status")).toContainText("non è più riservata");
+  await call(dev, "GET", `/api/v1/elements/${key}`);
+});

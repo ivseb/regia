@@ -38,7 +38,7 @@ func (s *Service) Columns(ctx context.Context, tx pgx.Tx, ids []string) (map[str
 		       greatest(0, floor(extract(epoch from now() - coalesce(
 		          (select max(a.created_at) from activities a where a.element_id = d.element_id and a.kind in ('state', 'created')), e.created_at)) / 86400))::int
 		from ext_demand d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = d.tenant_id and e.id = d.element_id
 		left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
 		where d.element_id = any($1::uuid[])`, ids)
 	if err != nil {

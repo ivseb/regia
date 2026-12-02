@@ -255,7 +255,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		keys = append(keys, r.Key)
 	}
 	rows, err := tx.Query(ctx, `select x.automation_key, e.id, sp.key || '-' || e.number, e.title from ext_test_case x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where x.application_id = $1 and x.automation_key = any($2)`, app.ID, keys)
 	if err != nil {
@@ -349,7 +349,7 @@ func (s *Service) junitSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		err := tx.QueryRow(ctx, `select coalesce(
 				(select junit_space_id from testing_settings),
 				(select e.space_id from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-				 where x.application_id = $1 and e.deleted_at is null group by e.space_id order by count(*) desc limit 1),
+				 where x.application_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by e.space_id order by count(*) desc limit 1),
 				(select sp.id from spaces sp join space_types st on st.tenant_id = sp.tenant_id and st.space_id = sp.id
 				 join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
 				 where t.key = 'story' and sp.kind = 'project' and not sp.archived order by sp.created_at limit 1))::text`, appID).Scan(&id)

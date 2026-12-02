@@ -163,7 +163,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 func (s *Service) migrateRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
 	rows, err := tx.Query(ctx, `select r.id::text from elements r
 		join element_types t on t.tenant_id = r.tenant_id and t.id = r.type_id and t.key = $1
-		where r.deleted_at is null and not r.is_draft and not exists (select 1 from project_requests pr where pr.request_id = r.id)
+		where r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and not r.is_draft and not exists (select 1 from project_requests pr where pr.request_id = r.id)
 		order by r.number`, RequestType)
 	if err != nil {
 		return err

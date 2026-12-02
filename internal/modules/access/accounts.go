@@ -574,7 +574,7 @@ func (s *Service) Applications(ctx context.Context, tx pgx.Tx, a engine.Actor) (
 		join ext_application x on x.tenant_id = e.tenant_id and x.element_id = e.id
 		left join teams tm on tm.tenant_id = x.tenant_id and tm.id = x.owner_team_id
 		left join members lm on lm.tenant_id = tm.tenant_id and lm.id = tm.lead_id
-		where e.deleted_at is null and not e.is_draft
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and ($1 or tm.lead_id = $2::uuid)
 		order by lower(e.title) limit 5000`, canAudit(a) || a.Has(rbac.AccessImport), nullable(a.MemberID))
 	if err != nil {

@@ -69,7 +69,7 @@ const selectRelease = `
 	join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 	left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id
 	left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
-	left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null
+	left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 	left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id`
 
@@ -203,7 +203,7 @@ func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ
 	err = tx.QueryRow(ctx, `select e.id::text, s.key || '-' || e.number, e.title, t.key from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.deleted_at is null and (e.id::text = $1 or (e.number is not null and s.key || '-' || e.number = upper($1)))`, strings.TrimSpace(ref)).
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = $1 or (e.number is not null and s.key || '-' || e.number = upper($1)))`, strings.TrimSpace(ref)).
 		Scan(&id, &key, &title, &typ)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = engine.ErrNotFound
@@ -216,7 +216,7 @@ func appsOf(ctx context.Context, tx pgx.Tx, ids []string) ([]AppRef, error) {
 		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where e.id = any($1) and e.deleted_at is null order by e.title`, ids)
+		where e.id = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -592,7 +592,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		left join relation_types rt on rt.tenant_id = e.tenant_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
 		left join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id and r.type_id = rt.id
 		left join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.target_id
-		where e.deleted_at is null group by 1, 2, 3 order by e.title`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by 1, 2, 3 order by e.title`)
 	if err != nil {
 		return nil, err
 	}

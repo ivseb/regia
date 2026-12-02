@@ -251,10 +251,10 @@ const selectException = `
 	       x.approval_request_id::text, x.requested_by::text, m.display_name, x.approved_at, x.closed_at, x.notice_sent_at, x.created_at,
 	       coalesce(o.name, ''), coalesce(o.category, '')
 	from ext_exception x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join elements re on re.tenant_id = x.tenant_id and re.id = x.requirement_id
+	join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.requirement_id
 	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 	left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by`
 
@@ -325,7 +325,7 @@ func exceptionsOf(ctx context.Context, tx pgx.Tx, requirementID string, st *Sett
 
 func impactKeys(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
 	rows, err := tx.Query(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.id = any($1::uuid[]) order by e.number`, ids)
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by e.number`, ids)
 	if err != nil {
 		return nil, err
 	}

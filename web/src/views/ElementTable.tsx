@@ -128,7 +128,7 @@ const NO_GROUP = "\u0000vuoto";
 export type TitleCell = (el: Element) => ReactNode;
 const defaultTitle: TitleCell = (el) => (
   <Link to="/e/$key" params={{ key: el.key }} className="font-medium text-fg no-underline hover:underline">
-    <ElementTitle type={el.type} title={el.title} />
+    <ElementTitle type={el.type} title={el.title} confidential={el.confidential} />
   </Link>
 );
 

@@ -652,10 +652,10 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 			and not (rq.subject = any($2::text[]) and rq.requested_by is not distinct from $1::uuid)
-		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null
+		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
-		where e.id is not null or rq.subject = 'timesheet'
+		where (e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.subject = 'timesheet'
 		order by rq.requested_at
 		limit 500`, actor.MemberID, s.separatedSubjects())
 	if err != nil {

@@ -11,6 +11,8 @@ import { aiApi } from "../aiApi";
 import { fieldsApi, type LinkedElement } from "../fieldsApi";
 import { CustomFields, useCanWrite, useSaveField } from "../fields";
 import { Markdown } from "../markdown";
+import { ConfidentialLabel } from "../riservatezza";
+import { ConfidentialSide } from "./Riservatezza";
 import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading } from "../ui";
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
@@ -273,6 +275,7 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
         </span>
       </div>
       <Title detail={detail} />
+      {detail.element.confidential && <ConfidentialLabel />}
       {detail.demand?.is_mandatory && (
         <span className="self-start border border-flag px-1.5 py-px text-[12px] font-semibold text-flag">
           {detail.demand.regulatory_deadline ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) }) : t("lavoro.elementpage.mandatory")}
@@ -848,6 +851,12 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
           ))}
         </dl>
       </SideSection>
+      {/* Riservatezza: «Chi la vede» (compare per le richieste e per ciò che è già riservato). */}
+      {(el.type === "business_request" || detail.confidential?.on) && detail.confidential && (
+        <SideSection title={t("riservatezza.title")} open={!narrow || detail.confidential.on}>
+          <ConfidentialSide detail={detail} />
+        </SideSection>
+      )}
       <Links refKey={key} open={!narrow} />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>

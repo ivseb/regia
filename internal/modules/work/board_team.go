@@ -200,7 +200,7 @@ func (s *Service) previewSettings(ctx context.Context, tx pgx.Tx, spaceID string
 	rows, err := tx.Query(ctx, `select t.key, coalesce(o.name, ''), count(*)::int from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.space_id = $1 and t.key = any($2) and e.deleted_at is null and not e.is_draft
+		where e.space_id = $1 and t.key = any($2) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and (e.resolved_at is null or e.resolved_at >= $3)
 		group by 1, 2`, spaceID, st.Types, time.Now().AddDate(0, 0, -max(st.DoneDays, 14)))
 	if err != nil {

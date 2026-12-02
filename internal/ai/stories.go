@@ -304,7 +304,7 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 	// Applicazioni coinvolte: quella dell'impatto o del work package e quelle collegate all'epic.
 	rows, err := tx.Query(ctx, `select case when r.source_id = $1 then r.target_id else r.source_id end::text
-		from relations r join elements a on a.tenant_id = r.tenant_id and a.deleted_at is null
+		from relations r join elements a on a.tenant_id = r.tenant_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 			and a.id = case when r.source_id = $1 then r.target_id else r.source_id end
 		join element_types t on t.tenant_id = a.tenant_id and t.id = a.type_id and t.key = 'application'
 		where r.source_id = $1 or r.target_id = $1 order by r.created_at limit 50`, epic.ID)
@@ -348,7 +348,7 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	rows, err = tx.Query(ctx, `select e.id::text from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'story'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.parent_id = $1 and e.deleted_at is null and coalesce(o.category, '') <> 'cancelled'
+		where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled'
 		order by e.number limit $2`, epic.ID, stExisting)
 	if err != nil {
 		return "", nil, nil, err

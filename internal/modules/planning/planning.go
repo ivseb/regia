@@ -114,18 +114,18 @@ const windowSelect = `
 	select r.id, s.key || '-' || r.number, r.title, coalesce(o.name, ''), coalesce(o.category, ''),
 	       r.start_at, r.due_at, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false), d.driver,
 	       (select count(*) from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
-	          and ie.deleted_at is null where x.request_id = r.id),
+	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = r.id),
 	       (select count(*) from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
-	          and ie.deleted_at is null and ie.start_at is not null where x.request_id = r.id),
+	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.start_at is not null where x.request_id = r.id),
 	       coalesce(o.ordinal, 0),
 	       exists (select 1 from project_requests pr join elements pe on pe.tenant_id = pr.tenant_id and pe.id = pr.project_id
-	          and pe.deleted_at is null where pr.request_id = r.id)
+	          and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) where pr.request_id = r.id)
 	from elements r
 	join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
 	join element_types t on t.tenant_id = r.tenant_id and t.id = r.type_id and t.key = 'business_request'
 	left join options o on o.tenant_id = r.tenant_id and o.id = r.state_id
 	left join ext_demand d on d.tenant_id = r.tenant_id and d.element_id = r.id
-	where r.deleted_at is null and not r.is_draft`
+	where r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and not r.is_draft`
 
 func scanWindows(rows pgx.Rows) ([]RequestWindow, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (RequestWindow, error) {
@@ -147,9 +147,9 @@ func (s *Service) tasks(ctx context.Context, tx pgx.Tx, requestID string) ([]Tas
 		                 where rel.source_id = e.id), '{}'),
 		       coalesce(t.weekly_capacity_hours::float8 / 8, 0)
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.request_id = $1
@@ -223,7 +223,7 @@ func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	var requestID string
 	err := tx.QueryRow(ctx, `select x.request_id from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where x.element_id::text = $1 and e.deleted_at is null`, impactID).Scan(&requestID)
+		where x.element_id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, impactID).Scan(&requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -383,7 +383,7 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, reque
 	}
 	if _, err := tx.Exec(ctx, `update elements r set start_at = w.s, due_at = w.e from (
 			select min(e.start_at) s, max(e.due_at) e from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and e.start_at is not null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.start_at is not null
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled') w
 		where r.id = $1 and w.s is not null`, requestID); err != nil {
@@ -495,7 +495,7 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	rows, err = tx.Query(ctx, `
 		select x.team_id, e.start_at, e.due_at, x.estimate_effort_days::float8
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.team_id is not null and e.start_at is not null and e.due_at is not null and x.estimate_effort_days > 0
 		  and coalesce(o.category, '') not in ('done', 'cancelled') and e.start_at <= $2 and e.due_at >= $1`, from, to)

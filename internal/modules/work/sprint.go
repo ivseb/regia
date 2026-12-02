@@ -28,7 +28,7 @@ func sprintsOf(ctx context.Context, tx pgx.Tx, spaceID string, all bool) ([]Spri
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.space_id = $1 and e.deleted_at is null and ($2 or coalesce(o.category, '') in ('todo', 'in_progress'))
+		where e.space_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and ($2 or coalesce(o.category, '') in ('todo', 'in_progress'))
 		order by case o.category when 'in_progress' then 0 when 'todo' then 1 else 2 end,
 		         case when o.category in ('done', 'cancelled') then null else e.start_at end nulls last,
 		         e.start_at desc nulls last, e.number`, spaceID, all)
@@ -92,7 +92,7 @@ func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if title == "" {
 		var n int
 		if err := tx.QueryRow(ctx, `select count(*) + 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-			where e.space_id = $1`, sp.ID).Scan(&n); err != nil {
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.space_id = $1`, sp.ID).Scan(&n); err != nil {
 			return nil, err
 		}
 		title = "Sprint " + itoa(n)
@@ -241,7 +241,7 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return "", err
 	}
 	rows, err := tx.Query(ctx, `select e.id::text from relations r
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where r.target_id = $1 and r.type_id = $2 and coalesce(o.category, '') not in ('done', 'cancelled')
 		order by e.rank collate "C" nulls last`, el.ID, relID)
@@ -261,7 +261,7 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
-			where e.space_id = $1 and e.id <> $2 and e.deleted_at is null
+			where e.space_id = $1 and e.id <> $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			order by e.start_at nulls last, e.number limit 1`, el.SpaceID, el.ID).Scan(&id, &key); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return "", err
 		}
@@ -311,7 +311,7 @@ func (s *Service) actionSprintStart(ctx context.Context, tx pgx.Tx, _ engine.Act
 	if err := tx.QueryRow(ctx, `select coalesce(sum(case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end), 0),
 		count(*)::int from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where r.target_id = $1 and coalesce(o.category, '') <> 'cancelled'`, el.ID).Scan(&points, &items); err != nil {
 		return "", err
@@ -467,7 +467,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	// Con la paginazione due letture: tutti gli elementi degli sprint e una pagina del resto.
 	const planned = `select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 		      where r.target_id = any($3)`
-	const openIDs = `select x.id from elements x where x.space_id = $1 and x.type_id = any($2::uuid[]) and x.deleted_at is null and not x.is_draft and x.resolved_at is null`
+	const openIDs = `select x.id from elements x where x.space_id = $1 and x.type_id = any($2::uuid[]) and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id)) and not x.is_draft and x.resolved_at is null`
 	args := []any{sp.ID, ids, sprintIDs}
 	base := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
 	if strings.TrimSpace(q) != "" {
@@ -489,13 +489,13 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		       coalesce(case when pt.key = 'epic' then p.id::text end, case when gt.key = 'epic' then gp.id::text end, ''),
 		       coalesce(pl.target_id::text, '')
 		from (`+idsSQL+`) ids
-		join elements e on e.id = ids.id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements p on p.tenant_id = e.tenant_id and p.id = e.parent_id
+		left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
 		left join element_types pt on pt.tenant_id = p.tenant_id and pt.id = p.type_id
-		left join elements gp on gp.tenant_id = p.tenant_id and gp.id = p.parent_id
+		left join elements gp on (gp.confidential_root_id is null or conf_viewer_ok(gp.confidential_root_id)) and gp.tenant_id = p.tenant_id and gp.id = p.parent_id
 		left join element_types gt on gt.tenant_id = gp.tenant_id and gt.id = gp.type_id
 		`+lateral+`
 		where `+where+`
@@ -549,7 +549,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if page.Offset <= 0 && !out.More {
 			out.BacklogTotal = len(out.Items) - nSprint // tutto il backlog è nella pagina: niente conteggio
 		} else if page.Offset <= 0 {
-			err = tx.QueryRow(ctx, `select count(*) from (`+openIDs+`) ids join elements e on e.id = ids.id `+lateral+` where `+backlogWhere, args...).Scan(&out.BacklogTotal)
+			err = tx.QueryRow(ctx, `select count(*) from (`+openIDs+`) ids join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id `+lateral+` where `+backlogWhere, args...).Scan(&out.BacklogTotal)
 			if err != nil {
 				return nil, err
 			}

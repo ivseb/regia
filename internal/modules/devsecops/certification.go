@@ -189,7 +189,7 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 	var reqKey, reqTitle, reqState *string
 	err := tx.QueryRow(ctx, `select c.id::text, c.number, c.aliases, c.title, rs.key || '-' || re.number, re.title, ro.name
 		from changes c
-		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null
+		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 		where c.number = $1 or $1 = any(c.aliases) order by (c.number = $1) desc limit 1`, n).
@@ -397,7 +397,7 @@ func (s *Service) certVersions(ctx context.Context, tx pgx.Tx, changeID string) 
 	rows, err := tx.Query(ctx, `select c.version, c.generated_at, m.display_name, c.sha256, es.key || '-' || ee.number
 		from release_certifications c
 		left join members m on m.tenant_id = c.tenant_id and m.id = c.generated_by
-		left join elements ee on ee.tenant_id = c.tenant_id and ee.id = c.evidence_id and ee.deleted_at is null
+		left join elements ee on ee.tenant_id = c.tenant_id and ee.id = c.evidence_id and ee.deleted_at is null and (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id))
 		left join spaces es on es.tenant_id = ee.tenant_id and es.id = ee.space_id
 		where c.change_id = $1 order by c.version desc`, changeID)
 	if err != nil {

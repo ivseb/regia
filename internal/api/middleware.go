@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
 )
 
 type ctxKey int
@@ -154,7 +155,8 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 		if err == nil && c.Value != "" {
 			p, err := s.auth.Authenticate(r.Context(), c.Value)
 			if err == nil {
-				r = r.WithContext(context.WithValue(r.Context(), keyPrincipal, p))
+				ctx := context.WithValue(r.Context(), keyPrincipal, p)
+				r = r.WithContext(db.WithViewer(ctx, p.MemberID))
 			} else if err != auth.ErrNoSession {
 				s.log.Error("autenticazione", "errore", err, "request_id", requestID(r.Context()))
 				writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "servizio temporaneamente non disponibile")
@@ -225,7 +227,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 			return
 		}
 	}
-	ctx := context.WithValue(r.Context(), keyPrincipal, p)
+	ctx := db.WithViewer(context.WithValue(r.Context(), keyPrincipal, p), p.MemberID)
 	if oauth {
 		ctx = audit.WithOAuthGrant(ctx, p.TokenID)
 	} else {

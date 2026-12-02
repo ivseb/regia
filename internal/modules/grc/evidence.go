@@ -224,7 +224,7 @@ func loadSig(ctx context.Context, tx pgx.Tx, id string) (*sigInput, *evRow, erro
 		  where a.tenant_id = x.tenant_id and a.element_id = x.element_id and a.removed_at is null), '{}')
 		from ext_evidence x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where x.element_id = $1 and e.deleted_at is null`, id).
+		where x.element_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, id).
 		Scan(&r.id, &r.key, &r.title, &r.body, &r.kind, &r.url, &r.page, &r.scopeKind, &r.target, &r.validFrom, &r.validUntil, &r.status,
 			&r.source, &r.collector, &r.createdBy, &r.validatedBy, &r.validatedAt, &r.signature, &r.attachments)
 	if errors.Is(err, pgx.ErrNoRows) {

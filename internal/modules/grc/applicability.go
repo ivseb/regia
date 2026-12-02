@@ -128,7 +128,7 @@ func (s *Service) scopesOf(ctx context.Context, tx pgx.Tx, kind string, st *Sett
 		}
 		rows, err := tx.Query(ctx, `select e.id from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where t.key = any($1) and e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+			where t.key = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 			order by e.number`, types)
 		if err != nil {
 			return nil, err

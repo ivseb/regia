@@ -88,10 +88,10 @@ const selectReview = `
 	       x.decided_by, x.superseded_by, x.opened_by_rule, x.required_missing, t.escalation_days, t.reminder_days,
 	       x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, ''), coalesce(o.name, ''), e.created_at,
 	       e.version, e.process_version_id,
-	       (select ss.key || '-' || se.number from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where se.id = x.superseded_by),
+	       (select ss.key || '-' || se.number from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by),
 	       dm.display_name, x.project_id is not null
 	from ext_review x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
@@ -289,14 +289,14 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 	if imp != nil && onProject {
 		// Work package: il nome dell'applicazione che tocca, altrimenti il suo titolo.
 		var app *string
-		if err := tx.QueryRow(ctx, `select ap.title from ext_work_package x left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		if err := tx.QueryRow(ctx, `select ap.title from ext_work_package x left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			where x.element_id = $1`, imp.ID).Scan(&app); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		title = typ.Name + " · " + derefOr(app, imp.Title) + " · " + req.Title
 	} else if imp != nil {
 		var app string
-		if err := tx.QueryRow(ctx, `select ap.title from ext_impact x join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		if err := tx.QueryRow(ctx, `select ap.title from ext_impact x join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			where x.element_id = $1`, imp.ID).Scan(&app); err != nil {
 			return nil, err
 		}
@@ -951,7 +951,7 @@ func requirementProposals(ctx context.Context, tx pgx.Tx, reviewID string) ([]Re
 	rows, err := tx.Query(ctx, `select p.rule_key, p.title, p.text, p.category, p.method, p.check_key, rs.key || '-' || re.number
 		from review_requirement_proposals p
 		left join ext_requirement x on x.tenant_id = p.tenant_id and x.review_id = p.review_id and x.origin = 'questionnaire' and x.rule_key = p.rule_key
-		left join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id
+		left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.element_id
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		where p.review_id = $1 order by p.created_at, p.rule_key`, reviewID)
 	if err != nil {

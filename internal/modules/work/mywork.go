@@ -38,7 +38,7 @@ func (s *Service) MyWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 		       to_char(e.due_at at time zone 'UTC', 'YYYY-MM-DD'),
 		       (select ss.key || '-' || sp.number from relations r
 		          join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		          join elements sp on sp.tenant_id = r.tenant_id and sp.id = r.target_id
+		          join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = r.tenant_id and sp.id = r.target_id
 		          join spaces ss on ss.tenant_id = sp.tenant_id and ss.id = sp.space_id
 		         where r.source_id = e.id limit 1),
 		       to_char(e.updated_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
@@ -47,7 +47,7 @@ func (s *Service) MyWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join options po on po.tenant_id = e.tenant_id and po.id::text = e.fields->>'`+FieldPriority+`'
-		where e.assignee_id = $1 and e.deleted_at is null and not e.is_draft
+		where e.assignee_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and (e.resolved_at is null or e.resolved_at > now() - interval '7 days')
 		order by case o.category when 'in_progress' then 0 when 'todo' then 1 when 'done' then 2 else 3 end,
 		         o.ordinal nulls last, e.rank collate "C" nulls last, e.updated_at desc

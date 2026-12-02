@@ -117,7 +117,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 		order by e.title`, AppType)
 	if err != nil {
 		return nil, err
@@ -142,7 +142,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') <> 'done'
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') <> 'done'
 		order by coalesce(c.position, 0), e.title`, CapabilityType)
 	if err != nil {
 		return nil, err
@@ -201,7 +201,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 			(select max(c.rpo_minutes) from ict_contracts c where c.provider_element_id = p.id and (c.end_date is null or c.end_date >= $2::date))
 		from elements p join element_types et on et.tenant_id = p.tenant_id and et.id = p.type_id and et.key = $1
 		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
-		where p.deleted_at is null and not p.is_draft`, ProviderType, today(now))
+		where p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and not p.is_draft`, ProviderType, today(now))
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 			x.critical, x.mtpd_minutes, x.rto_minutes, x.rpo_minutes, e.created_at,
 			v.version, v.approved_at, (select m.display_name from members m where m.tenant_id = v.tenant_id and m.id = v.approved_by),
 			v.critical, v.mtpd_minutes, v.rto_minutes, v.rpo_minutes
-		from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join lateral (select * from bia_versions bv where bv.tenant_id = x.tenant_id and bv.bia_id = x.element_id order by bv.version desc limit 1) v on true
@@ -272,7 +272,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	// Piani di continuità.
 	rows, err = tx.Query(ctx, `select pg.id::text, s.key || '-' || pg.number, pg.title, r.target_id::text, kp.approved_version
 		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-		join elements pg on pg.tenant_id = r.tenant_id and pg.id = r.source_id and pg.deleted_at is null
+		join elements pg on pg.tenant_id = r.tenant_id and pg.id = r.source_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
 		join spaces s on s.tenant_id = pg.tenant_id and s.id = pg.space_id
 		left join kb_pages kp on kp.tenant_id = pg.tenant_id and kp.element_id = pg.id
 		order by pg.title`, RelPlanFor)
@@ -290,7 +290,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	// Test di resilienza.
 	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.test_type, x.subject_id::text,
 			x.planned_on, x.executed_on, x.outcome, x.rto_measured_minutes, x.rpo_measured_minutes
-		from ext_resilience_test x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_resilience_test x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		order by coalesce(x.executed_on, x.planned_on) desc nulls last, e.created_at desc`)

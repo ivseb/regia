@@ -65,14 +65,14 @@ const incomingSQL = `
 	       i.wp_id::text, wps.key || '-' || wp.number, wp.title, i.mode, i.team,
 	       coalesce(o.name, ''), coalesce(o.category, ''), e.start_at, e.due_at, i.eff::float8
 	from items i
-	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null
+	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join elements p on p.tenant_id = e.tenant_id and p.id = i.project_id and p.deleted_at is null
+	join elements p on p.tenant_id = e.tenant_id and p.id = i.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 	join spaces pp on pp.tenant_id = p.tenant_id and pp.id = p.space_id
 	left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
 	left join plan_phases ph on ph.tenant_id = e.tenant_id and ph.id = i.phase_id
-	left join elements wp on wp.tenant_id = e.tenant_id and wp.id = i.wp_id
+	left join elements wp on (wp.confidential_root_id is null or conf_viewer_ok(wp.confidential_root_id)) and wp.tenant_id = e.tenant_id and wp.id = i.wp_id
 	left join spaces wps on wps.tenant_id = wp.tenant_id and wps.id = wp.space_id
 	where coalesce(o.category, '') not in ('done', 'cancelled') and coalesce(po.category, '') not in ('done', 'cancelled')
 	  and coalesce(e.start_at, e.due_at)::date <= $4::date and coalesce(e.due_at, e.start_at)::date >= $3::date
@@ -163,7 +163,7 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 			if len(ids) > 0 {
 				rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title from elements e
-					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = any($1::uuid[]) order by s.key, e.number`, ids)
+					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 				if err != nil {
 					return nil, err
 				}

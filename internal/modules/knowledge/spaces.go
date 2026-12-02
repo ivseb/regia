@@ -48,8 +48,8 @@ var spaceKeyRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,19}$`)
 
 const spaceColumns = `s.id::text, s.key, s.name, coalesce(s.description, ''), coalesce(s.settings->>'access', 'open'), s.lead_id::text,
 	coalesce(m.display_name, ''),
-	(select count(*) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null)::int,
-	(select max(e.updated_at) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null),
+	(select count(*) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))::int,
+	(select max(e.updated_at) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))),
 	space_access(s.id, $1::uuid)`
 
 const spaceFrom = ` from spaces s

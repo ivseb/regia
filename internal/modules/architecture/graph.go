@@ -84,7 +84,7 @@ const selectNodes = `
 	left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 	left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
 	left join teams tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
-	where e.deleted_at is null and not e.is_draft and t.key = any($1)`
+	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and t.key = any($1)`
 
 func scanNodes(rows pgx.Rows) ([]Node, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Node, error) {

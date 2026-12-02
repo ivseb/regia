@@ -55,13 +55,13 @@ const baseCTE = `
 		from work_logs w where w.work_date between $1::date and $2::date __MEMBERS__
 	), chain as (
 		with recursive c(root, id, parent_id, depth) as (
-			select e.id, e.id, e.parent_id, 0 from elements e where e.id in (select element_id from lg)
+			select e.id, e.id, e.parent_id, 0 from elements e where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id in (select element_id from lg)
 			union all
-			select c.root, p.id, p.parent_id, c.depth + 1 from c join elements p on p.id = c.parent_id where c.depth < 6)
+			select c.root, p.id, p.parent_id, c.depth + 1 from c join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.id = c.parent_id where c.depth < 6)
 		select c.root,
 		       (array_agg(c.id order by c.depth) filter (where t.key = 'epic'))[1] as epic_id,
 		       (array_agg(c.id order by c.depth) filter (where t.key = 'business_request'))[1] as request_id
-		from c join elements ce on ce.id = c.id join element_types t on t.tenant_id = ce.tenant_id and t.id = ce.type_id
+		from c join elements ce on (ce.confidential_root_id is null or conf_viewer_ok(ce.confidential_root_id)) and ce.id = c.id join element_types t on t.tenant_id = ce.tenant_id and t.id = ce.type_id
 		group by c.root
 	), base as (
 		select lg.id, lg.member_id, m.display_name as member_name, lg.element_id, lg.work_date, lg.minutes, lg.text, lg.created_at,
@@ -72,14 +72,14 @@ const baseCTE = `
 		       case when jsonb_typeof(e.fields->'` + FieldEstimate + `') = 'number' then (e.fields->>'` + FieldEstimate + `')::float8::bigint else 0 end as est
 		from lg
 		join members m on m.tenant_id = app_tenant() and m.id = lg.member_id
-		join elements e on e.tenant_id = app_tenant() and e.id = lg.element_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = app_tenant() and e.id = lg.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join teams te on te.tenant_id = e.tenant_id and te.delivery_space_id = e.space_id and not te.archived
 		left join chain a on a.root = lg.element_id
-		left join elements ep on ep.id = a.epic_id
+		left join elements ep on (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) and ep.id = a.epic_id
 		left join spaces es on es.id = ep.space_id
-		left join elements rq on rq.id = a.request_id
+		left join elements rq on (rq.confidential_root_id is null or conf_viewer_ok(rq.confidential_root_id)) and rq.id = a.request_id
 		left join spaces rs on rs.id = rq.space_id
 	)`
 

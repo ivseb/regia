@@ -127,14 +127,14 @@ func (s *Service) SprintBurndown(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		       coalesce(o.category, '')
 		from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where r.target_id = $1
 		union all
 		select e.id::text, null, case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end,
 		       coalesce(o.category, '')
 		from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.id = any($2::uuid[]) and e.deleted_at is null`, el.ID, carried)
+		where e.id = any($2::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, el.ID, carried)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,7 @@ func (s *Service) SprintBurndown(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		rows, err = tx.Query(ctx, `
 			select a.element_id::text, a.created_at, coalesce(fo.category, ''), coalesce(tob.category, '')
 			from activities a
-			join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
+			join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = a.tenant_id and e.id = a.element_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 			left join lateral (select category from options o where o.tenant_id = t.tenant_id and o.option_set_id = t.state_set_id
 			                   and lower(o.name) = lower(a.removed->>'name') limit 1) fo on true

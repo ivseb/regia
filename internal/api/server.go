@@ -441,6 +441,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/elements/{id}/attachments", inTenant(s.uploadAttachment))
 	mux.HandleFunc("GET /api/v1/attachments/{id}/content", inTenant(s.downloadAttachment))
 	mux.HandleFunc("DELETE /api/v1/attachments/{id}", inTenant(s.removeAttachment))
+	mux.HandleFunc("PUT /api/v1/elements/{id}/confidential", inTenant(s.setConfidential))
 	mux.HandleFunc("GET /api/v1/elements/{id}/watch", inTenant(s.watchStatus))
 	mux.HandleFunc("PUT /api/v1/elements/{id}/watch", inTenant(s.watch))
 	mux.HandleFunc("DELETE /api/v1/elements/{id}/watch", inTenant(s.unwatch))

@@ -74,7 +74,7 @@ func (s *Service) loadAggs(ctx context.Context, tx pgx.Tx, requestID string, tod
 			where x.request_id = $1
 			group by x.tenant_id, x.element_id
 		) g
-		join elements re on re.tenant_id = g.tenant_id and re.id = g.rid and re.deleted_at is null
+		join elements re on re.tenant_id = g.tenant_id and re.id = g.rid and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 		order by g.scope desc, re.number`, requestID, today.Format(time.DateOnly), live, visible)

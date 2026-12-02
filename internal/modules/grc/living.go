@@ -220,7 +220,7 @@ func (s *Service) controlApps(ctx context.Context, tx pgx.Tx, m *model, c *ctrlM
 		}
 	}
 	q := `select e.id::text, sp.key || '-' || e.number from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id`
 	var rows pgx.Rows
 	if len(ids) == 0 {

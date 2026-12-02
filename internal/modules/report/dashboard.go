@@ -236,7 +236,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
-		where e.deleted_at is null and not e.is_draft
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and ($1::text is null or d.requesting_unit_id in (select u.id from org_units u where lower(u.name) = lower($1)))
 		  and ($2::text is null or d.driver = $2)
 		  and ($3::timestamptz is null or e.created_at >= $3)
@@ -361,7 +361,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// --- Valutazioni in ritardo per team valutatore (tutto il portafoglio).
 	d.ReviewsLate = []TeamCount{}
 	rows, err = tx.Query(ctx, `select rt.name, count(*) from ext_review x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and not e.is_draft
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join review_teams rt on rt.tenant_id = x.tenant_id and rt.id = x.team_id
 		where x.stage in ('submitted', 'exam') and x.due_on < $1
 		group by rt.name order by 2 desc, 1`, c.today)
@@ -518,7 +518,7 @@ func (s *Service) finance(ctx context.Context, tx pgx.Tx, actor engine.Actor, d 
 		fam as (
 			select id as rid, id as eid from req
 			union select x.request_id, x.element_id from ext_impact x join req on req.id = x.request_id
-			union select e.parent_id, e.id from elements e join req on req.id = e.parent_id where e.deleted_at is null
+			union select e.parent_id, e.id from elements e join req on req.id = e.parent_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		),
 		cost as (
 			select fam.rid, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as actual,
@@ -577,7 +577,7 @@ func (s *Service) finance(ctx context.Context, tx pgx.Tx, actor engine.Actor, d 
 			fam as (
 				select id as rid, id as eid from req
 				union select x.request_id, x.element_id from ext_impact x join req on req.id = x.request_id
-				union select e.parent_id, e.id from elements e join req on req.id = e.parent_id where e.deleted_at is null
+				union select e.parent_id, e.id from elements e join req on req.id = e.parent_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			)
 			select c.name, c.nature, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint,
 			       coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint

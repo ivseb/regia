@@ -185,12 +185,12 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		rootID = el.ID
 		if perItem {
 			q := `select x.element_id from ext_impact x
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 				where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
 			if el.TypeKey == ProjectType {
 				q = `select x.element_id from ext_work_package x
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 				where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
 			}
@@ -441,7 +441,7 @@ func (s *Service) workPackageFacts(ctx context.Context, tx pgx.Tx, el *engine.El
 	var critical *bool
 	err := tx.QueryRow(ctx, `select ap.title, a.criticality, a.supports_critical_function, a.data_classification
 		from ext_work_package x
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id and ap.deleted_at is null
+		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id and ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
 		left join ext_application a on a.tenant_id = x.tenant_id and a.element_id = x.application_id
 		where x.element_id = $1`, el.ID).Scan(&app, &crit, &critical, &class)
 	if errors.Is(err, pgx.ErrNoRows) {

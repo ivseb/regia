@@ -117,6 +117,8 @@ type elementDetail struct {
 	Process      *engine.ProcessRef        `json:"process"`
 	// CustomFields: campi personalizzati del tipo con valore, visibilità e obbligatorietà.
 	CustomFields []engine.FieldView `json:"custom_fields"`
+	// Confidential: riservatezza della richiesta e chi la vede (riservatezza.go).
+	Confidential *engine.Confidentiality `json:"confidential"`
 }
 
 func (s *Server) getType(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -171,6 +173,9 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			if out.Demand, err = s.demand.View(ctx, tx, el.ID); err != nil {
 				return err
 			}
+		}
+		if out.Confidential, err = s.eng.ConfidentialityOf(ctx, tx, actor, el); err != nil {
+			return err
 		}
 		out.Approvals, err = s.approvals.ForElement(ctx, tx, actor, el.ID)
 		return err
@@ -384,4 +389,27 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// setConfidential marca o smarca la richiesta come riservata e imposta chi la vede.
+func (s *Server) setConfidential(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		On      bool     `json:"on"`
+		Members []string `json:"members"`
+		Groups  []string `json:"groups"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	var out *engine.Confidentiality
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		var err error
+		out, err = s.eng.SetConfidential(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.On, in.Members, in.Groups)
+		return err
+	})
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

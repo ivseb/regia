@@ -185,7 +185,7 @@ func (w *wikiSourcesOut) empty() bool {
 func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor, since *time.Time) (*wikiSourcesOut, error) {
 	out := &wikiSourcesOut{}
 	rows, err := tx.Query(ctx, `select e.id::text from elements e
-		where e.deleted_at is null and not e.is_draft
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and (e.created_by = $1 or exists (select 1 from watchers w where w.element_id = e.id and w.member_id = $1 and not w.muted))
 		  and ($2::timestamptz is null or e.updated_at > $2)
 		order by e.updated_at desc limit 60`, actor.MemberID, since)
