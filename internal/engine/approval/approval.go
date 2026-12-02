@@ -372,6 +372,15 @@ func excludedWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (strin
 	if memberID == "" {
 		return "", nil
 	}
+	// In un'organizzazione con una sola persona attiva (per esempio un laboratorio personale) non c'è
+	// nessun altro a cui lasciare la decisione: la separazione non si applica.
+	var attivi int
+	if err := tx.QueryRow(ctx, `select count(*) from members where status = 'active'`).Scan(&attivi); err != nil {
+		return "", err
+	}
+	if attivi <= 1 {
+		return "", nil
+	}
 	var why string
 	err := tx.QueryRow(ctx, `select x.why from (`+excludedSQL+`) x(member_id, why) where x.member_id = $2
 		order by x.why = 'decided' desc limit 1`, stepID, memberID).Scan(&why)
@@ -784,9 +793,10 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		from mine
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-			and rq.requested_by is distinct from $1::uuid
+			-- separazione dei passi, salvo che nell'organizzazione ci sia una sola persona attiva
+			and ((select count(*) from members where status = 'active') <= 1 or (rq.requested_by is distinct from $1::uuid
 			and not exists (select 1 from approval_steps o where o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
-				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped'))
+				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped'))))
 		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id

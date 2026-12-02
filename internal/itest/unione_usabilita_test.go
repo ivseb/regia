@@ -380,3 +380,39 @@ func TestAvvioProgettoSenzaBudget(t *testing.T) {
 		t.Fatalf("dopo la proposta niente avviso: %v", g)
 	}
 }
+
+// Separazione dei passi in un'organizzazione con una sola persona attiva (per esempio un laboratorio
+// personale): non c'è nessun altro a cui lasciare la decisione, quindi chi chiede l'approvazione la decide.
+// Con più persone attive la stessa persona resta esclusa.
+func TestSeparazioneUnaSolaPersona(t *testing.T) {
+	e := newDafareEnv(t)
+	u := e.users
+	dm := u["dm1"]
+	ctx := context.Background()
+	rules, _ := json.Marshal([]any{map[string]any{"when": map[string]any{}, "steps": []any{
+		map[string]any{"approvers": []any{map[string]any{"member": dm.member}}},
+	}}})
+	e.tx(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update approval_policies set rules = jsonb_set(rules, '{rules}', $1::jsonb) where stage = 'Approvazione'`, string(rules))
+		return err
+	})
+	id := e.toPrioritization("Archivio del laboratorio")
+	budgetApprovato(t, id)
+	e.move("dm1", id, "Approvazione", "")
+	step := func() map[string]any {
+		return dm.do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)["approvals"].([]any)[0].(map[string]any)["steps"].([]any)[0].(map[string]any)
+	}
+	if s := step(); s["can_decide"] == true || s["not_you"] != "requested" {
+		t.Fatalf("con più persone attive chi ha chiesto non decide: %v", s)
+	}
+	// Restano attivi solo il demand manager (che ha chiesto) e nessun altro.
+	e.tx(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update members set status = 'suspended', suspended_source = 'admin' where id <> $1`, dm.member)
+		return err
+	})
+	s := step()
+	if s["can_decide"] != true {
+		t.Fatalf("con una sola persona attiva chi ha chiesto decide: %v", s)
+	}
+	dm.do("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+}
