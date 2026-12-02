@@ -32,7 +32,7 @@ Se scegli un gruppo, la vedono anche le persone dei suoi sottogruppi.
 2. Nella colonna a destra apri **Riservatezza**.
 3. Spunta **Rendi riservata questa richiesta**.
 4. In **Persone** e **Gruppi** scegli chi la deve vedere.
-5. Premi **Salva**.
+5. Premi **Salva chi la vede**.
 
 Vicino al titolo compare l'etichetta **Riservata**. Negli elenchi la stessa etichetta sta accanto al titolo.
 

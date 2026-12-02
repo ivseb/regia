@@ -23,7 +23,7 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
   await page.getByRole("option", { name: "Paolo Riva" }).click();
   await page.keyboard.press("Escape");
   await expect(box.getByText("Paolo Riva")).toBeVisible();
-  await box.getByRole("button", { name: "Salva" }).click();
+  await box.getByRole("button", { name: "Salva chi la vede" }).click();
   await expect(box.getByRole("status")).toContainText("la richiesta è riservata");
   // Etichetta ben visibile nell'intestazione.
   await expect(page.locator("header").getByText("Riservata", { exact: true })).toBeVisible();

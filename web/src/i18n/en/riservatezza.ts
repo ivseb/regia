@@ -17,7 +17,7 @@ export default {
   "riservatezza.none": "Nobody else: only the people who can always see it.",
   "riservatezza.inherited": "It is confidential because {key} is. The list is changed there.",
   "riservatezza.inheritedOpen": "Open {key}",
-  "riservatezza.save": "Save",
+  "riservatezza.save": "Save who can see it",
   "riservatezza.saving": "Saving…",
   "riservatezza.saved": "Done: the request is confidential.",
   "riservatezza.savedList": "Done: the list has changed.",

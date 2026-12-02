@@ -262,7 +262,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
         )}
         {p.archived && <span className="text-[12px]">{t("configurazione.common.archiviato")}</span>}
       </div>
-      <OwnerLine area="processes" kind="process" objectKey={p.key} readOnly={p.can_edit === false} />
+      <OwnerLine area="processes" kind="process" objectKey={p.key} readOnly={p.can_edit === false} quiet />
       <p className="m-0 text-[12.5px] text-muted">
         {p.type_name} · {t("configurazione.processes.priorita")} <span className="font-mono">{p.priority}</span>
       </p>

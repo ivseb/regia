@@ -16,12 +16,14 @@ export function ownerText(t: T, o: Pick<ConfigOwner, "group" | "member" | "peopl
 /**
  * «Lo gestisce: <gruppo> (n persone)» in una scheda d'oggetto. Senza responsabili decide l'amministratore.
  * `readOnly`: la persona che guarda non può modificarlo; lo si dice in una frase.
+ * `quiet`: senza responsabili (e senza sola lettura) non mostra nulla, per le schede compatte.
  */
-export function OwnerLine({ area, kind, objectKey, readOnly, className }: { area: ConfigArea; kind: ConfigKind; objectKey: string; readOnly?: boolean; className?: string }) {
+export function OwnerLine({ area, kind, objectKey, readOnly, quiet, className }: { area: ConfigArea; kind: ConfigKind; objectKey: string; readOnly?: boolean; quiet?: boolean; className?: string }) {
   const t = useT();
   const owners = useConfigOwners(area);
   if (owners.isPending || owners.error) return null;
   const mine = ownersOf(owners.data.items, area, kind, objectKey);
+  if (quiet && !mine.length && !readOnly) return null;
   const who = mine.length ? mine.map((o) => ownerText(t, o)).join(", ") : t("responsabili.owns.admin");
   return (
     <p className={`m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted ${className ?? ""}`} data-testid="lo-gestisce">

@@ -18,7 +18,7 @@ export default {
   "riservatezza.none": "Nessuno in più: la vedono solo le persone che la vedono sempre.",
   "riservatezza.inherited": "È riservata perché lo è {key}. L'elenco si cambia da lì.",
   "riservatezza.inheritedOpen": "Apri {key}",
-  "riservatezza.save": "Salva",
+  "riservatezza.save": "Salva chi la vede",
   "riservatezza.saving": "Salvataggio…",
   "riservatezza.saved": "Fatto: la richiesta è riservata.",
   "riservatezza.savedList": "Fatto: l'elenco è cambiato.",

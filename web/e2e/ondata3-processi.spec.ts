@@ -119,7 +119,9 @@ test("mappa dei processi: miniatura, versione e stato di migrazione", async ({ p
   await expect(scheda).toContainText(/v\d+/);
   await expect(scheda).toContainText(/Tutto sulla v\d+|ancora su|ancora sulla/);
   // Nessun codice nella condizione: o «Sempre» o «Solo se …».
-  await expect(mappa).not.toContainText(/\w+: \w+/);
+  // (la riga «Lo gestisce: …» dei responsabili non è una condizione)
+  const testo = (await mappa.innerText()).replace(/Lo gestisce:[^\n]*/g, "");
+  expect(testo).not.toMatch(/\w+: \w+/);
 });
 
 test("accettazione del rischio e scadenze degli incidenti a righe e menu", async ({ page }) => {
