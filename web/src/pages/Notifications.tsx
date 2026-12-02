@@ -197,6 +197,8 @@ export function Describe({ n }: { n: Notification }) {
         case "notification_due":
         case "notification_overdue":
           return R(`risk.${ev}`, { stage: str(p.stage), scheme: str(p.scheme), due: str(p.due) });
+        case "privacy_breach_possible":
+          return R("risk.privacy_breach_possible", { due: str(p.due) });
       }
       return R("risk.plain");
     case "timesheet": {

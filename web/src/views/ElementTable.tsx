@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, queryApi, type Element, type QueryField, type State } from "../api";
 import { sortOf, withLabel, withSort } from "../query";
 import { TagChips } from "../tags";
-import { ago, date, ElementTitle, euroRange } from "../ui";
+import { ago, Criticality, date, ElementTitle, euroRange } from "../ui";
 import { COLOR_DOT, fmtDuration, fmtMoney } from "../fields";
 import type { Money, RefLabel } from "../fieldsApi";
 import { useT } from "../i18n/react";
@@ -133,7 +133,7 @@ const defaultTitle: TitleCell = (el) => (
 );
 
 /** Colonne disponibili e campi di raggruppamento, dai campi di sistema e personalizzati del tenant. */
-export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Record<string, RefLabel> = EMPTY_LABELS, withDemand = false, onPickTag?: (name: string) => void) {
+export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Record<string, RefLabel> = EMPTY_LABELS, withDemand = false, onPickTag?: (name: string) => void, withApp = false) {
   const t = useT();
   const tn = useTypeNames();
   const fields = useQuery({ queryKey: ["query-fields"], queryFn: queryApi.fields, staleTime: 300_000 });
@@ -141,6 +141,9 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
   // Fasi delle richieste: servono ai quadratini di avanzamento nel chip di fase.
   const reqType = useQuery({ queryKey: ["type", "business_request"], queryFn: () => api.type("business_request"), staleTime: 300_000, enabled: withDemand });
   const reqStates = withDemand ? reqType.data?.states : undefined;
+  // Elenco delle applicazioni (verifica di usabilità, F22): codice, team owner e criticità dal catalogo.
+  const apps = useQuery({ queryKey: ["applications", ""], queryFn: () => api.applications(), staleTime: 60_000, enabled: withApp });
+  const appById = useMemo(() => new Map((apps.data?.items ?? []).map((a) => [a.id, a])), [apps.data]);
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
   return useMemo(() => {
     const person = (id: string | null | undefined) => {
@@ -207,6 +210,19 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
           },
         ]
       : [];
+    const appCols: Column[] = withApp
+      ? [
+          { id: "app_code", label: t("applicazione.col.code"), width: 110, cell: (el) => <span className="font-mono text-[12px]">{appById.get(el.id)?.code ?? "—"}</span> },
+          { id: "app_team", label: t("applicazione.col.team"), width: 170, cell: (el) => appById.get(el.id)?.team ?? dash },
+          {
+            id: "app_criticality", label: t("applicazione.col.criticality"), width: 150,
+            cell: (el) => {
+              const a = appById.get(el.id);
+              return a ? <Criticality value={a.criticality} critical={a.supports_critical_function} /> : dash;
+            },
+          },
+        ]
+      : [];
     const custom: Column[] = (fields.data?.items ?? [])
       .filter((f) => f.source === "custom")
       .map((f) => {
@@ -232,8 +248,8 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
         .filter((f) => f.source === "custom" && ["enum", "member", "boolean", "version"].includes(f.data_type ?? ""))
         .map((f) => ({ id: `f:${f.key}`, label: f.label })),
     ];
-    return { all: [...sys, ...demandCols, ...custom], groups, fields: fields.data?.items ?? [], names };
-  }, [fields.data, names, renderTitle, labels, t, tn, withDemand, reqStates, onPickTag]);
+    return { all: [...sys, ...demandCols, ...appCols, ...custom], groups, fields: fields.data?.items ?? [], names };
+  }, [fields.data, names, renderTitle, labels, t, tn, withDemand, reqStates, onPickTag, withApp, appById]);
 }
 
 /** Il valore di raggruppamento di un elemento (testo da mostrare; NO_GROUP = senza valore). */
@@ -304,7 +320,7 @@ export function ElementTable(p: ElementTableProps) {
   const onQueryRef = useRef(onQuery);
   onQueryRef.current = onQuery;
   const pickTag = useCallback((name: string) => onQueryRef.current(withLabel(queryRef.current, name)), []);
-  const { all, groups, fields, names } = useListColumns(renderTitle, labels, p.typeKey === "business_request", pickTag);
+  const { all, groups, fields, names } = useListColumns(renderTitle, labels, p.typeKey === "business_request", pickTag, p.typeKey === "application");
   const stateName = useStateName();
 
   const cols = useMemo(() => {

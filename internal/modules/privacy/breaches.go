@@ -9,6 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/notify"
+	"regia/internal/platform/i18n"
+	"regia/internal/platform/rbac"
 )
 
 // Violazioni dei dati personali (art. 33 GDPR, da verificare): non una tabella, ma gli incidenti
@@ -334,4 +337,109 @@ func (s *Service) NotifyBreach(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return s.Breach(ctx, tx, actor, id)
+}
+
+// ---------------------------------------------------------------------------
+// La violazione vista da chi gestisce l'incidente (verifica di usabilità, G33)
+
+// EventBreachPossible: evento della notifica al DPO per un incidente che tocca dati personali.
+const EventBreachPossible = "privacy_breach_possible"
+
+// IncidentNotice è la fascia «Possibile violazione di dati personali» della scheda dell'incidente:
+// la vede chi vede l'incidente, senza i permessi della privacy (i trattamenti non si mostrano).
+type IncidentNotice struct {
+	// Source: manual (segnato dal DPO), treatment, application.
+	Source string `json:"source"`
+	// Applications: le applicazioni colpite che dichiarano dati personali.
+	Applications []string   `json:"applications"`
+	DeadlineAt   time.Time  `json:"deadline_at"`
+	HoursLeft    float64    `json:"hours_left"`
+	Status       string     `json:"status"` // open, overdue, notified, notified_late, not_required
+	NotifiedAt   *time.Time `json:"notified_at"`
+	// DPOs: chi ha il ruolo con privacy.write e riceve l'avviso; AlertedAt: quando è partito.
+	DPOs      []string   `json:"dpos"`
+	AlertedAt *time.Time `json:"alerted_at"`
+}
+
+// IncidentPrivacy restituisce la fascia della violazione per un incidente, nil se non tocca dati
+// personali (o se il DPO l'ha escluso). Nessun controllo di permesso: lo fa chi mostra l'incidente.
+func IncidentPrivacy(ctx context.Context, tx pgx.Tx, incidentID string) (*IncidentNotice, error) {
+	list, err := New().breaches(ctx, tx, false, incidentID)
+	if err != nil || len(list) == 0 || !list[0].Personal {
+		return nil, err
+	}
+	b := list[0]
+	n := &IncidentNotice{Source: b.Source, Applications: []string{}, DeadlineAt: b.DeadlineAt, HoursLeft: b.HoursLeft, Status: b.Status, NotifiedAt: b.NotifiedAt}
+	for _, a := range b.Application {
+		if a.Personal {
+			n.Applications = append(n.Applications, a.Name)
+		}
+	}
+	_, names, err := dpos(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	n.DPOs = names
+	if err := tx.QueryRow(ctx, `select min(created_at) from notifications where element_id = $1 and kind = $2 and payload ->> 'event' = $3`,
+		incidentID, notify.KindRisk, EventBreachPossible).Scan(&n.AlertedAt); err != nil {
+		return nil, err
+	}
+	return n, nil
+}
+
+// dpos: i membri attivi con un ruolo d'organizzazione che dà privacy.write (non chi ha tutto per
+// amministrazione: l'avviso va a chi tiene la privacy).
+func dpos(ctx context.Context, tx pgx.Tx) (ids, names []string, err error) {
+	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
+		where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+			where ra.space_id is null and $1 = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+		order by lower(m.display_name)`, rbac.PrivacyWrite)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, nil, err
+		}
+		ids, names = append(ids, id), append(names, name)
+	}
+	if names == nil {
+		names = []string{}
+	}
+	return ids, names, rows.Err()
+}
+
+// AlertDPO avvisa il DPO, una volta sola, quando un incidente risulta toccare dati personali e la
+// notifica al Garante non è ancora registrata. La chiama il modulo degli incidenti dopo la
+// creazione e dopo ogni collegamento di un'applicazione.
+func AlertDPO(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID string) error {
+	n, err := IncidentPrivacy(ctx, tx, incidentID)
+	if err != nil || n == nil || n.AlertedAt != nil || (n.Status != "open" && n.Status != "overdue") {
+		return err
+	}
+	ids, _, err := dpos(ctx, tx)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: incidentID, ActorID: actor.MemberID, Members: ids,
+		Payload: map[string]any{"event": EventBreachPossible, "due": n.DeadlineAt.In(rome()).Format("02/01/2006 15:04")}})
+	return err
+}
+
+// rome: il fuso delle scadenze nelle notifiche, come per le notifiche normative degli incidenti.
+func rome() *time.Location {
+	if l, err := time.LoadLocation("Europe/Rome"); err == nil {
+		return l
+	}
+	return time.UTC
+}
+
+func init() {
+	i18n.Register(map[string]i18n.Msg{
+		"notify.risk." + EventBreachPossible: {
+			It: "Possibile violazione di dati personali: incidente {key}, notifica al Garante entro {due}",
+			En: "Possible personal data breach: incident {key}, notify the supervisory authority by {due}"},
+	})
 }

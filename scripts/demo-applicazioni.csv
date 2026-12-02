@@ -6,4 +6,4 @@ IAM;IAM / SSO;Identità e accessi dei clienti;critica;sì;credenziali;on-premise
 APP-MOB;App mobile clienti;App iOS e Android;alta;no;personali;store;480;60;Mobile;App mobile
 DWH;Data warehouse;Storico e reportistica;media;no;personali;on-premise;1440;240;Dati;Reportistica direzionale
 BI;Cruscotti direzionali;Report per la direzione;bassa;no;aggregati;cloud UE;2880;1440;Dati;Reportistica direzionale
-FORN;Portale fornitori;Anagrafica e documenti dei fornitori ICT;media;sì;contrattuali;cloud UE;480;60;Integrazioni;Portale fornitori
+FORN;Portale fornitori;Anagrafica e documenti dei fornitori ICT;media;sì;personali;cloud UE;480;60;Integrazioni;Portale fornitori

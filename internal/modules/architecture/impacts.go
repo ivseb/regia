@@ -466,7 +466,7 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	}
 	f.Set("applicazioni", toAny(apps)...)
 	f.Set("team", toAny(teams)...)
-	f.Set("classificazione_dati", toAny(classes)...)
+	f.Set("classificazione_dati", dataFacts(classes...)...)
 	if crit != nil {
 		f.Set("criticita_max", *crit, critNames[*crit])
 	}
@@ -499,7 +499,7 @@ func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err := tx.QueryRow(ctx, "select data_classification from ext_application where element_id = $1", i.ApplicationID).Scan(&class); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	f.Set("classificazione_dati", class)
+	f.Set("classificazione_dati", dataFacts(deref(class))...)
 	return nil
 }
 
@@ -513,7 +513,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		f.Set("criticita", *a.Criticality, critNames[*a.Criticality])
 	}
 	f.Set("funzione_critica", a.CriticalFunction)
-	f.Set("classificazione_dati", a.DataClassification)
+	f.Set("classificazione_dati", dataFacts(deref(a.DataClassification))...)
 	f.Set("hosting", a.Hosting)
 	f.Set("team", a.Team)
 	f.Set("asset", toAny(a.Assets)...)

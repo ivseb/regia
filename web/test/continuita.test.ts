@@ -214,7 +214,10 @@ test("raggruppamento per gravità: prima le alte, ordine conservato, niente grup
 });
 
 test("azioni dirette: dove porta ogni tipo", () => {
-  assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" } });
+  // RTO, RPO e funzione critica aprono il modulo dell'applicazione sul campo giusto (B2).
+  assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" }, search: { scheda: "dettagli" }, hash: "modifica-rto" });
+  assert.deepEqual(actionLink({ kind: "set_rpo", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" }, search: { scheda: "dettagli" }, hash: "modifica-rpo" });
+  assert.deepEqual(actionLink({ kind: "set_critical", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" }, search: { scheda: "dettagli" }, hash: "modifica-funzione-critica" });
   assert.deepEqual(actionLink({ kind: "set_provider_rto", target: "FOR-3" }), { to: "/e/$key", params: { key: "FOR-3" } });
   assert.deepEqual(actionLink({ kind: "open_test", target: "ARC-9" }), { to: "/e/$key", params: { key: "ARC-9" } });
   assert.deepEqual(actionLink({ kind: "plan_test", target: "APP-1" }, 2026), { to: "/architettura/continuita/test", search: { anno: 2026, riga: "APP-1" } });

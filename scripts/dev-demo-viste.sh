@@ -29,7 +29,7 @@ V1=$(view admin richieste "In lavorazione, per fase" table "tipo: business_reque
 V2=$(view admin richieste "Urgenza alta" table "tipo: business_request stato: aperta urgenza: Alta ordina per: aggiornata desc" '{"cols":["key","title","state","f:urgenza","f:canale","updated"],"group":"f:urgenza"}' tenant)
 V3=$(view dm richieste "Da triare (Demand management)" table "tipo: business_request fase: Inviata, Triage ordina per: creata asc" '{"cols":["key","title","state","reporter","created"]}' group "$DM_GROUP")
 # Applicazioni e impatti.
-V4=$(view admin applicazioni "Applicazioni per fase" table "tipo: application ordina per: titolo asc" '{"cols":["key","title","state","updated"],"group":"state"}' tenant)
+V4=$(view admin applicazioni "Applicazioni per fase" table "tipo: application ordina per: titolo asc" '{"cols":["key","title","app_code","app_team","app_criticality","state","updated"],"group":"state"}' tenant)
 V5=$(view admin impatti "Impatti aperti per assegnatario" table "tipo: impact stato: aperta ordina per: aggiornata desc" '{"cols":["key","title","state","assignee","updated"],"group":"assignee"}' private)
 
 # Preferiti nel menu e predefinite.

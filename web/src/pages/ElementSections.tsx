@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail, type GateResult, type Step, type TransitionView } from "../api";
 import { primaryFirst } from "../transitions";
-import { Criticality, ErrorNote, SectionTitle, ago, euro } from "../ui";
+import { ErrorNote, SectionTitle, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
@@ -137,31 +137,8 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   );
 }
 
-export function ApplicationFacts({ app }: { app: NonNullable<ElementDetail["application"]> }) {
-  const t = useT();
-  const rows: [string, React.ReactNode][] = [
-    [t("lavoro.elementsections.code"), app.code ?? "—"],
-    [t("lavoro.elementsections.teamOwner"), app.team ?? "—"],
-    [t("lavoro.elementsections.criticality"), <Criticality value={app.criticality} critical={app.supports_critical_function} />],
-    [t("lavoro.elementsections.data"), app.data_classification ?? "—"],
-    ["Hosting", app.hosting ?? "—"],
-    ["RTO / RPO", app.rto_minutes != null || app.rpo_minutes != null ? t("lavoro.elementsections.minutes", { rto: app.rto_minutes ?? "—", rpo: app.rpo_minutes ?? "—" }) : "—"],
-    [t("lavoro.elementsections.logicalAssets"), app.assets.join(", ") || "—"],
-  ];
-  return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle>{t("lavoro.elementsections.application")}</SectionTitle>
-      <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
-            <dd className="m-0 border-b border-hair py-1.5">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
+/** Blocco «Applicazione», modificabile dalla scheda (ApplicationFacts.tsx, verifica di usabilità B2). */
+export { ApplicationFacts } from "./ApplicationFacts";
 
 /** «Dati della domanda»: tutti modificabili dopo la creazione (DatiDomanda.tsx, G5 e G7). */
 export const DemandFacts = DatiDomanda;

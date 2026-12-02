@@ -9,6 +9,7 @@ package privacy
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 )
@@ -109,15 +111,9 @@ func checkLen(field, s string, max int) error {
 }
 
 // dataKinds dice quali tipi di dati dichiara la classificazione di un'applicazione (campo «Dati»
-// del catalogo): personali (anche particolari e sanitari), credenziali, finanziari.
+// del catalogo, scelta guidata dalla verifica di usabilità G32): personali (anche particolari e
+// giudiziari), credenziali, finanziari. Un testo libero di prima si legge per parole chiave.
 func dataKinds(class string) (personal, credentials, financial bool) {
-	c := strings.ToLower(class)
-	for _, w := range []string{"personal", "particolar", "sanitar", "special", "health"} {
-		if strings.Contains(c, w) {
-			personal = true
-		}
-	}
-	credentials = strings.Contains(c, "credenzial") || strings.Contains(c, "credential")
-	financial = strings.Contains(c, "finanziar") || strings.Contains(c, "financial")
-	return
+	kinds, _ := architecture.ParseDataKinds(class)
+	return architecture.HasPersonalData(kinds), slices.Contains(kinds, architecture.DataCredentials), slices.Contains(kinds, architecture.DataFinancial)
 }

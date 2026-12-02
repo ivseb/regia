@@ -21,7 +21,10 @@ import (
 //	codice, nome, descrizione, criticita, funzione_critica, classificazione_dati,
 //	hosting, rto_minuti, rpo_minuti, team, asset
 //
-// Il codice identifica l'applicazione: se esiste si aggiorna, altrimenti si crea.
+// Il codice identifica l'applicazione: se esiste si aggiorna; se non esiste ma il nome è già in
+// catalogo si aggiorna quella (il codice si corregge così, senza doppioni); altrimenti si crea.
+// classificazione_dati: i tipi di dati separati da "," o "|" (personali, particolari, giudiziari,
+// finanziari, credenziali, nessuno).
 // "team" crea il team se manca; "asset" (più nomi separati da "|") crea gli asset
 // mancanti e li collega con "composto da". Separatore ";" o "," rilevato dalla prima riga.
 
@@ -52,7 +55,7 @@ var headerAliases = map[string]string{
 	"descrizione": "description", "description": "description",
 	"criticita": "criticality", "criticità": "criticality", "criticality": "criticality",
 	"funzione_critica": "critical", "critical_function": "critical", "funzione critica": "critical",
-	"classificazione_dati": "data", "data_classification": "data", "classificazione dati": "data",
+	"classificazione_dati": "data", "data_classification": "data", "classificazione dati": "data", "dati": "data", "data": "data",
 	"hosting":    "hosting",
 	"rto_minuti": "rto", "rto": "rto", "rto_minutes": "rto",
 	"rpo_minuti": "rpo", "rpo": "rpo", "rpo_minutes": "rpo",
@@ -208,6 +211,15 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return fail(err)
 		}
 	}
+	// Codice nuovo (o assente) ma nome già in catalogo: è la stessa applicazione, con il codice
+	// corretto o non ancora assegnato. Si aggiorna invece di crearne un doppione (verifica di
+	// usabilità, B2). Se il nome è di più applicazioni si chiede il codice.
+	if appID == "" {
+		var err error
+		if appID, err = appByName(ctx, tx, name); err != nil {
+			return fail(err)
+		}
+	}
 	if appID == "" {
 		app, err := s.CreateApplication(ctx, tx, actor, in)
 		if err != nil {
@@ -240,4 +252,27 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	return outcome, teams, assets, nil
+}
+
+// appByName: l'applicazione con quel nome (maiuscole a parte), "" se non c'è. Errore se il nome è
+// di più applicazioni: allora serve il codice.
+func appByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
+	rows, err := tx.Query(ctx, `select e.id::text from elements e
+		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
+		where e.deleted_at is null and lower(e.title) = lower($1) limit 2`, strings.TrimSpace(name))
+	if err != nil {
+		return "", err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	switch len(ids) {
+	case 0:
+		return "", nil
+	case 1:
+		return ids[0], nil
+	}
+	return "", engine.InvalidParams("validation.architecture.name_ambiguous", "nome", map[string]any{"name": name},
+		"più applicazioni si chiamano %q: indica il codice", name)
 }

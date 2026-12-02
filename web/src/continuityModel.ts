@@ -291,7 +291,7 @@ export function issueText(i: Issue): string {
 }
 
 export type ActionLink =
-  | { to: "/e/$key"; params: { key: string }; search?: undefined }
+  | { to: "/e/$key"; params: { key: string }; search?: { scheda: "dettagli" }; hash?: string }
   | { to: "/documenti"; params?: undefined; search?: undefined }
   | { to: "/architettura/continuita/test"; params?: undefined; search: { anno?: number; riga?: string } }
   | { to: "/architettura/continuita/bia"; params?: undefined; search: { capability?: string } };
@@ -305,8 +305,16 @@ export function actionLink(a: Issue["action"], year = new Date().getFullYear()):
       return { to: "/architettura/continuita/test", search: { anno: year, riga: a.target } };
     case "start_bia":
       return { to: "/architettura/continuita/bia", search: { capability: a.target } };
+    // RTO, RPO e funzione critica si scrivono sull'applicazione: la scheda si apre sui dettagli con il
+    // modulo di modifica sul campo giusto (ApplicationFacts.tsx, verifica di usabilità B2).
+    case "set_rto":
+      return { to: "/e/$key", params: { key: a.target }, search: { scheda: "dettagli" }, hash: "modifica-rto" };
+    case "set_rpo":
+      return { to: "/e/$key", params: { key: a.target }, search: { scheda: "dettagli" }, hash: "modifica-rpo" };
+    case "set_critical":
+      return { to: "/e/$key", params: { key: a.target }, search: { scheda: "dettagli" }, hash: "modifica-funzione-critica" };
     default:
-      // set_rto, set_rpo, set_critical (applicazione), set_provider_rto (fornitore), review_bia, open_test.
+      // set_provider_rto (fornitore), review_bia, open_test.
       return { to: "/e/$key", params: { key: a.target } };
   }
 }

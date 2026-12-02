@@ -3,6 +3,7 @@ package architecture
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -10,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 )
 
 // PermWrite è il permesso di gestire il catalogo (asset, applicazioni, team, composizione).
@@ -170,22 +172,26 @@ func teamByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
 // Applicazioni
 
 type Application struct {
-	ID                 string   `json:"id"`
-	Key                string   `json:"key"`
-	Name               string   `json:"name"`
-	Description        string   `json:"description"`
-	State              string   `json:"state"`
-	StateCategory      string   `json:"state_category"`
-	Code               *string  `json:"code"`
-	Criticality        *string  `json:"criticality"`
-	CriticalFunction   bool     `json:"supports_critical_function"`
-	DataClassification *string  `json:"data_classification"`
-	Hosting            *string  `json:"hosting"`
-	RTOMinutes         *int     `json:"rto_minutes"`
-	RPOMinutes         *int     `json:"rpo_minutes"`
-	TeamID             *string  `json:"team_id"`
-	Team               *string  `json:"team"`
-	Assets             []string `json:"assets"`
+	ID                 string  `json:"id"`
+	Key                string  `json:"key"`
+	Name               string  `json:"name"`
+	Description        string  `json:"description"`
+	State              string  `json:"state"`
+	StateCategory      string  `json:"state_category"`
+	Code               *string `json:"code"`
+	Criticality        *string `json:"criticality"`
+	CriticalFunction   bool    `json:"supports_critical_function"`
+	DataClassification *string `json:"data_classification"`
+	// DataKinds: i tipi di dati (datakinds.go); DataGuided è falso per un testo libero di prima,
+	// letto per parole chiave e da rivedere nella scheda.
+	DataKinds  []string `json:"data_kinds"`
+	DataGuided bool     `json:"data_guided"`
+	Hosting    *string  `json:"hosting"`
+	RTOMinutes *int     `json:"rto_minutes"`
+	RPOMinutes *int     `json:"rpo_minutes"`
+	TeamID     *string  `json:"team_id"`
+	Team       *string  `json:"team"`
+	Assets     []string `json:"assets"`
 }
 
 const selectApp = `
@@ -208,6 +214,7 @@ func scanApps(rows pgx.Rows) ([]Application, error) {
 		var a Application
 		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.State, &a.StateCategory, &a.Code, &a.Criticality, &a.CriticalFunction,
 			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets)
+		a.DataKinds, a.DataGuided = ParseDataKinds(deref(a.DataClassification))
 		return a, err
 	})
 }
@@ -258,9 +265,49 @@ type ApplicationInput struct {
 	RTOMinutes         *int    `json:"rto_minutes"`
 	RPOMinutes         *int    `json:"rpo_minutes"`
 	TeamID             *string `json:"team_id"`
+	// Clear: campi da svuotare (rto_minutes, rpo_minutes, hosting, data_classification, criticality).
+	// I testi si svuotano anche con la stringa vuota; i minuti solo così.
+	Clear []string `json:"clear,omitempty"`
+}
+
+var clearable = []string{"rto_minutes", "rpo_minutes", "hosting", "data_classification", "criticality"}
+
+func (in *ApplicationInput) clears(field string) bool { return slices.Contains(in.Clear, field) }
+
+// continuityOnly: la modifica tocca solo RTO, RPO e funzione critica, i dati che il responsabile
+// della continuità può scrivere anche senza architecture.write (verifica di usabilità, B2).
+func (in *ApplicationInput) continuityOnly() bool {
+	if in.Name != nil || in.Description != nil || in.Code != nil || in.Criticality != nil || in.DataClassification != nil || in.Hosting != nil || in.TeamID != nil {
+		return false
+	}
+	for _, c := range in.Clear {
+		if c != "rto_minutes" && c != "rpo_minutes" {
+			return false
+		}
+	}
+	return true
 }
 
 func (in *ApplicationInput) validate() error {
+	for _, c := range in.Clear {
+		if !slices.Contains(clearable, c) {
+			return engine.InvalidValue("clear", "campo %q non svuotabile", c)
+		}
+	}
+	if in.DataClassification != nil {
+		d, err := NormDataKinds(*in.DataClassification)
+		if err != nil {
+			return err
+		}
+		in.DataClassification = &d
+	}
+	if in.Hosting != nil {
+		h := strings.TrimSpace(*in.Hosting)
+		if len(h) > 60 {
+			return engine.TooLong("hosting", 60, "hosting troppo lungo (massimo 60 caratteri)")
+		}
+		in.Hosting = &h
+	}
 	if in.Criticality != nil {
 		c, ok := normCriticality(*in.Criticality)
 		if !ok {
@@ -314,25 +361,32 @@ func (s *Service) CreateApplication(ctx context.Context, tx pgx.Tx, actor engine
 }
 
 func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) error {
-	var code any
-	if in.Code != nil {
-		code = *in.Code
-		if *in.Code == "" {
-			code = nil
+	// Testo vuoto = svuota; nil = lascia com'è. Per i minuti si svuota con Clear.
+	text := func(p *string, field string) (any, bool) {
+		if in.clears(field) {
+			return nil, true
 		}
+		if p == nil {
+			return nil, false
+		}
+		return nullable(*p), true
 	}
+	code, setCode := text(in.Code, "code")
+	crit, setCrit := text(in.Criticality, "criticality")
+	data, setData := text(in.DataClassification, "data_classification")
+	host, setHost := text(in.Hosting, "hosting")
 	_, err := tx.Exec(ctx, `update ext_application set
 		code = case when $11 then $2 else code end,
-		criticality = coalesce($3, criticality),
+		criticality = case when $12 then $3 else criticality end,
 		supports_critical_function = coalesce($4, supports_critical_function),
-		data_classification = coalesce($5, data_classification),
-		hosting = coalesce($6, hosting),
-		rto_minutes = coalesce($7, rto_minutes),
-		rpo_minutes = coalesce($8, rpo_minutes),
+		data_classification = case when $13 then $5 else data_classification end,
+		hosting = case when $14 then $6 else hosting end,
+		rto_minutes = case when $15 then null else coalesce($7, rto_minutes) end,
+		rpo_minutes = case when $16 then null else coalesce($8, rpo_minutes) end,
 		owner_team_id = case when $10 then $9::uuid else owner_team_id end
 		where element_id = $1`,
-		id, code, in.Criticality, in.CriticalFunction, in.DataClassification, in.Hosting, in.RTOMinutes, in.RPOMinutes,
-		nullable(deref(in.TeamID)), in.TeamID != nil, in.Code != nil)
+		id, code, crit, in.CriticalFunction, data, host, in.RTOMinutes, in.RPOMinutes,
+		nullable(deref(in.TeamID)), in.TeamID != nil, setCode, setCrit, setData, setHost, in.clears("rto_minutes"), in.clears("rpo_minutes"))
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ext_application_code_uq"):
@@ -344,8 +398,10 @@ func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) er
 	return err
 }
 
+// UpdateApplication modifica l'applicazione (architecture.write). RTO, RPO e funzione critica li
+// modifica anche chi ha continuity.write (verifica di usabilità, B2).
 func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ApplicationInput) (*Application, error) {
-	if !actor.Has(PermWrite) {
+	if !actor.Has(PermWrite) && !(actor.Has(rbac.ContinuityWrite) && in.continuityOnly()) {
 		return nil, engine.ErrForbidden
 	}
 	if err := in.validate(); err != nil {

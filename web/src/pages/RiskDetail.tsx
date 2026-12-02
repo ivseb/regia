@@ -27,6 +27,7 @@ import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { fmtMinutes } from "../continuityModel";
 import { DurationInput } from "./continuita/ui";
+import { ViolazioneIncidente } from "./ViolazioneIncidente";
 
 export default function GrcDetail({ refKey, type }: { refKey: string; type: string }) {
   if (type === "risk") return <RiskDetail refKey={refKey} />;
@@ -318,6 +319,7 @@ function IncidentDetail({ refKey }: { refKey: string }) {
   return (
     <>
       {move && <PhaseMovePanel move={move} x={x} refKey={refKey} onClose={() => setMove(null)} />}
+      {x.privacy && <ViolazioneIncidente p={x.privacy} />}
       <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.impatto")}>
         <SectionTitle aside={<Edit on={manage && !editing} onClick={() => setEditing(true)} />}>{tr("governance.riskdetail.impatto_e_criteri")}</SectionTitle>
         {editing ? (

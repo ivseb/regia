@@ -33,7 +33,8 @@ export const LISTS: Record<string, ListConfig> = {
   },
   applicazioni: {
     page: "applicazioni", get path() { return crumbs("architecture", "applications"); }, get title() { return tr("altro.views.list.applicazioni.title"); }, baseQuery: "tipo: application ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
-    typeKey: "application", modes: ["tabella"], defaultCols: ["key", "title", "state", "assignee", "updated"], get emptyText() { return tr("altro.views.list.applicazioni.empty"); }, href: "/elenco/applicazioni",
+    // Codice, team owner e criticità al posto dell'assegnatario, sempre vuoto per le applicazioni (F22).
+    typeKey: "application", modes: ["tabella"], defaultCols: ["key", "title", "app_code", "app_team", "app_criticality", "state", "updated"], get emptyText() { return tr("altro.views.list.applicazioni.empty"); }, href: "/elenco/applicazioni",
   },
   asset: {
     page: "asset", get path() { return crumbs("architecture", "assets"); }, get title() { return tr("altro.views.list.asset.title"); }, baseQuery: "tipo: logical_asset ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
