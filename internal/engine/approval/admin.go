@@ -1,0 +1,55 @@
+package approval
+
+import "regia/internal/engine"
+
+// Chi amministra un iter di approvazione (configurazione delegata, seconda ondata).
+//
+// La stessa regola vale per modificare la politica («Chi approva») e per riassegnare un
+// passo fermo di una richiesta aperta con quella politica: oltre a tenant.admin, che può
+// sempre, serve il permesso dell'area a cui l'iter appartiene. Le chiavi sono scritte qui
+// e non importate dai moduli, perché il motore non dipende dai moduli di dominio.
+
+const (
+	permTenantAdmin  = "tenant.admin"
+	permProcessAdmin = "process.admin"
+	permFinanceWrite = "finance.write"
+	permRiskAdmin    = "risk.admin"
+	permArchWrite    = "architecture.write"
+)
+
+// AdminPerm è il permesso d'area che serve, oltre a tenant.admin, per amministrare l'iter
+// indicato da stage (approval_policies.stage), subject (approval_requests.subject) e
+// typeKey (chiave del tipo dell'elemento o della politica). Basta uno dei tre; stringa
+// vuota vuol dire «solo tenant.admin».
+//
+//   - budget e trasferimenti (@budget, @budget_transfer): finance.write;
+//   - accettazione dei rischi (@risk_acceptance): risk.admin;
+//   - eccezioni sulle vulnerabilità e deroghe ai gate di rilascio (@vuln_exception,
+//     @gate_override): architecture.write, come la configurazione DevSecOps;
+//   - documenti controllati della knowledge (soggetto kb_document, tipo page): solo tenant.admin;
+//   - timesheet: solo tenant.admin (gli approvatori li sceglie il modulo del tempo);
+//   - tutto il resto (stage-gate delle richieste, fasi e change request dei progetti, deroghe
+//     ai requisiti @exception): process.admin.
+func AdminPerm(stage, subject, typeKey string) string {
+	switch {
+	case stage == "@budget" || stage == "@budget_transfer" || subject == "budget" || subject == "budget_transfer":
+		return permFinanceWrite
+	case stage == "@risk_acceptance" || subject == "risk_acceptance":
+		return permRiskAdmin
+	case stage == "@vuln_exception" || stage == "@gate_override" || subject == "vuln_exception" || subject == "gate_override":
+		return permArchWrite
+	case subject == "kb_document" || typeKey == "page" || subject == "timesheet":
+		return ""
+	default:
+		return permProcessAdmin
+	}
+}
+
+// CanAdminister dice se l'attore amministra l'iter: tenant.admin oppure il permesso d'area.
+func CanAdminister(a engine.Actor, stage, subject, typeKey string) bool {
+	if a.Has(permTenantAdmin) {
+		return true
+	}
+	p := AdminPerm(stage, subject, typeKey)
+	return p != "" && a.Has(p)
+}

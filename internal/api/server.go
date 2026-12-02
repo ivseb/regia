@@ -361,6 +361,10 @@ func (s *Server) Handler() http.Handler {
 	// OAuth del server MCP: /.well-known/*, /oauth/*, consenso e app collegate (oauth.go).
 	s.oauthRoutes(mux)
 	s.wikiRoutes(mux)
+	// Configurazione delegata, seconda ondata: «Chi approva», sostituti, riassegnazione dei passi.
+	s.approvalPolicyRoutes(mux)
+	s.delegationRoutes(mux)
+	s.approvalReassignRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))
