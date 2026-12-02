@@ -17,8 +17,16 @@ import (
 	"regia/internal/platform/db"
 )
 
-func addWorkdays(t time.Time, n int) time.Time { return calendar.AddWorkdays(t, n) }
-func lateDays(due, today time.Time) int        { return calendar.Late(due, today) }
+// orgCal è il calendario predefinito dell'organizzazione (chiusure e festività comprese): le
+// scadenze degli SLA si contano in giorni lavorativi di quel calendario. Va letto prima di
+// aprire un cursore sulla stessa transazione. In caso di errore vale il calendario integrato.
+func orgCal(ctx context.Context, tx pgx.Tx) *calendar.Calendar {
+	set, err := calendar.Load(ctx, tx)
+	if err != nil {
+		return calendar.Default
+	}
+	return set.Default()
+}
 
 // reviewRow è la riga di ext_review con i dati di tipo e team che servono al modulo.
 type reviewRow struct {

@@ -94,8 +94,12 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	var effort float64
 	if _, err := pgx.ForEachRow(rows, []any{&reqID, &teamID, &st, &en, &effort}, func() error {
 		i, ok := idx[teamID]
-		days := calendar.Workdays(st, en)
-		if !ok || days == 0 {
+		if !ok {
+			return nil
+		}
+		cal := teams[i].cal
+		days := cal.Workdays(st, en)
+		if days == 0 {
 			return nil
 		}
 		per := effort / float64(days)
@@ -108,7 +112,7 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 			mine[reqID][teamID] = te
 		}
 		for d := calendar.Day(st); !d.After(calendar.Day(en)); d = d.AddDate(0, 0, 1) {
-			if d.Before(from) || d.After(to) || !calendar.Workday(d) {
+			if d.Before(from) || d.After(to) || !cal.Workday(d) {
 				continue
 			}
 			j := int(monday(d).Sub(from).Hours() / 24 / 7)

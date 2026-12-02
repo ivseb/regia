@@ -345,11 +345,25 @@ func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f 
 		share float64
 	}
 	cap := map[string]int64{}
-	var days []time.Time
-	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		if calendar.Workday(d) {
-			days = append(days, d)
+	// Ogni persona conta i giorni lavorativi del suo calendario (sede o predefinito): le liste dei
+	// giorni si calcolano una volta per calendario.
+	cals, err := calendar.Load(ctx, tx)
+	if err != nil {
+		return err
+	}
+	daysOf := map[*calendar.Calendar][]time.Time{}
+	calDays := func(c *calendar.Calendar) []time.Time {
+		if l, ok := daysOf[c]; ok {
+			return l
 		}
+		var l []time.Time
+		for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+			if c.Workday(d) {
+				l = append(l, d)
+			}
+		}
+		daysOf[c] = l
+		return l
 	}
 	absRows, err := tx.Query(ctx, `select a.id::text, a.member_id::text, '', to_char(a.from_date, 'YYYY-MM-DD'), to_char(a.to_date, 'YYYY-MM-DD'), a.kind, a.hours_per_day::float8, a.note
 		from member_absences a where a.to_date >= $1::date and a.from_date <= $2::date`, f.From, f.To)
@@ -365,9 +379,10 @@ func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f 
 		absOf[a.MemberID] = append(absOf[a.MemberID], a)
 	}
 	minutesOf := func(memberID string, weekly float64) int64 {
-		perDay := int(weekly * 60 / 5)
+		cal := cals.ForMember(memberID)
+		perDay := int(weekly * 60 / float64(cal.Nominal()))
 		var total int64
-		for _, d := range days {
+		for _, d := range calDays(cal) {
 			total += int64(max(perDay-absenceMinutes(absOf[memberID], d, perDay), 0))
 		}
 		return total

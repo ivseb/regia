@@ -266,6 +266,8 @@ const requirementRoutes = [verifyInboxRoute, requirementsConfigRoute];
 const DevsecopsPage = lazyRouteComponent(() => import("./pages/Devsecops"), "DevsecopsPage");
 const DevsecopsConfigPage = lazyRouteComponent(() => import("./pages/Devsecops"), "DevsecopsConfigPage");
 const GateConfigPage = lazyRouteComponent(() => import("./pages/GateConfig"), "GateConfigPage");
+const CalendariPage = lazyRouteComponent(() => import("./pages/Calendari"), "CalendariPage");
+const calendariRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/calendari", component: CalendariPage });
 // Metriche di consegna (fase 5a): le quattro chiavi DORA, con periodo, ambito e soggetto nella query.
 const DoraPage = lazyRouteComponent(() => import("./pages/Dora"), "DoraPage");
 const DORA_PERIODS = ["week", "month", "quarter"];
@@ -1171,6 +1173,7 @@ export const router = createRouter({
     financeRoute,
     budgetRoute,
     orgConfigRoute,
+    calendariRoute,
     ...reviewRoutes,
     ...elementRoutes,
     ...workRoutes,

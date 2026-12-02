@@ -32,6 +32,7 @@ const DEFS: Def[] = [
   { id: "approvaBudget", text: "casa.cosaFare.q.approvaBudget", to: "/finanza", search: { tab: "struttura" }, perms: ["finance.write", "tenant.admin"] },
   { id: "comitato", text: "casa.cosaFare.q.comitato", to: "/governance", perms: ["portfolio.admin"] },
   { id: "questionario", text: "casa.cosaFare.q.questionario", to: "/configurazione/valutazioni", search: { tab: "modelli" }, perms: ["process.admin"] },
+  { id: "calendario", text: "casa.cosaFare.q.calendario", hint: "casa.cosaFare.q.calendario.h", to: "/configurazione/calendari", perms: ["tenant.admin", "finance.write"] },
   { id: "persona", text: "casa.cosaFare.q.persona", to: "/configurazione/persone", perms: ["tenant.admin"] },
   { id: "avvisi", text: "casa.cosaFare.q.avvisi", hint: "casa.cosaFare.q.avvisi.h", to: "/processi", perms: ["process.admin"] },
   { id: "norma", text: "casa.cosaFare.q.norma", to: "/conformita", search: { tab: "regole" }, perms: ["grc.admin"] },

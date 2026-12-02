@@ -346,14 +346,21 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		lock, _ = time.Parse(time.DateOnly, *st.LockedUntil)
 	}
 	limit := calendar.Day(time.Now()).AddDate(0, 0, 1)
-	perDay := out.WeeklyHrs * 60 / 5
+	// Il calendario della persona (sua sede o predefinito): giorni lavorativi, festività, chiusure.
+	cals, err := calendar.Load(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	cal := cals.ForMember(memberID)
+	perDay := out.WeeklyHrs * 60 / float64(cal.Nominal())
 	for i := range out.Days {
 		d := week.AddDate(0, 0, i)
-		day := TSDay{Date: d.Format(time.DateOnly), Workday: d.Weekday() != time.Saturday && d.Weekday() != time.Sunday,
-			Holiday: calendar.Holiday(d)}
+		why, _ := cal.Why(d)
+		day := TSDay{Date: d.Format(time.DateOnly), Workday: cal.WeekDay(d) || why == calendar.KindWorking,
+			Holiday: cal.Holiday(d)}
 		day.Locked = !lock.IsZero() && !d.After(lock)
 		day.Future = d.After(limit)
-		if calendar.Workday(d) {
+		if cal.Workday(d) {
 			day.Absence = absenceMinutes(absences, d, int(perDay))
 			day.Capacity = max(int(perDay)-day.Absence, 0)
 		}

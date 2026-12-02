@@ -436,6 +436,8 @@ type TeamLoad struct {
 	Name     string     `json:"name"`
 	Capacity float64    `json:"capacity_days_week"`
 	Weeks    []WeekLoad `json:"weeks"`
+	// cal: il calendario del team (sua sede o predefinito): giorni lavorativi, chiusure, patrono.
+	cal *calendar.Calendar
 }
 
 type WeekLoad struct {
@@ -476,6 +478,11 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	if err != nil {
 		return nil, err
 	}
+	// I calendari si leggono una volta sola: ogni team ha il suo (team, sede o predefinito).
+	cals, err := calendar.Load(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	idx := map[string]int{}
 	weeks := []time.Time{}
 	for w := from; !w.After(to); w = w.AddDate(0, 0, 7) {
@@ -483,10 +490,14 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	}
 	for i := range teams {
 		idx[teams[i].ID] = i
+		teams[i].cal = cals.ForTeam(teams[i].ID)
+		nominal := float64(teams[i].cal.Nominal())
 		teams[i].Weeks = make([]WeekLoad, len(weeks))
 		for j, w := range weeks {
+			// Capacità della settimana: la capacità piena per i giorni lavorativi che ha,
+			// sul numero di giorni lavorativi di una settimana normale del calendario.
 			teams[i].Weeks[j] = WeekLoad{Week: w.Format(time.DateOnly),
-				Capacity: math.Round(teams[i].Capacity*float64(calendar.Workdays(w, w.AddDate(0, 0, 4)))/5*10) / 10}
+				Capacity: math.Round(teams[i].Capacity*float64(teams[i].cal.Workdays(w, w.AddDate(0, 0, 6)))/nominal*10) / 10}
 		}
 	}
 	if err := applyAbsences(ctx, tx, teams, idx, from, to); err != nil {
@@ -510,13 +521,14 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 		if !ok {
 			return nil
 		}
-		n := calendar.Workdays(st, en)
+		cal := teams[i].cal
+		n := cal.Workdays(st, en)
 		if n == 0 {
 			return nil
 		}
 		per := effort / float64(n)
 		for d := calendar.Day(st); !d.After(calendar.Day(en)); d = d.AddDate(0, 0, 1) {
-			if d.Before(from) || d.After(to) || !calendar.Workday(d) {
+			if d.Before(from) || d.After(to) || !cal.Workday(d) {
 				continue
 			}
 			j := int(monday(d).Sub(from).Hours() / 24 / 7)
