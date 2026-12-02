@@ -44,3 +44,28 @@ Ogni pubblicazione crea una versione nuova. **Versioni precedenti** mostra chi h
 ### Opzioni avanzate
 
 Per chi deve incollare molte regole, **Opzioni avanzate** (chiuso) mostra i passi come testo: passi separati da «→», approvatori dello stesso passo da «+», «organo:<tipo>» per un organo e «membro:<id>» per una persona.
+
+## Sostituti
+
+Se vai in ferie o sei via per qualche giorno, puoi scegliere chi decide al posto tuo. Apri il **Profilo** e cerca la sezione **Quando sei assente**. Scegli la persona, il primo e l'ultimo giorno dell'assenza e cosa passa al sostituto: **Solo approvazioni** vuol dire i passi che aspettano te, cioè richieste, budget e timesheet. Puoi aggiungere una nota, per esempio «ferie».
+
+Nei giorni scelti le tue approvazioni arrivano anche al sostituto. Le trova nella sua casella con la scritta **come sostituto di** e il tuo nome. Tu puoi sempre decidere lo stesso. Il sostituto riceve un avviso quando lo nomini e quando revochi la nomina. Nel registro delle attività resta scritto chi ha deciso e per conto di chi.
+
+Ci sono alcune regole:
+- non puoi avere due sostituti negli stessi giorni;
+- non puoi scegliere una persona che in quei giorni è assente anche lei con un sostituto;
+- due persone non possono sostituirsi a vicenda nello stesso periodo;
+- il periodo dura al massimo un anno.
+
+Puoi revocare una sostituzione in qualsiasi momento: se è in corso finisce subito, se deve ancora iniziare si cancella. Chi amministra l'organizzazione può fare le stesse cose per un collega, dalla sua scheda in **Configurazione → Persone**.
+
+## Riassegnare un passo fermo
+
+A volte un'approvazione si blocca: lo sponsor ha lasciato l'azienda, l'organo non si riunisce, nessuno risponde. Chi amministra quell'iter può affidare il passo a un'altra persona. Servono gli stessi permessi di «Chi approva»: per le fasi dei processi l'amministrazione dei processi, per budget e trasferimenti la finanza, per i rischi la gestione dei rischi. L'amministratore dell'organizzazione può sempre.
+
+1. Apri la richiesta, scheda **Approvazioni**: sotto ogni passo ancora in attesa trovi **Riassegna…**.
+2. Scegli la persona e scrivi perché: la motivazione è obbligatoria.
+
+Il passo esce da «Da fare» di chi lo aveva ed entra in quello della persona scelta. Se tocca a lei adesso, riceve subito un avviso; se il passo viene dopo, l'avviso arriva quando sarà il suo turno. Sotto il passo resta la riga «Riassegnato da … a … il …» con chi l'ha fatto e il motivo; lo registrano anche la storia della richiesta e il registro delle attività.
+
+Le decisioni già prese e gli altri passi non cambiano. Non si può affidare il passo a un utente del solo portale, né, quando vale la separazione dei compiti, a chi ha chiesto l'approvazione.

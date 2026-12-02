@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: chi approva, sostituti e passi fermi (configurazione delegata, seconda ondata)
+
+**«Chi approva», uguale per tutti.** L'approvazione delle richieste, le fasi e le change request dei progetti, il budget, i trasferimenti, i documenti controllati, l'accettazione dei rischi, le deroghe ai requisiti, le eccezioni sulle vulnerabilità e le deroghe ai gate di rilascio hanno ora la stessa vista: una tabella di soglie («Fino a 50.000 €», «Oltre») con chi approva in ordine, per esempio «Sponsor → PMO → Comitato investimenti». Persone, ruoli e organi si scelgono per nome. Prima di pubblicare leggi in frasi **Cosa cambia se pubblichi**: le approvazioni già aperte restano con le regole di prima. Ogni pubblicazione è una versione, con chi e quando, e il registro di audit tiene le regole di prima e di dopo. Lo modifica chi amministra l'area: i processi per le richieste e i progetti, la finanza per budget e trasferimenti, il risk manager per i rischi; gli altri lo vedono in sola lettura. Nei processi c'è la scheda **Chi approva**, e l'editor ci porta con un link. La vecchia scrittura con «→» e «+» resta solo in **Opzioni avanzate**.
+
+**Sostituti per assenza.** Dal **Profilo**, in **Quando sei assente**, scegli chi decide le tue approvazioni nei giorni in cui sei via. Il sostituto riceve un avviso e trova i passi nella sua casella con la scritta «come sostituto di». Fuori dal periodo non decide più. Chi amministra l'organizzazione può nominare il sostituto di un collega dalla sua scheda.
+
+**Riassegnare un passo fermo.** Se un'approvazione è bloccata (lo sponsor non c'è più, nessuno risponde), chi amministra quell'iter la affida a un'altra persona dalla scheda **Approvazioni** della richiesta, con una motivazione obbligatoria. Il passo passa in «Da fare» della persona nuova e la storia della richiesta lo registra. → [Approvazioni](approvazioni.md)
+
 ## 2 dicembre 2026: configurazione delegata, prima ondata
 
 **«Correggi la fase».** Una richiesta finita per errore in una fase finale o fuori percorso (Ritirata, Respinta, Sospesa, Chiusa…) torna in una fase che ha già attraversato. Lo fa chi amministra i processi, dal pannello **Percorso** della richiesta: si va solo all'indietro, così nessun controllo viene saltato, e la motivazione è obbligatoria. Prima di confermare leggi in frasi che cosa succede: il richiedente riceve un avviso, le approvazioni aperte si chiudono, non scattano le regole di ingresso e il processo non cambia. Nella storia e nel registro delle attività restano chi l'ha corretta e perché. Per cambiare il processo per tutte le richieste c'è sempre **Riprendi**.

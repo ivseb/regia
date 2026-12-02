@@ -1,6 +1,6 @@
 # Configurazione delegata
 
-Le configurazioni devono poter passare ai responsabili d'area (sicurezza, architetture, PMO, legale…), che non sono tecnici. Questa pagina raccoglie la prima ondata; le successive riguardano «Chi approva», i responsabili per area e per oggetto, l'approvazione a quattro occhi e il ripristino delle versioni.
+Le configurazioni devono poter passare ai responsabili d'area (sicurezza, architetture, PMO, legale…), che non sono tecnici. Questa pagina raccoglie la prima e la seconda ondata; le successive riguardano i responsabili per area e per oggetto, l'approvazione a quattro occhi e il ripristino delle versioni.
 
 ## «Correggi la fase» (R1)
 
@@ -28,9 +28,15 @@ Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team 
 
 `web/src/casa/domande.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/indice.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/indice.test.ts` e `web/e2e/configurazione-cosa-fare.spec.ts`.
 
-## «Chi approva» (seconda ondata)
+## Seconda ondata: chi approva, sostituti, passi fermi
 
-Vedi [Chi approva](chi-approva.md): una vista unica per gli iter di approvazione, modificabili da chi amministra l'area, con versioni, anteprima e approvazioni aperte che restano con le regole di prima.
+Base comune: `internal/engine/approval/admin.go` (`AdminPerm`, `CanAdminister`) dice chi amministra un iter, per la politica e per le richieste aperte con quella politica.
+
+- [Chi approva](chi-approva.md): una vista unica per gli iter di approvazione, modificabili da chi amministra l'area, con versioni (`approval_policy_versions`, migrazione 0163), anteprima «Cosa cambia» e approvazioni aperte che restano con le regole di prima (`approval_requests.policy_version`).
+- [Sostituti per assenza](sostituti.md): `delegations` scritta dal Profilo e dalla scheda della persona (migrazione 0164), controlli di sovrapposizioni, catene e cicli, avviso al sostituto, «come sostituto di» nella casella.
+- [Riassegnare un passo fermo](riassegna-passo.md): `POST /api/v1/approvals/steps/{id}/reassign` (migrazione 0165), motivazione obbligatoria, storia e audit.
+
+Guida per chi usa Regia: [Approvazioni](../approvazioni.md).
 
 ## Linguaggio (R5)
 
