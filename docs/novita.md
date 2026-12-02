@@ -2,6 +2,26 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: tutto quello che vedi si gestisce (correzioni di usabilità, prima ondata)
+
+**Persone e ruoli dalla scheda.** In «Persone e ruoli», chi ne ha il permesso assegna, cambia o toglie persone e gruppi per ogni ruolo: sponsor, referente di business, demand manager, project manager, PMO e gli altri. I ruoli obbligatori che mancano compaiono in cima, con **Assegna**. Chi non ha il permesso legge a chi chiederlo. **Crea il progetto** chiede chi è il project manager.
+
+**Prendere in carico una richiesta.** **Prendi in carico** porta la richiesta in Triage e ti rende Responsabile. Se vuoi solo seguirla, usa **Seguo io**.
+
+**Il budget prima dell'approvazione.** Nelle organizzazioni nuove una richiesta si porta in Approvazione solo con il budget dell'esercizio approvato. Il messaggio di blocco dice dove prepararlo. Chi amministra il processo sceglie dalla Sintesi tra tre opzioni: «Serve il budget approvato», «Basta che il budget non sia in sospeso» oppure «Nessun controllo sul budget». Nelle organizzazioni esistenti non cambia niente finché qualcuno non sceglie.
+
+**Ritirare e sollecitare un'approvazione.** Un'approvazione chiesta per errore si ritira, con una motivazione, e la richiesta torna alla fase di prima. Vale anche per budget e trasferimenti. Un'approvazione ferma si sollecita, e in **Chi approva** si può fissare una scadenza.
+
+**Ogni blocco dice dove si rimedia.** I controlli che fermano un passaggio portano direttamente al punto in cui si sistema.
+
+**Dati della domanda modificabili.** I dati della domanda si cambiano anche dopo la creazione. Se la stima supera l'importo approvato, la scheda lo segnala. Chi approva un budget ne vede le righe.
+
+**Fasi del piano.** Nel piano di un progetto le fasi si aggiungono, si rinominano, si spostano e si eliminano. Il cancello di approvazione tra una fase e l'altra si accende e si chiede da lì. Se si spegne il cancello, l'approvazione aperta si annulla.
+
+**Richiesta rimandata al richiedente.** Nel portale la richiesta torna modificabile nel suo modulo, con il riquadro **Perché è tornata da te**. Anche lo sponsor si indica dal portale.
+
+**Accessi.** Nella revisione degli accessi, «senza owner» porta all'applicazione da sistemare. Chi fa le revisioni degli accessi ha la sua voce di menu.
+
 ## 2 dicembre 2026: quattro occhi, azioni pronte e ritorno alle versioni (configurazione delegata, quarta ondata)
 
 **Quattro occhi sulle modifiche sensibili.** Alcune modifiche toccano molte persone: chi approva, i gate di rilascio, l'applicabilità delle norme, le matrici e l'accettazione dei rischi, le deroghe ai requisiti, i processi con passi di approvazione. Quando le prepara un responsabile, non entrano in vigore da sole: diventano una **proposta**. La proposta compare nel «Da fare» degli altri responsabili della stessa area e dell'amministratore, con **Cosa cambia** in frasi. Chi l'ha preparata non può approvarla. Le altre modifiche si pubblicano subito, come prima. L'amministratore può pubblicare direttamente, e il registro lo scrive come «senza seconda approvazione». Solo l'amministratore decide quali modifiche sono sensibili, da **Configurazione** → **Modifiche da approvare**. → [Quattro occhi](quattro-occhi.md)

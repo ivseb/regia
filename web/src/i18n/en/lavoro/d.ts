@@ -186,6 +186,7 @@ export default {
   "lavoro.elementsections.h.stateComment": "moved from {from} to {to} (“{comment}”)",
   "lavoro.elementsections.h.stateCorrected": "corrected the stage from {from} to {to}, reason “{comment}”",
   "lavoro.elementsections.h.stakeholder": "assigned the {role} role",
+  "lavoro.elementsections.h.stakeholderRemoved": "removed the {role} role",
   "lavoro.elementsections.h.approvalRequested": "requested approval",
   "lavoro.elementsections.h.approvalDecided": "decided: {decision}",
   "lavoro.elementsections.h.approvalDecidedComment": "decided: {decision} (“{comment}”)",

@@ -186,6 +186,7 @@ export default {
   "lavoro.elementsections.h.stateComment": "ha spostato da {from} a {to} («{comment}»)",
   "lavoro.elementsections.h.stateCorrected": "ha corretto la fase da {from} a {to}, motivo «{comment}»",
   "lavoro.elementsections.h.stakeholder": "ha assegnato il ruolo di {role}",
+  "lavoro.elementsections.h.stakeholderRemoved": "ha tolto il ruolo di {role}",
   "lavoro.elementsections.h.approvalRequested": "ha chiesto l'approvazione",
   "lavoro.elementsections.h.approvalDecided": "ha deciso: {decision}",
   "lavoro.elementsections.h.approvalDecidedComment": "ha deciso: {decision} («{comment}»)",

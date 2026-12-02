@@ -394,6 +394,8 @@ export function describe(
       return t(("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key);
     case "stakeholder":
       return h("stakeholder", { role: field ? roleName(field) : "" });
+    case "stakeholder_removed":
+      return h("stakeholderRemoved", { role: field ? roleName(field) : "" });
     case "approval":
       if (field === "withdrawn")
         return added?.to
