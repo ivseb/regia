@@ -4,6 +4,7 @@
 // CSV e JSON, versioni, corrispondenze) e regole di applicabilità. Pacchetto per l'audit
 // (zip) e report stampabile.
 import { ProposteInAttesa } from "./QuattroOcchi";
+import { AzioneLink } from "./AzioniPronteLink";
 import { EntitySelect, Select } from "../select";
 import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -541,6 +542,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
           )}
           {r.can_edit && (
             <div className="flex flex-col gap-2 md:col-span-2">
+              <AzioneLink nome="norma" oggetto={id} />
               {tenantNA ? (
                 <p className="m-0 text-[13px]">{tr("governance.compliance.non_applicabile_all_organizzazione", { justification: tenantNA.justification, decided_by: tenantNA.decided_by, date: date(tenantNA.decided_at) })}{" "}<button className="btn ml-2" onClick={() => save.mutate(false)} disabled={save.isPending}>{tr("governance.compliance.torna_applicabile")}</button>
                 </p>

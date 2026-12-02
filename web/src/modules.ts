@@ -24,13 +24,13 @@ export const modulesApi = {
 const MODULE_PATHS: Record<ModuleKey, string[]> = {
   demand: [
     "/richieste", "/cruscotto", "/roadmap", "/graduatoria", "/cabina", "/governance", "/approvazioni", "/valutazioni", "/requisiti", "/finanza", "/budget",
-    "/portale", "/configurazione/avanzamento", "/configurazione/valutazioni", "/configurazione/requisiti", "/elenco/impatti",
+    "/portale", "/configurazione/avanzamento", "/configurazione/valutazioni", "/configurazione/requisiti", "/elenco/impatti", "/configurazione/azioni/domanda",
   ],
   projects: ["/progetti", "/configurazione/progetti"],
   work: ["/delivery", "/tempo"],
   knowledge: ["/documenti", "/elenco/documenti"],
-  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni"],
-  grc: ["/conformita", "/audit-spazio", "/privacy", "/rischi", "/crisi", "/elenco/rischi", "/elenco/incidenti", "/elenco/controlli"],
+  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla"],
+  grc: ["/conformita", "/audit-spazio", "/privacy", "/rischi", "/crisi", "/elenco/rischi", "/elenco/incidenti", "/elenco/controlli", "/configurazione/azioni/norma"],
   architecture: ["/architettura", "/elenco/applicazioni", "/elenco/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
   continuity: ["/architettura/continuita", "/configurazione/continuita"],

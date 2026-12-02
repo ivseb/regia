@@ -354,6 +354,7 @@ func (s *Server) Handler() http.Handler {
 	s.mappaRoutes(mux)
 	s.percorsoRoutes(mux)
 	s.coinvolgiRoutes(mux)
+	s.azioniProntePage(mux)
 	s.provaRoutes(mux)
 	s.schedaRoutes(mux)
 	s.percorsoRichiestaRoutes(mux)
