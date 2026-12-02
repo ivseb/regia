@@ -313,11 +313,17 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 		t.Fatalf("team di nuovo automatico: %s", jsonString(h))
 	}
 	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "false_positive"}, http.StatusUnprocessableEntity)
-	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "false_positive", "note": "Il modulo non è raggiungibile"}, http.StatusOK)
+	// Il falso positivo lo segna chi fa sicurezza o il referente del team owner (G21): dm guida
+	// un altro team, la vulnerabilità si salta e si conta tra le riservate.
+	if r := dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "false_positive", "note": "Il modulo non è raggiungibile"}, http.StatusOK); num(r["changed"]) != 0 || num(r["reserved"]) != 1 {
+		t.Fatalf("falso positivo riservato: %v", r)
+	}
+	admin.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "false_positive", "note": "Il modulo non è raggiungibile"}, http.StatusOK)
 	if m := byCVE(admin, "CVE-2026-31003"); m["stage"] != "false_positive" {
 		t.Fatalf("falso positivo: %s", jsonString(m))
 	}
-	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "reopen"}, http.StatusOK)
+	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "reopen"}, http.StatusUnprocessableEntity)
+	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "reopen", "note": "Il modulo ora è esposto"}, http.StatusOK)
 	det := admin.do("GET", V+"/items/"+critID, nil, http.StatusOK)
 	if evs := list(det["events"]); len(evs) < 2 || (obj(evs[0])["kind"] != "start" && obj(evs[1])["kind"] != "start") {
 		t.Fatalf("storia: %v", det["events"])
@@ -461,7 +467,11 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 		t.Fatalf("riapertura automatica: %s", jsonString(c))
 	}
 	// Risolta a mano: resta risolta finché è nei report, poi si chiude da sola.
-	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{critID}, "action": "resolve", "note": "Aggiornato a 4.17.21"}, http.StatusOK)
+	// Una critica la chiude chi fa sicurezza o il referente del team owner, non chiunque modifichi (G21).
+	if r := dm.do("POST", V+"/bulk", map[string]any{"ids": []string{critID}, "action": "resolve", "note": "Aggiornato a 4.17.21"}, http.StatusOK); num(r["changed"]) != 0 || num(r["reserved"]) != 1 {
+		t.Fatalf("critica chiusa senza il permesso: %v", r)
+	}
+	admin.do("POST", V+"/bulk", map[string]any{"ids": []string{critID}, "action": "resolve", "note": "Aggiornato a 4.17.21"}, http.StatusOK)
 	if c := byCVE(admin, "CVE-2026-31001"); c["stage"] != "resolved" {
 		t.Fatalf("risolta: %s", jsonString(c))
 	}

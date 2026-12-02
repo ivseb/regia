@@ -214,12 +214,15 @@ export function MineChip({ q, onChange }: { q?: string; onChange: (q: string | u
   );
 }
 
-/** Banner per chi apre una pagina di lavoro senza poterla modificare. */
-export function ReadOnlyBanner({ what }: { what: string }) {
+/** Banner per chi apre una pagina di lavoro senza poterla modificare. Dice a chi chiedere il
+ *  permesso (from: gli amministratori); al referente del team ricorda che gli sprint li gestisce lui. */
+export function ReadOnlyBanner({ what, from, lead }: { what: string; from?: string[]; lead?: boolean }) {
   const t = useT();
+  const who = from && from.length > 0 ? from.join(", ") : "";
+  const help = lead && who ? t("lavoro.workui.readOnlyLead", { who }) : who ? t("lavoro.workui.readOnlyFrom", { who }) : t("lavoro.workui.readOnlyHelp");
   return (
     <p role="note" className="mx-4 mb-3 mt-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px] md:mx-7">
-      <span className="font-semibold">{t("lavoro.workui.readOnly")}</span> {what} {t("lavoro.workui.readOnlyHelp")}
+      <span className="font-semibold">{lead ? t("lavoro.workui.readOnlyCards") : t("lavoro.workui.readOnly")}</span> {what} {help}
     </p>
   );
 }

@@ -278,6 +278,8 @@ export default {
   "lavoro.mywork.dueBy": "entro {date}",
   "lavoro.mywork.hours": "Ore",
   "lavoro.mywork.noOpen": "Niente di aperto assegnato a te.",
+  "lavoro.mywork.fromProjects": "Dai tuoi progetti",
+  "lavoro.mywork.fromProjectsHint": "Work package e attività di piano dei progetti in cui lavora il tuo team: le ore si registrano qui o dal foglio ore.",
   "lavoro.mywork.hoursOn": "Ore su {key}",
   "lavoro.newrequest.path": "demand / nuova",
   "lavoro.newrequest.title": "Titolo",

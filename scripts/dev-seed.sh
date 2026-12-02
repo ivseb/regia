@@ -35,7 +35,7 @@ $M member add --data "$DATA" --tenant demo --email finanza@demo.test     --name 
 $M member add --data "$DATA" --tenant demo --email dev@demo.test         --name "Anna Moretti" --roles editor || true
 $M member add --data "$DATA" --tenant demo --email dev2@demo.test        --name "Marco Ricci"  --roles editor || true
 # Team valutatori (piano, passo 4): i gruppi li crea il pacchetto di partenza delle valutazioni.
-$M member add --data "$DATA" --tenant demo --email sicurezza@demo.test    --name "Giulia Sala"    --roles assessor --groups Sicurezza || true
+$M member add --data "$DATA" --tenant demo --email sicurezza@demo.test    --name "Giulia Sala"    --roles assessor,security_ops --groups Sicurezza || true
 $M member add --data "$DATA" --tenant demo --email architetture@demo.test --name "Marco Gallo"    --roles assessor --groups Architetture || true
 $M member add --data "$DATA" --tenant demo --email dpo@demo.test          --name "Chiara Russo"   --roles assessor,dpo --groups "Privacy (DPO)" || true
 $M member add --data "$DATA" --tenant demo --email compliance@demo.test   --name "Andrea Fontana" --roles assessor --groups Compliance || true

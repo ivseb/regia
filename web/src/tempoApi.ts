@@ -58,8 +58,17 @@ export type Timesheet = {
   prev_total: number;
   weekly_hours: number;
   absences: Absence[];
+  /** Richiesta di correzione in attesa sulla settimana approvata. */
+  correction: { reason: string; requested_at: string } | null;
+  /** Chi guarda può riaprire la settimana approvata (o lasciarla chiusa). */
+  can_reopen: boolean;
+  /** A chi chiedere se la settimana tocca il periodo chiuso. */
+  lock_contacts: string[];
+  /** Work package e attività di piano dei progetti in cui la persona lavora. */
+  projects: TSSuggestion[];
 };
-export type PendingWeek = { member_id: string; member: string; week: string; minutes: number; submitted_at: string; capacity: number };
+/** Settimana inviata da decidere o, con `correction`, settimana approvata di cui si chiede la correzione. */
+export type PendingWeek = { member_id: string; member: string; week: string; minutes: number; submitted_at: string; capacity: number; correction?: string };
 export type CellInput = { element: string; date: string; duration: string };
 
 // ---------------------------------------------------------------------
@@ -194,7 +203,10 @@ export const tempoApi = {
   withdraw: (week: string) => call<Timesheet>("POST", "/work/timesheet/withdraw", { week }),
   decide: (member: string, week: string, approve: boolean, comment?: string) =>
     call<Timesheet>("POST", "/work/timesheet/decide", { member, week, approve, comment: comment ?? "" }),
-  reopen: (member: string, week: string) => call<void>("POST", "/work/timesheet/reopen", { member, week }),
+  reopen: (member: string, week: string, reason?: string) => call<void>("POST", "/work/timesheet/reopen", { member, week, reason: reason ?? "" }),
+  askCorrection: (week: string, reason: string) => call<Timesheet>("POST", "/work/timesheet/correction", { week, reason }),
+  declineCorrection: (member: string, week: string, reason: string) =>
+    call<Timesheet>("POST", "/work/timesheet/correction/decline", { member, week, reason }),
   pending: () => call<{ items: PendingWeek[] }>("GET", "/work/timesheet/pending"),
   settings: () => call<TimeSettings>("GET", "/work/time/settings"),
   saveSettings: (s: Partial<{ require_approval: boolean; approver_mode: string; approver_id: string; locked_until: string; max_day_minutes: number }>) =>

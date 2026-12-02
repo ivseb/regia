@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/rbac"
 )
 
 // Ciclo di vita delle vulnerabilità (replica/devsecops.md §3.2). Gli stadi:
@@ -31,7 +32,34 @@ var StageNames = map[string]string{
 	"resolved": "risolta", "closed": "chiusa automaticamente", "false_positive": "falso positivo",
 }
 
-func canAct(a engine.Actor) bool { return a.Has("element.write") || CanConfigure(a) }
+// canAct: chi lavora sulle vulnerabilità (prendere in carico, assegnare, chiedere un'eccezione,
+// chiudere, riaprire). Chi modifica gli elementi, chi fa sicurezza (devsecops.vuln) e chi
+// configura DevSecOps.
+func canAct(a engine.Actor) bool { return a.Has("element.write") || canSecure(a) }
+
+// canSecure: chi decide da sicurezza (terza ondata, G21). Chiude anche le critiche e segna i
+// falsi positivi su qualsiasi applicazione; gli altri lo fanno solo sulle applicazioni del team
+// che guidano (reservedFor).
+func canSecure(a engine.Actor) bool { return a.Has(rbac.DevsecopsVuln) || CanConfigure(a) }
+
+// reservedFor sono, tra le vulnerabilità indicate, quelle che l'attore non può chiudere con
+// l'azione: senza il permesso di sicurezza «risolta» non vale sulle critiche e «falso positivo»
+// su nessuna, tranne per il referente del team owner dell'applicazione.
+func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string, action string) ([]string, error) {
+	if canSecure(actor) || (action != "resolve" && action != "false_positive") {
+		return nil, nil
+	}
+	rows, err := tx.Query(ctx, `
+		select f.id::text from findings f
+		left join ext_application a on a.tenant_id = f.tenant_id and a.element_id = f.application_element_id
+		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		where f.id = any($1::uuid[]) and ($2 = 'false_positive' or f.severity = 'critical')
+		  and t.lead_id is distinct from $3::uuid`, ids, action, nullable(actor.MemberID))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
 
 // syncVulnLifecycle allinea stadi, scadenze e team dei finding di un servizio dopo che i
 // report ne hanno cambiato la presenza. Si chiama alla fine di refreshFindings.
@@ -84,6 +112,9 @@ type BulkResult struct {
 	Changed int      `json:"changed"`
 	Skipped int      `json:"skipped"`
 	Notes   []string `json:"notes"`
+	// Reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team
+	// owner dell'applicazione (critiche per «risolta», tutte per «falso positivo»).
+	Reserved int `json:"reserved"`
 }
 
 const maxBulk = 1000
@@ -111,8 +142,16 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.ErrNotFound
 	}
 	openish := []string{"open", "taken", "in_progress"}
+	reserved, err := reservedFor(ctx, tx, actor, ids, in.Action)
+	if err != nil {
+		return nil, err
+	}
+	all := ids
+	if len(reserved) > 0 {
+		ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(reserved, id) })
+		res.Reserved = len(reserved)
+	}
 	var n int
-	var err error
 	switch in.Action {
 	case "take":
 		n, err = s.transition(ctx, tx, actor, ids, []string{"open"}, "take", "taken", note,
@@ -130,6 +169,9 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		n, err = s.transition(ctx, tx, actor, ids, append(slices.Clone(openish), "resolved"), "false_positive", "false_positive", note,
 			"status = 'false_positive', closed_at = $4, closed_reason = 'false_positive'", true)
 	case "reopen":
+		if note == "" {
+			return nil, engine.Required("note", "spiega perché la riapri")
+		}
 		n, err = s.transition(ctx, tx, actor, ids, []string{"resolved", "false_positive"}, "reopen", "open", note,
 			"status = case when f.status = 'false_positive' then 'open' else f.status end, closed_at = null, closed_reason = null, notice_level = 0", true)
 	case "assign":
@@ -140,9 +182,9 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	res.Changed, res.Skipped = n, len(ids)-n
-	if res.Skipped > 0 {
-		res.Notes = append(res.Notes, fmt.Sprintf("%d non cambiate: non erano in uno stadio che ammette «%s»", res.Skipped, bulkName[in.Action]))
+	res.Changed, res.Skipped = n, len(all)-n
+	if wrong := len(ids) - n; wrong > 0 {
+		res.Notes = append(res.Notes, fmt.Sprintf("%d non cambiate: non erano in uno stadio che ammette «%s»", wrong, bulkName[in.Action]))
 	}
 	if in.Action == "reopen" || in.Action == "assign" {
 		// Il tempo ricomincia a scorrere o il team è cambiato: scadenze e team si ricalcolano.
@@ -154,7 +196,14 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	return res, auditEvent(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", map[string]any{"count": res.Changed, "skipped": res.Skipped})
+	payload := map[string]any{"count": res.Changed, "skipped": res.Skipped}
+	if res.Reserved > 0 {
+		payload["reserved"] = res.Reserved
+	}
+	if in.Action == "reopen" {
+		payload["note"] = note
+	}
+	return res, auditEvent(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
 }
 
 var bulkName = map[string]string{"take": "prendi in carico", "start": "in correzione", "resolve": "risolta", "false_positive": "falso positivo",

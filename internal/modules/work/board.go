@@ -336,6 +336,9 @@ type Board struct {
 	CanManage   bool         `json:"can_manage"`
 	CanWork     bool         `json:"can_work"`
 	Truncated   bool         `json:"truncated"`
+	// Lead e AccessFrom: come nel backlog (il referente gestisce gli sprint; chi concede la modifica).
+	Lead       bool     `json:"lead"`
+	AccessFrom []string `json:"access_from"`
 	// Paged: la board legge tutto lo spazio (nessuno sprint) ed è paginata per colonna: Cards ha le
 	// prime PageSize card di ogni colonna (nell'ordine della board) e Columns[].Count è il totale esatto.
 	// Le successive si chiedono con col e after (BoardQuery).
@@ -394,6 +397,15 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	if out.CanWork, err = canWork(ctx, tx, actor, sp.ID); err != nil {
 		return nil, err
+	}
+	out.AccessFrom = []string{}
+	if out.Lead, err = leadsSpace(ctx, tx, actor, sp.ID); err != nil {
+		return nil, err
+	}
+	if !out.CanWork {
+		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+			return nil, err
+		}
 	}
 	if out.Sprints, err = sprintsOf(ctx, tx, sp.ID, false); err != nil {
 		return nil, err

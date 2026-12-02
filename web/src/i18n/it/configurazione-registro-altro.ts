@@ -169,6 +169,8 @@ export default {
   "configurazione.audit.action.timesheet.update": "Foglio ore modificato",
   "configurazione.audit.action.timesheet.withdraw": "Foglio ore ritirato",
   "configurazione.audit.action.timesheet.reopen": "Foglio ore riaperto",
+  "configurazione.audit.action.timesheet.correction_request": "Correzione del foglio ore chiesta",
+  "configurazione.audit.action.timesheet.correction_declined": "Foglio ore lasciato chiuso",
   "configurazione.audit.action.timesheet.approved": "Foglio ore approvato",
   "configurazione.audit.action.timesheet.rejected": "Foglio ore respinto",
   "configurazione.audit.action.work.bulk": "Modifica di più lavori insieme",

@@ -1,16 +1,18 @@
 // Team e capacità (piano, passo 18; replica/work.md «Tempo e team»): le persone di ogni team
 // con ruolo (responsabile o membro), funzione, quota di allocazione e ore a settimana, e le
 // assenze semplici. La capacità del team è la somma delle ore per l'allocazione: la leggono il
-// carico dei team, il timesheet e il report del tempo.
+// carico dei team, il timesheet e il report del tempo. È l'unico posto in cui i team si creano e si
+// gestiscono (verifica di usabilità, F6): la scheda Team in Architettura li mostra e rimanda qui.
 import { EntitySelect, Select } from "../select";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
 import { ErrorNote, date, Loading } from "../ui";
 import { Person } from "./work-ui";
 import { BoardColumnsEditor, SpaceModelCreate } from "./BoardColumnsEditor";
+import { proposeKey } from "../boardKey";
 import { workApi } from "../workApi";
 import { TempoTabs } from "./tempo-ui";
 import { useT } from "../i18n/react";
@@ -47,6 +49,8 @@ export function TeamsPage() {
     onError: setError,
   });
   const people = (members.data?.items ?? []).filter((m) => m.member_type === "standard" || m.member_type === "guest");
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const canCreate = perms.includes("*") || perms.includes("architecture.write") || perms.includes("tenant.admin");
   return (
     <>
       <PageHeader
@@ -72,6 +76,7 @@ export function TeamsPage() {
             }}
           />
         </p>
+        {canCreate && <NewTeamForm />}
         <ErrorNote error={teams.error ?? error} />
         {teams.isPending && <Loading className="m-0 text-muted" />}
         {teams.data?.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.teamspage.noTeams")}</p>}
@@ -90,6 +95,68 @@ export function TeamsPage() {
         <Absences canPickOthers />
       </div>
     </>
+  );
+}
+
+/** Nuovo team con referente e board (chiave e modello): nasce qui, con il suo spazio. */
+function NewTeamForm() {
+  const t = useT();
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [lead, setLead] = useState("");
+  const [boardKey, setBoardKey] = useState("");
+  const [boardModel, setBoardModel] = useState("");
+  const create = useMutation({
+    mutationFn: () => api.createTeam(name.trim(), lead || undefined, { board_key: boardKey.trim().toUpperCase(), board_model: boardModel }),
+    onSuccess: () => {
+      setName("");
+      setLead("");
+      setBoardKey("");
+      setBoardModel("");
+      qc.invalidateQueries({ queryKey: ["tempo", "teams"] });
+      qc.invalidateQueries({ queryKey: ["teams"] });
+      qc.invalidateQueries({ queryKey: ["work", "spaces"] });
+    },
+  });
+  return (
+    <form
+      aria-label={t("governance.architecture.nuovo_team")}
+      className="flex flex-wrap items-end gap-3 border border-hair p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) create.mutate();
+      }}
+    >
+      <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
+        <span className="label text-muted">{t("governance.architecture.nuovo_team")}</span>
+        <input className="field" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="flex w-56 flex-col gap-1">
+        <span className="label text-muted">{t("lavoro.teamspage.newLead")}</span>
+        <EntitySelect kind="member" noneLabel="—" className="field" value={lead} onChange={(v) => setLead(v)} />
+      </label>
+      <label className="flex w-40 flex-col gap-1">
+        <span className="label text-muted">{t("governance.team.chiave")}</span>
+        <input className="field font-mono uppercase" maxLength={20} value={boardKey} placeholder={name.trim() ? proposeKey(name) : ""}
+          pattern="[A-Za-z][A-Za-z0-9_]{0,19}" onChange={(e) => setBoardKey(e.target.value)} aria-describedby="nuovo-team-chiave" />
+      </label>
+      <label className="flex w-56 flex-col gap-1">
+        <span className="label text-muted">{t("governance.team.modello")}</span>
+        <Select className="field" value={boardModel} onChange={(e) => setBoardModel(e.target.value)}>
+          <option value="">{t("governance.team.modello.nessuno")}</option>
+          <option value="scrum">{t("governance.team.modello.scrum")}</option>
+          <option value="kanban">{t("governance.team.modello.kanban")}</option>
+          <option value="supporto">{t("governance.team.modello.supporto")}</option>
+        </Select>
+      </label>
+      <button className="btn btn-primary" disabled={create.isPending || !name.trim()}>
+        {t("lavoro.teamspage.createTeam")}
+      </button>
+      <p id="nuovo-team-chiave" className="m-0 basis-full text-[12.5px] text-muted">{t("governance.team.chiaveAiuto")}</p>
+      <div className="basis-full">
+        <ErrorNote error={create.error} />
+      </div>
+    </form>
   );
 }
 

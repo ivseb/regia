@@ -222,5 +222,8 @@ export default {
   "errors.validation.work.week_approved": "La settimana del {date} è approvata: non si modifica più.",
   "errors.validation.work.week_empty": "La settimana è vuota: non c'è niente da inviare.",
   "errors.validation.work.week_not_pending": "La settimana non è in attesa di approvazione.",
+  "errors.validation.work.week_not_approved": "La settimana non è approvata: le ore si correggono direttamente.",
+  "errors.validation.work.no_correction": "Per questa settimana non c'è una richiesta di correzione.",
+  "errors.validation.work.sprint_reopen_closed": "Si riapre solo uno sprint chiuso.",
   "errors.validation.work.week_submitted": "La settimana del {date} è stata inviata: richiamala per modificarla.",
 } satisfies Source;

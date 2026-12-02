@@ -341,7 +341,7 @@ function OwnerTeamRow({ detail }: { detail: ElementDetail }) {
           </span>
         )}
         {app.team_id && team && !team.lead && (
-          <Link to="/architettura" search={{ tab: "team" }} className="text-[12.5px] text-accent underline">
+          <Link to="/tempo/team" className="text-[12.5px] text-accent underline">
             {t("ruoli.app.openTeams")}
           </Link>
         )}

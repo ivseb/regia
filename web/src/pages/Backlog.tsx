@@ -56,6 +56,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [creating, setCreating] = useState(false);
   const [newSprint, setNewSprint] = useState(false);
   const [closing, setClosing] = useState<SprintView | null>(null);
+  const [reopening, setReopening] = useState<SprintView | null>(null);
   const [editing, setEditing] = useState<SprintView | null>(null);
   const dragged = useRef<BacklogItem | null>(null);
   const [drop, setDrop] = useState<Drop>(null);
@@ -122,7 +123,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
           <EmptyState
             title={t("lavoro.backlog.noSpace")}
             text={t("lavoro.backlog.noSpaceText")}
-            action={<Link to="/architettura" search={{ tab: "team" }} className="btn no-underline">{t("lavoro.backlog.goTeams")}</Link>}
+            action={<Link to="/tempo/team" className="btn no-underline">{t("lavoro.backlog.goTeams")}</Link>}
           />
         </div>
       </>
@@ -198,7 +199,11 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       <div className="flex flex-wrap items-center gap-2 px-4 pt-2 md:px-7">
         <MineChip q={search.q} onChange={(q) => onSearch({ spazio: current, q })} />
       </div>
-      {d && !d.can_work && <div className="pt-2"><ReadOnlyBanner what={t("lavoro.backlog.readOnly")} /></div>}
+      {d && !d.can_work && (
+        <div className="pt-2">
+          <ReadOnlyBanner what={d.can_manage ? t("lavoro.backlog.readOnlyLead") : t("lavoro.backlog.readOnly")} from={d.access_from} lead={d.can_manage} />
+        </div>
+      )}
       <div className="px-4 pt-3 md:px-7">
         <ErrorNote error={error ?? (data.error instanceof ApiError && data.error.span ? null : data.error)} />
       </div>
@@ -243,6 +248,21 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                 {d.can_work && s.category !== "done" && <QuickAdd spaceKey={current} sprint={s.key} target={s.title} footer types={d.create_types} />}
               </section>
             ))}
+            {d.can_manage && (d.closed?.length ?? 0) > 0 && (
+              <section aria-label={t("lavoro.backlog.closedSprints")} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+                <h2 className="label m-0 text-muted">{t("lavoro.backlog.closedSprints")}</h2>
+                {d.closed!.map((s) => (
+                  <span key={s.id} className="flex items-baseline gap-2">
+                    <Link to="/e/$key" params={{ key: s.key }} className="text-fg no-underline hover:text-accent">
+                      {s.title}
+                    </Link>
+                    <button className="text-[12px] text-accent underline" onClick={() => setReopening(s)}>
+                      {t("lavoro.backlog.reopenSprint")}
+                    </button>
+                  </span>
+                ))}
+              </section>
+            )}
             <section aria-label={t("lavoro.backlog.name")} className="flex flex-col gap-1.5">
               <div className="flex items-baseline gap-3 border-b-2 border-rule pb-1.5">
                 <h2 className="m-0 text-[15px] font-bold">{t("lavoro.backlog.name")}</h2>
@@ -276,6 +296,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       )}
       {newSprint && <SprintDialog spaceKey={current} onClose={() => setNewSprint(false)} />}
       {editing && <SprintDialog spaceKey={current} sprint={editing} onClose={() => setEditing(null)} />}
+      {reopening && <ReopenDialog sprint={reopening} onClose={() => setReopening(null)} onDone={() => (setReopening(null), refresh())} />}
       {closing && d && <CloseDialog sprint={closing} others={d.sprints.filter((s) => s.id !== closing.id)} onClose={() => setClosing(null)} />}
     </>
   );
@@ -618,6 +639,34 @@ function CloseDialog({ sprint, others, onClose }: { sprint: SprintView; others: 
       <button className="btn btn-primary self-start" disabled={close.isPending} onClick={() => close.mutate()}>
         {t("lavoro.backlog.closeSprint")}
       </button>
+    </Dialog>
+  );
+}
+
+/** Riapre uno sprint chiuso con il motivo (il processo lo chiede; resta nella storia dello sprint). */
+function ReopenDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose: () => void; onDone: () => void }) {
+  const t = useT();
+  const [reason, setReason] = useState("");
+  const reopen = useMutation({ mutationFn: () => workApi.reopenSprint(sprint.key, reason.trim()), onSuccess: onDone });
+  return (
+    <Dialog title={t("lavoro.backlog.reopenTitle", { sprint: sprint.title })} onClose={onClose}>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (reason.trim()) reopen.mutate();
+        }}
+      >
+        <p className="m-0 text-[13px] text-muted">{t("lavoro.backlog.reopenIntro")}</p>
+        <label className="flex flex-col gap-1">
+          <span className="label text-muted">{t("lavoro.backlog.reopenReason")}</span>
+          <textarea className="field" rows={3} required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <ErrorNote error={reopen.error} />
+        <button className="btn btn-primary self-start" disabled={reopen.isPending || !reason.trim()}>
+          {t("lavoro.backlog.reopenSprint")}
+        </button>
+      </form>
     </Dialog>
   );
 }

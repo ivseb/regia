@@ -21,7 +21,7 @@ const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, string> }
   organizzazione: { to: "/profilo" },
   moduli: { to: "/configurazione/moduli" },
   persone: { to: "/configurazione/persone" },
-  team: { to: "/architettura", search: { tab: "team" } },
+  team: { to: "/tempo/team" },
   processo: { to: "/processi" },
   organi: { to: "/governance" },
   norme: { to: "/conformita", search: { tab: "cataloghi" } },

@@ -211,6 +211,10 @@ export function Describe({ n }: { n: Notification }) {
           return R(`timesheet.${ev}`, { week });
         case "rejected":
           return R("timesheet.rejected", { week, comment: str(p.comment) });
+        case "correction":
+          return R("timesheet.correction", { member: str(p.member), week, comment: str(p.comment) });
+        case "correction_declined":
+          return R("timesheet.correction_declined", { week, comment: str(p.comment) });
       }
       return R("timesheet.plain", { week });
     }
@@ -381,7 +385,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </Link>
       ) : n.kind === "timesheet" ? (
-        <Link to="/tempo" search={{ settimana: str(n.payload.week) || undefined, persona: n.payload.event === "submitted" ? str(n.payload.member_id) || undefined : undefined }} className={cls} onClick={() => onOpen(n)}>
+        <Link to="/tempo" search={{ settimana: str(n.payload.week) || undefined, persona: n.payload.event === "submitted" || n.payload.event === "correction" ? str(n.payload.member_id) || undefined : undefined }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.element_key && n.type === "review" ? (

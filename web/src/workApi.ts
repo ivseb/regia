@@ -92,6 +92,9 @@ export type Board = {
   can_manage: boolean;
   can_work: boolean;
   truncated: boolean;
+  /** Chi guarda guida il team o lo spazio; chi concede il permesso di modifica (per il riquadro di sola lettura). */
+  lead?: boolean;
+  access_from?: string[];
   /** Senza sprint la board è paginata per colonna: le prime card di ognuna, i totali esatti nelle colonne. */
   paged?: boolean;
   page_size?: number;
@@ -133,6 +136,10 @@ export type Backlog = {
   can_work: boolean;
   truncated: boolean;
   create_types: CreateType[];
+  /** Gli ultimi sprint chiusi, da riaprire (solo per chi gestisce gli sprint). */
+  closed?: SprintView[];
+  lead?: boolean;
+  access_from?: string[];
   /** Solo con la paginazione: totale del backlog (senza sprint) e se dopo le voci caricate ce ne sono altre. */
   backlog_total?: number;
   more?: boolean;
@@ -182,6 +189,8 @@ export type Delivery = {
   space?: Ref;
 };
 
+/** Voce di piano di un progetto in cui la persona lavora (work package o attività). */
+export type PlanItem = { id: string; key: string; title: string; type: string; state: string; project: string; project_title: string; assigned: boolean };
 export type MyItem = {
   id: string;
   key: string;
@@ -239,6 +248,7 @@ export const workApi = {
   updateSprint: (ref: string, s: SprintInput) => call<Element>("PATCH", `/work/sprints/${q(ref)}`, s),
   startSprint: (ref: string) => call<Element>("POST", `/work/sprints/${q(ref)}/start`),
   closeSprint: (ref: string, move_to: string) => call<Element>("POST", `/work/sprints/${q(ref)}/close`, { move_to }),
+  reopenSprint: (ref: string, comment: string) => call<Element>("POST", `/work/sprints/${q(ref)}/reopen`, { comment }),
   burndown: (ref: string) => call<Burndown>("GET", `/work/sprints/${q(ref)}/burndown`),
   rank: (ref: string, after?: string, before?: string) => call<{ rank: string }>("PUT", `/work/elements/${q(ref)}/rank`, { after: after ?? "", before: before ?? "" }),
   assign: (ref: string, member_id: string) => call<Element>("PUT", `/work/elements/${q(ref)}/assignee`, { member_id }),
@@ -249,7 +259,7 @@ export const workApi = {
   deleteTime: (id: string) => call<void>("DELETE", `/work/time/${q(id)}`),
   delivery: (ref: string) => call<Delivery>("GET", `/work/elements/${q(ref)}/delivery`),
   createEpic: (impact: string) => call<Element>("POST", `/work/impacts/${q(impact)}/epic`),
-  mine: () => call<{ items: MyItem[] }>("GET", "/work/me"),
+  mine: () => call<{ items: MyItem[]; plan?: PlanItem[] }>("GET", "/work/me"),
 };
 
 /** Lettera del tipo sulle card (E, S, T, B). */

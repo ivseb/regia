@@ -74,6 +74,7 @@ func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if ok, err := canManageSprints(ctx, tx, actor, sp.ID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
+	actor = sprintActor(actor)
 	start, err := parseDay("start", in.Start)
 	if err != nil {
 		return nil, err
@@ -138,6 +139,7 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
+	actor = sprintActor(actor)
 	if in.Title != nil {
 		t := strings.TrimSpace(*in.Title)
 		if t == "" || len(t) > 200 {
@@ -201,11 +203,37 @@ func (s *Service) StartSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
+	actor = sprintActor(actor)
 	to, err := s.phaseOfCategory(ctx, tx, el, "in_progress")
 	if err != nil {
 		return nil, err
 	}
 	return s.eng.Transition(ctx, tx, actor, el.ID, to, "", engine.TransitionOpts{})
+}
+
+// ReopenSprint riporta attivo uno sprint chiuso, con il motivo (il processo lo chiede; gate: un
+// solo sprint attivo). L'impegno fotografato all'avvio resta quello.
+func (s *Service) ReopenSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, comment string) (*engine.Element, error) {
+	el, err := s.sprint(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	if el.StateCategory != "done" {
+		return nil, engine.InvalidCode("validation.work.sprint_reopen_closed", "sprint", "si riapre solo uno sprint chiuso")
+	}
+	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, firstErr(err, engine.ErrForbidden)
+	}
+	comment = strings.TrimSpace(comment)
+	if comment == "" {
+		return nil, engine.Required("comment", "spiega perché riapri lo sprint")
+	}
+	actor = sprintActor(actor)
+	to, err := s.phaseOfCategory(ctx, tx, el, "in_progress")
+	if err != nil {
+		return nil, err
+	}
+	return s.eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
 }
 
 // CloseSprint sposta gli incompiuti (next = primo sprint pianificato, backlog, oppure la
@@ -221,6 +249,7 @@ func (s *Service) CloseSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
+	actor = sprintActor(actor)
 	to, err := s.phaseOfCategory(ctx, tx, el, "done")
 	if err != nil {
 		return nil, err
@@ -404,6 +433,12 @@ type Backlog struct {
 	CanManage  bool              `json:"can_manage"`
 	CanWork    bool              `json:"can_work"`
 	Truncated  bool              `json:"truncated"`
+	// Closed: gli ultimi sprint chiusi, da riaprire (solo per chi gestisce gli sprint).
+	Closed []SprintView `json:"closed"`
+	// Lead: l'attore guida il team o lo spazio (gestisce gli sprint anche in sola lettura).
+	Lead bool `json:"lead"`
+	// AccessFrom: chi concede il permesso di modifica (amministratori), per il riquadro di sola lettura.
+	AccessFrom []string `json:"access_from"`
 	// CreateTypes: i tipi che «Nuovo elemento» propone (quelli della board dello spazio).
 	CreateTypes []CreateType `json:"create_types"`
 	// Solo con la paginazione (BacklogPage.Limit > 0): totale del backlog senza sprint (calcolato
@@ -440,6 +475,26 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if out.CanWork, err = canWork(ctx, tx, actor, sp.ID); err != nil {
 		return nil, err
+	}
+	out.Closed, out.AccessFrom = []SprintView{}, []string{}
+	if out.Lead, err = leadsSpace(ctx, tx, actor, sp.ID); err != nil {
+		return nil, err
+	}
+	if !out.CanWork {
+		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+			return nil, err
+		}
+	}
+	if out.CanManage {
+		all, err := sprintsOf(ctx, tx, sp.ID, true)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range all {
+			if x.Category == "done" && len(out.Closed) < 3 {
+				out.Closed = append(out.Closed, SprintView{SprintRef: x})
+			}
+		}
 	}
 	sprints, err := sprintsOf(ctx, tx, sp.ID, false)
 	if err != nil {

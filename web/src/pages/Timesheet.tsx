@@ -46,6 +46,10 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   const [error, setError] = useState<unknown>(null);
   const [rules, setRules] = useState(false);
   const [rejecting, setRejecting] = useState<{ member: string; week: string; name: string } | null>(null);
+  // Correzione delle ore approvate (G2): la richiesta della persona, la riapertura e il «lascia chiusa».
+  const [asking, setAsking] = useState(false);
+  const [reopening, setReopening] = useState<{ member: string; week: string; name: string } | null>(null);
+  const [declining, setDeclining] = useState<{ member: string; week: string; name: string } | null>(null);
   const [day, setDay] = useState(() => Math.min(6, Math.max(0, (new Date().getDay() + 6) % 7)));
   useEffect(() => setExtra([]), [week, person]);
   const d = ts.data;
@@ -104,10 +108,21 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
     onError: setError,
   });
   const reopen = useMutation({
-    mutationFn: () => tempoApi.reopen(d!.member_id, week),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tempo"] }),
+    mutationFn: (v: { member: string; week: string; reason: string }) => tempoApi.reopen(v.member, v.week, v.reason),
+    onSuccess: () => (setReopening(null), qc.invalidateQueries({ queryKey: ["tempo"] })),
     onError: setError,
   });
+  const ask = useMutation({
+    mutationFn: (reason: string) => tempoApi.askCorrection(week, reason),
+    onSuccess: (fresh) => (setAsking(false), after(fresh)),
+    onError: setError,
+  });
+  const decline = useMutation({
+    mutationFn: (v: { member: string; week: string; reason: string }) => tempoApi.declineCorrection(v.member, v.week, v.reason),
+    onSuccess: () => (setDeclining(null), qc.invalidateQueries({ queryKey: ["tempo"] })),
+    onError: setError,
+  });
+  const lockedDays = d?.days.filter((x) => x.locked) ?? [];
 
   const go = (w: string) => onSearch({ settimana: w === mondayOf() ? undefined : w, persona: person });
   const thisWeek = week === mondayOf();
@@ -121,9 +136,21 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         title={person && d ? t("lavoro.timesheet.titleOf", { name: d.member }) : t("lavoro.timesheet.title")}
         actions={
           d?.settings.can_edit && (
-            <button className="btn" onClick={() => setRules(true)}>
-              {t("lavoro.timesheet.rules")}
-            </button>
+            <>
+              <label className="flex items-center gap-2 text-[12.5px]">
+                <span className="text-muted">{t("lavoro.timesheet.personPicker")}</span>
+                <EntitySelect
+                  kind="member"
+                  noneLabel={t("lavoro.timesheet.personMe")}
+                  className="field w-[200px] py-1"
+                  value={person ?? ""}
+                  onChange={(v) => onSearch({ settimana: search.settimana, persona: v || undefined })}
+                />
+              </label>
+              <button className="btn" onClick={() => setRules(true)}>
+                {t("lavoro.timesheet.rules")}
+              </button>
+            </>
           )
         }
       />
@@ -140,7 +167,9 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
         {!person && (pending.data?.items.length ?? 0) > 0 && (
           <PendingPanel items={pending.data!.items} busy={decide.isPending} onOpen={(p) => onSearch({ settimana: p.week, persona: p.member_id })}
             onApprove={(p) => decide.mutate({ member: p.member_id, week: p.week, approve: true })}
-            onReject={(p) => setRejecting({ member: p.member_id, week: p.week, name: p.member })} />
+            onReject={(p) => setRejecting({ member: p.member_id, week: p.week, name: p.member })}
+            onReopen={(p) => setReopening({ member: p.member_id, week: p.week, name: p.member })}
+            onDecline={(p) => setDeclining({ member: p.member_id, week: p.week, name: p.member })} />
         )}
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -200,9 +229,19 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
                 </button>
               </>
             )}
-            {d && !d.mine && d.status === "approved" && d.settings.can_edit && (
-              <button className="btn" onClick={() => reopen.mutate()}>
+            {d && d.status === "approved" && d.can_reopen && (!d.mine || d.settings.can_edit) && (
+              <button className="btn" onClick={() => setReopening({ member: d.member_id, week, name: d.member })}>
                 {t("lavoro.timesheet.reopen")}
+              </button>
+            )}
+            {d && !d.mine && d.status === "approved" && d.can_reopen && d.correction && (
+              <button className="btn" onClick={() => setDeclining({ member: d.member_id, week, name: d.member })}>
+                {t("lavoro.timesheet.keepClosed")}
+              </button>
+            )}
+            {d?.mine && d.status === "approved" && !d.correction && !d.can_reopen && (
+              <button className="btn" onClick={() => setAsking(true)}>
+                {t("lavoro.timesheet.askCorrection")}
               </button>
             )}
           </span>
@@ -223,8 +262,23 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
           </p>
         )}
         {d?.status === "approved" && (
-          <p role="status" className="m-0 border border-ok px-3 py-2 text-[13px]">
-            {d.decided_by ? t("lavoro.timesheet.approvedBy", { name: d.decided_by }) : t("lavoro.timesheet.approved")}
+          <div role="status" className="m-0 flex flex-col gap-1 border border-ok px-3 py-2 text-[13px]">
+            <span>{d.decided_by ? t("lavoro.timesheet.approvedBy", { name: d.decided_by }) : t("lavoro.timesheet.approved")}</span>
+            {d.mine && !d.correction && !d.can_reopen && <span className="text-muted">{t("lavoro.timesheet.correctionHint")}</span>}
+            {d.correction && (
+              <span>
+                {d.mine
+                  ? t("lavoro.timesheet.correctionMine", { date: date(d.correction.requested_at), reason: d.correction.reason })
+                  : t("lavoro.timesheet.correctionOther", { name: d.member, date: date(d.correction.requested_at), reason: d.correction.reason })}
+              </span>
+            )}
+          </div>
+        )}
+        {d && lockedDays.length > 0 && d.settings.locked_until && (
+          <p role="note" className="m-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px]">
+            {d.lock_contacts.length > 0
+              ? t("lavoro.timesheet.lockedWhy", { date: date(d.settings.locked_until), who: d.lock_contacts.join(", ") })
+              : t("lavoro.timesheet.lockedWhyNobody", { date: date(d.settings.locked_until) })}
           </p>
         )}
         {d && d.absences.length > 0 && (
@@ -259,6 +313,40 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
       {rejecting && (
         <Dialog title={t("lavoro.timesheet.rejectTitle", { name: rejecting.name })} onClose={() => setRejecting(null)}>
           <RejectForm busy={decide.isPending} onSubmit={(comment) => decide.mutate({ member: rejecting.member, week: rejecting.week, approve: false, comment })} />
+        </Dialog>
+      )}
+      {asking && d && (
+        <Dialog title={t("lavoro.timesheet.askTitle")} onClose={() => setAsking(false)}>
+          <ReasonForm
+            busy={ask.isPending}
+            intro={t("lavoro.timesheet.askIntro", { who: d.decided_by ?? t("lavoro.timesheet.approverFallback") })}
+            label={t("lavoro.timesheet.askLabel")}
+            button={t("lavoro.timesheet.askSend")}
+            required
+            onSubmit={(reason) => ask.mutate(reason)}
+          />
+        </Dialog>
+      )}
+      {reopening && (
+        <Dialog title={t("lavoro.timesheet.reopenTitle", { name: reopening.name })} onClose={() => setReopening(null)}>
+          <ReasonForm
+            busy={reopen.isPending}
+            intro={t("lavoro.timesheet.reopenIntro")}
+            label={t("lavoro.timesheet.reopenLabel")}
+            button={t("lavoro.timesheet.reopen")}
+            onSubmit={(reason) => reopen.mutate({ ...reopening, reason })}
+          />
+        </Dialog>
+      )}
+      {declining && (
+        <Dialog title={t("lavoro.timesheet.keepClosedTitle", { name: declining.name })} onClose={() => setDeclining(null)}>
+          <ReasonForm
+            busy={decline.isPending}
+            label={t("lavoro.timesheet.reason")}
+            button={t("lavoro.timesheet.keepClosed")}
+            required
+            onSubmit={(reason) => decline.mutate({ ...declining, reason })}
+          />
         </Dialog>
       )}
     </>
@@ -565,13 +653,14 @@ function AddPanel({ d, rows, onAdd }: { d: TS; rows: TSRow[]; onAdd: (s: TSSugge
       const words = debounced.replace(/[:",*]/g, " ").split(/\s+/).filter(Boolean);
       const last = words.pop() ?? "";
       const tail = last.length >= 2 ? `${last}*` : last;
-      return api.search(`tipo: epic, story, task, bug ${[...words, tail].join(" ")}`, undefined, 8);
+      return api.search(`tipo: epic, story, task, bug, work_package, plan_activity ${[...words, tail].join(" ")}`, undefined, 8);
     },
     enabled: debounced.length >= 2,
     staleTime: 30_000,
   });
   const assigned = d.assigned.filter((s) => !have.has(s.id));
   const previous = d.previous.filter((s) => !have.has(s.id));
+  const projects = (d.projects ?? []).filter((s) => !have.has(s.id));
   return (
     <section aria-label={t("lavoro.timesheet.addItems")} className="flex flex-col gap-3 border-t border-hair pt-4">
       <div className="relative max-w-[520px]">
@@ -606,6 +695,7 @@ function AddPanel({ d, rows, onAdd }: { d: TS; rows: TSRow[]; onAdd: (s: TSSugge
       <div className="grid gap-4 md:grid-cols-2">
         <Suggestions title={t("lavoro.timesheet.assignedToYou")} empty={t("lavoro.timesheet.assignedEmpty")} items={assigned} onAdd={onAdd} />
         <Suggestions title={t("lavoro.timesheet.workedLastWeek")} empty={t("lavoro.timesheet.workedEmpty")} items={previous} onAdd={onAdd} showMinutes />
+        {projects.length > 0 && <Suggestions title={t("lavoro.timesheet.fromProjects")} empty="" items={projects} onAdd={onAdd} />}
       </div>
     </section>
   );
@@ -690,7 +780,7 @@ function CopyMenu({ busy, disabled, hint, onRows, onAll }: { busy: boolean; disa
 // ---------------------------------------------------------------------
 // Approvazioni
 
-function PendingPanel({ items, busy, onOpen, onApprove, onReject }: { items: PendingWeek[]; busy: boolean; onOpen: (p: PendingWeek) => void; onApprove: (p: PendingWeek) => void; onReject: (p: PendingWeek) => void }) {
+function PendingPanel({ items, busy, onOpen, onApprove, onReject, onReopen, onDecline }: { items: PendingWeek[]; busy: boolean; onOpen: (p: PendingWeek) => void; onApprove: (p: PendingWeek) => void; onReject: (p: PendingWeek) => void; onReopen: (p: PendingWeek) => void; onDecline: (p: PendingWeek) => void }) {
   const t = useT();
   return (
     <section aria-label={t("lavoro.timesheet.toApprove")} className="flex flex-col gap-1 border-2 border-rule p-3">
@@ -702,6 +792,7 @@ function PendingPanel({ items, busy, onOpen, onApprove, onReject }: { items: Pen
           <li key={p.member_id + p.week} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair py-2 last:border-b-0">
             <span className="min-w-[140px] flex-1">
               <strong>{p.member}</strong> <span className="text-muted">· {weekLabel(p.week)}</span>
+              {p.correction != null && <span className="block text-[12.5px]">{t("lavoro.timesheet.asksCorrection", { reason: p.correction })}</span>}
             </span>
             <span className="font-mono text-[12.5px] tabular">
               {totalText(p.minutes)}
@@ -711,12 +802,25 @@ function PendingPanel({ items, busy, onOpen, onApprove, onReject }: { items: Pen
               <button className="btn px-2.5 py-1" onClick={() => onOpen(p)}>
                 {t("lavoro.timesheet.look")}
               </button>
-              <button className="btn btn-primary px-2.5 py-1" disabled={busy} onClick={() => onApprove(p)}>
-                {t("lavoro.timesheet.approve")}
-              </button>
-              <button className="btn btn-danger px-2.5 py-1" onClick={() => onReject(p)}>
-                {t("lavoro.timesheet.reject")}
-              </button>
+              {p.correction != null ? (
+                <>
+                  <button className="btn btn-primary px-2.5 py-1" onClick={() => onReopen(p)}>
+                    {t("lavoro.timesheet.reopen")}
+                  </button>
+                  <button className="btn px-2.5 py-1" onClick={() => onDecline(p)}>
+                    {t("lavoro.timesheet.keepClosed")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="btn btn-primary px-2.5 py-1" disabled={busy} onClick={() => onApprove(p)}>
+                    {t("lavoro.timesheet.approve")}
+                  </button>
+                  <button className="btn btn-danger px-2.5 py-1" onClick={() => onReject(p)}>
+                    {t("lavoro.timesheet.reject")}
+                  </button>
+                </>
+              )}
             </span>
           </li>
         ))}
@@ -742,6 +846,29 @@ function RejectForm({ busy, onSubmit }: { busy: boolean; onSubmit: (comment: str
       </label>
       <button className="btn btn-danger self-start" disabled={busy || !text.trim()}>
         {t("lavoro.timesheet.reject")}
+      </button>
+    </form>
+  );
+}
+
+/** Motivo di una richiesta di correzione, di una riapertura o di un «lascia chiusa». */
+function ReasonForm({ busy, intro, label, button, required, onSubmit }: { busy: boolean; intro?: string; label: string; button: string; required?: boolean; onSubmit: (reason: string) => void }) {
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!required || text.trim()) onSubmit(text.trim());
+      }}
+    >
+      {intro && <p className="m-0 text-[13px] text-muted">{intro}</p>}
+      <label className="flex flex-col gap-1">
+        <span className="label text-muted">{label}</span>
+        <textarea className="field" rows={3} required={required} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <button className="btn btn-primary self-start" disabled={busy || (required && !text.trim())}>
+        {button}
       </button>
     </form>
   );

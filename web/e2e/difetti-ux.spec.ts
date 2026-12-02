@@ -26,7 +26,17 @@ test("board su telefono: si apre sulla prima colonna con schede", async ({ page 
 });
 
 test("sprint: chi ha la sola lettura non vede i pulsanti e il server rifiuta", async ({ page }) => {
-  await login(page, "lead"); // referente del team Web, ruolo di sola lettura
+  // Il referente del team Web (ruolo di sola lettura) gestisce gli sprint del suo team (G19): vede
+  // «Nuovo sprint» e il riquadro gli dice chi concede la modifica delle card.
+  await login(page, "lead");
+  await page.goto("/delivery/backlog?spazio=WEB");
+  await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nuovo sprint" })).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: "Card in sola lettura" })).not.toContainText("referente del team");
+
+  // Chi legge e basta, senza guidare il team, non vede i pulsanti e il server rifiuta.
+  await page.context().clearCookies();
+  await login(page, "sponsor");
   await page.goto("/delivery/backlog?spazio=WEB");
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   await expect(page.getByRole("region").first()).toBeVisible();
