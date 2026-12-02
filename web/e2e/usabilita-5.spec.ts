@@ -91,3 +91,12 @@ test("il fuoco va sul primo campo di «Nuova regola» e del santo patrono", asyn
   await page.getByTestId("calendario-aggiungi-patron").click();
   await expect(page.getByTestId("calendario-giorno-speciale").last().getByLabel(/Nome del giorno speciale/)).toBeFocused();
 });
+
+test("Sicurezza operativa segnala un rischio dal cruscotto dei rischi", async ({ page }) => {
+  await login(page, "sicurezza");
+  await page.goto("/rischi");
+  await page.getByRole("link", { name: "Segnala un rischio" }).click();
+  await expect(page).toHaveURL(/tab=rischi.*segnala=true|segnala=true.*tab=rischi/);
+  // Il modulo è già aperto: il campo del rischio si compila subito.
+  await expect(page.locator("form").getByText("Rischio", { exact: true }).first()).toBeVisible();
+});

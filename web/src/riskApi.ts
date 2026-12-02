@@ -352,7 +352,7 @@ export type Dashboard = {
   open_incidents: IncidentItem[];
   open_notifications: Notification[];
   settings: Settings;
-  can: { risk: boolean; incident: boolean; manage_incidents: boolean };
+  can: { risk: boolean; incident: boolean; manage_incidents: boolean; report_risk?: boolean };
 };
 
 export type Column = { key: string; label: string };

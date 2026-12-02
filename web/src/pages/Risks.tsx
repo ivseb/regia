@@ -57,14 +57,14 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
       </div>
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
         {tab === "cruscotto" && <DashboardTab />}
-        {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write")} admin={hasPerm(perms, "risk.admin")} />}
+        {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write") || hasPerm(perms, "risk.report")} admin={hasPerm(perms, "risk.admin")} />}
         {tab === "fornitori" && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
         {tab === "entita" && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <EntitiesTab />
           </Suspense>
         )}
-        {tab === "incidenti" && <IncidentsTab canReport={hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage")} />}
+        {tab === "incidenti" && <IncidentsTab canReport={hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage") || hasPerm(perms, "risk.report")} />}
         {tab === "configurazione" && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <RiskConfig />
@@ -98,6 +98,13 @@ function DashboardTab() {
     .map((r) => ({ key: r.key, from: { l: r.inherent!.likelihood, i: r.inherent!.impact }, to: { l: r.residual!.likelihood, i: r.residual!.impact } }));
   return (
     <>
+      {d.can.report_risk && (
+        <div>
+          <Link to="/rischi" search={{ tab: "rischi", segnala: true }} className="btn btn-primary no-underline">
+            {tr("usabilita.b4.risk.segnala")}
+          </Link>
+        </div>
+      )}
       <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.heatmap")}>
           <SectionTitle
@@ -339,7 +346,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
     oltre_soglia: s.oltre,
   };
   const reg = useQuery({ queryKey: ["risk", "register", f], queryFn: () => riskApi.risks(f) });
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(!!s.segnala);
   const set = (k: keyof RiskFilter, v: string | boolean) => {
     if (k === "fase") setSearch({ fase: v === "" ? "tutte" : v === "aperti" ? undefined : String(v) });
     else if (k === "oltre_soglia") setSearch({ oltre: v ? true : undefined });
