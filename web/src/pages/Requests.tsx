@@ -57,7 +57,7 @@ export function Requests() {
   const renderTitle = useCallback(
     (el: Element) => (
       <Link to="/richieste" search={{ ...search, sel: el.key }} className="font-medium text-fg no-underline hover:underline">
-        <ElementTitle type={el.type} title={el.title} />
+        <ElementTitle type={el.type} title={el.title} confidential={el.confidential} />
       </Link>
     ),
     [search],
@@ -134,7 +134,7 @@ export function Requests() {
                       className="font-medium text-fg no-underline hover:underline"
                       aria-current={active ? "true" : undefined}
                     >
-                      <ElementTitle type={el.type} title={el.title} />
+                      <ElementTitle type={el.type} title={el.title} confidential={el.confidential} />
                     </Link>
                     {el.tags && el.tags.length > 0 && <TagChips tags={el.tags} onPick={(n) => onQuery(withLabel(query, n))} className="mt-1 block" />}
                   </td>
@@ -237,7 +237,7 @@ function Detail({ refKey }: { refKey: string }) {
             </div>
             <h2 className="m-0 text-[20px] leading-[1.15] font-bold tracking-[-0.015em]">
               <Link to="/e/$key" params={{ key }} className="text-fg no-underline hover:underline">
-                <ElementTitle type={d.element.type} title={d.element.title} />
+                <ElementTitle type={d.element.type} title={d.element.title} confidential={d.element.confidential} />
               </Link>
             </h2>
             {d.demand?.is_mandatory && (

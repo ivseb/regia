@@ -388,6 +388,8 @@ export function describe(
       return added?.comment
         ? h("stateComment", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added.comment) })
         : h("state", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?") });
+    case "confidential":
+      return t(("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key);
     case "stakeholder":
       return h("stakeholder", { role: field ? roleName(field) : "" });
     case "approval":

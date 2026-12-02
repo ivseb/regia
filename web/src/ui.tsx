@@ -4,6 +4,7 @@ import { tr } from "./i18n/core";
 import { useT } from "./i18n/react";
 import { fmtDate, fmtRelative, fmtNumber } from "./i18n/format";
 import { useStateName } from "./stateLabels";
+import { ConfidentialMark } from "./riservatezza";
 
 // Fasi fuori dal percorso principale dello stage-gate (sospensioni, esiti negativi):
 // le decide il processo (off_path); i nomi sono il ripiego per i workflow semplici.
@@ -174,12 +175,13 @@ export function titleParts(type: string | undefined, title: string): { main: str
 }
 
 /** Titolo di un elemento con, se serve, l'etichetta di contesto (vedi titleParts). */
-export function ElementTitle({ type, title }: { type?: string; title: string }) {
+export function ElementTitle({ type, title, confidential }: { type?: string; title: string; confidential?: boolean }) {
   const t = useT();
   const { main, context } = titleParts(type, title);
   return (
     <>
       {main}
+      {confidential && <ConfidentialMark />}
       {context && <span className="ml-2 text-[12px] font-normal text-muted">{t("common.contextRequest", { name: context })}</span>}
     </>
   );

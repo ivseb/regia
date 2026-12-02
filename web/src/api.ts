@@ -1,6 +1,7 @@
 // Client dell'API. Sarà sostituito dal client generato da OpenAPI; i tipi rispecchiano le risposte del backend.
 import type { QDefinition, QEvaluation } from "./condition";
 import type { FieldView } from "./fieldsApi";
+import type { Confidentiality } from "./riservatezzaApi";
 import { errorText } from "./i18n/core";
 
 export type Membership = { tenant_id: string; slug: string; name: string; member_id: string; member_type: string;
@@ -63,6 +64,8 @@ export type Element = {
   demand?: DemandColumn;
   /** Etichette (tag) dell'elemento, nelle liste. */
   tags?: Tag[];
+  /** Richiesta riservata, o figlia di una riservata: negli elenchi mostra «Riservata». */
+  confidential?: boolean;
 };
 
 /** Etichetta (tag) di un elemento. */
@@ -139,6 +142,8 @@ export type ElementDetail = {
   application?: Application;
   // Campi personalizzati del tipo con valore, visibilità e obbligatorietà (fieldsApi.ts).
   custom_fields?: FieldView[];
+  /** Riservatezza della richiesta e chi la vede (riservatezzaApi.ts). */
+  confidential?: Confidentiality;
 };
 
 // Architettura (sdlc.md §3-4): catalogo e analisi tecnica delle richieste.
