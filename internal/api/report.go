@@ -265,9 +265,19 @@ func (s *Server) deletePortalDraft(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) submitPortalDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*engine.Element, error) {
-		return s.report.SubmitDraft(r.Context(), tx, actorOf(r, p), s.demand, r.PathValue("id"))
+	var el *engine.Element
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		var err error
+		el, err = s.report.SubmitDraft(r.Context(), tx, actorOf(r, p), s.demand, r.PathValue("id"))
+		return err
 	})
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	// Analisi all'invio (se accesa) di una richiesta di business: in background, dopo l'invio.
+	s.startSubmitAnalysis(r, p, el)
+	writeJSON(w, http.StatusCreated, el)
 }
 
 func (s *Server) portalRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

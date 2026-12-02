@@ -387,12 +387,15 @@ type Status struct {
 	// MCP: il server MCP è acceso; la scheda mostra anche le proposte scritte da un client MCP
 	// (casi di test, story, impatti) quando le funzioni di Regia non sono pronte.
 	MCP bool `json:"mcp"`
+	// SubmitAnalysis: l'analisi all'invio delle richieste è accesa (con l'AI accesa): il form della
+	// nuova richiesta lo dice, perché dopo il salvataggio arrivano le proposte nella scheda Analisi.
+	SubmitAnalysis bool `json:"submit_analysis"`
 }
 
 // StatusFor dice se l'assistente è usabile nel tenant.
 func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 	t, st, err := s.Resolve(ctx, tx, "assistente")
-	out := Status{Enabled: st.Enabled, RetentionDays: st.RetentionDays, MCP: st.MCPEnabled}
+	out := Status{Enabled: st.Enabled, RetentionDays: st.RetentionDays, MCP: st.MCPEnabled, SubmitAnalysis: st.Enabled && st.SubmitAnalysis}
 	var ae *Error
 	if err != nil && !errors.As(err, &ae) {
 		return out, err

@@ -6,6 +6,7 @@ import { api, type ElementDetail, type Impact } from "../api";
 import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
+import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -161,6 +162,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         </div>
       )}
 
+      <AiSubmitAnalysis request={key} canEdit={a.can_edit} onChanged={refresh} />
       <AiImpactProposals request={key} canEdit={a.can_edit} onCreated={refresh} />
 
       {a.can_edit &&

@@ -267,6 +267,8 @@ func (s *Server) createRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.engineError(w, r, err)
 		return
 	}
+	// Analisi all'invio (se accesa): in background, dopo il salvataggio; non ferma mai la creazione.
+	s.startSubmitAnalysis(r, p, el)
 	w.Header().Set("Location", "/api/v1/elements/"+el.Key)
 	writeJSON(w, http.StatusCreated, el)
 }

@@ -1,12 +1,20 @@
 // Assistente alla creazione (replica/ai.md §2 punto 2, ondata 3): duplicati probabili e
 // classificazione proposta per l'elemento che la persona sta scrivendo. La ricerca testuale trova i
 // candidati, il modello li rilegge; la persona accetta ogni proposta campo per campo e sceglie gli
-// asset da citare dopo il salvataggio. Senza AI accesa il form non cambia.
+// asset da citare dopo il salvataggio. Senza AI accesa il form non cambia. La categoria di rischio
+// (campo a elenco «categoria_rischio» della richiesta, configurato dall'organizzazione) ha un riquadro
+// suo con Accetta e Scarta; con l'analisi all'invio accesa il riquadro ricorda che dopo il
+// salvataggio arrivano anche le applicazioni impattate proposte (internal/ai/submit.go).
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi, type TriageField, type TriageFormField, type TriageResult } from "../aiApi";
 import { ErrorNote } from "../ui";
+import { moduleOn } from "../modules";
+import { useMe } from "../shell";
 import { useT } from "../i18n/react";
+
+/** Chiave del campo della categoria di rischio (internal/ai/submit.go, RiskCategoryField). */
+export const RISK_FIELD = "categoria_rischio";
 
 export function CreateAssistant({
   type,
@@ -30,14 +38,17 @@ export function CreateAssistant({
 }) {
   const t = useT();
   const qc = useQueryClient();
+  const me = useMe();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
   const [accepted, setAccepted] = useState<string[]>([]);
+  const [discarded, setDiscarded] = useState<string[]>([]);
   const [res, setRes] = useState<TriageResult | null>(null);
   const run = useMutation({
     mutationFn: () => aiApi.triage(type, title, description, formFields),
     onMutate: () => {
       setRes(null);
       setAccepted([]);
+      setDiscarded([]);
     },
     onSuccess: (r) => {
       qc.setQueryData(["ai-status"], r.status);
@@ -47,9 +58,13 @@ export function CreateAssistant({
   const st = status.data;
   if (!st?.enabled || !st.features?.classificazione) return null;
   const blocked = st.budget.state === "blocked";
-  const fields = onAccept ? (res?.fields ?? []) : [];
+  const all = onAccept ? (res?.fields ?? []) : [];
+  const risk = type === "business_request" ? all.find((f) => f.key === RISK_FIELD) : undefined;
+  const fields = all.filter((f) => f !== risk);
   const assets = onLinks ? (res?.links ?? []) : [];
-  const empty = res && res.duplicates.length + fields.length + assets.length === 0;
+  const empty = res && res.duplicates.length + all.length + assets.length === 0;
+  // Dopo il salvataggio l'analisi all'invio propone anche gli impatti (architettura accesa).
+  const afterSave = type === "business_request" && !!onLinks && !!st.submit_analysis && !!st.features?.impatti && moduleOn(me.data, "architecture");
   return (
     <section aria-labelledby="assistente-creazione" className="flex min-w-0 flex-col gap-3 border border-hair bg-side p-3 md:col-span-2" data-testid="assistente-creazione">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -67,6 +82,7 @@ export function CreateAssistant({
             : type === "business_request"
               ? t("ai.triage.help")
               : t("ai.triage.helpOther")}</p>
+      {afterSave && <p className="m-0 text-[12.5px] text-muted" data-testid="dopo-il-salvataggio">{t("ai.triage.afterSave")}</p>}
       <ErrorNote error={run.error} />
       <div aria-live="polite" className="flex min-w-0 flex-col gap-3">
         {empty && <p className="m-0" role="status">{t("ai.triage.none", { count: res.candidates })}</p>}
@@ -86,6 +102,48 @@ export function CreateAssistant({
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {risk && (
+          <div className="flex flex-col gap-1" data-testid="categoria-rischio-proposta">
+            <span className="label">{t("ai.triage.risk")}</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
+              <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
+                <span className="font-semibold">{risk.display}</span>
+                <span className="block text-[12.5px] text-muted">{risk.reason}</span>
+              </span>
+              {accepted.includes(risk.key) ? (
+                <span className="text-[12.5px] text-ok" role="status">
+                  {t("ai.triage.accepted")}
+                </span>
+              ) : discarded.includes(risk.key) ? (
+                <span className="text-[12.5px] text-muted" role="status">
+                  {t("ai.triage.discarded")}
+                </span>
+              ) : (
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    className="btn touch-44"
+                    aria-label={t("ai.triage.acceptField", { name: risk.name, value: risk.display })}
+                    onClick={() => {
+                      onAccept?.(risk);
+                      setAccepted((a) => [...a, risk.key]);
+                    }}
+                  >
+                    {t("ai.triage.accept")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn touch-44"
+                    aria-label={t("ai.triage.discardField", { name: risk.name, value: risk.display })}
+                    onClick={() => setDiscarded((d) => [...d, risk.key])}
+                  >
+                    {t("ai.triage.discard")}
+                  </button>
+                </span>
+              )}
+            </div>
           </div>
         )}
         {fields.length > 0 && (

@@ -625,6 +625,17 @@ export function AiConfig() {
                 </label>
               </section>
 
+              <section aria-labelledby="ai-invio" className="flex flex-col gap-3">
+                <SectionTitle><span id="ai-invio">{t("ai.cfg.submitTitle")}</span></SectionTitle>
+                <label className="flex items-start gap-3">
+                  <input type="checkbox" className="mt-1" checked={draft.submit_analysis} onChange={(e) => set({ submit_analysis: e.target.checked })} data-testid="analisi-invio" />
+                  <span className="flex flex-col gap-1">
+                    <span className="font-semibold">{t("ai.cfg.submit")}</span>
+                    <span className="text-[13px] text-muted">{t("ai.cfg.submitHelp")}</span>
+                  </span>
+                </label>
+              </section>
+
               <section aria-labelledby="ai-mcp" className="flex flex-col gap-3">
                 <SectionTitle><span id="ai-mcp">{t("ai.mcp.title")}</span></SectionTitle>
                 <p className="m-0 text-[13px] text-muted">{t("ai.mcp.intro")}</p>

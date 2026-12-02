@@ -22,6 +22,8 @@ export type AISettings = {
   routes: Record<string, Route>;
   /** Server MCP acceso (interruttore suo, ondata 2). */
   mcp_enabled: boolean;
+  /** Analisi all'invio delle richieste (categoria di rischio e impatti proposti in background). */
+  submit_analysis: boolean;
   saved: boolean;
   regulated: boolean;
 };
@@ -91,6 +93,8 @@ export type AIStatus = {
   features?: Record<string, boolean>;
   /** Server MCP acceso: la scheda mostra anche le proposte scritte da un client MCP. */
   mcp?: boolean;
+  /** Analisi all'invio accesa (con l'AI accesa): dopo il salvataggio arrivano le proposte. */
+  submit_analysis?: boolean;
 };
 
 export type ProviderInput = {

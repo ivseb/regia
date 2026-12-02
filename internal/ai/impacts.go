@@ -104,7 +104,10 @@ type ImpactProposal struct {
 	Sources        []ImpactSource `json:"sources"`
 	Status         string         `json:"status"`
 	// Origin: «regia» (il modello di Regia) o «mcp» (il modello del client della persona).
-	Origin    string    `json:"origin"`
+	Origin string `json:"origin"`
+	// AtSubmit: proposta dall'analisi all'invio della richiesta (submit.go): non è della persona
+	// che l'ha inviata, la decide chi può creare gli impatti.
+	AtSubmit  bool      `json:"at_submit"`
 	ImpactID  *string   `json:"impact_id,omitempty"`
 	Error     string    `json:"error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -193,9 +196,10 @@ func (s *Service) Impacts(ctx context.Context, tenantID string, actor engine.Act
 	}
 	out := &ImpactsResult{Request: o.request.Key, RequestID: o.request.ID, Skipped: len(o.skipped), Read: &o.read, Proposals: o.proposals}
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		// La nuova richiesta supera le proposte ancora aperte della persona per la richiesta.
+		// La nuova richiesta supera le proposte ancora aperte della persona per la richiesta e quelle
+		// dell'analisi all'invio (che la persona vede: chi chiede le proposte può creare gli impatti).
 		if _, err := tx.Exec(ctx, `update impact_ai_proposals set status = 'superseded', decided_at = now()
-			where request_id = $1 and created_by = $2 and status = 'proposed'`, o.request.ID, actor.MemberID); err != nil {
+			where request_id = $1 and (created_by = $2 or at_submit) and status = 'proposed'`, o.request.ID, actor.MemberID); err != nil {
 			return err
 		}
 		for i := range out.Proposals {
@@ -723,7 +727,8 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 }
 
 // OpenImpacts sono le proposte ancora aperte della persona per una richiesta (riaprendo la scheda
-// non si rifà la chiamata).
+// non si rifà la chiamata), più quelle dell'analisi all'invio delle applicazioni che la persona
+// può leggere. Chi chiama controlla che la persona possa creare gli impatti della richiesta.
 func (s *Service) OpenImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ImpactsResult, error) {
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Engine == nil {
 		return nil, ErrForbidden
@@ -733,13 +738,28 @@ func (s *Service) OpenImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	out := &ImpactsResult{Request: req.Key, RequestID: req.ID}
-	out.Proposals, err = s.impactProposals(ctx, tx, `p.request_id = $1 and p.created_by = $2 and p.status = 'proposed'`, req.ID, actor.MemberID)
-	return out, err
+	all, err := s.impactProposals(ctx, tx, `p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'`, req.ID, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	out.Proposals = all[:0]
+	for _, p := range all {
+		if p.AtSubmit {
+			// Lette con i permessi dell'organizzazione all'invio: qui solo ciò che la persona vede.
+			if ok, err := s.o.Tools.Engine.CanRead(ctx, tx, actor, p.ApplicationID); err != nil {
+				return nil, err
+			} else if !ok {
+				continue
+			}
+		}
+		out.Proposals = append(out.Proposals, p)
+	}
+	return out, nil
 }
 
 func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ImpactProposal, error) {
 	rows, err := tx.Query(ctx, `select p.id::text, p.application_id::text, s.key || '-' || e.number, e.title, a.code, t.name,
-			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.impact_id::text, coalesce(p.error, ''), p.created_at
+			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.impact_id::text, coalesce(p.error, ''), p.created_at
 		from impact_ai_proposals p
 		join elements e on e.tenant_id = p.tenant_id and e.id = p.application_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -753,7 +773,7 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, 
 		var p ImpactProposal
 		var src []byte
 		err := r.Scan(&p.ID, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.Code, &p.Team,
-			&p.ChangeKind, &p.Reason, &p.Confidence, &src, &p.Status, &p.Origin, &p.ImpactID, &p.Error, &p.CreatedAt)
+			&p.ChangeKind, &p.Reason, &p.Confidence, &src, &p.Status, &p.Origin, &p.AtSubmit, &p.ImpactID, &p.Error, &p.CreatedAt)
 		_ = json.Unmarshal(src, &p.Sources)
 		if p.Sources == nil {
 			p.Sources = []ImpactSource{}
@@ -769,9 +789,9 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, 
 // insertImpactProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
 func insertImpactProposal(ctx context.Context, tx pgx.Tx, requestID string, pos int, p *ImpactProposal, memberID string) error {
 	src, _ := json.Marshal(p.Sources)
-	return tx.QueryRow(ctx, `insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text, status, created_at`,
-		requestID, p.ApplicationID, pos, p.ChangeKind, p.Reason, p.Confidence, src, p.Origin, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
+	return tx.QueryRow(ctx, `insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text, status, created_at`,
+		requestID, p.ApplicationID, pos, p.ChangeKind, p.Reason, p.Confidence, src, p.Origin, p.AtSubmit, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
 }
 
 // ImpactDecision è l'esito di una proposta decisa dalla persona.
@@ -793,7 +813,7 @@ func (s *Service) ImpactsDecided(ctx context.Context, tenantID string, actor eng
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
 			if _, err := tx.Exec(ctx, `update impact_ai_proposals set status = $2, impact_id = $3, error = $4, decided_at = now()
-				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, nullable(d.ImpactID), nullable(clipRunes(d.Error, 1000)), actor.MemberID); err != nil {
+				where id = $1 and (created_by = $5 or at_submit) and status = 'proposed'`, d.ID, d.Status, nullable(d.ImpactID), nullable(clipRunes(d.Error, 1000)), actor.MemberID); err != nil {
 				return err
 			}
 		}

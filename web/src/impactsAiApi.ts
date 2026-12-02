@@ -20,6 +20,8 @@ export type AIImpactProposal = {
   status: string;
   /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */
   origin?: "regia" | "mcp";
+  /** Proposta dall'analisi all'invio della richiesta (la decide chi fa l'analisi). */
+  at_submit?: boolean;
   created_at: string;
 };
 
@@ -44,11 +46,37 @@ export type AIImpactDecided = {
   proposals: AIImpactProposal[];
 };
 
+/** Analisi all'invio della richiesta (internal/ai/submit.go): categoria di rischio proposta e
+ * quante applicazioni sono state proposte. */
+export type AIIntake = {
+  state: "running" | "done";
+  /** ok, no_field, already_set o il codice dell'errore. */
+  risk_outcome?: string;
+  /** ok, off o il codice dell'errore. */
+  impacts_outcome?: string;
+  risk: {
+    field: string;
+    field_name: string;
+    option_id: string;
+    value: string;
+    reason: string;
+    status: "proposed" | "accepted" | "discarded";
+    current?: string;
+  } | null;
+  impacts: number;
+  open: number;
+  created_at: string;
+  finished_at?: string;
+};
+
 const base = (request: string) => `/demand/requests/${q(request)}/ai-impacts`;
+const intakeBase = (request: string) => `/demand/requests/${q(request)}/ai-intake`;
 
 export const impactsAiApi = {
   open: (request: string) => call<AIImpactProposals>("GET", base(request)),
   propose: (request: string) => call<AIImpactProposals>("POST", base(request)),
   decide: (request: string, d: { accept?: { id: string; change_kind?: string }[]; discard?: string[] }) =>
     call<AIImpactDecided>("POST", `${base(request)}/decide`, d),
+  intake: (request: string) => call<{ analysis: AIIntake | null }>("GET", intakeBase(request)),
+  decideRisk: (request: string, accept: boolean) => call<{ analysis: AIIntake | null }>("POST", `${intakeBase(request)}/risk`, { accept }),
 };

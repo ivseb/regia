@@ -261,7 +261,8 @@ func (s *Service) ProposeImpactsMCP(ctx context.Context, tenantID string, actor 
 				return err
 			}
 		}
-		open, err := s.impactProposals(ctx, tx, `p.request_id = $1 and p.created_by = $2 and p.status = 'proposed'`, o.request.ID, actor.MemberID)
+		// Anche quelle dell'analisi all'invio: un'applicazione già proposta non si ripropone.
+		open, err := s.impactProposals(ctx, tx, `p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'`, o.request.ID, actor.MemberID)
 		if err != nil {
 			return err
 		}

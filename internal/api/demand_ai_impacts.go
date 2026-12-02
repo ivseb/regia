@@ -28,6 +28,7 @@ func (s *Server) impactsAIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base, inTenant(s.impAIPropose))
 	mux.HandleFunc("POST "+base+"/decide", inTenant(s.impAIDecide))
 	mux.HandleFunc("POST /api/v1/ai/backtest/impacts", adminOnly(s.impAIBacktest))
+	s.intakeAIRoutes(mux)
 }
 
 // impAIGate: architettura accesa e permesso di creare gli impatti della richiesta. Scrive la

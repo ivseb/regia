@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: categoria di rischio e applicazioni impattate proposte all'invio
+
+**Analisi all'invio.** In Configurazione → Intelligenza artificiale accendi **Analisi all'invio delle richieste**: ogni richiesta appena inviata, dal portale o dall'interno, riceve in background la **categoria di rischio** proposta e le **applicazioni probabilmente impattate**. L'invio non aspetta l'AI, e un errore dell'AI non lo ferma mai. È spenta finché chi amministra non la accende, perché ogni richiesta costa una chiamata rapida e una approfondita, con il budget e il registro di sempre.
+
+**La categoria viene dal tuo elenco.** Le categorie sono i valori del campo a elenco **`categoria_rischio`** della richiesta, che crei in Configurazione → Campi. Regia non propone mai una categoria fuori elenco, e non tocca una richiesta che la categoria ce l'ha già.
+
+**Decide chi analizza.** Nella scheda **Analisi** della richiesta, il riquadro **Analisi all'invio** mostra la categoria proposta con il motivo: **Accetta** la scrive nel campo, **Scarta** la toglie. Le applicazioni proposte stanno fra gli impatti proposti con l'etichetta **All'invio**, da creare o scartare come le altre. Il richiedente del portale non vede né le proposte né il catalogo. Nel form della nuova richiesta la categoria proposta dall'assistente ha anche **Scarta**. → [Intelligenza artificiale](ai.md#analisi-allinvio)
+
 ## 2 dicembre 2026: collegare Claude e gli IDE con il consenso, senza token
 
 **Basta l'indirizzo.** Claude (anche come connettore su claude.ai), Claude Code e VS Code si collegano al server MCP con il solo indirizzo `…/api/v1/mcp`: l'app apre Regia, accedi come sempre (anche con l'accesso unico) e nella pagina **Collegare «…» a Regia?** scegli l'organizzazione e se l'app può **solo leggere** o anche **proporre modifiche**, che restano da confermare. Nessun token da copiare: l'app rinnova da sé un accesso che dura un'ora e il collegamento vale al massimo un anno. I token personali continuano a funzionare.

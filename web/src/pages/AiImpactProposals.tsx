@@ -80,7 +80,7 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
   const n = props.filter((p) => picked[p.id]).length;
   const busy = propose.isPending || decide.isPending;
   return (
-    <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.impatti.title")} data-testid="proposte-impatti">
+    <section id="impatti-proposti" className="flex scroll-mt-4 flex-col gap-2 border border-hair p-3" aria-label={t("ai.impatti.title")} data-testid="proposte-impatti">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.impatti.title")}</h3>
         {featureReady && (
@@ -189,6 +189,11 @@ function ProposalItem({
         <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
           <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.impatti.confidence.${p.confidence}` as Key)}</span>
           <OriginBadge origin={p.origin} />
+          {p.at_submit && (
+            <span className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted" title={t("ai.intake.badgeTitle")} data-testid="origine-invio">
+              {t("ai.intake.badge")}
+            </span>
+          )}
           {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
         </span>
         <span className="text-[12px] break-words text-muted">

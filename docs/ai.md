@@ -124,7 +124,7 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Riassunti | rapido | scheda: «Riassumi» |
 | Cosa manca per decidere | approfondito | scheda: «Cosa manca per decidere» |
 | Bozze | approfondito | scheda: «Scrivi una bozza» |
-| Classificazione e duplicati | rapido | nuova richiesta: «Cerca duplicati e proponi i campi» |
+| Classificazione e duplicati | rapido | nuova richiesta: «Cerca duplicati e proponi i campi»; categoria di rischio dell'analisi all'invio (sezione 8) |
 | Wiki personale | rapido | profilo → «La mia wiki»: aggiornamento in background |
 | GRC assistito | approfondito | schede di evidenze, controlli e rischi; requisito normativo; notifica DORA dell'incidente (sezione 10) |
 | Questionari precompilati | approfondito | valutazione: «Proponi le risposte» in testa a ogni sezione (sezione 11) |
@@ -211,10 +211,25 @@ Compare solo con l'AI accesa e il modello del livello della funzione: senza AI l
 - **Forse esiste già:** le richieste che sono probabilmente lo stesso bisogno, con il motivo e il link;
 - **Valori proposti:** driver, urgenza e gli altri campi a elenco, ognuno con il motivo e il pulsante **Accetta**: un valore entra nel form solo se lo accetti;
 - **Asset che potrebbe riguardare:** quelli spuntati si citano nella richiesta dopo il salvataggio.
+- **Categoria di rischio proposta:** se l'organizzazione ha il campo della categoria di rischio (vedi sotto), il valore proposto ha un riquadro suo con **Accetta** e **Scarta**.
 
 L'assistente legge solo ciò che la persona può vedere: un richiedente del portale non riceve come duplicati le richieste degli altri.
 
 Anche nel dialogo **Nuovo elemento** della board e del backlog (task, story, bug, epic) c'è **Cerca duplicati e proponi i campi**: elementi simili dello stesso tipo e i valori dei campi a elenco del tipo, da accettare uno per uno. Nel form **nuova applicazione** dell'architettura c'è **Cerca duplicati**. In quelli del **nuovo rischio**, del **nuovo incidente** e del **nuovo requisito** c'è **Cerca duplicati e proponi i campi**: elementi simili dello stesso tipo che potrebbero essere lo stesso (per esempio un incidente già aperto per lo stesso guasto) e i valori degli elenchi del form, ognuno con il motivo e il pulsante **Accetta**: per il rischio probabilità e impatto inerenti fra i livelli della matrice, per l'incidente le applicazioni impattate (si aggiungono a quelle già scelte), per il requisito categoria, ambito e criterio di verifica. Ogni chiamata è nel registro con la sua funzione; le bozze inserite e gli asset citati vi compaiono come «proposta confermata».
+
+### Analisi all'invio
+
+Con l'analisi all'invio accesa, Regia analizza ogni richiesta appena inviata, dal **portale** o creata dall'**interno**, senza che nessuno prema un pulsante. Lavora in background dopo il salvataggio: l'invio non aspetta l'AI e **un errore dell'AI non lo ferma mai**.
+
+- **Accenderla.** In Configurazione → Intelligenza artificiale → **Analisi all'invio delle richieste**. È spenta finché chi amministra non la accende, perché costa budget a ogni richiesta: una chiamata della funzione «Classificazione e duplicati» (rapido) e una di «Impatti dalla richiesta» (approfondito). Con l'AI spenta, o con l'interruttore spento, non succede niente.
+- **Categoria di rischio.** Regia propone una categoria fra quelle che l'organizzazione ha configurato, **mai una fuori elenco**. Le categorie sono i valori di un campo a elenco della richiesta con chiave **`categoria_rischio`**: lo crei in Configurazione → Campi (per esempio «Categoria di rischio» con «Sicurezza informatica», «Continuità operativa», «Conformità normativa») e lo associ alla richiesta. Il modello legge titolo, descrizione, driver, obbligo normativo e unità richiedente. Se il campo non c'è, o la richiesta ha già un valore, la categoria non si propone; una risposta con una categoria che non è nell'elenco si scarta.
+- **Applicazioni impattate.** Con il modulo Architettura acceso, Regia chiede anche le applicazioni probabilmente impattate, con la stessa funzione e gli stessi controlli di **Proponi gli impatti** (sezione 14).
+- **Chi decide.** Le proposte le trova chi fa l'analisi della richiesta (chi può creare gli impatti), nella scheda **Analisi**: il riquadro **Analisi all'invio** mostra la categoria proposta con il motivo, **Accetta** (il valore entra nel campo della richiesta, con i permessi di chi accetta) e **Scarta**, e quante applicazioni sono state proposte. Le applicazioni stanno fra gli **Impatti proposti dall'AI**, con l'etichetta **All'invio**, e si creano o si scartano come le altre. Il riquadro dice anche perché una parte manca (campo non configurato, budget esaurito, errore del fornitore, architettura spenta).
+- **Il richiedente non vede niente.** Né la categoria proposta né le applicazioni né il catalogo: il portale resta uguale.
+- **Con quali permessi.** Il richiedente del portale non legge il catalogo, quindi l'analisi legge le fonti con i permessi di lettura dell'organizzazione (gli spazi aperti e quelli riservati in cui chi ha inviato ha un ruolo). Chi guarda le proposte vede solo le applicazioni che può leggere.
+- **Registro e budget.** Le chiamate sono nel registro a nome di chi ha inviato la richiesta, con le loro funzioni; il budget vale come per le altre. Accettare o scartare la categoria è una decisione nel registro (funzione «Classificazione e duplicati»), e conta nella resa delle proposte.
+
+Nel form della nuova richiesta, con l'analisi all'invio accesa, il riquadro dell'assistente ricorda che dopo il salvataggio arrivano anche le applicazioni proposte.
 
 ## 9. Wiki personale
 
@@ -300,7 +315,7 @@ Accettare è rispondere: valgono i permessi sulla sezione, e punteggio, prescriz
 
 Serve il modello della funzione **Casi di test dalla story** (livello approfondito) e il modulo **Gestione dei test** acceso. Nella scheda **Test** di una story, chi può scrivere casi trova **Proponi casi di test**: l'AI legge la story con i **criteri di accettazione**, i requisiti e i bug collegati e i casi che già la verificano, e propone fino a sei casi nuovi con precondizioni, passi (azione, risultato atteso, dati), motivo e confidenza. Regia toglie i doppioni dei casi esistenti e i casi senza passi.
 
-È sempre una proposta: si spuntano i casi da creare, si cambiano titolo, precondizioni e passi se serve, e **Crea i casi selezionati** li crea nello spazio della story con i passi e la relazione «verifica», con i permessi della persona; **Scarta** toglie gli altri. Le proposte restano finché non si decide e le vede solo chi le ha chieste. Guida: [Gestione dei test](test-management.md#casi-di-test-proposti-dallai).
+È sempre una proposta: si spuntano i casi da creare, si cambiano titolo, precondizioni e passi se serve, e **Crea i casi selezionati** li crea nello spazio della story con i passi e la relazione «verifica», con i permessi della persona; **Scarta** toglie gli altri. Le proposte restano finché non si decide e le vede solo chi le ha chieste; quelle dell'[analisi all'invio](#analisi-allinvio) le vede chiunque analizzi la richiesta, con l'etichetta **All'invio**, e una nuova proposta le supera. Guida: [Gestione dei test](test-management.md#casi-di-test-proposti-dallai).
 
 **Registro.** Ogni chiamata è nel registro con la funzione «casi_test»; le decisioni come «proposta confermata», «rifiutata» o, se il caso non si è potuto creare, «errore». Gli esiti, comprese le proposte modificate prima di crearle, contano nella **resa delle proposte** (sezione 6). Budget, mascheramento dei dati personali e contenuto passato come dato valgono come per le altre funzioni.
 
