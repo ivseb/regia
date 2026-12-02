@@ -40,6 +40,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Visita guidata, termini e «Chi sei per Regia»](sviluppo/visita-guidata.md): la storia di una richiesta in dieci passi, il «?» dei termini, i profili in «Da fare».
 - [Percorso della richiesta](sviluppo/percorso-richiesta.md): dove siamo, chi è coinvolto, catena richiesta → impatti → epic → story, cosa succede dopo, «Cosa faccio adesso» e termini spiegati.
 - [Coinvolgi un team](sviluppo/coinvolgi-team.md): procedura guidata che scrive tipo di valutazione, regola (parere e/o impatto) e nuova versione del processo, con anteprima.
+- [Configurazione delegata](sviluppo/configurazione-delegata.md): «Correggi la fase» sulla singola richiesta, pubblicazione che sposta le richieste delle fasi con le uscite cambiate, «Cosa vuoi fare?» e sola lettura nelle Impostazioni, linguaggio dei testi di configurazione.
 - [Percorso guidato e mappa dei processi](sviluppo/percorso-guidato-mappa.md): tappe di configurazione calcolate dai dati del tenant e mappa d'insieme di tipi, fasi, team, valutazioni e approvazioni.
 - [Versioni in vigore](sviluppo/versioni-vigore.md): data di entrata in vigore e di fine, deprecazione, regola di transizione per fase con anteprima, guide allegate; componente riusabile per gli altri moduli.
 - [Organizzazioni](sviluppo/organizzazioni.md): il superamministratore dell'istanza crea organizzazioni dall'interfaccia e ci entra; comando `regia platform-admin`.

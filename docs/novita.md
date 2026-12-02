@@ -2,6 +2,18 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: configurazione delegata, prima ondata
+
+**«Correggi la fase».** Una richiesta finita per errore in una fase finale o fuori percorso (Ritirata, Respinta, Sospesa, Chiusa…) torna in una fase che ha già attraversato. Lo fa chi amministra i processi, dal pannello **Percorso** della richiesta: si va solo all'indietro, così nessun controllo viene saltato, e la motivazione è obbligatoria. Prima di confermare leggi in frasi che cosa succede: il richiedente riceve un avviso, le approvazioni aperte si chiudono, non scattano le regole di ingresso e il processo non cambia. Nella storia e nel registro delle attività restano chi l'ha corretta e perché. Per cambiare il processo per tutte le richieste c'è sempre **Riprendi**.
+
+**La pubblicazione sposta da sola le richieste toccate.** Se la nuova versione di un processo cambia i passaggi in uscita da una fase, le richieste ferme in quella fase passano da sole alla versione nuova, anche quelle rimaste su versioni vecchie: se aggiungi «Riprendi» a «Ritirata», le richieste ritirate lo vedono subito. L'editor lo dice prima, sotto **+ Nuovo passaggio da questa fase**, con il numero delle richieste, e l'anteprima della pubblicazione spiega perché.
+
+**«Coinvolgi un team» anche per chi amministra i processi.** Non serve più amministrare l'organizzazione. Creare un team nuovo dentro la procedura resta a chi può modificare l'architettura; gli altri scelgono un team che c'è già.
+
+**Impostazioni: «Cosa vuoi fare?».** In cima alle Impostazioni ci sono le domande più frequenti (riprendere una richiesta ritirata per errore, coinvolgere un team, rendere obbligatorio un campo, decidere chi approva, aggiungere una domanda a un questionario…), ognuna con il link al posto giusto. Ognuno vede solo quelle che può fare. La ricerca capisce anche parole come «chi approva», «obbligatorio» o «tornare indietro», e le pagine che puoi consultare ma non modificare sono segnate **sola lettura**.
+
+**Parole più semplici.** Nei processi le condizioni da superare si chiamano **controlli**, gli override del gate di rilascio sono **deroghe** e «Migra» è diventato **Sposta le richieste alla versione nuova**. Il JSON non è più in vista: sta in **Opzioni avanzate**, chiuso finché non lo apri. La scorecard dice solo «Più alto è meglio» o «Più basso è meglio».
+
 ## 2 dicembre 2026: riprendere una richiesta ritirata per errore
 
 **«Riprendi».** Una richiesta ritirata torna in **Bozza** con il passaggio **Riprendi**, che possono usare le stesse persone che possono ritirarla (richiedente e sponsor). Le organizzazioni nuove lo hanno già nel processo delle richieste.

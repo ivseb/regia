@@ -1,0 +1,33 @@
+# Configurazione delegata
+
+Le configurazioni devono poter passare ai responsabili d'area (sicurezza, architetture, PMO, legale…), che non sono tecnici. Questa pagina raccoglie la prima ondata; le successive riguardano «Chi approva», i responsabili per area e per oggetto, l'approvazione a quattro occhi e il ripristino delle versioni.
+
+## «Correggi la fase» (R1)
+
+**Motore** (`internal/engine/correggi.go`). `PhaseCorrectionOf` dice se l'elemento si può correggere: chi guarda ha `process.admin` o `tenant.admin`, la richiesta ha un processo ed è in una fase finale (`done`, `cancelled`) o fuori percorso. Le fasi di arrivo sono quelle già attraversate, lette dalla storia (`activities` di tipo `state`, nome nuovo e vecchio), che esistono nella versione dell'elemento e non sono finali, nell'ordine del processo. Restituisce anche le approvazioni in attesa e il nome del richiedente, per l'anteprima.
+
+`CorrectPhase` controlla motivazione e fase di arrivo, scrive lo stato con `writeState` (la stessa scrittura di `Transition`, che azzera `resolved_at` uscendo da una fase finale), chiude le `approval_requests` in attesa (`cancelled`), scrive la storia (`state` con `corrected: true` e la motivazione), l'audit `element.correct_phase` e l'avviso `phase` a chi segue la richiesta (richiedente compreso). Non esegue le regole di uscita e di ingresso né le reazioni dei moduli (`AfterTransition`), e non tocca il processo.
+
+**API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/percorso`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
+
+**Interfaccia**: `web/src/pages/CorreggiFase.tsx` nel pannello Percorso, accanto a «Riprendi» (`PercorsoVersioni.tsx`); testi in `percorso-correggi.ts`, etichetta dell'audit in `configurazione-correggi.ts`, riga della storia `lavoro.elementsections.h.stateCorrected`.
+
+**Test**: `internal/itest/correggi_fase_test.go`, `web/e2e/correggi-fase.spec.ts`.
+
+## Pubblicazione che sposta le richieste toccate (R2)
+
+`DefaultTransitionRule(prev, next)` (`internal/engine/versioni.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
+
+**Test**: `TestVersioniUnit`, `internal/itest/pubblica_uscite_test.go`, `web/e2e/sposta-uscite.spec.ts`.
+
+## «Coinvolgi un team» (R6)
+
+Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team nuovo richiede anche `architecture.write` o `tenant.admin`.
+
+## Impostazioni: «Cosa vuoi fare?» e sola lettura (R3)
+
+`web/src/casa/domande.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/indice.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/indice.test.ts` e `web/e2e/configurazione-cosa-fare.spec.ts`.
+
+## Linguaggio (R5)
+
+Nei testi di configurazione il gate di processo è «controllo» (il gate di rilascio DevSecOps resta «gate»), l'override è «deroga», la migrazione è «sposta le richieste alla versione nuova»; i JSON stanno sotto «Opzioni avanzate», chiuso. I termini sono in `web/src/i18n/GLOSSARIO.md`.
