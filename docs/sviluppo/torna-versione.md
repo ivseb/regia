@@ -112,4 +112,4 @@ I ripristini passano dalle stesse strade del salvataggio dalla pagina, quindi an
 - «Riporta la vN in bozza» scrive solo la bozza: è la pubblicazione (`process_publish`) a chiedere la seconda approvazione, se la versione ha passi di approvazione;
 - «Ripristina questi valori» di una matrice dei rischi passa da `SubmitOrApply` con la voce `risk_matrix` (campo `fourEyes` di `restoreKind`): chi non amministra riceve `{proposed: true, proposal_id}` e i valori cambiano solo all'approvazione.
 
-`esitoRipristino` (`web/src/casa/ripristino.tsx`) mostra in questo caso «Vedi la proposta». Il segno `restored_from_seq` resta nell'audit solo dei ripristini applicati subito: quando una proposta viene approvata, il legame con l'evento d'origine si legge dalla proposta.
+`esitoRipristino` (`web/src/casa/ripristino.tsx`) mostra in questo caso «Vedi la proposta». Il segno `restored_from_seq` resta nell'audit solo dei ripristini applicati subito: quando la proposta di un ripristino viene approvata, l'evento del salvataggio non lo porta (restano gli eventi `config.proposal.*`). Da fare: salvare `restored_from_seq` nella proposta.
