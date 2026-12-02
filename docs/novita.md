@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: riprendere una richiesta ritirata per errore
+
+**«Riprendi».** Una richiesta ritirata torna in **Bozza** con il passaggio **Riprendi**, che possono usare le stesse persone che possono ritirarla (richiedente e sponsor). Le organizzazioni nuove lo hanno già nel processo delle richieste.
+
+**Nelle organizzazioni che esistono già si abilita dalla richiesta.** Prima la fase «Ritirata» era senza uscita. Aprendo una richiesta ritirata, chi amministra i processi trova il riquadro **Questa richiesta non si può riprendere** e il pulsante **Aggiungi «Riprendi» al processo**: niente editor e niente migrazione da impostare. Il processo passa a una nuova versione e tutte le richieste già ritirate la usano subito. Chi non amministra i processi vede a chi chiederlo. Se c'è una bozza del processo aperta, Regia non la tocca: va pubblicata o scartata prima.
+
 ## 2 dicembre 2026: categoria di rischio e applicazioni impattate proposte all'invio
 
 **Analisi all'invio.** In Configurazione → Intelligenza artificiale accendi **Analisi all'invio delle richieste**: ogni richiesta appena inviata, dal portale o dall'interno, riceve in background la **categoria di rischio** proposta e le **applicazioni probabilmente impattate**. L'invio non aspetta l'AI, e un errore dell'AI non lo ferma mai. È spenta finché chi amministra non la accende, perché ogni richiesta costa una chiamata rapida e una approfondita, con il budget e il registro di sempre.

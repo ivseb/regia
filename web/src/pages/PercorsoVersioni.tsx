@@ -1,10 +1,13 @@
 // Nel percorso della richiesta: la guida della fase attuale e del processo, e l'avviso sobrio quando la
 // richiesta è ancora su una versione del processo sostituita da una più nuova (docs/sviluppo/versioni-vigore.md).
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { date } from "../ui";
 import { useT } from "../i18n/react";
-import type { PcGuide, Percorso } from "../percorsoApi";
+import { percorsoApi, type PcGuide, type Percorso } from "../percorsoApi";
 import { guideHref } from "./ProcessGuides";
+import { ConfirmButton, MutError } from "./adminUi";
 
 function GuideLink({ g }: { g: PcGuide }) {
   const t = useT();
@@ -77,6 +80,59 @@ export function VersionNotice({ p }: { p: Percorso }) {
         </Link>
       ) : (
         <span className="text-muted">{t("configurazione.versioni.percorso.noticeAsk")}</span>
+      )}
+    </div>
+  );
+}
+
+/** Richiesta ritirata (o annullata) in una fase senza uscita: chi amministra i processi aggiunge «Riprendi» da qui,
+ * senza passare dall'editor; gli altri sanno a chi chiederlo. */
+export function ResumeOffer({ p }: { p: Percorso }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const o = p.resume_offer;
+  const [doneLabel, setDoneLabel] = useState<string | null>(null);
+  const enable = useMutation({
+    mutationFn: () => percorsoApi.enableResume(p.key),
+    onSuccess: () => {
+      setDoneLabel(o?.label ?? null);
+      void qc.invalidateQueries({ queryKey: ["element"] });
+    },
+  });
+  if (!o && doneLabel) {
+    return (
+      <div role="status" className="border-l-2 border-accent pl-3 text-[13px]">
+        {t("configurazione.versioni.percorso.resumeDone", { label: doneLabel })}
+      </div>
+    );
+  }
+  if (!o) return null;
+  const v = { process: o.process_name, phase: o.phase, label: o.label, to: o.to };
+  return (
+    <div role="note" className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]">
+      <span className="font-semibold">{t("configurazione.versioni.percorso.resumeTitle")}</span>
+      <span className="text-muted">
+        {o.ready ? t("configurazione.versioni.percorso.resumeReadyBody", v) : t("configurazione.versioni.percorso.resumeBody", v)}
+      </span>
+      {o.can_enable ? (
+        <>
+          <span className="text-muted">
+            {o.ready
+              ? t("configurazione.versioni.percorso.resumeReadyEffect", v)
+              : `${t(o.roles.length ? "configurazione.versioni.percorso.resumeWho" : "configurazione.versioni.percorso.resumeWhoAll", v)} ${t("configurazione.versioni.percorso.resumeEffect", v)}`}
+          </span>
+          <div>
+            <ConfirmButton
+              label={o.ready ? t("configurazione.versioni.percorso.resumeMove") : t("configurazione.versioni.percorso.resumeEnable", v)}
+              confirm={o.ready ? t("configurazione.versioni.percorso.resumeMoveConfirm") : t("configurazione.versioni.percorso.resumeConfirm", v)}
+              pending={enable.isPending}
+              onConfirm={() => enable.mutate()}
+            />
+          </div>
+          <MutError errors={[enable.error]} />
+        </>
+      ) : (
+        <span className="text-muted">{t("configurazione.versioni.percorso.resumeAsk")}</span>
       )}
     </div>
   );

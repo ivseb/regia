@@ -29,6 +29,17 @@ export type PcVersionNotice = {
   can_migrate: boolean;
 };
 
+export type PcResumeOffer = {
+  process_key: string;
+  process_name: string;
+  phase: string;
+  to: string;
+  label: string;
+  roles: string[];
+  ready: boolean;
+  can_enable: boolean;
+};
+
 export type Percorso = {
   key: string;
   type: "business_request" | "impact";
@@ -48,8 +59,10 @@ export type Percorso = {
   todo: PcTodo[];
   guides: PcGuide[];
   version_notice: PcVersionNotice | null;
+  resume_offer: PcResumeOffer | null;
 };
 
 export const percorsoApi = {
   get: (ref: string) => call<Percorso>("GET", `/elements/${q(ref)}/percorso`),
+  enableResume: (ref: string) => call<{ version: number; moved: number }>("POST", `/elements/${q(ref)}/resume/enable`),
 };

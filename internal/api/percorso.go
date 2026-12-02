@@ -29,6 +29,14 @@ import (
 
 func (s *Server) percorsoRichiestaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/percorso", inTenant(s.percorso))
+	// «Riprendi»: chi amministra i processi abilita, dalla richiesta, il ritorno da una fase di annullamento.
+	mux.HandleFunc("POST /api/v1/elements/{ref}/resume/enable", inTenant(s.enableResume))
+}
+
+func (s *Server) enableResume(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.ResumeResult, error) {
+		return s.eng.EnableResume(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
 }
 
 type pcPhase struct {
@@ -145,6 +153,8 @@ type percorsoOut struct {
 	Guides []engine.Guide `json:"guides"`
 	// VersionNotice: la richiesta è su una versione del processo sostituita da una più nuova (null = in vigore).
 	VersionNotice *engine.VersionNotice `json:"version_notice"`
+	// ResumeOffer: la richiesta è ritirata (o annullata) e il processo non permette di riprenderla (null = niente da offrire).
+	ResumeOffer *engine.ResumeOffer `json:"resume_offer"`
 }
 
 func (s *Server) percorso(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -194,6 +204,9 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 			if n, err := s.eng.VersionNoticeOf(ctx, tx, actor, el); err == nil {
 				out.VersionNotice = n
 			}
+		}
+		if o, err := s.eng.ResumeOfferOf(ctx, tx, actor, el); err == nil {
+			out.ResumeOffer = o
 		}
 	}
 
