@@ -22,6 +22,7 @@ import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type Flow
 import { ProcessGuides } from "./ProcessGuides";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ChiApprova } from "./chiApprova/ChiApprova";
+import { AvvisiProcesso } from "./AvvisiOrg";
 
 // Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
@@ -521,10 +522,11 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
   );
 }
 
-type View = "editor" | "who" | "read" | "json";
+type View = "editor" | "who" | "avvisi" | "read" | "json";
 const VIEWS: { key: View; label: string }[] = [
   { key: "editor", get label() { return tr("configurazione.processes.view.editor"); } },
   { key: "who", get label() { return tr("chi.approva.tab"); } },
+  { key: "avvisi", get label() { return tr("configurazione.avvisi.tab"); } },
   { key: "read", get label() { return tr("configurazione.processes.view.read"); } },
   { key: "json", get label() { return tr("configurazione.processes.view.json"); } },
 ];
@@ -563,7 +565,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
         <ProcessPublishFlow proc={proc} />
         <ProcessGuides proc={proc} />
         <section className="flex flex-col gap-5">
-          <div role="tablist" aria-label={t("configurazione.processes.vistaDellaDefinizione")} className="flex gap-5 border-b border-hair">
+          <div role="tablist" aria-label={t("configurazione.processes.vistaDellaDefinizione")} className="flex flex-wrap gap-x-5 border-b border-hair">
             {VIEWS.map((v) => (
               <button
                 key={v.key}
@@ -587,6 +589,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
               <ChiApprova process={proc.key} focus={search.politica} />
             </div>
           )}
+          {view === "avvisi" && <AvvisiProcesso processKey={proc.key} />}
           {view === "read" && <VersionView proc={proc} number={selected} />}
           {view === "json" && (
             <>

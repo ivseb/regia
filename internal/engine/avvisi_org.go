@@ -213,8 +213,10 @@ func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles []strin
 
 // OrgProcessOption è un processo su cui si può scrivere una regola, con le sue fasi.
 type OrgProcessOption struct {
-	Key     string   `json:"key"`
-	Name    string   `json:"name"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	// Type: la chiave del tipo di elemento del processo (per i dati della condizione).
+	Type    string   `json:"type"`
 	Phases  []string `json:"phases"`
 	CanEdit bool     `json:"can_edit"`
 }
@@ -307,7 +309,7 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 // bozza se non ce n'è una pubblicata.
 func orgProcessOptions(ctx context.Context, tx pgx.Tx, scope *ConfigScope, only string) ([]OrgProcessOption, error) {
 	rows, err := tx.Query(ctx, `
-		select pd.key, pd.name, coalesce((
+		select pd.key, pd.name, (select et.key from element_types et where et.tenant_id = pd.tenant_id and et.id = pd.type_id), coalesce((
 			select array_agg(ph.value->>'name' order by ph.ord)
 			from (select id from process_versions where process_id = pd.id order by (status = 'published') desc, number desc limit 1) v
 			join process_versions pv on pv.id = v.id,
@@ -320,7 +322,7 @@ func orgProcessOptions(ctx context.Context, tx pgx.Tx, scope *ConfigScope, only 
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (OrgProcessOption, error) {
 		var o OrgProcessOption
-		return o, r.Scan(&o.Key, &o.Name, &o.Phases)
+		return o, r.Scan(&o.Key, &o.Name, &o.Type, &o.Phases)
 	})
 	if err != nil {
 		return nil, err

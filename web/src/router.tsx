@@ -547,7 +547,9 @@ const PortalCatalogConfig = lazyRouteComponent(() => import("./pages/PortalCatal
 const portalCatalogConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/portale", component: PortalCatalogConfig });
 const ChiApprovaPage = lazyRouteComponent(() => import("./pages/chiApprova/ChiApprovaPage"), "ChiApprovaPage");
 const chiApprovaPageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/chi-approva", component: ChiApprovaPage });
-const progressRoutes = [chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
+const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/AvvisiOrg"), "AvvisiOrganizzazione");
+const avvisiOrgRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avvisi", component: AvvisiOrganizzazione });
+const progressRoutes = [avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");

@@ -1,0 +1,10 @@
+import type { Translation } from "../types";
+import type it from "../it/casa-avvisi-org";
+
+export default {
+  "casa.indice.e.avvisiOrg.t": "Organization notices",
+  "casa.indice.e.avvisiOrg.d": "Choose who to notify when a request enters a phase or an approval opens: a group, a person, a role or a body.",
+  "casa.indice.e.avvisiOrg.k": "notice notify notification group pmo phase approval request email rule",
+  "casa.cosaFare.q.avvisiOrg": "Notify a group when a request enters a phase",
+  "casa.cosaFare.q.avvisiOrg.h": "For example the PMO when a request reaches Approval. The rules are also in the process's “Notices” tab.",
+} satisfies Translation<typeof it>;
