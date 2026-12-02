@@ -29,6 +29,8 @@ export type ReleaseDetail = {
   /** Elementi del rilascio che chi guarda non può leggere. */
   hidden: number;
   commits: number;
+  /** Chi guarda può collegare il change del rilascio a una richiesta (G22). */
+  can_link_request?: boolean;
 };
 
 export type ElementProduction = {
@@ -154,6 +156,8 @@ export type Certification = {
   path: string;
   /** C'è un controllo GRC mappato sulla sorgente «certification»: la generazione registra un'evidenza. */
   evidence_mapped: boolean;
+  /** Chi guarda può collegare il change a una richiesta (G22). */
+  can_link_request?: boolean;
 };
 
 /** Change di ServiceNow: state è il valore grezzo (-5 nuova … -2 pianificata, 3 chiusa, 4 annullata). */

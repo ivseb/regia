@@ -227,6 +227,10 @@ func TestGestioneTestCicli(t *testing.T) {
 	if cy["change_number"] != "CHG0045200" || cy["status"] != "open" || cy["application"] == nil || cy["version"] != "2.5.0" {
 		t.Fatalf("ciclo nuovo: %s", jsonString(cy))
 	}
+	// Nessun change con quel numero, ancora: l'interfaccia avvisa del possibile refuso (G30).
+	if cy["change_known"] != false {
+		t.Fatalf("change sconosciuto non segnalato: %v", cy["change_known"])
+	}
 	if r := qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"folder": f["id"], "assignee": tester.member}, http.StatusOK); num(r["added"]) != 3 {
 		t.Fatalf("pianificazione dalla cartella: %v", r)
 	}
@@ -322,6 +326,9 @@ func TestGestioneTestCicli(t *testing.T) {
 	bearerDo(t, e.url, ciTok, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
 		"service": map[string]any{"name": "ordini-api", "repository": "acme/ordini-api", "provider": "github", "application": "ORD"},
 		"version": "2.5.0", "commit": strings.Repeat("c", 40), "environment": "prod", "change_number": "CHG0045200", "at": time.Now().UTC().Format(time.RFC3339)}, http.StatusAccepted)
+	if k := qa.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)["change_known"]; k != true {
+		t.Fatalf("change noto dopo il rilascio: %v", k)
+	}
 	cert := viewer.do("GET", "/api/v1/devsecops/changes/CHG0045200/certification", nil, http.StatusOK)
 	tot := cObj(cert["test_totals"])
 	if num(tot["planned"]) != 3 || num(tot["passed"]) != 1 || num(tot["failed"]) != 1 || num(tot["not_run"]) != 1 || num(cObj(cert["defects"])["open"]) != 1 {

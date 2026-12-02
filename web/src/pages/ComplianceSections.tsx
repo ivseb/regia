@@ -2,7 +2,7 @@
 // coperti, perimetri, evidenze, efficacia), l'evidenza (validità, firma, validazione),
 // l'applicazione (normative a cui è soggetta) e il requisito di progetto (riferimenti
 // normativi). Si caricano alla prima apertura della scheda.
-import { EntitySelect, Select } from "../select";
+import { EntitySelect, OptionSelect, Select } from "../select";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +20,9 @@ import {
 import { CoverageBar, CoverageMark, EvidenceLink, EvidenceMark, FrameworkTag, scopeLabel, useGrcPerms } from "./grc-ui";
 import { ProposalBox } from "./ControlLiving";
 import { AuditBox } from "./AuditPanels";
-import { tr } from "../i18n/core";
+import { FrameworkSelect, RequirementSelect, useFrameworkItems } from "./RequirementPicker";
+import { tr, type Key } from "../i18n/core";
+import { collab, orgApi } from "../api";
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -64,25 +66,27 @@ export function ControlSection({ refKey }: { refKey: string }) {
   );
 }
 
-/** Nome leggibile di una sorgente automatica di evidenze; la chiave resta in piccolo accanto, perché è ciò che si digita. */
-const COLLECTOR_NAMES: Record<string, string> = { get "devsecops.release"() { return tr("governance.compliancesections.rilasci_e_gate_devsecops"); } };
+/** Nome leggibile di una sorgente automatica di evidenze; la chiave resta in piccolo accanto. Sono le sorgenti
+ *  che oggi registrano evidenze automatiche (G30: si scelgono con le caselle, non si digitano). */
+const COLLECTOR_NAMES: Record<string, string> = {
+  get "devsecops.release"() { return tr("governance.compliancesections.rilasci_e_gate_devsecops"); },
+  get "devsecops.gate"() { return tr("selettori.raccolta.gate"); },
+  get "devsecops.certification"() { return tr("selettori.raccolta.certificazione"); },
+  get "devsecops.tests"() { return tr("selettori.raccolta.test"); },
+  get "continuity.test"() { return tr("selettori.raccolta.continuita"); },
+  get "iam.access_review"() { return tr("selettori.raccolta.accessi"); },
+};
 const collectorName = (k: string) => COLLECTOR_NAMES[k] ?? k;
 
 function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
   const refresh = useRefresh(refKey);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ owner_id: c.owner_id, frequency: c.frequency, kind: c.kind, automation: c.automation, collectors: c.collectors.join(", ") });
+  const [form, setForm] = useState({ owner_id: c.owner_id, frequency: c.frequency, kind: c.kind, automation: c.automation, collectors: c.collectors });
   const [eff, setEff] = useState("effective");
   const [note, setNote] = useState("");
   const save = useMutation({
     mutationFn: () =>
-      grcApi.updateControl(refKey, {
-        ...form,
-        collectors: form.collectors
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }),
+      grcApi.updateControl(refKey, form),
     onSuccess: () => {
       setEditing(false);
       refresh();
@@ -146,10 +150,20 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
               ))}
             </Select>
           </label>
-          <label className="flex flex-col gap-1 md:col-span-2">
-            <span className="label text-muted">{tr("governance.compliancesections.raccolte_automatiche_sorgenti_delle_evidenze")}</span>
-            <input className="field font-mono" value={form.collectors} onChange={(e) => setForm({ ...form, collectors: e.target.value })} />
-          </label>
+          <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 md:col-span-2" data-testid="raccolte-controllo">
+            <legend className="label mb-1 text-muted">{tr("selettori.raccolta.titolo")}</legend>
+            {[...Object.keys(COLLECTOR_NAMES), ...form.collectors.filter((k) => !(k in COLLECTOR_NAMES))].map((k) => (
+              <label key={k} className="flex items-baseline gap-2">
+                <input
+                  type="checkbox"
+                  checked={form.collectors.includes(k)}
+                  onChange={(e) => setForm({ ...form, collectors: e.target.checked ? [...form.collectors, k] : form.collectors.filter((x) => x !== k) })}
+                />
+                <span>{collectorName(k)}</span>
+                <span className="font-mono text-[11.5px] text-muted">{k}</span>
+              </label>
+            ))}
+          </fieldset>
           <ErrorNote error={save.error} />
           <div className="flex gap-2 md:col-span-2">
             <button className="btn btn-primary" disabled={save.isPending}>{tr("governance.compliancesections.salva")}</button>
@@ -220,20 +234,14 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
   );
 }
 
+type ReqRow = { ref: string; framework: string; req_ref: string; title: string; partial: boolean };
+
 function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
   const refresh = useRefresh(refKey);
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [rows, setRows] = useState<ReqRow[]>([]);
   const save = useMutation({
-    mutationFn: () =>
-      grcApi.setControlRequirements(
-        refKey,
-        text
-          .split(/\n/)
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .map((l) => (l.endsWith(" parziale") ? { ref: l.slice(0, -9).trim(), coverage: "partial" } : { ref: l })),
-      ),
+    mutationFn: () => grcApi.setControlRequirements(refKey, rows.map((r) => (r.partial ? { ref: r.ref, coverage: "partial" } : { ref: r.ref }))),
     onSuccess: () => {
       setEditing(false);
       refresh();
@@ -248,7 +256,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
             <button
               className="text-[12.5px] text-accent"
               onClick={() => {
-                setText(current.map((r) => r.ref + (r.coverage === "partial" ? " parziale" : "")).join("\n"));
+                setRows(current.map((r) => ({ ref: r.ref, framework: r.framework, req_ref: r.req_ref, title: r.title, partial: r.coverage === "partial" })));
                 setEditing(true);
               }}
             >{tr("governance.compliancesections.modifica")}</button>
@@ -260,13 +268,33 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
       {editing ? (
         <form
           className="flex flex-col gap-2"
+          data-testid="requisiti-controllo"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();
           }}
         >
-          <textarea className="field min-h-[120px] font-mono" value={text} onChange={(e) => setText(e.target.value)} aria-label={tr("governance.compliancesections.requisiti_uno_per_riga")} />
-          <span className="text-[12px] text-muted">{tr("governance.compliancesections.uno_per_riga_come_dora")}</span>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {rows.map((r) => (
+              <li key={r.ref} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
+                <FrameworkTag k={r.framework} title={r.framework} />
+                <span className="font-mono text-[12px]">{r.req_ref}</span>
+                <span className="min-w-0 flex-1">{r.title}</span>
+                <label className="flex items-center gap-1.5 text-[12.5px]">
+                  <input type="checkbox" checked={r.partial} onChange={(e) => setRows(rows.map((x) => (x.ref === r.ref ? { ...x, partial: e.target.checked } : x)))} />
+                  {tr("governance.compliancesections.parziale")}
+                </label>
+                <button type="button" className="text-[12.5px] text-muted hover:text-danger" onClick={() => setRows(rows.filter((x) => x.ref !== r.ref))}>
+                  {tr("selettori.togli")}
+                </button>
+              </li>
+            ))}
+            {rows.length === 0 && <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessun_requisito_collegato")}</li>}
+          </ul>
+          <AddRequirements
+            onAdd={(add) => setRows([...rows, ...add.filter((a) => !rows.some((r) => r.ref === a.ref))])}
+          />
+          <span className="text-[12px] text-muted">{tr("selettori.req.aiutoParziale")}</span>
           <ErrorNote error={save.error} />
           <span className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>{tr("governance.compliancesections.salva")}</button>
@@ -291,6 +319,55 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Normativa → requisiti (anche più d'uno), con «parziale»: si aggiungono all'elenco del controllo. */
+function AddRequirements({ onAdd }: { onAdd: (rows: ReqRow[]) => void }) {
+  const [fw, setFw] = useState("");
+  const [refs, setRefs] = useState<string[]>([]);
+  const [partial, setPartial] = useState(false);
+  const { items } = useFrameworkItems(fw);
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="flex w-56 flex-col gap-1">
+        <span className="label text-muted">{tr("governance.compliance.normativa")}</span>
+        <FrameworkSelect value={fw} onChange={(v) => { setFw(v); setRefs([]); }} aria-label={tr("governance.compliance.normativa")} data-testid="scegli-normativa" />
+      </label>
+      <label className="flex min-w-[240px] flex-1 flex-col gap-1">
+        <span className="label text-muted">{tr("selettori.req.requisiti")}</span>
+        <RequirementSelect
+          framework={fw}
+          multiple
+          value={refs}
+          onChange={setRefs}
+          placeholder={fw ? tr("selettori.req.cerca") : tr("selettori.req.primaNormativa")}
+          aria-label={tr("selettori.req.requisiti")}
+          data-testid="scegli-requisiti"
+        />
+      </label>
+      <label className="flex items-center gap-1.5 pb-2 text-[12.5px]">
+        <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
+        {tr("governance.compliancesections.parziale")}
+      </label>
+      <button
+        type="button"
+        className="btn"
+        disabled={!fw || refs.length === 0}
+        onClick={() => {
+          onAdd(
+            refs.map((r) => {
+              const it = items.find((i) => i.ref === r);
+              return { ref: `${fw}:${r}`, framework: fw, req_ref: r, title: it?.title ?? "", partial };
+            }),
+          );
+          setRefs([]);
+          setPartial(false);
+        }}
+      >
+        {tr("selettori.aggiungi")}
+      </button>
+    </div>
   );
 }
 
@@ -349,21 +426,39 @@ function EvidenceList({ c, refKey }: { c: ControlView; refKey: string }) {
 function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () => void }) {
   const refresh = useRefresh(controlKey);
   const [f, setF] = useState({ kind: "attachment", title: "", note: "", url: "", page: "", scope: "tenant", target: "", valid_until: "" });
+  const [files, setFiles] = useState<File[]>([]);
+  // L'evidenza già creata: se un caricamento fallisce, riprovare non ne crea un'altra.
+  const [created, setCreated] = useState<{ ref: string; sent: number } | null>(null);
   const create = useMutation({
-    mutationFn: () =>
-      grcApi.createEvidence({
-        controls: [controlKey],
-        ...f,
-        target: f.scope === "tenant" ? undefined : f.target,
-      }),
+    mutationFn: async () => {
+      let done = created;
+      if (!done) {
+        const ev = await grcApi.createEvidence({
+          controls: [controlKey],
+          ...f,
+          target: f.scope === "tenant" ? undefined : f.target,
+        });
+        done = { ref: ev.key || ev.id, sent: 0 };
+        setCreated(done);
+      }
+      // L'allegato nello stesso modulo (G30): si carica sull'evidenza appena nata, ancora in bozza.
+      if (f.kind === "attachment")
+        for (const file of files.slice(done.sent)) {
+          await collab.upload(done.ref, file);
+          done = { ...done, sent: done.sent + 1 };
+          setCreated(done);
+        }
+    },
     onSuccess: () => {
       refresh();
       onDone();
     },
+    onError: () => refresh(),
   });
   return (
     <form
       className="grid grid-cols-1 gap-2 border-y border-hair py-3 md:grid-cols-2"
+      data-testid="nuova-evidenza"
       onSubmit={(e) => {
         e.preventDefault();
         create.mutate();
@@ -372,7 +467,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.tipo")}</span>
         <Select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-          <option value="attachment">{tr("governance.compliancesections.allegato_si_carica_dopo_nella")}</option>
+          <option value="attachment">{tr("selettori.evidenza.allegato")}</option>
           <option value="link">{tr("governance.compliancesections.link")}</option>
           <option value="knowledge_page">{tr("governance.compliancesections.pagina_knowledge")}</option>
           <option value="note">{tr("governance.compliancesections.nota_2")}</option>
@@ -382,6 +477,12 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
         <span className="label text-muted">{tr("governance.compliance.titolo")}</span>
         <input className="field" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
       </label>
+      {f.kind === "attachment" && (
+        <label className="flex flex-col gap-1 md:col-span-2">
+          <span className="label text-muted">{tr("selettori.evidenza.file")}</span>
+          <input className="field" type="file" multiple required onChange={(e) => setFiles(Array.from(e.target.files ?? []))} data-testid="file-evidenza" />
+        </label>
+      )}
       {f.kind === "link" && (
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="label text-muted">{tr("governance.compliancesections.indirizzo")}</span>
@@ -390,8 +491,8 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       )}
       {f.kind === "knowledge_page" && (
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("governance.compliancesections.pagina_chiave")}</span>
-          <input className="field font-mono" required value={f.page} onChange={(e) => setF({ ...f, page: e.target.value })} placeholder="KB-12" />
+          <span className="label text-muted">{tr("selettori.evidenza.pagina")}</span>
+          <EntitySelect kind="element" types={["page"]} memory="pagina-evidenza" required value={f.page} onChange={(v) => setF({ ...f, page: v })} placeholder={tr("selettori.evidenza.cercaPagina")} />
         </label>
       )}
       <label className="flex flex-col gap-1 md:col-span-2">
@@ -400,7 +501,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliancesections.vale_per")}</span>
-        <Select className="field" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })}>
+        <Select className="field" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value, target: "" })}>
           <option value="tenant">{tr("governance.compliancesections.tutta_l_organizzazione")}</option>
           <option value="application">{tr("governance.compliancesections.un_applicazione")}</option>
           <option value="process">{tr("governance.compliancesections.un_processo")}</option>
@@ -409,8 +510,8 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       </label>
       {f.scope !== "tenant" ? (
         <label className="flex flex-col gap-1">
-          <span className="label text-muted">{f.scope === "legal_entity" ? tr("governance.compliancesections.codice_dell_entita") : tr("governance.compliancesections.chiave_o_codice")}</span>
-          <input className="field font-mono" required value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} placeholder="API-CLI" />
+          <span className="label text-muted">{tr(`selettori.evidenza.perimetro.${f.scope}` as Key)}</span>
+          <ScopeTargetSelect scope={f.scope} value={f.target} onChange={(v) => setF({ ...f, target: v })} />
         </label>
       ) : (
         <span />
@@ -427,6 +528,29 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       <p className="m-0 text-[12px] text-muted md:col-span-2">{tr("governance.compliancesections.la_valida_un_altra_persona")}</p>
     </form>
   );
+}
+
+/** Il perimetro dell'evidenza per nome: applicazione, processo (tipi configurati in GRC) o entità legale. */
+export function ScopeTargetSelect({ scope, value, onChange }: { scope: string; value: string; onChange: (v: string) => void }) {
+  const lib = useQuery({ queryKey: ["grc", "library"], queryFn: grcApi.library, staleTime: 60_000, enabled: scope === "process" });
+  const units = useQuery({ queryKey: ["org", "units", "legal"], queryFn: () => orgApi.units({}), staleTime: 60_000, enabled: scope === "legal_entity" });
+  if (scope === "application")
+    return <EntitySelect kind="application" required value={value} onChange={onChange} data-testid="perimetro-evidenza" />;
+  if (scope === "process")
+    return (
+      <EntitySelect
+        kind="element"
+        types={lib.data?.settings.process_types ?? []}
+        memory="processo"
+        required
+        value={value}
+        onChange={onChange}
+        placeholder={tr("selettori.evidenza.cercaProcesso")}
+        data-testid="perimetro-evidenza"
+      />
+    );
+  const opts = (units.data?.items ?? []).filter((u) => u.kind === "legal_entity" && !u.archived).map((u) => ({ value: u.id, label: u.name, detail: u.code ?? undefined }));
+  return <OptionSelect options={opts} required value={value} onChange={onChange} data-testid="perimetro-evidenza" />;
 }
 
 // ---------------------------------------------------------------------
