@@ -132,7 +132,9 @@ func confCanEdit(actor Actor, el *Element) bool {
 	return canWrite(actor, el)
 }
 
-// SetConfidential marca (on) o smarca la richiesta e imposta chi la vede. Non si può marcare un
+// SetConfidential marca (on) o smarca la richiesta e imposta chi la vede. La propagazione ai
+// discendenti si ferma alle radici annidate (un figlio marcato a sua volta): il loro elenco
+// resta, anche quando la madre si smarca. Non si può marcare un
 // elemento già riservato da un genitore: si cambia la radice. Chi marca resta nell'elenco se
 // altrimenti perderebbe la vista. Ogni cambio va nell'audit e nella storia.
 func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, on bool, members, groups []string) (*Confidentiality, error) {
@@ -163,8 +165,8 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `with recursive d(id) as (
-				select c.id from elements c where c.parent_id = $1
-				union select c.id from elements c join d on c.parent_id = d.id)
+				select c.id from elements c where c.parent_id = $1 and c.confidential_root_id is distinct from c.id
+				union select c.id from elements c join d on c.parent_id = d.id where c.confidential_root_id is distinct from c.id)
 			update elements e set confidential_root_id = null
 			from (select $1::uuid as id union all select id from d) x where e.id = x.id`, el.ID); err != nil {
 			return nil, err
@@ -193,8 +195,8 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 	}
 	// La richiesta e i suoi discendenti prendono la radice.
 	if _, err := tx.Exec(ctx, `with recursive d(id) as (
-			select c.id from elements c where c.parent_id = $1
-			union select c.id from elements c join d on c.parent_id = d.id)
+			select c.id from elements c where c.parent_id = $1 and c.confidential_root_id is distinct from c.id
+			union select c.id from elements c join d on c.parent_id = d.id where c.confidential_root_id is distinct from c.id)
 		update elements e set confidential_root_id = $1
 		from (select $1::uuid as id union all select id from d) x where e.id = x.id`, el.ID); err != nil {
 		return nil, err

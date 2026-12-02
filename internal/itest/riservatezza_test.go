@@ -250,5 +250,19 @@ func TestRiservatezza(t *testing.T) {
 	if n := e.count(t, `select count(*) from elements where confidential_root_id is not null`); n != 0 {
 		t.Fatalf("restano %d elementi riservati dopo lo smarcamento", n)
 	}
+
+	// Radice annidata: la figlia marcata a sé resta riservata quando la madre si marca e si smarca,
+	// e anche quando viene spostata sotto un'altra madre.
+	e.admin.do("PUT", "/api/v1/elements/"+cID+"/confidential", map[string]any{"on": true, "members": []string{elenco.member}}, http.StatusOK)
+	e.admin.do("PUT", "/api/v1/elements/"+rID+"/confidential", map[string]any{"on": true, "members": []string{altro.member}}, http.StatusOK)
+	altro.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusOK)
+	altro.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusNotFound) // vale l'elenco della figlia
+	elenco.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusOK)
+	e.admin.do("PUT", "/api/v1/elements/"+rID+"/confidential", map[string]any{"on": false}, http.StatusOK)
+	lettore.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusOK)
+	lettore.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusNotFound)
+	setParent(cID, pID)
+	lettore.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusNotFound)
+	elenco.do("GET", "/api/v1/elements/"+cKey, nil, http.StatusOK)
 	_, _ = pID, lID
 }

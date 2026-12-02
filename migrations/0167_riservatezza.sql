@@ -58,13 +58,15 @@ begin
   if new.parent_id is not distinct from old.parent_id then
     return new;
   end if;
+  -- Una richiesta marcata resta la radice di sé stessa ovunque vada: il suo elenco vale sempre
+  -- e nessuna propagazione dal nuovo genitore lo cancella (radice annidata).
+  if old.confidential_root_id = old.id then
+    return new;
+  end if;
   v_root := null;
   if new.parent_id is not null then
     select p.confidential_root_id into v_root from elements p
       where p.tenant_id = new.tenant_id and p.id = new.parent_id;
-  end if;
-  if v_root is null and old.confidential_root_id = old.id then
-    v_root := old.id; -- la richiesta marcata resta riservata anche sotto un genitore aperto
   end if;
   new.confidential_root_id := v_root;
   return new;
@@ -78,10 +80,13 @@ create trigger elements_conf_root_upd before update of parent_id on elements
 create or replace function elements_conf_root_after() returns trigger language plpgsql as $$
 begin
   if new.confidential_root_id is distinct from old.confidential_root_id then
+    -- I discendenti prendono la radice nuova, tranne le radici annidate e ciò che sta sotto.
     with recursive d(id) as (
       select c.id from elements c where c.tenant_id = new.tenant_id and c.parent_id = new.id
+        and c.confidential_root_id is distinct from c.id
       union
       select c.id from elements c join d on c.parent_id = d.id where c.tenant_id = new.tenant_id
+        and c.confidential_root_id is distinct from c.id
     )
     update elements e set confidential_root_id = new.confidential_root_id
       from d where e.id = d.id and e.tenant_id = new.tenant_id;
