@@ -1,0 +1,9 @@
+// Registro di audit: etichette delle azioni, Approvazioni. Una frase breve al participio, per chi non è tecnico.
+// Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
+// il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+import type { Source } from "../types";
+
+export default {
+  "configurazione.audit.action.approval.open": "Approvazione aperta",
+  "configurazione.audit.action.approval.policy.update": "Politica di approvazione modificata",
+} satisfies Source;

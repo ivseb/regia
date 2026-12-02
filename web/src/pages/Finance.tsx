@@ -19,6 +19,7 @@ import { fmtDate, fmtDuration, fmtNumber } from "../i18n/format";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { PageHeader } from "../shell";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
@@ -1605,6 +1606,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
           </form>
         )}
       </section>
+      <UltimeModifiche area="finance" enabled={w} />
     </>
   );
 }

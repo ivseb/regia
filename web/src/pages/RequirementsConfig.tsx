@@ -26,6 +26,7 @@ import { conditionError } from "./processEditor/model";
 import { useDebounced, type CondCount } from "../casaApi";
 import { CatalogEditor } from "./configEditors/CatalogEditor";
 import { ChiApprova } from "./chiApprova/ChiApprova";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 
 export type RequirementsConfigTab = "cataloghi" | "deroghe";
 
@@ -65,9 +66,20 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
         <ErrorNote error={cfg.error} />
         {cfg.data && tab === "cataloghi" && <Catalogs cfg={cfg.data} selected={catalog} />}
         {cfg.data && tab === "deroghe" && <Exceptions cfg={cfg.data} />}
+        {cfg.data && <RequirementsRecent cfg={cfg.data} tab={tab} catalog={catalog} />}
       </div>
     </>
   );
+}
+
+/** «Ultime modifiche qui»: del catalogo aperto nella scheda Cataloghi, di tutta l'area nelle Deroghe. */
+function RequirementsRecent({ cfg, tab, catalog }: { cfg: RequirementConfig; tab: RequirementsConfigTab; catalog?: string }) {
+  if (tab === "cataloghi") {
+    const key = catalog ?? cfg.catalogs[0]?.key;
+    const can = cfg.catalogs.find((c) => c.key === key)?.can_edit ?? cfg.can_edit;
+    return <UltimeModifiche className="mt-8" area="requirements" kind={key ? "requirements_catalog" : undefined} objectKey={key} enabled={can} />;
+  }
+  return <UltimeModifiche className="mt-8" area="requirements" enabled={cfg.can_edit} />;
 }
 
 // ---------------------------------------------------------------------

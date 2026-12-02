@@ -36,6 +36,7 @@ import { loc } from "../i18n/format";
 import { BozzaBar, useBozza } from "../casa/Bozza";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { diffFields, diffList, type Change } from "../casa/differenze";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 
 const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
   { key: "warn", get name() { return tr("configurazione.gate.mode.warn"); }, get help() { return tr("configurazione.gate.mode.warnHelp"); } },
@@ -82,6 +83,7 @@ export function GateConfigPage() {
             <EvidenceMap cfg={c} />
           </>
         )}
+        <UltimeModifiche area="devsecops" enabled={!!c?.can_edit} />
       </div>
     </>
   );

@@ -367,6 +367,7 @@ func (s *Server) Handler() http.Handler {
 	s.approvalReassignRoutes(mux)
 	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
 	s.configOwnerRoutes(mux)
+	s.configAuditRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))
@@ -792,8 +793,16 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	var items []auditEntry
 	var actors map[string]string
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(r.Context(), "select * from audit_search($1, $2, $3, $4, $5, $6, $7, $8)",
-			before, limit, f.action, f.entityType, f.entity, f.actor, f.from, f.to)
+		var rows pgx.Rows
+		var err error
+		if f.prefixes != nil {
+			// Filtro per area (audit_search_area): gli stessi filtri più i prefissi delle azioni dell'area.
+			rows, err = tx.Query(r.Context(), "select * from audit_search_area($1, $2, $3, $4, $5, $6, $7, $8, $9, null, null)",
+				before, limit, f.action, f.entityType, f.entity, f.actor, f.from, f.to, f.prefixes)
+		} else {
+			rows, err = tx.Query(r.Context(), "select * from audit_search($1, $2, $3, $4, $5, $6, $7, $8)",
+				before, limit, f.action, f.entityType, f.entity, f.actor, f.from, f.to)
+		}
 		if err != nil {
 			return err
 		}

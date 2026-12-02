@@ -14,6 +14,7 @@ import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { useBozza } from "../../casa/Bozza";
+import { UltimeModifiche } from "../../casa/UltimeModifiche";
 import { parseSteps, stepsText } from "../riskConfig/model";
 import {
   addThreshold,
@@ -207,6 +208,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         />
       )}
       {p && <History id={p.id} />}
+      {p && canEdit && <UltimeModifiche area="approvals" kind="approval_policy" objectKey={p.id} />}
       {!edit && published && (
         <p role="status" className="m-0 text-[12.5px] text-ok">
           {t("chi.approva.pubblicato")}
