@@ -256,6 +256,16 @@ func loadMappa(ctx context.Context, tx pgx.Tx) (*mapOut, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// Le politiche possono indicare l'organo preciso per id (G9): si mostra il suo nome.
+	bodyNames := map[string]string{}
+	br, err := tx.Query(ctx, `select id::text, name from governance_bodies`)
+	if err != nil {
+		return nil, err
+	}
+	var bid, bname string
+	if _, err := pgx.ForEachRow(br, []any{&bid, &bname}, func() error { bodyNames[bid] = bname; return nil }); err != nil {
+		return nil, err
+	}
 	pr, err := tx.Query(ctx, `select coalesce(t.key, ''), a.stage, a.rules from approval_policies a
 		left join element_types t on t.id = a.type_id where a.active and a.stage not like '@%' order by a.name`)
 	if err != nil {
@@ -284,6 +294,8 @@ func loadMappa(ctx context.Context, tx pgx.Tx) (*mapOut, error) {
 				switch {
 				case a.Role != "":
 					who = append(who, a.Role)
+				case bodyNames[a.Body] != "":
+					who = append(who, bodyNames[a.Body])
 				case a.Body != "":
 					who = append(who, a.Body)
 				case a.Member != "":

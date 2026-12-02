@@ -3,6 +3,7 @@
 // esistenti (decisione del passo, passaggio di fase, stima dell'impatto, timesheet).
 import { call, type InboxItem, type Notification } from "./api";
 import type { Proposal } from "./quattroOcchiModel";
+import type { ConditionTodo } from "./comitatiApi";
 
 const q = encodeURIComponent;
 
@@ -98,6 +99,8 @@ export type TodoCounts = {
   audit: number;
   checks: number;
   readings: number;
+  /** Condizioni delle approvazioni da soddisfare (G12). */
+  conditions?: number;
   total: number;
   more: boolean;
 };
@@ -120,6 +123,8 @@ export type Todo = {
   audit: TodoItem[];
   checks: TodoItem[];
   readings: TodoItem[];
+  /** Condizioni delle approvazioni da soddisfare (G12, comitatiApi.ts). */
+  conditions?: ConditionTodo[];
   next_meeting: { at: string; body: string; title: string } | null;
   silenced: string[];
   can_time: boolean;

@@ -113,8 +113,11 @@ type PolicySummary struct {
 type PolicyDetail struct {
 	PolicySummary
 	Rules Policy `json:"rules"`
-	// Names: "role:<chiave>", "body:<tipo>", "member:<id>" → nome da mostrare.
+	// Names: "role:<chiave>", "body:<id o tipo>", "member:<id>" → nome da mostrare.
 	Names map[string]string `json:"names"`
+	// Ambiguous: "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9, organi.go): la
+	// vista chiede di scegliere quello preciso.
+	Ambiguous map[string][]Choice `json:"ambiguous"`
 	// Phases: fasi dei processi del tipo, per gli esiti.
 	Phases []string `json:"phases"`
 }
@@ -445,6 +448,9 @@ func (s *Service) PolicyByID(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if d.Names, err = approverNames(ctx, tx, d.Rules.Rules); err != nil {
 		return nil, err
 	}
+	if d.Ambiguous, err = ambiguousBodies(ctx, tx, d.Rules.Rules); err != nil {
+		return nil, err
+	}
 	return d, nil
 }
 
@@ -513,7 +519,11 @@ func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]
 	if err := add("role:", `select key, name from stakeholder_roles where key = any($1)`, roles); err != nil {
 		return nil, err
 	}
-	if err := add("body:", `select kind, string_agg(name, ', ' order by name) from governance_bodies
+	// Un organo preciso ha il suo nome (anche se archiviato: resta riconoscibile); un tipo, i nomi
+	// degli organi attivi di quel tipo.
+	if err := add("body:", `select id::text, name from governance_bodies where id::text = any($1)
+		union all
+		select kind, string_agg(name, ', ' order by name) from governance_bodies
 		where kind = any($1) and not archived group by kind`, bodies); err != nil {
 		return nil, err
 	}
@@ -529,8 +539,8 @@ type Choice struct {
 	Name string `json:"name"`
 }
 
-// Approvers: ruoli sugli oggetti e organi di governance (per tipo), con il nome leggibile. Le
-// persone si cercano con GET /api/v1/members.
+// Approvers: ruoli sugli oggetti e organi di governance, ognuno per sé (G9: due organi dello
+// stesso tipo sono due scelte), con il nome leggibile. Le persone si cercano con GET /api/v1/members.
 func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodies []Choice, err error) {
 	if !canRead(actor) {
 		return nil, nil, engine.ErrForbidden
@@ -545,8 +555,7 @@ func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodie
 	if roles, err = collect(`select key, name from stakeholder_roles order by lower(name)`); err != nil {
 		return nil, nil, err
 	}
-	bodies, err = collect(`select kind, string_agg(name, ', ' order by name) from governance_bodies
-		where not archived group by kind order by min(lower(name))`)
+	bodies, err = collect(`select id::text, name from governance_bodies where not archived order by lower(name), id`)
 	return roles, bodies, err
 }
 

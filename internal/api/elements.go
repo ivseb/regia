@@ -316,13 +316,15 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		Decision   string `json:"decision"`
 		Comment    string `json:"comment"`
 		Conditions string `json:"conditions"`
+		// Le condizioni una per una, con responsabile e scadenza (G12).
+		ConditionItems []approval.ConditionInput `json:"condition_items"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		return s.approvals.Decide(r.Context(), tx, actorOf(r, p), r.PathValue("id"),
-			approval.DecideInput{Decision: in.Decision, Comment: in.Comment, Conditions: in.Conditions})
+			approval.DecideInput{Decision: in.Decision, Comment: in.Comment, Conditions: in.Conditions, ConditionItems: in.ConditionItems})
 	})
 	if err != nil {
 		s.engineError(w, r, err)

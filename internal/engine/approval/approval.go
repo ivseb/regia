@@ -56,7 +56,7 @@ type Step struct {
 
 type Approver struct {
 	Role   string `json:"role,omitempty"`   // ruolo stakeholder sull'elemento
-	Body   string `json:"body,omitempty"`   // tipo di organo di governance (es. investment_committee)
+	Body   string `json:"body,omitempty"`   // id dell'organo di governance o, come prima, il suo tipo (organi.go)
 	Member string `json:"member,omitempty"` // membro preciso
 }
 
@@ -239,8 +239,16 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 		for _, a := range st.Approvers {
 			var bodyID *string
 			if a.Body != "" {
-				var id string
-				if err := tx.QueryRow(ctx, "select id from governance_bodies where kind = $1 and not archived limit 1", a.Body).Scan(&id); err != nil {
+				// Un organo preciso o, nelle politiche di prima, il primo organo del tipo (organi.go).
+				id, err := resolveBody(ctx, tx, a.Body)
+				if err != nil {
+					return "", err
+				}
+				if id == "" {
+					if bodyByID(a.Body) {
+						return "", engine.InvalidCode("validation.approval.body_gone", "approval",
+							"l'organo che deve decidere è archiviato o non c'è più: cambia chi approva in «Chi approva»")
+					}
 					name := bodyKindName(a.Body)
 					return "", engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
 						"nessun organo «%s» configurato: crealo in Governance o cambia chi approva in «Chi approva»", name)
@@ -362,6 +370,9 @@ type DecideInput struct {
 	Decision   string // approved | approved_with_conditions | rejected | deferred
 	Comment    string
 	Conditions string
+	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12, condizioni.go).
+	// Senza, ogni riga di Conditions diventa una voce.
+	ConditionItems []ConditionInput
 	// MeetingID: decisione presa in seduta dall'organo a cui è assegnato il passo. La
 	// registra il presidente o il segretario dell'organo a nome del collegio (anche se
 	// non votante); il passo ricorda la seduta.
@@ -382,11 +393,19 @@ func meetingAuthority(ctx context.Context, tx pgx.Tx, stepID, meetingID, memberI
 // Decide registra la decisione e, se il passo chiude la richiesta, fa avanzare lo stato.
 func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID string, in DecideInput) error {
 	in.Comment, in.Conditions = strings.TrimSpace(in.Comment), strings.TrimSpace(in.Conditions)
+	var conds []ConditionInput
 	switch in.Decision {
 	case "approved":
 	case "approved_with_conditions":
-		if in.Conditions == "" {
+		var err error
+		if conds, err = conditionsFrom(in.ConditionItems, in.Conditions); err != nil {
+			return err
+		}
+		if len(conds) == 0 {
 			return engine.Required("conditions", "indica le condizioni dell'approvazione")
+		}
+		if in.Conditions == "" {
+			in.Conditions = conditionsText(conds)
 		}
 	case "rejected", "deferred":
 		if in.Comment == "" {
@@ -437,7 +456,13 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		where id = $1`, stepID, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID, nullable(in.MeetingID)); err != nil {
 		return err
 	}
+	if err := writeConditions(ctx, tx, actor, reqID, stepID, requestedBy, conds); err != nil {
+		return err
+	}
 	payload := map[string]any{"request_id": reqID, "step_id": stepID, "decision": in.Decision}
+	if len(conds) > 0 {
+		payload["conditions"] = len(conds)
+	}
 	if onBehalfOf != nil {
 		payload["on_behalf_of"] = *onBehalfOf
 	}

@@ -161,6 +161,9 @@ type todoCounts struct {
 	Readings  int  `json:"readings"`
 	Total     int  `json:"total"`
 	More      bool `json:"more"`
+
+	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
+	Conditions int `json:"conditions"`
 }
 
 type todoResponse struct {
@@ -186,6 +189,9 @@ type todoResponse struct {
 	NextMeeting *todoMeeting `json:"next_meeting"`
 	Silenced    []string     `json:"silenced"`
 	CanTime     bool         `json:"can_time"`
+
+	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
+	Conditions []approval.ConditionTodo `json:"conditions"`
 }
 
 func (s *Server) todoRoutes(mux *http.ServeMux) {
@@ -343,11 +349,16 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	if err != nil {
 		return nil, err
 	}
+	cmore, err := s.todoConditions(ctx, tx, actor, out, full)
+	if err != nil {
+		return nil, err
+	}
+	smore = smore || cmore
 
 	c := &out.Counts
 	c.More = more || smore
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
-		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings
+		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions
 	if full {
 		if out.NextMeeting, err = nextMeeting(ctx, tx, p.MemberID); err != nil {
 			return nil, err

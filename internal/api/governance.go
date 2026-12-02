@@ -107,12 +107,13 @@ func (s *Server) updateMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) meetingStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Status string `json:"status"`
+		Reason string `json:"reason"` // obbligatoria per annullare (G10)
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
-		return s.gov.SetStatus(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Status)
+		return s.gov.SetStatus(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Status, in.Reason)
 	})
 }
 

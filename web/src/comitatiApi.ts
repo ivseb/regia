@@ -1,0 +1,89 @@
+// Comitati (verifica di usabilità, terza ondata): seduta modificabile e annullata con la motivazione
+// (G10), correzione e rettifica delle decisioni (G11), condizioni delle approvazioni come voci (G12).
+// Server: internal/api/comitati.go, internal/modules/governance/correzioni.go, internal/engine/approval/condizioni.go.
+import { call, type AgendaItem, type MeetingDetail } from "./api";
+
+const q = encodeURIComponent;
+
+/** Correzione prima del verbale («correction») o rettifica dopo («rectification»). */
+export type Correction = {
+  kind: "correction" | "rectification";
+  from_outcome: string;
+  from_note: string | null;
+  from_conditions: string | null;
+  outcome: string;
+  note: string | null;
+  conditions: string | null;
+  reason: string;
+  by: string | null;
+  at: string;
+};
+
+export type AgendaItemMore = AgendaItem & { corrections?: Correction[] };
+
+export type MeetingMore = MeetingDetail & {
+  items: AgendaItemMore[];
+  can_correct?: boolean;
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
+};
+
+/** Una condizione indicata da chi decide; responsabile e scadenza sono facoltativi. */
+export type ConditionInput = { text: string; owner_id?: string; due?: string };
+
+export type Condition = {
+  id: string;
+  request_id: string;
+  step_id: string;
+  ordinal: number;
+  text: string;
+  owner_id: string | null;
+  owner: string | null;
+  due: string | null;
+  late: boolean;
+  status: "open" | "met";
+  met_at: string | null;
+  met_by: string | null;
+  met_note: string | null;
+  decided_by: string | null;
+  can_meet: boolean;
+  can_edit: boolean;
+};
+
+/** Una condizione da soddisfare in «Da fare». */
+export type ConditionTodo = {
+  id: string;
+  text: string;
+  due: string | null;
+  late: boolean;
+  element_key: string;
+  title: string;
+  stage: string;
+  decided_by: string | null;
+};
+
+export type CorrectionInput = { decision: string; note?: string; conditions?: string; condition_items?: ConditionInput[]; reason: string };
+
+const mp = (id: string) => `/governance/meetings/${q(id)}`;
+
+/** Solo le condizioni con un testo; responsabile e scadenza vuoti non si mandano. */
+export function cleanConditions(items: ConditionInput[]): ConditionInput[] {
+  return items
+    .map((c) => ({ text: c.text.trim(), ...(c.owner_id ? { owner_id: c.owner_id } : {}), ...(c.due ? { due: c.due } : {}) }))
+    .filter((c) => c.text !== "");
+}
+
+export const comitatiApi = {
+  meeting: (id: string) => call<MeetingMore>("GET", mp(id)),
+  update: (id: string, m: { body_id: string; title: string; scheduled_at: string; location: string; link: string }) => call<MeetingMore>("PATCH", mp(id), m),
+  start: (id: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "held" }),
+  cancel: (id: string, reason: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "cancelled", reason }),
+  decide: (id: string, element: string, decision: string, note: string, conditions: ConditionInput[]) =>
+    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, condition_items: cleanConditions(conditions) }),
+  correct: (id: string, element: string, input: CorrectionInput) => call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/correction`, input),
+  conditions: (ref: string) => call<{ items: Condition[] }>("GET", `/elements/${q(ref)}/approval-conditions`),
+  updateCondition: (id: string, patch: { owner_id?: string; due?: string }) => call<Condition>("PATCH", `/approval-conditions/${q(id)}`, patch),
+  meet: (id: string, note: string) => call<Condition>("POST", `/approval-conditions/${q(id)}/met`, { note }),
+  reopen: (id: string) => call<Condition>("POST", `/approval-conditions/${q(id)}/reopen`),
+};

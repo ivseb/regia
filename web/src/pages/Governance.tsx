@@ -2,7 +2,7 @@ import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, portfolioApi, type AgendaItem, type BodyInput, type GovBody, type MeetingDetail, type MeetingStatus, type MeetingSummary } from "../api";
+import { api, portfolioApi, type BodyInput, type GovBody, type MeetingDetail, type MeetingStatus, type MeetingSummary } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
@@ -13,6 +13,10 @@ import type { Key } from "../i18n/core";
 import { fmtDate, loc } from "../i18n/format";
 import { PortfolioTabs } from "./portafoglio-ui";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { comitatiApi, type AgendaItemMore, type ConditionInput, type MeetingMore } from "../comitatiApi";
+import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/SedutaAzioni";
+import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
+import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -519,7 +523,8 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
 export function MeetingPage({ id }: { id: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const mt = useQuery({ queryKey: ["meeting", id], queryFn: () => portfolioApi.meeting(id) });
+  const mt = useQuery({ queryKey: ["meeting", id], queryFn: () => comitatiApi.meeting(id) });
+  const [mode, setMode] = useState<"" | "edit" | "start" | "cancel">("");
   const set = (m: MeetingDetail) => {
     qc.setQueryData(["meeting", id], m);
     qc.invalidateQueries({ queryKey: ["meetings"] });
@@ -531,7 +536,7 @@ export function MeetingPage({ id }: { id: string }) {
   const status = useMutation({ mutationFn: (s: MeetingStatus) => portfolioApi.meetingStatus(id, s), onSuccess: set });
   if (mt.error) return <div className="p-4 md:p-7"><ErrorNote error={mt.error} /></div>;
   if (!mt.data) return null;
-  const m = mt.data;
+  const m: MeetingMore = mt.data;
   const d = new Date(m.scheduled_at);
   const when = t("lavoro.governance.when", { date: fmtDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` });
   const idx = STEPS.indexOf(m.status);
@@ -542,27 +547,7 @@ export function MeetingPage({ id }: { id: string }) {
       <PageHeader
         path={t("lavoro.governance.meetingPath", { body: m.body.toLowerCase() })}
         title={m.title}
-        actions={
-          m.can_manage && (
-            <div className="flex flex-wrap gap-2">
-              {m.status === "planned" && (
-                <button className="btn btn-primary" disabled={status.isPending} onClick={() => status.mutate("convened")}>
-                  {t("lavoro.governance.convene")}
-                </button>
-              )}
-              {(m.status === "planned" || m.status === "convened") && (
-                <>
-                  <button className={`btn ${m.status === "convened" ? "btn-primary" : ""}`} disabled={status.isPending} onClick={() => status.mutate("held")}>
-                    {t("lavoro.governance.open")}
-                  </button>
-                  <button className="btn btn-danger" disabled={status.isPending} onClick={() => status.mutate("cancelled")}>
-                    {t("lavoro.governance.cancel")}
-                  </button>
-                </>
-              )}
-            </div>
-          )
-        }
+        actions={<SedutaAzioni m={m} mode={mode} setMode={setMode} convene={() => status.mutate("convened")} pending={status.isPending} />}
       />
       <div className="flex flex-col gap-1.5 px-4 md:px-7">
         <p className="m-0 flex flex-wrap gap-x-3 text-[13px]">
@@ -575,7 +560,10 @@ export function MeetingPage({ id }: { id: string }) {
           )}
         </p>
         {m.status === "cancelled" ? (
-          <span className="font-semibold text-danger">{t("lavoro.governance.canceledTitle")}</span>
+          <>
+            <span className="font-semibold text-danger">{t("lavoro.governance.canceledTitle")}</span>
+            <SedutaAnnullata m={m} />
+          </>
         ) : (
           <span className="flex max-w-xl flex-col gap-1" aria-label={t("lavoro.governance.statusAria", { status: t(MEETING_STATUS[m.status]) })}>
             <span className="flex gap-0.5" aria-hidden="true">
@@ -593,6 +581,7 @@ export function MeetingPage({ id }: { id: string }) {
           </span>
         )}
         <ErrorNote error={status.error} />
+        <SedutaPannello key={`${m.scheduled_at}|${m.title}|${m.location}|${m.link}`} m={m} mode={mode} setMode={setMode} onDone={set} />
       </div>
       <div className="flex flex-wrap gap-x-10 gap-y-7 px-4 py-6 md:px-7">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
@@ -618,13 +607,13 @@ export function MeetingPage({ id }: { id: string }) {
   );
 }
 
-function AgendaRow({ m, it, n, onDone }: { m: MeetingDetail; it: AgendaItem; n: number; onDone: (m: MeetingDetail) => void }) {
+function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n: number; onDone: (m: MeetingDetail) => void }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [conditions, setConditions] = useState("");
+  const [conditions, setConditions] = useState<ConditionInput[]>([emptyCondition()]);
   const decide = useMutation({
-    mutationFn: (decision: string) => portfolioApi.decide(m.id, it.key, decision, note, conditions),
+    mutationFn: (decision: string) => comitatiApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : []),
     onSuccess: (data) => {
       setMode(null);
       onDone(data);
@@ -632,7 +621,10 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingDetail; it: AgendaItem; n: 
   });
   const remove = useMutation({ mutationFn: () => portfolioApi.removeItem(m.id, it.key), onSuccess: onDone });
   const canDecide = m.can_decide && m.status === "held" && !it.outcome;
-  const good = it.outcome?.startsWith("approved");
+  // Dopo il verbale vale l'ultima rettifica (G11): il punto del verbale resta com'era.
+  const rect = lastRectification(it);
+  const outcome = rect?.outcome ?? it.outcome;
+  const good = outcome?.startsWith("approved");
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-3">
       <div className="flex items-start gap-3">
@@ -651,9 +643,10 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingDetail; it: AgendaItem; n: 
             {it.proposed && <span className="text-muted">{t("lavoro.governance.proposed")}</span>}
           </span>
         </span>
-        {it.outcome ? (
-          <span className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : it.outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}>
-            {t(OUTCOMES[it.outcome])}
+        {outcome ? (
+          <span className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}>
+            {t(OUTCOMES[outcome])}
+            {rect && <span className="font-normal"> · {t("comitati.correggi.rettificata")}</span>}
           </span>
         ) : (
           m.can_manage &&
@@ -670,6 +663,12 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingDetail; it: AgendaItem; n: 
           {it.note}
           {it.decided_by && t("lavoro.governance.recordedBy", { name: it.decided_by })}
         </p>
+      )}
+      {it.outcome && (
+        <div className="flex flex-col gap-1.5 pl-9">
+          <CorrezioniStoria it={it} />
+          <CorreggiDecisione m={m} it={it} onDone={onDone} />
+        </div>
       )}
       {canDecide && (
         <div className="flex flex-col gap-2 pl-9">
@@ -703,12 +702,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingDetail; it: AgendaItem; n: 
                 decide.mutate(mode);
               }}
             >
-              {mode === "approved_with_conditions" && (
-                <label className="flex flex-col gap-1">
-                  <span className="label">{t("lavoro.governance.conditions")}</span>
-                  <textarea className="field min-h-14" required value={conditions} onChange={(e) => setConditions(e.target.value)} />
-                </label>
-              )}
+              {mode === "approved_with_conditions" && <CondizioniInput value={conditions} onChange={setConditions} />}
               <label className="flex flex-col gap-1">
                 <span className="label">{mode === "rejected" || mode === "deferred" ? t("lavoro.governance.reason") : t("lavoro.governance.notes")}</span>
                 <textarea className="field min-h-14" required={mode === "rejected" || mode === "deferred"} value={note} onChange={(e) => setNote(e.target.value)} />
