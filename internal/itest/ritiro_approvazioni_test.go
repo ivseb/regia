@@ -121,6 +121,7 @@ func (e *ondataEnv) notices(u *user) map[string]map[string]any {
 func TestRitiroApprovazione(t *testing.T) {
 	e := newOndataEnv(t, "ritiro")
 	key, id := e.request("Portale fornitori", 4_000_000)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione", "comment": "pronta per lo sponsor"}, http.StatusOK)
 
 	// Chi può ritirarla lo vede; lo sponsor (decide) e un curioso no.
@@ -276,6 +277,7 @@ func TestSollecitoEScadenzaApprovazioni(t *testing.T) {
 		return err
 	})
 	key, id := e.request("Firma digitale", 4_000_000)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	ar := e.approvals(e.dm, key)[0]
 	due, _ := time.Parse(time.RFC3339, ar["due_at"].(string))

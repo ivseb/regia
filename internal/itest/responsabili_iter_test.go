@@ -68,6 +68,7 @@ func TestResponsabiliIterApprovazione(t *testing.T) {
 		man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}
 	man.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": 2_000_000, "estimate_high_cents": 3_000_000}, http.StatusNoContent)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
 	for _, to := range []string{"Prioritizzazione", "Approvazione"} {
 		man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}

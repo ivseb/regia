@@ -3,6 +3,7 @@
 // invariata, applicazione 360, telefono a 375 px e una vista in inglese.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 const MOBILE = { width: 375, height: 812 };
 
@@ -45,6 +46,7 @@ test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", 
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
 

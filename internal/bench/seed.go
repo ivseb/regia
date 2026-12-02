@@ -257,6 +257,9 @@ func pickState(r *rand.Rand) string {
 func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int) error {
 	now := time.Now().UTC()
 	var elems, ext, sh, vals, acts, reqs, steps [][]any
+	// budgeted: le richieste in approvazione o oltre hanno il budget approvato, come vuole il processo di
+	// partenza (la richiesta si approva dopo il budget, verifica di usabilità N2): id e importo.
+	var budgeted [][2]any
 	for i := 0; i < n; i++ {
 		num := int64(from + i + 1)
 		id := db.NewID()
@@ -310,6 +313,7 @@ func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int)
 				status, dec, closed = "pending", "pending", nil
 			}
 			reqs = append(reqs, []any{x.tenant, reqID, id, x.policy, "Approvazione", "stage_gate", status, highA, reporter, updated, closed})
+			budgeted = append(budgeted, [2]any{id, high})
 			steps = append(steps, []any{x.tenant, db.NewID(), reqID, 1, 1, "sponsor", dec})
 			if high > 5_000_000 {
 				steps = append(steps, []any{x.tenant, db.NewID(), reqID, 2, 2, "pmo", dec})
@@ -338,8 +342,40 @@ func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int)
 				return fmt.Errorf("copy %s: %w", c.table, err)
 			}
 		}
-		return nil
+		return seedBudgets(ctx, tx, x.tenant, budgeted)
 	})
+}
+
+// seedBudgets scrive un budget approvato (una riga) per ogni richiesta indicata, su un esercizio e una
+// categoria del tenant (creati se mancano).
+func seedBudgets(ctx context.Context, tx pgx.Tx, tenant string, budgeted [][2]any) error {
+	if len(budgeted) == 0 {
+		return nil
+	}
+	var fy, cat string
+	if err := tx.QueryRow(ctx, `select id::text from fiscal_years where tenant_id = $1 and name = 'Bench'`, tenant).Scan(&fy); err != nil {
+		if err := tx.QueryRow(ctx, `insert into fiscal_years (tenant_id, name, start_date, end_date) values ($1, 'Bench', '2091-01-01', '2091-12-31') returning id::text`, tenant).Scan(&fy); err != nil {
+			return fmt.Errorf("esercizio del bench: %w", err)
+		}
+	}
+	if err := tx.QueryRow(ctx, `select id::text from cost_categories where tenant_id = $1 order by code nulls last limit 1`, tenant).Scan(&cat); err != nil {
+		if err := tx.QueryRow(ctx, `insert into cost_categories (tenant_id, name, nature, code) values ($1, 'Bench', 'opex', 'BENCH') returning id::text`, tenant).Scan(&cat); err != nil {
+			return fmt.Errorf("categoria del bench: %w", err)
+		}
+	}
+	budgets, lines := make([][]any, 0, len(budgeted)), make([][]any, 0, len(budgeted))
+	for _, b := range budgeted {
+		id := db.NewID()
+		budgets = append(budgets, []any{tenant, id, b[0], fy, "requested", 1, "approved", "Budget del bench"})
+		lines = append(lines, []any{tenant, db.NewID(), id, cat, b[1]})
+	}
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"budgets"}, []string{"tenant_id", "id", "element_id", "fiscal_year_id", "kind", "version", "status", "note"}, pgx.CopyFromRows(budgets)); err != nil {
+		return fmt.Errorf("copy budgets: %w", err)
+	}
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"budget_lines"}, []string{"tenant_id", "id", "budget_id", "cost_category_id", "amount_cents"}, pgx.CopyFromRows(lines)); err != nil {
+		return fmt.Errorf("copy budget_lines: %w", err)
+	}
+	return nil
 }
 
 // seedUsersField crea il campo personalizzato numerico "utenti" (utenti coinvolti) sulle

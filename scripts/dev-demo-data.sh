@@ -26,7 +26,8 @@ while IFS='|' read -r title uname drv mand dl lo hi target; do
   call dm PATCH /api/v1/demand/requests/$ID "{\"estimate_low_cents\":$((lo*100000)),\"estimate_high_cents\":$((hi*100000))}" >/dev/null
   call dm POST /api/v1/elements/$ID/transitions '{"to":"Prioritizzazione"}' >/dev/null
   [ "$target" = "Prioritizzazione" ] && continue
-  call dm POST /api/v1/elements/$ID/transitions '{"to":"Approvazione"}' >/dev/null
+  # In Approvazione si entra con il budget approvato (processo di partenza): dopo dev-demo-budget.sh.
+  echo "$ID" >> $T/approvazione
 done <<'DATA'
 Adeguamento DORA: registro delle informazioni sui fornitori ICT|Compliance|regulatory|si|2027-04-30|80|120|Valutazione
 Notifica degli incidenti significativi (NIS2)|Sicurezza|regulatory|si|2027-01-17|60|90|Approvazione
@@ -36,6 +37,8 @@ Firma digitale dei contratti con i fornitori|Amministrazione|efficiency|no||30|4
 Conservazione a norma delle fatture passive|Amministrazione|regulatory|si|2027-06-30|25|35|Inviata
 Razionalizzazione delle licenze di produttività|IT Operations|efficiency|no||15|20|Bozza
 DATA
+bash "$(dirname "$0")/dev-demo-budget.sh" "$B"
+[ -f $T/approvazione ] && while read -r ID; do call dm POST /api/v1/elements/$ID/transitions '{"to":"Approvazione"}' >/dev/null; done < $T/approvazione
 bash "$(dirname "$0")/dev-demo-architecture.sh" "$B"
 bash "$(dirname "$0")/dev-demo-planning.sh" "$B"
 bash "$(dirname "$0")/dev-demo-governance.sh" "$B"

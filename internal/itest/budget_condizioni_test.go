@@ -93,31 +93,38 @@ func TestBudgetNelleCondizioni(t *testing.T) {
 		t.Fatalf("numeri della decisione: %v", dec)
 	}
 
-	// Una richiesta senza budget: nel modo predefinito passa, ma la Sintesi avvisa una volta in approvazione.
+	// Una richiesta senza budget: nel modo predefinito non chiede l'approvazione, e il blocco porta al budget.
 	key2, id2 := e.request("Sportello digitale", 1_000_000)
+	if g := gateOf(t, e.dm, key2, "Approvazione", "budget_approvato"); g == nil || g["passed"] != false || g["remedy"].(map[string]any)["kind"] != "budget" {
+		t.Fatalf("controllo senza budget: %v", g)
+	}
+	e.dm.do("POST", "/api/v1/elements/"+id2+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
+
+	// Chi amministra il processo vede il controllo (rigido per i processi nuovi) e lo può cambiare.
+	sum = e.admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)
+	bc := sum["budget_check"].(map[string]any)
+	if bc["mode"] != "strict" || bc["process_key"] != "demand_standard" || len(bc["steps"].([]any)) != 1 {
+		t.Fatalf("controllo del budget per l'amministratore: %v", bc)
+	}
+	e.dm.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "soft"}, http.StatusForbidden)
+	e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "sempre"}, http.StatusUnprocessableEntity)
+	// «Basta che il budget non sia in sospeso»: senza budget si passa, con il budget in bozza no.
+	if got := e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "soft"}, http.StatusOK); got["mode"] != "soft" {
+		t.Fatalf("controllo morbido: %v", got)
+	}
+	if g := gateOf(t, e.dm, key2, "Approvazione", "budget_approvato"); g == nil || g["passed"] != true {
+		t.Fatalf("controllo morbido senza budget: %v", g)
+	}
+	key3, id3 := e.request("Firma remota", 1_000_000)
+	e.fin.do("POST", "/api/v1/finance/budgets", map[string]any{"element": key3, "fiscal_year_id": fy,
+		"lines": []map[string]any{{"cost_category_id": cats["CONS"], "amount_cents": 900_000}}}, http.StatusCreated)
+	e.dm.do("POST", "/api/v1/elements/"+id3+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
 	e.dm.do("POST", "/api/v1/elements/"+id2+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	if bud := e.dm.do("GET", "/api/v1/elements/"+key2+"/summary", nil, http.StatusOK)["budget"].(map[string]any); bud["warning"] != true || bud["state"] != "nessuno" {
 		t.Fatalf("Sintesi di una richiesta senza budget in approvazione: %v", bud)
 	}
 
-	// Chi amministra il processo vede il controllo e lo rende severo: senza budget non si passa più.
-	sum = e.admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)
-	bc := sum["budget_check"].(map[string]any)
-	if bc["mode"] != "soft" || bc["process_key"] != "demand_standard" || len(bc["steps"].([]any)) != 1 {
-		t.Fatalf("controllo del budget per l'amministratore: %v", bc)
-	}
-	e.dm.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "strict"}, http.StatusForbidden)
-	e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "sempre"}, http.StatusUnprocessableEntity)
-	if got := e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "strict"}, http.StatusOK); got["mode"] != "strict" {
-		t.Fatalf("controllo severo: %v", got)
-	}
-	key3, id3 := e.request("Firma remota", 1_000_000)
-	if g := gateOf(t, e.dm, key3, "Approvazione", "budget_approvato"); g == nil || g["passed"] != false {
-		t.Fatalf("controllo severo senza budget: %v", g)
-	}
-	e.dm.do("POST", "/api/v1/elements/"+id3+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
-
-	// Chi preferisce l'altro modello lo spegne: la richiesta passa.
+	// Chi preferisce l'altro modello lo spegne: anche con il budget in bozza la richiesta passa.
 	e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "off"}, http.StatusOK)
 	if g := gateOf(t, e.dm, key3, "Approvazione", "budget_approvato"); g != nil {
 		t.Fatalf("controllo spento ma ancora presente: %v", g)
@@ -126,22 +133,11 @@ func TestBudgetNelleCondizioni(t *testing.T) {
 	if bc := e.admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["budget_check"].(map[string]any); bc["mode"] != "off" {
 		t.Fatalf("controllo spento: %v", bc)
 	}
-	// Riacceso (come farebbe un'organizzazione che esisteva già).
-	e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "soft"}, http.StatusOK)
+	// Riacceso rigido (come farebbe un'organizzazione che esisteva già, dall'avviso).
+	e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "strict"}, http.StatusOK)
 
 	// L'avvio dell'esecuzione chiede conferma senza budget approvato, ma non blocca.
-	for _, s := range e.approvals(e.sponsor, key2)[0]["steps"].([]any) {
-		st := s.(map[string]any)
-		if st["can_decide"] == true {
-			e.sponsor.do("POST", "/api/v1/approvals/steps/"+st["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-		}
-	}
-	for _, s := range e.approvals(e.pmo, key2)[0]["steps"].([]any) {
-		st := s.(map[string]any)
-		if st["can_decide"] == true {
-			e.pmo.do("POST", "/api/v1/approvals/steps/"+st["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-		}
-	}
+	e.approveAll(key2)
 	if s := state(t, e.dm, key2); s != "Pianificazione" {
 		t.Fatalf("richiesta senza budget dopo l'approvazione: %q", s)
 	}
@@ -194,6 +190,7 @@ func TestRimedioDeiControlli(t *testing.T) {
 		return tx.QueryRow(ctx, `update approval_policies set rules = jsonb_set(rules, '{rules,0,steps,0,approvers}', '[{"role":"business_owner"}]')
 			where stage = 'Approvazione' returning id::text`).Scan(&policyID)
 	})
+	budgetApprovato(t, id) // qui si prova l'errore del ruolo, non il controllo del budget
 	got := e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
 	params, _ := got["params"].(map[string]any)
 	if got["code"] != "validation.approval.role_missing" || params["role"] == "business_owner" || params["role"] == "" || strings.Contains(got["detail"].(string), "business_owner") {

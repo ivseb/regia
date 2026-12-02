@@ -105,8 +105,8 @@
       {
         "key": "budget_approvato",
         "name": "Budget approvato",
-        "condition": "budget_approvato: >0 oppure budget_stato: assente",
-        "message": "il budget della richiesta non è ancora approvato: fallo approvare prima di chiedere l'approvazione",
+        "condition": "budget_approvato: >0",
+        "message": "serve il budget approvato prima di chiedere l'approvazione: preparalo in Finanza e fallo approvare",
         "remedy": {
           "kind": "budget"
         }

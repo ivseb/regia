@@ -14,9 +14,9 @@ import (
 // (bozza → inviato → approvato, finance/budget.go), slegato da quello della richiesta: perché un
 // processo possa aspettarlo, il suo stato diventa un fatto delle condizioni.
 //
-//   - budget_approvato: l'importo approvato in euro. Per le richieste lo dà già il modulo finanza
-//     (finance.go); qui lo si aggiunge ai progetti, sommando il budget approvato del progetto e delle
-//     richieste da cui nasce. «budget_approvato: >0» vuol dire «c'è un budget approvato».
+//   - budget_approvato: l'importo approvato in euro (lo stesso che calcola il modulo finanza per le
+//     richieste, finance.go); per un progetto somma il budget approvato del progetto e delle richieste
+//     da cui nasce. «budget_approvato: >0» vuol dire «c'è un budget approvato».
 //   - budget_stato: lo stato della versione più recente della proposta: bozza, inviato, approvato;
 //     senza budget il fatto manca («budget_stato: assente»).
 //
@@ -86,9 +86,8 @@ func budgetFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Fa
 	if err != nil {
 		return err
 	}
-	if el.TypeKey != TypeKey { // per le richieste l'importo lo dà il modulo finanza
-		f.Set("budget_approvato", float64(st.ApprovedCents)/100)
-	}
+	// Per le richieste lo calcola anche il modulo finanza (stesso valore): qui c'è anche senza di lui.
+	f.Set("budget_approvato", float64(st.ApprovedCents)/100)
 	// Senza budget il fatto manca: «budget_stato: assente» (nelle condizioni «nessuno» vuol dire assente).
 	if st.State != BudgetNone {
 		f.Set("budget_stato", st.State)

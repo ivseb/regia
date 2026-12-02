@@ -6,6 +6,7 @@
 //   - G6: lo sponsor vede le righe del budget che deve decidere.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 // Esercizi in una fascia di anni tutta loro (non si sovrappongono a quelli degli altri test).
 function freshYear() {
@@ -38,6 +39,7 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   // La data di go-live serve dopo l'approvazione (campo obbligatorio di Pianificazione).
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
   await page.reload();
   await page.getByRole("button", { name: "Chiedi l'approvazione" }).click();
   await expect(page.getByText("Fase attuale: Approvazione")).toBeVisible();
@@ -79,7 +81,7 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   await expect(page.getByRole("button", { name: "Apri il budget" }).first()).toBeVisible();
   const check = page.getByTestId("controllo-budget");
   await expect(check).toContainText("controlla il budget prima di «Chiedi l'approvazione»");
-  await expect(check.getByRole("radio", { name: /Blocca solo se c'è un budget non ancora approvato/ })).toBeChecked();
+  await expect(check.getByRole("radio", { name: "Serve il budget approvato" })).toBeChecked();
   await expect(page.getByRole("button", { name: "Chiedi l'approvazione" })).toBeDisabled();
   await expectNoHorizontalScroll(page);
 

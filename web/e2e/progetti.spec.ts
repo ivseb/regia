@@ -2,6 +2,7 @@
 // work package, «Nuovo progetto» misto e telefono senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 /** Richiesta con due impatti, approvata dallo sponsor: nel tenant demo diventa da sola un progetto. */
 async function approvedRequestWithImpacts(playwright: Parameters<typeof apiAs>[0], baseURL: string, label: string) {
@@ -19,6 +20,7 @@ async function approvedRequestWithImpacts(playwright: Parameters<typeof apiAs>[0
   await call(dm.req, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app("API-CLI"), change_kind: "change", estimate_effort_days: 6 });
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL, "sponsor");

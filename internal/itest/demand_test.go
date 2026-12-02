@@ -165,6 +165,7 @@ func TestDemandVerticalSlice(t *testing.T) {
 	man.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": 8_000_000, "estimate_high_cents": 12_000_000, "estimate_effort_days": 140}, http.StatusNoContent)
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
 	// Il passaggio ad "Approvazione" apre la richiesta di approvazione (sponsor, poi PMO).
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	// Nessuno può forzare l'esito saltando l'approvazione.
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Pianificazione"}, http.StatusUnprocessableEntity)
@@ -248,6 +249,7 @@ func TestDemandVerticalSlice(t *testing.T) {
 	}
 	man.do("PATCH", "/api/v1/demand/requests/"+sid, map[string]any{"estimate_low_cents": 2_000_000, "estimate_high_cents": 3_000_000}, http.StatusNoContent)
 	man.do("POST", "/api/v1/elements/"+sid+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
+	budgetApprovato(t, sid) // si chiede l'approvazione con il budget approvato (N2)
 	man.do("POST", "/api/v1/elements/"+sid+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	inbox := spo.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)
 	if len(inbox) != 1 {

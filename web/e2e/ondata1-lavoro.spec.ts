@@ -5,6 +5,7 @@
 // graduatoria; impostazione «si può decidere in linea» dell'organo. Con un caso a 375 px.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq, scegli } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 /** Richiesta portata alla fase di approvazione: lo sponsor (sotto 50 k€ basta lui) ha una decisione in attesa. */
 async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseURL: string, label: string) {
@@ -18,6 +19,7 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   return { id, key, title };

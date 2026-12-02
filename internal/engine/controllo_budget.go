@@ -16,9 +16,8 @@ import (
 // o lo rende più o meno severo, perché c'è chi preferisce l'altro modello.
 //
 // Il controllo è il gate «budget_approvato» sui passaggi che chiedono un'approvazione:
-//   - soft: blocca se c'è un budget non ancora approvato (in bozza o inviato), lascia passare chi non
-//     ha budget;
-//   - strict: serve sempre un budget approvato.
+//   - strict (predefinito nel pacchetto di partenza): serve il budget approvato;
+//   - soft: basta che il budget non sia in sospeso (in bozza o inviato); chi non ha budget passa.
 
 // Chiave del gate e condizioni (fatti di demand/budget_fatti.go).
 const (
@@ -126,9 +125,15 @@ func withBudgetCheck(w *Workflow, mode string, lang string) {
 	if mode == BudgetCheckOff {
 		return
 	}
-	name, msg := "Budget approvato", "il budget della richiesta non è ancora approvato: fallo approvare prima di chiedere l'approvazione"
+	name, msg := "Budget approvato", "serve il budget approvato prima di chiedere l'approvazione: preparalo in Finanza e fallo approvare"
+	if mode == BudgetCheckSoft {
+		msg = "il budget della richiesta è in sospeso (in bozza o in approvazione): fallo approvare prima di chiedere l'approvazione"
+	}
 	if lang == "en" {
-		name, msg = "Budget approved", "the request's budget isn't approved yet: get it approved before asking for approval"
+		name, msg = "Budget approved", "an approved budget is needed before asking for approval: prepare it in Finance and get it approved"
+		if mode == BudgetCheckSoft {
+			msg = "the request's budget is pending (draft or awaiting approval): get it approved before asking for approval"
+		}
 	}
 	w.Gates = append(w.Gates, Gate{Key: BudgetGateKey, Name: name, Condition: budgetCond(mode), Message: msg, Remedy: &Remedy{Kind: "budget"}})
 	for i := range w.Transitions {
