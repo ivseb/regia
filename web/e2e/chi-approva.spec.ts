@@ -19,7 +19,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await login(page, "finanza");
   await page.goto("/finanza?tab=struttura");
   const budget = page.getByRole("region", { name: "Budget", exact: true });
-  await expect(budget.getByTestId("chi-approva-gestisce")).toContainText("Lo gestisce: Finanza e PMO");
+  await expect(budget.getByTestId("chi-approva-gestisce")).toContainText("Lo gestisce: Finanza");
   const soglie = budget.getByTestId("chi-approva-soglia");
   await expect(soglie.first()).toContainText("Fino a");
   await expect(soglie.last()).toContainText("Oltre");

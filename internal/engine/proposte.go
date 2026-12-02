@@ -29,6 +29,9 @@ const (
 	ProposalCancelInc    = "annulla_in_gestione"
 	ProposalReopenSprint = "riapri_sprint"
 	ProposalRestoreDraft = "ripristina_bozza"
+	// ProposalStartNoBudget: l'avvio del progetto nato da zero, senza richieste né budget, non avvisa
+	// più «budget non approvato» (verifica di usabilità): il controllo vale solo per chi un budget ce l'ha.
+	ProposalStartNoBudget = "avvio_senza_budget"
 )
 
 // ProcessProposal è una proposta per il processo dell'elemento.
@@ -64,8 +67,11 @@ type processPatch struct {
 	from      string // la fase da cui parte il passaggio interessato
 	label     string // etichetta del passaggio nel pacchetto di partenza
 	// kind: add = aggiunge il passaggio del pacchetto; back = il passaggio da «from» torna da dove
-	// era arrivato; confirm = il passaggio chiede conferma; extend = il passaggio parte anche da «from».
-	kind string
+	// era arrivato; confirm = il passaggio chiede conferma; extend = il passaggio parte anche da «from»;
+	// gate = il controllo «gate» del passaggio prende la condizione del pacchetto, se ha ancora «oldCond».
+	kind    string
+	gate    string
+	oldCond string
 }
 
 var processPatches = []processPatch{
@@ -74,6 +80,8 @@ var processPatches = []processPatch{
 	{key: ProposalConfirmStart, process: "demand_standard", phases: []string{"Pianificazione"}, adminOnly: true, from: "Pianificazione", label: "Avvia l'esecuzione", kind: "confirm"},
 	{key: ProposalResumeBack, process: "project_standard", phases: []string{"Sospeso"}, from: "Sospeso", label: "Riprendi", kind: "back"},
 	{key: ProposalConfirmStart, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione", kind: "confirm"},
+	{key: ProposalStartNoBudget, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione",
+		kind: "gate", gate: "budget_avvio", oldCond: "budget_approvato: >0"},
 	{key: ProposalReopenInc, process: "incident_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri l'incidente", kind: "add"},
 	{key: ProposalCancelInc, process: "incident_standard", phases: []string{"In gestione"}, adminOnly: true, from: "In gestione", label: "Annulla", kind: "extend"},
 	{key: ProposalReopenSprint, process: "sprint_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri lo sprint", kind: "add"},
@@ -102,6 +110,21 @@ func (s *Service) starterTransition(process, label string) (Transition, bool) {
 		}
 	}
 	return Transition{}, false
+}
+
+// starterGate è il controllo del pacchetto di partenza (per chiave), come lo conosce il motore.
+func (s *Service) starterGate(process, key string) (Gate, bool) {
+	s.editor.mu.RLock()
+	defer s.editor.mu.RUnlock()
+	for _, b := range s.editor.starters {
+		if b.Key != process || b.Definition == nil {
+			continue
+		}
+		if g, ok := b.Definition.gate(key); ok {
+			return g, true
+		}
+	}
+	return Gate{}, false
 }
 
 // exitFrom è l'indice del primo passaggio (non di sistema) dalla fase verso «to» (vuoto = qualunque).
@@ -146,6 +169,12 @@ func (s *Service) patchNeeded(w *Workflow, p processPatch) bool {
 		return i >= 0 && w.Transitions[i].Confirm == ""
 	case "extend":
 		return exitFrom(w, p.from, st.To) < 0
+	case "gate":
+		i := exitFrom(w, p.from, st.To)
+		g, ok := w.gate(p.gate)
+		sg, ok2 := s.starterGate(p.process, p.gate)
+		return i >= 0 && ok && ok2 && slices.Contains(w.Transitions[i].Gates, p.gate) &&
+			strings.TrimSpace(g.Condition) == p.oldCond && strings.TrimSpace(sg.Condition) != p.oldCond
 	}
 	return false
 }
@@ -187,6 +216,14 @@ func (s *Service) patchApply(w *Workflow, p processPatch) Transition {
 		i := exitFrom(w, p.from, st.To)
 		w.Transitions[i].Confirm = st.Confirm
 		return w.Transitions[i]
+	case "gate":
+		sg, _ := s.starterGate(p.process, p.gate)
+		for j := range w.Gates {
+			if w.Gates[j].Key == p.gate {
+				w.Gates[j].Condition = sg.Condition
+			}
+		}
+		return w.Transitions[exitFrom(w, p.from, st.To)]
 	case "extend":
 		// Il passaggio verso la stessa fase da un'altra partenza (es. «Annulla» da Rilevato): parte anche da qui.
 		i := slices.IndexFunc(w.Transitions, func(t Transition) bool {

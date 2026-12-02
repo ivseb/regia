@@ -129,6 +129,11 @@ export type Step = {
   reassign_reason?: string | null;
   /** Nome di chi sostituisci, se puoi decidere il passo solo come sostituto. */
   on_behalf_of?: string | null;
+  /**
+   * Saresti tra chi decide il passo ma non puoi (separazione dei passi, engine/approval/approval.go): hai
+   * chiesto l'approvazione («requested») o ne hai deciso un altro passo («decided»).
+   */
+  not_you?: "requested" | "decided";
 };
 export type ApprovalRequest = { id: string; stage: string; status: string; amount_cents: number | null; requested_at: string; steps: Step[] };
 

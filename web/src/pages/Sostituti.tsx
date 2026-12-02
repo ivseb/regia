@@ -36,6 +36,9 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
   const [note, setNote] = useState("");
   const [missing, setMissing] = useState(false);
   const [done, setDone] = useState<{ d: Delegation; warnings: DelegationWarning[] } | null>(null);
+  // Appena scelto il sostituto: decide già passi delle stesse approvazioni di chi si assenta?
+  const check = useQuery({ queryKey: ["delegations", "check", memberId ?? "me", to], queryFn: () => sostitutiApi.check(memberId, to), enabled: !!to, retry: false });
+  const iterWarnings = to ? (check.data?.warnings ?? []) : [];
   const create = useMutation({
     mutationFn: () => sostitutiApi.create(memberId, { to_member_id: to, scope, from, to: until, note: note.trim() || undefined }),
     onSuccess: (r) => {
@@ -78,6 +81,11 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
           <span className="label">{other ? t("sostituti.form.whoOther", { name }) : t("sostituti.form.who")}</span>
           <EntitySelect kind="member" memory="sostituto" value={to} onChange={setTo} filter={(o) => o.value !== memberId && !o.requester} />
         </label>
+        {iterWarnings.length > 0 && (
+          <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px] text-flag" data-testid="sostituti-stesso-iter">
+            {iterWarnings.map((w) => lookup(`sostituti.warning.${w.code}`, w.params) ?? w.text).join(" ")}
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">{t("sostituti.form.from")}</span>

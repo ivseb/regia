@@ -47,4 +47,6 @@ export const sostitutiApi = {
   create: (memberId: string | undefined, input: NewDelegation) =>
     call<{ delegation: Delegation; warnings: DelegationWarning[] }>("POST", base(memberId), input),
   revoke: (memberId: string | undefined, id: string) => call<void>("DELETE", `${base(memberId)}/${q(id)}`),
+  /** Prima di salvare: il sostituto scelto decide già passi delle stesse approvazioni (avviso «shared_iter»). */
+  check: (memberId: string | undefined, to: string) => call<{ warnings: DelegationWarning[] }>("GET", `${base(memberId)}/check?to=${q(to)}`),
 };

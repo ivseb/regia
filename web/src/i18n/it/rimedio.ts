@@ -14,4 +14,9 @@ export default {
   "rimedio.tabName.dettagli": "i dettagli",
   "rimedio.tabName.approvazioni": "le approvazioni",
   "rimedio.blockedBy": "Per «{step}»:",
+  // Chi non apre la finanza chiede il budget a chi lo prepara (internal/api/dafare_budget.go).
+  "rimedio.askBudget": "Chiedi il budget alla finanza",
+  "rimedio.askBudget.sent": { one: "Chiesto: la finanza ha l'avviso e la voce in «Da fare».", other: "Chiesto: {count} persone della finanza hanno l'avviso e la voce in «Da fare»." },
+  "rimedio.askBudget.already": "Il budget è già stato chiesto oggi: la finanza ha la voce in «Da fare».",
+  "rimedio.askBudget.nobody": "Nessuno può preparare il budget: chiedi a chi amministra l'organizzazione di dare a qualcuno il ruolo Finanza.",
 } satisfies Source;

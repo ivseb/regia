@@ -27,6 +27,8 @@ export default {
   "vistaBreve.budget": "Budget",
   "vistaBreve.budgetApproved": "approvato",
   "vistaBreve.budgetNotApproved": "non ancora approvato",
+  "vistaBreve.budgetPreparingFor": "in preparazione per il {year}: {amount}",
+  "vistaBreve.budgetSubmittedFor": "in approvazione per il {year}: {amount}",
   "vistaBreve.deadline": "Scadenza",
   "vistaBreve.deadlineMandatory": "scadenza normativa",
   "vistaBreve.deadlineDesired": "data di go-live desiderata",

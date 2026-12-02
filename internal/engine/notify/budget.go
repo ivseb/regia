@@ -22,6 +22,19 @@ func describeBudget(lang string, it Item) string {
 	str := func(k string) string { s, _ := it.Payload[k].(string); return s }
 	en := lang == i18n.En
 	switch str("event") {
+	case "budget_requested":
+		// «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
+		who, key := it.ActorName, it.ElementKey
+		if en {
+			if who == "" {
+				who = "Someone"
+			}
+			return fmt.Sprintf("%s asks for the budget of %s: prepare it in Finance", who, key)
+		}
+		if who == "" {
+			who = "Qualcuno"
+		}
+		return fmt.Sprintf("%s chiede il budget di %s: preparalo in Finanza", who, key)
 	case "period_closing":
 		days, _ := it.Payload["days"].(float64)
 		cents, _ := it.Payload["residual_cents"].(float64)

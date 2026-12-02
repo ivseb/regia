@@ -12,11 +12,12 @@ import (
 // lo mostra come un pulsante accanto all'avviso.
 //
 // I tipi di rimedio:
-//   - field: un campo della richiesta (Target = chiave del campo), si compila nella scheda Dettagli;
+//   - field: un campo della richiesta (Target = chiave del campo), si compila nel pannello Campi della
+//     colonna di destra, senza cambiare scheda;
 //   - estimate: «Aggiorna la stima» nei dati della domanda;
 //   - roles: Persone e ruoli (Target = chiave del ruolo da assegnare);
 //   - tab: una scheda della richiesta (Target = analisi, valutazioni, requisiti, dettagli…);
-//   - budget: il budget della richiesta nella finanza;
+//   - budget: il budget della richiesta nella finanza (chi non la apre lo chiede a chi lo prepara);
 //   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»).
 
 // Remedy dice dove si rimedia a un controllo non superato.

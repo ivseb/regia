@@ -54,7 +54,9 @@ var SystemRoles = []SystemRole{
 	{"editor", "Editor", []string{ElementRead, ElementWrite, CommentWrite}},
 	{"viewer", "Lettore", []string{ElementRead}},
 	{"auditor", "Auditor", []string{ElementRead, AuditRead}},
-	{"finance", "Finanza e PMO", []string{ElementRead, FinanceRead, FinanceWrite}},
+	// «Finanza»: prima «Finanza e PMO», ma il PMO non ha il ruolo e leggeva di gestire un budget che non
+	// poteva aprire (verifica di usabilità; migrazione 0187 per i tenant esistenti).
+	{"finance", "Finanza", []string{ElementRead, FinanceRead, FinanceWrite}},
 	{"requester", "Richiedente (portale)", []string{PortalSubmit, CommentWrite}}, // commenta solo ciò che vede
 	{"process_admin", "Amministratore di processo", []string{ElementRead, ProcessAdmin}},
 	{"architect", "Architetto", []string{ElementRead, ElementWrite, CommentWrite, ArchWrite}},

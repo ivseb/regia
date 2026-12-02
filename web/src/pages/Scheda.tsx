@@ -159,7 +159,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-semibold">{t("scheda.req.decision")}</span>
             <span className="text-[12.5px] text-muted">
-              {decision.amount_cents != null ? t("scheda.req.decisionLine", { stage: decision.stage, amount: euro(decision.amount_cents) }) : t("scheda.req.decisionStage", { stage: decision.stage })}
+              {decision.amount_cents ? t("scheda.req.decisionLine", { stage: decision.stage, amount: euro(decision.amount_cents) }) : t("scheda.req.decisionStage", { stage: decision.stage })}
               {" · "}
               {t("scheda.req.decisionProgress", { done: decision.steps_done + 1, all: decision.steps_all })}
             </span>

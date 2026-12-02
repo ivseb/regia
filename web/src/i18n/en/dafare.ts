@@ -42,7 +42,7 @@ export default {
   // Decisions
   "dafare.decision.stage": "Stage: {stage}",
   "dafare.decision.body": "Governance board: {body}",
-  "dafare.decision.waiting": "waiting {ago}",
+  "dafare.decision.waiting": "waiting for {ago}",
   "dafare.decision.amount": "Amount {amount}",
   "dafare.decision.score": "Score {score}",
   "dafare.decision.position": "Rank {pos} of {total}",

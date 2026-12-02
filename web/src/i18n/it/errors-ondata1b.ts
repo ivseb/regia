@@ -3,7 +3,7 @@
 import type { Source } from "../types";
 
 export default {
-  "errors.validation.approval.role_missing": "Manca «{role}» sulla richiesta: assegnalo in Persone e ruoli prima di chiedere l'approvazione.",
+  "errors.validation.approval.role_missing": "{type} {key}: manca «{role}». Assegnalo in Persone e ruoli prima di chiedere l'approvazione.",
   "errors.validation.approval.withdraw_subject": "Questa approvazione non si ritira da qui: usa il comando della sua pagina.",
   "errors.validation.approval.reminded_recently": "La decisione è già stata sollecitata nelle ultime ore: riprova domani.",
   "errors.validation.demand.reason_mandatory": "Scrivi perché cambia l'obbligo normativo: sposta la richiesta in graduatoria e resta nella storia.",

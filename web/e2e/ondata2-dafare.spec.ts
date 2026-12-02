@@ -273,7 +273,8 @@ test.describe("in inglese", () => {
         await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
       }
       await card.getByRole("button", { name: "With conditions", exact: true }).click();
-      await card.getByRole("textbox", { name: "Conditions" }).fill("Only after the security review.");
+      // Le condizioni una per una, con responsabile e scadenza (come in seduta).
+      await card.getByRole("textbox", { name: "Condition 1" }).fill("Only after the security review.");
       await card.getByRole("button", { name: "Send", exact: true }).click();
       await expect(card).toHaveCount(0);
       await expect(page.getByText(`${key}: decision recorded, approved with conditions.`)).toBeVisible();

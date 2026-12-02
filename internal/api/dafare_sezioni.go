@@ -80,7 +80,14 @@ func stepOf(st *engine.AdvanceStep) *todoTransition {
 	if b == nil {
 		b = []string{}
 	}
-	return &todoTransition{To: st.To, Label: st.Label, Forward: st.Forward, CommentRequired: st.CommentRequired, Blocked: b}
+	var gates []engine.GateResult
+	for _, g := range st.Gates {
+		if !g.Passed || g.Warning {
+			gates = append(gates, g)
+		}
+	}
+	return &todoTransition{To: st.To, Label: st.Label, Forward: st.Forward, CommentRequired: st.CommentRequired, Blocked: b,
+		Confirm: st.Confirm, Gates: gates}
 }
 
 func capItems(items []todoItem) ([]todoItem, bool) {
@@ -109,7 +116,15 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 	}
 	c := &out.Counts
 	for _, sec := range []section{
-		{!off["demand"], func() ([]todoItem, error) { return s.todoRequests(ctx, tx, actor) }, &out.Requests, &c.Requests, "requests"},
+		{!off["demand"], func() ([]todoItem, error) {
+			// Prima i budget da preparare che altri aspettano (dafare_budget.go), poi le richieste da far avanzare.
+			asks, err := s.todoBudgetAsks(ctx, tx, actor)
+			if err != nil {
+				return nil, err
+			}
+			reqs, err := s.todoRequests(ctx, tx, actor)
+			return append(asks, reqs...), err
+		}, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) { return s.todoProjects(ctx, tx, actor) }, &out.Projects, &c.Projects, "projects"},
 		{!off["testing"], func() ([]todoItem, error) { return s.todoTests(ctx, tx, actor) }, &out.Tests, &c.Tests, "tests"},
 		{!off["devsecops"], func() ([]todoItem, error) { return s.todoSecurity(ctx, tx, actor) }, &out.Security, &c.Security, "security"},

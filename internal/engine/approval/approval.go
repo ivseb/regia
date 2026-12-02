@@ -99,22 +99,18 @@ func (s *Service) Facts(typeKey string, fn FactsFunc) { s.facts[typeKey] = fn }
 func (s *Service) OnClose(subject string, fn CloseFunc) { s.closers[subject] = fn }
 
 // SeparateRequester impone la separazione dei compiti per un soggetto: chi ha chiesto
-// l'approvazione non può decidere nessun passo, nemmeno per delega o tramite il gruppo.
+// l'approvazione non può decidere nessun passo, nemmeno per delega o tramite il gruppo. Con la
+// separazione dei passi (mayDecide) la regola vale ormai per ogni soggetto; resta per la
+// riassegnazione e per le decisioni registrate in seduta.
 func (s *Service) SeparateRequester(subject string) { s.separate[subject] = true }
-
-func (s *Service) separatedSubjects() []string {
-	out := make([]string, 0, len(s.separate))
-	for k := range s.separate {
-		out = append(out, k)
-	}
-	return out
-}
 
 var (
 	ErrNotPending  = errors.New("la decisione è già stata presa")
 	ErrNotYourTurn = errors.New("questo passo non è ancora attivo: si attende il passo precedente")
 	// ErrSelfApproval: separazione dei compiti, chi ha chiesto non decide.
 	ErrSelfApproval = fmt.Errorf("%w: chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)", engine.ErrForbidden)
+	// ErrOtherStep: separazione dei passi, chi ha deciso un passo non ne decide un altro della stessa richiesta.
+	ErrOtherStep = fmt.Errorf("%w: hai già deciso un altro passo di questa approvazione: questo lo decidono gli altri del passo o il loro sostituto", engine.ErrForbidden)
 )
 
 func (s *Service) onTransition(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
@@ -192,7 +188,13 @@ func (s *Service) OpenSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(rule.Steps) == 0 {
 		return "", nil
 	}
-	return s.create(ctx, tx, actor, el, policyID, label, subject, &amountCents, rule)
+	// Un importo zero (cancelli di fase, change request) non è un importo: la richiesta non lo porta,
+	// così nessuno legge «Importo 0 €».
+	var amount *int64
+	if amountCents != 0 {
+		amount = &amountCents
+	}
+	return s.create(ctx, tx, actor, el, policyID, label, subject, amount, rule)
 }
 
 // OpenSubjectRule apre una richiesta con i passi indicati dal chiamante, senza politica:
@@ -263,8 +265,10 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 					if err != nil {
 						return "", err
 					}
-					return "", engine.InvalidParams("validation.approval.role_missing", "approval", map[string]any{"role": name, "role_key": a.Role},
-						"manca «%s» sulla richiesta: assegnalo in Persone e ruoli prima di chiedere l'approvazione", name)
+					// Con il nome del tipo («Progetto PRJ-3: manca «Sponsor»»): non sempre «sulla richiesta».
+					return "", engine.InvalidParams("validation.approval.role_missing", "approval",
+						map[string]any{"role": name, "role_key": a.Role, "type": el.TypeName, "key": el.Key},
+						"%s %s: manca «%s». Assegnalo in Persone e ruoli prima di chiedere l'approvazione", el.TypeName, el.Key, name)
 				}
 			}
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
@@ -343,8 +347,62 @@ const candidatesSQL = `
 	union
 	select pm.member_id from approval_step_members pm where pm.step_id = $1`
 
-// mayDecide: l'attore è tra i candidati, oppure ha una delega valida da uno di loro.
+// Separazione dei passi (verifica di usabilità): chi ha chiesto l'approvazione, o ne ha già deciso un
+// passo, non decide un altro passo della stessa richiesta, nemmeno da sostituto o tramite il gruppo; la
+// decisione resta agli altri del passo o a un sostituto (anche il suo: è un'altra persona). Succedeva
+// per esempio con un sostituto che è anche il passo successivo. Le decisioni registrate in seduta sono
+// dell'organo e non contano.
+const (
+	ExcludedRequested = "requested" // ha chiesto l'approvazione
+	ExcludedDecided   = "decided"   // ha deciso un altro passo
+)
+
+// excludedSQL: chi non può decidere il passo $1, con il motivo.
+const excludedSQL = `
+	select rq.requested_by, 'requested' from approval_steps st
+	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
+	where st.id = $1 and rq.requested_by is not null
+	union all
+	select o.decided_by, 'decided' from approval_steps st
+	join approval_steps o on o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
+	where st.id = $1 and o.decided_by is not null and o.meeting_id is null and o.decision not in ('pending', 'skipped')`
+
+// excludedWhy dice perché il membro non può decidere il passo ("" = non è escluso).
+func excludedWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (string, error) {
+	if memberID == "" {
+		return "", nil
+	}
+	var why string
+	err := tx.QueryRow(ctx, `select x.why from (`+excludedSQL+`) x(member_id, why) where x.member_id = $2
+		order by x.why = 'decided' desc limit 1`, stepID, memberID).Scan(&why)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return why, err
+}
+
+// mayDecide: l'attore può decidere il passo (direttamente o da sostituto) e non ne è escluso.
 func mayDecide(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, error) {
+	ok, from, _, err := mayDecideWhy(ctx, tx, stepID, memberID)
+	return ok, from, err
+}
+
+// mayDecideWhy è mayDecide con il motivo dell'esclusione, quando l'attore sarebbe tra chi decide.
+func mayDecideWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, string, error) {
+	ok, from, err := mayDecideRaw(ctx, tx, stepID, memberID)
+	if err != nil || !ok {
+		return false, nil, "", err
+	}
+	why, err := excludedWhy(ctx, tx, stepID, memberID)
+	if err != nil || why != "" {
+		return false, nil, why, err
+	}
+	return true, from, "", nil
+}
+
+// mayDecideRaw: l'attore è tra i candidati, oppure ha una delega valida da uno di loro. Non guarda la
+// separazione dei passi (mayDecide): serve anche a dire chi vede la richiesta.
+func mayDecideRaw(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, error) {
 	var direct bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from (`+candidatesSQL+`) c(member_id) where c.member_id = $2)`, stepID, memberID).Scan(&direct); err != nil {
 		return false, nil, err
@@ -438,18 +496,23 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	}
 	var ok bool
 	var onBehalfOf *string
+	var why string
 	if in.MeetingID != "" {
 		ok, err = meetingAuthority(ctx, tx, stepID, in.MeetingID, actor.MemberID)
 	} else {
-		ok, onBehalfOf, err = mayDecide(ctx, tx, stepID, actor.MemberID)
+		ok, onBehalfOf, why, err = mayDecideWhy(ctx, tx, stepID, actor.MemberID)
 	}
 	if err != nil {
 		return err
 	}
-	if !ok {
+	switch {
+	case why == ExcludedRequested:
+		return ErrSelfApproval
+	case why == ExcludedDecided:
+		return ErrOtherStep
+	case !ok:
 		return engine.ErrForbidden
-	}
-	if s.separate[subject] && requestedBy != "" && requestedBy == actor.MemberID {
+	case s.separate[subject] && requestedBy != "" && requestedBy == actor.MemberID:
 		return ErrSelfApproval
 	}
 	if _, err := tx.Exec(ctx, `update approval_steps set decision = $2, comment = $3, conditions = $4, decided_by = $5, decided_at = now(), meeting_id = $6
@@ -559,6 +622,9 @@ type StepView struct {
 	ReassignReason *string    `json:"reassign_reason"`
 	// OnBehalfOf: nome di chi l'attore sostituisce, se può decidere il passo solo per sostituzione.
 	OnBehalfOf *string `json:"on_behalf_of,omitempty"`
+	// NotYou: l'attore sarebbe tra chi decide il passo ma non può, e perché: «requested» (ha chiesto
+	// l'approvazione) o «decided» (ne ha deciso un altro passo). Decidono gli altri o il loro sostituto.
+	NotYou string `json:"not_you,omitempty"`
 }
 
 type RequestView struct {
@@ -642,11 +708,15 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 			for j := range steps {
 				if steps[j].Decision == "pending" && steps[j].Ordinal == active {
-					ok, from, err := mayDecide(ctx, tx, steps[j].ID, actor.MemberID)
+					ok, from, why, err := mayDecideWhy(ctx, tx, steps[j].ID, actor.MemberID)
 					if err != nil {
 						return nil, err
 					}
 					steps[j].CanDecide = ok && !selfRequested[reqs[i].ID]
+					steps[j].NotYou = why
+					if ok && selfRequested[reqs[i].ID] {
+						steps[j].NotYou = ExcludedRequested
+					}
 					if steps[j].CanDecide {
 						if steps[j].OnBehalfOf, err = delegatorName(ctx, tx, from); err != nil {
 							return nil, err
@@ -714,13 +784,15 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		from mine
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-			and not (rq.subject = any($2::text[]) and rq.requested_by is not distinct from $1::uuid)
+			and rq.requested_by is distinct from $1::uuid
+			and not exists (select 1 from approval_steps o where o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
+				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped'))
 		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
 		where (e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.subject = 'timesheet'
 		order by rq.requested_at
-		limit 500`, actor.MemberID, s.separatedSubjects())
+		limit 500`, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -729,7 +801,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		out = []InboxItem{}
 	}
 	if err == nil {
-		err = markOnBehalf(ctx, tx, actor, out)
+		out, err = markOnBehalf(ctx, tx, actor, out)
 	}
 	return out, err
 }

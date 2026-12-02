@@ -27,6 +27,8 @@ export default {
   "vistaBreve.budget": "Budget",
   "vistaBreve.budgetApproved": "approved",
   "vistaBreve.budgetNotApproved": "not approved yet",
+  "vistaBreve.budgetPreparingFor": "being prepared for {year}: {amount}",
+  "vistaBreve.budgetSubmittedFor": "awaiting approval for {year}: {amount}",
   "vistaBreve.deadline": "Deadline",
   "vistaBreve.deadlineMandatory": "regulatory deadline",
   "vistaBreve.deadlineDesired": "desired go-live date",

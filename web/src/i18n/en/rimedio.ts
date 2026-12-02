@@ -15,4 +15,8 @@ export default {
   "rimedio.tabName.dettagli": "the details",
   "rimedio.tabName.approvazioni": "the approvals",
   "rimedio.blockedBy": "For “{step}”:",
+  "rimedio.askBudget": "Ask finance for the budget",
+  "rimedio.askBudget.sent": { one: "Asked: finance has the notice and the item in “To do”.", other: "Asked: {count} finance people have the notice and the item in “To do”." },
+  "rimedio.askBudget.already": "The budget was already asked for today: finance has the item in “To do”.",
+  "rimedio.askBudget.nobody": "Nobody can prepare the budget: ask an administrator of the organization to give someone the Finance role.",
 } satisfies Translation<typeof it>;

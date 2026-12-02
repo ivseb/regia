@@ -16,6 +16,8 @@ export default {
   "proposte.riapri_sprint.body": "Nel processo «{process}» uno sprint chiuso non si riapre. Con l'aggiornamento c'è «{label}», con la motivazione: resta l'impegno dell'avvio e gli incompiuti già spostati restano dove sono.",
   "proposte.ripristina_bozza.title": "Ripristinare un documento obsoleto",
   "proposte.ripristina_bozza.body": "Nel processo «{process}» un documento obsoleto non torna indietro. Con l'aggiornamento c'è «{label}», con la motivazione: torna in «{to}» e si può rivedere e approvare di nuovo.",
+  "proposte.avvio_senza_budget.title": "«{label}» senza l'avviso sul budget per i progetti nati da zero",
+  "proposte.avvio_senza_budget.body": "Nel processo «{process}», «{label}» avvisa «budget non approvato» anche su un progetto senza richieste né budget. Con l'aggiornamento l'avviso resta solo per chi un budget ce l'ha e non è ancora approvato.",
   "proposte.effect": "Nasce una versione nuova del processo, pubblicata subito. Gli elementi in «{phase}» passano alla versione nuova; gli altri restano sulla loro finché non li migri dal processo.",
   "proposte.ready": "La versione in vigore del processo ce l'ha già: manca solo portarci gli elementi in «{phase}».",
   "proposte.apply": "Aggiorna il processo",

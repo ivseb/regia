@@ -21,7 +21,7 @@ import { ApplicationFacts, Approvals, DemandFacts, awaitsMyDecision, describe, f
 import { Transitions } from "./Passaggi";
 import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
 import { useCorreggiDaBlocco } from "./Blocchi";
-import { takeRemedy } from "./Rimedio";
+import { REMEDY_EVENT, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
 import { ProposteProcesso } from "./ProposteProcesso";
 import { ChiediRitiro } from "./ChiediRitiro";
 import { indietroApi } from "../indietroApi";
@@ -387,7 +387,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
             <span className="font-semibold">{t("lavoro.elementpage.awaitingDecision")}</span>
             <span className="text-[12.5px] text-muted">
               {t("lavoro.elementpage.stage", { stage: waiting.stage })}
-              {waiting.amount_cents != null && ` · ${euro(waiting.amount_cents)}`}
+              {waiting.amount_cents ? ` · ${euro(waiting.amount_cents)}` : null}
             </span>
           </span>
           {active !== "approvazioni" && (
@@ -958,11 +958,40 @@ function SideSection({ title, children, open = true, aside }: { title: string; c
   );
 }
 
+/**
+ * «Compila il campo» (Rimedio.tsx): ogni campo del pannello Campi è marcato data-rimedio="field:<chiave>".
+ * Il rimedio non cambia scheda: porta in vista il campo, nella colonna di destra, e ne apre l'editor.
+ */
+function useFieldRemedy() {
+  useEffect(() => {
+    const act = (r: Remedy) => {
+      // Dopo il disegno: il pannello può essere appena comparso (arrivando da un'altra pagina).
+      window.setTimeout(() => {
+        const dt = remedyTarget(r);
+        if (!dt || dt.tagName !== "DT") return;
+        dt.closest("details")?.setAttribute("open", "");
+        dt.scrollIntoView({ block: "center", behavior: "auto" });
+        const edit = dt.nextElementSibling?.querySelector<HTMLButtonElement>("button");
+        if (edit) edit.click();
+        else (dt as HTMLElement).focus?.();
+      }, 80);
+    };
+    const early = takeRemedy("field");
+    if (early) act(early);
+    const on = (e: Event) => {
+      if ((e as RemedyEvent).detail?.kind === "field" && takeRemedy("field")) act((e as RemedyEvent).detail);
+    };
+    window.addEventListener(REMEDY_EVENT, on);
+    return () => window.removeEventListener(REMEDY_EVENT, on);
+  }, []);
+}
+
 function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean }) {
   const t = useT();
   const el = detail.element;
   const key = el.key || el.id;
   const shown = (detail.custom_fields ?? []).filter((f) => f.visible).length;
+  useFieldRemedy();
   return (
     <>
       <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>

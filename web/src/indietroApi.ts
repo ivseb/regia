@@ -28,7 +28,8 @@ export type ProposalKey =
   | "riapri_incidente"
   | "annulla_in_gestione"
   | "riapri_sprint"
-  | "ripristina_bozza";
+  | "ripristina_bozza"
+  | "avvio_senza_budget";
 
 /** Un aggiornamento del processo di partenza che serve all'elemento nella fase in cui si trova. */
 export type ProcessProposal = {

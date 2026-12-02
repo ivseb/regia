@@ -198,7 +198,7 @@ export default {
   "lavoro.dashboard.budget": "Budget",
   "lavoro.dashboard.consumption": "Consumo",
   "lavoro.dashboard.byCategory": "Per categoria: {list}",
-  "lavoro.dashboard.detailRestricted": "Il dettaglio per richiesta e per categoria è riservato a finanza e PMO.",
+  "lavoro.dashboard.detailRestricted": "Il dettaglio per richiesta e per categoria è riservato a chi ha il ruolo Finanza.",
   "lavoro.dashboard.ragLatest": "Semafori degli ultimi status report",
   "lavoro.dashboard.ragLight": "Semaforo {color}",
   "lavoro.dashboard.reportLate": " · report in ritardo",

@@ -111,6 +111,13 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if s.separate[st.subject] && st.requestedBy == memberID {
 		return engine.InvalidCode("validation.approval.reassign_requester", "member_id", "chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)")
 	}
+	// Separazione dei passi: chi ha chiesto l'approvazione o ne ha deciso un altro passo non decide questo.
+	if why, err := excludedWhy(ctx, tx, stepID, memberID); err != nil {
+		return err
+	} else if why != "" {
+		return engine.InvalidCode("validation.approval.reassign_excluded", "member_id",
+			"questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona")
+	}
 	var only []string
 	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct c.member_id::text), '{}') from (`+candidatesSQL+`) c(member_id)
 		where c.member_id is not null`, stepID).Scan(&only); err != nil {
