@@ -21,6 +21,10 @@ import { DataKindsPicker, dataText, joinKinds } from "./DatiApplicazione";
 
 type App = NonNullable<ElementDetail["application"]>;
 
+// Valori suggeriti per l'hosting: sono dati salvati così come sono (la privacy e i filtri li leggono),
+// non testi dell'interfaccia, quindi non passano dal catalogo delle traduzioni.
+const HOSTING_ESEMPI = ["on-premise", "cloud UE", "cloud extra UE", "SaaS"];
+
 /** Ancore che aprono il modulo; il campo da mettere a fuoco. */
 const ANCHOR = /^modifica(?:-(rto|rpo|funzione-critica))?$/;
 const FOCUS: Record<string, string> = { rto: "app-rto", rpo: "app-rpo", "funzione-critica": "app-critica" };
@@ -232,7 +236,7 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
         <span className="label">{t("applicazione.hosting")}</span>
         <input className="field" value={f.hosting} onChange={set("hosting")} disabled={!full} maxLength={60} list="app-hosting-esempi" aria-describedby="app-hosting-hint" />
         <datalist id="app-hosting-esempi">
-          {["on-premise", "cloud UE", "cloud extra UE", "SaaS"].map((h) => (
+          {HOSTING_ESEMPI.map((h) => (
             <option key={h} value={h} />
           ))}
         </datalist>
