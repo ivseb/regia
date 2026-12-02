@@ -56,8 +56,8 @@ func GetAutomationSettings(ctx context.Context, tx pgx.Tx) (AutomationSettings, 
 
 // SetAutomationSettings salva le impostazioni (process.admin).
 func SetAutomationSettings(ctx context.Context, tx pgx.Tx, actor Actor, st AutomationSettings) (AutomationSettings, error) {
-	if !actor.Has("process.admin") {
-		return st, ErrForbidden
+	if err := requireProcessArea(ctx, tx, actor); err != nil {
+		return st, err
 	}
 	if st.RunHour < 0 || st.RunHour > 23 {
 		return st, invalidCode("validation.out_of_range", "run_hour", "ora non valida (0-23)")
@@ -558,8 +558,8 @@ type RuleRunItem struct {
 
 // RuleRuns elenca le ultime esecuzioni di una regola di un processo (process.admin).
 func (s *Service) RuleRuns(ctx context.Context, tx pgx.Tx, actor Actor, processKey, ruleKey string, limit int) ([]RuleRunItem, error) {
-	if !actor.Has("process.admin") {
-		return nil, ErrForbidden
+	if err := requireProcess(ctx, tx, actor, processKey); err != nil {
+		return nil, err
 	}
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -598,6 +598,9 @@ type RulePreview struct {
 // condizione valutata sui dati di oggi), per «every:» al prossimo giro, per gli altri eventi
 // oggi (come /conditions/count).
 func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeKey, on, when string, days int) (*RulePreview, error) {
+	if err := requireProcessAny(ctx, tx, actor); err != nil {
+		return nil, err
+	}
 	ev, err := ParseRuleEvent(on)
 	if err != nil {
 		return &RulePreview{ConditionCount: ConditionCount{Error: err.Error(), Items: []ConditionItem{}}}, nil

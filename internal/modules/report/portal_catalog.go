@@ -74,6 +74,8 @@ type Entry struct {
 	Form        EntryForm  `json:"form"`
 	Draft       *EntryForm `json:"draft"`
 	PublishedAt *time.Time `json:"published_at"`
+	// CanEdit: l'attore può modificare questa voce (portfolio.admin o responsabile della voce).
+	CanEdit bool `json:"can_edit"`
 }
 
 const maxSteps, maxRoutes = 8, 20
@@ -510,8 +512,9 @@ func (s *Service) namedList(ctx context.Context, tx pgx.Tx, q string) ([]NamedFi
 }
 
 func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*CatalogConfig, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	scope, err := engine.RequireAnyConfigure(ctx, tx, actor, engine.AreaPortal)
+	if err != nil {
+		return nil, err
 	}
 	_, entries, err := s.loadPortal(ctx, tx)
 	if err != nil {
@@ -520,6 +523,9 @@ func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Act
 	_, stored, err := s.storedEntries(ctx, tx)
 	if err != nil {
 		return nil, err
+	}
+	for i := range entries {
+		entries[i].CanEdit = scope.Can(engine.AreaPortal, engine.KindPortalEntry, entries[i].Key)
 	}
 	out := &CatalogConfig{Entries: entries, Stored: stored, Types: []AvailableType{}, Standard: []NamedField{}, Priorities: []string{"low", "medium", "high"}}
 	rows, err := tx.Query(ctx, `select t.key, t.name from element_types t
@@ -623,8 +629,8 @@ func cleanMeta(label, description, category, icon string) (string, string, strin
 
 // CreateEntry aggiunge una voce al catalogo, con il modulo di sempre per il suo tipo.
 func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, in EntryInput) (*Entry, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortal(ctx, tx, actor); err != nil {
+		return nil, err
 	}
 	label, desc, cat, icon, err := cleanMeta(in.Label, in.Description, in.Category, in.Icon)
 	if err != nil {
@@ -715,8 +721,8 @@ type EntryPatch struct {
 }
 
 func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, in EntryPatch) (*Entry, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
+		return nil, err
 	}
 	if err := s.ensureStored(ctx, tx, actor); err != nil {
 		return nil, err
@@ -777,8 +783,8 @@ func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // PublishEntry rende pubblico il modulo in bozza.
 func (s *Service) PublishEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*Entry, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
+		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `update portal_entries set form = draft, draft = null, published_at = now(), updated_by = $2, updated_at = now()
 		where key = $1 and draft is not null`, key, nullable(actor.MemberID))
@@ -803,8 +809,8 @@ func (s *Service) PublishEntry(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // DiscardEntryDraft scarta le modifiche non pubblicate.
 func (s *Service) DiscardEntryDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*Entry, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
+		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update portal_entries set draft = null, updated_at = now() where key = $1`, key); err != nil {
 		return nil, err
@@ -817,8 +823,8 @@ func (s *Service) DiscardEntryDraft(ctx context.Context, tx pgx.Tx, actor engine
 
 // ReorderEntries: l'ordine delle carte nel catalogo.
 func (s *Service) ReorderEntries(ctx context.Context, tx pgx.Tx, actor engine.Actor, keys []string) error {
-	if !canConfigurePortal(actor) {
-		return engine.ErrForbidden
+	if err := requirePortal(ctx, tx, actor); err != nil {
+		return err
 	}
 	if err := s.ensureStored(ctx, tx, actor); err != nil {
 		return err
@@ -838,8 +844,8 @@ type EntryPreview struct {
 }
 
 func (s *Service) PreviewEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, form EntryForm) (*EntryPreview, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
+		return nil, err
 	}
 	cur, err := s.oneEntry(ctx, tx, key)
 	if err != nil {

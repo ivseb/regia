@@ -100,7 +100,7 @@ type ImportResult struct {
 // come bozza (pubblicata con publish), modifiche ai processi come nuova versione (saltate se
 // il processo ha una bozza in lavorazione, per non sovrascriverla).
 func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool) (*ImportResult, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	res := &ImportResult{Catalogs: []string{}, Processes: []string{}, Skipped: []string{}}
@@ -162,7 +162,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 // Export restituisce la configurazione corrente come pacchetto (senza le modifiche ai
 // processi, che stanno nell'export dei processi).
 func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Package, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	st, err := loadSettings(ctx, tx)

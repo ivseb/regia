@@ -223,11 +223,14 @@ func (d *Definition) item(key string) *Item {
 
 // requireAdmin: cataloghi, baseline, impostazioni e politica delle deroghe sono di
 // requirements.admin (chi ha process.admin lo ha per implicazione, rbac.Expand).
-func requireAdmin(a engine.Actor) error {
-	if !a.Has(rbac.RequirementsAdmin) {
-		return engine.ErrForbidden
-	}
-	return nil
+func requireAdmin(ctx context.Context, tx pgx.Tx, a engine.Actor) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaRequirements, "", "")
+}
+
+// requireCatalog: modifica e pubblica il catalogo con quella chiave. Lo fa chi ha
+// requirements.admin, chi è responsabile di tutta l'area e il responsabile di quel catalogo.
+func requireCatalog(ctx context.Context, tx pgx.Tx, a engine.Actor, key string) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaRequirements, engine.KindReqCatalog, key)
 }
 
 func requireRead(a engine.Actor) error {
@@ -282,11 +285,17 @@ type CatalogSummary struct {
 	Baselines   []Baseline `json:"baselines"`
 	HasDraft    bool       `json:"has_draft"`
 	DraftNumber *int       `json:"draft_version"`
+	// CanEdit: l'attore può modificare e pubblicare questo catalogo.
+	CanEdit bool `json:"can_edit"`
 }
 
 // Catalogs elenca i cataloghi con la versione corrente e l'eventuale bozza.
 func (s *Service) Catalogs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]CatalogSummary, error) {
 	if err := requireRead(actor); err != nil {
+		return nil, err
+	}
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, selectCatalog+` where c.status in ('draft','published') order by c.key, c.version`)
@@ -304,7 +313,8 @@ func (s *Service) Catalogs(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		if !ok {
 			i = len(out)
 			idx[v.Key] = i
-			out = append(out, CatalogSummary{Key: v.Key, Name: v.Name, Description: v.Description, Baselines: []Baseline{}})
+			out = append(out, CatalogSummary{Key: v.Key, Name: v.Name, Description: v.Description, Baselines: []Baseline{},
+				CanEdit: scope.Can(engine.AreaRequirements, engine.KindReqCatalog, v.Key)})
 		}
 		c := &out[i]
 		if v.Status == "draft" {
@@ -329,6 +339,7 @@ type Catalog struct {
 	DraftProblems []engine.Problem  `json:"draft_problems"`
 	Versions      []*CatalogVersion `json:"versions"`
 	Requirements  int               `json:"requirements"` // requisiti nati dal catalogo
+	CanEdit       bool              `json:"can_edit"`
 }
 
 // GetCatalog restituisce un catalogo.
@@ -348,6 +359,10 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.ErrNotFound
 	}
 	c := &Catalog{Key: key, Versions: []*CatalogVersion{}, DraftProblems: []engine.Problem{}}
+	var err2 error
+	if c.CanEdit, err2 = engine.CanConfigure(ctx, tx, actor, engine.AreaRequirements, engine.KindReqCatalog, key); err2 != nil {
+		return nil, err2
+	}
 	for _, v := range vs {
 		switch v.Status {
 		case "draft":
@@ -374,7 +389,7 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // ValidateDefinition controlla una definizione (anche i riferimenti) senza salvarla.
 func (s *Service) ValidateDefinition(ctx context.Context, tx pgx.Tx, actor engine.Actor, raw []byte) ([]engine.Problem, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := engine.RequireAnyConfigureArea(ctx, tx, actor, engine.AreaRequirements); err != nil {
 		return nil, err
 	}
 	d, err := DecodeDefinition(raw)
@@ -393,7 +408,7 @@ func (s *Service) ValidateDefinition(ctx context.Context, tx pgx.Tx, actor engin
 // SaveDraft salva la bozza del catalogo (la crea se non c'è). La bozza può avere errori:
 // li ferma la pubblicazione.
 func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, raw []byte, notes string) (*Catalog, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireCatalog(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
 	if !keyRe.MatchString(key) {
@@ -432,7 +447,7 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, d
 
 // DiscardDraft scarta la bozza.
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) error {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireCatalog(ctx, tx, actor, key); err != nil {
 		return err
 	}
 	tag, err := tx.Exec(ctx, "delete from requirement_catalogs where key = $1 and status = 'draft'", key)
@@ -448,7 +463,7 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // Publish pubblica la bozza: le baseline applicate da ora usano questa versione; i
 // requisiti già creati restano con la loro.
 func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, notes string) (*Catalog, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireCatalog(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
 	var id string

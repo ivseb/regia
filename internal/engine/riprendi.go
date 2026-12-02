@@ -29,6 +29,8 @@ type ResumeOffer struct {
 	Ready bool `json:"ready"`
 	// CanEnable: chi guarda amministra i processi; gli altri lo chiedono a lui.
 	CanEnable bool `json:"can_enable"`
+	// Owners: nomi di chi è responsabile del processo; vuoto = l'amministratore.
+	Owners []string `json:"owners"`
 }
 
 // ResumeResult è l'esito dell'abilitazione.
@@ -84,13 +86,19 @@ func (s *Service) ResumeOfferOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	if leavesPhase(mine, el.State) {
 		return nil, nil
 	}
-	o := &ResumeOffer{Phase: el.State, CanEnable: actor.Has(PermProcessAdmin)}
+	o := &ResumeOffer{Phase: el.State, Owners: []string{}}
 	var processID, curID string
 	err = tx.QueryRow(ctx, `select p.id, p.key, p.name, coalesce(c.id::text, '')
 		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
 		left join process_versions c on c.process_id = p.id and c.status = 'published'
 		where v.id = $1`, *el.ProcessVersionID).Scan(&processID, &o.ProcessKey, &o.ProcessName, &curID)
 	if err != nil {
+		return nil, err
+	}
+	if o.CanEnable, err = canProcessKey(ctx, tx, actor, o.ProcessKey); err != nil {
+		return nil, err
+	}
+	if o.Owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, o.ProcessKey); err != nil {
 		return nil, err
 	}
 	if curID == "" {
@@ -139,7 +147,7 @@ func findPhase(w *Workflow, name string) (Phase, bool) {
 // richieste ferme in quella fase, che così lo vedono. Solo per chi amministra i processi; non tocca un
 // processo con una bozza aperta, per non pubblicare il lavoro di qualcun altro.
 func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ResumeResult, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	el, err := s.Get(ctx, tx, actor, ref)

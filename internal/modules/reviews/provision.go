@@ -118,7 +118,7 @@ type ImportResult struct {
 // o aggiorna i tipi; applica le modifiche ai processi come nuova versione (saltate se il
 // processo ha già una bozza in lavorazione, per non sovrascriverla).
 func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool) (*ImportResult, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	res := &ImportResult{Teams: []string{}, Templates: []string{}, Types: []string{}, Processes: []string{}, Skipped: []string{}}
@@ -263,7 +263,7 @@ func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // Export restituisce la configurazione corrente come pacchetto (senza le modifiche ai processi,
 // che stanno nell'export dei processi).
 func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Package, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	p := &Package{Format: PackageFormat, ExportedAt: time.Now().UTC().Format(time.RFC3339), Teams: []PackageTeam{}, Templates: []PackageTemplate{}, Types: []PackageType{}}

@@ -60,3 +60,11 @@ func CanAdminister(a engine.Actor, stage, subject, typeKey string) bool {
 	p := AdminPerm(stage, subject, typeKey)
 	return p != "" && a.Has(p)
 }
+
+// CanAdministerIn aggiunge ai poteri di CanAdminister quelli dei responsabili: di tutte le
+// approvazioni (area) o di quell'iter (policyID, la politica con cui la richiesta si è aperta).
+// scope si legge una volta con engine.LoadConfigScope.
+func CanAdministerIn(scope *engine.ConfigScope, a engine.Actor, policyID, stage, subject, typeKey string) bool {
+	return CanAdminister(a, stage, subject, typeKey) ||
+		scope.Owns(engine.AreaApprovals, engine.KindApprovalPolicy, policyID)
+}

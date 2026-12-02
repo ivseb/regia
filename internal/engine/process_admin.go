@@ -52,6 +52,9 @@ type ProcessInfo struct {
 	Archived    bool          `json:"archived"`
 	UpdatedAt   time.Time     `json:"updated_at"`
 	Versions    []VersionInfo `json:"versions"`
+	// CanEdit: l'attore può modificare e pubblicare questo processo (chi ha una delega su un
+	// altro processo lo vede nell'elenco ma non lo apre).
+	CanEdit bool `json:"can_edit"`
 	// Current e Draft: definizioni della versione corrente e della bozza, se esistono (solo nel dettaglio).
 	Current       *Workflow `json:"current,omitempty"`
 	Draft         *Workflow `json:"draft,omitempty"`
@@ -60,16 +63,55 @@ type ProcessInfo struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-func requireProcessAdmin(a Actor) error {
-	if !a.Has(PermProcessAdmin) {
+// requireProcess: l'attore configura il processo indicato (chiave o id). Lo può fare chi ha
+// process.admin o è amministratore, e il responsabile di quel processo (persona o gruppo) o di
+// tutti i processi (config_owners). Un processo che non esiste lo dice chi ha poteri su tutto;
+// agli altri risponde «non consentito», per non rivelare cosa c'è.
+func requireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
+	if a.Has(PermProcessAdmin) || a.Has("tenant.admin") {
+		return nil
+	}
+	c, err := LoadConfigScope(ctx, tx, a)
+	if err != nil {
+		return err
+	}
+	if c.ownsArea(AreaProcesses) {
+		return nil
+	}
+	if !c.HasAny(AreaProcesses) {
+		return ErrForbidden
+	}
+	var key string
+	err = tx.QueryRow(ctx, `select key from process_definitions where id::text = $1 or key = $1`, ref).Scan(&key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrForbidden
+	}
+	if err != nil {
+		return err
+	}
+	if !c.Can(AreaProcesses, KindProcess, key) {
 		return ErrForbidden
 	}
 	return nil
 }
 
-// ListProcesses elenca i processi del tenant con le versioni.
+// requireProcessArea: l'attore configura tutti i processi (per crearne di nuovi).
+func requireProcessArea(ctx context.Context, tx pgx.Tx, a Actor) error {
+	return RequireConfigure(ctx, tx, a, AreaProcesses, "", "")
+}
+
+// requireProcessAny: l'attore ha almeno una delega sui processi (per leggere gli elenchi e il
+// catalogo dell'editor).
+func requireProcessAny(ctx context.Context, tx pgx.Tx, a Actor) error {
+	_, err := RequireAnyConfigure(ctx, tx, a, AreaProcesses)
+	return err
+}
+
+// ListProcesses elenca i processi del tenant con le versioni. Chi ha una delega su qualche
+// processo li vede tutti; can_edit dice quali può modificare.
 func (s *Service) ListProcesses(ctx context.Context, tx pgx.Tx, actor Actor) ([]ProcessInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	scope, err := RequireAnyConfigure(ctx, tx, actor, AreaProcesses)
+	if err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
@@ -88,6 +130,7 @@ func (s *Service) ListProcesses(ctx context.Context, tx pgx.Tx, actor Actor) ([]
 		return nil, err
 	}
 	for i := range list {
+		list[i].CanEdit = scope.Can(AreaProcesses, KindProcess, list[i].Key)
 		if list[i].Versions, err = versions(ctx, tx, list[i].ID); err != nil {
 			return nil, err
 		}
@@ -130,7 +173,7 @@ func resolveProcess(ctx context.Context, tx pgx.Tx, ref string) (id, typeID stri
 
 // GetProcess restituisce il processo con la definizione corrente e la bozza.
 func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ProcessInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, typeID, err := resolveProcess(ctx, tx, ref)
@@ -145,6 +188,7 @@ func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 		&p.AppliesWhen, &p.Archived, &p.UpdatedAt); err != nil {
 		return nil, err
 	}
+	p.CanEdit = true // l'accesso al dettaglio è già il permesso di modificarlo
 	if p.Versions, err = versions(ctx, tx, id); err != nil {
 		return nil, err
 	}
@@ -176,7 +220,7 @@ func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 
 // VersionDefinition restituisce la definizione di una versione per numero.
 func (s *Service) VersionDefinition(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int) (*Workflow, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -208,7 +252,7 @@ type ProcessInput struct {
 
 // CreateProcess crea un processo con una prima bozza (vuota o copiata).
 func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in ProcessInput, def *Workflow) (*ProcessInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcessArea(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	if !gateKeyRe.MatchString(in.Key) {
@@ -303,7 +347,7 @@ func starterDefinition(t *TypeInfo) *Workflow {
 
 // UpdateProcess modifica nome, descrizione, priorità, applicabilità o archiviazione.
 func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in ProcessInput) (*ProcessInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -341,7 +385,7 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref
 // SaveDraft salva la bozza (anche con errori, che si vedono nei problemi: chi configura
 // non perde il lavoro). La pubblicazione rifiuta le bozze con errori.
 func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte, notes string) (*ProcessInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -384,7 +428,7 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor Actor, processID string, w 
 
 // DiscardDraft cancella la bozza.
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref string) error {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -411,7 +455,7 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor Actor, ref, note
 // PublishWith è Publish con data di entrata in vigore, data di fine e regola di transizione (versioni.go).
 func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in PublishInput) (*ProcessInfo, []Problem, error) {
 	notes := in.Notes
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, nil, err
 	}
 	id, typeID, err := resolveProcess(ctx, tx, ref)
@@ -571,7 +615,7 @@ func ParseBundle(raw []byte) (*Bundle, error) {
 // Import porta un bundle nel tenant: se il processo esiste diventa la sua bozza,
 // altrimenti si crea il processo. Con publish = true la bozza si pubblica subito.
 func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor Actor, b *Bundle, publish bool) (*ProcessInfo, []Problem, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, b.Key); err != nil {
 		return nil, nil, err
 	}
 	notes := b.Notes
@@ -696,7 +740,7 @@ func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string
 
 // PreviewMigration mostra cosa succederebbe migrando gli elementi alla versione di arrivo.
 func (s *Service) PreviewMigration(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in MigrationInput) (*MigrationPlan, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -711,7 +755,7 @@ func (s *Service) PreviewMigration(ctx context.Context, tx pgx.Tx, actor Actor, 
 // corrispondenza: chi configura deve indicarla in PhaseMap. Ogni elemento migrato ha
 // una voce nella storia; l'audit registra la migrazione con i numeri.
 func (s *Service) Migrate(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in MigrationInput) (*MigrationPlan, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, typeID, err := resolveProcess(ctx, tx, ref)

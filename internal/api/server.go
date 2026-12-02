@@ -365,6 +365,8 @@ func (s *Server) Handler() http.Handler {
 	s.approvalPolicyRoutes(mux)
 	s.delegationRoutes(mux)
 	s.approvalReassignRoutes(mux)
+	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
+	s.configOwnerRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))
@@ -378,8 +380,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/approvals/inbox", inTenant(s.inbox))
 	mux.HandleFunc("POST /api/v1/approvals/steps/{id}/decision", inTenant(s.decide))
 
+	// Le rotte dei processi non chiedono più process.admin a monte: il controllo è nel motore,
+	// per processo (requireProcess), così chi è responsabile di un solo processo lo configura.
 	pa := func(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
-		return can(rbac.ProcessAdmin, h)
+		return inTenant(h)
 	}
 	mux.HandleFunc("GET /api/v1/processes", pa(s.listProcesses))
 	mux.HandleFunc("POST /api/v1/processes", pa(s.createProcess))
@@ -681,6 +685,9 @@ type activeTenant struct {
 	Modules map[string]bool `json:"modules"`
 	// MenuProfile: «auditor» per il revisore (menu ridotto ai moduli di controllo), vuoto altrimenti.
 	MenuProfile string `json:"menu_profile"`
+	// Config: aree e oggetti di configurazione di cui la persona è responsabile (config_owners e
+	// permessi d'area). Vuoto per chi amministra, che vede tutto: serve al menu e all'indice.
+	Config []engine.ConfigMineArea `json:"config"`
 }
 
 func meView(p *auth.Principal) me {

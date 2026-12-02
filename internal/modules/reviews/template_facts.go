@@ -19,7 +19,7 @@ type TemplateFacts struct {
 
 // TemplateFacts elenca i fatti per il costruttore di condizioni dell'editor dei modelli.
 func (s *Service) TemplateFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*TemplateFacts, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := engine.RequireAnyConfigureArea(ctx, tx, actor, engine.AreaReviews); err != nil {
 		return nil, err
 	}
 	req, err := s.eng.FactsOfType(ctx, tx, actor, RequestType)

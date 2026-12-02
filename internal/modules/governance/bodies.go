@@ -66,11 +66,13 @@ type EffectiveMember struct {
 
 // Body è un organo di governance.
 type Body struct {
-	ID                 string  `json:"id"`
-	Name               string  `json:"name"`
-	Kind               string  `json:"kind"`
-	KindName           string  `json:"kind_name"`
-	Description        string  `json:"description"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	KindName    string `json:"kind_name"`
+	Description string `json:"description"`
+	// CanEdit: l'attore può modificare l'organo (portfolio.admin o responsabile dell'organo).
+	CanEdit            bool    `json:"can_edit"`
 	ChairID            *string `json:"chair_id"`
 	Chair              *string `json:"chair"`
 	SecretaryID        *string `json:"secretary_id"`
@@ -98,11 +100,9 @@ func quorumRequired(q *int, voting int) int {
 	return voting/2 + 1
 }
 
-func requireAdmin(actor engine.Actor) error {
-	if !actor.Has(rbac.PortfolioAdmin) {
-		return engine.ErrForbidden
-	}
-	return nil
+// requireAdmin: crea organi (portfolio.admin o responsabile di tutta l'area della governance).
+func requireAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
+	return engine.RequireConfigure(ctx, tx, actor, engine.AreaGovernance, "", "")
 }
 
 // Bodies elenca gli organi con membri, richieste in attesa e prossima seduta.
@@ -145,7 +145,12 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
+		out[i].CanEdit = scope.Can(engine.AreaGovernance, engine.KindGovernanceBody, out[i].ID)
 		if out[i].Members, err = bodyMembers(ctx, tx, out[i].ID); err != nil {
 			return nil, err
 		}
@@ -348,7 +353,7 @@ func memberIDs(ms []MemberInput) []string {
 
 // CreateBody crea un organo (permesso portfolio.admin).
 func (s *Service) CreateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BodyInput) (*Body, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	if err := in.normalize(); err != nil {
@@ -368,7 +373,7 @@ func (s *Service) CreateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // UpdateBody modifica un organo (permesso portfolio.admin).
 func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in BodyInput) (*Body, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaGovernance, engine.KindGovernanceBody, id); err != nil {
 		return nil, err
 	}
 	if err := in.normalize(); err != nil {

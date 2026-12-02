@@ -58,6 +58,9 @@ func (s *Server) ruleRuns(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) automationSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out engine.AutomationSettings
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		if err := engine.RequireAnyConfigureArea(r.Context(), tx, actorOf(r, p), engine.AreaProcesses); err != nil {
+			return err
+		}
 		var err error
 		out, err = engine.GetAutomationSettings(r.Context(), tx)
 		return err

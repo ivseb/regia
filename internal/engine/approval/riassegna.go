@@ -48,6 +48,7 @@ const approverLabelSQL = `
 type stepAdmin struct {
 	requestID, elementID, reqStatus, decision string
 	stage, subject, typeKey, requestedBy      string
+	policyID                                  string
 	ordinal                                   int
 	memberID, bodyID, roleKey                 *string
 	pool                                      bool
@@ -56,7 +57,7 @@ type stepAdmin struct {
 func loadStepAdmin(ctx context.Context, tx pgx.Tx, stepID string) (stepAdmin, error) {
 	var s stepAdmin
 	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision,
-		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''), coalesce(rq.requested_by::text, ''), st.ordinal,
+		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''), coalesce(rq.requested_by::text, ''), coalesce(rq.policy_id::text, ''), st.ordinal,
 		st.approver_member_id::text, st.approver_body_id::text, st.approver_role_key, st.approver_pool
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
@@ -65,7 +66,7 @@ func loadStepAdmin(ctx context.Context, tx pgx.Tx, stepID string) (stepAdmin, er
 		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		where st.id = $1
 		for update of st, rq`, stepID).Scan(&s.requestID, &s.elementID, &s.reqStatus, &s.decision,
-		&s.stage, &s.subject, &s.typeKey, &s.requestedBy, &s.ordinal, &s.memberID, &s.bodyID, &s.roleKey, &s.pool)
+		&s.stage, &s.subject, &s.typeKey, &s.requestedBy, &s.policyID, &s.ordinal, &s.memberID, &s.bodyID, &s.roleKey, &s.pool)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, engine.ErrNotFound
 	}
@@ -81,7 +82,11 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if err != nil {
 		return err
 	}
-	if !CanAdminister(actor, st.stage, st.subject, st.typeKey) {
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
+	if !CanAdministerIn(scope, actor, st.policyID, st.stage, st.subject, st.typeKey) {
 		return engine.ErrForbidden
 	}
 	reason = strings.TrimSpace(reason)
@@ -177,12 +182,16 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(reqs) == 0 {
 		return nil
 	}
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
 	ids := make([]string, len(reqs))
 	for i, r := range reqs {
 		ids[i] = r.ID
 	}
 	rows, err := tx.Query(ctx, `select st.id::text, st.decision = 'pending' and rq.status = 'pending',
-		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''),
+		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''), coalesce(rq.policy_id::text, ''),
 		st.reassigned_from, rb.display_name, st.reassigned_at, st.reassign_reason
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
@@ -197,13 +206,14 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	type info struct {
 		open                   bool
 		stage, subject, typeOf string
+		policyID               string
 		v                      StepView
 	}
 	byID := map[string]info{}
 	for rows.Next() {
 		var id string
 		var x info
-		if err := rows.Scan(&id, &x.open, &x.stage, &x.subject, &x.typeOf,
+		if err := rows.Scan(&id, &x.open, &x.stage, &x.subject, &x.typeOf, &x.policyID,
 			&x.v.ReassignedFrom, &x.v.ReassignedBy, &x.v.ReassignedAt, &x.v.ReassignReason); err != nil {
 			rows.Close()
 			return err
@@ -221,7 +231,7 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				continue
 			}
 			st.ReassignedFrom, st.ReassignedBy, st.ReassignedAt, st.ReassignReason = x.v.ReassignedFrom, x.v.ReassignedBy, x.v.ReassignedAt, x.v.ReassignReason
-			st.CanReassign = x.open && CanAdminister(actor, x.stage, x.subject, x.typeOf)
+			st.CanReassign = x.open && CanAdministerIn(scope, actor, x.policyID, x.stage, x.subject, x.typeOf)
 		}
 	}
 	return nil

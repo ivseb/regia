@@ -8,7 +8,6 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/auth"
-	"regia/internal/platform/rbac"
 )
 
 // Versioni in vigore e guide allegate ai processi (migrazione 0069; docs/sviluppo/versioni-vigore.md).
@@ -23,8 +22,10 @@ import (
 // La pubblicazione stessa (POST /processes/{ref}/publish) accetta effective_from, effective_to e transition.
 
 func (s *Server) guideRoutes(mux *http.ServeMux) {
+	// Le rotte dei processi non chiedono più process.admin a monte: il controllo è nel motore,
+	// per processo (requireProcess), così chi è responsabile di un solo processo lo configura.
 	pa := func(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
-		return can(rbac.ProcessAdmin, h)
+		return inTenant(h)
 	}
 	mux.HandleFunc("POST /api/v1/processes/{ref}/publish/preview", pa(s.previewPublish))
 	mux.HandleFunc("PATCH /api/v1/processes/{ref}/versions/{number}/vigore", pa(s.setVigore))
