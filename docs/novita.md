@@ -2,6 +2,40 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: progetti, ore, vulnerabilità e comitati (correzioni di usabilità, terza ondata)
+
+**Chi pianifica un progetto.**
+- Il piano lo cambia chi ne è responsabile: PM, PMO, chi ha la delega sul processo, oppure chi ha il nuovo permesso «Pianificare tutti i progetti». Chi ha «Governare il portafoglio» lo ha già.
+- SAL e deliverable li decidono solo PM e PMO.
+- Se un'accettazione è sbagliata, si corregge con **Annulla l'accettazione**, indicando il motivo.
+- Il PM invita il contatto del fornitore direttamente dal pannello Fornitore.
+
+**Progetto e richiesta coerenti.**
+- Il progetto chiede la scadenza quando lo crei.
+- La richiesta segue il progetto: parte quando parte lui e si chiude quando si chiude lui.
+- La Panoramica ha il riquadro **Cose che non tornano** e permette di collegare una seconda richiesta scegliendola da un elenco.
+
+**Correggere le ore approvate.**
+- Su una settimana approvata usa **Chiedi una correzione** e scrivi il motivo.
+- Chi l'ha approvata, oppure il referente del team, riapre la settimana o la lascia chiusa spiegando perché.
+- Una settimana riaperta va approvata di nuovo.
+- Il foglio ore dice fino a quando il periodo è chiuso e a chi chiedere, e propone i work package e le attività dei tuoi progetti.
+
+**Sprint e team.**
+- Il referente del team crea, avvia, chiude e riapre gli sprint del suo team.
+- I team si gestiscono in un posto solo: **Tempo → Team**.
+
+**Vulnerabilità.**
+- C'è il nuovo ruolo **Sicurezza operativa**.
+- Una vulnerabilità critica, o un falso positivo, li chiude solo chi fa sicurezza o il referente del team proprietario dell'applicazione.
+- Una vulnerabilità chiusa si riapre, con il motivo.
+
+**Comitati.**
+- In **Chi approva** si sceglie l'organo preciso che decide. Se ci sono due organi dello stesso tipo, Regia lo segnala.
+- Una seduta si sposta con **Modifica**. Per annullarla serve il motivo.
+- Una decisione registrata per errore si corregge con **Correggi la decisione…**. Dopo il verbale, il presidente registra una **rettifica**, senza toccare il verbale.
+- Le condizioni di un'approvazione sono voci con un responsabile e una scadenza. Si trovano nella richiesta e in **Da fare**, e si segnano come soddisfatte.
+
 ## 2 dicembre 2026: tornare indietro, «Da fare» completo, applicazioni modificabili (correzioni di usabilità, seconda ondata)
 
 **Correggi la fase, ovunque.** «Correggi la fase» ora c'è su ogni elemento che segue un processo: progetti, programmi, work package, incidenti, documenti controllati, e non più solo richieste e impatti. Con una motivazione riporta l'elemento in una fase già attraversata, anche da una fase ancora in corso. Per esempio, un progetto avviato per errore torna In pianificazione. Lo possono fare il responsabile dell'elemento (PM e PMO sui progetti, demand manager e PMO sulle richieste) e chi ha la delega su quel processo.
