@@ -40,8 +40,21 @@ export function remedyTab(r: Remedy | undefined | null, gateKey?: string): strin
   return undefined;
 }
 
+// Il rimedio annunciato mentre la scheda giusta non è ancora disegnata: chi compare dopo lo raccoglie
+// (takeRemedy) entro pochi secondi.
+let pending: { r: Remedy; at: number } | null = null;
+
+/** Il rimedio in attesa di questo tipo, se annunciato da poco; lo consuma. */
+export function takeRemedy(kind: string): Remedy | null {
+  if (!pending || pending.r.kind !== kind || Date.now() - pending.at > 3000) return null;
+  const r = pending.r;
+  pending = null;
+  return r;
+}
+
 /** Porta in vista l'elemento della pagina che sa rimediare e gli dice di aprire il suo editor. */
 export function announceRemedy(r: Remedy) {
+  pending = { r, at: Date.now() };
   window.dispatchEvent(new CustomEvent(REMEDY_EVENT, { detail: r }));
   // Dopo il disegno della scheda nuova.
   window.setTimeout(() => {

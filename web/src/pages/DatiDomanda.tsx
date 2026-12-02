@@ -10,7 +10,7 @@ import { ErrorNote, SectionTitle, date, euro, euroRange } from "../ui";
 import { Select } from "../select";
 import { useT } from "../i18n/react";
 import { driverName } from "./ElementSections";
-import { REMEDY_EVENT, type RemedyEvent } from "./Rimedio";
+import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
 
 const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
 
@@ -64,10 +64,18 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
     });
     setEditing(true);
   };
-  // «Aggiorna la stima» dal rimedio di un controllo bloccante (Rimedio.tsx).
+  // «Aggiorna la stima» dal rimedio di un controllo bloccante (Rimedio.tsx): annunciato con la pagina già
+  // aperta (evento) o prima che la scheda dei dettagli fosse disegnata (takeRemedy).
+  useEffect(() => {
+    if (d && takeRemedy("estimate")) {
+      open();
+      ref.current?.scrollIntoView({ block: "center" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!d]);
   useEffect(() => {
     const on = (e: Event) => {
-      if ((e as RemedyEvent).detail?.kind === "estimate") {
+      if ((e as RemedyEvent).detail?.kind === "estimate" && takeRemedy("estimate")) {
         open();
         ref.current?.scrollIntoView({ block: "center" });
       }
