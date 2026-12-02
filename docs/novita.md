@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: le schede non riportano più la pagina in cima
+
+Cambiare scheda (in una richiesta, in un progetto, in Finanza e in tutte le pagine con le schede) o cambiare un filtro lascia la pagina dov'è: la scheda appena aperta si vede subito, senza scorrere di nuovo. Cambiando pagina si parte dall'alto, e con «indietro» si torna al punto in cui si era.
+
 ## 2 dicembre 2026: campi bloccati dopo una fase, collegamenti per nome, GRC e persone (correzioni di usabilità, quarta ondata)
 
 **Campi bloccati dopo una fase.** Per ogni campo si sceglie fino a quale fase resta modificabile, dalla pagina dei campi o dalla scheda del processo. Dopo quella fase il campo diventa di sola lettura, con un lucchetto e il motivo. Per cambiarlo si riporta l'elemento indietro con **Correggi la fase**, anche se si è amministratori.
