@@ -29,7 +29,8 @@
       {"from": ["Risolto"], "to": "Postmortem", "label": "Avvia il postmortem", "roles": ["incident_lead", "incident_team"]},
       {"from": ["Postmortem"], "to": "Chiuso", "label": "Chiudi", "roles": ["incident_lead", "incident_team"], "gates": ["postmortem", "notifiche"]},
       {"from": ["Risolto"], "to": "Chiuso", "label": "Chiudi senza postmortem", "roles": ["incident_lead", "incident_team"], "when": "grave: no", "gates": ["notifiche"], "comment_required": true},
-      {"from": ["Rilevato", "Classificato"], "to": "Annullato", "label": "Annulla", "roles": ["incident_lead", "incident_team"], "comment_required": true}
+      {"from": ["Chiuso"], "to": "In gestione", "label": "Riapri l'incidente", "roles": ["incident_lead", "incident_team"], "comment_required": true},
+      {"from": ["Rilevato", "Classificato", "In gestione"], "to": "Annullato", "label": "Annulla", "roles": ["incident_lead", "incident_team"], "comment_required": true}
     ],
     "rules": [
       {"key": "gestione", "name": "La gestione incidenti segue ogni incidente", "on": "create", "actions": [{"kind": "assign_role", "role": "incident_team", "group": "Incident management"}, {"kind": "incident_stage", "ref": "detected"}]},

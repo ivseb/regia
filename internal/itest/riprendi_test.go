@@ -116,8 +116,10 @@ func TestRiprendiRichiestaRitirata(t *testing.T) {
 	if o == nil || o["phase"] != "Ritirata" || o["to"] != "Bozza" || o["label"] != "Riprendi" || o["ready"] != false || o["can_enable"] != false {
 		t.Fatalf("offerta al richiedente: %v", o)
 	}
-	if r := list(o["roles"]); len(r) != 2 || r[0] != "requester" || r[1] != "sponsor" {
-		t.Fatalf("ruoli di «Riprendi»: %v (attesi quelli di «Ritira»)", r)
+	// Chi può ritirare può riprendere: il richiedente e lo sponsor («Ritira»), il demand manager e il PMO
+	// («Ritira su richiesta del richiedente», seconda ondata).
+	if r := list(o["roles"]); len(r) != 4 || r[0] != "requester" || r[1] != "sponsor" || r[2] != "demand_manager" || r[3] != "pmo" {
+		t.Fatalf("ruoli di «Riprendi»: %v (attesi quelli dei passaggi verso Ritirata)", r)
 	}
 	if offer(admin, a)["can_enable"] != true {
 		t.Fatal("l'amministratore dei processi può abilitarlo")

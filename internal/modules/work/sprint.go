@@ -301,10 +301,18 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 }
 
 // actionSprintStart fotografa l'impegno: punti degli elementi pianificati (o il loro
-// numero, se nessuno ha punti).
+// numero, se nessuno ha punti). Uno sprint chiuso per errore e riaperto («Riapri lo sprint») tiene
+// l'impegno dell'avvio, così il burndown non cambia: si toglie solo l'ora di chiusura.
 func (s *Service) actionSprintStart(ctx context.Context, tx pgx.Tx, _ engine.Actor, el *engine.Element, _ engine.Action) (string, error) {
 	if el.TypeKey != TypeSprint {
 		return "azione sprint_start valida solo sugli sprint", nil
+	}
+	tag, err := tx.Exec(ctx, `update ext_sprint set closed_at = null where element_id = $1 and closed_at is not null and started_at is not null`, el.ID)
+	if err != nil {
+		return "", err
+	}
+	if tag.RowsAffected() > 0 {
+		return "sprint riaperto: resta l'impegno dell'avvio", nil
 	}
 	var points float64
 	var items int

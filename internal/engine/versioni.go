@@ -164,7 +164,7 @@ func exitSignatures(w *Workflow, p Phase) []string {
 		}
 		sig, _ := json.Marshal([]any{
 			strings.ToLower(strings.TrimSpace(t.To)), sorted(t.Roles), t.System, strings.TrimSpace(t.When),
-			sorted(gates), sorted(t.Requires), t.Approval, t.CommentRequired,
+			sorted(gates), sorted(t.Requires), t.Approval, t.CommentRequired, t.Confirm, t.Back,
 		})
 		out = append(out, string(sig))
 	}

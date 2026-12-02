@@ -21,6 +21,7 @@
     "transitions": [
       {"from": ["Pianificato"], "to": "Attivo", "label": "Avvia lo sprint", "gates": ["date", "uno_attivo"]},
       {"from": ["Attivo"], "to": "Chiuso", "label": "Chiudi lo sprint"},
+      {"from": ["Chiuso"], "to": "Attivo", "label": "Riapri lo sprint", "gates": ["uno_attivo"], "comment_required": true},
       {"from": ["Pianificato"], "to": "Annullato", "label": "Annulla", "comment_required": true}
     ],
     "rules": [

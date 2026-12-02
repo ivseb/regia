@@ -23,7 +23,8 @@
       {"from": ["In revisione"], "to": "Approvata", "system": true},
       {"from": ["In revisione"], "to": "Bozza", "system": true},
       {"from": ["Approvata"], "to": "Bozza", "label": "Avvia una nuova revisione"},
-      {"from": ["Bozza", "Approvata"], "to": "Obsoleta", "label": "Rendi obsoleto", "comment_required": true}
+      {"from": ["Bozza", "Approvata"], "to": "Obsoleta", "label": "Rendi obsoleto", "comment_required": true},
+      {"from": ["Obsoleta"], "to": "Bozza", "label": "Ripristina come bozza", "comment_required": true}
     ],
     "rules": []
   }

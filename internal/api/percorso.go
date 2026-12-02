@@ -31,8 +31,41 @@ func (s *Server) percorsoRichiestaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/percorso", inTenant(s.percorso))
 	// «Riprendi»: chi amministra i processi abilita, dalla richiesta, il ritorno da una fase di annullamento.
 	mux.HandleFunc("POST /api/v1/elements/{ref}/resume/enable", inTenant(s.enableResume))
-	// «Correggi la fase»: chi amministra i processi riporta la richiesta in una fase già attraversata.
+	// «Correggi la fase»: chi amministra il processo o è responsabile dell'elemento lo riporta in una fase già attraversata.
 	mux.HandleFunc("POST /api/v1/elements/{ref}/correct-phase", inTenant(s.correctPhase))
+	// Per ogni tipo con processo: se chi guarda può correggere la fase, e verso dove (null = no).
+	mux.HandleFunc("GET /api/v1/elements/{ref}/correct-phase", inTenant(s.phaseCorrection))
+	// Proposte di aggiornamento del processo di partenza che servono all'elemento nella sua fase.
+	mux.HandleFunc("GET /api/v1/elements/{ref}/process-proposals", inTenant(s.processProposals))
+	mux.HandleFunc("POST /api/v1/elements/{ref}/process-proposals/{key}", inTenant(s.applyProcessProposal))
+}
+
+func (s *Server) processProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) ([]engine.ProcessProposal, error) {
+		actor := actorOf(r, p)
+		el, err := s.eng.Get(r.Context(), tx, actor, r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		return s.eng.ProposalsOf(r.Context(), tx, actor, el)
+	})
+}
+
+func (s *Server) applyProcessProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.ProposalResult, error) {
+		return s.eng.ApplyProposal(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), r.PathValue("key"))
+	})
+}
+
+func (s *Server) phaseCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.PhaseCorrection, error) {
+		actor := actorOf(r, p)
+		el, err := s.eng.Get(r.Context(), tx, actor, r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		return s.eng.PhaseCorrectionOf(r.Context(), tx, actor, el)
+	})
 }
 
 func (s *Server) correctPhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -167,8 +200,7 @@ type percorsoOut struct {
 	VersionNotice *engine.VersionNotice `json:"version_notice"`
 	// ResumeOffer: la richiesta è ritirata (o annullata) e il processo non permette di riprenderla (null = niente da offrire).
 	ResumeOffer *engine.ResumeOffer `json:"resume_offer"`
-	// PhaseCorrection: chi guarda amministra i processi e la richiesta, in una fase finale o fuori
-	// percorso, può tornare in una fase già attraversata (null = niente da correggere).
+	// PhaseCorrection: chi guarda può riportare la richiesta in una fase già attraversata (null = no).
 	PhaseCorrection *engine.PhaseCorrection `json:"phase_correction"`
 }
 

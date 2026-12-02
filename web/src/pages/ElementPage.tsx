@@ -17,7 +17,13 @@ import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading }
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
-import { ApplicationFacts, Approvals, DemandFacts, Transitions, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
+import { ApplicationFacts, Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
+import { Transitions } from "./Passaggi";
+import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
+import { ProposteProcesso } from "./ProposteProcesso";
+import { ChiediRitiro } from "./ChiediRitiro";
+import { indietroApi } from "../indietroApi";
+import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { Evaluation } from "./Evaluation";
@@ -257,6 +263,18 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
   const refresh = useRefreshElement(key);
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
   const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide));
+  // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
+  const correction = useQuery({
+    queryKey: ["element", key, "correzione"],
+    queryFn: () => indietroApi.correction(key),
+    enabled: !!detail.process,
+    retry: false,
+  });
+  const stateName = useStateName();
+  const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
+  const [correcting, setCorrecting] = useState(false);
+  const [corrected, setCorrected] = useState<string | null>(null);
+  const c = correction.data;
   return (
     <header className="flex flex-col gap-3 px-4 pt-5 pb-4 md:px-7 md:pt-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -273,7 +291,17 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
         {TERM_OF_TYPE[el.type] && <TermHint k={TERM_OF_TYPE[el.type]!} />}
         <span className="ml-auto flex items-center gap-2">
           <FollowButton refKey={key} />
-          <MoreMenu detail={detail} />
+          <MoreMenu
+            detail={detail}
+            onCorrect={
+              c && c.targets.length > 0
+                ? () => {
+                    setCorrected(null);
+                    setCorrecting(true);
+                  }
+                : undefined
+            }
+          />
         </span>
       </div>
       <Title detail={detail} />
@@ -315,6 +343,27 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
         </div>
       )}
       <Transitions detail={detail} onDone={refresh} />
+      {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
+      <ChiediRitiro detail={detail} />
+      {correcting && c && (
+        <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase">
+          <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
+            {t("percorso.correggi.title")}
+          </h3>
+          <CorreggiFasePanel
+            refKey={key}
+            c={c}
+            nm={nm}
+            isRequest={el.type === "business_request"}
+            onClose={() => setCorrecting(false)}
+            onDone={(to) => {
+              setCorrecting(false);
+              setCorrected(to);
+            }}
+          />
+        </section>
+      )}
+      {corrected && !correcting && <CorreggiFaseFatto refKey={key} to={nm(corrected)} />}
     </header>
   );
 }
@@ -369,7 +418,7 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail }: { detail: ElementDetail }) {
+function MoreMenu({ detail, onCorrect }: { detail: ElementDetail; onCorrect?: () => void }) {
   const t = useT();
   const el = detail.element;
   const ref = useRef<HTMLDetailsElement>(null);
@@ -396,6 +445,19 @@ function MoreMenu({ detail }: { detail: ElementDetail }) {
         >
           {copied ? t("lavoro.elementpage.linkCopied") : t("lavoro.elementpage.copyLink")}
         </button>
+        {onCorrect && (
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              close();
+              onCorrect();
+            }}
+          >
+            {t("percorso.correggi.open")}
+          </button>
+        )}
         {el.type === "business_request" && (
           <>
             <Link role="menuitem" to="/richieste" search={{ sel: el.key }} className={item} onClick={close}>

@@ -165,6 +165,12 @@ func Validate(w *Workflow) []Problem {
 			}
 		}
 		cond(path+".when", t.When)
+		if !validConfirm(t.Confirm) {
+			errf(path+".confirm", "conferma %q non riconosciuta (start, close, cancel, reject o none)", t.Confirm)
+		}
+		if t.Back && t.System {
+			errf(path+".back", "un passaggio di sistema non torna alla fase precedente")
+		}
 	}
 	for g := range gates {
 		if !usedGates[g] {

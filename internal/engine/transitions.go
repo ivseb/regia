@@ -50,9 +50,13 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		return nil, invalid("state", "l'elemento non ha uno stato valido per il suo processo")
 	}
 	lf := &lazyFacts{s: s, el: el}
+	list, err := resolveBack(ctx, tx, el, fl, from)
+	if err != nil {
+		return nil, err
+	}
 	var tr Transition
 	found := false
-	for _, cand := range fl.w.find(from, to) {
+	for _, cand := range findIn(list, from, to) {
 		if cand.When != "" {
 			f, err := lf.get(ctx, tx)
 			if err != nil {
@@ -69,7 +73,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		break
 	}
 	if !found {
-		for _, cand := range fl.w.find(from, to) {
+		for _, cand := range findIn(list, from, to) {
 			if cand.System && !o.System {
 				return nil, invalid("to", "il passaggio a %q avviene solo con l'esito dell'approvazione", to)
 			}
@@ -222,6 +226,11 @@ type TransitionView struct {
 	// Forward: il passaggio porta avanti nel percorso (la fase di arrivo viene dopo quella attuale e
 	// non è fuori percorso). È quello che l'interfaccia mette in primo piano, non «Rimanda» o «Respingi».
 	Forward bool `json:"forward"`
+	// Confirm: il passaggio è importante e l'interfaccia chiede conferma (start, close, cancel, reject;
+	// vuoto = no). Vedi indietro.go.
+	Confirm string `json:"confirm,omitempty"`
+	// Back: torna alla fase da cui l'elemento era arrivato (To è già quella fase).
+	Back bool `json:"back,omitempty"`
 }
 
 // Available elenca i passaggi che l'attore può avviare dallo stato attuale, con l'esito dei gate.
@@ -237,7 +246,11 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	lf := &lazyFacts{s: s, el: el}
 	out := []TransitionView{}
 	seen := map[string]bool{}
-	for _, tr := range fl.w.Transitions {
+	list, err := resolveBack(ctx, tx, el, fl, from)
+	if err != nil {
+		return nil, err
+	}
+	for _, tr := range list {
 		if tr.System || !tr.startsFrom(from) || seen[strings.ToLower(tr.To)] {
 			continue
 		}
@@ -262,7 +275,7 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 			return nil, err
 		}
 		v := TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
-			Forward: movesForward(fl.states, from, tr.To)}
+			Forward: movesForward(fl.states, from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
 		for _, g := range gates {
 			if !g.Passed {
 				v.Blocked = append(v.Blocked, g.Message)

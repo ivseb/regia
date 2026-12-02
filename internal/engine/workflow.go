@@ -59,6 +59,13 @@ type Transition struct {
 	// Approval: entrando nello stato di arrivo si apre una richiesta di approvazione.
 	Approval        string `json:"approval,omitempty"`
 	CommentRequired bool   `json:"comment_required,omitempty"`
+	// Confirm: il passaggio è importante e l'interfaccia chiede conferma con una frase su cosa succede
+	// (indietro.go): start (avvia il lavoro o la spesa), close, cancel, reject; none = mai. Vuoto = lo
+	// ricava il motore dalla fase di arrivo (annullamento, o chiusura senza uscita).
+	Confirm string `json:"confirm,omitempty"`
+	// Back: si torna alla fase da cui l'elemento era entrato in quella attuale (es. «Riprendi» da
+	// Sospesa); To è la fase di riserva, se la storia non la dice o la fase non c'è più.
+	Back bool `json:"back,omitempty"`
 }
 
 // Gate è una condizione per un passaggio: o una condizione sui fatti, o un controllo
@@ -361,17 +368,6 @@ func (s *Service) flowOf(ctx context.Context, tx pgx.Tx, el *Element) (*flow, er
 		f.states = phaseStates(f.w, t.options)
 	}
 	return f, nil
-}
-
-// find restituisce la transizione da "from" a "to", se esiste (senza valutare "when").
-func (w *Workflow) find(from State, to string) []Transition {
-	var out []Transition
-	for _, t := range w.Transitions {
-		if strings.EqualFold(t.To, to) && t.startsFrom(from) {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 // EntryPhaseWithAction restituisce la fase del processo dell'elemento la cui regola

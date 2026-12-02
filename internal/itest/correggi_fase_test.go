@@ -18,8 +18,8 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// «Correggi la fase»: chi amministra i processi riporta una richiesta finita per errore in una fase
-// finale (qui «Ritirata») in una fase già attraversata, con motivazione. Solo all'indietro, il processo
+// «Correggi la fase»: chi amministra i processi (o il demand manager) riporta una richiesta finita per
+// errore in una fase finale (qui «Ritirata») in una fase già attraversata, con motivazione. Solo all'indietro, il processo
 // non cambia (nessuna versione nuova), restano storia e audit dedicato, e il richiedente riceve l'avviso.
 func TestCorreggiFase(t *testing.T) {
 	d := needDB(t)
@@ -64,13 +64,16 @@ func TestCorreggiFase(t *testing.T) {
 	req.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
 	req.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Ritirata"}, http.StatusOK)
 
-	// Chi non amministra i processi non vede la correzione e non la può fare.
+	// Il richiedente non vede la correzione e non la può fare; il demand manager, responsabile della
+	// richiesta, sì (seconda ondata: non solo chi amministra i processi).
 	if c := correction(req, key); c != nil {
 		t.Fatalf("il richiedente non deve vedere la correzione: %v", c)
 	}
 	body := map[string]any{"to": "Inviata", "reason": "ritirata per errore dal richiedente"}
 	req.do("POST", "/api/v1/elements/"+key+"/correct-phase", body, http.StatusForbidden)
-	man.do("POST", "/api/v1/elements/"+key+"/correct-phase", body, http.StatusForbidden)
+	if c := correction(man, key); c == nil || c["closed"] != true {
+		t.Fatalf("il demand manager deve vedere la correzione: %v", c)
+	}
 
 	// Chi amministra i processi vede le fasi già attraversate, nell'ordine del processo.
 	c := correction(pa, key)
@@ -98,8 +101,9 @@ func TestCorreggiFase(t *testing.T) {
 	if versions() != n {
 		t.Fatalf("la correzione non deve creare versioni del processo (%d → %d)", n, versions())
 	}
-	if c := correction(pa, key); c != nil {
-		t.Fatalf("in una fase di lavorazione non c'è niente da correggere: %v", c)
+	// Da Inviata, una fase in corso, si torna solo indietro: in Bozza, non di nuovo in Inviata.
+	if c := correction(pa, key); c == nil || c["closed"] != false || len(list(c["targets"])) != 1 || list(c["targets"])[0] != "Bozza" {
+		t.Fatalf("da Inviata si torna solo in Bozza: %v", c)
 	}
 	pa.do("POST", "/api/v1/elements/"+key+"/correct-phase", body, http.StatusUnprocessableEntity)
 	var corrected bool
