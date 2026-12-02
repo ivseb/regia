@@ -98,7 +98,7 @@ export default {
   "tastiera.filter.ofType": "Campi di «{type}»",
   "tastiera.filter.otherTypes": "Di altri tipi",
   "tastiera.field.deadline": "Scadenza normativa",
-  "tastiera.field.desired": "Data desiderata",
+  "tastiera.field.desired": "Data desiderata di go-live",
   "tastiera.field.mandatory": "Obbligo normativo",
   "tastiera.field.rag": "Semaforo",
   "tastiera.field.nextReport": "Prossimo status report",

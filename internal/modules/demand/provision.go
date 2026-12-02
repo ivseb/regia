@@ -32,6 +32,8 @@ var starterProcess []byte
 var roles = []struct{ key, name string }{
 	{"requester", "Richiedente"},
 	{"business_owner", "Referente di business"},
+	// Il referente IT è un ruolo come il referente di business, non un campo (verifica di usabilità, G16).
+	{"it_contact", "Referente IT"},
 	{"sponsor", "Sponsor"},
 	{"demand_manager", "Demand manager"},
 	{"pmo", "PMO"},

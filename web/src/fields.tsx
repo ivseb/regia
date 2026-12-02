@@ -441,6 +441,21 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     setEditing(true);
   };
   if (!editing) {
+    // Un valore con link (indirizzo web, elemento) non sta dentro il pulsante: link e pulsante annidati non si
+    // usano con la tastiera né col lettore di schermo (axe, nested-interactive). Il pulsante gli sta accanto.
+    if (editable && (f.data_type === "url" || f.data_type === "element") && !isEmpty(f.value)) {
+      return (
+        <span className="flex min-h-7 items-center gap-2">
+          <span className="min-w-0 flex-1">
+            <FieldValue f={f} />
+          </span>
+          <button type="button" className="shrink-0 text-[12px] text-muted underline hover:text-fg" onClick={open}>
+            <span className="sr-only">{tr("altro.fields.editName", { name: f.name })}</span>
+            <span aria-hidden="true">{tr("altro.fields.edit")}</span>
+          </button>
+        </span>
+      );
+    }
     return editable ? (
       <button
         type="button"

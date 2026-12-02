@@ -49,12 +49,12 @@ function Stat({ label, value, tone, children }: { label: string; value: ReactNod
   );
 }
 
-function actionText(a: SummaryAction): string {
+export function actionText(a: SummaryAction): string {
   return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "", step: a.step ?? a.who ?? "", amount: euro(a.count ?? 0) }) ?? a.kind;
 }
 
 /** Il pulsante di un blocco: porta dove si rimedia (G4), nella scheda giusta o fuori (budget, ruoli). */
-function RemedyOpen({ a, elementKey, onTab }: { a: SummaryAction; elementKey: string; onTab: (t: SummaryTab) => void }) {
+export function RemedyOpen({ a, elementKey, onTab }: { a: SummaryAction; elementKey: string; onTab: (t: SummaryTab) => void }) {
   const t = useT();
   const r = a.remedy;
   if (!r) return <ToTab tab={a.tab} onTab={onTab} />;

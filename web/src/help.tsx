@@ -9,6 +9,8 @@ import { useT } from "./i18n/react";
 export const TERMS = [
   "richiesta", "fase", "valutazione", "impatto", "epic", "story", "approvazione", "regola", "processo", "versione",
   "progetto", "workpackage", "spazio", "ciclo", "gate", "change", "rilascio", "certificazione",
+  // Sigle e termini della panoramica del progetto (verifica di usabilità, G15).
+  "baseline", "sal",
 ] as const;
 export type TermKey = (typeof TERMS)[number];
 

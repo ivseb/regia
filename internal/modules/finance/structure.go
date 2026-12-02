@@ -503,6 +503,57 @@ func (s *Service) CreateFundingSource(ctx context.Context, tx pgx.Tx, actor engi
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
 }
 
+// FundingSourcePatch: i dati che cambiano di una fonte (nil = resta com'è; code "" lo toglie).
+type FundingSourcePatch struct {
+	Name   *string `json:"name"`
+	Code   *string `json:"code"`
+	Active *bool   `json:"active"`
+}
+
+// UpdateFundingSource rinomina, ricodifica, disattiva o riattiva una fonte di finanziamento (verifica
+// di usabilità, F13). Una fonte disattivata resta sulle righe di budget che la usano e non si propone
+// più per le nuove; non si elimina, così i budget già scritti restano leggibili.
+func (s *Service) UpdateFundingSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in FundingSourcePatch) (*FundingSource, error) {
+	if err := requireWrite(actor); err != nil {
+		return nil, err
+	}
+	var f FundingSource
+	err := tx.QueryRow(ctx, `select id, name, code, active from funding_sources where id::text = $1`, id).Scan(&f.ID, &f.Name, &f.Code, &f.Active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	before := f
+	if in.Name != nil {
+		if f.Name = strings.TrimSpace(*in.Name); f.Name == "" {
+			return nil, engine.Required("name", "serve un nome")
+		}
+	}
+	if in.Code != nil {
+		f.Code = nil
+		if c := strings.TrimSpace(*in.Code); c != "" {
+			f.Code = &c
+		}
+	}
+	if in.Active != nil {
+		f.Active = *in.Active
+	}
+	if _, err := tx.Exec(ctx, `update funding_sources set name = $2, code = $3, active = $4 where id = $1`, f.ID, f.Name, f.Code, f.Active); err != nil {
+		if isUnique(err) {
+			return nil, engine.Duplicate("name", "esiste già una fonte con questo nome")
+		}
+		return nil, err
+	}
+	payload := map[string]any{"name": f.Name, "active": f.Active}
+	if before.Name != f.Name {
+		payload["previous_name"] = before.Name
+	}
+	return &f, audit.Append(ctx, tx, audit.Event{Action: "funding_source.update", EntityType: "funding_source", EntityID: f.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+}
+
 // ---------------------------------------------------------------------
 // Cambi
 // ---------------------------------------------------------------------

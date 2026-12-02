@@ -46,16 +46,20 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Facts(TypeKey, s.facts)
 	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_fatti.go)
 	registerQueryFields(eng) // scadenza:, desiderata: (query.go)
+	// La data desiderata di go-live per le automazioni a tempo (at:data_desiderata:-30), al posto del
+	// campo personalizzato che la ripeteva (verifica di usabilità, G16).
+	eng.DescribeDate(TypeKey, "data_desiderata", "Data desiderata di go-live",
+		`select element_id, desired_date::timestamptz as at from ext_demand where desired_date is not null`)
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "stima_min", Name: "Stima minima (euro)", Kind: "number", Example: "40000"},
 		engine.FactInfo{Key: "stima_max", Name: "Stima massima (euro)", Kind: "number", Example: "120000"},
 		engine.FactInfo{Key: "importo", Name: "Importo per le soglie (stima massima)", Kind: "number", Example: "120000"},
 		engine.FactInfo{Key: "giornate", Name: "Giornate stimate", Kind: "number", Example: "60"},
-		engine.FactInfo{Key: "driver", Name: "Driver", Kind: "text", Values: driverValues()},
+		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Values: driverValues()},
 		engine.FactInfo{Key: "unita", Name: "Unità richiedente", Kind: "text"},
 		engine.FactInfo{Key: "obbligatoria", Name: "Obbligatoria", Kind: "bool"},
 		engine.FactInfo{Key: "scadenza_normativa", Name: "Scadenza normativa", Kind: "date", Example: "2027-01-01"},
-		engine.FactInfo{Key: "data_desiderata", Name: "Data desiderata", Kind: "date"},
+		engine.FactInfo{Key: "data_desiderata", Name: "Data desiderata di go-live", Kind: "date"},
 		engine.FactInfo{Key: "valuta", Name: "Valuta", Kind: "text", Values: []string{"EUR"}},
 		engine.FactInfo{Key: "punteggio", Name: "Punteggio della scorecard", Kind: "number"},
 	)
@@ -69,10 +73,10 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.LockableData{Key: "stima_max", Name: "Stima massima", Default: LockUntil},
 		engine.LockableData{Key: "obbligatoria", Name: "Obbligo normativo", Default: LockUntil},
 		engine.LockableData{Key: "scadenza_normativa", Name: "Scadenza normativa", Default: LockUntil},
-		engine.LockableData{Key: "driver", Name: "Driver", Default: LockUntil},
+		engine.LockableData{Key: "driver", Name: "Motivazione principale", Default: LockUntil},
 		engine.LockableData{Key: "unita", Name: "Unità richiedente", Default: LockUntil},
 		engine.LockableData{Key: "giornate", Name: "Giornate stimate"},
-		engine.LockableData{Key: "data_desiderata", Name: "Data desiderata"},
+		engine.LockableData{Key: "data_desiderata", Name: "Data desiderata di go-live"},
 		engine.LockableData{Key: "valuta", Name: "Valuta"},
 	)
 	ap.Facts(TypeKey, func(ctx context.Context, tx pgx.Tx, el *engine.Element) (approval.Facts, error) {

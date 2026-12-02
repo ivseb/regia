@@ -11,7 +11,7 @@ test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli e
   const builder = page.getByRole("group", { name: "Si applica quando" });
   await expect(builder).toBeVisible();
   await builder.getByRole("button", { name: "+ Aggiungi una riga" }).click();
-  await scegli(builder.getByLabel("Dato").first(), /^Driver/);
+  await scegli(builder.getByLabel("Dato").first(), /^Motivazione principale/);
   const valore = builder.getByLabel("Aggiungi un valore").first();
   await valore.fill("normativo");
   await valore.press("Enter");
@@ -25,7 +25,7 @@ test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli e
   const gruppo2 = builder.getByRole("group", { name: "Gruppo 2" });
   await expect(gruppo2).toBeVisible();
   await gruppo2.getByRole("button", { name: "+ Aggiungi una riga" }).click();
-  await scegli(gruppo2.getByLabel("Dato").first(), /^Driver/);
+  await scegli(gruppo2.getByLabel("Dato").first(), /^Motivazione principale/);
   await gruppo2.getByLabel("Aggiungi un valore").first().fill("strategico");
   await gruppo2.getByLabel("Aggiungi un valore").first().press("Enter");
   await expect(builder.getByTestId("cond-frase")).toContainText(/normativo.* oppure .*strategico/);
@@ -241,7 +241,7 @@ test.describe("in inglese", () => {
     const builder = page.getByRole("group", { name: "Applies when" });
     await expect(builder).toBeVisible();
     await builder.getByRole("button", { name: "+ Add a row" }).click();
-    await scegli(builder.getByLabel("Field").first(), /^Driver/);
+    await scegli(builder.getByLabel("Field").first(), /^Motivazione principale/); // nome di sistema: segue la lingua dell'account, non del browser
     await builder.getByLabel("Add a value").first().fill("normativo");
     await builder.getByLabel("Add a value").first().press("Enter");
     await expect(builder.getByTestId("cond-frase")).toContainText(/^Only if/);

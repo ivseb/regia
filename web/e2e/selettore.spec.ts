@@ -155,7 +155,7 @@ test("scelta multipla a chip: aggiunge dalla ricerca, toglie con la ×, salva", 
 test("lista statica: sotto le 8 voci niente ricerca, da 8 in su sì", async ({ page }) => {
   await login(page, "dm");
   await page.goto("/richieste/nuova");
-  const driver = page.getByLabel("Driver");
+  const driver = page.getByLabel("Motivazione principale");
   await driver.click();
   await expect(page.getByRole("listbox")).toBeVisible();
   await expect(page.getByRole("combobox", { name: /^Cerca/ })).toHaveCount(0);

@@ -102,7 +102,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key);
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
 

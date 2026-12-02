@@ -8,6 +8,7 @@ export default {
   "configurazione.audit.action.finance.portfolio_sync": "Portafoglio allineato alla finanza",
   "configurazione.audit.action.exchange_rate.set": "Tasso di cambio impostato",
   "configurazione.audit.action.funding_source.create": "Fonte di finanziamento creata",
+  "configurazione.audit.action.funding_source.update": "Fonte di finanziamento modificata",
   "configurazione.audit.action.rate.delete": "Tariffa eliminata",
   "configurazione.audit.action.rate.create": "Tariffa creata",
   "configurazione.audit.action.rate.update": "Tariffa modificata",

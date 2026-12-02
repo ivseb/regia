@@ -342,9 +342,9 @@ def _automations():
             act("notify", role="demand_manager", message="{{chiave}} «{{titolo}}» è passata a urgenza alta (prima: {{prima.urgenza}})."),
             act("add_comment", text="Urgenza alzata da {{prima.urgenza}} ad Alta: da riesaminare nel prossimo triage."),
         ]},
-        {"key": "demo_golive_vicino", "name": "Go-live fra 30 giorni", "on": "at:campo.data_golive:-30", "actions": [
+        {"key": "demo_golive_vicino", "name": "Go-live fra 30 giorni", "on": "at:data_desiderata:-30", "actions": [
             act("notify", followers="true", message="Mancano 30 giorni al go-live di {{chiave}} «{{titolo}}»."),
-            act("add_comment", text="Go-live previsto il {{campo.data_golive}}: controllare piano di rilascio e comunicazioni."),
+            act("add_comment", text="Go-live desiderato il {{data_desiderata}}: controllare piano di rilascio e comunicazioni."),
         ]},
         # Il giro settimanale cade nel giorno di oggi: la prima esecuzione si vede entro un quarto
         # d'ora (il lavoratore delle automazioni gira ogni 15 minuti).

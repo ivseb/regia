@@ -63,7 +63,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 1_000_000, estimate_high_cents: 2_000_000 });
   await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
   await advance(dm.req, id, "Prioritizzazione", "Approvazione");

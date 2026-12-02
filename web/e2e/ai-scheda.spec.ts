@@ -115,7 +115,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     const fields = box.getByRole("list", { name: "Valori proposti" });
     await fields.getByRole("button", { name: "Accetta Urgenza: Alta" }).click();
     await expect(page.getByRole("group", { name: "Urgenza" }).getByRole("button", { name: "Alta" })).toHaveAttribute("aria-pressed", "true");
-    await expect(fields.getByRole("button", { name: /Accetta Driver/ })).toBeVisible();
+    await expect(fields.getByRole("button", { name: /Accetta Motivazione principale/ })).toBeVisible();
     // Il driver non si accetta: resta vuoto. Si crea solo con il pulsante della persona.
     await page.getByRole("button", { name: "Crea in bozza" }).click();
     await expect(page).toHaveURL(/\/e\/[A-Z]+-\d+/);

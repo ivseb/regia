@@ -24,6 +24,8 @@ export default {
   "help.term.change": "The change is the authorized change to production, with its number (for example in ServiceNow). It gathers the releases that deliver it.",
   "help.term.rilascio": "A release is a version of a service that reached production, with the stories and bugs it contains.",
   "help.term.certificazione": "Certification is the document with the evidence for a change: what was released, the tests, the security checks and the gate.",
+  "help.term.baseline": "The baseline is the approved plan, frozen on a given date: date and cost shifts are measured from it.",
+  "help.term.sal": "A progress claim is the supplier's statement of how much work is done: whoever decides on the project accepts or rejects it, and payment follows.",
 
   "help.more": "How things connect (documentation)",
   "help.name.richiesta": "Request",
@@ -44,4 +46,6 @@ export default {
   "help.name.change": "Change",
   "help.name.rilascio": "Release",
   "help.name.certificazione": "Certification",
+  "help.name.baseline": "Baseline",
+  "help.name.sal": "Progress claim",
 } satisfies Translation<typeof it>;

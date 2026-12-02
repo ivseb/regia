@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { budgetApi, financeApi, orgApi, portfolioApi, type Cabina, type PortfolioScenario, type RankItem, type RequestWindow } from "../api";
+import { budgetApi, financeApi, orgApi, portfolioApi, type Cabina, type CabinaRow, type PortfolioScenario, type RankItem, type RequestWindow } from "../api";
 import { fmtNumber } from "../i18n/format";
 import type { Key } from "../i18n/core";
 import { useT } from "../i18n/react";
@@ -25,6 +25,8 @@ import { PortfolioTabs } from "./portafoglio-ui";
 // La linea di taglio si sposta (trascinando o con le frecce) e tutto il resto si ricalcola nel browser.
 
 const K = 100_000; // centesimi in un k€
+/** La scheda della richiesta dove si rimedia a ogni avviso della cabina (F10). */
+const RISK_TAB: Record<CabinaRow["risk"][number], "piano" | "dettagli"> = { late: "piano", unplanned: "piano", no_estimate: "dettagli", no_score: "dettagli" };
 const pct = (r: number) => `${fmtNumber(Math.round(r * 100))}%`;
 
 export function CabinaPage({ unit, period }: { unit?: string; period?: string }) {
@@ -426,13 +428,24 @@ function RankList(props: {
                         {it.pinned && <span className="border border-muted px-1 text-[10.5px]">{t("budget.rank.row.pinned")}</span>}
                         <span data-why className="text-muted">{t(`lavoro.cabina.why.${why.k}` as Key, why.params)}</span>
                       </span>
+                      {/* F10: lo sponsor che manca si vede anche quando c'è l'unità, e porta dove si assegna. */}
                       <span className="text-[11.5px] text-muted">
-                        {[row?.sponsor && t("lavoro.cabina.row.sponsor", { name: row.sponsor }), row?.unit].filter(Boolean).join(" · ") || t("lavoro.cabina.row.noSponsor")}
+                        {row?.sponsor ? (
+                          t("lavoro.cabina.row.sponsor", { name: row.sponsor })
+                        ) : (
+                          <Link to="/e/$key" params={{ key: it.key }} search={{ scheda: "dettagli" }} className="font-semibold text-flag underline">
+                            {t("lavoro.cabina.row.noSponsor")}
+                          </Link>
+                        )}
+                        {row?.unit && ` · ${row.unit}`}
                       </span>
                       {row && row.risk.length > 0 && (
                         <span className="flex flex-wrap gap-1 text-[10.5px]">
+                          {/* Ogni avviso porta alla scheda della richiesta dove si rimedia. */}
                           {row.risk.map((r) => (
-                            <span key={r} className="border border-flag px-1 text-flag">{t(`lavoro.cabina.risk.${r}`)}</span>
+                            <Link key={r} to="/e/$key" params={{ key: it.key }} search={{ scheda: RISK_TAB[r] ?? "dettagli" }} className="border border-flag px-1 text-flag no-underline hover:underline">
+                              {t(`lavoro.cabina.risk.${r}`)}
+                            </Link>
                           ))}
                         </span>
                       )}

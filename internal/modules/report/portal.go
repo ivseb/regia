@@ -29,7 +29,7 @@ var StandardFields = []struct{ Key, Label string }{
 	{"driver", "Motivazione principale"},
 	{"is_mandatory", "Obbligo normativo"},
 	{"regulatory_deadline", "Scadenza normativa"},
-	{"desired_date", "Data desiderata"},
+	{"desired_date", "Data desiderata di go-live"},
 }
 
 func standardKnown(k string) bool {

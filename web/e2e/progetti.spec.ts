@@ -19,7 +19,7 @@ async function approvedRequestWithImpacts(playwright: Parameters<typeof apiAs>[0
   await call(dm.req, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app("IAM"), change_kind: "change", estimate_effort_days: 4 });
   await call(dm.req, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app("API-CLI"), change_kind: "change", estimate_effort_days: 6 });
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();

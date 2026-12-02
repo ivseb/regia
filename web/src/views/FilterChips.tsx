@@ -58,8 +58,9 @@ const DATE_PRESETS = [
 
 const isDate = (f?: QueryField) => f?.kind === "date" || f?.data_type === "date" || f?.data_type === "datetime";
 
-function summary(c: Clause): string {
-  const vs = c.values.map(showValue);
+/** `name`: il nome mostrato di un valore (per il tipo, «Richiesta» al posto di business_request: F12). */
+function summary(c: Clause, name: (v: string) => string = (v) => v): string {
+  const vs = c.values.map(showValue).map(name);
   return vs.length > 2 ? `${vs.slice(0, 2).join(", ")} +${vs.length - 2}` : vs.join(", ");
 }
 
@@ -126,7 +127,9 @@ export function FilterChips({ query, onQuery, fields, typeKey }: { query: string
 
 function Chip({ clause, field, query, open, onOpen, onQuery }: { clause: Clause; field?: QueryField; query: string; open: boolean; onOpen: (on: boolean) => void; onQuery: (q: string) => void }) {
   const t = useT();
+  const tn = useTypeNames();
   const title = field ? fieldTitle(field) : clause.field;
+  const isType = ["tipo", "type"].includes(clause.field.toLowerCase());
   const remove = () => {
     const i = clausesOf(query).findIndex((c) => c.field.toLowerCase() === clause.field.toLowerCase() && c.neg === clause.neg);
     onQuery(replaceClause(query, i, null));
@@ -143,7 +146,7 @@ function Chip({ clause, field, query, open, onOpen, onQuery }: { clause: Clause;
       >
         <span className="font-semibold">{title}</span>
         <span className="text-muted">{clause.neg ? t("altro.views.isNot") : t("altro.views.is")}</span>
-        <span className="min-w-0 [overflow-wrap:anywhere]">{summary(clause)}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{summary(clause, isType ? (v) => tn.name(v, v) : undefined)}</span>
       </button>
       <button className="border-l border-hair px-1.5 text-muted hover:bg-sel hover:text-fg" aria-label={t("altro.views.removeFilterOf", { title })} onClick={remove}>
         ×

@@ -119,7 +119,7 @@ export function ProjectsPage() {
                   <tr key={p.id}>
                     <td className={td}>
                       <ItemLink itemKey={p.key} />
-                      <div className="font-semibold">{p.title}</div>
+                      <TitleLink itemKey={p.key} title={p.title} block />
                       <div className="text-[12px] text-muted">
                         {p.state} · {t("progetti.list.workPackages", { count: p.work_packages })}
                       </div>
@@ -157,7 +157,7 @@ export function ProjectsPage() {
                     <ItemLink itemKey={p.key} />
                     <SignalName value={p.signal} className="text-[12.5px]" />
                   </div>
-                  <span className="font-semibold">{p.title}</span>
+                  <TitleLink itemKey={p.key} title={p.title} />
                   <div className="flex items-center gap-2">
                     <ProgressBar percent={p.progress} />
                     <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
@@ -257,7 +257,7 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
                 <tr key={p.id}>
                   <td className={td}>
                     <ItemLink itemKey={p.key} />
-                    <div className="font-semibold">{p.title}</div>
+                    <TitleLink itemKey={p.key} title={p.title} block />
                     <div className="text-[12px] text-muted">
                       {p.state} · {t("progetti.programmi.projects", { count: p.projects })}
                     </div>
@@ -294,7 +294,7 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
                   <ItemLink itemKey={p.key} />
                   <SignalName value={p.signal} className="text-[12.5px]" />
                 </div>
-                <span className="font-semibold">{p.title}</span>
+                <TitleLink itemKey={p.key} title={p.title} />
                 <div className="flex items-center gap-2">
                   <ProgressBar percent={p.progress} />
                   <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
@@ -409,5 +409,14 @@ export function NewProjectPage() {
         </div>
       </form>
     </>
+  );
+}
+
+/** Il titolo apre il progetto (o il programma), come la chiave (verifica di usabilità, F24). */
+function TitleLink({ itemKey, title, block = false }: { itemKey: string; title: string; block?: boolean }) {
+  return (
+    <Link to="/e/$key" params={{ key: itemKey }} className={`${block ? "block" : "self-start"} font-semibold text-fg no-underline hover:text-accent hover:underline`}>
+      {title}
+    </Link>
   );
 }

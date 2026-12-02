@@ -1340,6 +1340,8 @@ export const financeApi = {
   createCategory: (c: { name: string; code?: string; nature: string; sourcing: string }) => call<CostCategory>("POST", "/finance/categories", c),
   updateCategory: (id: string, c: Partial<Omit<CostCategory, "id">>) => call<CostCategory>("PATCH", `/finance/categories/${q(id)}`, c),
   createFundingSource: (name: string, code?: string) => call<FundingSource>("POST", "/finance/funding-sources", { name, code }),
+  /** Rinomina, ricodifica, disattiva o riattiva una fonte (F13). */
+  updateFundingSource: (id: string, p: { name?: string; code?: string; active?: boolean }) => call<FundingSource>("PATCH", `/finance/funding-sources/${q(id)}`, p),
   exchangeRates: () => call<{ items: ExchangeRate[] }>("GET", "/finance/exchange-rates"),
   setExchangeRate: (x: ExchangeRate) => call<ExchangeRate>("PUT", "/finance/exchange-rates", x),
 

@@ -121,6 +121,8 @@ export function CyclePage({ id }: { id: string }) {
                           {t("testing.cycle.lastRun")}
                         </Link>
                       )}
+                      {/* F2: un caso messo per errore si toglie finché non ha esecuzioni. */}
+                      {d.can.edit && d.status === "open" && !it.last_run_id && !it.open_run_id && <RemoveItem itemId={it.id} cycleId={d.id} name={`${it.case_key} ${it.case_title}`} />}
                     </span>
                   </li>
                 ))}
@@ -178,6 +180,39 @@ function CycleFacts({ d }: { d: CycleView }) {
         <CountsBar c={d.counts} />
       </div>
     </section>
+  );
+}
+
+/** «Togli dal ciclo» con conferma: il caso torna solo nel catalogo, nessuna esecuzione si perde. */
+function RemoveItem({ itemId, cycleId, name }: { itemId: string; cycleId: string; name: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const m = useMutation({
+    mutationFn: () => testingApi.removeItem(itemId),
+    onSuccess: () => {
+      setAsking(false);
+      void qc.invalidateQueries({ queryKey: ["testing", "cycle", cycleId] });
+      void qc.invalidateQueries({ queryKey: ["testing", "cycles"] });
+    },
+  });
+  if (!asking)
+    return (
+      <button type="button" className="text-[12px] text-accent underline" onClick={() => setAsking(true)}>
+        {t("testing.cycle.remove")}
+      </button>
+    );
+  return (
+    <span role="group" aria-label={t("testing.cycle.removeAsk", { name })} className="flex flex-wrap items-center gap-2 text-[12px]">
+      <span>{t("testing.cycle.removeAsk", { name })}</span>
+      <button type="button" className="btn btn-danger py-0.5 text-[12px]" disabled={m.isPending} onClick={() => m.mutate()}>
+        {t("testing.cycle.removeConfirm")}
+      </button>
+      <button type="button" className="btn py-0.5 text-[12px]" onClick={() => setAsking(false)}>
+        {t("testing.common.cancel")}
+      </button>
+      <ErrorNote error={m.error} />
+    </span>
   );
 }
 
