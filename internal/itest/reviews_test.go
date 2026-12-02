@@ -189,9 +189,9 @@ func TestReviews(t *testing.T) {
 	if _, ok := got["security_review/"+pay["key"].(string)]; !ok || len(got) != 7 {
 		t.Fatalf("valutazioni dopo il nuovo impatto: %v", got)
 	}
-	// Rientrando nella fase le regole non riaprono le valutazioni già aperte.
+	// Rientrando nella fase le regole non riaprono le valutazioni già aperte («Riprendi» da Sospesa torna
+	// alla fase da cui era stata sospesa, qui Valutazione).
 	move(man, brID, "Sospesa", http.StatusOK, "In attesa del budget")
-	move(man, brID, "Triage", http.StatusOK)
 	move(man, brID, "Valutazione", http.StatusOK)
 	if again, _ := reviewsOf(brKey); len(again) != 7 {
 		t.Fatalf("valutazioni riaperte rientrando in fase: %d", len(again))

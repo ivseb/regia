@@ -44,9 +44,11 @@ export type PcResumeOffer = {
   owners?: string[];
 };
 
-/** «Correggi la fase»: per chi amministra i processi, la richiesta torna in una fase già attraversata. */
+/** «Correggi la fase»: la richiesta torna in una fase già attraversata (vedi indietroApi.ts). */
 export type PcPhaseCorrection = {
   phase: string;
+  /** La fase attuale è finale o fuori percorso; falso = si torna indietro da una fase in corso. */
+  closed: boolean;
   targets: string[];
   open_approvals: number;
   requester: string;

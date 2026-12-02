@@ -1,0 +1,11 @@
+// Conferma dei passaggi importanti nella scheda (web/src/pages/Passaggi.tsx, engine/indietro.go).
+import type { Source } from "../types";
+
+export default {
+  "passaggi.confirm.start": "«{label}» porta {key} in «{to}»: il lavoro parte e si può cominciare a spendere.",
+  "passaggi.confirm.close": "«{label}» porta {key} in «{to}», una fase finale: il processo non ha passaggi per uscirne.",
+  "passaggi.confirm.cancel": "«{label}» porta {key} in «{to}»: il lavoro si ferma e chi segue {key} riceve un avviso.",
+  "passaggi.confirm.reject": "«{label}» porta {key} in «{to}»: la decisione chiude la richiesta e il richiedente riceve un avviso.",
+  "passaggi.undo": "Se è un errore, il responsabile può tornare indietro con «Correggi la fase», dal menu «Altro».",
+  "passaggi.go": "Conferma «{label}»",
+} satisfies Source;

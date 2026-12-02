@@ -2,5 +2,5 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-correggi";
 
 export default {
-  "configurazione.audit.action.element.correct_phase": "Stage corrected by an administrator",
+  "configurazione.audit.action.element.correct_phase": "Stage moved back by a correction",
 } satisfies Translation<typeof it>;

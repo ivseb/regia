@@ -63,9 +63,6 @@ export function Roadmap() {
         <Link to="/cabina" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
           {t("lavoro.cabina.tab")}
         </Link>
-        <span role="tab" aria-selected="false" aria-disabled="true" className="pb-2.5 text-muted" title={t("lavoro.roadmap.comingSoon")}>
-          {t("lavoro.roadmap.tabBoard")}
-        </span>
         <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">
           {t("lavoro.roadmap.tabRoadmap")}
         </span>

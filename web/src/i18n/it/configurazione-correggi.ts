@@ -2,5 +2,5 @@
 import type { Source } from "../types";
 
 export default {
-  "configurazione.audit.action.element.correct_phase": "Fase corretta da un amministratore",
+  "configurazione.audit.action.element.correct_phase": "Fase riportata indietro con una correzione",
 } satisfies Source;

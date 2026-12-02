@@ -1,0 +1,139 @@
+// Passaggi di fase della scheda (pulsanti in testata e anteprima nell'elenco delle richieste). I passaggi
+// importanti (avvio dell'esecuzione, chiusura senza ritorno, annullamento, respingimento: «confirm» del
+// motore, engine/indietro.go) e quelli con controlli che non bloccano ma avvisano (gate «warn», per
+// esempio il budget non approvato all'avvio) chiedono conferma con una frase su cosa succede. Un passaggio
+// «torna da dove veniva» («Riprendi» da Sospesa) dice dove torna. Se serve la motivazione, si scrive nella
+// stessa conferma.
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { api, type ElementDetail, type GateResult } from "../api";
+import { primaryFirst } from "../transitions";
+import { ErrorNote } from "../ui";
+import { useT } from "../i18n/react";
+import { useStateName } from "../stateLabels";
+import type { Passaggio } from "../indietroApi";
+import { RemedyButton, type Remedy } from "./Rimedio";
+
+// aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
+const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
+
+type Gate = GateResult & { warning?: boolean; remedy?: Remedy | null };
+const warningsOf = (tv: Passaggio) => (tv.gates as Gate[]).filter((g) => g.warning);
+const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 0;
+
+export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
+  const tr = useT();
+  const stateName = useStateName();
+  const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
+  const key = detail.element.key || detail.element.id;
+  const list = detail.transitions as Passaggio[];
+  // Il passaggio in attesa: con la conferma o solo con la motivazione da scrivere.
+  const [pending, setPending] = useState<Passaggio | null>(null);
+  const [comment, setComment] = useState("");
+  const run = useMutation({
+    mutationFn: (t: Passaggio) => api.transition(detail.element.id, t.to, comment),
+    onSuccess: () => {
+      setPending(null);
+      setComment("");
+      onDone();
+    },
+  });
+  const start = (t: Passaggio) => (needsConfirm(t) || t.comment_required ? setPending(t) : run.mutate(t));
+  if (list.length === 0) return null;
+  const ready = pending && (!pending.comment_required || comment.trim().length > 0);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {(primaryFirst(list) as Passaggio[]).map((t, i) => {
+          const blocked = t.blocked.length > 0;
+          // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
+          // non si promuove un'alternativa.
+          const primary = i === 0 && !blocked && t.forward !== false;
+          // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
+          const quiet = t.forward === false;
+          return (
+            <button
+              key={t.to}
+              className={`btn touch-44 ${primary ? "btn-primary" : quiet ? "btn-quiet" : ""}`}
+              disabled={run.isPending || blocked}
+              aria-describedby={blocked ? gateId(t.to) : undefined}
+              title={blocked ? t.blocked.join("; ") : undefined}
+              aria-haspopup={needsConfirm(t) ? "dialog" : undefined}
+              onClick={() => start(t)}
+            >
+              {t.label}
+              {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {list.some((t) => t.blocked.length > 0) && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
+          {list
+            .filter((t) => t.blocked.length > 0)
+            .map((t) => {
+              // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
+              const failed = (t.gates as Gate[]).filter((g) => !g.passed && g.message);
+              return (
+                <li key={t.to} id={gateId(t.to)} className="text-muted">
+                  <span className="font-semibold text-fg">{t.label}</span>:{" "}
+                  {failed.length === 0
+                    ? t.blocked.join("; ")
+                    : failed.map((g, i) => (
+                        <span key={g.key + i} className="inline">
+                          {i > 0 && "; "}
+                          {g.message} <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
+                        </span>
+                      ))}
+                </li>
+              );
+            })}
+        </ul>
+      )}
+      {pending && (
+        <form
+          role={needsConfirm(pending) ? "alertdialog" : undefined}
+          aria-labelledby={needsConfirm(pending) ? "conferma-passaggio" : undefined}
+          className={`flex max-w-2xl flex-col gap-2 ${needsConfirm(pending) ? "border-l-[3px] border-flag pl-3" : ""}`}
+          data-testid={needsConfirm(pending) ? "conferma-passaggio" : "motivazione-passaggio"}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready) run.mutate(pending);
+          }}
+        >
+          {needsConfirm(pending) && (
+            <>
+              <p id="conferma-passaggio" className="m-0 font-semibold">{tr("budgetCheck.confirmTitle", { step: pending.label })}</p>
+              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px]">
+                {pending.confirm && <li>{tr(`passaggi.confirm.${pending.confirm}`, { label: pending.label, key, to: nm(pending.to) })}</li>}
+                {warningsOf(pending).map((g) => (
+                  <li key={g.key}>
+                    {g.message} <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
+                  </li>
+                ))}
+                {pending.confirm && <li className="text-muted">{tr("passaggi.undo")}</li>}
+              </ul>
+            </>
+          )}
+          {pending.comment_required && (
+            <label className="flex flex-col gap-1">
+              <span className="label">
+                {tr("lavoro.elementsections.reasonFor", { label: pending.label })}
+              </span>
+              <textarea className="field min-h-20" required value={comment} onChange={(e) => setComment(e.target.value)} />
+            </label>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary touch-44" disabled={run.isPending || !ready}>
+              {pending.confirm ? tr("passaggi.go", { label: pending.label }) : needsConfirm(pending) ? tr("budgetCheck.confirmGo") : tr("lavoro.elementsections.confirm")}
+            </button>
+            <button type="button" className="btn touch-44" onClick={() => setPending(null)}>
+              {tr("lavoro.elementsections.cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+      <ErrorNote error={run.error} />
+    </div>
+  );
+}

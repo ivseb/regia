@@ -21,6 +21,7 @@ import { useT } from "../i18n/react";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { Trans } from "../i18n/Trans";
 import { EmptyState } from "../emptyState";
+import { ProposteProcesso } from "./ProposteProcesso";
 
 // Knowledge (piano, passo 19; replica/knowledge.md): «Documenti» con gli spazi e le pagine
 // recenti, spazio con l'albero delle pagine e la ricerca, pagina con indice automatico,
@@ -1336,6 +1337,7 @@ function ControlledPanel({ d, showApproved, onToggle }: { d: PageDetail; showApp
           </div>
         </form>
       )}
+      {p.state && <ProposteProcesso refKey={p.key} phase={p.state} />}
       <ErrorNote error={move.error ?? reviewed.error} />
     </section>
   );

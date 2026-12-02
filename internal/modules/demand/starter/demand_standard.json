@@ -231,7 +231,8 @@
           "demand_manager",
           "pmo"
         ],
-        "comment_required": true
+        "comment_required": true,
+        "confirm": "reject"
       },
       {
         "from": [
@@ -245,7 +246,8 @@
         ],
         "gates": [
           "budget_avvio"
-        ]
+        ],
+        "confirm": "start"
       },
       {
         "from": [
@@ -283,8 +285,11 @@
         "to": "Triage",
         "label": "Riprendi",
         "roles": [
-          "demand_manager"
-        ]
+          "demand_manager",
+          "pmo",
+          "sponsor"
+        ],
+        "back": true
       },
       {
         "from": [
@@ -308,6 +313,20 @@
           "requester",
           "sponsor"
         ]
+      },
+      {
+        "from": [
+          "Triage",
+          "Valutazione",
+          "Prioritizzazione"
+        ],
+        "to": "Ritirata",
+        "label": "Ritira su richiesta del richiedente",
+        "roles": [
+          "demand_manager",
+          "pmo"
+        ],
+        "comment_required": true
       }
     ],
     "rules": [

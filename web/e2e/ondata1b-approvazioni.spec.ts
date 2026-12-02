@@ -52,7 +52,7 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   await page.getByLabel("Perché la ritiri (resta nella storia)").fill("Chiesta per errore: manca il parere della sicurezza");
   await ritira.click();
   await expect(page.getByText("Fase attuale: Prioritizzazione")).toBeVisible();
-  await expect(page.getByText("ritirata").first()).toBeVisible();
+  await expect(page.getByText("ritirata").filter({ visible: true }).first()).toBeVisible();
   const d = await call<{ element: { state: string }; approvals: { status: string }[] }>(dm.req, "GET", `/api/v1/elements/${key}`);
   expect(d.element.state).toBe("Prioritizzazione");
   expect(d.approvals[0].status).toBe("cancelled");
