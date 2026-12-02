@@ -20,7 +20,7 @@ test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione�
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key);
   const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } }); // «Data go-live richiesta» è confluita nella data desiderata (G16)
   await advance(dm.req, id, "Approvazione");
 
   // Chi decide per primo approva con una condizione; gli altri approvano.

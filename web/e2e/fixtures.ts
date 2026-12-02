@@ -88,8 +88,12 @@ export async function advance(req: APIRequestContext, id: string, ...states: str
 
 /** Nessuno scorrimento orizzontale della pagina. */
 export async function expectNoHorizontalScroll(page: Page) {
-  const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-  expect(sw, `larghezza del contenuto ${sw}px su ${cw}px`).toBeLessThanOrEqual(cw);
+  // Subito dopo un cambio di dimensione la pagina si sta ancora risistemando e per un istante può
+  // risultare qualche pixel più larga: conta la pagina ferma, quindi si riprova per qualche istante.
+  const misura = () => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  await expect
+    .poll(async () => { const { sw, cw } = await misura(); return sw - cw; }, { timeout: 2000, message: "larghezza del contenuto oltre lo schermo" })
+    .toBeLessThanOrEqual(0);
 }
 
 /**
