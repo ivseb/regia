@@ -101,6 +101,25 @@
         "name": "Analisi tecnica completa",
         "condition": "-impatti_da_stimare: >0",
         "message": "ci sono impatti sulle applicazioni ancora da stimare"
+      },
+      {
+        "key": "budget_approvato",
+        "name": "Budget approvato",
+        "condition": "budget_approvato: >0 oppure budget_stato: assente",
+        "message": "il budget della richiesta non è ancora approvato: fallo approvare prima di chiedere l'approvazione",
+        "remedy": {
+          "kind": "budget"
+        }
+      },
+      {
+        "key": "budget_avvio",
+        "name": "Budget approvato all'avvio",
+        "condition": "budget_approvato: >0",
+        "message": "il budget non è approvato: confermi l'avvio dell'esecuzione?",
+        "remedy": {
+          "kind": "budget"
+        },
+        "warn": true
       }
     ],
     "transitions": [
@@ -174,7 +193,8 @@
         ],
         "gates": [
           "stima",
-          "sponsor"
+          "sponsor",
+          "budget_approvato"
         ],
         "approval": "stage_gate"
       },
@@ -222,6 +242,9 @@
         "roles": [
           "pmo",
           "project_manager"
+        ],
+        "gates": [
+          "budget_avvio"
         ]
       },
       {

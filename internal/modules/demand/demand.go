@@ -44,6 +44,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		return nil
 	})
 	eng.Facts(TypeKey, s.facts)
+	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_fatti.go)
 	registerQueryFields(eng) // scadenza:, desiderata: (query.go)
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "stima_min", Name: "Stima minima (euro)", Kind: "number", Example: "40000"},

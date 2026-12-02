@@ -208,6 +208,9 @@ type GateResult struct {
 	Message string `json:"message,omitempty"`
 	// Remedy: dove si rimedia, se il controllo non è superato (rimedio.go).
 	Remedy *Remedy `json:"remedy,omitempty"`
+	// Warning: un controllo di conferma non superato. Passed resta vero (non blocca), Message dice
+	// cosa confermare: l'interfaccia chiede «procedi comunque?» prima del passaggio.
+	Warning bool `json:"warning,omitempty"`
 }
 
 // checkGates valuta i gate di un passaggio (e i controlli "requires" dei workflow semplici).
@@ -248,6 +251,9 @@ func (s *Service) checkGates(ctx context.Context, tx pgx.Tx, el *Element, w *Wor
 		}
 		if !r.Passed {
 			r.Remedy = gateRemedy(g)
+			if g.Warn {
+				r.Passed, r.Warning = true, true
+			}
 		}
 		out = append(out, r)
 	}

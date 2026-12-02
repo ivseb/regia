@@ -540,11 +540,11 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2 where id = $1", id, nullable(comment)); err != nil {
 		return err
 	}
-	action := "budget.returned"
-	if outcome == "cancelled" {
-		action = "budget.withdrawn" // ritirata da chi l'aveva inviata (approval.Service.Withdraw)
+	if outcome == "cancelled" { // ritirata da chi l'aveva inviata (approval.Service.Withdraw)
+		return audit.Append(ctx, tx, audit.Event{Action: "budget.withdrawn", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
+			ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"reason": comment, "approval_request_id": reqID}})
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
+	return audit.Append(ctx, tx, audit.Event{Action: "budget.returned", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
 		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"outcome": outcome, "approval_request_id": reqID}})
 }
 

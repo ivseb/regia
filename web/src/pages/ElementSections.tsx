@@ -23,7 +23,11 @@ const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
 export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
   const tr = useT();
   const [pending, setPending] = useState<TransitionView | null>(null);
+  // Controlli di conferma non superati (gate «warn», es. budget non approvato all'avvio): si chiede prima.
+  const [confirming, setConfirming] = useState<TransitionView | null>(null);
   const [comment, setComment] = useState("");
+  const warningsOf = (tv: TransitionView) => (tv.gates as (GateResult & { warning?: boolean; remedy?: Remedy | null })[]).filter((g) => g.warning);
+  const start = (tv: TransitionView) => (tv.comment_required ? setPending(tv) : run.mutate(tv));
   const run = useMutation({
     mutationFn: (t: TransitionView) => api.transition(detail.element.id, t.to, comment),
     onSuccess: () => {
@@ -50,7 +54,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               disabled={run.isPending || blocked}
               aria-describedby={blocked ? gateId(t.to) : undefined}
               title={blocked ? t.blocked.join("; ") : undefined}
-              onClick={() => (t.comment_required ? setPending(t) : run.mutate(t))}
+              onClick={() => (warningsOf(t).length > 0 ? setConfirming(t) : start(t))}
             >
               {t.label}
             </button>
@@ -80,6 +84,34 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               );
             })}
         </ul>
+      )}
+      {confirming && (
+        <div role="alertdialog" aria-labelledby="conferma-passaggio" className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-passaggio">
+          <p id="conferma-passaggio" className="m-0 font-semibold">{tr("budgetCheck.confirmTitle", { step: confirming.label })}</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+            {warningsOf(confirming).map((g) => (
+              <li key={g.key}>
+                {g.message}{" "}
+                <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={detail.element.key || detail.element.id} />
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              disabled={run.isPending}
+              onClick={() => {
+                const tv = confirming;
+                setConfirming(null);
+                start(tv);
+              }}
+            >
+              {tr("budgetCheck.confirmGo")}
+            </button>
+            <button type="button" className="btn touch-44" onClick={() => setConfirming(null)}>{tr("budgetCheck.confirmBack")}</button>
+          </div>
+        </div>
       )}
       {pending && (
         <form

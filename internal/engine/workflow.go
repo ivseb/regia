@@ -71,6 +71,8 @@ type Gate struct {
 	Message   string `json:"message,omitempty"`
 	// Remedy: dove si rimedia se il controllo non passa (rimedio.go); vuoto = lo ricava il motore.
 	Remedy *Remedy `json:"remedy,omitempty"`
+	// Warn: il controllo non blocca, chiede conferma (rimedio.go): il passaggio resta possibile.
+	Warn bool `json:"warn,omitempty"`
 }
 
 // Rule reagisce a un evento del processo: "create", "enter:<fase>", "exit:<fase>".
