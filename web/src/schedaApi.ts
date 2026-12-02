@@ -36,7 +36,18 @@ export type SumDecision = {
 };
 
 /** Stato del budget della richiesta (internal/api/scheda_budget.go). */
-export type SumBudget = { approved: boolean; state: string; element?: string; total_cents: number | null; warning: boolean };
+export type SumBudget = {
+  approved: boolean;
+  /** Il totale approvato (anche delle richieste d'origine di un progetto). */
+  approved_cents: number;
+  state: string;
+  element?: string;
+  /** Il totale della versione più recente, anche se non approvata. */
+  total_cents: number | null;
+  warning: boolean;
+  /** Accanto al budget approvato, la proposta in preparazione: «in preparazione per il 2027: X». */
+  pending?: { total_cents: number; year: string; state: "bozza" | "inviato" } | null;
+};
 
 /** Il controllo «serve il budget approvato» nel processo, per chi lo amministra (engine/controllo_budget.go). */
 export type BudgetCheck = { process_key: string; process_name: string; steps: string[]; mode: "off" | "soft" | "strict"; draft: boolean };

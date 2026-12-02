@@ -17,6 +17,9 @@ import { RemedyButton, type Remedy } from "./Rimedio";
 import { DatiDomanda } from "./DatiDomanda";
 import { BudgetInDecisione } from "./BudgetInDecisione";
 import { CondizioniRichiesta } from "./comitati/CondizioniRichiesta";
+import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
+import type { ConditionInput } from "../comitatiApi";
+import { dafareApi, type Decision } from "../dafareApi";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -190,7 +193,9 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
       {(detail.approvals as ApprovalRequestMore[]).map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5">
           <div className="text-[12px] text-muted">
-            {t("lavoro.elementsections.stage", { stage: r.stage })} · {euro(r.amount_cents)} · {decisionName(r.status)}
+            {t("lavoro.elementsections.stage", { stage: r.stage })}
+            {/* Un cancello di fase non ha importo: niente «0 €». */}
+            {r.amount_cents ? ` · ${euro(r.amount_cents)}` : ""} · {decisionName(r.status)}
             {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
@@ -220,15 +225,20 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   const [text, setText] = useState("");
+  // Le condizioni una per una, con chi le soddisfa (persona scelta) e la scadenza, anche fuori dalla
+  // seduta (G12): senza responsabile vanno a chi ha chiesto l'approvazione.
+  const [conds, setConds] = useState<ConditionInput[]>([emptyCondition()]);
   const decide = useMutation({
     mutationFn: (decision: string) =>
-      api.decide(step.id, decision, decision === "approved_with_conditions" ? undefined : text, decision === "approved_with_conditions" ? text : undefined),
+      dafareApi.decide(step.id, decision as Decision, text.trim(), decision === "approved_with_conditions" ? conds : undefined),
     onSuccess: () => {
       setMode(null);
       setText("");
+      setConds([emptyCondition()]);
       onDone();
     },
   });
+  const withConds = mode === "approved_with_conditions";
   const done = step.decision !== "pending";
   const mark = done
     ? step.decision.startsWith("approved")
@@ -254,6 +264,12 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
       )}
       <ReassignedNote step={step} />
       {!mode && <ReassignStep step={step} onDone={onDone} />}
+      {/* Separazione dei passi: perché questo passo non è tuo, e a chi resta. */}
+      {!step.can_decide && step.not_you && (
+        <p className="m-0 pl-4 text-[12.5px] text-muted md:pl-7" data-testid="passo-non-tuo">
+          {t(`separazione.notYou.${step.not_you}`)}
+        </p>
+      )}
       {step.can_decide && (
         <div data-decision className="flex flex-col gap-2 pl-4 md:pl-7">
           {step.on_behalf_of && <p className="m-0 text-[12.5px] font-semibold text-flag">{t("sostituti.decide.onBehalf", { name: step.on_behalf_of })}</p>}
@@ -269,16 +285,29 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
               className="flex flex-col gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (withConds && !conds.some((c) => c.text.trim())) return;
                 decide.mutate(mode);
               }}
             >
-              <label className="flex flex-col gap-1">
-                <span className="label">{mode === "approved_with_conditions" ? t("lavoro.elementsections.conditions") : t("lavoro.elementsections.reason")}</span>
-                <textarea className="field min-h-16" required value={text} onChange={(e) => setText(e.target.value)} />
-                {mode === "approved_with_conditions" && <span className="text-[12px] text-muted">{t("comitati.condizioni.unaPerRiga")}</span>}
-              </label>
+              {withConds ? (
+                <>
+                  <CondizioniInput value={conds} onChange={setConds} />
+                  <label className="flex flex-col gap-1">
+                    <span className="label">{t("dafare.note.optional")}</span>
+                    <textarea className="field min-h-12" value={text} onChange={(e) => setText(e.target.value)} />
+                  </label>
+                </>
+              ) : (
+                <label className="flex flex-col gap-1">
+                  <span className="label">{t("lavoro.elementsections.reason")}</span>
+                  <textarea className="field min-h-16" required value={text} onChange={(e) => setText(e.target.value)} />
+                </label>
+              )}
               <div className="flex gap-2">
-                <button className={`btn touch-44 ${mode === "rejected" ? "btn-danger" : "btn-primary"}`} disabled={decide.isPending}>
+                <button
+                  className={`btn touch-44 ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
+                  disabled={decide.isPending || (withConds && !conds.some((c) => c.text.trim()))}
+                >
                   {t("lavoro.elementsections.confirmDecision", { decision: decisionName(mode) })}
                 </button>
                 <button type="button" className="btn touch-44" onClick={() => setMode(null)}>{t("lavoro.elementsections.cancel")}</button>

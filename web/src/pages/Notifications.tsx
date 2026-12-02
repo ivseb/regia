@@ -276,6 +276,8 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "wiki_failed") return <>{t("ai.notif.wiki_failed")}</>;
       return <>{t("ai.notif.plain")}</>;
     case "budget":
+      // «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
+      if (ev === "budget_requested") return <Rich k="budget.notif.requested" slots={{ actor, key }} />;
       return (
         <>
           <span className="font-semibold text-flag">{tr("budget.notif.closing")}</span>{" "}

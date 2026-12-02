@@ -32,6 +32,6 @@ func (s *Service) StepRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if actor.MemberID != "" && (actor.MemberID == requestedBy || actor.MemberID == decidedBy) {
 		return requestID, subject, true, nil
 	}
-	ok, _, err = mayDecide(ctx, tx, stepID, actor.MemberID)
+	ok, _, err = mayDecideRaw(ctx, tx, stepID, actor.MemberID)
 	return requestID, subject, ok, err
 }

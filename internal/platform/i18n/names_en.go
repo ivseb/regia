@@ -269,7 +269,7 @@ var namesEn = map[string]string{
 	// Ruoli di sistema e dei moduli
 	"Amministratore del tenant":        "Organization administrator",
 	"Lettore":                          "Reader",
-	"Finanza e PMO":                    "Finance and PMO",
+	"Finanza e PMO":                    "Finance and PMO", // nome di prima del ruolo «Finanza» (migrazione 0187)
 	"Richiedente (portale)":            "Requester (portal)",
 	"Amministratore di processo":       "Process administrator",
 	"Architetto":                       "Architect",

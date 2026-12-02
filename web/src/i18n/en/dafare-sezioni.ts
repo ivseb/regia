@@ -38,7 +38,7 @@ export default {
   "dafare.s.kind.reading": "Acknowledgement",
 
   "dafare.s.state": "Phase: {state}",
-  "dafare.s.waiting": "Waiting since {ago}",
+  "dafare.s.waiting": "Waiting for {ago}",
   "dafare.s.sentBack": "Sent back by {by}: “{note}”",
   "dafare.s.sentBackNoNote": "Sent back by {by}.",
   "dafare.s.project": "Project {key} {title}",

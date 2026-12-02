@@ -45,7 +45,7 @@ export default {
   // Decisioni
   "dafare.decision.stage": "Fase: {stage}",
   "dafare.decision.body": "Organo: {body}",
-  "dafare.decision.waiting": "in attesa {ago}",
+  "dafare.decision.waiting": "in attesa da {ago}",
   "dafare.decision.amount": "Importo {amount}",
   "dafare.decision.score": "Punteggio {score}",
   "dafare.decision.position": "Posizione {pos} di {total}",

@@ -125,7 +125,7 @@ function MyDecision({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKe
   return (
     <Todo
       text={t("vistaBreve.decide", { stage: waiting.stage })}
-      sub={waiting.amount_cents != null ? t("vistaBreve.decideAmount", { amount: euro(waiting.amount_cents) }) : undefined}
+      sub={waiting.amount_cents ? t("vistaBreve.decideAmount", { amount: euro(waiting.amount_cents) }) : undefined}
       action={
         <button type="button" className="btn btn-primary touch-44" onClick={() => onTab("approvazioni")}>
           {t("vistaBreve.goDecide")}
@@ -223,11 +223,26 @@ function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail;
             value={d && (d.estimate_low_cents != null || d.estimate_high_cents != null) ? euroRange(d.estimate_low_cents, d.estimate_high_cents) : t("vistaBreve.none")}
             tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined}
           />
+          {/* Approvato: l'importo approvato; la proposta in preparazione (per esempio dell'esercizio dopo) a parte. */}
           <Num
             label={t("vistaBreve.budget")}
-            value={budget?.total_cents != null ? euro(budget.total_cents) : t("vistaBreve.none")}
+            value={budget?.approved ? euro(budget.approved_cents) : budget?.total_cents != null ? euro(budget.total_cents) : t("vistaBreve.none")}
             tone={budget && !budget.approved ? "flag" : undefined}
-            sub={budget ? (budget.approved ? t("vistaBreve.budgetApproved") : t("vistaBreve.budgetNotApproved")) : undefined}
+            sub={
+              budget ? (
+                <>
+                  {budget.approved ? t("vistaBreve.budgetApproved") : t("vistaBreve.budgetNotApproved")}
+                  {budget.approved && budget.pending && (
+                    <span className="block" data-testid="breve-budget-in-preparazione">
+                      {t(budget.pending.state === "inviato" ? "vistaBreve.budgetSubmittedFor" : "vistaBreve.budgetPreparingFor", {
+                        year: budget.pending.year,
+                        amount: euro(budget.pending.total_cents),
+                      })}
+                    </span>
+                  )}
+                </>
+              ) : undefined
+            }
           />
           <Num
             label={t("vistaBreve.deadline")}

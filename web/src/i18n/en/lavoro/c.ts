@@ -198,7 +198,7 @@ export default {
   "lavoro.dashboard.budget": "Budget",
   "lavoro.dashboard.consumption": "Spent",
   "lavoro.dashboard.byCategory": "By category: {list}",
-  "lavoro.dashboard.detailRestricted": "The breakdown by request and category is limited to finance and the PMO.",
+  "lavoro.dashboard.detailRestricted": "The breakdown by request and category is limited to people with the Finance role.",
   "lavoro.dashboard.ragLatest": "Status of the latest status reports",
   "lavoro.dashboard.ragLight": "Status {color}",
   "lavoro.dashboard.reportLate": " · report late",

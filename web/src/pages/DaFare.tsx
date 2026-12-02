@@ -26,7 +26,9 @@ import {
 } from "../dafareApi";
 import { Describe } from "./Notifications";
 import { Card, Chip, Section, SECTION_ID, useRefreshTodo } from "./DaFareParti";
-import { MORE_SECTIONS, MoreSections } from "./DaFareSezioni";
+import { MORE_SECTIONS, MoreSections, waitingFor } from "./DaFareSezioni";
+import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
+import type { ConditionInput } from "../comitatiApi";
 import { CONDITIONS_ID, DaFareCondizioni } from "./DaFareCondizioni";
 import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, weekLabel } from "../tempoApi";
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
@@ -217,27 +219,36 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
   const refresh = useRefreshTodo();
   const [choice, setChoice] = useState<Decision | null>(null);
   const [text, setText] = useState("");
+  // Le condizioni una per una, con chi le soddisfa e la scadenza (come in seduta, G12).
+  const [conds, setConds] = useState<ConditionInput[]>([emptyCondition()]);
   const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const withConds = choice === "approved_with_conditions";
   const decide = useMutation({
-    mutationFn: ({ decision, note }: { decision: Decision; note: string }) => dafareApi.decide(d.step_id, decision, note),
+    mutationFn: ({ decision, note }: { decision: Decision; note: string }) =>
+      dafareApi.decide(d.step_id, decision, note, decision === "approved_with_conditions" ? conds : undefined),
     onSuccess: (_r, v) => {
       onDone(t("dafare.decision.done", { key: d.element_key, decision: t(`dafare.decision.result.${v.decision}` as const) }));
       setChoice(null);
       setText("");
+      setConds([emptyCondition()]);
       refresh();
     },
   });
   useEffect(() => {
-    if (choice) input.current?.focus();
+    if (choice === "approved_with_conditions") form.current?.querySelector<HTMLInputElement>("[data-testid=condizioni-input] input")?.focus();
+    else if (choice) input.current?.focus();
   }, [choice]);
-  const needsText = choice !== null && choice !== "approved";
+  const needsText = choice !== null && choice !== "approved" && !withConds;
+  const condsOk = conds.some((c) => c.text.trim());
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!choice || decide.isPending) return;
     if (needsText && !text.trim()) return;
+    if (withConds && !condsOk) return;
     decide.mutate({ decision: choice, note: text.trim() });
   };
-  const noteLabel = choice === "approved_with_conditions" ? t("dafare.note.conditions") : choice === "approved" ? t("dafare.note.optional") : t("dafare.note.reason");
+  const noteLabel = choice === "approved" || withConds ? t("dafare.note.optional") : t("dafare.note.reason");
   const cum = d.cumulative_cents;
   return (
     <Card label={d.element_key} className="m-demand solleva px-3">
@@ -252,12 +263,13 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
         </span>
         <span className="text-[12.5px] text-muted">
           {t("dafare.decision.stage", { stage: d.stage })}
-          {d.body ? ` · ${t("dafare.decision.body", { body: d.body })}` : ""} · {t("dafare.decision.waiting", { ago: ago(d.requested_at) })}
+          {d.body ? ` · ${t("dafare.decision.body", { body: d.body })}` : ""} · {waitingFor(d.requested_at) ? t("dafare.decision.waiting", { ago: waitingFor(d.requested_at)! }) : ago(d.requested_at)}
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {d.on_behalf_of && <Chip tone="flag">{t("sostituti.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
-        {d.amount_cents != null && <Chip>{t("dafare.decision.amount", { amount: euro(d.amount_cents) })}</Chip>}
+        {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
+        {d.amount_cents != null && d.amount_cents > 0 && <Chip>{t("dafare.decision.amount", { amount: euro(d.amount_cents) })}</Chip>}
         {d.score != null && <Chip>{t("dafare.decision.score", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</Chip>}
         {d.position != null && <Chip>{t("dafare.decision.position", { pos: d.position, total: d.rank_total })}</Chip>}
         {d.mandatory && <Chip tone="flag">{t("dafare.decision.mandatory")}</Chip>}
@@ -286,7 +298,12 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
             ))}
           </div>
           {choice && (
-            <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+            <form ref={form} onSubmit={submit} className="flex flex-wrap items-center gap-2">
+              {withConds && (
+                <div className="min-w-0 basis-full">
+                  <CondizioniInput value={conds} onChange={setConds} />
+                </div>
+              )}
               <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
                 <span className="label text-muted">{noteLabel}</span>
                 <input
@@ -302,7 +319,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
                 />
               </label>
               <span className="flex items-end gap-2 self-end">
-                <button className="btn btn-primary" disabled={decide.isPending || (needsText && !text.trim())}>
+                <button className="btn btn-primary" disabled={decide.isPending || (needsText && !text.trim()) || (withConds && !condsOk)}>
                   {decide.isPending ? t("dafare.decision.sending") : t("dafare.decision.send")}
                 </button>
                 <button type="button" className="btn btn-quiet" onClick={() => setChoice(null)}>
@@ -520,7 +537,11 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
         <Card key={`${w.kind}-${w.member_id ?? "me"}-${w.week}`} label={weekLabel(w.week)}>
           <div className="flex flex-col gap-0.5">
             <span className="text-[16px] font-semibold">
-              {w.kind === "submit" ? t("dafare.time.submit", { week: weekLabel(w.week), time: totalText(w.minutes) }) : t("dafare.time.approve", { member: w.member ?? "", week: weekLabel(w.week), time: totalText(w.minutes) })}
+              {w.kind === "submit"
+                ? t("dafare.time.submit", { week: weekLabel(w.week), time: totalText(w.minutes) })
+                : w.kind === "correction"
+                  ? t("dafare.time.correction", { member: w.member ?? "", week: weekLabel(w.week), reason: w.reason ?? "" })
+                  : t("dafare.time.approve", { member: w.member ?? "", week: weekLabel(w.week), time: totalText(w.minutes) })}
             </span>
           </div>
           {w.kind === "submit" && (
@@ -530,6 +551,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
             </div>
           )}
           {w.kind === "approve" && <DecideWeek week={w} onDone={setNote} />}
+          {w.kind === "correction" && <CorrectWeek week={w} onDone={setNote} />}
         </Card>
       ))}
       {reports.map((r) => (
@@ -551,6 +573,74 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
       ))}
       <li className="list-none"><ErrorNote error={submit.error} /></li>
     </Section>
+  );
+}
+
+/**
+ * Correzione chiesta su una settimana approvata (come in /tempo): «Riapri la settimana», con un motivo
+ * facoltativo, oppure «Lascia chiusa» con il motivo. Non è una settimana da approvare.
+ */
+function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string) => void }) {
+  const t = useT();
+  const refresh = useRefreshTodo();
+  const qc = useQueryClient();
+  const [mode, setMode] = useState<"reopen" | "keep" | null>(null);
+  const [reason, setReason] = useState("");
+  const member = w.member ?? "";
+  const act = useMutation({
+    mutationFn: async (m: "reopen" | "keep") => {
+      if (m === "reopen") await tempoApi.reopen(w.member_id!, w.week, reason.trim());
+      else await tempoApi.declineCorrection(w.member_id!, w.week, reason.trim());
+    },
+    onSuccess: (_r, m) => {
+      onDone(t(m === "reopen" ? "dafare.time.reopened" : "dafare.time.keptClosed", { member }));
+      setMode(null);
+      setReason("");
+      qc.invalidateQueries({ queryKey: ["tempo"] });
+      refresh();
+    },
+  });
+  const id = `corr-${w.member_id}-${w.week}`;
+  const ok = mode === "reopen" || reason.trim().length > 0;
+  return (
+    <>
+      {mode ? (
+        <form
+          className="flex max-w-xl flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ok && !act.isPending) act.mutate(mode);
+          }}
+        >
+          <label htmlFor={`${id}-motivo`} className="text-[14px] font-semibold">
+            {t(mode === "reopen" ? "dafare.time.reopenReason" : "dafare.time.keepReason")}
+          </label>
+          <textarea
+            id={`${id}-motivo`}
+            autoFocus
+            rows={2}
+            className="field"
+            required={mode === "keep"}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setMode(null)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn btn-primary" disabled={!ok || act.isPending}>
+              {t(mode === "reopen" ? "dafare.time.reopen" : "dafare.time.keepClosed")}
+            </button>
+            <button type="button" className="btn" onClick={() => setMode(null)}>{t("dafare.ts.cancel")}</button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary" onClick={() => setMode("reopen")}>{t("dafare.time.reopen")}</button>
+          <button className="btn" onClick={() => setMode("keep")}>{t("dafare.time.keepClosed")}</button>
+          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn no-underline">{t("dafare.ts.open")}</Link>
+        </div>
+      )}
+      <ErrorNote error={act.error} />
+    </>
   );
 }
 

@@ -79,7 +79,7 @@ func TestChiApprova(t *testing.T) {
 	if gate["thresholds"] != "amount" || budget["thresholds"] != "amount" || budget["needs_steps"] != false || gate["needs_steps"] != true || gate["has_outcomes"] != true {
 		t.Fatalf("soglie e passi: %v / %v", gate, budget)
 	}
-	if !strings.Contains(string(mustJSON(budget["managed_by"])), "Finanza e PMO") {
+	if m := string(mustJSON(budget["managed_by"])); !strings.Contains(m, `"Finanza"`) || strings.Contains(m, "PMO") {
 		t.Fatalf("lo gestisce (budget): %v", budget["managed_by"])
 	}
 	if f := list(u["admin"].do("GET", base+"?process=demand_standard", nil, http.StatusOK)["items"]); len(f) != 1 || obj(f[0])["id"] != gate["id"] {

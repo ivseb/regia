@@ -27,6 +27,7 @@ export default {
 
   "sostituti.saved": "Done: {name} substitutes from {from} to {to}. We sent them a notice.",
   "sostituti.warning.absent_is_substitute": "Note: during these days the person going away substitutes for {name} (from {from} to {to}). {name}'s approvals do not pass to {substitute}: if needed, name another substitute for {name}.",
+  "sostituti.warning.shared_iter": "Note: {substitute} and {absent} decide different steps of the same approval ({keys}). As a substitute {substitute} will be able to decide only one step: the other will stay with the others of the step or their substitute.",
 
   "sostituti.absences.title": "Your absences",
   "sostituti.absences.titleOther": "{name}'s absences",

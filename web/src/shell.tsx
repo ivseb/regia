@@ -139,7 +139,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     todo: todoCount.data?.total,
     todoMore: todoCount.data?.more,
     activity: unread.data?.unread,
-    timePending: timePending.data?.items.length,
+    // Le richieste di correzione delle settimane approvate non sono «da approvare»: non si contano qui.
+    timePending: timePending.data?.items.filter((p) => p.correction == null).length,
   };
   const sections = buildNav(me, counts, tn);
   // Tutte le pagine del menu, anche quelle riunite in una voce o in un indice (Configurazione, Elenchi).

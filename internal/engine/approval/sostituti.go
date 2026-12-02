@@ -326,6 +326,12 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 	if out.Warnings == nil {
 		out.Warnings = []DelegationWarning{}
 	}
+	// Avviso: il sostituto decide già un altro passo delle stesse approvazioni (sostituti_iter.go).
+	if w, err := sharedIterWarning(ctx, tx, fromMemberID, fromName, in.ToMemberID, toName); err != nil {
+		return out, err
+	} else if w != nil {
+		out.Warnings = append(out.Warnings, *w)
+	}
 
 	var id string
 	if err := tx.QueryRow(ctx, `insert into delegations (tenant_id, from_member_id, to_member_id, scope, valid_from, valid_to, created_by, note)
@@ -423,34 +429,41 @@ func delegatorName(ctx context.Context, tx pgx.Tx, from *string) (*string, error
 }
 
 // markOnBehalf scrive in OnBehalfOf il nome di chi l'attore sostituisce, per i passi della casella
-// che arrivano solo per sostituzione. Senza sostituzioni in corso non costa nulla.
-func markOnBehalf(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []InboxItem) error {
+// che arrivano solo per sostituzione. Toglie i passi che l'attore, anche da sostituto, non può decidere
+// perché ne ha già deciso un altro (separazione dei passi, approval.go). Senza sostituzioni in corso non
+// costa nulla: l'esclusione diretta la fa già la query della casella.
+func markOnBehalf(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []InboxItem) ([]InboxItem, error) {
 	if len(items) == 0 {
-		return nil
+		return items, nil
 	}
 	var has bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from delegations d where d.to_member_id = $1
 		and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to)`, actor.MemberID).Scan(&has); err != nil || !has {
-		return err
+		return items, err
 	}
 	names := map[string]*string{}
+	out := items[:0]
 	for i := range items {
-		ok, from, err := mayDecide(ctx, tx, items[i].StepID, actor.MemberID)
+		it := items[i]
+		ok, from, why, err := mayDecideWhy(ctx, tx, it.StepID, actor.MemberID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if !ok || from == nil {
+		if why != "" {
 			continue
 		}
-		if n, seen := names[*from]; seen {
-			items[i].OnBehalfOf = n
-			continue
+		if ok && from != nil {
+			if n, seen := names[*from]; seen {
+				it.OnBehalfOf = n
+			} else {
+				n, err := delegatorName(ctx, tx, from)
+				if err != nil {
+					return nil, err
+				}
+				names[*from], it.OnBehalfOf = n, n
+			}
 		}
-		n, err := delegatorName(ctx, tx, from)
-		if err != nil {
-			return err
-		}
-		names[*from], items[i].OnBehalfOf = n, n
+		out = append(out, it)
 	}
-	return nil
+	return out, nil
 }

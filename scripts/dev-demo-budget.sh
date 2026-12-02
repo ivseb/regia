@@ -11,9 +11,9 @@ eval "$(grep -m1 '^PW=' "$(dirname "$0")/dev-seed.sh")"   # stessa password di s
 login() { curl -s -c $T/$1 -H 'Content-Type: application/json' -d "{\"email\":\"$1@demo.test\",\"password\":\"$PW\"}" $B/api/v1/auth/login > $T/$1.me; }
 call() { local who=$1 m=$2 p=$3 body=${4:-} o=$T/.risposta c; if [ -n "$body" ]; then c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m -H 'Content-Type: application/json' -d "$body" "$B$p"); else c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m "$B$p"); fi; [ "$c" -lt 400 ] 2>/dev/null || echo "ATTENZIONE: $m $p ha risposto HTTP $c: $(head -c 300 $o)" >&2; cat $o; }
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
-for u in admin dm sponsor pmo; do login $u; done
+for u in admin dm sponsor pmo finanza; do login $u; done
 DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T/admin.me)
-for u in admin dm sponsor pmo; do call $u POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null; done
+for u in admin dm sponsor pmo finanza; do call $u POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null; done
 req_key() { call dm GET "/api/v1/elements?q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote("tipo: business_request " + sys.argv[1]))' "$1")" | py 'd["items"][0]["key"]'; }
 
 OV=$(call admin GET /api/v1/finance/overview)
@@ -47,7 +47,8 @@ for x in "$FIRMA $FY26 [{\"cost_category_id\":\"$PERS\",\"amount_cents\":2200000
          "$DORA $FY26 [{\"cost_category_id\":\"$PERS\",\"amount_cents\":1800000},{\"cost_category_id\":\"$CONS\",\"amount_cents\":2400000}]" \
          "$B2B $FY27 [{\"cost_category_id\":\"$SVIL\",\"amount_cents\":18000000,\"period\":\"2027-03\"},{\"cost_category_id\":\"$CONS\",\"amount_cents\":7000000},{\"cost_category_id\":\"$CLOUD\",\"amount_cents\":3000000}]"; do
   set -- $x
-  ID=$(budget $1 $2 "$3"); call admin POST /api/v1/finance/budgets/$ID/submit >/dev/null; approve_all $1
+  # La invia la finanza: chi chiede l'approvazione non ne decide i passi (separazione dei passi).
+  ID=$(budget $1 $2 "$3"); call finanza POST /api/v1/finance/budgets/$ID/submit >/dev/null; approve_all $1
 done
 # Il 2027 resta in pianificazione e alimenta la graduatoria con il suo plafond.
 call admin PATCH /api/v1/finance/fiscal-years/$FY27 '{"status":"planning"}' >/dev/null

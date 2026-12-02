@@ -28,6 +28,8 @@ export default {
 
   "sostituti.saved": "Fatto: {name} sostituisce dal {from} al {to}. Gli abbiamo mandato un avviso.",
   "sostituti.warning.absent_is_substitute": "Attenzione: in questi giorni chi si assenta sostituisce {name} (dal {from} al {to}). Le approvazioni di {name} non passano a {substitute}: se serve, nomina un altro sostituto per {name}.",
+  // Separazione dei passi (engine/approval/sostituti_iter.go).
+  "sostituti.warning.shared_iter": "Attenzione: {substitute} e {absent} decidono passi diversi della stessa approvazione ({keys}). Da sostituto {substitute} potrà decidere un solo passo: l'altro resterà agli altri del passo o al loro sostituto.",
 
   "sostituti.absences.title": "Le tue assenze",
   "sostituti.absences.titleOther": "Assenze di {name}",

@@ -159,12 +159,16 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 	}
 
 	// dm1 la prende in carico (ne diventa responsabile): sparisce per tutti. In Prioritizzazione senza
-	// budget approvato l'approvazione non si può chiedere: nessuna voce.
+	// budget approvato l'approvazione non si può chiedere: il responsabile la vede ferma, con il motivo
+	// (unione_usabilita_test.go), gli altri no.
 	e.move("dm1", r1, "Triage", "")
 	none(r1, "dm1", "dm2")
 	e.move("dm1", r1, "Valutazione", "")
 	e.move("dm1", r1, "Prioritizzazione", "")
-	none(r1, "dm1", "dm2", "pmo")
+	if it := e.find("dm1", "requests", r1); it == nil || len(it["step"].(map[string]any)["blocked"].([]any)) == 0 {
+		t.Fatalf("richiesta ferma per il budget: %v", it)
+	}
+	none(r1, "dm2", "pmo")
 
 	// Con il budget approvato è pronta: la vede il responsabile, non il resto del gruppo né il PMO.
 	budgetApprovato(t, r1)

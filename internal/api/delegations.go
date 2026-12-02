@@ -27,6 +27,20 @@ func (s *Server) delegationRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/members/{id}/delegations", inTenant(s.listDelegations))
 	mux.HandleFunc("POST /api/v1/members/{id}/delegations", inTenant(s.createDelegation))
 	mux.HandleFunc("DELETE /api/v1/members/{id}/delegations/{did}", inTenant(s.revokeDelegation))
+	// Prima di salvare: il sostituto scelto decide già passi delle stesse approvazioni (?to=<membro>).
+	mux.HandleFunc("GET /api/v1/me/delegations/check", inTenant(s.checkDelegation))
+	mux.HandleFunc("GET /api/v1/members/{id}/delegations/check", inTenant(s.checkDelegation))
+}
+
+func (s *Server) checkDelegation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	member, ok := delegationMember(w, r, p, false)
+	if !ok {
+		return
+	}
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+		ws, err := s.approvals.CheckDelegation(r.Context(), tx, actorOf(r, p), member, r.URL.Query().Get("to"))
+		return map[string]any{"warnings": ws}, err
+	})
 }
 
 // delegationMember è la persona della rotta: {id}, oppure chi chiama per /me. Per un'altra persona

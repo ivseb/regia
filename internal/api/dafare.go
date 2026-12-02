@@ -89,6 +89,11 @@ type todoTransition struct {
 	Forward         bool     `json:"forward"`
 	CommentRequired bool     `json:"comment_required"`
 	Blocked         []string `json:"blocked"`
+	// Confirm: il passaggio importante chiede conferma (start, close, cancel, reject), come nella scheda.
+	Confirm string `json:"confirm,omitempty"`
+	// Gates: i controlli non superati, con il rimedio, e quelli che chiedono conferma (warning, per
+	// esempio il budget non approvato all'avvio): «Da fare» chiede la stessa conferma della scheda.
+	Gates []engine.GateResult `json:"gates,omitempty"`
 }
 
 type todoImpact struct {
@@ -115,7 +120,10 @@ type todoImpact struct {
 }
 
 type todoWeek struct {
-	Kind    string `json:"kind"` // submit | approve
+	// submit | approve | correction (settimana approvata di cui la persona chiede la correzione:
+	// si riapre o si lascia chiusa, come in /tempo; non è una settimana da approvare).
+	Kind    string `json:"kind"`
+	Reason  string `json:"reason,omitempty"` // solo per correction: il motivo della richiesta
 	Week    string `json:"week"`
 	Minutes int    `json:"minutes"`
 	// Solo per approve: chi ha inviato la settimana.
@@ -203,6 +211,8 @@ func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/me/silenced/{id}", inTenant(s.unsilenceElement))
 	// SAL e deliverable in attesa del progetto, per la Panoramica (G23).
 	mux.HandleFunc("GET /api/v1/projects/{ref}/supplier-waiting", inTenant(s.projectWaiting))
+	// «Chiedi il budget alla finanza» dalla richiesta ferma per il budget (dafare_budget.go).
+	mux.HandleFunc("POST /api/v1/elements/{ref}/budget-ask", inTenant(s.askBudget))
 }
 
 func (s *Server) projectWaiting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -700,7 +710,11 @@ func (s *Server) timeWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
-		out = append(out, todoWeek{Kind: "approve", Week: pw.Week, Minutes: pw.Minutes, MemberID: pw.MemberID, Member: pw.Member, Days: days})
+		w := todoWeek{Kind: "approve", Week: pw.Week, Minutes: pw.Minutes, MemberID: pw.MemberID, Member: pw.Member, Days: days}
+		if pw.Correction != nil {
+			w.Kind, w.Reason = "correction", *pw.Correction
+		}
+		out = append(out, w)
 	}
 	return out, nil
 }

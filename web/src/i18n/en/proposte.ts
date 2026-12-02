@@ -18,6 +18,8 @@ export default {
   "proposte.annulla_sprint_attivo.title": "Cancelling a sprint started by mistake",
   "proposte.annulla_sprint_attivo.body": "In the “{process}” process, “{label}” is only available before the start. With the update it can also be cancelled from “{phase}”, with a reason: unfinished items go back to the backlog.",
   "proposte.ripristina_bozza.title": "Restoring an obsolete document",
+  "proposte.avvio_senza_budget.title": "“{label}” without the budget notice for projects started from scratch",
+  "proposte.avvio_senza_budget.body": "In the “{process}” process, “{label}” warns “budget not approved” even on a project with no requests and no budget. With the update the notice stays only for those who have a budget that is not approved yet.",
   "proposte.ripristina_bozza.body": "In the “{process}” process an obsolete document cannot go back. With the update there is “{label}”, with a reason: it goes back to “{to}” and can be reviewed and approved again.",
   "proposte.effect": "A new version of the process is published right away. Items in “{phase}” move to the new version; the others stay on theirs until you migrate them from the process.",
   "proposte.ready": "The current version of the process already has it: the items in “{phase}” only need to move to it.",

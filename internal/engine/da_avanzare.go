@@ -162,7 +162,9 @@ func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor Actor, el *
 }
 
 // NextStep è la mossa «da fare» dell'attore sull'elemento: nil se la fase non ne chiede una o se
-// l'attore non la può fare. La richiesta di approvazione compare solo quando i controlli sono superati.
+// l'attore non la può fare. Per l'approvazione vale il passaggio con i controlli superati; se sono
+// tutti bloccati, il primo bloccato: la richiesta ferma compare lo stesso, con il motivo e il rimedio
+// (per esempio il budget da far preparare alla finanza), invece di non comparire a nessuno.
 func (s *Service) NextStep(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (string, *AdvanceStep, error) {
 	kind, err := s.AdvanceKind(ctx, tx, el)
 	if err != nil || kind == "" {
@@ -172,6 +174,7 @@ func (s *Service) NextStep(ctx context.Context, tx pgx.Tx, actor Actor, el *Elem
 	if err != nil {
 		return "", nil, err
 	}
+	var blocked *AdvanceStep
 	for i := range steps {
 		st := &steps[i]
 		switch kind {
@@ -180,11 +183,20 @@ func (s *Service) NextStep(ctx context.Context, tx pgx.Tx, actor Actor, el *Elem
 				continue
 			}
 		case AdvanceApproval:
-			if !st.Approval || len(st.Blocked) > 0 {
+			if !st.Approval {
+				continue
+			}
+			if len(st.Blocked) > 0 {
+				if blocked == nil {
+					blocked = st
+				}
 				continue
 			}
 		}
 		return kind, st, nil
+	}
+	if blocked != nil {
+		return kind, blocked, nil
 	}
 	return "", nil, nil
 }

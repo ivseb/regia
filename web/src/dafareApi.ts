@@ -1,9 +1,11 @@
 // Client di «Da fare» (ondata 2, proposta 1): la pagina unica con decisioni, valutazioni, verifiche,
 // impatti del team, tempo e menzioni, e il numero per il campanello. Le azioni usano le API già
 // esistenti (decisione del passo, passaggio di fase, stima dell'impatto, timesheet).
-import { call, type InboxItem, type Notification } from "./api";
+import { call, type GateResult, type InboxItem, type Notification } from "./api";
 import type { Proposal } from "./quattroOcchiModel";
-import type { ConditionTodo } from "./comitatiApi";
+import { cleanConditions, type ConditionInput, type ConditionTodo } from "./comitatiApi";
+import type { ConfirmKind } from "./indietroApi";
+import type { Remedy } from "./pages/Rimedio";
 
 const q = encodeURIComponent;
 
@@ -56,7 +58,16 @@ export type TodoVerify = {
   since: string;
 };
 
-export type TodoTransition = { to: string; label: string; forward: boolean; comment_required: boolean; blocked: string[] };
+/** Il passaggio di «Da fare» con la conferma e i controlli (non superati con il rimedio, o che chiedono conferma), come nella scheda. */
+export type TodoTransition = {
+  to: string;
+  label: string;
+  forward: boolean;
+  comment_required: boolean;
+  blocked: string[];
+  confirm?: ConfirmKind;
+  gates?: (GateResult & { warning?: boolean; remedy?: Remedy | null })[];
+};
 
 export type TodoImpact = {
   id: string;
@@ -80,7 +91,8 @@ export type TodoImpact = {
   weeks: number;
 };
 
-export type TodoWeek = { kind: "submit" | "approve"; week: string; minutes: number; member_id?: string; member?: string; days?: number[] };
+/** correction: settimana approvata di cui la persona chiede la correzione (reason): si riapre o si lascia chiusa. */
+export type TodoWeek = { kind: "submit" | "approve" | "correction"; week: string; minutes: number; member_id?: string; member?: string; days?: number[]; reason?: string };
 export type TodoReport = { id: string; key: string; title: string; due: string; late: boolean; draft: boolean };
 export type TodoCounts = {
   decisions: number;
@@ -156,7 +168,8 @@ export type TodoItemKind =
   | "evidence"
   | "document"
   | "bia"
-  | "reading";
+  | "reading"
+  | "budget";
 
 export type TodoItem = {
   kind: TodoItemKind;
@@ -204,11 +217,16 @@ export type Decision = "approved" | "approved_with_conditions" | "deferred" | "r
 export const dafareApi = {
   todo: () => call<Todo>("GET", "/todo"),
   count: () => call<TodoCounts>("GET", "/todo/count"),
-  decide: (stepId: string, decision: Decision, text: string) =>
+  /** Con le condizioni una per una (responsabile e scadenza), il testo resta il commento della decisione. */
+  decide: (stepId: string, decision: Decision, text: string, conditions?: ConditionInput[]) =>
     call<void>("POST", `/approvals/steps/${q(stepId)}/decision`, {
       decision,
-      comment: decision === "approved_with_conditions" ? undefined : text || undefined,
-      conditions: decision === "approved_with_conditions" ? text : undefined,
+      ...(decision === "approved_with_conditions" && conditions
+        ? { comment: text || undefined, condition_items: cleanConditions(conditions) }
+        : {
+            comment: decision === "approved_with_conditions" ? undefined : text || undefined,
+            conditions: decision === "approved_with_conditions" ? text : undefined,
+          }),
     }),
   silenced: () => call<{ items: string[] }>("GET", "/me/silenced"),
   silence: (ref: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/me/silenced/${q(ref)}`),

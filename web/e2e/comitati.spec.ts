@@ -106,13 +106,16 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
 
-  // Lo sponsor approva con due condizioni, una per riga.
+  // Lo sponsor approva con due condizioni, una per una (anche fuori dalla seduta): senza responsabile
+  // vanno a chi ha chiesto l'approvazione.
   await login(page, "sponsor");
   await page.goto(`/e/${key}`);
   await page.getByRole("tab", { name: /Approvazioni/ }).click();
   await page.getByRole("button", { name: "Con condizioni", exact: true }).click();
-  await expect(page.getByText("Una condizione per riga")).toBeVisible();
-  await page.getByRole("textbox", { name: /^Condizioni/ }).fill("Contratto di manutenzione firmato\nTest di sicurezza superati");
+  const cond = page.getByTestId("condizioni-input");
+  await cond.getByRole("textbox", { name: "Condizione 1" }).fill("Contratto di manutenzione firmato");
+  await cond.getByRole("button", { name: "Aggiungi una condizione" }).click();
+  await cond.getByRole("textbox", { name: "Condizione 2" }).fill("Test di sicurezza superati");
   await page.getByRole("button", { name: /^Conferma:/ }).click();
   const elenco = page.getByTestId("condizioni-richiesta");
   await expect(elenco).toContainText("0 di 2 soddisfatte");
