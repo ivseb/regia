@@ -10,7 +10,7 @@ import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { api } from "../../api";
-import { accessApi, progress, type CampaignInput, type CampaignKind, type Part } from "../../accessApi";
+import { accessApi, progress, type AppSummary, type CampaignInput, type CampaignKind, type Part } from "../../accessApi";
 import { DueText, ReviewsNav, StatusChip, type ReviewsTab } from "./ui";
 import { Tag } from "../adminUi";
 
@@ -168,20 +168,28 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
           {apps.isPending && <Loading rows={2} />}
           {withAccounts.length === 0 && !apps.isPending && <p className="m-0 text-[12.5px] text-muted">{t("accessi.form.noAccounts")}</p>}
           {withAccounts.map((a) => (
-            <label key={a.id} className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={selected.includes(a.id)}
-                onChange={(e) => setSelected(e.target.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))}
-              />
-              <span>
-                {a.title} <span className="font-mono text-[11.5px] text-muted">{a.key}</span>
-                <span className="block text-[12px] text-muted">
-                  {t("accessi.apps.accounts", { count: a.accounts })} · {a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : t("accessi.apps.noOwner")}
+            <div key={a.id} className="flex flex-col">
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={selected.includes(a.id)}
+                  onChange={(e) => setSelected(e.target.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))}
+                />
+                <span>
+                  {a.title} <span className="font-mono text-[11.5px] text-muted">{a.key}</span>
+                  <span className="block text-[12px] text-muted">
+                    {t("accessi.apps.accounts", { count: a.accounts })} · {a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : t("accessi.apps.noOwner")}
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+              {/* Il collegamento sta fuori dall'etichetta della casella (G34). */}
+              {!a.owner && (
+                <span className="pl-6 text-[12px]">
+                  <OwnerLink app={a} />
+                </span>
+              )}
+            </div>
           ))}
         </fieldset>
       )}
@@ -253,7 +261,7 @@ function ApplicationsTab() {
                   {a.title}
                 </Link>{" "}
                 <span className="font-mono text-[11.5px] text-muted">{a.key}</span>
-                <span className="block text-[12px] text-muted">{a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : t("accessi.apps.noOwner")}</span>
+                <span className="block text-[12px] text-muted">{a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : <NoOwner app={a} />}</span>
               </span>
               <span className="text-[12.5px] tabular">{t("accessi.apps.accounts", { count: a.accounts })}</span>
               <span className="flex flex-wrap gap-1 text-[12px]">
@@ -307,5 +315,27 @@ function ExpiringTab() {
         ))}
       </ul>
     </>
+  );
+}
+
+/**
+ * «senza owner» porta alla scheda dell'applicazione (G34): in «Persone e ruoli» si sceglie il team
+ * owner, e da lì si indica il responsabile del team, che è chi rivede gli accessi.
+ */
+function NoOwner({ app }: { app: AppSummary }) {
+  const t = useT();
+  return (
+    <>
+      {t("accessi.apps.noOwner")} · <OwnerLink app={app} />
+    </>
+  );
+}
+
+function OwnerLink({ app }: { app: AppSummary }) {
+  const t = useT();
+  return (
+    <Link to="/e/$key" params={{ key: app.key }} className="text-accent underline" aria-label={t("ruoli.access.setOwnerLabel", { app: app.key })}>
+      {t("ruoli.access.setOwner")}
+    </Link>
   );
 }

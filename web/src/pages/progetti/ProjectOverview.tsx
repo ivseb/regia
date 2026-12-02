@@ -13,6 +13,7 @@ import { ItemLink, ProgressBar, SignalMark, useClaimName, useConflictText } from
 import { useMe } from "../../shell";
 import { reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
+import { AssignRoleButton } from "../PeopleRoles";
 import { kindLabel, statusLabel } from "../finance-ui";
 
 // «Attinge da» (docs/sviluppo/budget-collegamento.md) per chi vede la finanza: lo stesso componente della richiesta.
@@ -153,8 +154,9 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               ) : (
                 <ul className="m-0 list-none p-0">
                   {n.missing_roles.map((r) => (
-                    <li key={r.key} className="border-b border-hair py-1.5 font-semibold text-flag">
+                    <li key={r.key} className="flex items-center justify-between gap-2 border-b border-hair py-1.5 font-semibold text-flag">
                       {r.name}
+                      <AssignRoleButton refKey={refKey} role={r.key} name={r.name} />
                     </li>
                   ))}
                 </ul>
@@ -274,9 +276,17 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
           <span className="text-[13px] text-muted">{t("progetti.overview.noReasons")}</span>
         ) : (
           <ul className="m-0 list-none p-0 text-[13px]">
-            {n.reasons.map((r) => (
-              <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
-            ))}
+            {/* Per i ruoli mancanti: quali sono e «Assegna», che apre l'editor in «Persone e ruoli» (PeopleRoles.tsx). */}
+            {n.reasons.map((r) =>
+              r === "missing_roles" && n.missing_roles.length > 0 ? (
+                <li key={r} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {t("ruoli.missingReason", { roles: n.missing_roles.map((m) => m.name).join(", ") })}
+                  <AssignRoleButton refKey={refKey} role={n.missing_roles[0].key} name={n.missing_roles[0].name} />
+                </li>
+              ) : (
+                <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
+              ),
+            )}
           </ul>
         )}
       </div>

@@ -1,0 +1,59 @@
+// Client dell'editor dei ruoli (internal/api/stakeholders.go, verifica di usabilità N1): chi ha
+// quale ruolo su un elemento, chi lo può cambiare, e la creazione del progetto con il PM scelto.
+import { call, type Element } from "./api";
+
+const q = encodeURIComponent;
+
+/** Chi ha un ruolo: una persona o un gruppo. */
+export type RoleHolder = { member_id: string | null; group_id: string | null; name: string };
+
+/** Un ruolo dell'elemento nell'editor. */
+export type RoleSlot = {
+  key: string;
+  name: string;
+  /** Obbligatorio (ruoli del progetto, program manager): se manca la scheda lo segnala. */
+  required: boolean;
+  /** Un titolare solo: assegnarlo sostituisce chi c'era. */
+  single: boolean;
+  can_edit: boolean;
+  holders: RoleHolder[];
+  /** Va a una persona, non a un gruppo (PM, program manager). */
+  person_only: boolean;
+};
+
+export type ElementRoles = {
+  roles: RoleSlot[];
+  /** Gli altri ruoli dell'organizzazione che si possono aggiungere. */
+  others: { key: string; name: string }[];
+  can_edit: boolean;
+  confidential: boolean;
+};
+
+export type HolderInput = { member_id?: string; group_id?: string; replace?: boolean };
+
+export const roleKeys = {
+  of: (ref: string) => ["element-roles", ref] as const,
+};
+
+export const ruoliApi = {
+  roles: (ref: string) => call<ElementRoles>("GET", `/elements/${q(ref)}/roles`),
+  set: (ref: string, role: string, h: HolderInput) => call<ElementRoles>("PUT", `/elements/${q(ref)}/stakeholders/${q(role)}`, h),
+  remove: (ref: string, role: string, h: RoleHolder) => {
+    const p = h.member_id ? `member_id=${q(h.member_id)}` : `group_id=${q(h.group_id ?? "")}`;
+    return call<ElementRoles>("DELETE", `/elements/${q(ref)}/stakeholders/${q(role)}?${p}`);
+  },
+  /** Team owner dell'applicazione (architecture.write): il suo responsabile rivede gli accessi. */
+  appTeam: (appId: string, teamId: string) => call<unknown>("PATCH", `/architecture/applications/${q(appId)}`, { team_id: teamId }),
+  /** «Crea il progetto» dalla richiesta approvata, con il PM e il referente di business scelti. */
+  projectFromRequest: (ref: string, roles: { manager_id?: string; business_owner_id?: string }) =>
+    call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`, roles),
+};
+
+/** Ruoli obbligatori senza nessuno. */
+export const missingRoles = (r: ElementRoles | undefined): RoleSlot[] => (r?.roles ?? []).filter((s) => s.required && s.holders.length === 0);
+
+/** Evento con cui un avviso («mancano ruoli») apre l'editor della scheda su un ruolo. */
+export const OPEN_ROLE_EVENT = "regia:apri-ruolo";
+export function openRoleEditor(role: string) {
+  window.dispatchEvent(new CustomEvent<string>(OPEN_ROLE_EVENT, { detail: role }));
+}

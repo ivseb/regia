@@ -279,7 +279,7 @@ test.describe("in inglese", () => {
 // ---------------------------------------------------------------------
 // Quasi vittorie dell'area lavoro (ondata 2)
 
-test("richieste: «Prendi in carico» dalla riga e selezione multipla con comando in blocco", async ({ page, playwright, baseURL }) => {
+test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla selezione multipla", async ({ page, playwright, baseURL }) => {
   const r = await apiAs(playwright, baseURL!, "richiedente");
   const a = await newRequest(r.req, uniq("Cassetto fiscale aziendale"));
   const b = await newRequest(r.req, uniq("Archivio delle polizze"));
@@ -295,19 +295,22 @@ test("richieste: «Prendi in carico» dalla riga e selezione multipla con comand
   await expect(page.getByText("Seleziona più richieste per agire su tutte insieme", { exact: false })).toBeVisible();
   const rowA = page.getByRole("row", { name: new RegExp(a.key + " ") });
   await expect(rowA).toBeVisible();
+  // Sulla richiesta inviata «Prendi in carico» la porta in Triage e ne fa il Responsabile (G14).
   await rowA.getByRole("button", { name: "Prendi in carico" }).click();
-  await expect(page.getByText(`${a.key}: preso in carico.`)).toBeVisible();
+  await expect(page.getByText(`${a.key}: presa in carico, ora è in Triage e la segui tu.`)).toBeVisible();
   await expect(rowA.getByRole("button", { name: "Prendi in carico" })).toHaveCount(0);
-  expect((await call(dm.req, "GET", `/api/v1/elements/${a.key}`)).element.assignee_id).toBe(meId);
+  const elA = (await call(dm.req, "GET", `/api/v1/elements/${a.key}`)).element;
+  expect(elA.assignee_id).toBe(meId);
+  expect(elA.state).toBe("Triage");
 
-  // Selezione di due richieste e «Prendi in carico» in blocco, con anteprima.
+  // Selezione di due richieste e «Seguo io» in blocco (solo l'assegnazione), con anteprima.
   await page.getByRole("checkbox", { name: `Seleziona ${b.key}` }).click();
   await page.getByRole("checkbox", { name: `Seleziona ${c.key}` }).click();
   const bar = page.getByRole("region", { name: "Comandi in blocco" });
   await expect(bar.getByText("2 selezionati")).toBeVisible();
   // Per le richieste non ci sono sprint né eliminazione.
   await expect(bar.getByRole("button", { name: "Elimina" })).toHaveCount(0);
-  await bar.getByRole("button", { name: "Prendi in carico", exact: true }).click();
+  await bar.getByRole("button", { name: "Seguo io", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Anteprima del comando" })).toBeVisible();
   await page.getByRole("button", { name: "Applica a 2" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Fatto:/ })).toBeVisible();
