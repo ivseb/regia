@@ -43,6 +43,14 @@ export type Phase = {
   gate_enabled: boolean;
   gate_status: GateStatus;
   gate_request_id: string | null;
+  /** In approvazione: chi deve decidere (persone, gruppi, organi). */
+  gate_deciders?: string[];
+  /** Approvato o respinto: chi ha deciso, quando e con quale commento. */
+  gate_decided_by?: string | null;
+  gate_decided_at?: string | null;
+  gate_comment?: string;
+  /** Da chiedere (o respinto): lo sponsor del progetto, che di norma decide. */
+  gate_sponsors?: string[];
   start: string | null;
   end: string | null;
   progress: number;

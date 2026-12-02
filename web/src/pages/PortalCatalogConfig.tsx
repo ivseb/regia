@@ -2,16 +2,16 @@
 // condizioni di visibilità) con l'anteprima dal vivo, e le regole di instradamento «se… allora assegna…».
 // «Modifica → anteprima → pubblica»: il modulo si salva in bozza e il richiedente vede solo quello pubblicato.
 import { OwnerLine } from "./ResponsabiliUi";
-import { Select } from "../select";
+import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
-import { catalogApi, type CatalogConfig, type Entry, type EntryForm, type EntryPreview, type FormField, type FormStep, type Priority, type Route } from "../portalCatalogApi";
+import { catalogApi, type CatalogConfig, type Entry, type EntryForm, type EntryPreview, type FormField, type FormStep, type Priority, type Route, type SponsorMode } from "../portalCatalogApi";
 import { useDebounced } from "../casaApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
-import { CatalogIcon, EMPTY, FirstStep, ICONS, ReviewStep, StepBody, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ICONS, ReviewStep, SponsorField, StepBody, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 
 function clone<T>(x: T): T {
@@ -225,6 +225,7 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
         <div className={`min-w-0 flex-col gap-8 ${tab === "edit" ? "flex" : "hidden lg:flex"}`}>
           <MetaSection cfg={cfg} meta={meta} setMeta={setMeta} form={form} setForm={setForm} />
           <StepsSection cfg={cfg} entry={entry} typeFields={typeInfo?.fields ?? []} form={form} setForm={setForm} />
+          <SponsorSection form={form} setForm={setForm} />
           <RoutingSection cfg={cfg} entry={entry} form={form} setForm={setForm} />
         </div>
         <aside className={`min-w-0 ${tab === "preview" ? "block" : "hidden lg:block"}`} aria-label={t("configurazione.portale.previewTitle")}>
@@ -440,6 +441,43 @@ function StepsSection({ cfg, entry, typeFields, form, setForm }: { cfg: CatalogC
   );
 }
 
+const SPONSOR_MODES: SponsorMode[] = ["", "requester", "unit_manager", "member"];
+
+/** «Chi è lo sponsor» delle richieste della voce (verifica di usabilità G17): una scelta semplice invece di una regola. */
+function SponsorSection({ form, setForm }: { form: EntryForm; setForm: (f: EntryForm) => void }) {
+  const t = useT();
+  const mode = form.sponsor?.mode ?? "";
+  const set = (m: SponsorMode, member_id = "") => setForm({ ...form, sponsor: m ? { mode: m, ...(m === "member" ? { member_id } : {}) } : {} });
+  return (
+    <section className="flex flex-col gap-3" aria-label={t("configurazione.portale.sponsor.title")}>
+      <SectionTitle>{t("configurazione.portale.sponsor.title")}</SectionTitle>
+      <p className="m-0 max-w-2xl text-[12.5px] text-muted">{t("configurazione.portale.sponsor.hint")}</p>
+      <div role="radiogroup" aria-label={t("configurazione.portale.sponsor.title")} className="flex flex-col gap-1">
+        {SPONSOR_MODES.map((m) => (
+          <label key={m || "later"} className="flex min-h-11 items-start gap-2 py-1">
+            <input type="radio" name="sponsor-mode" className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]" checked={mode === m} onChange={() => set(m, form.sponsor?.member_id)} />
+            <span className="flex flex-col">
+              <span className="font-semibold">{t(`configurazione.portale.sponsor.mode.${m || "later"}`)}</span>
+              <span className="text-[12.5px] text-muted">{t(`configurazione.portale.sponsor.modeHint.${m || "later"}`)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {mode === "member" && (
+        <div className="max-w-md">
+          <EntitySelect
+            kind="member"
+            value={form.sponsor?.member_id ?? ""}
+            onChange={(v) => set("member", v)}
+            aria-label={t("configurazione.portale.sponsor.person")}
+            placeholder={t("configurazione.portale.sponsor.person")}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function RoutingSection({ cfg, entry, form, setForm }: { cfg: CatalogConfig; entry: Entry; form: EntryForm; setForm: (f: EntryForm) => void }) {
   const t = useT();
   const setRoute = (i: number, patch: Partial<Route>) => setForm({ ...form, routes: form.routes.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
@@ -547,6 +585,7 @@ function PreviewPane({ data }: { data: EntryPreview }) {
       <div className="flex flex-col gap-4" role="tabpanel">
         <h3 className="m-0 text-[18px] font-bold">{tabs[cur]}</h3>
         {cur === 0 && <FirstStep entry={entry} f={f} set={set} />}
+        {cur === 0 && <SponsorField entry={entry} f={f} setF={setF} />}
         {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={data.units} myUnit={data.my_unit} />}
         {cur === tabs.length - 1 && <ReviewStep entry={entry} f={f} custom={custom} units={data.units} />}
       </div>

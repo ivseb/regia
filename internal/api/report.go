@@ -50,6 +50,7 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/portal/drafts/{id}/submit", inTenant(s.submitPortalDraft))
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}", inTenant(s.portalRequest))
 	s.portalCatalogRoutes(mux)
+	s.portalEditRoutes(mux)
 }
 
 // ---------------------------------------------------------------------

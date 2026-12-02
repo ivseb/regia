@@ -18,6 +18,7 @@ import { Markers, NonWorkdays, PX_PER_DAY, TimeHeader, ZoomSwitch, useNarrow, ty
 import { BaselinePanel } from "./ProjectBaseline";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";
 import { ConflictChip, PendingChip, useConflictText } from "./shared";
+import { PhaseMenu, PhasesPanel } from "./PhaseControls";
 import { H, cascadeFrom, criticalPath, envelope, itemsByPhase, proposedDuration, rowHeight, violated, type Row, type Span } from "./plan-logic";
 
 const LABEL = 320;
@@ -121,6 +122,7 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
       ) : (
         <Gantt plan={plan} refKey={refKey} zoom={zoom} canEdit={canEdit} busy={busy} run={run} showBaseline={showBaseline && plan.baseline != null} />
       )}
+      <PhasesPanel phases={plan.phases} refKey={refKey} canEdit={plan.can_edit} run={run} busy={busy} />
       <CrossDepsPanel plan={plan} refKey={refKey} run={run} busy={busy} />
       <BaselinePanel plan={plan} refKey={refKey} />
     </div>
@@ -482,8 +484,9 @@ function LabelCell(p: LabelProps) {
   if (r.k === "phase") {
     const ph = r.phase;
     return (
-      <div className="flex items-end gap-2 border-b border-hair bg-hair/25 px-3 pb-1" style={{ height: H.phase }}>
+      <div className="relative flex items-end gap-2 border-b border-hair bg-hair/25 px-3 pb-1" style={{ height: H.phase }}>
         <span className="label truncate">{ph?.name ?? t("progetti.piano.noPhase")}</span>
+        {ph && p.canEdit && <PhaseMenu phase={ph} phases={p.plan.phases} run={p.run} busy={p.busy} compact />}
         {ph?.gate_enabled && (
           <span className="shrink-0 border border-rule px-1 font-mono text-[10.5px] text-muted" title={t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}>
             {t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}

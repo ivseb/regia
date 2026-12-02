@@ -81,7 +81,7 @@ type PhaseText struct {
 
 // defaultPhaseTexts spiegano le fasi del processo standard in parole semplici.
 var defaultPhaseTexts = map[string]string{
-	"Bozza":            "La richiesta è ancora una bozza: puoi completarla e inviarla quando è pronta.",
+	"Bozza":            "La richiesta è ancora una bozza: puoi modificarla e inviarla quando è pronta.",
 	"Inviata":          "L'abbiamo ricevuta. Il demand management la prenderà in carico a breve.",
 	"Triage":           "Stiamo controllando che sia completa e che non ci siano già richieste simili.",
 	"Valutazione":      "Stiamo stimando costi, benefici e rischi. Potremmo chiederti qualche chiarimento.",
@@ -91,7 +91,7 @@ var defaultPhaseTexts = map[string]string{
 	"In esecuzione":    "I team ci stanno lavorando.",
 	"Chiusa":           "È stata completata e chiusa.",
 	"Sospesa":          "È ferma in attesa di una decisione o di una risorsa. Ti avviseremo quando riparte.",
-	"Respinta":         "Non è stata approvata: trovi la motivazione nei commenti.",
+	"Respinta":         "Non è stata approvata. Il perché, se chi ha deciso l'ha scritto, è nella pagina della richiesta.",
 	"Ritirata":         "È stata ritirata.",
 	// Modello «Demand snello, valutazioni nel progetto».
 	"Stima di massima": "Stiamo stimando a grandi linee tempi, costi e sistemi coinvolti. Potremmo chiederti qualche chiarimento.",
@@ -569,8 +569,34 @@ type PortalRequest struct {
 	FollowedBy  []Person     `json:"followed_by"`
 	Data        []LabelValue `json:"data"`
 	Actions     []Action     `json:"actions"` // passaggi che il richiedente può fare (invia, ritira)
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	// Returned: l'ultimo passaggio di fase con il commento di chi l'ha fatto (rimandata in bozza,
+	// respinta, sospesa…): il richiedente sa che cosa correggere o perché.
+	Returned *ReturnNote `json:"returned,omitempty"`
+	// Edit: la richiesta è in bozza e il richiedente la modifica con il modulo del portale già compilato.
+	Edit *PortalEdit `json:"edit,omitempty"`
+	// SponsorNote: manca lo sponsor e chi lo indicherà.
+	SponsorNote string    `json:"sponsor_note,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// ReturnNote è l'ultimo passaggio di fase con il suo commento.
+type ReturnNote struct {
+	Kind    string    `json:"kind"` // back: tornata in bozza; outcome: respinta, sospesa, ritirata…
+	From    string    `json:"from"`
+	To      string    `json:"to"`
+	By      string    `json:"by"`
+	At      time.Time `json:"at"`
+	Comment string    `json:"comment"`
+}
+
+// PortalEdit è la richiesta in bozza nel formato del modulo del portale (come una bozza del wizard).
+type PortalEdit struct {
+	Entry       string         `json:"entry"`
+	Title       string         `json:"title"`
+	Data        map[string]any `json:"data"`
+	Version     int            `json:"version"`
+	SponsorName string         `json:"sponsor_name,omitempty"`
 }
 
 type PathStep struct {
@@ -722,7 +748,314 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		out.Actions = append(out.Actions, a)
 	}
+	if out.Returned, err = lastReturn(ctx, tx, actor, el); err != nil {
+		return nil, err
+	}
+	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
+		// Chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
+		var hasSponsor bool
+		var dm, dmGroup string
+		if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+				where sh.element_id = $1 and r.key = 'sponsor'),
+			coalesce((select m.display_name from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+				join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
+				where sh.element_id = $1 and r.key = 'demand_manager' order by m.display_name limit 1), ''),
+			coalesce((select g.name from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+				join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
+				where sh.element_id = $1 and r.key = 'demand_manager' order by g.name limit 1), '')`, el.ID).Scan(&hasSponsor, &dm, &dmGroup); err != nil {
+			return nil, err
+		}
+		if !hasSponsor {
+			switch {
+			case dm != "":
+				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà " + dm + " (demand manager) durante la valutazione."
+			case dmGroup != "":
+				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il gruppo «" + dmGroup + "» durante la valutazione."
+			default:
+				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il demand manager durante la valutazione."
+			}
+		}
+	}
+	if out.Edit, err = s.portalEdit(ctx, tx, actor, el); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// lastReturn legge l'ultimo passaggio di fase dalla storia: se ha un commento e non l'ha fatto chi guarda,
+// il portale lo mostra («Perché è tornata da te», la motivazione della respinta).
+func lastReturn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*ReturnNote, error) {
+	var n ReturnNote
+	var actorID string
+	err := tx.QueryRow(ctx, `select coalesce(a.added->>'comment', ''), coalesce(a.removed->>'name', ''), coalesce(a.added->>'name', ''),
+		coalesce(m.display_name, ''), a.created_at, coalesce(a.actor_id::text, '')
+		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
+		where a.element_id = $1 and a.kind = 'state' order by a.created_at desc, a.id desc limit 1`, el.ID).
+		Scan(&n.Comment, &n.From, &n.To, &n.By, &n.At, &actorID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	n.Comment = strings.TrimSpace(n.Comment)
+	if n.Comment == "" || n.To != el.State || (actorID != "" && actorID == actor.MemberID) {
+		return nil, nil
+	}
+	n.Kind = "outcome"
+	if el.StateCategory == "todo" && n.From != "" {
+		n.Kind = "back"
+	}
+	return &n, nil
+}
+
+// entryForType: la voce del catalogo con cui si modifica una richiesta di quel tipo (la prima che la persona usa).
+func (s *Service) entryForType(ctx context.Context, tx pgx.Tx, actor engine.Actor, typeKey string) (*Entry, error) {
+	_, entries, err := s.loadPortal(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range entries {
+		e := &entries[i]
+		if e.Type != typeKey || !e.Active {
+			continue
+		}
+		if e.GroupID != "" {
+			ok, err := s.inGroup(ctx, tx, actor, e.GroupID)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		return e, nil
+	}
+	return nil, nil
+}
+
+// canEditFromPortal: la richiesta è nella prima fase del percorso (la bozza, prima dell'invio) e chi guarda
+// l'ha aperta (o scrive gli elementi). Inviata, la richiesta è del demand management anche se non è iniziata.
+func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
+	if el.StateCategory != "todo" {
+		return false, nil
+	}
+	if !actor.Has(rbac.ElementWrite) && (el.ReporterID == nil || *el.ReporterID != actor.MemberID) {
+		return false, nil
+	}
+	phases, _, err := s.eng.Phases(ctx, tx, el)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range phases {
+		if !p.OffPath {
+			return p.Name == el.State, nil
+		}
+	}
+	return false, nil
+}
+
+// portalEdit prepara la richiesta in bozza per il modulo del portale: titolo, descrizione, dati della
+// domanda, campi del modulo e sponsor, negli stessi formati della bozza del wizard.
+func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*PortalEdit, error) {
+	if ok, err := s.canEditFromPortal(ctx, tx, actor, el); err != nil || !ok {
+		return nil, err
+	}
+	entry, err := s.entryForType(ctx, tx, actor, el.TypeKey)
+	if err != nil || entry == nil {
+		return nil, err
+	}
+	pt := entry.portalType()
+	data := map[string]any{"description": el.BodyText}
+	if el.TypeKey == requestType {
+		var unit, driver *string
+		var mandatory bool
+		var deadline, desired *time.Time
+		err := tx.QueryRow(ctx, `select requesting_unit_id::text, driver, is_mandatory, regulatory_deadline, desired_date
+			from ext_demand where element_id = $1`, el.ID).Scan(&unit, &driver, &mandatory, &deadline, &desired)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		set := func(k string, v any) {
+			if slices.Contains(pt.Standard, k) {
+				data[k] = v
+			}
+		}
+		if unit != nil {
+			set("requesting_unit_id", *unit)
+		}
+		if driver != nil {
+			set("driver", *driver)
+		}
+		set("is_mandatory", mandatory)
+		if deadline != nil {
+			set("regulatory_deadline", deadline.Format(time.DateOnly))
+		}
+		if desired != nil {
+			set("desired_date", desired.Format(time.DateOnly))
+		}
+	}
+	fields := map[string]any{}
+	for _, k := range pt.Fields {
+		if v, ok := el.Fields[k]; ok && v != nil {
+			fields[k] = v
+		}
+	}
+	data["fields"] = fields
+	out := &PortalEdit{Entry: entry.Key, Title: el.Title, Data: data, Version: el.Version}
+	if entry.Form.Sponsor.Mode == "requester" {
+		var id, name string
+		err := tx.QueryRow(ctx, `select m.id::text, m.display_name from stakeholders sh
+			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
+			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
+			where sh.element_id = $1 order by m.display_name limit 1`, el.ID).Scan(&id, &name)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if id != "" {
+			data["sponsor_id"], out.SponsorName = id, name
+		}
+	}
+	return out, nil
+}
+
+// PortalEditInput è la richiesta modificata dal modulo del portale.
+type PortalEditInput struct {
+	Title   string         `json:"title"`
+	Data    map[string]any `json:"data"`
+	Version int            `json:"version"`
+}
+
+// UpdatePortalRequest salva le modifiche del richiedente alla sua richiesta in bozza (verifica di usabilità
+// B4): gli stessi controlli dell'invio dal portale (campi del modulo, obbligatori visibili), poi titolo,
+// descrizione, campi, dati della domanda e sponsor. Inviarla resta un passaggio a parte.
+func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in PortalEditInput) (*engine.Element, error) {
+	if !canPortal(actor) {
+		return nil, engine.ErrForbidden
+	}
+	el, err := s.eng.Get(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	var mine bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from elements e where e.id = $2 and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
+		return nil, err
+	}
+	if !mine {
+		return nil, engine.ErrNotFound
+	}
+	if ok, err := s.canEditFromPortal(ctx, tx, actor, el); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, engine.InvalidCode("validation.portal.edit_not_draft", "state", "la richiesta si modifica dal portale solo quando è in bozza")
+	}
+	entry, err := s.entryForType(ctx, tx, actor, el.TypeKey)
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil {
+		return nil, engine.InvalidCode("validation.report.portal_type_gone", "type", "tipo di richiesta non più disponibile nel portale")
+	}
+	title := strings.TrimSpace(in.Title)
+	if title == "" {
+		return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+	}
+	if in.Data == nil {
+		in.Data = map[string]any{}
+	}
+	if raw, _ := json.Marshal(in.Data); len(raw) > maxDraftBytes {
+		return nil, engine.InvalidCode("validation.report.portal_draft_too_big", "data", "richiesta troppo grande")
+	}
+	d := Draft{Entry: entry.Key, Type: entry.Type, Title: title, Data: in.Data}
+	fields, err := s.checkEntryData(ctx, tx, entry, d)
+	if err != nil {
+		return nil, err
+	}
+	// I campi del modulo svuotati (o nascosti dalla condizione) si tolgono anche dalla richiesta.
+	pt := entry.portalType()
+	for _, k := range pt.Fields {
+		if _, ok := fields[k]; !ok {
+			if v, had := el.Fields[k]; had && v != nil {
+				fields[k] = nil
+			}
+		}
+	}
+	desc, _ := in.Data["description"].(string)
+	version := in.Version
+	if version == 0 {
+		version = el.Version
+	}
+	if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: version, Title: &title, BodyText: &desc, Fields: fields}); err != nil {
+		return nil, err
+	}
+	if el.TypeKey == requestType && len(pt.Standard) > 0 {
+		if err := writePortalDemand(ctx, tx, el.ID, pt.Standard, in.Data); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.applySponsor(ctx, tx, actor, el, entry.Form.Sponsor, in.Data); err != nil {
+		return nil, err
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "portal.edit", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"entry": entry.Key}}); err != nil {
+		return nil, err
+	}
+	return s.eng.Get(ctx, tx, actor, el.ID)
+}
+
+// writePortalDemand aggiorna i dati della domanda che il modulo chiede: quelli vuoti si svuotano.
+func writePortalDemand(ctx context.Context, tx pgx.Tx, elementID string, keys []string, data map[string]any) error {
+	str := func(k string) *string {
+		if v, ok := data[k].(string); ok && strings.TrimSpace(v) != "" {
+			v = strings.TrimSpace(v)
+			return &v
+		}
+		return nil
+	}
+	day := func(k string) (*string, error) {
+		v := str(k)
+		if v == nil {
+			return nil, nil
+		}
+		if _, err := time.Parse(time.DateOnly, *v); err != nil {
+			return nil, engine.InvalidCode("validation.date_invalid", k, "data non valida")
+		}
+		return v, nil
+	}
+	unit := str("requesting_unit_id")
+	if unit != nil && !uuidOK(*unit) {
+		return engine.NotFound("requesting_unit_id", "", "unità richiedente inesistente")
+	}
+	driver := str("driver")
+	if driver != nil && driverLabel[*driver] == "" {
+		return engine.InvalidValue("driver", "valore non ammesso (strategic, regulatory, operational, efficiency, risk)")
+	}
+	mandatory, _ := data["is_mandatory"].(bool)
+	deadline, err := day("regulatory_deadline")
+	if err != nil {
+		return err
+	}
+	desired, err := day("desired_date")
+	if err != nil {
+		return err
+	}
+	if !mandatory {
+		deadline = nil
+	}
+	has := func(k string) bool { return slices.Contains(keys, k) }
+	_, err = tx.Exec(ctx, `update ext_demand set
+		requesting_unit_id  = case when $2 then $3::uuid else requesting_unit_id end,
+		driver              = case when $4 then $5 else driver end,
+		is_mandatory        = case when $6 then $7 else is_mandatory end,
+		regulatory_deadline = case when $8 then $9::date else regulatory_deadline end,
+		desired_date        = case when $10 then $11::date else desired_date end
+		where element_id = $1`, elementID,
+		has("requesting_unit_id"), unit, has("driver"), driver, has("is_mandatory"), mandatory,
+		has("regulatory_deadline") || has("is_mandatory"), deadline, has("desired_date"), desired)
+	if err != nil && strings.Contains(err.Error(), "requesting_unit") {
+		return engine.NotFound("requesting_unit_id", "", "unità richiedente inesistente")
+	}
+	return err
 }
 
 func lowerFirst(s string) string {
@@ -1053,6 +1386,9 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if err := s.route(ctx, tx, actor, el, entry.Form.Routes); err != nil {
+		return nil, err
+	}
+	if err := s.applySponsor(ctx, tx, actor, el, entry.Form.Sponsor, d.Data); err != nil {
 		return nil, err
 	}
 	return el, audit.Append(ctx, tx, audit.Event{Action: "portal.submit", EntityType: d.Type, EntityID: el.ID,

@@ -1,0 +1,214 @@
+package itest
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/api"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/demand"
+	"regia/internal/modules/projects"
+	"regia/internal/modules/work"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
+	"regia/internal/platform/tenant"
+)
+
+// Fasi del piano e cancelli (verifica di usabilità B3 e F3): si aggiunge, rinomina, sposta ed elimina una
+// fase; il cancello si accende, si chiede e dice chi decide; spegnendolo o eliminando la fase, l'approvazione
+// aperta si annulla e sparisce da «Da approvare» dello sponsor.
+func TestFasiCancelli(t *testing.T) {
+	d := needDB(t)
+	ctx := context.Background()
+	slug := strings.ReplaceAll("fasi-"+time.Now().Format("150405.000"), ".", "")
+	prov := []tenant.Provisioner{demand.Provision, work.Provision, projects.Provision}
+	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Fasi", AdminEmail: "admin@" + slug + ".test",
+		AdminPassword: testPassword, Provision: prov})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "sponsor@" + slug + ".test", Name: "Sara Sponsor",
+		Password: testPassword, Roles: []string{"editor"}}); err != nil {
+		t.Fatal(err)
+	}
+	eng := engine.New()
+	ap := approval.Register(eng)
+	dm := demand.Register(eng, ap)
+	apiSrv := api.New(api.Options{
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm,
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
+	})
+	srv := httptest.NewServer(apiSrv.Handler())
+	defer srv.Close()
+	defer apiSrv.Close()
+	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
+	sponsor := login(t, srv.URL, "sponsor@"+slug+".test", testPassword)
+
+	prj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Fasi e cancelli", "template": "mixed"}, http.StatusCreated)
+	key := prj["key"].(string)
+	phases := func() []map[string]any {
+		t.Helper()
+		var out []map[string]any
+		for _, p := range admin.do("GET", "/api/v1/projects/"+key+"/plan", nil, http.StatusOK)["phases"].([]any) {
+			out = append(out, p.(map[string]any))
+		}
+		return out
+	}
+	names := func() string {
+		var n []string
+		for _, p := range phases() {
+			n = append(n, p["name"].(string))
+		}
+		return strings.Join(n, ",")
+	}
+	byName := func(name string) map[string]any {
+		t.Helper()
+		for _, p := range phases() {
+			if p["name"] == name {
+				return p
+			}
+		}
+		t.Fatalf("fase %q non trovata: %s", name, names())
+		return nil
+	}
+	start := names()
+	if start == "" {
+		t.Fatal("il modello misto non ha fasi di partenza")
+	}
+
+	// --- «+ Fase», rinomina, sposta (anche fuori misura), elimina -----------------------------
+	pilot := admin.do("POST", "/api/v1/projects/"+key+"/phases", map[string]any{"name": "Pilota", "gate_enabled": true}, http.StatusCreated)
+	if got := names(); got != start+",Pilota" || pilot["gate_enabled"] != true || pilot["gate_status"] != "open" {
+		t.Fatalf("nuova fase in fondo: %s %v", got, pilot)
+	}
+	admin.do("POST", "/api/v1/projects/"+key+"/phases", map[string]any{"name": "  "}, http.StatusUnprocessableEntity)
+	pid := pilot["id"].(string)
+	admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"name": "Pilotaggio"}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"ordinal": 0}, http.StatusOK)
+	if got := names(); got != "Pilotaggio,"+start {
+		t.Fatalf("rinominata e spostata in testa: %s", got)
+	}
+	admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"ordinal": 99}, http.StatusOK)
+	if got := names(); got != start+",Pilotaggio" {
+		t.Fatalf("spostata oltre la fine resta l'ultima: %s", got)
+	}
+	for i, p := range phases() {
+		if int(p["ordinal"].(float64)) != i {
+			t.Fatalf("posizioni senza buchi: %s → %v", names(), p)
+		}
+	}
+	extra := admin.do("POST", "/api/v1/projects/"+key+"/phases", map[string]any{"name": "Da togliere", "ordinal": 0}, http.StatusCreated)
+	admin.do("DELETE", "/api/v1/plan-phases/"+extra["id"].(string), nil, http.StatusNoContent)
+	if got := names(); got != start+",Pilotaggio" {
+		t.Fatalf("eliminata: %s", got)
+	}
+	for i, p := range phases() {
+		if int(p["ordinal"].(float64)) != i {
+			t.Fatalf("dopo l'eliminazione le posizioni scorrono: %v", p)
+		}
+	}
+
+	// --- Chi decide: da chiedere, lo sponsor del progetto; in approvazione, gli approvatori ----
+	run := func(fn func(tx pgx.Tx) error) {
+		t.Helper()
+		if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, fn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(func(tx pgx.Tx) error {
+		return engine.SetStakeholder(ctx, tx, engine.Actor{MemberID: ten.AdminMemberID, Permissions: []string{"*"}}, prj["id"].(string), "sponsor", sponsor.member, "", false)
+	})
+	if sp, _ := byName("Pilotaggio")["gate_sponsors"].([]any); len(sp) != 1 || sp[0] != "Sara Sponsor" {
+		t.Fatalf("chi decide, prima della richiesta: %v", byName("Pilotaggio"))
+	}
+	inbox := func() []map[string]any {
+		var out []map[string]any
+		for _, it := range sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
+			if m := it.(map[string]any); m["element_key"] == key {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	reqStatus := func(id string) string {
+		var st string
+		run(func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, "select status from approval_requests where id = $1", id).Scan(&st)
+		})
+		return st
+	}
+	g := admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusOK)
+	firstReq, _ := g["gate_request_id"].(string)
+	if g["gate_status"] != "pending" || firstReq == "" {
+		t.Fatalf("cancello chiesto: %v", g)
+	}
+	if dec, _ := byName("Pilotaggio")["gate_deciders"].([]any); len(dec) != 1 || dec[0] != "Sara Sponsor" {
+		t.Fatalf("chi decide, in approvazione: %v", byName("Pilotaggio"))
+	}
+	if len(inbox()) != 1 {
+		t.Fatalf("lo sponsor deve trovare il cancello da approvare: %v", inbox())
+	}
+	admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusUnprocessableEntity) // già in approvazione
+
+	// --- F3: spegnere il cancello annulla l'approvazione aperta ------------------------------
+	off := admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"gate_enabled": false}, http.StatusOK)
+	if off["gate_status"] != "open" || off["gate_request_id"] != nil || off["gate_enabled"] != false {
+		t.Fatalf("cancello spento: %v", off)
+	}
+	if st := reqStatus(firstReq); st != "cancelled" {
+		t.Fatalf("approvazione dopo lo spegnimento: %s", st)
+	}
+	if len(inbox()) != 0 {
+		t.Fatalf("approvazione orfana ancora in «Da approvare»: %v", inbox())
+	}
+	admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusUnprocessableEntity) // spento: niente da chiedere
+
+	// --- F3: eliminare la fase annulla l'approvazione aperta ---------------------------------
+	admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"gate_enabled": true}, http.StatusOK)
+	second := admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusOK)["gate_request_id"].(string)
+	if second == firstReq || len(inbox()) != 1 {
+		t.Fatalf("seconda richiesta: %s, inbox %v", second, inbox())
+	}
+	admin.do("DELETE", "/api/v1/plan-phases/"+pid, nil, http.StatusNoContent)
+	if st := reqStatus(second); st != "cancelled" {
+		t.Fatalf("approvazione dopo l'eliminazione della fase: %s", st)
+	}
+	if len(inbox()) != 0 {
+		t.Fatalf("approvazione della fase eliminata ancora in «Da approvare»: %v", inbox())
+	}
+
+	// --- Respinto: chi ha deciso e la motivazione; si chiede di nuovo -------------------------
+	first := phases()[0]
+	fid := first["id"].(string)
+	admin.do("PATCH", "/api/v1/plan-phases/"+fid, map[string]any{"gate_enabled": true}, http.StatusOK)
+	admin.do("POST", "/api/v1/plan-phases/"+fid+"/gate", nil, http.StatusOK)
+	items := inbox()
+	if len(items) != 1 {
+		t.Fatalf("inbox per il respingimento: %v", items)
+	}
+	sponsor.do("POST", "/api/v1/approvals/steps/"+items[0]["step_id"].(string)+"/decision",
+		map[string]any{"decision": "rejected", "comment": "Manca il piano dei test"}, http.StatusNoContent)
+	rej := byName(first["name"].(string))
+	if rej["gate_status"] != "rejected" || rej["gate_decided_by"] != "Sara Sponsor" || rej["gate_comment"] != "Manca il piano dei test" || rej["gate_decided_at"] == nil {
+		t.Fatalf("cancello respinto: %v", rej)
+	}
+	again := admin.do("POST", "/api/v1/plan-phases/"+fid+"/gate", nil, http.StatusOK)
+	if again["gate_status"] != "pending" {
+		t.Fatalf("richiesta di nuovo dopo il respingimento: %v", again)
+	}
+	// La Panoramica porta le stesse informazioni sulle fasi.
+	ov := admin.do("GET", "/api/v1/projects/"+key+"/overview", nil, http.StatusOK)["phases"].([]any)
+	if dec, _ := ov[0].(map[string]any)["gate_deciders"].([]any); len(dec) != 1 {
+		t.Fatalf("Panoramica, chi decide: %v", ov[0])
+	}
+}

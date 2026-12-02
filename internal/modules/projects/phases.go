@@ -3,7 +3,9 @@ package projects
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -97,7 +99,8 @@ func (s *Service) phaseProject(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return s.planProject(ctx, tx, actor, projectID)
 }
 
-// UpdatePhase rinomina, sposta o accende/spegne il cancello di una fase.
+// UpdatePhase rinomina, sposta o accende/spegne il cancello di una fase. Spegnendo un cancello in
+// approvazione, l'approvazione aperta si annulla (come il ritiro della change request).
 func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string, in PhaseInput) (*Phase, error) {
 	p, err := s.phaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
@@ -111,19 +114,41 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		name = &v
 	}
+	var cur, status string
+	var reqID *string
+	if err := tx.QueryRow(ctx, "select name, gate_status, gate_request_id::text from plan_phases where id::text = $1 for update", phaseID).
+		Scan(&cur, &status, &reqID); err != nil {
+		return nil, err
+	}
 	if in.Ordinal != nil {
-		// Spostamento: la fase prende la posizione, le altre scorrono.
+		// Spostamento: la fase prende la posizione (dentro il piano), le altre scorrono.
+		var n int
+		if err := tx.QueryRow(ctx, "select count(*) from plan_phases where project_id = $1", p.ID).Scan(&n); err != nil {
+			return nil, err
+		}
+		ord := min(max(*in.Ordinal, 0), max(n-1, 0))
 		if _, err := tx.Exec(ctx, `with cur as (select ordinal o from plan_phases where id::text = $1)
 			update plan_phases set ordinal = case
 			  when id::text = $1 then $3
 			  when ordinal > (select o from cur) and ordinal <= $3 then ordinal - 1
 			  when ordinal < (select o from cur) and ordinal >= $3 then ordinal + 1
 			  else ordinal end
-			where project_id = $2`, phaseID, p.ID, *in.Ordinal); err != nil {
+			where project_id = $2`, phaseID, p.ID, ord); err != nil {
+			return nil, err
+		}
+	}
+	off := in.GateEnabled != nil && !*in.GateEnabled
+	if off && status == "pending" && reqID != nil {
+		if err := cancelGate(ctx, tx, *reqID); err != nil {
+			return nil, err
+		}
+		if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "gate_cancelled",
+			map[string]any{"phase": cur, "why": "gate_off"}, nil); err != nil {
 			return nil, err
 		}
 	}
 	if _, err := tx.Exec(ctx, `update plan_phases set name = coalesce($2, name), gate_enabled = coalesce($3, gate_enabled),
+		gate_request_id = case when $3 = false and gate_status = 'pending' then null else gate_request_id end,
 		gate_status = case when $3 = false and gate_status = 'pending' then 'open' else gate_status end
 		where id::text = $1`, phaseID, name, in.GateEnabled); err != nil {
 		return nil, err
@@ -135,17 +160,53 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.phase(ctx, tx, p, phaseID)
 }
 
-// DeletePhase toglie la fase: le sue voci restano nel piano, senza fase.
+// cancelGate annulla l'approvazione del cancello ancora aperta: la richiesta passa ad annullata, i passi
+// in attesa saltano e nessuno la trova più in «Da approvare» (come WithdrawChangeRequest).
+func cancelGate(ctx context.Context, tx pgx.Tx, reqID string) error {
+	tag, err := tx.Exec(ctx, "update approval_requests set status = 'cancelled', closed_at = now() where id::text = $1 and status = 'pending'", reqID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "update approval_steps set decision = 'skipped' where request_id::text = $1 and decision = 'pending'", reqID); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "select approval_refresh_assignees($1::uuid)", reqID)
+	return err
+}
+
+// DeletePhase toglie la fase: le sue voci restano nel piano, senza fase. Un'approvazione del cancello
+// ancora aperta si annulla.
 func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) error {
 	p, err := s.phaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
 		return err
 	}
-	var name string
-	if err := tx.QueryRow(ctx, "delete from plan_phases where id::text = $1 returning name", phaseID).Scan(&name); err != nil {
+	var status string
+	var reqID *string
+	if err := tx.QueryRow(ctx, "select gate_status, gate_request_id::text from plan_phases where id::text = $1 for update", phaseID).Scan(&status, &reqID); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase_removed", map[string]any{"phase": name}, nil)
+	cancelled := status == "pending" && reqID != nil
+	if cancelled {
+		if err := cancelGate(ctx, tx, *reqID); err != nil {
+			return err
+		}
+	}
+	var name string
+	var ord int
+	if err := tx.QueryRow(ctx, "delete from plan_phases where id::text = $1 returning name, ordinal", phaseID).Scan(&name, &ord); err != nil {
+		return err
+	}
+	// Le fasi dopo scorrono di un posto: la numerazione resta senza buchi.
+	if _, err := tx.Exec(ctx, "update plan_phases set ordinal = ordinal - 1 where project_id = $1 and ordinal > $2", p.ID, ord); err != nil {
+		return err
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.phase.delete", EntityType: "plan_phase", EntityID: phaseID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+		Payload: map[string]any{"project_id": p.ID, "name": name, "gate_cancelled": cancelled}}); err != nil {
+		return err
+	}
+	return engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase_removed", map[string]any{"phase": name, "gate_cancelled": cancelled}, nil)
 }
 
 // RequestGate chiede l'approvazione del cancello della fase nel motore delle approvazioni
@@ -200,4 +261,73 @@ func (s *Service) gateClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return err
 	}
 	return engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate", map[string]any{"phase": name, "outcome": outcome, "comment": comment}, nil)
+}
+
+// gateDetails completa le fasi con chi decide il cancello: in approvazione, gli assegnatari del passo
+// attivo; deciso, chi ha deciso e con quale commento; da chiedere, lo sponsor del progetto (la politica
+// «Cancello di fase» di partenza fa decidere lui).
+func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phase) error {
+	var sponsors []string
+	for i := range phases {
+		ph := &phases[i]
+		ph.GateDeciders = []string{}
+		if !ph.GateEnabled {
+			continue
+		}
+		if ph.GateRequestID != nil && ph.GateStatus == "pending" {
+			rows, err := tx.Query(ctx, `select distinct coalesce(m.display_name, g.name, b.name, '') from approval_step_assignees a
+				join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id
+				left join members m on m.tenant_id = a.tenant_id and m.id = a.member_id
+				left join groups g on g.tenant_id = a.tenant_id and g.id = a.group_id
+				left join governance_bodies b on b.tenant_id = a.tenant_id and b.id = a.body_id
+				where st.request_id::text = $1 and st.decision = 'pending' order by 1`, *ph.GateRequestID)
+			if err != nil {
+				return err
+			}
+			names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return err
+			}
+			for _, n := range names {
+				if n != "" {
+					ph.GateDeciders = append(ph.GateDeciders, n)
+				}
+			}
+			continue
+		}
+		if ph.GateRequestID != nil && (ph.GateStatus == "approved" || ph.GateStatus == "rejected") {
+			var by, comment *string
+			var at *time.Time
+			err := tx.QueryRow(ctx, `select m.display_name, st.comment, st.decided_at from approval_steps st
+				left join members m on m.tenant_id = st.tenant_id and m.id = st.decided_by
+				where st.request_id::text = $1 and st.decision not in ('pending', 'skipped')
+				order by st.decided_at desc nulls last limit 1`, *ph.GateRequestID).Scan(&by, &comment, &at)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			ph.GateDecidedBy, ph.GateDecidedAt = by, at
+			if comment != nil {
+				ph.GateComment = strings.TrimSpace(*comment)
+			}
+			if ph.GateStatus == "approved" {
+				continue
+			}
+		}
+		if sponsors == nil {
+			rows, err := tx.Query(ctx, `select coalesce(m.display_name, g.name, '') from stakeholders sh
+				join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
+				left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
+				left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
+				where sh.element_id = $1 order by 1`, projectID)
+			if err != nil {
+				return err
+			}
+			if sponsors, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+				return err
+			}
+			sponsors = slices.DeleteFunc(sponsors, func(n string) bool { return n == "" })
+		}
+		ph.GateSponsors = sponsors
+	}
+	return nil
 }

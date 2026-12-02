@@ -56,9 +56,16 @@ type Phase struct {
 	GateEnabled   bool    `json:"gate_enabled"`
 	GateStatus    string  `json:"gate_status"` // open | pending | approved | rejected
 	GateRequestID *string `json:"gate_request_id"`
-	Start         *string `json:"start"`
-	End           *string `json:"end"`
-	Progress      float64 `json:"progress"`
+	// Chi decide il cancello: gli approvatori in attesa (in approvazione); chi ha deciso, quando e con
+	// quale commento (approvato o respinto); lo sponsor del progetto (da chiedere).
+	GateDeciders  []string   `json:"gate_deciders"`
+	GateDecidedBy *string    `json:"gate_decided_by,omitempty"`
+	GateDecidedAt *time.Time `json:"gate_decided_at,omitempty"`
+	GateComment   string     `json:"gate_comment,omitempty"`
+	GateSponsors  []string   `json:"gate_sponsors,omitempty"`
+	Start         *string    `json:"start"`
+	End           *string    `json:"end"`
+	Progress      float64    `json:"progress"`
 }
 
 // Item è una voce del piano: work package, attività o milestone.
@@ -332,6 +339,9 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID)
 		return ph, err
 	}); err != nil {
+		return nil, err
+	}
+	if err := gateDetails(ctx, tx, el.ID, p.Phases); err != nil {
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, itemsSQL, el.ID)
