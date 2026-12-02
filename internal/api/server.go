@@ -377,6 +377,8 @@ func (s *Server) Handler() http.Handler {
 	s.quattroOcchiRoutes(mux)
 	// Avvisi dell'organizzazione: regole di notifica per processo, dei responsabili.
 	s.avvisiOrgRoutes(mux)
+	// Editor dei ruoli nella scheda (verifica di usabilità, N1): persone e gruppi per ruolo.
+	s.stakeholderRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))

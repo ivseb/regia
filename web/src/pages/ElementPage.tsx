@@ -17,7 +17,7 @@ import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading }
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
-import { ApplicationFacts, Approvals, DemandFacts, People, Transitions, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
+import { ApplicationFacts, Approvals, DemandFacts, Transitions, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { Evaluation } from "./Evaluation";
@@ -25,6 +25,8 @@ import { IncidentBand } from "./IncidentBand";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
+// Persone e ruoli con l'editor dei ruoli e il Responsabile (verifica di usabilità, N1 e G14).
+import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda (proposta 2): richiesta «decisione prima» e applicazione 360.
 import { Application360, RequestSummaryTab } from "./Scheda";
 import { PercorsoPanel } from "./Percorso";
@@ -828,8 +830,9 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
       <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
         <CustomFields detail={detail} />
       </SideSection>
+      {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
       <SideSection title={t("lavoro.elementpage.peopleRoles")} open={!narrow}>
-        {detail.stakeholders.length > 0 ? <PeopleList detail={detail} /> : <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noRoles")}</p>}
+        <PeopleRoles detail={detail} />
       </SideSection>
       <SideSection title={t("lavoro.elementpage.dates")} open={!narrow}>
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
@@ -874,10 +877,6 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
       </SideSection>
     </>
   );
-}
-
-function PeopleList({ detail }: { detail: ElementDetail }) {
-  return <People detail={detail} bare />;
 }
 
 function Links({ refKey, open }: { refKey: string; open: boolean }) {

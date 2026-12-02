@@ -83,7 +83,7 @@ type Done = { text: string; blocked: number } | null;
 
 /**
  * `requests`: la selezione è di richieste (lista richieste, ondata 2): fasi e campi sono quelli del tipo richiesta,
- * non ci sono sprint né eliminazione, e c'è il pulsante «Prendi in carico» (assegna a me, con anteprima).
+ * non ci sono sprint né eliminazione, e c'è il pulsante «Seguo io» (assegna a me, con anteprima; la fase non cambia, G14).
  */
 export function BulkBar({ ids, space, requests, onClear, onDone }: { ids: string[]; space?: string; requests?: boolean; onClear: () => void; onDone?: () => void }) {
   const t = useT();
@@ -249,12 +249,13 @@ export function BulkBar({ ids, space, requests, onClear, onDone }: { ids: string
               {requests && me.data && (
                 <button
                   className="btn btn-primary px-2.5 py-1 text-[12.5px]"
+                  title={t("ruoli.followTitle")}
                   onClick={() => {
                     const c: BulkCommand = { kind: "assign", value: meId, label: me.data!.display_name };
                     run([c], describe(t, c));
                   }}
                 >
-                  {t("dafare.req.takeMine")}
+                  {t("ruoli.follow")}
                 </button>
               )}
               {(

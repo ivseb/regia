@@ -85,6 +85,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Action(ActionSprintStart, s.actionSprintStart)
 	eng.Action(ActionSprintClose, s.actionSprintClose, checkSprintClose)
 	eng.OnTransition(s.afterTransition)
+	eng.OnTransition(s.takeOnTriage) // «Prendi in carico» assegna anche il Responsabile (presa_in_carico.go)
 	describe(eng)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)

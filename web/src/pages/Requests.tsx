@@ -24,6 +24,9 @@ import { Trans } from "../i18n/Trans";
 
 /** Le richieste: barra della query, filtri visuali, viste salvate, lista o tabella con
  *  raggruppamento (views/ElementList.tsx, piano passo 16) e anteprima a destra. */
+/** La fase in cui la richiesta aspetta di essere presa in carico (processo standard del demand). */
+const SUBMITTED = "Inviata"; // i18n-ok: nome della fase nel processo, non un testo
+
 export function Requests() {
   const t = useT();
   const stateName = useStateName();
@@ -44,10 +47,19 @@ export function Requests() {
   const [listed, setListed] = useState<string[]>([]);
   const selection = useSelection(listed);
   const [taken, setTaken] = useState("");
+  // G14: sulla richiesta inviata «Prendi in carico» la porta in Triage e ne fa di me il Responsabile
+  // (il server assegna con il passaggio); altrove «Seguo io» assegna soltanto, senza cambiare fase.
   const take = useMutation({
-    mutationFn: (el: Element) => workApi.assign(el.key, meId),
-    onSuccess: (_r, el) => {
-      setTaken(t("dafare.req.taken", { key: el.key }));
+    mutationFn: async (el: Element) => {
+      if (el.state === SUBMITTED) {
+        await api.transition(el.id, "Triage");
+        return "took";
+      }
+      await workApi.assign(el.key, meId);
+      return "followed";
+    },
+    onSuccess: (kind, el) => {
+      setTaken(kind === "took" ? t("ruoli.tookOn", { key: el.key }) : t("ruoli.followed", { key: el.key }));
       qc.invalidateQueries({ queryKey: ["elements"] });
       qc.invalidateQueries({ queryKey: ["element"] });
     },
@@ -91,6 +103,7 @@ export function Requests() {
         <ListOrder items={items} onOrder={setListed} />
         {canWrite && selection.size === 0 && items.length > 1 && <p className="m-0 px-1 pb-2 text-[12.5px] text-muted">{t("dafare.req.selectHint")}</p>}
         {taken && <p role="status" className="m-0 px-1 pb-2 text-[12.5px] font-semibold text-ok">{taken}</p>}
+        <ErrorNote error={take.error} />
         <table className="w-full min-w-[640px] border-collapse tabular">
           <thead>
             <tr className="label h-9 text-left">
@@ -145,8 +158,13 @@ export function Requests() {
                     {el.assignee_id ? (
                       <Persona name={names.get(el.assignee_id) ?? "—"} />
                     ) : canWrite && meId ? (
-                      <button className="btn btn-quiet py-0.5 text-[12.5px]" disabled={take.isPending} onClick={() => take.mutate(el)}>
-                        {t("dafare.req.take")}
+                      <button
+                        className="btn btn-quiet py-0.5 text-[12.5px]"
+                        disabled={take.isPending}
+                        title={el.state === SUBMITTED ? t("ruoli.takeOnTitle") : t("ruoli.followTitle")}
+                        onClick={() => { setTaken(""); take.mutate(el); }}
+                      >
+                        {el.state === SUBMITTED ? t("ruoli.takeOn") : t("ruoli.follow")}
                       </button>
                     ) : (
                       <span className="text-muted">{t("dafare.req.noOwner")}</span>
@@ -269,7 +287,7 @@ function Detail({ refKey }: { refKey: string }) {
               <>
                 <span className="text-muted">{t("dafare.req.noOwner")}</span>
                 {canWrite && meId && (
-                  <button className="btn py-0.5 text-[12.5px]" disabled={assign.isPending} onClick={() => assign.mutate(meId)}>{t("dafare.req.take")}</button>
+                  <button className="btn py-0.5 text-[12.5px]" title={t("ruoli.followTitle")} disabled={assign.isPending} onClick={() => assign.mutate(meId)}>{t("ruoli.follow")}</button>
                 )}
               </>
             )}

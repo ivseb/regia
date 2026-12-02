@@ -193,6 +193,67 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.fromRequest(ctx, tx, sysActor(actor), req, targetID)
 }
 
+// RequestRoles sono i ruoli che chi crea il progetto dalla richiesta sceglie nel modulo «Crea il
+// progetto» (verifica di usabilità, N1): il PM e, se la richiesta non lo ha, il referente di business.
+type RequestRoles struct {
+	ManagerID       string `json:"manager_id"`
+	BusinessOwnerID string `json:"business_owner_id"`
+}
+
+// FromRequestWithRoles crea il progetto dalla richiesta approvata come FromRequest e poi assegna i
+// ruoli scelti. Il PM è quello scelto; senza scelta resta quello ereditato dalla richiesta o, se la
+// richiesta non lo ha, diventa chi crea il progetto. Il referente di business si eredita se c'è;
+// altrimenti vale quello scelto (facoltativo). Se il progetto c'era già, i ruoli non si toccano.
+func (s *Service) FromRequestWithRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef string, roles RequestRoles) (*engine.Element, bool, error) {
+	proj, created, err := s.FromRequest(ctx, tx, actor, requestRef, "")
+	if err != nil || !created {
+		return proj, created, err
+	}
+	// Chi ha potuto creare il progetto ne sceglie i ruoli: il controllo l'ha fatto FromRequest.
+	sys := sysActor(actor)
+	pm := roles.ManagerID
+	if pm == "" {
+		has, err := hasAnyHolder(ctx, tx, proj.ID, "project_manager")
+		if err != nil {
+			return nil, false, err
+		}
+		if !has {
+			pm = actor.MemberID
+		}
+	}
+	if pm != "" {
+		same, err := engine.HasRole(ctx, tx, proj.ID, pm, []string{"project_manager"})
+		if err != nil {
+			return nil, false, err
+		}
+		if !same {
+			if proj, err = s.SetManager(ctx, tx, sys, proj.ID, pm, 0); err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	if roles.BusinessOwnerID != "" {
+		has, err := hasAnyHolder(ctx, tx, proj.ID, "business_owner")
+		if err != nil {
+			return nil, false, err
+		}
+		if !has {
+			if err := engine.SetStakeholder(ctx, tx, sys, proj.ID, "business_owner", roles.BusinessOwnerID, "", true); err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	return proj, true, nil
+}
+
+// hasAnyHolder dice se qualcuno (persona o gruppo) ha il ruolo sull'elemento.
+func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id = $1 and r.key = $2)`, elementID, roleKey).Scan(&ok)
+	return ok, err
+}
+
 func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
 	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
 	var existing *string

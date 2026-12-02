@@ -1,7 +1,14 @@
 // Sulla scheda «Piano» della richiesta: il suo progetto, oppure «Crea il progetto» se è approvata.
+// Prima di crearlo si sceglie il PM (predefinito: quello della richiesta, altrimenti chi crea) e, se la
+// richiesta non lo ha, il referente di business (facoltativo): verifica di usabilità, N1.
+import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api";
 import { projectKeys, projectsApi } from "../../projectsApi";
+import { ruoliApi } from "../../ruoliApi";
+import { EntitySelect } from "../../select";
+import { useMe } from "../../shell";
 import { ErrorNote } from "../../ui";
 import { Trans } from "../../i18n/Trans";
 import { useT } from "../../i18n/react";
@@ -11,8 +18,9 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey) });
+  const [asking, setAsking] = useState(false);
   const create = useMutation({
-    mutationFn: () => projectsApi.fromRequest(refKey),
+    mutationFn: (roles: { manager_id?: string; business_owner_id?: string }) => ruoliApi.projectFromRequest(refKey, roles),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: projectKeys.ofRequest(refKey) });
       qc.invalidateQueries({ queryKey: projectKeys.list });
@@ -36,13 +44,70 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   if (approved) {
     return (
       <div className="mb-3 flex flex-wrap items-center gap-3 border-l-2 border-accent pl-3">
-        <button type="button" className="btn btn-primary" disabled={create.isPending} onClick={() => create.mutate()}>
-          {create.isPending ? t("progetti.request.creating") : t("progetti.request.create")}
-        </button>
-        <span className="text-[12.5px] text-muted">{t("progetti.request.createHint")}</span>
+        {asking ? (
+          <CreateForm refKey={refKey} pending={create.isPending} onCancel={() => setAsking(false)} onCreate={(roles) => create.mutate(roles)} />
+        ) : (
+          <>
+            <button type="button" className="btn btn-primary" onClick={() => setAsking(true)}>
+              {t("progetti.request.create")}
+            </button>
+            <span className="text-[12.5px] text-muted">{t("progetti.request.createHint")}</span>
+          </>
+        )}
         <ErrorNote error={create.error} />
       </div>
     );
   }
   return <p className="m-0 mb-3 text-[12.5px] text-muted">{t("progetti.request.notYet")}</p>;
+}
+
+/** Il PM e il referente di business del nuovo progetto. */
+function CreateForm({ refKey, pending, onCancel, onCreate }: { refKey: string; pending: boolean; onCancel: () => void; onCreate: (r: { manager_id?: string; business_owner_id?: string }) => void }) {
+  const t = useT();
+  const me = useMe();
+  const meId = me.data?.active_tenant?.member_id ?? "";
+  const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
+  const sh = detail.data?.stakeholders ?? [];
+  const reqPM = sh.find((s) => s.role === "project_manager" && s.member_id);
+  const reqBO = sh.find((s) => s.role === "business_owner");
+  const [pm, setPm] = useState("");
+  const [bo, setBo] = useState("");
+  const pmValue = pm || reqPM?.member_id || meId;
+  return (
+    <form
+      className="flex w-full max-w-xl flex-col gap-3 py-1"
+      aria-label={t("ruoli.create.title")}
+      data-testid="crea-progetto"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onCreate({ manager_id: pmValue || undefined, business_owner_id: reqBO ? undefined : bo || undefined });
+      }}
+    >
+      <span className="font-semibold">{t("ruoli.create.title")}</span>
+      <label className="flex flex-col gap-1">
+        <span className="label">{t("ruoli.create.pm")}</span>
+        <EntitySelect kind="member" value={pmValue} hints={reqPM?.member_id ? { [reqPM.member_id]: reqPM.name } : undefined} aria-label={t("ruoli.create.pm")} onChange={(v: string) => setPm(v)} />
+        <span className="text-[12px] text-muted">{t("ruoli.create.pmHelp")}</span>
+      </label>
+      <div className="flex flex-col gap-1">
+        <span className="label">{t("ruoli.create.bo")}</span>
+        {reqBO ? (
+          <span className="text-[13px]">{t("ruoli.create.boInherited", { name: reqBO.name })}</span>
+        ) : (
+          <>
+            <EntitySelect kind="member" value={bo} noneLabel={t("ruoli.create.boNone")} aria-label={t("ruoli.create.bo")} onChange={(v: string) => setBo(v)} />
+            <span className="text-[12px] text-muted">{t("ruoli.create.boHelp")}</span>
+          </>
+        )}
+      </div>
+      <span className="flex gap-2">
+        <button className="btn btn-primary" disabled={pending || !pmValue}>
+          {pending ? t("progetti.request.creating") : t("ruoli.create.confirm")}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {t("ruoli.create.cancel")}
+        </button>
+      </span>
+    </form>
+  );
 }

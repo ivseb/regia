@@ -396,6 +396,28 @@ func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, role
 	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", roleKey, map[string]any{"member_id": memberID, "group_id": groupID}, nil)
 }
 
+// RemoveStakeholder toglie un titolare (persona o gruppo) da un ruolo dell'elemento. I permessi
+// li controlla chi chiama (l'editor dei ruoli, internal/api/stakeholders.go). Nella storia resta
+// una riga «stakeholder_removed» con il ruolo e chi lo aveva.
+func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string) error {
+	if (memberID == "") == (groupID == "") {
+		return invalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
+	}
+	var roleID string
+	if err := tx.QueryRow(ctx, "select id from stakeholder_roles where key = $1", roleKey).Scan(&roleID); err != nil {
+		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
+	}
+	tag, err := tx.Exec(ctx, `delete from stakeholders where element_id = $1 and role_id = $2
+		and (member_id::text = $3 or group_id::text = $4)`, elementID, roleID, memberID, groupID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder_removed", roleKey, nil, map[string]any{"member_id": memberID, "group_id": groupID})
+}
+
 // Stakeholders elenca i ruoli dell'elemento con il nome del titolare.
 func Stakeholders(ctx context.Context, tx pgx.Tx, elementID string) ([]Stakeholder, error) {
 	rows, err := tx.Query(ctx, `

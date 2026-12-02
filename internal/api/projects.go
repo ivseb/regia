@@ -419,8 +419,13 @@ func (s *Server) requestProject(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) projectFromRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	// Il corpo è facoltativo: il PM e il referente di business scelti in «Crea il progetto».
+	var roles projects.RequestRoles
+	if r.ContentLength != 0 && !decodeJSON(w, r, &roles) {
+		return
+	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		el, created, err := s.proj.FromRequest(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), "")
+		el, created, err := s.proj.FromRequestWithRoles(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), roles)
 		if err != nil {
 			return nil, err
 		}

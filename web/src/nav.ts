@@ -84,6 +84,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     ...(has("grc.read", "grc.admin") ? [{ to: "/conformita", label: tr("shell.nav.compliance") }] : []),
     // Vista DPO (ondata 3): con privacy.read o privacy.write.
     ...(has("privacy.read", "privacy.write") ? [{ to: "/privacy", label: tr("shell.nav.privacy") }] : []),
+    // Revisione degli accessi (G35): il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
+    // permesso vero e proprio: l'amministratore ("*") la trova già nell'indice della Configurazione.
+    ...(perms.includes("access.review") ? [{ to: "/configurazione/revisioni-accessi", label: tr("accessi.title"), match: "/configurazione/revisioni-accessi" }] : []),
   ];
   const devsecops: NavItem[] = readEl
     ? [
