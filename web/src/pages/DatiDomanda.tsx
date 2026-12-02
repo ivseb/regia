@@ -1,0 +1,177 @@
+// «Dati della domanda» di una richiesta (verifica di usabilità, G5 e G7): si leggono e si cambiano tutti dopo
+// la creazione (motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
+// svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
+// l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
+import { useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { call, type ElementDetail } from "../api";
+import { useMe } from "../shell";
+import { ErrorNote, SectionTitle, date, euro, euroRange } from "../ui";
+import { Select } from "../select";
+import { useT } from "../i18n/react";
+import { driverName } from "./ElementSections";
+import { REMEDY_EVENT, type RemedyEvent } from "./Rimedio";
+
+const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
+
+/** I dati che si mandano (demand.Data); "" svuota driver e date. */
+type DemandPatch = {
+  driver?: string;
+  is_mandatory?: boolean;
+  regulatory_deadline?: string;
+  desired_date?: string;
+  estimate_low_cents?: number;
+  estimate_high_cents?: number;
+  estimate_effort_days?: number;
+  reason?: string;
+};
+
+const patchDemand = (id: string, d: DemandPatch) => call<void>("PATCH", `/demand/requests/${encodeURIComponent(id)}`, d);
+
+/** k€ con la virgola o il punto → centesimi; vuoto → undefined. */
+const kToCents = (v: string) => (v.trim() ? Math.round(Number(v.replace(",", ".")) * 100_000) : undefined);
+const centsToK = (c: number | null | undefined) => (c == null ? "" : String(c / 100_000));
+const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
+
+/** Importo dell'ultima approvazione di fase della richiesta, se c'è. */
+export function approvedAmount(detail: ElementDetail): number | null {
+  for (const r of detail.approvals as (ElementDetail["approvals"][number] & { subject?: string })[]) {
+    if ((r.subject ?? "stage_gate") === "stage_gate" && (r.status === "approved" || r.status === "approved_with_conditions")) return r.amount_cents;
+  }
+  return null;
+}
+
+export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
+  const t = useT();
+  const d = detail.demand;
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  // Il server verifica comunque (anche demand manager e PMO della richiesta): qui si evita di offrire un'azione rifiutata.
+  const canEdit = perms.includes("*") || perms.includes("element.write");
+  const [editing, setEditing] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const [f, setF] = useState({ driver: "", mandatory: false, deadline: "", desired: "", low: "", high: "", days: "", reason: "" });
+  const open = () => {
+    if (!d) return;
+    setF({
+      driver: d.driver ?? "",
+      mandatory: d.is_mandatory,
+      deadline: day(d.regulatory_deadline),
+      desired: day(d.desired_date),
+      low: centsToK(d.estimate_low_cents),
+      high: centsToK(d.estimate_high_cents),
+      days: d.estimate_effort_days != null ? String(d.estimate_effort_days) : "",
+      reason: "",
+    });
+    setEditing(true);
+  };
+  // «Aggiorna la stima» dal rimedio di un controllo bloccante (Rimedio.tsx).
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as RemedyEvent).detail?.kind === "estimate") {
+        open();
+        ref.current?.scrollIntoView({ block: "center" });
+      }
+    };
+    window.addEventListener(REMEDY_EVENT, on);
+    return () => window.removeEventListener(REMEDY_EVENT, on);
+  });
+  const save = useMutation({
+    mutationFn: () => {
+      const p: DemandPatch = {};
+      if (f.driver !== (d?.driver ?? "")) p.driver = f.driver;
+      if (f.mandatory !== d?.is_mandatory) p.is_mandatory = f.mandatory;
+      if (f.deadline !== day(d?.regulatory_deadline)) p.regulatory_deadline = f.deadline;
+      if (f.desired !== day(d?.desired_date)) p.desired_date = f.desired;
+      const low = kToCents(f.low), high = kToCents(f.high);
+      if (low !== undefined && low !== d?.estimate_low_cents) p.estimate_low_cents = low;
+      if (high !== undefined && high !== d?.estimate_high_cents) p.estimate_high_cents = high;
+      if (f.days.trim() && Number(f.days) !== d?.estimate_effort_days) p.estimate_effort_days = Number(f.days.replace(",", "."));
+      if (f.reason.trim()) p.reason = f.reason.trim();
+      return patchDemand(detail.element.id, p);
+    },
+    onSuccess: () => {
+      setEditing(false);
+      onDone();
+    },
+  });
+  if (!d) return null;
+  const approved = approvedAmount(detail);
+  const newHigh = kToCents(f.high);
+  const estimateChanged = (kToCents(f.low) ?? null) !== (d.estimate_low_cents ?? null) || (newHigh ?? null) !== (d.estimate_high_cents ?? null);
+  const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
+  const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
+  const rows: [string, string][] = [
+    [t("lavoro.elementsections.requestingUnit"), d.requesting_unit ?? "—"],
+    [t("lavoro.elementsections.driver"), d.driver ? driverName(d.driver) : "—"],
+    [t("datiDomanda.mandatory"), d.is_mandatory ? t("datiDomanda.yes") : t("datiDomanda.no")],
+    [t("datiDomanda.deadline"), date(d.regulatory_deadline)],
+    [t("lavoro.elementsections.desiredDate"), date(d.desired_date)],
+    [t("lavoro.elementsections.estimate"), euroRange(d.estimate_low_cents, d.estimate_high_cents)],
+    [t("lavoro.elementsections.effort"), d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—"],
+  ];
+  if (approved != null) rows.push([t("datiDomanda.approved"), euro(approved)]);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <section ref={ref} className="flex flex-col gap-2" data-rimedio="estimate">
+      <SectionTitle aside={canEdit && !editing && <button className="text-[12px] text-accent underline" onClick={open}>{t("datiDomanda.edit")}</button>}>
+        {t("lavoro.elementsections.demandData")}
+      </SectionTitle>
+      <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
+            <dd className="m-0 border-b border-hair py-1.5 font-medium tabular">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {editing && (
+        <form
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          aria-label={t("datiDomanda.edit")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("lavoro.elementsections.driver")}</span>
+            <Select className="field" value={f.driver} onChange={set("driver")}>
+              <option value="">—</option>
+              {DRIVERS.map((k) => <option key={k} value={k}>{driverName(k)}</option>)}
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("datiDomanda.deadline")}</span>
+            <input className="field" type="date" value={f.deadline} onChange={set("deadline")} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("lavoro.elementsections.desiredDate")}</span>
+            <input className="field" type="date" value={f.desired} onChange={set("desired")} />
+          </label>
+          <label className="flex items-center gap-2 sm:col-span-3">
+            <input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />
+            <span>{t("datiDomanda.mandatoryLong")}</span>
+          </label>
+          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.minK")}</span><input className="field tabular" inputMode="decimal" value={f.low} onChange={set("low")} /></label>
+          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.maxK")}</span><input className="field tabular" inputMode="decimal" value={f.high} onChange={set("high")} /></label>
+          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.personDaysLabel")}</span><input className="field tabular" inputMode="decimal" value={f.days} onChange={set("days")} /></label>
+          <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.clearHint")}</p>
+          {over > 0 && (
+            <p role="alert" className="m-0 border-l-[3px] border-flag pl-3 text-[13px] font-semibold sm:col-span-3" data-testid="stima-oltre-approvato">
+              {t("datiDomanda.over", { amount: euro(over), approved: euro(approved ?? 0) })}
+            </p>
+          )}
+          <label className="flex flex-col gap-1 sm:col-span-3">
+            <span className="label">{needReason ? t("datiDomanda.reasonRequired") : t("datiDomanda.reason")}</span>
+            <textarea className="field min-h-16" required={needReason} value={f.reason} onChange={set("reason")} />
+          </label>
+          <div className="flex gap-2 sm:col-span-3">
+            <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementsections.save")}</button>
+            <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementsections.cancel")}</button>
+          </div>
+          <div className="sm:col-span-3"><ErrorNote error={save.error} /></div>
+        </form>
+      )}
+    </section>
+  );
+}

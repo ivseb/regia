@@ -5,8 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail, type GateResult, type Step, type TransitionView } from "../api";
 import { primaryFirst } from "../transitions";
-import { useMe } from "../shell";
-import { Criticality, ErrorNote, SectionTitle, ago, date, euro, euroRange } from "../ui";
+import { Criticality, ErrorNote, SectionTitle, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
@@ -15,6 +14,8 @@ import { ReassignStep, ReassignedNote } from "./RiassegnaPasso";
 import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
 import type { ApprovalRequestMore } from "../approvazioniApi";
 import { RemedyButton, type Remedy } from "./Rimedio";
+import { DatiDomanda } from "./DatiDomanda";
+import { BudgetInDecisione } from "./BudgetInDecisione";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -162,70 +163,8 @@ export function ApplicationFacts({ app }: { app: NonNullable<ElementDetail["appl
   );
 }
 
-export function DemandFacts({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
-  const t = useT();
-  const d = detail.demand;
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
-  // Il server verifica comunque: qui si evita di offrire un'azione che verrebbe rifiutata.
-  const canEdit = perms.includes("*") || perms.includes("element.write");
-  const [editing, setEditing] = useState(false);
-  const [low, setLow] = useState("");
-  const [high, setHigh] = useState("");
-  const [days, setDays] = useState("");
-  const save = useMutation({
-    mutationFn: () =>
-      api.updateDemand(detail.element.id, {
-        estimate_low_cents: low ? Math.round(Number(low) * 100_000) : undefined,
-        estimate_high_cents: high ? Math.round(Number(high) * 100_000) : undefined,
-        estimate_effort_days: days ? Number(days) : undefined,
-      }),
-    onSuccess: () => {
-      setEditing(false);
-      onDone();
-    },
-  });
-  if (!d) return null;
-  const rows: [string, string][] = [
-    [t("lavoro.elementsections.requestingUnit"), d.requesting_unit ?? "—"],
-    [t("lavoro.elementsections.driver"), d.driver ? driverName(d.driver) : "—"],
-    [t("lavoro.elementsections.desiredDate"), date(d.desired_date)],
-    [t("lavoro.elementsections.estimate"), euroRange(d.estimate_low_cents, d.estimate_high_cents)],
-    [t("lavoro.elementsections.effort"), d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—"],
-  ];
-  return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle aside={canEdit && !editing && <button className="text-[12px] text-accent underline" onClick={() => setEditing(true)}>{t("lavoro.elementsections.updateEstimate")}</button>}>
-        {t("lavoro.elementsections.demandData")}
-      </SectionTitle>
-      <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
-            <dd className="m-0 border-b border-hair py-1.5 font-medium tabular">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {editing && (
-        <form
-          className="grid grid-cols-3 gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.minK")}</span><input className="field tabular" inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.maxK")}</span><input className="field tabular" inputMode="decimal" value={high} onChange={(e) => setHigh(e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.personDaysLabel")}</span><input className="field tabular" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} /></label>
-          <div className="col-span-3 flex gap-2">
-            <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementsections.save")}</button>
-            <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementsections.cancel")}</button>
-          </div>
-          <div className="col-span-3"><ErrorNote error={save.error} /></div>
-        </form>
-      )}
-    </section>
-  );
-}
+/** «Dati della domanda»: tutti modificabili dopo la creazione (DatiDomanda.tsx, G5 e G7). */
+export const DemandFacts = DatiDomanda;
 
 export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean }) {
   const t = useT();
@@ -279,6 +218,11 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
           {r.steps.map((st) => (
             <StepRow key={st.id} step={st} onDone={onDone} />
           ))}
+          {r.subject === "budget" && r.steps[0] && (
+            <div className="pl-4 md:pl-7">
+              <BudgetInDecisione stepId={r.steps[0].id} />
+            </div>
+          )}
           {r.status === "pending" && (r.can_withdraw || r.can_remind || r.due_at) && (
             <div className="flex flex-col gap-2 pl-4 md:pl-7">
               <RemindApproval request={r} onDone={onDone} />
@@ -464,6 +408,9 @@ export function describe(
           ? h("approvalDecidedComment", { decision: decisionName(s(added?.decision)), comment: s(added.comment) })
           : h("approvalDecided", { decision: decisionName(s(added?.decision)) });
     case "field":
+      if (field === "estimate_over")
+        return t("datiDomanda.historyOver", { estimate: euro(Number(added?.estimate_cents) || 0), excess: euro(Number(added?.excess_cents) || 0), reason: s(added?.reason ?? "") });
+      if (field === "demand" && added?.reason) return t("datiDomanda.history", { reason: s(added.reason) });
       return field === "demand"
         ? h("field.demand")
         : field === "impact"

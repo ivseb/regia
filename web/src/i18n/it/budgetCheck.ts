@@ -1,9 +1,7 @@
-// Il budget nella Sintesi e il controllo «serve il budget approvato» (verifica di usabilità, N2 e G5):
-// SchedaBudget.tsx, Scheda.tsx, ElementSections.tsx (conferma all'avvio).
+// Il budget nella Sintesi e il controllo «serve il budget approvato» (verifica di usabilità, N2 e G5).
 import type { Source } from "../types";
 
 export default {
-  "scheda.action.budget_unapproved": "Budget non approvato",
   "budgetCheck.warning": "Budget non approvato.",
   "budgetCheck.warningState.nessuno": "La richiesta non ha ancora un budget: preparalo in Finanza e mandalo in approvazione.",
   "budgetCheck.warningState.bozza": "La proposta di budget è ancora in bozza: completala e mandala in approvazione.",

@@ -18,6 +18,7 @@ func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	// approval.Service.Withdraw e Remind (internal/engine/approval/ritira.go, solleciti.go).
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/withdraw", inTenant(s.withdrawApproval))
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/remind", inTenant(s.remindApproval))
+	s.approvalBudgetRoutes(mux) // righe del budget per chi decide (approvazioni_budget.go)
 }
 
 func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

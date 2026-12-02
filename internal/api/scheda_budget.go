@@ -91,6 +91,10 @@ func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if b.Warning {
 		out.Missing = append(out.Missing, SummaryAction{Kind: "budget_unapproved", Detail: st.State, Remedy: &engine.Remedy{Kind: "budget"}})
 	}
+	// La stima è salita oltre l'importo approvato: serve una nuova approvazione (G5).
+	if !closed && approved != nil && estimate != nil && *estimate > *approved {
+		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_over", Count: int(*estimate - *approved), Tab: "dettagli"})
+	}
 	if out.Decision != nil {
 		out.Decision.EstimateCents, out.Decision.ApprovedCents = estimate, approved
 		out.Decision.BudgetCents, out.Decision.BudgetState = b.TotalCents, st.State

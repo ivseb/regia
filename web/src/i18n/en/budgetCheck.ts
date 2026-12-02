@@ -1,9 +1,8 @@
-// The budget in the request summary and the “approved budget required” check (usability review, N2 and G5).
+// Il budget nella Sintesi e il controllo «serve il budget approvato» (verifica di usabilità, N2 e G5).
 import type { Translation } from "../types";
-import type it from "../it/controllo-budget";
+import type it from "../it/budgetCheck";
 
 export default {
-  "scheda.action.budget_unapproved": "Budget not approved",
   "budgetCheck.warning": "Budget not approved.",
   "budgetCheck.warningState.nessuno": "The request has no budget yet: prepare it in Finance and submit it for approval.",
   "budgetCheck.warningState.bozza": "The budget proposal is still a draft: complete it and submit it for approval.",

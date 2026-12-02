@@ -49,7 +49,7 @@ function Stat({ label, value, tone, children }: { label: string; value: ReactNod
 }
 
 function actionText(a: SummaryAction): string {
-  return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "", step: a.step ?? a.who ?? "" }) ?? a.kind;
+  return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "", step: a.step ?? a.who ?? "", amount: euro(a.count ?? 0) }) ?? a.kind;
 }
 
 /** Il pulsante di un blocco: porta dove si rimedia (G4), nella scheda giusta o fuori (budget, ruoli). */

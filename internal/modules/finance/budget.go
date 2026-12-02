@@ -548,6 +548,76 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"outcome": outcome, "approval_request_id": reqID}})
 }
 
+// BudgetReview è un budget portato in decisione, con la versione precedente per il confronto
+// (verifica di usabilità, G6): chi decide vede le righe senza avere il permesso della finanza.
+type BudgetReview struct {
+	Budget   *Budget `json:"budget"`
+	Previous *Budget `json:"previous"`
+	// Changes: per categoria, il totale prima e dopo (solo le categorie che cambiano).
+	Changes []BudgetChange `json:"changes"`
+}
+
+// BudgetChange è la differenza di una categoria tra la versione precedente e quella in decisione.
+type BudgetChange struct {
+	Category    string `json:"category"`
+	BeforeCents int64  `json:"before_cents"`
+	AfterCents  int64  `json:"after_cents"`
+}
+
+// BudgetForApproval restituisce il budget della richiesta di approvazione indicata e la versione
+// precedente. Chi chiama ha già verificato che l'attore possa vedere la richiesta (approval.StepRequest).
+func (s *Service) BudgetForApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) (*BudgetReview, error) {
+	var id string
+	if err := tx.QueryRow(ctx, `select id::text from budgets where approval_request_id = $1`, requestID).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.ErrNotFound
+		}
+		return nil, err
+	}
+	b, err := s.Budget(ctx, tx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	out := &BudgetReview{Budget: b, Changes: []BudgetChange{}}
+	prevID := ""
+	if b.BasedOnID != nil {
+		prevID = *b.BasedOnID
+	} else if err := tx.QueryRow(ctx, `select id::text from budgets where element_id = $1 and fiscal_year_id = $2 and id <> $3
+		and status in ('approved', 'superseded') and (kind = 'forecast') = ($4 = 'forecast') and version < $5
+		order by version desc limit 1`, b.ElementID, b.FiscalYearID, b.ID, b.Kind, b.Version).Scan(&prevID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	before := map[string]int64{}
+	if prevID != "" {
+		if out.Previous, err = s.Budget(ctx, tx, actor, prevID); err != nil {
+			return nil, err
+		}
+		for _, l := range out.Previous.Lines {
+			before[l.Category] += l.AmountCents
+		}
+	}
+	after, order := map[string]int64{}, []string{}
+	for _, l := range b.Lines {
+		if _, seen := after[l.Category]; !seen {
+			order = append(order, l.Category)
+		}
+		after[l.Category] += l.AmountCents
+	}
+	for c := range before {
+		if _, seen := after[c]; !seen {
+			order = append(order, c)
+		}
+	}
+	if out.Previous != nil {
+		for _, c := range order {
+			if before[c] != after[c] {
+				out.Changes = append(out.Changes, BudgetChange{Category: c, BeforeCents: before[c], AfterCents: after[c]})
+			}
+		}
+	}
+	return out, nil
+}
+
 // ---------------------------------------------------------------------
 // Trasferimenti
 // ---------------------------------------------------------------------

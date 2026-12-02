@@ -134,6 +134,10 @@ type Data struct {
 	Currency           *string  `json:"currency,omitempty"`
 	// BudgetPeriodID è il periodo di budget di competenza; "" lo toglie.
 	BudgetPeriodID *string `json:"budget_period_id,omitempty"`
+	// Reason: perché cambiano i dati. Obbligatoria quando cambia l'obbligo normativo, e quando cambia
+	// la stima di una richiesta già approvata (verifica di usabilità, G5 e G7; dati_modifica.go).
+	// Driver, scadenza normativa e data desiderata "" si svuotano.
+	Reason *string `json:"reason,omitempty"`
 }
 
 // NewRequest è una nuova business request.
@@ -149,11 +153,11 @@ type NewRequest struct {
 var drivers = map[string]bool{"strategic": true, "regulatory": true, "operational": true, "efficiency": true, "risk": true}
 
 func (d Data) validate() error {
-	if d.Driver != nil && !drivers[*d.Driver] {
+	if d.Driver != nil && *d.Driver != "" && !drivers[*d.Driver] {
 		return engine.InvalidValue("driver", "valore non ammesso (strategic, regulatory, operational, efficiency, risk)")
 	}
 	for name, v := range map[string]*string{"regulatory_deadline": d.RegulatoryDeadline, "desired_date": d.DesiredDate} {
-		if v != nil {
+		if v != nil && *v != "" { // "" svuota la data
 			if _, err := time.Parse(time.DateOnly, *v); err != nil {
 				return engine.DateInvalid(name, "data non valida, formato AAAA-MM-GG")
 			}
@@ -232,10 +236,17 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := d.validate(); err != nil {
 		return err
 	}
+	chk, err := s.checkChange(ctx, tx, el.ID, &d)
+	if err != nil {
+		return err
+	}
 	if err := s.writeData(ctx, tx, el.ID, d); err != nil {
 		return err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "demand", d, nil); err != nil {
+		return err
+	}
+	if err := s.recordOver(ctx, tx, actor, el, chk, d); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "demand.update", EntityType: TypeKey, EntityID: el.ID,
@@ -245,10 +256,10 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 func (s *Service) writeData(ctx context.Context, tx pgx.Tx, elementID string, d Data) error {
 	_, err := tx.Exec(ctx, `update ext_demand set
 		requesting_unit_id   = case when $2::text = '' then null else coalesce($2::text::uuid, requesting_unit_id) end,
-		driver               = coalesce($3, driver),
+		driver               = case when $3::text = '' then null else coalesce($3::text, driver) end,
 		is_mandatory         = coalesce($4, is_mandatory),
-		regulatory_deadline  = coalesce($5::date, regulatory_deadline),
-		desired_date         = coalesce($6::date, desired_date),
+		regulatory_deadline  = case when $5::text = '' then null else coalesce($5::text::date, regulatory_deadline) end,
+		desired_date         = case when $6::text = '' then null else coalesce($6::text::date, desired_date) end,
 		estimate_low_cents   = coalesce($7, estimate_low_cents),
 		estimate_high_cents  = coalesce($8, estimate_high_cents),
 		estimate_effort_days = coalesce($9, estimate_effort_days),
