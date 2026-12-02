@@ -2,11 +2,17 @@
 // (nav.ts) e dall'indice delle impostazioni (casa/indice.ts), che girano nei test senza il resto dell'app.
 import type { Me } from "./api";
 
-export type ConfigArea = "processes" | "reviews" | "requirements" | "devsecops" | "approvals" | "portal" | "governance" | "organization";
+export type ConfigArea =
+  | "processes" | "reviews" | "requirements" | "devsecops" | "approvals" | "portal" | "governance" | "organization"
+  // Verifica di usabilità (F23): conformità, rischi, continuità e documenti (aree intere).
+  | "compliance" | "risks" | "continuity" | "documents";
 export type ConfigKind = "process" | "review_template" | "review_type" | "requirements_catalog" | "approval_policy" | "portal_entry" | "governance_body";
 
 /** Le aree nell'ordine in cui si mostrano. */
-export const CONFIG_AREAS: ConfigArea[] = ["processes", "reviews", "requirements", "devsecops", "approvals", "portal", "governance", "organization"];
+export const CONFIG_AREAS: ConfigArea[] = [
+  "processes", "reviews", "requirements", "devsecops", "approvals", "portal", "governance", "organization",
+  "compliance", "risks", "continuity", "documents",
+];
 /** Tipi di oggetto per area (DevSecOps: solo l'area intera). */
 export const AREA_KINDS: Record<ConfigArea, ConfigKind[]> = {
   processes: ["process"],
@@ -17,6 +23,10 @@ export const AREA_KINDS: Record<ConfigArea, ConfigKind[]> = {
   portal: ["portal_entry"],
   governance: ["governance_body"],
   organization: [],
+  compliance: [],
+  risks: [],
+  continuity: [],
+  documents: [],
 };
 
 export type ConfigObject = { area: ConfigArea; kind: ConfigKind | ""; key: string; name: string };
@@ -57,6 +67,10 @@ const AREA_PERM: Record<ConfigArea, string> = {
   portal: "portfolio.admin",
   governance: "portfolio.admin",
   organization: "finance.write",
+  compliance: "grc.admin",
+  risks: "risk.admin",
+  continuity: "continuity.admin",
+  documents: "",
 };
 
 /** La persona gestisce tutta l'area (permesso d'area o incarico sull'area intera). */

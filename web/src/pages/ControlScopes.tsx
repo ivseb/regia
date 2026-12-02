@@ -1,0 +1,131 @@
+// «Dove serve» del controllo con «Non si applica qui» (verifica di usabilità, G31).
+//
+// Ogni perimetro in cui il controllo serve (un'applicazione, un processo, un'entità legale o
+// tutta l'organizzazione) si può dichiarare «non applicabile», con la motivazione. La rotta è
+// PUT /grc/controls/{ref}/scopes: l'elenco intero delle decisioni a mano sostituisce quello di
+// prima, quindi qui si rimandano anche le altre. Se le modifiche sensibili chiedono il sì di un
+// secondo responsabile (quattro occhi, voce «control_applicability»), la decisione resta in
+// attesa e la riga di ProposteInAttesa lo dice.
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { grcApi, type ControlView, type DecisionView, type Scope, type ScopeDecision } from "../grcApi";
+import { isProposed } from "../quattroOcchiModel";
+import { ErrorNote, SectionTitle, date } from "../ui";
+import { tr } from "../i18n/core";
+import { scopeLabel } from "./grc-ui";
+import { ProposteInAttesa } from "./QuattroOcchi";
+
+const scopeId = (s: Scope) => `${s.kind}:${s.id ?? ""}`;
+
+/** Le decisioni a mano (senza regola) come le vuole la rotta. */
+function manual(c: ControlView): ScopeDecision[] {
+  return c.scopes
+    .filter((d) => !d.rule)
+    .map((d) => ({ scope: d.scope.kind, target: d.scope.id, status: d.status as ScopeDecision["status"], justification: d.justification || undefined }));
+}
+
+export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [proposed, setProposed] = useState(false);
+  const save = useMutation({
+    mutationFn: (items: ScopeDecision[]) => grcApi.setControlScopes(refKey, items),
+    onSuccess: (r) => {
+      setProposed(isProposed(r));
+      setOpen(null);
+      setReason("");
+      qc.invalidateQueries({ queryKey: ["grc"] });
+      qc.invalidateQueries({ queryKey: ["config-proposals"] });
+      qc.invalidateQueries({ queryKey: ["element", refKey] });
+      qc.invalidateQueries({ queryKey: ["activity"] });
+    },
+  });
+  if (!c.operational) return <p className="m-0 text-[13px] text-muted">{tr("governance.compliancesections.il_controllo_copre_i_requisiti", { phase: c.phase })}</p>;
+  const excluded = c.scopes.filter((d) => d.status === "not_applicable");
+  const exclude = (s: Scope) => {
+    const others = manual(c).filter((d) => `${d.scope}:${d.target ?? ""}` !== scopeId(s));
+    save.mutate([...others, { scope: s.kind, target: s.id, status: "not_applicable", justification: reason.trim() }]);
+  };
+  const include = (d: DecisionView) => save.mutate(manual(c).filter((x) => `${x.scope}:${x.target ?? ""}` !== scopeId(d.scope)));
+  return (
+    <section className="flex flex-col gap-2" aria-label={tr("governance.compliancesections.dove_serve")}>
+      <SectionTitle>{tr("governance.compliancesections.dove_serve")}</SectionTitle>
+      <ProposteInAttesa kinds={["control_applicability"]} objKey={refKey} />
+      {proposed && (
+        <p role="status" className="m-0 text-[12.5px] text-muted" data-testid="perimetro-in-attesa">
+          {tr("usabilita.b4.scopes.inAttesa")}
+        </p>
+      )}
+      {c.needs.length === 0 && <p className="m-0 text-muted">{tr("governance.compliancesections.i_requisiti_collegati_non_si")}</p>}
+      <ul className="m-0 flex list-none flex-col p-0">
+        {c.needs.map((n) => {
+          const id = scopeId(n.scope);
+          return (
+            <li key={id} className="flex flex-col gap-1 border-b border-hair py-1.5" data-testid="perimetro">
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-medium">{scopeLabel(n.scope)}</span>
+                <span className={`text-[12.5px] ${n.status === "ok" ? "text-ok" : n.status === "expiring" ? "text-flag" : "text-danger"}`}>
+                  {n.status === "ok" ? tr("governance.compliancesections.evidenza_valida") : n.status === "expiring" ? tr("governance.compliancesections.evidenza_in_scadenza") : tr("governance.compliancesections.manca_un_evidenza_valida")}
+                </span>
+                {c.can.edit && open !== id && (
+                  <button
+                    className="ml-auto text-[12.5px] text-accent"
+                    onClick={() => {
+                      setOpen(id);
+                      setReason("");
+                    }}
+                  >
+                    {tr("usabilita.b4.scopes.nonSiApplica")}
+                  </button>
+                )}
+              </span>
+              <span className="font-mono text-[11.5px] text-muted">{n.requirements.join(", ")}</span>
+              {open === id && (
+                <form
+                  className="flex flex-col gap-2 border-l-2 border-accent pl-3"
+                  onSubmit={(e: FormEvent) => {
+                    e.preventDefault();
+                    exclude(n.scope);
+                  }}
+                >
+                  <label className="flex flex-col gap-1">
+                    <span className="label">{tr("usabilita.b4.scopes.motivazione", { scope: scopeLabel(n.scope) })}</span>
+                    <textarea className="field min-h-16" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button className="btn btn-primary" disabled={save.isPending || !reason.trim()}>{tr("usabilita.b4.scopes.conferma")}</button>
+                    <button type="button" className="btn" onClick={() => setOpen(null)}>{tr("governance.compliance.annulla")}</button>
+                  </div>
+                </form>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {excluded.length > 0 && (
+        <>
+          <span className="label mt-2 text-muted">{tr("usabilita.b4.scopes.esclusi")}</span>
+          <ul className="m-0 flex list-none flex-col p-0" data-testid="perimetri-esclusi">
+            {excluded.map((d) => (
+              <li key={scopeId(d.scope)} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-medium">{scopeLabel(d.scope)}</span>
+                  <span className="text-[12.5px] text-muted">{d.rule ? tr("usabilita.b4.scopes.daRegola", { rule: d.rule }) : tr("usabilita.b4.scopes.nonApplicabile")}</span>
+                  {c.can.edit && !d.rule && (
+                    <button className="ml-auto text-[12.5px] text-accent" disabled={save.isPending} onClick={() => include(d)}>
+                      {tr("usabilita.b4.scopes.riapplica")}
+                    </button>
+                  )}
+                </span>
+                {d.justification && <span className="text-[12.5px]">«{d.justification}»</span>}
+                {d.decided_by && <span className="text-[11.5px] text-muted">{tr("usabilita.b4.scopes.decisoDa", { who: d.decided_by, date: date(d.decided_at) })}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <ErrorNote error={save.error} />
+    </section>
+  );
+}

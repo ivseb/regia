@@ -51,6 +51,10 @@ const AREA_HOME: Record<ConfigArea, string> = {
   portal: "/configurazione/portale",
   governance: "/governance",
   organization: "/configurazione/calendari",
+  compliance: "/conformita",
+  risks: "/rischi",
+  continuity: "/architettura/continuita",
+  documents: "/documenti",
 };
 
 /** Per un oggetto, la pagina in cui si modifica (dove la rotta lo permette). */

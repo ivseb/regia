@@ -32,6 +32,14 @@ const (
 	AreaGovernance   = "governance"
 	// AreaOrganization: il calendario aziendale (area intera, nessun oggetto).
 	AreaOrganization = "organization"
+	// Aree intere della verifica di usabilità (F23, migrazione 0185): conformità, rischi,
+	// continuità e documenti. Le prime tre valgono il permesso del modulo (grc.admin,
+	// risk.admin, continuity.admin, internal/platform/auth/config_owners.go); i documenti
+	// danno i modelli di pagina di tutti gli spazi.
+	AreaCompliance = "compliance"
+	AreaRisks      = "risks"
+	AreaContinuity = "continuity"
+	AreaDocuments  = "documents"
 )
 
 // Tipi di oggetto delegabili.
@@ -51,6 +59,9 @@ const (
 	permDevsecopsKey    = "devsecops.admin"
 	permPortfolioKey    = "portfolio.admin"
 	permFinanceWriteKey = "finance.write"
+	permGRCAdminKey     = "grc.admin"
+	permRiskAdminKey    = "risk.admin"
+	permContinuityKey   = "continuity.admin"
 )
 
 // AreaKinds: tipi di oggetto che ogni area ammette (DevSecOps: solo l'area intera).
@@ -63,10 +74,15 @@ var AreaKinds = map[string][]string{
 	AreaPortal:       {KindPortalEntry},
 	AreaGovernance:   {KindGovernanceBody},
 	AreaOrganization: {},
+	AreaCompliance:   {},
+	AreaRisks:        {},
+	AreaContinuity:   {},
+	AreaDocuments:    {},
 }
 
 // AreaOrder: l'ordine in cui le aree si mostrano.
-var AreaOrder = []string{AreaProcesses, AreaReviews, AreaRequirements, AreaDevsecops, AreaApprovals, AreaPortal, AreaGovernance, AreaOrganization}
+var AreaOrder = []string{AreaProcesses, AreaReviews, AreaRequirements, AreaDevsecops, AreaApprovals, AreaPortal, AreaGovernance, AreaOrganization,
+	AreaCompliance, AreaRisks, AreaContinuity, AreaDocuments}
 
 // areaPerm è il permesso globale che dà la configurazione di tutta l'area. Le approvazioni
 // non ne hanno uno solo (dipende dall'iter: approval.AdminPerm): le gestisce il loro pacchetto.
@@ -78,6 +94,9 @@ var areaPerm = map[string]string{
 	AreaPortal:       permPortfolioKey,
 	AreaGovernance:   permPortfolioKey,
 	AreaOrganization: permFinanceWriteKey,
+	AreaCompliance:   permGRCAdminKey,
+	AreaRisks:        permRiskAdminKey,
+	AreaContinuity:   permContinuityKey,
 }
 
 // ConfigRef è un'area (Kind e Key vuoti) o un oggetto di un'area.

@@ -152,10 +152,21 @@ func pair(field string, m *Matrix, l, i *int) (*int16, *int16, error) {
 	return &a, &b, nil
 }
 
-// CreateRisk crea un rischio nel registro (risk.admin), con la valutazione inerente se c'è.
+// CreateRisk crea un rischio nel registro, con la valutazione inerente se c'è.
+//
+// Il risk manager (risk.admin) compila tutto. Chi crea elementi (element.write) lo segnala,
+// come un incidente (verifica di usabilità, F18): titolo, descrizione, categoria, matrice,
+// valutazione inerente e le applicazioni, gli asset o i fornitori esposti. Titolare, residuo
+// e trattamento li decide poi il risk manager.
 func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RiskInput) (*RiskView, error) {
-	if err := requireAdmin(actor); err != nil {
-		return nil, err
+	admin := actor.Has(PermAdmin)
+	if !admin && !actor.Has(rbac.ElementWrite) {
+		return nil, engine.ErrForbidden
+	}
+	if !admin && (deref(in.OwnerID) != "" || in.ResidualLikelihood != nil || in.ResidualImpact != nil || in.Treatment != nil ||
+		in.TreatmentPlan != nil || in.TreatmentDue != nil || in.ReviewDue != nil) {
+		return nil, engine.InvalidCode("validation.risk.report_fields", "owner_id",
+			"chi segnala un rischio indica titolo, descrizione, categoria, valutazione inerente e cosa è esposto: titolare, residuo e trattamento li decide il risk manager")
 	}
 	if ok, err := typeExists(ctx, tx, RiskType); err != nil {
 		return nil, err
@@ -185,14 +196,14 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	for _, t := range in.Targets {
-		if err := s.LinkRisk(ctx, tx, actor, el.ID, t); err != nil {
+		if err := s.linkRisk(ctx, tx, actor, el.ID, t, !admin); err != nil {
 			return nil, err
 		}
 	}
 	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "risk.create", RiskType, el.ID, map[string]any{"matrix": m.Key}); err != nil {
+	if err := audited(ctx, tx, actor, "risk.create", RiskType, el.ID, map[string]any{"matrix": m.Key, "reported": !admin}); err != nil {
 		return nil, err
 	}
 	return s.RiskView(ctx, tx, actor, el.ID)
@@ -367,6 +378,12 @@ func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
+	return s.linkRisk(ctx, tx, actor, riskID, target, false)
+}
+
+// linkRisk collega il rischio (permesso già controllato). Chi segnala (reported) collega solo
+// ciò che è esposto: applicazioni, asset e fornitori, non i controlli che lo mitigano.
+func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, target string, reported bool) error {
 	t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 	if errors.Is(err, engine.ErrNotFound) {
 		return engine.NotFound("target", "element", "elemento %q inesistente", target)
@@ -378,6 +395,9 @@ func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	case AppType, AssetType, ProviderType:
 		_, err = relate(ctx, tx, actor, RelRiskOf, riskID, t.ID)
 	case ControlType:
+		if reported {
+			return engine.InvalidCode("validation.risk.report_controls", "target", "i controlli che mitigano il rischio li collega il risk manager")
+		}
 		_, err = relate(ctx, tx, actor, RelMitigates, t.ID, riskID)
 	default:
 		return engine.InvalidParams("validation.risk.link_target_kind", "target", map[string]any{"kind": t.TypeName}, "un rischio si collega ad applicazioni, asset, fornitori ICT o controlli (non a %s)", t.TypeName)

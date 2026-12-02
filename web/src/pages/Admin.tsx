@@ -28,6 +28,7 @@ import { SostitutiSection } from "./Sostituti";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
+import { SospensioneConConsegne } from "./Consegne";
 
 export type AdminTab = "membri" | "ruoli" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
 export const ADMIN_TABS: AdminTab[] = ["membri", "ruoli", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
@@ -625,9 +626,8 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
             <span className="text-[12.5px] text-muted">
               {t("configurazione.admin.laSospensioneChiudeLe")}
             </span>
-            <div>
-              <ConfirmButton label={t("configurazione.admin.sospendi")} confirm={t("configurazione.admin.sospendiOra")} danger pending={suspend.isPending} onConfirm={() => suspend.mutate()} />
-            </div>
+            {/* Prima della sospensione: cosa resta senza responsabile e a chi passarlo (G36). */}
+            <SospensioneConConsegne memberId={x.id} pending={suspend.isPending} onSuspend={() => suspend.mutate()} />
           </div>
         )}
       </section>

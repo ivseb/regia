@@ -19,6 +19,7 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { ABSENCE_KINDS, addDays, isoDay, tempoApi, type Absence, type TeamMember, type TeamView } from "../tempoApi";
+import { ArchiviaTeam, TeamArchiviati } from "./TeamArchivio";
 
 const fmtH = (h: number) => h.toLocaleString(loc(), { maximumFractionDigits: 1 });
 
@@ -81,17 +82,21 @@ export function TeamsPage() {
         {teams.isPending && <Loading className="m-0 text-muted" />}
         {teams.data?.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.teamspage.noTeams")}</p>}
         {teams.data?.items.map((team) => (
-          <TeamSection
-            key={team.id}
-            t={team}
-            people={people}
-            busy={save.isPending || remove.isPending}
-            onSave={(m) => save.mutate({ team: team.id, m })}
-            onRemove={(member) => remove.mutate({ team: team.id, member })}
-            onCreateSpace={(model) => createSpace.mutate({ team: team.id, model })}
-            creating={createSpace.isPending}
-          />
+          <div key={team.id} className="flex flex-col gap-1">
+            <TeamSection
+              t={team}
+              people={people}
+              busy={save.isPending || remove.isPending}
+              onSave={(m) => save.mutate({ team: team.id, m })}
+              onRemove={(member) => remove.mutate({ team: team.id, member })}
+              onCreateSpace={(model) => createSpace.mutate({ team: team.id, model })}
+              creating={createSpace.isPending}
+            />
+            {/* Doppioni e team sciolti si archiviano (verifica di usabilità, F20). */}
+            {canCreate && <ArchiviaTeam id={team.id} name={team.name} />}
+          </div>
         ))}
+        {canCreate && <TeamArchiviati />}
         <Absences canPickOthers />
       </div>
     </>

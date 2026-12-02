@@ -23,6 +23,7 @@ import { AuditBox } from "./AuditPanels";
 import { FrameworkSelect, RequirementSelect, useFrameworkItems } from "./RequirementPicker";
 import { tr, type Key } from "../i18n/core";
 import { collab, orgApi } from "../api";
+import { ControlScopes } from "./ControlScopes";
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -60,7 +61,7 @@ export function ControlSection({ refKey }: { refKey: string }) {
       <ProposalBox refKey={refKey} />
       <AuditBox refKey={refKey} />
       <MappedRequirements c={c} refKey={refKey} />
-      <Needs c={c} />
+      <ControlScopes c={c} refKey={refKey} />
       <EvidenceList c={c} refKey={refKey} />
     </div>
   );
@@ -368,29 +369,6 @@ function AddRequirements({ onAdd }: { onAdd: (rows: ReqRow[]) => void }) {
         {tr("selettori.aggiungi")}
       </button>
     </div>
-  );
-}
-
-function Needs({ c }: { c: ControlView }) {
-  if (!c.operational) return <p className="m-0 text-[13px] text-muted">{tr("governance.compliancesections.il_controllo_copre_i_requisiti", { phase: c.phase })}</p>;
-  return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle>{tr("governance.compliancesections.dove_serve")}</SectionTitle>
-      {c.needs.length === 0 && <p className="m-0 text-muted">{tr("governance.compliancesections.i_requisiti_collegati_non_si")}</p>}
-      <ul className="m-0 flex list-none flex-col p-0">
-        {c.needs.map((n) => (
-          <li key={`${n.scope.kind}:${n.scope.id}`} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-medium">{scopeLabel(n.scope)}</span>
-              <span className={`text-[12.5px] ${n.status === "ok" ? "text-ok" : n.status === "expiring" ? "text-flag" : "text-danger"}`}>
-                {n.status === "ok" ? tr("governance.compliancesections.evidenza_valida") : n.status === "expiring" ? tr("governance.compliancesections.evidenza_in_scadenza") : tr("governance.compliancesections.manca_un_evidenza_valida")}
-              </span>
-            </span>
-            <span className="font-mono text-[11.5px] text-muted">{n.requirements.join(", ")}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

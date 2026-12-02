@@ -156,6 +156,11 @@ func (s *Service) Templates(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	// I modelli di tutti gli spazi: l'amministratore e chi è responsabile dell'area «Documenti».
+	global, err := engine.CanConfigure(ctx, tx, actor, engine.AreaDocuments, "", "")
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `
 		select t.id, coalesce(s.key, ''), t.key, t.name, t.description, t.body, t.controlled, t.review_months, t.archived
 		from kb_templates t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
@@ -168,7 +173,7 @@ func (s *Service) Templates(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		var t Template
 		err := r.Scan(&t.ID, &t.SpaceKey, &t.Key, &t.Name, &t.Description, &t.Body, &t.Controlled, &t.ReviewMonths, &t.Archived)
 		if t.SpaceKey == "" {
-			t.CanEdit = actor.Has("*") || actor.Has("tenant.admin")
+			t.CanEdit = global
 		} else {
 			t.CanEdit = sp.Rights.Manage
 		}
@@ -224,7 +229,9 @@ func (s *Service) CreateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := validMonths(in.ReviewMonths); err != nil {
 		return nil, err
 	}
-	t.ReviewMonths = in.ReviewMonths
+	if in.ReviewMonths != nil && *in.ReviewMonths > 0 {
+		t.ReviewMonths = in.ReviewMonths
+	}
 	t.ID = db.NewID()
 	tag, err := tx.Exec(ctx, `insert into kb_templates (tenant_id, id, space_id, key, name, description, body, controlled, review_months, ordinal)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, (select coalesce(max(ordinal), 0) + 10 from kb_templates where space_id = $2))
@@ -242,8 +249,9 @@ func (s *Service) CreateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return &t, nil
 }
 
+// validMonths: da 1 a 60 mesi; 0 vuol dire «nessuna revisione periodica» (si salva vuoto).
 func validMonths(m *int) error {
-	if m != nil && (*m < 1 || *m > 60) {
+	if m != nil && (*m < 0 || *m > 60) {
 		return engine.OutOfRange("review_months", 1, 60, "la revisione periodica va da 1 a 60 mesi")
 	}
 	return nil
@@ -263,8 +271,8 @@ func (s *Service) UpdateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if spaceID == nil {
-		if !actor.Has("*") && !actor.Has("tenant.admin") {
-			return nil, engine.ErrForbidden
+		if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaDocuments, "", ""); err != nil {
+			return nil, err
 		}
 	} else {
 		sp, err := s.space(ctx, tx, actor, spaceKey)
@@ -296,7 +304,7 @@ func (s *Service) UpdateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if _, err := tx.Exec(ctx, `update kb_templates set name = coalesce($2, name), description = coalesce($3, description),
 		body = coalesce($4, body), controlled = coalesce($5, controlled),
-		review_months = case when $6::boolean then $7 else review_months end, archived = coalesce($8, archived)
+		review_months = case when $6::boolean then nullif($7::int, 0) else review_months end, archived = coalesce($8, archived)
 		where id = $1`, id, name, in.Description, body, in.Controlled, in.ReviewMonths != nil, in.ReviewMonths, in.Archived); err != nil {
 		return nil, err
 	}

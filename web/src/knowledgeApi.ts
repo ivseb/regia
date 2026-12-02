@@ -17,6 +17,8 @@ export type Space = {
   pages: number;
   updated_at: string | null;
   rights: Rights;
+  /** Archiviato (verifica di usabilità, F16): fuori dall'elenco, si ripristina dalle impostazioni. */
+  archived: boolean;
 };
 export type TreeNode = {
   id: string;
@@ -228,8 +230,10 @@ export const kb = {
   home: () => call<Home>("GET", "/kb/home"),
   spaces: () => call<{ items: Space[] }>("GET", "/kb/spaces"),
   createSpace: (s: { key: string; name: string; description?: string; access?: string }) => call<Space>("POST", "/kb/spaces", s),
-  updateSpace: (key: string, s: { name?: string; description?: string; access?: string; lead_id?: string }) =>
+  updateSpace: (key: string, s: { name?: string; description?: string; access?: string; lead_id?: string; archived?: boolean }) =>
     call<Space>("PATCH", `/kb/spaces/${q(key)}`, s),
+  /** Gli spazi archiviati che chi guarda amministra (per ripristinarli). */
+  archivedSpaces: () => call<{ items: Space[] }>("GET", "/kb/archived-spaces"),
   tree: (key: string) => call<SpaceView>("GET", `/kb/spaces/${q(key)}`),
   access: (key: string) => call<{ items: AccessEntry[] }>("GET", `/kb/spaces/${q(key)}/access`),
   grant: (key: string, g: { role: string; member_id?: string; group_id?: string }) =>
