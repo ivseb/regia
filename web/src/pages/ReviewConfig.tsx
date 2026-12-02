@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
 import { OwnerLine } from "./ResponsabiliUi";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
@@ -63,9 +64,20 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
         {cfg.data && tab === "team" && <Teams cfg={cfg.data} />}
         {cfg.data && tab === "tipi" && <Types cfg={cfg.data} />}
         {cfg.data && tab === "modelli" && <Templates cfg={cfg.data} selected={template} />}
+        {cfg.data && <ReviewRecent cfg={cfg.data} tab={tab} template={template} />}
       </div>
     </>
   );
+}
+
+/** «Ultime modifiche qui»: del modello aperto nella scheda Modelli, di tutta l'area nelle altre. */
+function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTab; template?: string }) {
+  if (tab === "modelli") {
+    const key = template ?? cfg.templates[0]?.key;
+    const can = cfg.templates.find((x) => x.key === key)?.can_edit ?? cfg.can_edit;
+    return <UltimeModifiche className="mt-8" area="reviews" kind={key ? "review_template" : undefined} objectKey={key} enabled={can} />;
+  }
+  return <UltimeModifiche className="mt-8" area="reviews" enabled={cfg.can_edit} />;
 }
 
 function useRefresh() {

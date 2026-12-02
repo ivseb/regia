@@ -1,0 +1,119 @@
+package audit
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// Ogni azione scritta nel registro deve avere l'etichetta in italiano e in inglese: il registro
+// di audit (web/src/pages/AuditLog.tsx) e il riquadro «Ultime modifiche qui» la mostrano al posto
+// del codice. Chi aggiunge un'azione nuova aggiunge la chiave
+// `configurazione.audit.action.<azione>` in un web/src/i18n/{it,en}/configurazione-*.ts
+// (vedi docs/sviluppo/registro-config.md).
+
+var reChiaveEtichetta = regexp.MustCompile(`"configurazione\.audit\.action\.([a-z_.0-9]+)"\s*:\s*"([^"]*)"`)
+
+// etichette legge le etichette di una lingua da tutti i file configurazione*.ts.
+func etichette(t *testing.T, root, lingua string) map[string]string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(root, "web", "src", "i18n", lingua, "configurazione*.ts"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("file del catalogo %s non trovati", lingua)
+	}
+	out := map[string]string{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range reChiaveEtichetta.FindAllStringSubmatch(string(b), -1) {
+			out[m[1]] = m[2]
+		}
+	}
+	return out
+}
+
+// azioniDinamiche: le azioni composte a runtime («"timesheet." + stato»); il codice non le
+// scrive per intero, quindi si elencano qui i valori possibili. Chi aggiunge un valore lo
+// aggiunge anche qui.
+var azioniDinamiche = []string{
+	"timesheet.approved", "timesheet.rejected",
+	"grc.evidence.rejected", "grc.evidence.revoked",
+	"grc.control.proposal.confirmed", "grc.control.proposal.not_confirmed",
+	"exception.draft", "exception.submitted", "exception.approved", "exception.rejected", "exception.expired", "exception.revoked",
+	"plan.claim.accepted", "plan.claim.rejected", "plan.deliverable.accepted", "plan.deliverable.rejected",
+	"budget.transfer.approved", "budget.transfer.rejected", "budget.alloc_transfer.approved", "budget.alloc_transfer.rejected",
+	"page.create", "page.update", "page.restore", "page.publish",
+}
+
+// tutteLeAzioni: quelle scritte nel codice più le dinamiche.
+func tutteLeAzioni(t *testing.T) (map[string]string, *scansione) {
+	t.Helper()
+	sc := scandisciAzioni(t, radiceRepo(t))
+	out := map[string]string{}
+	for a, f := range sc.azioni {
+		out[a] = f
+	}
+	for _, a := range azioniDinamiche {
+		if _, ok := out[a]; !ok {
+			out[a] = "(dinamica)"
+		}
+	}
+	return out, sc
+}
+
+func ordina(s []string) []string {
+	out := append([]string(nil), s...)
+	sort.Strings(out)
+	return out
+}
+
+func TestOgniAzioneHaLEtichetta(t *testing.T) {
+	root := radiceRepo(t)
+	azioni, sc := tutteLeAzioni(t)
+	if len(azioni) < 200 {
+		t.Fatalf("la scansione ha trovato solo %d azioni: il controllo non funziona più", len(azioni))
+	}
+	for _, lingua := range []string{"it", "en"} {
+		et := etichette(t, root, lingua)
+		var mancano []string
+		for a, f := range azioni {
+			if strings.TrimSpace(et[a]) == "" {
+				mancano = append(mancano, a+" ("+f+")")
+			}
+		}
+		if len(mancano) > 0 {
+			t.Errorf("manca l'etichetta %s per %d azioni; aggiungi «configurazione.audit.action.<azione>» in web/src/i18n/%s/configurazione-registro-*.ts:\n  %s",
+				lingua, len(mancano), lingua, strings.Join(ordina(mancano), "\n  "))
+		}
+		// Un prefisso composto a runtime («x.» + valore) deve avere almeno una etichetta.
+		for p, f := range sc.prefissi {
+			trovato := false
+			for k := range et {
+				if strings.HasPrefix(k, p) {
+					trovato = true
+					break
+				}
+			}
+			if !trovato {
+				t.Errorf("azioni dinamiche «%s…» (%s) senza etichette %s: elenca i valori in azioniDinamiche e scrivi le etichette", p, f, lingua)
+			}
+		}
+	}
+	// Le due lingue hanno le stesse chiavi.
+	it, en := etichette(t, root, "it"), etichette(t, root, "en")
+	for k := range it {
+		if _, ok := en[k]; !ok {
+			t.Errorf("etichetta %q solo in italiano", k)
+		}
+	}
+	for k := range en {
+		if _, ok := it[k]; !ok {
+			t.Errorf("etichetta %q solo in inglese", k)
+		}
+	}
+}

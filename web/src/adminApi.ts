@@ -96,7 +96,10 @@ export type AuditItem = {
   payload: Record<string, unknown>;
 };
 export type AuditPage = { items: AuditItem[]; next_before?: number; actors: Record<string, string> };
-export type AuditFilter = { action?: string; entity_type?: string; entity_id?: string; actor?: string; from?: string; to?: string };
+export type AuditFilter = { action?: string; entity_type?: string; entity_id?: string; actor?: string; from?: string; to?: string; area?: string };
+/** Un evento del riquadro «Ultime modifiche qui» (GET /config-audit): con il nome di chi e l'area. */
+export type ConfigAuditItem = AuditItem & { area: string; actor_name: string | null };
+export type ConfigAuditPage = { items: ConfigAuditItem[]; can_audit: boolean };
 export type ChainStatus = { entries: number; broken_seq: number | null; last_seq: number | null; last_hash: string | null; intact: boolean };
 
 export const adminApi = {
@@ -140,6 +143,15 @@ export const adminApi = {
     if (before) p.set("before", String(before));
     p.set("limit", "100");
     return call<AuditPage>("GET", `/audit?${p.toString()}`);
+  },
+  /** Ultime modifiche di un'area o di un oggetto (403 per chi non può configurarli). */
+  configAudit: (area: string, kind?: string, key?: string, limit = 5) => {
+    const p = new URLSearchParams({ area, limit: String(limit) });
+    if (kind && key) {
+      p.set("kind", kind);
+      p.set("key", key);
+    }
+    return call<ConfigAuditPage>("GET", `/config-audit?${p.toString()}`);
   },
   verifyAudit: () => call<ChainStatus>("GET", "/audit/verify"),
 };

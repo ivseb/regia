@@ -20,6 +20,7 @@ import { BozzaBar, useBozza } from "../casa/Bozza";
 import { diffFields } from "../casa/differenze";
 import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type FlowPreview } from "../versioni";
 import { ProcessGuides } from "./ProcessGuides";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 
 // Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
@@ -595,6 +596,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
           )}
         </section>
         {cur && <Migration proc={proc} />}
+        <UltimeModifiche area="processes" kind="process" objectKey={proc.key} enabled={proc.can_edit !== false} />
       </div>
     </>
   );

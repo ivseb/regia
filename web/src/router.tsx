@@ -569,7 +569,16 @@ export const adminRoute = createRoute({
     return <AdminPage tab={tab ?? "membri"} selected={sel} />;
   },
 });
-const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/audit", component: AuditLog });
+// ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
+const auditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/audit",
+  validateSearch: (s: Record<string, unknown>): { area?: string; entity_id?: string } => ({
+    area: typeof s.area === "string" && s.area ? s.area : undefined,
+    entity_id: typeof s.entity_id === "string" && s.entity_id ? s.entity_id : undefined,
+  }),
+  component: AuditLog,
+});
 export const webhooksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/webhook",

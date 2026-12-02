@@ -16,6 +16,7 @@ import type { FactInfo } from "../api";
 import { phrase } from "../casa/gruppi";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Scadenze";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 
 const TONES: Record<Tone, string> = {
   get ok() { return tr("configurazione.risk.tone.ok"); },
@@ -46,6 +47,7 @@ export default function RiskConfig() {
         <SchemeEditor key={s.key} s={s} canEdit={c.can_edit_schemes} />
       ))}
       {c.can_edit && <ImportExport />}
+      <UltimeModifiche area="risks" enabled={c.can_edit} />
     </>
   );
 }

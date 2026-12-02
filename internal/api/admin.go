@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/engine/webhooks"
 	"regia/internal/platform/admin"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -555,6 +556,8 @@ func (s *Server) auditVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 type auditFilter struct {
 	action, entityType, entity, actor any
 	from, to                          any
+	// prefixes: i prefissi di azione dell'area chiesta (audit.PrefissiArea), nil senza ?area=.
+	prefixes []string
 }
 
 // auditFilters legge i filtri del Registro di audit: action, entity_type, entity_id,
@@ -570,6 +573,13 @@ func auditFilters(w http.ResponseWriter, r *http.Request) (auditFilter, bool) {
 		return v
 	}
 	f.action, f.entityType = str("action", 80), str("entity_type", 80)
+	if a := strings.TrimSpace(q.Get("area")); a != "" {
+		if !audit.AreaValida(a) {
+			writeProblem(w, r, http.StatusBadRequest, "request.invalid_param", "area non riconosciuta")
+			return f, false
+		}
+		f.prefixes = audit.PrefissiArea(a)
+	}
 	for _, k := range []string{"entity_id", "actor"} {
 		v := strings.TrimSpace(q.Get(k))
 		if v == "" {

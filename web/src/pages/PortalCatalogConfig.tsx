@@ -6,6 +6,7 @@ import { Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../shell";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { catalogApi, type CatalogConfig, type Entry, type EntryForm, type EntryPreview, type FormField, type FormStep, type Priority, type Route } from "../portalCatalogApi";
 import { useDebounced } from "../casaApi";
@@ -42,6 +43,14 @@ export function PortalCatalogConfig() {
         <ErrorNote error={cfg.error} />
         {!cfg.data && !cfg.error && <Loading className="m-0 text-muted" />}
         {cfg.data && (sel && cfg.data.entries.some((e) => e.key === sel) ? <EntryEditor key={sel} cfg={cfg.data} entryKey={sel} onBack={() => setSel(null)} /> : <EntryList cfg={cfg.data} onOpen={setSel} />)}
+        {cfg.data && (
+          <UltimeModifiche
+            area="portal"
+            kind={sel ? "portal_entry" : undefined}
+            objectKey={sel ?? undefined}
+            enabled={sel ? cfg.data.entries.find((e) => e.key === sel)?.can_edit !== false : cfg.data.can_edit !== false}
+          />
+        )}
       </div>
     </>
   );

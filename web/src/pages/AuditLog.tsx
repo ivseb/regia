@@ -1,6 +1,8 @@
 // Configurazione → Registro di audit: eventi del tenant con filtri (azione, entità, autore,
 // date) e verifica della catena di hash. Serve audit.read (anche tramite *).
-import { EntitySelect, Select } from "../select";
+import { EntitySelect, OptionSelect, Select } from "../select";
+import { useSearch } from "@tanstack/react-router";
+import { actionLabel, areaLabel, AUDIT_AREAS } from "../auditLabels";
 import { useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { ApiError } from "../api";
@@ -11,50 +13,6 @@ import { dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-
-// Etichette italiane delle azioni più comuni; le altre si mostrano con la chiave.
-const ACTIONS: Record<string, string> = {
-  get "member.invite"() { return tr("configurazione.audit.action.member.invite"); },
-  get "member.create"() { return tr("configurazione.audit.action.member.create"); },
-  get "member.invitation_accept"() { return tr("configurazione.audit.action.member.invitation_accept"); },
-  get "member.invitation_renew"() { return tr("configurazione.audit.action.member.invitation_renew"); },
-  get "member.update"() { return tr("configurazione.audit.action.member.update"); },
-  get "member.suspend"() { return tr("configurazione.audit.action.member.suspend"); },
-  get "member.reactivate"() { return tr("configurazione.audit.action.member.reactivate"); },
-  get "member.password_link"() { return tr("configurazione.audit.action.member.password_link"); },
-  get "member.mfa_reset"() { return tr("configurazione.audit.action.member.mfa_reset"); },
-  get "member.add"() { return tr("configurazione.audit.action.member.add"); },
-  get "role.create"() { return tr("configurazione.audit.action.role.create"); },
-  get "role.update"() { return tr("configurazione.audit.action.role.update"); },
-  get "role.delete"() { return tr("configurazione.audit.action.role.delete"); },
-  get "role.assign"() { return tr("configurazione.audit.action.role.assign"); },
-  get "role.unassign"() { return tr("configurazione.audit.action.role.unassign"); },
-  get "group.create"() { return tr("configurazione.audit.action.group.create"); },
-  get "group.update"() { return tr("configurazione.audit.action.group.update"); },
-  get "group.delete"() { return tr("configurazione.audit.action.group.delete"); },
-  get "group.member_add"() { return tr("configurazione.audit.action.group.member_add"); },
-  get "group.member_remove"() { return tr("configurazione.audit.action.group.member_remove"); },
-  get "stakeholder_role.create"() { return tr("configurazione.audit.action.stakeholder_role.create"); },
-  get "stakeholder_role.rename"() { return tr("configurazione.audit.action.stakeholder_role.rename"); },
-  get "tenant.security.update"() { return tr("configurazione.audit.action.tenant.security.update"); },
-  get "tenant.create"() { return tr("configurazione.audit.action.tenant.create"); },
-  get "webhook.create"() { return tr("configurazione.audit.action.webhook.create"); },
-  get "webhook.update"() { return tr("configurazione.audit.action.webhook.update"); },
-  get "webhook.delete"() { return tr("configurazione.audit.action.webhook.delete"); },
-  get "webhook.secret_rotate"() { return tr("configurazione.audit.action.webhook.secret_rotate"); },
-  get "webhook.ping"() { return tr("configurazione.audit.action.webhook.ping"); },
-  get "webhook.redeliver"() { return tr("configurazione.audit.action.webhook.redeliver"); },
-  get "api_token.create"() { return tr("configurazione.audit.action.api_token.create"); },
-  get "api_token.revoke"() { return tr("configurazione.audit.action.api_token.revoke"); },
-  get "element.create"() { return tr("configurazione.audit.action.element.create"); },
-  get "element.update"() { return tr("configurazione.audit.action.element.update"); },
-  get "element.transition"() { return tr("configurazione.audit.action.element.transition"); },
-  get "element.correct_phase"() { return tr("configurazione.audit.action.element.correct_phase"); },
-  get "approval.decision"() { return tr("configurazione.audit.action.approval.decision"); },
-  get "approval.step.reassign"() { return tr("configurazione.audit.action.approval.step.reassign"); },
-  get "delegation.create"() { return tr("configurazione.audit.action.delegation.create"); },
-  get "delegation.revoke"() { return tr("configurazione.audit.action.delegation.revoke"); },
-};
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
   { v: "", get label() { return tr("configurazione.audit.group.all"); } },
@@ -73,8 +31,11 @@ const ACTION_GROUPS: { v: string; label: string }[] = [
 
 export function AuditLog() {
   const t = useT();
-  const [draft, setDraft] = useState<AuditFilter>({});
-  const [filter, setFilter] = useState<AuditFilter>({});
+  // ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
+  const search = useSearch({ strict: false }) as { area?: string; entity_id?: string };
+  const start: AuditFilter = { area: search.area, entity_id: search.entity_id };
+  const [draft, setDraft] = useState<AuditFilter>(start);
+  const [filter, setFilter] = useState<AuditFilter>(start);
   const page = useInfiniteQuery({
     queryKey: ["audit", filter],
     queryFn: ({ pageParam }) => adminApi.audit(filter, pageParam),
@@ -126,7 +87,7 @@ export function AuditLog() {
           <ErrorNote error={verify.error} />
         </section>
 
-        <form onSubmit={submit} className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr_auto] lg:items-end">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1.2fr_1fr_1fr_auto] lg:items-end">
           <label className="flex flex-col gap-1.5">
             <span className="label">{t("configurazione.audit.azione")}</span>
             <Select className="field" value={draft.action ?? ""} onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })}>
@@ -134,6 +95,17 @@ export function AuditLog() {
                 <option key={a.v} value={a.v}>{a.label}</option>
               ))}
             </Select>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="label">{t("configurazione.audit.areaLabel")}</span>
+            <OptionSelect
+              aria-label={t("configurazione.audit.areaLabel")}
+              className="field"
+              value={draft.area ?? ""}
+              onChange={(v) => setDraft({ ...draft, area: v || undefined })}
+              options={AUDIT_AREAS.map((a) => ({ value: a, label: areaLabel(a) }))}
+              noneLabel={t("configurazione.audit.areaAll")}
+            />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="label">{t("configurazione.audit.autore")}</span>
@@ -161,7 +133,7 @@ export function AuditLog() {
             </button>
           </div>
           {filter.entity_id && (
-            <p className="m-0 text-[12.5px] sm:col-span-2 lg:col-span-5">
+            <p className="m-0 text-[12.5px] sm:col-span-2 lg:col-span-6">
               <Trans k="configurazione.audit.onlyEntity" slots={{ id: <span className="font-mono">{filter.entity_id}</span> }} />{" "}
               <button type="button" className="text-muted underline" onClick={() => { const f = { ...filter, entity_id: undefined, entity_type: undefined }; setFilter(f); setDraft(f); }}>
                 {t("configurazione.common.togli2")}
@@ -208,7 +180,7 @@ function AuditRow({ it, actor, onEntity }: { it: AuditItem; actor?: string; onEn
         <span className="text-fg">#{it.seq}</span> {dateTime(it.at)}
       </span>
       <span className="min-w-0">
-        <span className="font-medium">{ACTIONS[it.action] ?? it.action}</span>{" "}
+        <span className="font-medium">{actionLabel(it.action)}</span>{" "}
         <span className="font-mono text-[11.5px] text-muted">{it.action}</span>
         {it.entity_id && (
           <button type="button" className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent" title={t("configurazione.audit.mostraSoloQuestaEntita")} onClick={onEntity}>

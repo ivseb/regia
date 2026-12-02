@@ -12,6 +12,7 @@ import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { fmtDate, loc } from "../i18n/format";
 import { PortfolioTabs } from "./portafoglio-ui";
+import { UltimeModifiche } from "../casa/UltimeModifiche";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -147,9 +148,11 @@ export function Governance() {
                   </span>
                 </div>
                 {editing === b && <BodyForm body={b} onDone={() => setEditing(null)} />}
+                {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
           </ul>
+          <UltimeModifiche area="governance" enabled={canNew} />
         </section>
 
         <section className="flex flex-col gap-2">
