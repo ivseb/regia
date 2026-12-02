@@ -1,10 +1,10 @@
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type NewRequest as NewRequestBody } from "../api";
 import { PageHeader } from "../shell";
-import { DRIVERS, ErrorNote, mainPath } from "../ui";
+import { DRIVERS, ErrorNote, mainPath, useInvioUnico } from "../ui";
 import { fieldsApi } from "../fieldsApi";
 import { useTypeNames } from "../typesApi";
 import { CustomFieldsForm, defaultsOf, formFacts, payloadOf } from "../fields";
@@ -54,7 +54,7 @@ export function NewRequest() {
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => {
       const body: NewRequestBody = { title: f.title, description: f.description, is_mandatory: f.is_mandatory };
       if (f.sponsor_id) body.sponsor_id = f.sponsor_id;

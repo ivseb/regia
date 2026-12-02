@@ -25,7 +25,7 @@ import {
   type Source,
 } from "../importApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { ConfirmButton, MutError, Tag, dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -412,7 +412,7 @@ function FailedNote({ run, onDone }: { run: Run; onDone: () => void }) {
 function ResumeControls({ run, onDone }: { run: Run; onDone: () => void }) {
   const t = useT();
   const [token, setToken] = useState("");
-  const start = useMutation({ mutationFn: () => importApi.start(run.id, token ? { token } : undefined), onSuccess: onDone });
+  const start = useInvioUnico({ mutationFn: () => importApi.start(run.id, token ? { token } : undefined), onSuccess: onDone });
   const rollback = useMutation({ mutationFn: () => importApi.rollback(run.id), onSuccess: onDone });
   return (
     <div className="flex flex-wrap items-end gap-2">
@@ -1177,7 +1177,7 @@ function PreviewSection({ run, editing, onEdit, onStarted }: { run: Run; editing
   const t = useT();
   const r = run.report!;
   const [token, setToken] = useState("");
-  const start = useMutation({ mutationFn: () => importApi.start(run.id, token ? { token } : undefined), onSuccess: onStarted });
+  const start = useInvioUnico({ mutationFn: () => importApi.start(run.id, token ? { token } : undefined), onSuccess: onStarted });
   const types = Object.entries(r.by_type).filter(([, n]) => n > 0);
   return (
     <section className="flex flex-col gap-4" aria-live="polite">

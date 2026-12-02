@@ -7,7 +7,7 @@ import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
 import { AzioniOggetto } from "./AzioniPronteLink";
-import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading } from "../ui";
+import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading, useInvioUnico } from "../ui";
 import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { describeCondition, humanFact, keyFrom, priorityTies } from "./processEditor/model";
@@ -388,7 +388,7 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
     const t = o === "copy" ? items.find((p) => p.key === src)?.type : o === "starter" ? starters.find((s) => s.key === src)?.type : undefined;
     if (t) setType(t);
   };
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: async () => {
       const base = { key: effectiveKey, name: name.trim(), type, description: description.trim(), priority: effectivePriority };
       if (origin === "starter") {

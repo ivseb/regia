@@ -4,9 +4,9 @@
 // il resto si chiude con il suo processo. internal/api/elimina_elementi.go.
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../api";
-import { ErrorNote } from "../ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { call, type ElementDetail } from "../api";
+import { ErrorNote, useInvioUnico } from "../ui";
 import { tr } from "../i18n/core";
 import type { Key } from "../i18n/core";
 
@@ -14,16 +14,40 @@ type DeletionCheck = { allowed: boolean; can_delete: boolean; blockers: { code: 
 
 const q = encodeURIComponent;
 
+/** L'elenco di provenienza di ogni tipo eliminabile (internal/api/elimina_elementi.go, deletablePerm). */
+function elencoDi(type: string | undefined) {
+  switch (type) {
+    case "application":
+      return { to: "/architettura", search: { tab: "applicazioni" } } as const;
+    case "logical_asset":
+      return { to: "/architettura", search: { tab: "asset" } } as const;
+    case "risk":
+      return { to: "/rischi", search: { tab: "rischi" } } as const;
+    case "ict_provider":
+      return { to: "/rischi", search: { tab: "fornitori" } } as const;
+    case "control":
+      return { to: "/conformita", search: { tab: "controlli" } } as const;
+    default:
+      return { to: "/" } as const;
+  }
+}
+
 export default function EliminaElemento({ refKey }: { refKey: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const check = useQuery({ queryKey: ["element-deletion", refKey], queryFn: () => call<DeletionCheck>("GET", `/elements/${q(refKey)}/deletion`) });
-  const del = useMutation({
+  const del = useInvioUnico({
     mutationFn: () => call<void>("DELETE", `/elements/${q(refKey)}`),
     onSuccess: () => {
-      qc.invalidateQueries();
-      navigate({ to: "/" });
+      // Si torna all'elenco da cui l'elemento viene (il catalogo delle applicazioni per
+      // un'applicazione), al posto della sua pagina: con «indietro» non riappare. La scheda in
+      // memoria si toglie, così nessuna pagina la mostra più come se esistesse.
+      const type = qc.getQueryData<ElementDetail>(["element", refKey])?.element.type;
+      qc.removeQueries({ queryKey: ["element", refKey] });
+      qc.removeQueries({ queryKey: ["element-deletion", refKey] });
+      void navigate({ ...elencoDi(type), replace: true });
+      void qc.invalidateQueries();
     },
   });
   const c = check.data;

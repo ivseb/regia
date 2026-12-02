@@ -4,13 +4,13 @@
 import { Select } from "../../select";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { continuityApi } from "../../continuityApi";
 import { ContinuityLayer } from "../continuita/MapOverlay";
 import { CatalogId } from "../../catalogId";
-import { CRITICALITY, ErrorNote, SectionTitle } from "../../ui";
+import { CRITICALITY, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { TIME, canWriteEA, eaApi, type EdgeType, type Graph, type GraphEdge, type GraphNode } from "../../eaApi";
 import { adjacency, forceLayout, layeredLayout, reach, short, type Pos } from "./graphModel";
 import { COLOR_MODES, LEGENDS, NODE_R, edgeDash, exportPNG, exportSVG, nodeFill, shapeAt, shapePath, useViewport, type ColorMode } from "./canvas";
@@ -162,7 +162,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
     if (p) vp.center(p);
   };
 
-  const saveDiagram = useMutation({
+  const saveDiagram = useInvioUnico({
     mutationFn: () => {
       const ids = highlight ? [...new Set([...highlight.dependents.keys(), ...highlight.dependencies.keys()])] : nodes.map((n) => n.id);
       const name = sel ? t("altro.ea.map.around", { name: sel.name }) : t("altro.ea.map.mapView");

@@ -2,11 +2,11 @@
 // la creazione (unità richiedente, motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
 // svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
 // l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
-import { SectionTitle, date, euro, euroRange } from "../ui";
+import { SectionTitle, date, euro, euroRange, firma, useBozzaModulo } from "../ui";
 import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import { driverName } from "./ElementSections";
@@ -44,29 +44,40 @@ export function approvedAmount(detail: ElementDetail): number | null {
   return null;
 }
 
+type Form = { unit: string; driver: string; mandatory: boolean; deadline: string; desired: string; low: string; high: string; days: string; reason: string };
+type Bozza = Form & { editing: boolean };
+const EMPTY: Form = { unit: "", driver: "", mandatory: false, deadline: "", desired: "", low: "", high: "", days: "", reason: "" };
+const fromDemand = (d: NonNullable<ElementDetail["demand"]>): Form => ({
+  unit: d.requesting_unit_id ?? "",
+  driver: d.driver ?? "",
+  mandatory: d.is_mandatory,
+  deadline: day(d.regulatory_deadline),
+  desired: day(d.desired_date),
+  low: centsToK(d.estimate_low_cents),
+  high: centsToK(d.estimate_high_cents),
+  days: d.estimate_effort_days != null ? String(d.estimate_effort_days) : "",
+  reason: "",
+});
+
 export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
   const t = useT();
   const d = detail.demand;
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   // Il server verifica comunque (anche demand manager e PMO della richiesta): qui si evita di offrire un'azione rifiutata.
   const canEdit = perms.includes("*") || perms.includes("element.write");
-  const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLElement>(null);
-  const [f, setF] = useState({ unit: "", driver: "", mandatory: false, deadline: "", desired: "", low: "", high: "", days: "", reason: "" });
+  // Il modulo aperto e ciò che si sta scrivendo restano cambiando scheda; uscendo dalla pagina
+  // con modifiche si chiede conferma (useBozzaModulo).
+  const saved: Bozza = { editing: false, ...(d ? fromDemand(d) : EMPTY) };
+  const bozza = useBozzaModulo<Bozza>(saved, `dati-domanda.${detail.element.id}`, {
+    modificato: (b, s) => b.editing && firma({ ...b, editing: false }) !== firma(s),
+  });
+  const { editing, ...f } = bozza.draft;
+  const setF = (next: Form) => bozza.setDraft({ ...next, editing: true });
+  const setEditing = (on: boolean) => (on ? bozza.setDraft((b) => ({ ...b, editing: true })) : bozza.discard());
   const open = () => {
-    if (!d) return;
-    setF({
-      unit: d.requesting_unit_id ?? "",
-      driver: d.driver ?? "",
-      mandatory: d.is_mandatory,
-      deadline: day(d.regulatory_deadline),
-      desired: day(d.desired_date),
-      low: centsToK(d.estimate_low_cents),
-      high: centsToK(d.estimate_high_cents),
-      days: d.estimate_effort_days != null ? String(d.estimate_effort_days) : "",
-      reason: "",
-    });
-    setEditing(true);
+    if (!d || editing) return;
+    bozza.setDraft({ ...fromDemand(d), editing: true });
   };
   // «Aggiorna la stima» dal rimedio di un controllo bloccante (Rimedio.tsx): annunciato con la pagina già
   // aperta (evento) o prima che la scheda dei dettagli fosse disegnata (takeRemedy).
@@ -103,7 +114,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
       return patchDemand(detail.element.id, p);
     },
     onSuccess: () => {
-      setEditing(false);
+      bozza.discard();
       onDone();
     },
   });

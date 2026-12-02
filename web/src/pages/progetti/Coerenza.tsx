@@ -3,11 +3,11 @@
 // F4: le richieste del progetto e «Collega una richiesta» da un selettore;
 // G28: ciò che non torna tra progetto, work package, richieste e date, con la voce da aprire;
 // le condizioni dell'approvazione delle richieste ancora aperte (rifiniture dopo la quarta ondata).
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, SectionTitle, date } from "../../ui";
+import { ErrorNote, SectionTitle, date, useBozzaModulo } from "../../ui";
 import { useT } from "../../i18n/react";
 import { projectKeys, projectsApi, type Coherence, type Overview } from "../../projectsApi";
 import { ItemLink } from "./shared";
@@ -72,10 +72,12 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
   const t = useT();
   const refresh = useRefresh();
   const h = data.project;
-  const [value, setValue] = useState(h.deadline ?? h.request_target ?? "");
+  // La data scritta resta cambiando scheda (useBozzaModulo); quando quella salvata cambia si riparte da lì.
+  const bozza = useBozzaModulo(h.deadline ?? h.request_target ?? "", data.can_edit ? `scadenza.${refKey}` : null, { avvisa: data.can_edit });
+  const value = bozza.draft;
+  const setValue = bozza.setDraft;
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setValue(h.deadline ?? h.request_target ?? ""), [h.deadline, h.request_target]);
   const save = async (d: string) => {
     setBusy(true);
     setErr(null);

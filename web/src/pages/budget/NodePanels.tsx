@@ -15,7 +15,7 @@ import {
 import { fmtDateTime, fmtNumber } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect } from "../../select";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading, useInvioUnico } from "../../ui";
 import { Field, fromInput, mny, signed, toInput } from "./budget-ui";
 
 const MODES: DistMode[] = ["equal", "percent", "previous", "requests"];
@@ -299,7 +299,7 @@ export function AddChild({ node, items, cur, onDone }: { node: AllocationNode; i
   const options = (units.data?.items ?? []).filter((u) => !taken.has(u.id)).map((u) => ({ value: u.id, label: u.path, detail: u.code ?? undefined }));
   const reserve = node.reserve_cents;
   const cents = fromInput(amount) ?? 0;
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () =>
       budgetApi.createNode({
         period_id: node.period_id,

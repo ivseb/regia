@@ -8,7 +8,7 @@ import { api, type Definition } from "../api";
 import { PROVA_KINDS, provaApi, type ProvaChange, type ProvaItem, type ProvaKind, type ProvaState } from "../provaApi";
 import { diffList, show, type Change } from "../casa/differenze";
 import { PageHeader } from "../shell";
-import { ErrorNote, Loading, SectionTitle, date } from "../ui";
+import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
@@ -60,7 +60,7 @@ function Create({ canManage }: { canManage: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [sample, setSample] = useState(false);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => provaApi.create(sample),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["prova"] });

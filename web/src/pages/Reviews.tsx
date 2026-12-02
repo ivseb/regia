@@ -20,7 +20,7 @@ import {
 import { evaluate, scaleRange, type Derivation, type Facts, type QDefinition, type QEvaluation, type Question, type QSection } from "../condition";
 import { PageHeader } from "../shell";
 import { Comments } from "./Collaboration";
-import { ErrorNote, SectionTitle, StageGate, ago, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, StageGate, ago, date, Loading, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -652,7 +652,16 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
       setSave({ state: "error", error: e });
     }
   };
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // Cambiando pagina entro il ritardo del salvataggio l'ultima risposta si salva subito, non si perde.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      void flushRef.current();
+    },
+    [],
+  );
   // Uscendo dalla pagina con modifiche in sospeso il browser avvisa.
   useEffect(() => {
     const h = (e: BeforeUnloadEvent) => {
@@ -1101,7 +1110,7 @@ function Prescriptions({ v, reviewKey, onDone }: { v: ReviewView; reviewKey: str
     mutationFn: ({ p, status }: { p: ReviewPrescription; status: string }) => reviewsApi.updatePrescription(reviewKey, p.id, { status }),
     onSuccess: (nv) => onDone(nv),
   });
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () => reviewsApi.addPrescription(reviewKey, text, category),
     onSuccess: (nv) => {
       setText("");

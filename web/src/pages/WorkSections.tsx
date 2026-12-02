@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail } from "../api";
 import { useCanWrite } from "../fields";
-import { ErrorNote } from "../ui";
+import { ErrorNote, useInvioUnico } from "../ui";
 import { ProgressBar, TimeLogForm } from "./work-ui";
 import { fmtMinutes, workApi } from "../workApi";
 import { useT } from "../i18n/react";
@@ -62,7 +62,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
     qc.invalidateQueries({ queryKey: ["links", refKey] });
     qc.invalidateQueries({ queryKey: ["activity"] });
   };
-  const epic = useMutation({ mutationFn: () => workApi.createEpic(refKey), onSuccess: refresh });
+  const epic = useInvioUnico({ mutationFn: () => workApi.createEpic(refKey), onSuccess: refresh });
   const assign = useMutation({ mutationFn: (m: string) => workApi.assign(refKey, m), onSuccess: refresh });
   const d = del.data;
   if (!d) return del.error ? <ErrorNote error={del.error} /> : null;

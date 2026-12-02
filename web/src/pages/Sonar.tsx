@@ -20,7 +20,7 @@ import {
   type SonarTestResult,
 } from "../sonarApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { SonarGateTag } from "./SonarQuality";
 import { useT } from "../i18n/react";
@@ -229,7 +229,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: SonarIntegratio
   const [proxy, setProxy] = useState(c?.use_proxy ?? false);
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [active, setActive] = useState(it?.active ?? true);
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body: SonarIntegrationInput = {
         name, active, base_url: baseURL, organization: organization.trim(), token: token.trim() || undefined,

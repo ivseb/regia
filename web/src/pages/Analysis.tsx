@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail, type Impact } from "../api";
-import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle } from "../ui";
+import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
 import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
@@ -28,7 +28,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   };
   const cite = useMutation({ mutationFn: (id: string) => api.citeAsset(key, id), onSuccess: refresh });
   const uncite = useMutation({ mutationFn: (id: string) => api.unciteAsset(key, id), onSuccess: refresh });
-  const createImpact = useMutation({
+  const createImpact = useInvioUnico({
     mutationFn: (application_id: string) => api.createImpact(key, { application_id, change_kind: kind }),
     onSuccess: () => {
       setAppId("");

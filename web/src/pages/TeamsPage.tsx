@@ -9,7 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ErrorNote, date, Loading } from "../ui";
+import { ErrorNote, date, Loading, useInvioUnico } from "../ui";
 import { Person } from "./work-ui";
 import { BoardColumnsEditor, SpaceModelCreate } from "./BoardColumnsEditor";
 import { proposeKey } from "../boardKey";
@@ -44,7 +44,7 @@ export function TeamsPage() {
     onSuccess: (r) => (setError(null), refresh(r)),
     onError: setError,
   });
-  const createSpace = useMutation({
+  const createSpace = useInvioUnico({
     mutationFn: (v: { team: string; model: string }) => workApi.createSpace(v.team, undefined, v.model),
     onSuccess: () => (setError(null), qc.invalidateQueries({ queryKey: ["tempo", "teams"] }), qc.invalidateQueries({ queryKey: ["work", "spaces"] })),
     onError: setError,
@@ -351,7 +351,7 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
   const [kind, setKind] = useState("ferie");
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () =>
       tempoApi.createAbsence({ member_id: who || undefined, from, to: to || from, kind, hours_per_day: hours.trim() ? Number(hours.replace(",", ".")) : null, note }),
     onSuccess: () => {

@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
-import { CRITICALITY, Criticality, ErrorNote, SectionTitle } from "../../ui";
+import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { TIME, canWriteEA, eaApi, type Capability } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
@@ -229,7 +229,7 @@ function NewCapability({ parent, list, onClose, onCreated }: { parent: string; l
   const t = useT();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: "", code: "", parent_id: parent, criticality: "" });
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => eaApi.createCapability({ name: f.name, code: f.code || undefined, parent_id: f.parent_id || undefined, criticality: f.criticality || undefined }),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ["ea"] });

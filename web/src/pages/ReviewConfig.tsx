@@ -1,7 +1,7 @@
 import { EntitySelect, Select } from "../select";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
 import { OwnerLine } from "./ResponsabiliUi";
 import { AzioneLink } from "./AzioniPronteLink";
@@ -10,7 +10,7 @@ import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewScope,
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
 import { PageHeader } from "../shell";
-import { ErrorNote, ROLE_NAMES } from "../ui";
+import { ErrorNote, ROLE_NAMES, useInvioUnico } from "../ui";
 import { QuestionnaireEditor } from "./questionnaireEditor/Editor";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -171,7 +171,7 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
     escalation_days: team?.escalation_days ?? 0,
     archived: team?.archived ?? false,
   });
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => (team ? reviewsApi.updateTeam(team.id, { ...f, key: undefined }) : reviewsApi.createTeam(f)),
     onSuccess: () => {
       refresh();
@@ -506,7 +506,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
     outcomes: (type?.outcomes ?? cfg.outcomes_default).map((o) => ({ ...o })),
     archived: type?.archived ?? false,
   });
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => {
       const body = {
         ...f,

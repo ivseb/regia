@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
-import { CRITICALITY, ErrorNote, SectionTitle } from "../../ui";
+import { CRITICALITY, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { canWriteEA, eaApi, type AttrField, type GraphNode, type Relation, type RelationType } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
@@ -264,7 +264,7 @@ export function NewDependency({ types, from, onDone }: { types: RelationType[]; 
   const [attrs, setAttrs] = useState<Record<string, unknown>>({});
   const rt = active.find((x) => x.key === type) ?? active[0];
   const nodes = (graph.data?.nodes ?? []).filter((n) => n.state_category !== "done");
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => eaApi.createRelation(rt!.key, source, target, attrs),
     onSuccess: () => {
       setTarget("");
@@ -348,7 +348,7 @@ function RelationTypes({ types, canWrite }: { types: RelationType[]; canWrite: b
   const typeName = (k: string) => nodeTypes.find((x) => x.key === k)?.name ?? k;
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ key: "", outward_name: "", inward_name: "", impact_direction: "forward", source: "application", target: "application", attrs: true });
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => {
       const std = types.find((x) => x.key === "calls_api")?.attrs_schema ?? undefined;
       return eaApi.createRelationType({

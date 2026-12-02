@@ -382,9 +382,10 @@ const CellInput = memo(function CellInput({
   const [text, setText] = useState(cellText(minutes));
   const [focus, setFocus] = useState(false);
   const [bad, setBad] = useState(false);
+  // Un testo che non si capisce resta nella cella, segnato, finché non si corregge: non si azzera.
   useEffect(() => {
-    if (!focus) setText(cellText(minutes));
-  }, [minutes, focus]);
+    if (!focus && !bad) setText(cellText(minutes));
+  }, [minutes, focus, bad]);
   const finish = () => {
     const m = parseMinutes(text);
     if (m === null) {
@@ -392,14 +393,29 @@ const CellInput = memo(function CellInput({
       return false;
     }
     setBad(false);
-    if (m !== minutes) onCommit(row, dayIdx, text.trim() || "0");
+    // Al server va la forma che legge sempre («1h30»), anche se si è scritto «1 ora e mezza».
+    if (m !== minutes) onCommit(row, dayIdx, cellText(m) || "0");
     return true;
   };
+  // Uscendo dalla pagina senza lasciare la cella (scorciatoia, «indietro») il valore si salva lo stesso.
+  const pending = useRef({ text, minutes, focus, finish });
+  pending.current = { text, minutes, focus, finish };
+  useEffect(
+    () => () => {
+      const p = pending.current;
+      if (p.focus && p.text !== cellText(p.minutes)) p.finish();
+    },
+    [],
+  );
+  const annulla = useRef(false);
+  const errId = `cell-err-${row.id}-${dayIdx}`;
   return (
+    <span className="relative block">
     <input
       data-cell={`${row.id}:${dayIdx}`}
       aria-label={title}
       aria-invalid={bad || undefined}
+      aria-describedby={bad ? errId : undefined}
       title={bad ? t("lavoro.timesheet.badDuration") : title}
       disabled={disabled}
       inputMode="text"
@@ -412,14 +428,17 @@ const CellInput = memo(function CellInput({
       }}
       onBlur={() => {
         setFocus(false);
-        if (!finish()) setText(cellText(minutes));
-        setBad(false);
+        if (annulla.current) annulla.current = false;
+        else finish();
       }}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
         const el = e.currentTarget;
         if (e.key === "Escape") {
+          // Esc annulla: torna il valore salvato, senza salvare né segnare errori.
+          annulla.current = true;
           setText(cellText(minutes));
+          setBad(false);
           el.blur();
         } else if (e.key === "Enter" || e.key === "ArrowDown") {
           e.preventDefault();
@@ -437,6 +456,12 @@ const CellInput = memo(function CellInput({
       }}
       className={`box-border w-full border bg-transparent text-right font-mono tabular outline-none focus:border-accent focus:bg-field ${big ? "min-h-[44px] px-3 text-[16px]" : "px-1.5 py-1.5 text-[13px]"} ${bad ? "border-danger" : "border-transparent hover:border-hair"} disabled:cursor-not-allowed disabled:opacity-60`}
     />
+    {bad && (
+      <span id={errId} role="alert" data-testid="cella-errore" className="absolute right-0 top-full z-20 mt-0.5 w-56 border border-danger bg-bg px-2 py-1 text-left text-[12px] text-danger">
+        {t("interazioni.durataNonValida", { text: text.trim() })}
+      </span>
+    )}
+    </span>
   );
 });
 

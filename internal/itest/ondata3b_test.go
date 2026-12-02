@@ -143,6 +143,10 @@ func TestOreApprovateSiCorreggono(t *testing.T) {
 	if c, _ := ts["correction"].(map[string]any); c == nil || c["reason"] != "Il martedì erano 6 ore" || ts["can_reopen"] != false {
 		t.Fatalf("richiesta di correzione: %v %v", ts["correction"], ts["can_reopen"])
 	}
+	// La data della richiesta è in RFC3339 («+00:00», non «+00»): il browser la legge e la mostra.
+	if at, _ := ts["correction"].(map[string]any)["requested_at"].(string); !isRFC3339(at) {
+		t.Fatalf("data della richiesta di correzione non in RFC3339: %q", at)
+	}
 	// Arriva a chi ha approvato (il referente): notifica e voce tra le cose da decidere.
 	if n := timesheetNotes(t, lead, "correction"); len(n) != 1 {
 		t.Fatalf("notifica della richiesta al referente: %v", n)
@@ -151,6 +155,9 @@ func TestOreApprovateSiCorreggono(t *testing.T) {
 	for _, x := range lead.do("GET", "/api/v1/work/timesheet/pending", nil, http.StatusOK)["items"].([]any) {
 		if p := x.(map[string]any); p["member_id"] == dev.member && p["week"] == w1 && p["correction"] == "Il martedì erano 6 ore" {
 			found = true
+			if at, _ := p["submitted_at"].(string); !isRFC3339(at) {
+				t.Fatalf("data della richiesta tra le settimane da decidere non in RFC3339: %q", at)
+			}
 		}
 	}
 	if !found {
@@ -393,4 +400,10 @@ func TestVulnerabilitaChiFaSicurezza(t *testing.T) {
 	if p := e.auditPayloads("devsecops.vuln_resolve"); len(p) < 1 || num(p[len(p)-1]["reserved"]) != 1 {
 		t.Fatalf("chiusure riservate nel registro: %v", p)
 	}
+}
+
+// isRFC3339: la data si legge con time.RFC3339 (com'è nel JSON, senza aggiustamenti).
+func isRFC3339(s string) bool {
+	_, err := time.Parse(time.RFC3339, s)
+	return err == nil
 }

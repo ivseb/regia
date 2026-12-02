@@ -8,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { EntitySelect, Select } from "../select";
 import { PageHeader } from "../shell";
 import { ModuleChip } from "../moduleIcon";
-import { ErrorNote, SectionTitle, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { grcApi, EFFECTIVENESS } from "../grcApi";
 import { auditApi, type EngControl, type EngagementDetail, type Severity } from "../auditApi";
 import { ControlLink, FindingList, RequestList, SampleBlock, useRefreshAudit } from "./AuditPanels";
@@ -43,7 +43,7 @@ function NewEngagement({ onDone, onCancel }: { onDone: (id: string) => void; onC
   const [controls, setControls] = useState<string[]>([]);
   const [apps, setApps] = useState<string[]>([]);
   const [note, setNote] = useState("");
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => auditApi.create({ title, framework, period_from: from, period_to: to, note, controls, apps }),
     onSuccess: (e) => {
       refresh();
@@ -122,7 +122,7 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
       refresh();
     },
   });
-  const finding = useMutation({
+  const finding = useInvioUnico({
     mutationFn: () => auditApi.openFinding(eng.id, { control: c.key, severity: fSev, title: fTitle, description: fDesc }),
     onSuccess: () => {
       setFTitle("");

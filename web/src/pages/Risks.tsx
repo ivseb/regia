@@ -3,11 +3,12 @@
 // configurazione. Ogni sezione è una scheda nella query (?tab=…).
 import { EntitySelect, Select } from "../select";
 import { Suspense, lazy, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import type { RisksSearch } from "../router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ErrorNote, SectionTitle, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { riskApi, type Cell, type Contract, type Dashboard, type IncidentItem, type Notification, type Provider, type RiskFilter, type RiskItem } from "../riskApi";
 import { Countdown, Heatmap, ScoreBadge, dateTime, fromLocalInput, toLocalInput, hasPerm, type HeatArrow } from "./riskUi";
 import { useTypeNames } from "../typesApi";
@@ -315,12 +316,35 @@ function ExpiringContracts({ items, settings }: { items: Contract[]; settings: D
 
 // Chi crea elementi segnala un rischio, come un incidente (verifica di usabilità, F18): titolare,
 // residuo e trattamento li decide poi il risk manager (admin).
+/** I filtri dei registri nell'indirizzo della pagina (router.tsx, RisksSearch): «indietro» li ritrova. */
+function useRisksSearch() {
+  const s = useSearch({ strict: false }) as RisksSearch;
+  const navigate = useNavigate();
+  const set = (p: Partial<RisksSearch>) => void navigate({ to: "/rischi", search: { ...s, ...p }, replace: true });
+  return [s, set] as const;
+}
+
 function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) {
   const tn = useTypeNames();
-  const [f, setF] = useState<RiskFilter>({ fase: "aperti" });
+  const [s, setSearch] = useRisksSearch();
+  // Il testo della ricerca anche in pagina: si scrive senza aspettare l'indirizzo.
+  const [q, setQ] = useState(s.q ?? "");
+  // Senza «fase» nell'indirizzo valgono i rischi aperti; «tutte» toglie il filtro.
+  const f: RiskFilter = {
+    q: s.q,
+    fase: s.fase === undefined ? "aperti" : s.fase === "tutte" ? undefined : s.fase,
+    livello: s.livello,
+    trattamento: s.trattamento,
+    categoria: s.categoria,
+    oltre_soglia: s.oltre,
+  };
   const reg = useQuery({ queryKey: ["risk", "register", f], queryFn: () => riskApi.risks(f) });
   const [creating, setCreating] = useState(false);
-  const set = (k: keyof RiskFilter, v: string | boolean) => setF((x) => ({ ...x, [k]: v || undefined }));
+  const set = (k: keyof RiskFilter, v: string | boolean) => {
+    if (k === "fase") setSearch({ fase: v === "" ? "tutte" : v === "aperti" ? undefined : String(v) });
+    else if (k === "oltre_soglia") setSearch({ oltre: v ? true : undefined });
+    else setSearch({ [k]: v || undefined });
+  };
   const r = reg.data;
   return (
     <>
@@ -328,7 +352,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={f.q ?? ""} onChange={(e) => set("q", e.target.value)} placeholder={tr("governance.risks.titolo_chiave_applicazione")} />
+          <input className="field" value={q} onChange={(e) => { setQ(e.target.value); set("q", e.target.value); }} placeholder={tr("governance.risks.titolo_chiave_applicazione")} />
         </label>
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("governance.risks.fase")}</span>
@@ -458,7 +482,7 @@ function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
   const [owner, setOwner] = useState("");
   const [app, setApp] = useState("");
   const m = cfg.data?.matrices.find((x) => x.key === matrix) ?? cfg.data?.matrices[0];
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () =>
       riskApi.createRisk({
         title,
@@ -727,7 +751,7 @@ function NewProvider({ onDone }: { onDone: () => void }) {
   const apps = useQuery({ queryKey: ["applications"], queryFn: () => api.applications() });
   const [f, setF] = useState({ name: "", legal_name: "", lei: "", country: "IT", provider_type: "", substitutability: "", app: "" });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () =>
       riskApi.createProvider({
         name: f.name,
@@ -810,9 +834,14 @@ function NewProvider({ onDone }: { onDone: () => void }) {
 // Incidenti
 
 function IncidentsTab({ canReport }: { canReport: boolean }) {
-  const [open, setOpen] = useState(true);
-  const [major, setMajor] = useState(false);
-  const [search, setSearch] = useState("");
+  const [s, setQuery] = useRisksSearch();
+  const open = !s.tutti;
+  const major = !!s.gravi;
+  const search = s.cerca ?? "";
+  const [text, setText] = useState(search);
+  const setOpen = (v: boolean) => setQuery({ tutti: v ? undefined : true });
+  const setMajor = (v: boolean) => setQuery({ gravi: v || undefined });
+  const setSearch = (v: string) => setQuery({ cerca: v || undefined });
   const list = useQuery({ queryKey: ["risk", "incidents", open, major, search], queryFn: () => riskApi.incidents({ aperti: open, gravi: major, q: search }) });
   const notices = useQuery({ queryKey: ["risk", "dashboard"], queryFn: riskApi.dashboard });
   const [creating, setCreating] = useState(false);
@@ -831,7 +860,7 @@ function IncidentsTab({ canReport }: { canReport: boolean }) {
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="field" value={text} onChange={(e) => { setText(e.target.value); setSearch(e.target.value); }} />
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
           <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />{tr("governance.risks.solo_aperti")}</label>
@@ -873,7 +902,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
   const [desc, setDesc] = useState(proposal?.description ?? "");
   const [detected, setDetected] = useState(() => toLocalInput(proposal?.detected_at ?? new Date().toISOString()));
   const [picked, setPicked] = useState<string[]>(proposal?.impacted ?? []);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => {
       const body = { title, description: desc, detected_at: fromLocalInput(detected), impacted: picked };
       // Da una proposta di ServiceNow: crea l'incidente di Regia e lo collega al record.

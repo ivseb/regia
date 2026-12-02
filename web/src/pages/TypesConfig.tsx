@@ -10,7 +10,7 @@ import { ApiError } from "../api";
 import { typesConfigRoute } from "../router";
 import { PageHeader } from "../shell";
 import { MODULE_LABELS, TYPE_COLORS, TYPE_ICONS, TypeChip, TypeMark, typesApi, type TypeConfig, type TypeUpdate } from "../typesApi";
-import { ErrorNote, Loading, SectionTitle, ago } from "../ui";
+import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -397,7 +397,7 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
     const m = items.find((t) => t.key === key);
     setD((x) => ({ ...x, icon: m?.icon ?? "", color: m?.color || "accent", module: m && creatable.includes(m.module) ? m.module : x.module }));
   };
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => typesApi.create({ key: d.key, name: d.name, plural_name: d.plural, module: d.module, icon: d.icon, color: d.color, from: from || undefined }),
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["types-admin"] });

@@ -25,7 +25,7 @@ import {
   type Status,
 } from "../policyApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago, Loading } from "../ui";
+import { ErrorNote, SectionTitle, ago, Loading, useInvioUnico } from "../ui";
 import { StatusBadge, StatusCounts, useDebounced } from "./PipelinePolicy";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
@@ -391,7 +391,7 @@ export function AdoptionWizard({ app, onClose }: { app: { id: string; key: strin
     retry: false,
   });
   const pv = preview.data;
-  const open = useMutation({
+  const open = useInvioUnico({
     mutationFn: () => polApi.openPR(input),
     onSuccess: () => {
       for (const k of ["pol-pipeline", "pol-adoption", "pol-adherence"]) qc.invalidateQueries({ queryKey: [k] });

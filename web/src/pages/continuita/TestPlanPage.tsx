@@ -3,9 +3,9 @@
 // nell'anno è evidenziato; «Pianifica» crea un test dalla riga.
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
 import { Dialog } from "../work-ui";
@@ -184,7 +184,7 @@ function PlanDialog({ row, year, types, onClose }: { row: TestPlanRow; year: num
   const [type, setType] = useState(types[0]?.key ?? "");
   const [day, setDay] = useState(today.startsWith(`${year}-`) ? today : `${year}-01-15`);
   const [title, setTitle] = useState("");
-  const m = useMutation({
+  const m = useInvioUnico({
     mutationFn: () => continuityApi.createTest(row.subject.key || row.subject.id, type, day, title.trim() || undefined),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["continuity"] });

@@ -8,13 +8,13 @@
 import { isProposed } from "../../quattroOcchiModel";
 import { ProposteInAttesa } from "../QuattroOcchi";
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step } from "../../chiApprovaApi";
 import { lookup } from "../../i18n/core";
 import { fmtCurrency, fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading, useInvioUnico } from "../../ui";
 import { useBozza } from "../../casa/Bozza";
 import { UltimeModifiche } from "../../casa/UltimeModifiche";
 import { esitoRipristino, EsitoRipristino, type Esito } from "../../casa/ripristino";
@@ -160,7 +160,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
     enabled: !!id && canEdit && (dirty || creating) && !incomplete,
     retry: false,
   });
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => (creating ? chiApprovaApi.create(stage!, clean) : chiApprovaApi.save(id!, p!.version, clean, restoredFrom ?? undefined)),
     onSuccess: (d) => {
       // Un solo punto che legge l'esito del salvataggio di un ripristino (casa/ripristino.tsx).

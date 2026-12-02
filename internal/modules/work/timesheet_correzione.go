@@ -157,9 +157,10 @@ func (s *Service) DeclineCorrection(ctx context.Context, tx pgx.Tx, actor engine
 }
 
 // correctionOf legge la richiesta di correzione in attesa sulla settimana (nil se non c'è).
+// La data va in RFC3339 (TZH:TZM, «+00:00»): con OF Postgres scrive «+00», che il browser non legge.
 func correctionOf(ctx context.Context, tx pgx.Tx, memberID, week string) (*TSCorrection, error) {
 	var c TSCorrection
-	err := tx.QueryRow(ctx, `select correction_reason, to_char(correction_requested_at, 'YYYY-MM-DD"T"HH24:MI:SSOF') from timesheets
+	err := tx.QueryRow(ctx, `select correction_reason, to_char(correction_requested_at, 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM') from timesheets
 		where member_id::text = $1 and week_start = $2::date and status = 'approved' and correction_requested_at is not null`, memberID, week).Scan(&c.Reason, &c.RequestedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi, idpApi, type IdPGroup, type IdPSettings } from "../adminApi";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { Select } from "../select";
 import { ConfirmButton, CopyBox, MutError, Tag } from "./adminUi";
 import { useT } from "../i18n/react";
@@ -99,7 +99,7 @@ function GroupsSection({ groups, scimActive, claim, onChange }: { groups: IdPGro
   const regia = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const [ext, setExt] = useState("");
   const [name, setName] = useState("");
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () => idpApi.createGroup(ext.trim(), name.trim()),
     onSuccess: () => {
       setExt("");
@@ -177,7 +177,7 @@ function ScimSection({ baseURL, tokens, onChange }: { baseURL: string; tokens: {
   const t = useT();
   const [name, setName] = useState("");
   const [secret, setSecret] = useState<string | null>(null);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => idpApi.createToken(name.trim()),
     onSuccess: (r) => {
       setSecret(r.token);

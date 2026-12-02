@@ -1,4 +1,8 @@
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import { useMutation, type DefaultError, type UseMutationOptions, type UseMutationResult } from "@tanstack/react-query";
+import { confermaUscita, firma, leggiBozza, scriviBozza } from "./bozzaModulo";
+export { firma } from "./bozzaModulo";
 import { ApiError, type State } from "./api";
 import { tr } from "./i18n/core";
 import { useT } from "./i18n/react";
@@ -295,4 +299,103 @@ export function Criticality({ value, critical }: { value: string | null | undefi
       )}
     </span>
   );
+}
+
+// ---------------------------------------------------------------------
+// Difetti di interazione (seconda ondata): bozze che restano, avviso prima di uscire, un invio solo.
+
+/**
+ * Avvisa «hai modifiche non salvate» prima di uscire dalla pagina: navigazione nell'app verso un
+ * altro indirizzo (cambiare scheda, cioè solo la query, non conta), ricarica e chiusura della
+ * scheda del browser. Se si esce lo stesso si chiama `onLeave` (per buttare la bozza).
+ * Restituisce `libera()`: da chiamare subito dopo un salvataggio riuscito che porta altrove, prima
+ * che la pagina si ridisegni senza modifiche.
+ */
+export function useAvvisoUscita(dirty: boolean, onLeave?: () => void): () => void {
+  const stato = useRef({ dirty, liberato: false, onLeave });
+  useEffect(() => {
+    stato.current.dirty = dirty;
+    stato.current.onLeave = onLeave;
+    if (!dirty) stato.current.liberato = false;
+  });
+  const blocca = () => stato.current.dirty && !stato.current.liberato;
+  useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      if (!blocca() || current.pathname === next.pathname) return false;
+      if (!confermaUscita(next.pathname + JSON.stringify(next.search ?? {}), tr("interazioni.nonSalvate"))) return true;
+      stato.current.onLeave?.();
+      return false;
+    },
+    enableBeforeUnload: blocca,
+  });
+  return useCallback(() => {
+    stato.current.liberato = true;
+  }, []);
+}
+
+type OpzioniBozza<T> = {
+  /** Quando la bozza conta come modifica da salvare (avviso); se manca, quando è diversa da `saved`. */
+  modificato?: (draft: T, saved: T) => boolean;
+  /** false: niente avviso all'uscita (solo la bozza nella sessione). */
+  avvisa?: boolean;
+};
+
+/**
+ * La bozza di un modulo. Parte da `saved` (i dati salvati, o il modulo vuoto per creare); con
+ * `chiave` resta nella sessione del browser quando si cambia scheda o la sezione si rimonta, finché
+ * si salva (`discard()` dopo il salvataggio), si annulla o si esce confermando l'avviso. Se i dati
+ * salvati cambiano mentre il modulo è aperto (salvataggio, un'altra persona), la bozza riparte da lì.
+ */
+export function useBozzaModulo<T>(saved: T, chiave: string | null | undefined, opts: OpzioniBozza<T> = {}) {
+  const sig = firma(saved);
+  const [draft, setDraft] = useState<T>(() => leggiBozza<T>(chiave) ?? saved);
+  const ultimo = useRef(sig);
+  useEffect(() => {
+    if (ultimo.current === sig) return;
+    ultimo.current = sig;
+    setDraft(saved);
+    scriviBozza(chiave, null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+  const diverso = firma(draft) !== sig;
+  const dirty = opts.modificato ? opts.modificato(draft, saved) : diverso;
+  useEffect(() => scriviBozza(chiave, diverso ? draft : null), [draft, diverso, chiave]);
+  const libera = useAvvisoUscita(opts.avvisa !== false && dirty, () => scriviBozza(chiave, null));
+  const discard = () => {
+    libera();
+    setDraft(saved);
+    scriviBozza(chiave, null);
+  };
+  return {
+    draft,
+    setDraft: setDraft as Dispatch<SetStateAction<T>>,
+    patch: (p: Partial<T>) => setDraft((d) => ({ ...d, ...p })),
+    dirty,
+    /** Torna ai dati salvati e toglie la bozza (dopo un salvataggio riuscito, o «Annulla»). */
+    discard,
+  };
+}
+
+/**
+ * useMutation per i moduli che creano qualcosa: un secondo invio mentre il primo è in corso (doppio
+ * clic, Invio ripetuto) non parte. Il controllo è sincrono: `disabled={x.isPending}` arriva solo
+ * quando la pagina si ridisegna, e il secondo clic di un doppio clic arriva prima.
+ */
+export function useInvioUnico<TData = unknown, TError = DefaultError, TVariables = void, TContext = unknown>(
+  options: UseMutationOptions<TData, TError, TVariables, TContext>,
+): UseMutationResult<TData, TError, TVariables, TContext> {
+  const m = useMutation(options);
+  const corrente = useRef<Promise<TData> | null>(null);
+  const mutateAsync: typeof m.mutateAsync = (...args) => {
+    if (corrente.current) return corrente.current;
+    const p = m.mutateAsync(...args).finally(() => {
+      corrente.current = null;
+    });
+    corrente.current = p;
+    return p;
+  };
+  const mutate: typeof m.mutate = (...args) => {
+    mutateAsync(...args).catch(() => {});
+  };
+  return { ...m, mutate, mutateAsync } as typeof m;
 }

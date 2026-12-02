@@ -3,9 +3,9 @@
 // numero di change, gli stessi dati con cui certificazione e gate trovano i test.
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { Dialog } from "../work-ui";
@@ -133,7 +133,7 @@ function CycleRow({ c }: { c: CycleBrief }) {
 export function StartButton({ itemId, resume, small = true }: { itemId: string; resume: boolean; small?: boolean }) {
   const t = useT();
   const nav = useNavigate();
-  const m = useMutation({ mutationFn: () => testingApi.startRun(itemId), onSuccess: (r) => void nav({ to: "/test/esecuzioni/$id", params: { id: r.id } }) });
+  const m = useInvioUnico({ mutationFn: () => testingApi.startRun(itemId), onSuccess: (r) => void nav({ to: "/test/esecuzioni/$id", params: { id: r.id } }) });
   return (
     <>
       <button type="button" className={`btn ${small ? "py-1 text-[12.5px]" : "btn-primary min-h-[44px]"}`} disabled={m.isPending} onClick={() => m.mutate()}>
@@ -169,7 +169,7 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
     onClose();
     if (!cycle) void nav({ to: "/test/cicli/$id", params: { id } });
   };
-  const m = useMutation({
+  const m = useInvioUnico({
     mutationFn: () => (cycle || unknown ? testingApi.updateCycle(cycle?.id ?? unknown!.id, f) : testingApi.createCycle(f)),
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["testing"] });

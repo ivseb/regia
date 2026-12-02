@@ -720,12 +720,36 @@ const accessRoutes = [organizationsRoute, adminRoute, auditRoute, modulesRoute, 
 // Governance → Rischi e incidenti (piano, passo 20): cruscotto, registri e configurazione.
 const RisksPage = lazyRouteComponent(() => import("./pages/Risks"), "RisksPage");
 type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
+export type RisksSearch = {
+  tab?: RiskTabKey;
+  q?: string;
+  fase?: string;
+  livello?: string;
+  trattamento?: string;
+  categoria?: string;
+  oltre?: boolean;
+  cerca?: string;
+  tutti?: boolean;
+  gravi?: boolean;
+};
 const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "entita", "incidenti", "configurazione"];
 export const risksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rischi",
-  validateSearch: (s: Record<string, unknown>): { tab?: RiskTabKey } => ({
+  // I filtri dei registri stanno nell'indirizzo: tornando «indietro» da un rischio o da un
+  // incidente l'elenco è come lo si era lasciato. Rischi: q, fase («tutte» = nessun filtro di fase),
+  // livello, trattamento, categoria, oltre; incidenti: cerca, tutti (anche i chiusi), gravi.
+  validateSearch: (s: Record<string, unknown>): RisksSearch => ({
     tab: RISK_TAB_KEYS.includes(s.tab as RiskTabKey) ? (s.tab as RiskTabKey) : undefined,
+    q: str(s.q),
+    fase: str(s.fase),
+    livello: str(s.livello),
+    trattamento: str(s.trattamento),
+    categoria: str(s.categoria),
+    oltre: s.oltre === true || s.oltre === "true" || s.oltre === 1 ? true : undefined,
+    cerca: str(s.cerca),
+    tutti: s.tutti === true || s.tutti === "true" || s.tutti === 1 ? true : undefined,
+    gravi: s.gravi === true || s.gravi === "true" || s.gravi === 1 ? true : undefined,
   }),
   component: function RisksRoute() {
     const { tab } = risksRoute.useSearch();

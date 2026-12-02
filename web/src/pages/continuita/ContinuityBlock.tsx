@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { EntitySelect } from "../../select";
-import { ErrorNote, SectionTitle, date } from "../../ui";
+import { ErrorNote, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { useStateName } from "../../stateLabels";
 import {
@@ -210,7 +210,7 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
     setPage("");
     void qc.invalidateQueries({ queryKey: ["continuity"] });
   };
-  const add = useMutation({ mutationFn: () => continuityApi.addPlan(page, target), onSuccess: done });
+  const add = useInvioUnico({ mutationFn: () => continuityApi.addPlan(page, target), onSuccess: done });
   const remove = useMutation({ mutationFn: (p: PlanRef) => continuityApi.removePlan(p.page.id, p.target.id), onSuccess: done });
   return (
     <div className="flex flex-col gap-1">

@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
-import { ErrorNote, SectionTitle, ago } from "../../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../../ui";
 import { canWriteEA, eaApi, type DiagramLayout, type DiagramNote, type DiagramView, type EdgeType, type GraphNode } from "../../eaApi";
 import { forceLayout, short, type Pos } from "./graphModel";
 import { COLOR_MODES, LEGENDS, NODE_R, edgeDash, exportPNG, exportSVG, fileName, nodeFill, shapePath, useViewport, type ColorMode } from "./canvas";
@@ -49,7 +49,7 @@ export function DiagramsPage() {
   const list = useQuery({ queryKey: ["ea", "diagrams"], queryFn: eaApi.diagrams });
   const [name, setName] = useState("");
   const [kind, setKind] = useState("dependency");
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => eaApi.createDiagram({ name, kind, layout: { nodes: [], notes: [] } }),
     onSuccess: (d) => nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } }),
   });

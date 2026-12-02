@@ -2,8 +2,8 @@
 // BIA, RTO e MTPD in vigore, applicazioni critiche e «Avvia la BIA» dove manca.
 import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { useStateName } from "../../stateLabels";
 import { EaPage } from "../ea/tabs";
@@ -55,7 +55,7 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
   useEffect(() => {
     if (highlight) ref.current?.scrollIntoView({ block: "center" });
   }, [highlight]);
-  const start = useMutation({
+  const start = useInvioUnico({
     mutationFn: () => continuityApi.startBia(item.capability.key || item.capability.id),
     onSuccess: (b) => {
       void qc.invalidateQueries({ queryKey: ["continuity"] });

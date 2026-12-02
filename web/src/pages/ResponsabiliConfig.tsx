@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AREA_KINDS, CONFIG_AREAS, responsabiliApi, type ConfigArea, type ConfigKind, type ConfigOwner } from "../responsabiliApi";
 import { EntitySelect, OptionSelect } from "../select";
-import { ErrorNote, Loading } from "../ui";
+import { ErrorNote, Loading, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { ConfirmButton, MutError } from "./adminUi";
 import { ownerText } from "./ResponsabiliUi";
@@ -121,7 +121,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
   const [target, setTarget] = useState("");
   const objects = useQuery({ queryKey: ["config-owners", "objects", area], queryFn: () => responsabiliApi.objects(area), enabled: kinds.length > 0 });
   const options = useMemo(() => (objects.data?.items ?? []).filter((o) => o.kind === kind).map((o) => ({ value: o.key, label: o.name || o.key })), [objects.data, kind]);
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () =>
       responsabiliApi.add({
         area,

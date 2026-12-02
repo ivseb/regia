@@ -27,7 +27,7 @@ import {
 import { COLOR_DOT, FieldEditor, FieldValue, OptionChip } from "../fields";
 import { fieldsConfigRoute } from "../router";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago, mainPath } from "../ui";
+import { ErrorNote, SectionTitle, ago, mainPath, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -317,7 +317,7 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
     qc.invalidateQueries({ queryKey: ["element"] });
     onSaved(f);
   };
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body: FieldInput = {
         name: d.name,
@@ -897,7 +897,7 @@ function ImportButton() {
     onSuccess: (r) => setReport(r.report),
     onError: setError,
   });
-  const run = useMutation({
+  const run = useInvioUnico({
     mutationFn: () => fieldsApi.importBundle(bundle, false),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fields-admin"] });

@@ -282,22 +282,8 @@ export function hoursText(m: number): string {
   return (m / 60).toLocaleString(loc(), { maximumFractionDigits: 1 });
 }
 
-const HM = /^(\d+)\s*[h:]\s*(\d{1,2})\s*m?$/;
-/** Legge una durata come il server: "1,5", "1h30", "1:30", "45m", "2h", "1g". null = non valida. */
-export function parseMinutes(s: string): number | null {
-  const t = s.trim().toLowerCase();
-  if (t === "" || t === "0" || t === "-") return 0;
-  if (/^\d+([.,]\d+)?$/.test(t)) return Math.round(parseFloat(t.replace(",", ".")) * 60);
-  let m = HM.exec(t);
-  if (m) return Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : null;
-  m = /^(\d+(?:[.,]\d+)?)\s*h$/.exec(t);
-  if (m) return Math.round(parseFloat(m[1].replace(",", ".")) * 60);
-  m = /^(\d+)\s*m(?:in)?$/.exec(t);
-  if (m) return Number(m[1]);
-  m = /^(\d+(?:[.,]\d+)?)\s*g$/.exec(t);
-  if (m) return Math.round(parseFloat(m[1].replace(",", ".")) * 8 * 60);
-  return null;
-}
+/** Legge una durata scritta a mano (anche «2 ore», «1 ora e mezza», «45 min»): durate.ts. */
+export { parseMinutes } from "./durate";
 
 /** Giorno della settimana abbreviato nella lingua corrente: «Lun», «Mon». */
 export function dayName(d: Date): string {
