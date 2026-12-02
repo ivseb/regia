@@ -73,6 +73,11 @@ type Sensitive struct {
 	// Apply chiama la funzione di salvataggio di sempre con l'input della proposta. Restituisce
 	// ciò che la rotta rispondeva prima.
 	Apply func(ctx context.Context, tx pgx.Tx, actor Actor, key string, payload json.RawMessage) (any, error)
+	// Rebase (facoltativo): con una proposta ancora in attesa sullo stesso oggetto, la nuova parte
+	// dal contenuto di quella e ci aggiunge la sua modifica (quinta ondata: due esclusioni di
+	// perimetro di fila non si cancellano a vicenda). Riceve il payload in attesa e quello nuovo,
+	// costruito sulla configurazione in vigore; restituisce il payload della nuova proposta.
+	Rebase func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error)
 }
 
 // FourEyes è il registro delle voci sensibili e il punto unico che le decide.
@@ -364,6 +369,20 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 		}
 		return &Submission{Applied: true, Value: v}, nil
 	}
+	// Una proposta in attesa sullo stesso oggetto: la nuova riparte dal suo contenuto.
+	if h.Rebase != nil {
+		var pending json.RawMessage
+		err := tx.QueryRow(ctx, `select payload from config_proposals where sensitive_kind = $1 and key = $2 and status = 'pending'
+			order by proposed_at desc limit 1`, kind, key).Scan(&pending)
+		switch {
+		case err == nil:
+			if raw, err = h.Rebase(ctx, tx, key, pending, raw); err != nil {
+				return nil, err
+			}
+		case !errors.Is(err, pgx.ErrNoRows):
+			return nil, err
+		}
+	}
 	// Prova: chi non può, o manda dati sbagliati, lo sa subito.
 	sp, err := tx.Begin(ctx)
 	if err != nil {
@@ -404,7 +423,8 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 	if len(title) > 300 {
 		title = title[:300]
 	}
-	// Una proposta nuova prende il posto di quella ancora in attesa sullo stesso oggetto.
+	// Una proposta nuova prende il posto di quella ancora in attesa sullo stesso oggetto (con Rebase
+	// ne porta con sé il contenuto).
 	var old []string
 	rows, err := tx.Query(ctx, `update config_proposals set status = 'superseded', decided_at = now(), decision_note = 'Sostituita da una proposta più recente'
 		where sensitive_kind = $1 and key = $2 and status = 'pending' returning id::text`, kind, key)

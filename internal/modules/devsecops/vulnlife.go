@@ -33,14 +33,14 @@ var StageNames = map[string]string{
 }
 
 // canAct: chi lavora sulle vulnerabilità (prendere in carico, assegnare, chiedere un'eccezione,
-// chiudere, riaprire). Chi modifica gli elementi, chi fa sicurezza (devsecops.vuln) e chi
-// configura DevSecOps.
+// chiudere, riaprire). Chi modifica gli elementi e chi fa sicurezza (devsecops.vuln).
 func canAct(a engine.Actor) bool { return a.Has("element.write") || canSecure(a) }
 
 // canSecure: chi decide da sicurezza (terza ondata, G21). Chiude anche le critiche e segna i
 // falsi positivi su qualsiasi applicazione; gli altri lo fanno solo sulle applicazioni del team
-// che guidano (reservedFor).
-func canSecure(a engine.Actor) bool { return a.Has(rbac.DevsecopsVuln) || CanConfigure(a) }
+// che guidano (reservedFor). Configurare DevSecOps non basta: gli architetti lo fanno per
+// compatibilità (architecture.write ⇒ devsecops.admin) e non devono chiudere le critiche.
+func canSecure(a engine.Actor) bool { return a.Has(rbac.DevsecopsVuln) || a.Has(rbac.TenantAdmin) }
 
 // reservedFor sono, tra le vulnerabilità indicate, quelle che l'attore non può chiudere con
 // l'azione: senza il permesso di sicurezza «risolta» non vale sulle critiche e «falso positivo»
@@ -203,6 +203,8 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.Action == "reopen" {
 		payload["note"] = note
 	}
+	// Le azioni composte («devsecops.vuln_take», «_false_positive»…) hanno l'etichetta del registro e
+	// sono elencate in azioniDinamiche (internal/platform/audit/etichette_test.go).
 	return res, auditEvent(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
 }
 

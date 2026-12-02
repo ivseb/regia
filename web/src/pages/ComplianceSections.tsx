@@ -20,7 +20,7 @@ import {
 import { CoverageBar, CoverageMark, EvidenceLink, EvidenceMark, FrameworkTag, scopeLabel, useGrcPerms } from "./grc-ui";
 import { ProposalBox } from "./ControlLiving";
 import { AuditBox } from "./AuditPanels";
-import { FrameworkSelect, RequirementSelect, useFrameworkItems } from "./RequirementPicker";
+import { RequirementRows, type ReqRow } from "./RequirementPicker";
 import { tr, type Key } from "../i18n/core";
 import { collab, orgApi } from "../api";
 import { ControlScopes } from "./ControlScopes";
@@ -235,8 +235,6 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
   );
 }
 
-type ReqRow = { ref: string; framework: string; req_ref: string; title: string; partial: boolean };
-
 function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
   const refresh = useRefresh(refKey);
   const [editing, setEditing] = useState(false);
@@ -275,26 +273,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
             save.mutate();
           }}
         >
-          <ul className="m-0 flex list-none flex-col p-0">
-            {rows.map((r) => (
-              <li key={r.ref} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
-                <FrameworkTag k={r.framework} title={r.framework} />
-                <span className="font-mono text-[12px]">{r.req_ref}</span>
-                <span className="min-w-0 flex-1">{r.title}</span>
-                <label className="flex items-center gap-1.5 text-[12.5px]">
-                  <input type="checkbox" checked={r.partial} onChange={(e) => setRows(rows.map((x) => (x.ref === r.ref ? { ...x, partial: e.target.checked } : x)))} />
-                  {tr("governance.compliancesections.parziale")}
-                </label>
-                <button type="button" className="text-[12.5px] text-muted hover:text-danger" onClick={() => setRows(rows.filter((x) => x.ref !== r.ref))}>
-                  {tr("selettori.togli")}
-                </button>
-              </li>
-            ))}
-            {rows.length === 0 && <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessun_requisito_collegato")}</li>}
-          </ul>
-          <AddRequirements
-            onAdd={(add) => setRows([...rows, ...add.filter((a) => !rows.some((r) => r.ref === a.ref))])}
-          />
+          <RequirementRows rows={rows} onChange={setRows} />
           <span className="text-[12px] text-muted">{tr("selettori.req.aiutoParziale")}</span>
           <ErrorNote error={save.error} />
           <span className="flex gap-2">
@@ -320,55 +299,6 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
         </ul>
       )}
     </section>
-  );
-}
-
-/** Normativa → requisiti (anche più d'uno), con «parziale»: si aggiungono all'elenco del controllo. */
-function AddRequirements({ onAdd }: { onAdd: (rows: ReqRow[]) => void }) {
-  const [fw, setFw] = useState("");
-  const [refs, setRefs] = useState<string[]>([]);
-  const [partial, setPartial] = useState(false);
-  const { items } = useFrameworkItems(fw);
-  return (
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="flex w-56 flex-col gap-1">
-        <span className="label text-muted">{tr("governance.compliance.normativa")}</span>
-        <FrameworkSelect value={fw} onChange={(v) => { setFw(v); setRefs([]); }} aria-label={tr("governance.compliance.normativa")} data-testid="scegli-normativa" />
-      </label>
-      <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-        <span className="label text-muted">{tr("selettori.req.requisiti")}</span>
-        <RequirementSelect
-          framework={fw}
-          multiple
-          value={refs}
-          onChange={setRefs}
-          placeholder={fw ? tr("selettori.req.cerca") : tr("selettori.req.primaNormativa")}
-          aria-label={tr("selettori.req.requisiti")}
-          data-testid="scegli-requisiti"
-        />
-      </label>
-      <label className="flex items-center gap-1.5 pb-2 text-[12.5px]">
-        <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
-        {tr("governance.compliancesections.parziale")}
-      </label>
-      <button
-        type="button"
-        className="btn"
-        disabled={!fw || refs.length === 0}
-        onClick={() => {
-          onAdd(
-            refs.map((r) => {
-              const it = items.find((i) => i.ref === r);
-              return { ref: `${fw}:${r}`, framework: fw, req_ref: r, title: it?.title ?? "", partial };
-            }),
-          );
-          setRefs([]);
-          setPartial(false);
-        }}
-      >
-        {tr("selettori.aggiungi")}
-      </button>
-    </div>
   );
 }
 
@@ -669,16 +599,9 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
   const qc = useQueryClient();
   const links = useQuery({ queryKey: ["grc", "links", refKey], queryFn: () => grcApi.links(refKey) });
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [rows, setRows] = useState<ReqRow[]>([]);
   const save = useMutation({
-    mutationFn: () =>
-      grcApi.setLinks(
-        refKey,
-        text
-          .split(/\n/)
-          .map((l) => l.trim())
-          .filter(Boolean),
-      ),
+    mutationFn: () => grcApi.setLinks(refKey, rows.map((r) => r.ref)),
     onSuccess: () => {
       setEditing(false);
       qc.invalidateQueries({ queryKey: ["grc"] });
@@ -695,7 +618,7 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
             <button
               className="text-[12.5px] text-accent"
               onClick={() => {
-                setText(l.manual.map((x) => x.ref).join("\n"));
+                setRows(l.manual.map((x) => ({ ref: x.ref, framework: x.framework, req_ref: x.req_ref, title: x.title, partial: false })));
                 setEditing(true);
               }}
             >{tr("governance.compliancesections.modifica")}</button>
@@ -711,7 +634,9 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
             save.mutate();
           }}
         >
-          <textarea className="field min-h-[80px] font-mono" value={text} onChange={(e) => setText(e.target.value)} /* i18n-ok: esempio di riferimento */ placeholder="dora:Art. 9" aria-label={tr("governance.compliancesections.riferimenti_uno_per_riga")} />
+          <div className="flex flex-col gap-2" data-testid="riferimenti-normativi">
+            <RequirementRows rows={rows} onChange={setRows} partial={false} />
+          </div>
           <ErrorNote error={save.error} />
           <span className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>{tr("governance.compliancesections.salva")}</button>

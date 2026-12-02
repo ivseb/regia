@@ -48,6 +48,9 @@ var azioniDinamiche = []string{
 	"plan.claim.accepted", "plan.claim.rejected", "plan.deliverable.accepted", "plan.deliverable.rejected",
 	"budget.transfer.approved", "budget.transfer.rejected", "budget.alloc_transfer.approved", "budget.alloc_transfer.rejected",
 	"page.create", "page.update", "page.restore", "page.publish",
+	// devsecops/vulnlife.go («"devsecops.vuln_" + azione») e vulnexc.go («"exception_" + stato»).
+	"devsecops.vuln_take", "devsecops.vuln_start", "devsecops.vuln_resolve", "devsecops.vuln_false_positive",
+	"devsecops.vuln_reopen", "devsecops.vuln_assign", "devsecops.vuln_exception_revoked", "devsecops.vuln_exception_expired",
 }
 
 // tutteLeAzioni: quelle scritte nel codice più le dinamiche.

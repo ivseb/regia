@@ -15,6 +15,8 @@ export default {
   "proposte.annulla_in_gestione.body": "In the “{process}” process, “{label}” is only available before the incident is taken on. With the update it can also be cancelled from “{phase}”, for example a false alarm found out late.",
   "proposte.riapri_sprint.title": "Reopening a closed sprint",
   "proposte.riapri_sprint.body": "In the “{process}” process a closed sprint cannot be reopened. With the update there is “{label}”, with a reason: the commitment taken at the start stays and unfinished items already moved stay where they are.",
+  "proposte.annulla_sprint_attivo.title": "Cancelling a sprint started by mistake",
+  "proposte.annulla_sprint_attivo.body": "In the “{process}” process, “{label}” is only available before the start. With the update it can also be cancelled from “{phase}”, with a reason: unfinished items go back to the backlog.",
   "proposte.ripristina_bozza.title": "Restoring an obsolete document",
   "proposte.ripristina_bozza.body": "In the “{process}” process an obsolete document cannot go back. With the update there is “{label}”, with a reason: it goes back to “{to}” and can be reviewed and approved again.",
   "proposte.effect": "A new version of the process is published right away. Items in “{phase}” move to the new version; the others stay on theirs until you migrate them from the process.",

@@ -96,7 +96,14 @@ export type AuditItem = {
   payload: Record<string, unknown>;
 };
 /** `restorable`: i numeri degli eventi che chi legge può ripristinare («Ripristina questi valori»). */
-export type AuditPage = { items: AuditItem[]; next_before?: number; actors: Record<string, string>; restorable?: number[] };
+export type AuditPage = {
+  items: AuditItem[];
+  next_before?: number;
+  actors: Record<string, string>;
+  restorable?: number[];
+  /** Chiave e nome degli oggetti citati (oggetto della voce e identificativi dei dettagli). */
+  entities?: Record<string, { key?: string; name: string }>;
+};
 export type AuditFilter = { action?: string; entity_type?: string; entity_id?: string; actor?: string; from?: string; to?: string; area?: string };
 /** Un evento del riquadro «Ultime modifiche qui» (GET /config-audit): con il nome di chi e l'area. */
 export type ConfigAuditItem = AuditItem & { area: string; actor_name: string | null; restorable: boolean };

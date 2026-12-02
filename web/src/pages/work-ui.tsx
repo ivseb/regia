@@ -85,7 +85,9 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    // Il fuoco va sul primo campo (quinta ondata); se non ce n'è, sul primo pulsante («Chiudi»).
+    const el = ref.current;
+    (el?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea") ?? el?.querySelector<HTMLElement>("button"))?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => {

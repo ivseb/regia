@@ -110,7 +110,7 @@ func snTx[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 // canReportIncident: chi può segnalare un incidente (come risk.CreateIncident).
 func canReportIncident(a engine.Actor) bool {
-	return a.Has(rbac.ElementWrite) || a.Has(risk.PermIncident)
+	return a.Has(rbac.ElementWrite) || a.Has(risk.PermIncident) || a.Has(rbac.RiskReport)
 }
 
 func (s *Server) snList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

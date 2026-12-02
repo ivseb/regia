@@ -80,11 +80,10 @@ test("il referente del team in sola lettura gestisce gli sprint e riapre quello 
   await login(page, "lead");
   await page.goto(`/delivery/backlog?spazio=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
-  // Il riquadro non gli dice più di chiedere a se stesso: nomina chi concede il permesso.
-  const nota = page.getByRole("note").filter({ hasText: "Card in sola lettura" });
-  await expect(nota).toContainText("gli sprint del tuo team");
-  await expect(nota).toContainText("lo concede");
-  await expect(nota).not.toContainText("referente del team");
+  // Dalla quinta ondata il referente riempie anche lo sprint: niente riquadro di sola lettura,
+  // può creare le card del suo spazio.
+  await expect(page.getByRole("note").filter({ hasText: "Card in sola lettura" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Nuovo elemento" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nuovo sprint" })).toBeVisible();
 
   const chiusi = page.getByRole("region", { name: "Sprint chiusi di recente" });
@@ -94,6 +93,13 @@ test("il referente del team in sola lettura gestisce gli sprint e riapre quello 
   await dialogo.getByRole("button", { name: "Riapri" }).click();
   await expect(page.getByRole("region", { name: "Sprint uno" })).toContainText("Attivo");
   await expect(page.getByRole("button", { name: "Chiudi lo sprint" })).toBeVisible();
+  // Riaperto per errore: si annulla con il motivo e sparisce dagli sprint aperti.
+  await page.getByRole("region", { name: "Sprint uno" }).getByRole("button", { name: "Annulla lo sprint" }).click();
+  const annulla = page.getByRole("dialog");
+  await expect(annulla.getByLabel("Perché lo annulli")).toBeFocused();
+  await annulla.getByLabel("Perché lo annulli").fill("Riaperto per errore");
+  await annulla.getByRole("button", { name: "Annulla lo sprint" }).click();
+  await expect(page.getByRole("region", { name: "Sprint uno" })).toHaveCount(0);
   await admin.req.dispose();
   await lead.req.dispose();
 });

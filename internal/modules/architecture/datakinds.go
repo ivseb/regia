@@ -2,6 +2,7 @@ package architecture
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"regia/internal/engine"
@@ -22,11 +23,15 @@ const (
 	DataJudicial    = "giudiziari"  // art. 10 GDPR
 	DataFinancial   = "finanziari"
 	DataCredentials = "credenziali"
+	// DataCompanyOnly: i dati finanziari o le credenziali sono solo aziendali, non di persone
+	// (conti dell'azienda, chiavi di servizio). Senza questa indicazione contano come personali
+	// (quinta ondata: un'applicazione con soli dati di pagamento non sfugge più alla privacy).
+	DataCompanyOnly = "aziendali"
 	DataNone        = "nessuno"
 )
 
 // DataKinds sono le chiavi ammesse, nell'ordine in cui si salvano e si mostrano.
-var DataKinds = []string{DataPersonal, DataSpecial, DataJudicial, DataFinancial, DataCredentials, DataNone}
+var DataKinds = []string{DataPersonal, DataSpecial, DataJudicial, DataFinancial, DataCredentials, DataCompanyOnly, DataNone}
 
 // dataSynonyms: le parole accettate in ingresso (modulo, API, import CSV), in italiano e in inglese.
 var dataSynonyms = map[string]string{
@@ -35,6 +40,7 @@ var dataSynonyms = map[string]string{
 	"giudiziari": DataJudicial, "giudiziario": DataJudicial, "judicial": DataJudicial, "criminal": DataJudicial,
 	"finanziari": DataFinancial, "finanziario": DataFinancial, "financial": DataFinancial,
 	"credenziali": DataCredentials, "credentials": DataCredentials,
+	"aziendali": DataCompanyOnly, "aziendale": DataCompanyOnly, "solo aziendali": DataCompanyOnly, "company": DataCompanyOnly, "company only": DataCompanyOnly, "business only": DataCompanyOnly,
 	"nessuno": DataNone, "nessuna": DataNone, "none": DataNone,
 	// Dati che non riguardano persone: pubblici, aggregati o anonimi.
 	"pubblici": DataNone, "public": DataNone, "aggregati": DataNone, "aggregated": DataNone, "anonimi": DataNone, "anonymous": DataNone,
@@ -63,6 +69,9 @@ func NormDataKinds(s string) (string, error) {
 	}
 	if seen[DataNone] && len(seen) > 1 {
 		return "", engine.InvalidCode("validation.architecture.data_none_alone", "data_classification", "«nessuno» non va insieme ad altri tipi di dati")
+	}
+	if seen[DataCompanyOnly] && !seen[DataFinancial] && !seen[DataCredentials] {
+		return "", engine.InvalidCode("validation.architecture.data_company_only", "data_classification", "«aziendali» precisa i dati finanziari o le credenziali: scegline almeno uno")
 	}
 	return joinKinds(seen), nil
 }
@@ -115,14 +124,22 @@ func ParseDataKinds(s string) (kinds []string, guided bool) {
 	return []string{}, false
 }
 
-// HasPersonalData: tra i tipi ci sono dati personali (comuni, particolari o giudiziari).
+// HasPersonalData: tra i tipi ci sono dati personali (comuni, particolari o giudiziari). I dati
+// finanziari e le credenziali riguardano di solito persone (carte e conti dei clienti, password
+// degli utenti): contano come personali, salvo l'indicazione «aziendali» (solo dati
+// dell'azienda, non di persone).
 func HasPersonalData(kinds []string) bool {
+	company := false
 	for _, k := range kinds {
 		if k == DataPersonal || k == DataSpecial || k == DataJudicial {
 			return true
 		}
+		company = company || k == DataCompanyOnly
 	}
-	return false
+	if company {
+		return false
+	}
+	return slices.Contains(kinds, DataFinancial) || slices.Contains(kinds, DataCredentials)
 }
 
 // dataFacts: i valori del fatto «classificazione_dati» per una o più classificazioni salvate, uno per

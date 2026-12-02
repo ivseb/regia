@@ -32,6 +32,9 @@ func (s *Server) knowledgeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/kb/spaces/{key}/templates", inTenant(s.kbTemplates))
 	mux.HandleFunc("POST /api/v1/kb/spaces/{key}/templates", inTenant(s.kbCreateTemplate))
 	mux.HandleFunc("PATCH /api/v1/kb/templates/{id}", inTenant(s.kbUpdateTemplate))
+	// Modelli comuni a tutti gli spazi (quinta ondata): amministratore e responsabili dell'area «Documenti».
+	mux.HandleFunc("GET /api/v1/kb/common-templates", inTenant(s.kbCommonTemplates))
+	mux.HandleFunc("POST /api/v1/kb/common-templates", inTenant(s.kbCreateCommonTemplate))
 	mux.HandleFunc("POST /api/v1/kb/spaces/{key}/pages", inTenant(s.kbCreatePage))
 	mux.HandleFunc("GET /api/v1/kb/pages/{ref}", inTenant(s.kbPage))
 	mux.HandleFunc("PUT /api/v1/kb/pages/{ref}", inTenant(s.kbSavePage))
@@ -221,6 +224,23 @@ func (s *Server) kbCreateTemplate(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	kbJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*knowledge.Template, error) {
 		return s.kb.CreateTemplate(r.Context(), tx, actorOf(r, p), r.PathValue("key"), in)
+	})
+}
+
+func (s *Server) kbCommonTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	kbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.kb.CommonTemplates(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) kbCreateCommonTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in knowledge.TemplateInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	kbJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*knowledge.Template, error) {
+		return s.kb.CreateCommonTemplate(r.Context(), tx, actorOf(r, p), in)
 	})
 }
 

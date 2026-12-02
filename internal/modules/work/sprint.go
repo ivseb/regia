@@ -236,6 +236,76 @@ func (s *Service) ReopenSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return s.eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
 }
 
+// CancelSprint annulla uno sprint pianificato o attivo (avviato per errore), con il motivo. Gli
+// elementi non chiusi tornano nel backlog: uno sprint annullato non ne tiene. Un processo dello
+// sprint che non prevede l'annullamento di uno sprint attivo (organizzazioni nate prima della
+// quinta ondata) lo dice: chi amministra i processi applica la proposta dalla scheda dello sprint.
+func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, comment string) (*engine.Element, error) {
+	el, err := s.sprint(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	if el.StateCategory != "todo" && el.StateCategory != "in_progress" {
+		return nil, engine.InvalidCode("validation.work.sprint_cancel_open", "sprint", "si annulla solo uno sprint pianificato o attivo")
+	}
+	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, firstErr(err, engine.ErrForbidden)
+	}
+	comment = strings.TrimSpace(comment)
+	if comment == "" {
+		return nil, engine.Required("comment", "spiega perché annulli lo sprint")
+	}
+	actor = sprintActor(actor)
+	states, _, err := s.eng.Phases(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	to := ""
+	for _, st := range states {
+		if st.Category == "cancelled" {
+			to = st.Name
+			break
+		}
+	}
+	if to == "" {
+		return nil, engine.InvalidParams("validation.work.sprint_no_phase", "sprint", map[string]any{"category": "cancelled"}, "il processo dello sprint non ha una fase cancelled")
+	}
+	active := el.StateCategory == "in_progress"
+	out, err := s.eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
+	if err != nil {
+		if active && strings.Contains(err.Error(), "non previsto") {
+			return nil, engine.InvalidCode("validation.work.sprint_cancel_active_process", "sprint",
+				"il processo dello sprint non prevede di annullare uno sprint attivo: chi amministra i processi applica la proposta dalla scheda dello sprint")
+		}
+		return nil, err
+	}
+	relID, err := relationTypeID(ctx, tx, RelPlannedIn)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `select e.id::text from relations r
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		where r.target_id = $1 and r.type_id = $2 and coalesce(o.category, '') not in ('done', 'cancelled')`, el.ID, relID)
+	if err != nil {
+		return nil, err
+	}
+	open, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range open {
+		item, err := s.eng.Get(ctx, tx, actor, id)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.planIn(ctx, tx, actor, item, ""); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // CloseSprint sposta gli incompiuti (next = primo sprint pianificato, backlog, oppure la
 // chiave di uno sprint) e chiude lo sprint.
 func (s *Service) CloseSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, moveTo string) (*engine.Element, error) {

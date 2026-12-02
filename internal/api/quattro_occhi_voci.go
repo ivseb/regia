@@ -356,14 +356,37 @@ func (s *Server) registerSensitive() {
 	type decisionsPayload struct {
 		Items []grc.Decision `json:"items"`
 	}
-	decisionChanges := func(before int, raw json.RawMessage) ([]engine.SensitiveChange, error) {
+	// «Cosa cambia» delle decisioni: solo le righe diverse da quelle in vigore, con il nome e la
+	// chiave del perimetro e la motivazione (quinta ondata: prima l'approvatore leggeva l'id).
+	decisionChanges := func(ctx context.Context, tx pgx.Tx, current json.RawMessage, raw json.RawMessage) ([]engine.SensitiveChange, error) {
 		in, err := decodeRaw[decisionsPayload](raw)
 		if err != nil {
 			return nil, err
 		}
-		out := []engine.SensitiveChange{{Code: "decisions_replaced", Params: map[string]any{"before": before, "after": len(in.Items)}}}
+		var cur []grc.Decision
+		_ = json.Unmarshal(current, &cur)
+		out := []engine.SensitiveChange{{Code: "decisions_replaced", Params: map[string]any{"before": len(cur), "after": len(in.Items)}}}
+		was := map[string]grc.Decision{}
+		for _, d := range cur {
+			was[decisionKey(d)] = d
+		}
+		now := map[string]bool{}
 		for _, d := range in.Items {
-			out = append(out, engine.SensitiveChange{Code: "decision", Params: map[string]any{"scope": d.Scope, "target": d.Target, "status": d.Status, "justification": d.Justification}})
+			now[decisionKey(d)] = true
+			if old, ok := was[decisionKey(d)]; ok && old.Status == d.Status && old.Justification == d.Justification {
+				continue
+			}
+			ref, name := scopeNameOf(ctx, tx, d.Scope, d.Target)
+			out = append(out, engine.SensitiveChange{Code: "decision", Params: map[string]any{"scope": d.Scope, "target": d.Target,
+				"ref": ref, "name": name, "status": d.Status, "justification": d.Justification}})
+		}
+		for _, d := range cur {
+			if now[decisionKey(d)] {
+				continue
+			}
+			ref, name := scopeNameOf(ctx, tx, d.Scope, d.Target)
+			out = append(out, engine.SensitiveChange{Code: "decision_removed", Params: map[string]any{"scope": d.Scope, "target": d.Target,
+				"ref": ref, "name": name, "status": d.Status}})
 		}
 		return out, nil
 	}
@@ -380,9 +403,18 @@ func (s *Server) registerSensitive() {
 			return cur, err
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			var n int
-			_ = tx.QueryRow(ctx, `select count(*) from applicability where requirement_id::text = $1 and requirement_element_id is null and rule_key is null`, key).Scan(&n)
-			return decisionChanges(n, raw)
+			var cur json.RawMessage
+			if err := tx.QueryRow(ctx, decisionsSel+`requirement_id::text = $1`, key).Scan(&cur); err != nil {
+				return nil, err
+			}
+			return decisionChanges(ctx, tx, cur, raw)
+		},
+		Rebase: func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error) {
+			var cur json.RawMessage
+			if err := tx.QueryRow(ctx, decisionsSel+`requirement_id::text = $1`, key).Scan(&cur); err != nil {
+				return nil, err
+			}
+			return rebaseDecisions(cur, pending, proposed)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, raw json.RawMessage) (any, error) {
 			in, err := decodeRaw[decisionsPayload](raw)
@@ -405,9 +437,18 @@ func (s *Server) registerSensitive() {
 			return cur, err
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			var n int
-			_ = tx.QueryRow(ctx, `select count(*) from applicability where control_element_id = `+controlID+` and requirement_element_id is null and rule_key is null`, key).Scan(&n)
-			return decisionChanges(n, raw)
+			var cur json.RawMessage
+			if err := tx.QueryRow(ctx, decisionsSel+`control_element_id = `+controlID, key).Scan(&cur); err != nil {
+				return nil, err
+			}
+			return decisionChanges(ctx, tx, cur, raw)
+		},
+		Rebase: func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error) {
+			var cur json.RawMessage
+			if err := tx.QueryRow(ctx, decisionsSel+`control_element_id = `+controlID, key).Scan(&cur); err != nil {
+				return nil, err
+			}
+			return rebaseDecisions(cur, pending, proposed)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, raw json.RawMessage) (any, error) {
 			in, err := decodeRaw[decisionsPayload](raw)
@@ -420,6 +461,83 @@ func (s *Server) registerSensitive() {
 
 	// --- Pubblicazione di un processo con passi di approvazione -----------------------------
 	s.registerProcessPublish()
+}
+
+// decisionKey identifica il perimetro di una decisione (tutta l'organizzazione non ha target).
+func decisionKey(d grc.Decision) string { return d.Scope + ":" + d.Target }
+
+// scopeNameOf: chiave e nome del perimetro, per «Cosa cambia». Tutta l'organizzazione non ne ha
+// (l'interfaccia scrive «a tutta l'organizzazione»); un perimetro sparito resta senza nome.
+func scopeNameOf(ctx context.Context, tx pgx.Tx, scope, target string) (ref, name string) {
+	switch scope {
+	case "tenant", "":
+		return "", ""
+	case "legal_entity":
+		_ = tx.QueryRow(ctx, `select coalesce(code, ''), name from org_units where id::text = $1`, target).Scan(&ref, &name)
+	default:
+		_ = tx.QueryRow(ctx, `select sp.key || '-' || e.number, e.title from elements e
+			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id::text = $1`, target).Scan(&ref, &name)
+	}
+	return ref, name
+}
+
+// rebaseDecisions porta sulla proposta in attesa la modifica di quella nuova: le righe che la nuova
+// cambia rispetto alla configurazione in vigore (aggiunte, cambiate o tolte) si applicano al
+// contenuto in attesa. Se la nuova parte già dal contenuto in attesa il risultato non cambia.
+func rebaseDecisions(current, pending, proposed json.RawMessage) (json.RawMessage, error) {
+	var cur []grc.Decision
+	_ = json.Unmarshal(current, &cur)
+	pend, err := decodeRaw[struct {
+		Items []grc.Decision `json:"items"`
+	}](pending)
+	if err != nil {
+		return nil, err
+	}
+	in, err := decodeRaw[struct {
+		Items []grc.Decision `json:"items"`
+	}](proposed)
+	if err != nil {
+		return nil, err
+	}
+	was := map[string]grc.Decision{}
+	for _, d := range cur {
+		was[decisionKey(d)] = d
+	}
+	set, drop := map[string]grc.Decision{}, map[string]bool{}
+	inNew := map[string]bool{}
+	for _, d := range in.Items {
+		k := decisionKey(d)
+		inNew[k] = true
+		if old, ok := was[k]; !ok || old.Status != d.Status || old.Justification != d.Justification {
+			set[k] = d
+		}
+	}
+	for _, d := range cur {
+		if !inNew[decisionKey(d)] {
+			drop[decisionKey(d)] = true
+		}
+	}
+	out := []grc.Decision{}
+	seen := map[string]bool{}
+	for _, d := range pend.Items {
+		k := decisionKey(d)
+		if drop[k] || seen[k] {
+			continue
+		}
+		seen[k] = true
+		if n, ok := set[k]; ok {
+			d = n
+		}
+		out = append(out, d)
+	}
+	for _, d := range in.Items {
+		k := decisionKey(d)
+		if _, ok := set[k]; ok && !seen[k] {
+			seen[k] = true
+			out = append(out, d)
+		}
+	}
+	return json.Marshal(map[string]any{"items": out})
 }
 
 // stageCurrent è lo stato attuale della politica con quello stage: versione e regole. Senza riga

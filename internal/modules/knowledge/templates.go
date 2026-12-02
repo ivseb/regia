@@ -205,6 +205,43 @@ func (s *Service) CreateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !sp.Rights.Manage {
 		return nil, engine.ErrForbidden
 	}
+	return s.createTemplate(ctx, tx, actor, &sp.ID, sp.Key, in)
+}
+
+// CommonTemplates elenca i modelli comuni a tutti gli spazi (quinta ondata: la pagina «Modelli
+// comuni dei documenti» delle impostazioni). Li gestisce l'amministratore e chi è responsabile
+// dell'area «Documenti», anche senza amministrare nessuno spazio.
+func (s *Service) CommonTemplates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Template, error) {
+	if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaDocuments, "", ""); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `select id, key, name, description, body, controlled, review_months, archived
+		from kb_templates where space_id is null order by ordinal, name`)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Template, error) {
+		t := Template{CanEdit: true}
+		err := r.Scan(&t.ID, &t.Key, &t.Name, &t.Description, &t.Body, &t.Controlled, &t.ReviewMonths, &t.Archived)
+		return t, err
+	})
+	if out == nil {
+		out = []Template{}
+	}
+	return out, err
+}
+
+// CreateCommonTemplate aggiunge un modello comune a tutti gli spazi (amministratore o
+// responsabile dell'area «Documenti»).
+func (s *Service) CreateCommonTemplate(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TemplateInput) (*Template, error) {
+	if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaDocuments, "", ""); err != nil {
+		return nil, err
+	}
+	return s.createTemplate(ctx, tx, actor, nil, "", in)
+}
+
+// createTemplate valida e inserisce il modello (spaceID nil = comune a tutti gli spazi).
+func (s *Service) createTemplate(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID *string, spaceKey string, in TemplateInput) (*Template, error) {
 	in.Key = strings.TrimSpace(strings.ToLower(in.Key))
 	if !templateKeyRe.MatchString(in.Key) {
 		return nil, engine.InvalidCode("validation.knowledge.template_key_format", "key", "chiave del template: minuscole, cifre e _, iniziando con una lettera")
@@ -212,7 +249,7 @@ func (s *Service) CreateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.Name == nil || strings.TrimSpace(*in.Name) == "" {
 		return nil, engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
-	t := Template{Key: in.Key, Name: strings.TrimSpace(*in.Name), SpaceKey: sp.Key, CanEdit: true}
+	t := Template{Key: in.Key, Name: strings.TrimSpace(*in.Name), SpaceKey: spaceKey, CanEdit: true}
 	if in.Description != nil {
 		t.Description = strings.TrimSpace(*in.Description)
 	}
@@ -234,16 +271,20 @@ func (s *Service) CreateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	t.ID = db.NewID()
 	tag, err := tx.Exec(ctx, `insert into kb_templates (tenant_id, id, space_id, key, name, description, body, controlled, review_months, ordinal)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, (select coalesce(max(ordinal), 0) + 10 from kb_templates where space_id = $2))
-		on conflict do nothing`, t.ID, sp.ID, t.Key, t.Name, t.Description, t.Body, t.Controlled, t.ReviewMonths)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, (select coalesce(max(ordinal), 0) + 10 from kb_templates where space_id is not distinct from $2::uuid))
+		on conflict do nothing`, t.ID, spaceID, t.Key, t.Name, t.Description, t.Body, t.Controlled, t.ReviewMonths)
 	if err != nil {
 		return nil, err
 	}
 	if tag.RowsAffected() == 0 {
 		return nil, engine.Duplicate("key", "esiste già un template %q nello spazio", t.Key)
 	}
+	payload := map[string]any{"key": t.Key, "name": t.Name}
+	if spaceID != nil {
+		payload["space_id"] = *spaceID
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.template.create", EntityType: "kb_template", EntityID: t.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"space_id": sp.ID, "key": t.Key}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
 	return &t, nil

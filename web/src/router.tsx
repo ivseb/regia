@@ -832,7 +832,11 @@ const kbPageRoute = createRoute({
     );
   },
 });
-const knowledgeRoutes = [kbHomeRoute, kbSpaceRoute, kbSettingsRoute, kbPageRoute];
+// Modelli comuni a tutti gli spazi (quinta ondata): dalla pagina Impostazioni, anche per chi ha solo
+// l'area «Documenti».
+const ModelliComuniPage = lazyRouteComponent(() => import("./pages/ModelliComuni"), "ModelliComuniPage");
+const kbCommonTemplatesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/documenti/modelli-comuni", component: ModelliComuniPage });
+const knowledgeRoutes = [kbHomeRoute, kbCommonTemplatesRoute, kbSpaceRoute, kbSettingsRoute, kbPageRoute];
 // Architettura enterprise (piano, passo 20): mappa del grafo, capability, dipendenze,
 // razionalizzazione e diagrammi. Si caricano alla prima visita.
 const EaMapPage = lazy(() => import("./pages/ea/MapPage").then((m) => ({ default: m.MapPage })));

@@ -193,9 +193,15 @@ func (in *IncidentInput) validate() error {
 	return nil
 }
 
-// canReport: chi crea elementi può segnalare un incidente; chi gestisce gli incidenti anche.
+// canReport: chi crea elementi può segnalare un incidente; chi gestisce gli incidenti anche, e chi
+// ha «Segnalare rischi e incidenti» (risk.report, il ruolo «Sicurezza operativa»).
 func canReport(actor engine.Actor) bool {
-	return actor.Has(rbac.ElementWrite) || actor.Has(PermIncident)
+	return actor.Has(rbac.ElementWrite) || actor.Has(PermIncident) || actor.Has(rbac.RiskReport)
+}
+
+// canReportRisk: chi può segnalare un rischio (titolo, valutazione inerente, cosa è esposto).
+func canReportRisk(actor engine.Actor) bool {
+	return actor.Has(PermAdmin) || actor.Has(rbac.ElementWrite) || actor.Has(rbac.RiskReport)
 }
 
 // CreateIncident registra un incidente (element.write o incident.manage).

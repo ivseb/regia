@@ -43,7 +43,7 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
 
     const regola = scheda.getByTestId("avvisi-regola");
     await expect(regola).toHaveCount(1);
-    await expect(regola).toContainText(`Quando una richiesta di ${nome} entra in Approvazione, avvisa il gruppo ${gruppo} in app.`);
+    await expect(regola).toContainText(`Quando un elemento di ${nome} entra in Approvazione, avvisa il gruppo ${gruppo} in app.`);
     // «Ultime modifiche qui» del processo la mostra.
     await expect(page.getByTestId("ultime-modifiche")).toContainText("Regola di avviso creata");
 
@@ -69,7 +69,7 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
     await expect(page.getByTestId("ultime-modifiche").first()).toBeVisible();
     // Dall'indice delle impostazioni e dalla domanda «Cosa vuoi fare?».
     await page.goto("/configurazione");
-    await expect(page.getByRole("link", { name: "Avvisare un gruppo quando una richiesta entra in una fase" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Avvisare un gruppo quando si entra in una fase" })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Apri Avvisi dell'organizzazione/ })).toBeVisible();
 
     // Telefono a 375 px: niente scorrimento orizzontale, nella pagina d'insieme, nel modulo e nella scheda del processo.

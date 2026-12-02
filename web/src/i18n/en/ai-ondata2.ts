@@ -27,7 +27,7 @@ export default {
   "ai.graph.listEmpty": "No items match this query.",
   "ai.graph.mode": "What you are asking",
   "ai.graph.modeChat": "Conversation",
-  "ai.graph.modeGraph": "Graph question",
+  "ai.graph.modeGraph": "Question about the links",
   "ai.graph.empty": "Ask which items you want to see, for example “which open requests are urgent?”. The assistant writes the Regia query: you see it, can change it and save it as a view.",
   "ai.graph.thinking": "Writing the query…",
   "ai.graph.question": "Your graph question",

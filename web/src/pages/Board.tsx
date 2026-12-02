@@ -742,7 +742,7 @@ const Cell = memo(function Cell({ cellId, lane, col, width, cards, b, row: ROW, 
           <div className="pointer-events-none absolute inset-x-2 top-2 grid justify-items-center gap-1 py-2 text-center text-[12.5px] text-muted">
             <EmptyIll />
             <b className="text-[15px] text-fg">{t("lavoro.colori.board.vuotoTitolo")}</b>
-            {t("lavoro.colori.board.vuotoTesto")}
+            {canDrag && t("lavoro.colori.board.vuotoTesto")}
           </div>
         )}
       </div>

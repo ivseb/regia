@@ -20,6 +20,7 @@ export default {
   "usabilita.b4.scopes.riapplica": "Applies again",
   "usabilita.b4.scopes.decisoDa": "Decided by {who} on {date}",
   "usabilita.b4.scopes.inAttesa": "Decision sent: it takes effect when a second owner approves it.",
+  "usabilita.b4.scopes.inAttesaRiga": "not applicable, awaiting approval",
 
   "usabilita.b4.ho.niente": "Nothing is left without an owner: no roles, approvals, teams, spaces or delegations.",
   "usabilita.b4.ho.titolo": { one: "Suspending {who} leaves {count} thing without an owner:", other: "Suspending {who} leaves {count} things without an owner:" },

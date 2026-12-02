@@ -11,7 +11,7 @@ export default {
   "governance.privacy.tab.dpia": "DPIA",
   "governance.privacy.tab.violazioni": "Violazioni",
   "governance.privacy.tab.flussi": "Flussi di dati",
-  "governance.privacy.legalNote": "Riferimenti al GDPR (artt. 6, 30, 33 e 35): da verificare da una persona prima dell'uso ufficiale.",
+  "governance.privacy.legalNote": "Riferimenti al GDPR (artt. 6, 30, 33 e 35): falli rileggere al DPO o all'ufficio legale prima di usarli nei documenti ufficiali.",
   "governance.privacy.save": "Salva",
   "governance.privacy.close": "Chiudi",
   "governance.privacy.delete": "Elimina",

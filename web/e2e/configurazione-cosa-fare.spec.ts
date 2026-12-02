@@ -19,8 +19,8 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   await expect(page.getByText("sola lettura", { exact: true })).toHaveCount(0);
 
   // Ogni domanda porta all'azione.
-  await cosa.getByRole("link", { name: /Aggiungere una domanda a un questionario/ }).click();
-  await expect(page).toHaveURL(/\/configurazione\/valutazioni\?tab=modelli/);
+  await cosa.getByRole("link", { name: /Decidere chi approva/ }).click();
+  await expect(page).toHaveURL(/\/configurazione\/chi-approva/);
   await page.goto("/configurazione");
   await page.getByRole("region", { name: "Cosa vuoi fare?" }).getByRole("link", { name: /Coinvolgere un team/ }).click();
   await expect(page).toHaveURL(/\/configurazione\/coinvolgi/);

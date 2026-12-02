@@ -225,8 +225,28 @@ func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, e
 // canWork: lavorare sugli elementi di uno spazio di team (creare, ordinare, assegnare,
 // pianificare, spostare sulla board). Serve element.write, come per i passaggi di fase dei
 // processi senza ruoli: così la board non promette spostamenti che il motore rifiuterebbe.
-func canWork(_ context.Context, _ pgx.Tx, actor engine.Actor, _ string) (bool, error) {
-	return actor.Has("element.write"), nil
+// Il referente del team (o il responsabile dello spazio) lavora sul proprio spazio anche con il
+// ruolo di lettura, come per gli sprint: chi crea lo sprint lo deve poter riempire, ordinare il
+// backlog e spostare le card (quinta ondata di correzioni di usabilità). Le operazioni passano
+// poi da workItem o workActor, che gli danno element.write per quell'operazione.
+func canWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+	if actor.Has("element.write") {
+		return true, nil
+	}
+	if spaceID == "" {
+		return false, nil
+	}
+	return leadsSpace(ctx, tx, actor, spaceID)
+}
+
+// workActor: l'attore con cui il motore lavora sugli elementi dello spazio, dopo canWork. Al
+// referente senza element.write si aggiunge per questa operazione (come sprintActor).
+func workActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (engine.Actor, error) {
+	ok, err := canWork(ctx, tx, actor, spaceID)
+	if err != nil || !ok {
+		return actor, firstErr(err, engine.ErrForbidden)
+	}
+	return sprintActor(actor), nil
 }
 
 // inTeam: l'attore è il responsabile dello spazio, il referente o un membro del team.

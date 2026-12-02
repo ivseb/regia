@@ -29,6 +29,8 @@ const (
 	ProposalCancelInc    = "annulla_in_gestione"
 	ProposalReopenSprint = "riapri_sprint"
 	ProposalRestoreDraft = "ripristina_bozza"
+	// ProposalCancelSprint: uno sprint avviato per errore si annulla (quinta ondata).
+	ProposalCancelSprint = "annulla_sprint_attivo"
 )
 
 // ProcessProposal è una proposta per il processo dell'elemento.
@@ -77,6 +79,7 @@ var processPatches = []processPatch{
 	{key: ProposalReopenInc, process: "incident_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri l'incidente", kind: "add"},
 	{key: ProposalCancelInc, process: "incident_standard", phases: []string{"In gestione"}, adminOnly: true, from: "In gestione", label: "Annulla", kind: "extend"},
 	{key: ProposalReopenSprint, process: "sprint_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri lo sprint", kind: "add"},
+	{key: ProposalCancelSprint, process: "sprint_standard", phases: []string{"Attivo"}, adminOnly: true, from: "Attivo", label: "Annulla", kind: "extend"},
 	{key: ProposalRestoreDraft, process: "page_controlled", phases: []string{"Obsoleta"}, from: "Obsoleta", label: "Ripristina come bozza", kind: "add"},
 }
 

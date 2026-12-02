@@ -810,6 +810,7 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	var items []auditEntry
 	var actors map[string]string
 	var restorable []int64
+	var entities map[string]auditEntity
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var rows pgx.Rows
 		var err error
@@ -830,6 +831,9 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if actors, err = auditActors(r.Context(), tx, items); err != nil {
 			return err
 		}
+		if entities, err = auditEntities(r.Context(), tx, items); err != nil {
+			return err
+		}
 		restorable = s.restorableSeqs(r.Context(), tx, actorOf(r, p), items)
 		return nil
 	})
@@ -841,7 +845,8 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		items = []auditEntry{}
 	}
 	// restorable: gli eventi che chi legge può ripristinare («Ripristina questi valori»).
-	resp := map[string]any{"items": items, "actors": actors, "restorable": restorable}
+	// entities: chiave e nome degli oggetti citati (audit.go), per non mostrare identificativi.
+	resp := map[string]any{"items": items, "actors": actors, "restorable": restorable, "entities": entities}
 	if len(items) == limit {
 		resp["next_before"] = items[len(items)-1].Seq
 	}

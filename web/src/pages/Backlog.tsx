@@ -57,6 +57,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [newSprint, setNewSprint] = useState(false);
   const [closing, setClosing] = useState<SprintView | null>(null);
   const [reopening, setReopening] = useState<SprintView | null>(null);
+  const [cancelling, setCancelling] = useState<SprintView | null>(null);
   const [editing, setEditing] = useState<SprintView | null>(null);
   const dragged = useRef<BacklogItem | null>(null);
   const [drop, setDrop] = useState<Drop>(null);
@@ -240,6 +241,11 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                           {t("lavoro.backlog.closeSprint")}
                         </button>
                       )}
+                      {(s.category === "todo" || s.category === "in_progress") && (
+                        <button className="text-[12px] text-accent underline" onClick={() => setCancelling(s)}>
+                          {t("lavoro.backlog.cancelSprint")}
+                        </button>
+                      )}
                     </span>
                   )}
                 </div>
@@ -297,6 +303,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       {newSprint && <SprintDialog spaceKey={current} onClose={() => setNewSprint(false)} />}
       {editing && <SprintDialog spaceKey={current} sprint={editing} onClose={() => setEditing(null)} />}
       {reopening && <ReopenDialog sprint={reopening} onClose={() => setReopening(null)} onDone={() => (setReopening(null), refresh())} />}
+      {cancelling && <CancelDialog sprint={cancelling} onClose={() => setCancelling(null)} onDone={() => (setCancelling(null), refresh())} />}
       {closing && d && <CloseDialog sprint={closing} others={d.sprints.filter((s) => s.id !== closing.id)} onClose={() => setClosing(null)} />}
     </>
   );
@@ -386,7 +393,7 @@ function ItemList({
       <ul className="relative m-0 list-none p-0" style={{ height: Math.max(items.length * row, row) }}>
         {items.length === 0 && (
           <li className="flex h-[44px] items-center border border-dashed border-hair px-3 text-[12.5px] text-muted">
-            {list === BACKLOG ? t("lavoro.backlog.emptyBacklog") : t("lavoro.backlog.emptySprint")}
+            {list === BACKLOG ? t("lavoro.backlog.emptyBacklog") : dnd.canDrag ? t("lavoro.backlog.emptySprint") : t("lavoro.backlog.emptySprintNoDrag")}
           </li>
         )}
         {items.slice(start, end).map((it, i) => (
@@ -558,6 +565,9 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
   const [goal, setGoal] = useState(sprint?.goal ?? "");
   const [start, setStart] = useState(sprint?.start ?? "");
   const [end, setEnd] = useState(sprint?.end ?? "");
+  // Blocco sincrono contro il doppio clic: isPending arriva al render dopo, intanto un secondo
+  // invio creerebbe due sprint.
+  const busy = useRef(false);
   const save = useMutation({
     mutationFn: () =>
       sprint ? workApi.updateSprint(sprint.key, { title, goal, start, end }) : workApi.createSprint(spaceKey, { title, goal, start, end }),
@@ -572,7 +582,9 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate();
+          if (busy.current) return;
+          busy.current = true;
+          save.mutate(undefined, { onSettled: () => (busy.current = false) });
         }}
       >
         <label className="flex flex-col gap-1">
@@ -665,6 +677,34 @@ function ReopenDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
         <ErrorNote error={reopen.error} />
         <button className="btn btn-primary self-start" disabled={reopen.isPending || !reason.trim()}>
           {t("lavoro.backlog.reopenSprint")}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Annulla uno sprint pianificato o avviato per errore, con il motivo: gli elementi non chiusi tornano nel backlog. */
+function CancelDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose: () => void; onDone: () => void }) {
+  const t = useT();
+  const [reason, setReason] = useState("");
+  const cancel = useMutation({ mutationFn: () => workApi.cancelSprint(sprint.key, reason.trim()), onSuccess: onDone });
+  return (
+    <Dialog title={t("lavoro.backlog.cancelTitle", { sprint: sprint.title })} onClose={onClose}>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (reason.trim() && !cancel.isPending) cancel.mutate();
+        }}
+      >
+        <p className="m-0 text-[13px] text-muted">{sprint.category === "in_progress" ? t("lavoro.backlog.cancelIntroActive") : t("lavoro.backlog.cancelIntro")}</p>
+        <label className="flex flex-col gap-1">
+          <span className="label text-muted">{t("lavoro.backlog.cancelReason")}</span>
+          <textarea className="field" rows={3} required maxLength={2000} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <ErrorNote error={cancel.error} />
+        <button className="btn btn-primary self-start" disabled={cancel.isPending || !reason.trim()}>
+          {t("lavoro.backlog.cancelSprint")}
         </button>
       </form>
     </Dialog>

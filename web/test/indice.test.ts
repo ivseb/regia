@@ -92,19 +92,24 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
   const proc = ids(cosaFare(me(["element.read", "process.admin"])));
   assert.ok(proc.includes("coinvolgi"));
   assert.ok(proc.includes("approva"));
-  assert.ok(proc.includes("questionario"));
+  assert.ok(proc.includes("azDomanda"));
   assert.ok(!proc.includes("persona"));
   assert.ok(!proc.includes("comitato"));
 
   // Un modulo spento toglie le sue domande (le valutazioni stanno nella domanda).
   const senzaDomanda = ids(cosaFare(me(["*"], { demand: false })));
-  assert.ok(!senzaDomanda.includes("questionario"));
+  assert.ok(!senzaDomanda.includes("azDomanda"));
   assert.ok(!senzaDomanda.includes("comitato"));
   assert.ok(senzaDomanda.includes("persona"));
 
   // La domanda porta alla scheda giusta, con l'aiuto quando il link da solo non basta.
-  const q = tutte.find((d) => d.id === "questionario")!;
-  assert.equal(q.to, "/configurazione/valutazioni");
-  assert.deepEqual(q.search, { tab: "modelli" });
+  const q = tutte.find((d) => d.id === "azDomanda")!;
+  assert.equal(q.to, "/configurazione/azioni/domanda");
+  assert.match(q.hint ?? "", /Valutazioni/);
+  // Una domanda per compito: niente doppioni dell'azione pronta, «Decidere chi approva» porta a «Chi approva».
+  const idsTutte = ids(tutte);
+  for (const doppione of ["obbligatorio", "questionario", "norma", "approvaBudget"]) assert.ok(!idsTutte.includes(doppione), doppione);
+  assert.equal(tutte.find((d) => d.id === "approva")!.to, "/configurazione/chi-approva");
+  assert.ok(ids(cosaFare(me(["element.read", "finance.write"]))).includes("approva"));
   assert.match(tutte.find((d) => d.id === "riprendi")!.hint ?? "", /Riprendi/);
 });

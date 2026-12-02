@@ -5,11 +5,14 @@
 // PUT /grc/controls/{ref}/scopes: l'elenco intero delle decisioni a mano sostituisce quello di
 // prima, quindi qui si rimandano anche le altre. Se le modifiche sensibili chiedono il sì di un
 // secondo responsabile (quattro occhi, voce «control_applicability»), la decisione resta in
-// attesa e la riga di ProposteInAttesa lo dice.
+// attesa e la riga di ProposteInAttesa lo dice. Con una proposta già in attesa la nuova parte dal
+// suo contenuto (anche il server la ricostruisce così): due esclusioni di fila restano tutte e due,
+// e la riga del perimetro dice «in attesa di approvazione».
 import { useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { grcApi, type ControlView, type DecisionView, type Scope, type ScopeDecision } from "../grcApi";
 import { isProposed } from "../quattroOcchiModel";
+import { quattroOcchiApi } from "../quattroOcchiApi";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { tr } from "../i18n/core";
 import { scopeLabel } from "./grc-ui";
@@ -24,8 +27,19 @@ function manual(c: ControlView): ScopeDecision[] {
     .map((d) => ({ scope: d.scope.kind, target: d.scope.id, status: d.status as ScopeDecision["status"], justification: d.justification || undefined }));
 }
 
+/** Le decisioni della proposta in attesa sul controllo (null se non ce n'è una). */
+async function pendingDecisions(refKey: string): Promise<ScopeDecision[] | null> {
+  const list = await quattroOcchiApi.list({ kind: "control_applicability", key: refKey });
+  const p = list.items.find((x) => x.status === "pending");
+  if (!p) return null;
+  const d = await quattroOcchiApi.get(p.id);
+  const items = (d.after as { items?: ScopeDecision[] } | undefined)?.items;
+  return Array.isArray(items) ? items : null;
+}
+
 export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string }) {
   const qc = useQueryClient();
+  const pending = useQuery({ queryKey: ["config-proposals", "control_applicability", refKey], queryFn: () => pendingDecisions(refKey), enabled: c.can.edit });
   const [open, setOpen] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [proposed, setProposed] = useState(false);
@@ -43,11 +57,14 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
   });
   if (!c.operational) return <p className="m-0 text-[13px] text-muted">{tr("governance.compliancesections.il_controllo_copre_i_requisiti", { phase: c.phase })}</p>;
   const excluded = c.scopes.filter((d) => d.status === "not_applicable");
+  // La base è la proposta in attesa, se c'è; altrimenti le decisioni in vigore.
+  const base = pending.data ?? manual(c);
+  const waiting = new Set((pending.data ?? []).filter((d) => d.status === "not_applicable").map((d) => `${d.scope}:${d.target ?? ""}`));
   const exclude = (s: Scope) => {
-    const others = manual(c).filter((d) => `${d.scope}:${d.target ?? ""}` !== scopeId(s));
+    const others = base.filter((d) => `${d.scope}:${d.target ?? ""}` !== scopeId(s));
     save.mutate([...others, { scope: s.kind, target: s.id, status: "not_applicable", justification: reason.trim() }]);
   };
-  const include = (d: DecisionView) => save.mutate(manual(c).filter((x) => `${x.scope}:${x.target ?? ""}` !== scopeId(d.scope)));
+  const include = (d: DecisionView) => save.mutate(base.filter((x) => `${x.scope}:${x.target ?? ""}` !== scopeId(d.scope)));
   return (
     <section className="flex flex-col gap-2" aria-label={tr("governance.compliancesections.dove_serve")}>
       <SectionTitle>{tr("governance.compliancesections.dove_serve")}</SectionTitle>
@@ -68,7 +85,12 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                 <span className={`text-[12.5px] ${n.status === "ok" ? "text-ok" : n.status === "expiring" ? "text-flag" : "text-danger"}`}>
                   {n.status === "ok" ? tr("governance.compliancesections.evidenza_valida") : n.status === "expiring" ? tr("governance.compliancesections.evidenza_in_scadenza") : tr("governance.compliancesections.manca_un_evidenza_valida")}
                 </span>
-                {c.can.edit && open !== id && (
+                {waiting.has(id) && (
+                  <span className="text-[12.5px] text-flag" data-testid="perimetro-in-approvazione">
+                    {tr("usabilita.b4.scopes.inAttesaRiga")}
+                  </span>
+                )}
+                {c.can.edit && open !== id && !waiting.has(id) && (
                   <button
                     className="ml-auto text-[12.5px] text-accent"
                     onClick={() => {
@@ -91,7 +113,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                 >
                   <label className="flex flex-col gap-1">
                     <span className="label">{tr("usabilita.b4.scopes.motivazione", { scope: scopeLabel(n.scope) })}</span>
-                    <textarea className="field min-h-16" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+                    <textarea className="field min-h-16" required maxLength={2000} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
                   </label>
                   <div className="flex flex-wrap gap-2">
                     <button className="btn btn-primary" disabled={save.isPending || !reason.trim()}>{tr("usabilita.b4.scopes.conferma")}</button>

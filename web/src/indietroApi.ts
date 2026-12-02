@@ -28,6 +28,7 @@ export type ProposalKey =
   | "riapri_incidente"
   | "annulla_in_gestione"
   | "riapri_sprint"
+  | "annulla_sprint_attivo"
   | "ripristina_bozza";
 
 /** Un aggiornamento del processo di partenza che serve all'elemento nella fase in cui si trova. */

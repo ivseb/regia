@@ -102,11 +102,19 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   );
 }
 
-/** Porta in vista il pannello di dettaglio sul telefono. */
+/**
+ * Porta in vista il pannello di dettaglio. Sul telefono scorre la pagina fino al pannello; sullo
+ * schermo largo il pannello sta fermo accanto all'elenco (PANEL_WRAP, con lo scorrimento suo) e a
+ * ogni scelta riparte dalla cima: a 1400 px si apriva a metà, all'altezza dell'ultima riga cliccata.
+ */
 function useScrollOnMobile(dep: string | undefined) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!dep || window.innerWidth >= 768) return;
+    if (!dep) return;
+    if (window.innerWidth >= 768) {
+      ref.current?.scrollTo({ top: 0 });
+      return;
+    }
     // Dopo il ripristino dello scroll del router, che riporta la pagina in cima.
     const t = setTimeout(() => ref.current?.scrollIntoView({ block: "start" }), 80);
     return () => clearTimeout(t);
@@ -119,6 +127,9 @@ function useScrollOnMobile(dep: string | undefined) {
 // ---------------------------------------------------------------------------
 
 const NEW = "nuovo";
+
+/** Il contenitore del pannello di dettaglio: fermo in vista sullo schermo largo, con lo scorrimento suo. */
+const PANEL_WRAP = "flex min-w-0 scroll-mt-14 md:sticky md:top-0 md:max-h-screen md:self-start md:overflow-y-auto";
 
 function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
@@ -176,7 +187,7 @@ function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?:
           </table>
         </div>
         {selected && (
-          <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_400px]">
+          <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_400px]`} data-testid="pannello-dettaglio">
             <SidePanel label={t("configurazione.admin.dettaglioDellaPersona")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
                 <AddMember ssoOnly={!!list.data?.sso_only} emailAvailable={!!list.data?.email_available} onDone={(id) => onSelect(id)} />
@@ -682,7 +693,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
           </ul>
         </div>
         {selected && roles.data && (
-          <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_420px]">
+          <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_420px]`}>
             <SidePanel label={t("configurazione.admin.dettaglioDelRuolo")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
                 <RoleForm key={"new" + (copyOf?.id ?? "")} copyOf={copyOf ?? undefined} catalog={roles.data.permissions} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
@@ -990,7 +1001,7 @@ function GroupsTab({ selected, onSelect }: { selected?: string; onSelect: (id?: 
           </ul>
         </div>
         {selected && groups.data && (
-          <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_420px]">
+          <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_420px]`}>
             <SidePanel label={t("configurazione.admin.dettaglioDelGruppo")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
                 <GroupForm groups={items} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />

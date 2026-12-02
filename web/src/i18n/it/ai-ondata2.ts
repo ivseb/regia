@@ -27,7 +27,7 @@ export default {
   "ai.graph.listEmpty": "Nessun elemento con questa query.",
   "ai.graph.mode": "Che cosa chiedi",
   "ai.graph.modeChat": "Conversazione",
-  "ai.graph.modeGraph": "Domanda sul grafo",
+  "ai.graph.modeGraph": "Domanda sui collegamenti",
   "ai.graph.empty": "Chiedi quali elementi vuoi vedere, per esempio «quali richieste aperte sono urgenti?». L'assistente scrive la query di Regia: la vedi, la puoi cambiare e salvare come vista.",
   "ai.graph.thinking": "Scrivo la query…",
   "ai.graph.question": "La tua domanda sul grafo",

@@ -95,7 +95,12 @@ var kindOrder = map[string]int{BulkAssign: 0, BulkField: 1, BulkLabels: 2, BulkS
 // Bulk esegue i comandi sugli elementi.
 func (s *Service) Bulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkInput) (*BulkResult, error) {
 	if !actor.Has("element.write") {
-		return nil, engine.ErrForbidden
+		// Il referente del team lavora sugli elementi del proprio spazio anche con il ruolo di
+		// lettura (canWork, controllato elemento per elemento da workItem); eliminare resta a chi
+		// può modificare gli elementi.
+		if !actor.Has("element.read") || slices.ContainsFunc(in.Commands, func(c BulkCommand) bool { return c.Kind == BulkDelete }) {
+			return nil, engine.ErrForbidden
+		}
 	}
 	if len(in.IDs) == 0 {
 		return nil, engine.Required("ids", "scegli almeno un elemento")
@@ -232,7 +237,7 @@ func describeBulk(c BulkCommand) string {
 // bulkOne applica i comandi a un elemento in un punto di salvataggio proprio.
 func (s *Service) bulkOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, cmds []BulkCommand) (BulkItem, []bulkChange) {
 	item := BulkItem{ID: ref, Key: ref, Status: "blocked"}
-	el, err := s.workItem(ctx, tx, actor, ref, assignable...)
+	el, actor, err := s.workItem(ctx, tx, actor, ref, assignable...)
 	if err != nil {
 		item.Reason = reasonOf(err)
 		return item, nil
@@ -633,7 +638,7 @@ func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch
 		}
 		return "", nil
 	}
-	el, err := s.workItem(ctx, tx, actor, ch.Element, assignable...)
+	el, actor, err := s.workItem(ctx, tx, actor, ch.Element, assignable...)
 	if err != nil {
 		return "", err
 	}

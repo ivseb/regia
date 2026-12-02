@@ -2,7 +2,7 @@
 // matrice di tracciabilità, dettaglio del requisito (celle, verifica con evidenze e firma,
 // deroghe), dettaglio della deroga, inbox «Da verificare». Il modulo si carica alla prima
 // visita: il bundle iniziale non cresce.
-import { Select } from "../select";
+import { OptionSelect, Select } from "../select";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -524,7 +524,25 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
             )}
             {r.verification_criterion && <span className="block text-[12.5px] text-muted">{r.verification_criterion}</span>}
           </Fact>
-          <Fact k={tr("governance.requirements.chi_verifica")}>{r.verifier_team ? tr("governance.requirements.team_2", { verifier_team: r.verifier_team }) : r.verifier_role_name ? tr("governance.requirements.ruolo", { verifier_role_name: r.verifier_role_name }) : "—"}</Fact>
+          {/* Chi verifica è chi ha il ruolo sull'elemento (si cambia anche dalla scheda dei ruoli); il team o il ruolo del requisito dicono da dove viene. */}
+          <Fact k={tr("governance.requirements.chi_verifica")}>
+            {(v.verifiers?.length ?? 0) > 0 ? (
+              <span className="flex flex-col gap-0.5" data-testid="chi-verifica">
+                <span>{v.verifiers!.join(", ")}</span>
+                {(r.verifier_team || r.verifier_role_name) && (
+                  <span className="text-[12.5px] text-muted">
+                    {r.verifier_team ? tr("governance.requirements.team_2", { verifier_team: r.verifier_team }) : tr("governance.requirements.ruolo", { verifier_role_name: r.verifier_role_name ?? "" })}
+                  </span>
+                )}
+              </span>
+            ) : r.verifier_team ? (
+              tr("governance.requirements.team_2", { verifier_team: r.verifier_team })
+            ) : r.verifier_role_name ? (
+              tr("governance.requirements.ruolo", { verifier_role_name: r.verifier_role_name })
+            ) : (
+              "—"
+            )}
+          </Fact>
         </dl>
         <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.chi_realizza_il_requisito_o")}</p>
       </section>
@@ -589,7 +607,14 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
         {method === "evidence" && (
           <label className="flex flex-col gap-1">
             <span className="label">{tr("governance.compliance.controllo")}</span>
-            <input className="field font-mono" required placeholder="sca_block" value={check} onChange={(e) => setCheck(e.target.value)} />
+            <OptionSelect
+              value={check}
+              onChange={setCheck}
+              options={[...new Set([...(cfg.data?.checks ?? []), ...(check ? [check] : [])])].map((k) => ({ value: k, label: k }))}
+              placeholder={tr("usabilita.c5.req.sceltaControllo")}
+              aria-label={tr("governance.compliance.controllo")}
+              data-testid="controllo-devsecops"
+            />
           </label>
         )}
       </div>

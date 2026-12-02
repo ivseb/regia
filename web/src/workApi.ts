@@ -249,6 +249,8 @@ export const workApi = {
   startSprint: (ref: string) => call<Element>("POST", `/work/sprints/${q(ref)}/start`),
   closeSprint: (ref: string, move_to: string) => call<Element>("POST", `/work/sprints/${q(ref)}/close`, { move_to }),
   reopenSprint: (ref: string, comment: string) => call<Element>("POST", `/work/sprints/${q(ref)}/reopen`, { comment }),
+  /** Annulla uno sprint pianificato o attivo (avviato per errore): gli elementi non chiusi tornano nel backlog. */
+  cancelSprint: (ref: string, comment: string) => call<Element>("POST", `/work/sprints/${q(ref)}/cancel`, { comment }),
   burndown: (ref: string) => call<Burndown>("GET", `/work/sprints/${q(ref)}/burndown`),
   rank: (ref: string, after?: string, before?: string) => call<{ rank: string }>("PUT", `/work/elements/${q(ref)}/rank`, { after: after ?? "", before: before ?? "" }),
   assign: (ref: string, member_id: string) => call<Element>("PUT", `/work/elements/${q(ref)}/assignee`, { member_id }),

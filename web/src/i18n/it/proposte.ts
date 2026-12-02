@@ -14,6 +14,8 @@ export default {
   "proposte.annulla_in_gestione.body": "Nel processo «{process}», «{label}» c'è solo prima della presa in carico. Con l'aggiornamento si annulla anche da «{phase}», per esempio un falso allarme scoperto tardi.",
   "proposte.riapri_sprint.title": "Riaprire uno sprint chiuso",
   "proposte.riapri_sprint.body": "Nel processo «{process}» uno sprint chiuso non si riapre. Con l'aggiornamento c'è «{label}», con la motivazione: resta l'impegno dell'avvio e gli incompiuti già spostati restano dove sono.",
+  "proposte.annulla_sprint_attivo.title": "Annullare uno sprint avviato per errore",
+  "proposte.annulla_sprint_attivo.body": "Nel processo «{process}», «{label}» c'è solo prima dell'avvio. Con l'aggiornamento si annulla anche da «{phase}», con la motivazione: gli elementi non chiusi tornano nel backlog.",
   "proposte.ripristina_bozza.title": "Ripristinare un documento obsoleto",
   "proposte.ripristina_bozza.body": "Nel processo «{process}» un documento obsoleto non torna indietro. Con l'aggiornamento c'è «{label}», con la motivazione: torna in «{to}» e si può rivedere e approvare di nuovo.",
   "proposte.effect": "Nasce una versione nuova del processo, pubblicata subito. Gli elementi in «{phase}» passano alla versione nuova; gli altri restano sulla loro finché non li migri dal processo.",

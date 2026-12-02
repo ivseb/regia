@@ -243,6 +243,9 @@ export const kb = {
   templates: (key: string) => call<{ items: Template[] }>("GET", `/kb/spaces/${q(key)}/templates`),
   createTemplate: (key: string, t: Partial<Template>) => call<Template>("POST", `/kb/spaces/${q(key)}/templates`, t),
   updateTemplate: (id: string, t: Partial<Template>) => call<Template>("PATCH", `/kb/templates/${q(id)}`, t),
+  /** Modelli comuni a tutti gli spazi: amministratore e responsabili dell'area «Documenti». */
+  commonTemplates: () => call<{ items: Template[] }>("GET", "/kb/common-templates"),
+  createCommonTemplate: (t: Partial<Template>) => call<Template>("POST", "/kb/common-templates", t),
 
   createPage: (space: string, p: { title: string; parent?: string; template?: string; body?: string; after?: string; before?: string }) =>
     call<PageDetail>("POST", `/kb/spaces/${q(space)}/pages`, p),

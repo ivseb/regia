@@ -72,8 +72,9 @@ func TestOndata3VistaDPO(t *testing.T) {
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Ordini"}, http.StatusCreated)
 	csv := "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n" +
 		"ORD;Gestione ordini;alta;sì;personali;Ordini;Commercio elettronico\n" +
-		"PAY;Pagamenti;alta;no;finanziari;Ordini;Commercio elettronico\n" +
-		"AUT;Accessi;media;no;credenziali;Ordini;Commercio elettronico\n" +
+		// Dalla quinta ondata finanziari e credenziali contano come personali, salvo «aziendali».
+		"PAY;Pagamenti;alta;no;finanziari, aziendali;Ordini;Commercio elettronico\n" +
+		"AUT;Accessi;media;no;credenziali, aziendali;Ordini;Commercio elettronico\n" +
 		"BLG;Blog;bassa;no;pubblici;Ordini;Commercio elettronico\n"
 	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": csv}, http.StatusOK)
 	ord, pay, blg := eid("ORD"), eid("PAY"), eid("BLG")

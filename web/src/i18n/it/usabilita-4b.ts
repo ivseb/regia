@@ -21,6 +21,7 @@ export default {
   "usabilita.b4.scopes.riapplica": "Si applica di nuovo",
   "usabilita.b4.scopes.decisoDa": "Deciso da {who} il {date}",
   "usabilita.b4.scopes.inAttesa": "Decisione inviata: vale quando un secondo responsabile la approva.",
+  "usabilita.b4.scopes.inAttesaRiga": "non applicabile, in attesa di approvazione",
 
   // G36: passaggio di consegne
   "usabilita.b4.ho.niente": "Non resta niente senza responsabile: nessun ruolo, approvazione, team, spazio o delega.",
