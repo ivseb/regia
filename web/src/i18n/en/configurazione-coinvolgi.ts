@@ -20,6 +20,7 @@ export default {
   "configurazione.coinvolgi.team.scegli": "Choose the team",
   "configurazione.coinvolgi.team.nuovo": "A new team: create it now",
   "configurazione.coinvolgi.team.nome": "Team name",
+  "configurazione.coinvolgi.team.soloEsistenti": "You can choose a team that already exists. Creating a new one requires permission to edit the architecture: ask your organization administrator.",
 
   "configurazione.coinvolgi.quando.titolo": "When does it come into play?",
   "configurazione.coinvolgi.quando.processo": "For which process",

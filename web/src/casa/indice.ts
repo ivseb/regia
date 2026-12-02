@@ -28,7 +28,7 @@ const DEFS: Def[] = [
   { id: "avvio", goal: "organization", to: "/configurazione/avvio", perms: ["tenant.admin"] },
   { id: "percorsoGuidato", goal: "organization", to: "/configurazione/percorso", perms: ["tenant.admin"] },
   { id: "mappaProcessi", goal: "processes", to: "/mappa-processi" },
-  { id: "coinvolgi", goal: "processes", to: "/configurazione/coinvolgi", perms: ["tenant.admin"] },
+  { id: "coinvolgi", goal: "processes", to: "/configurazione/coinvolgi", perms: ["tenant.admin", "process.admin"] },
   { id: "prova", goal: "organization", to: "/configurazione/prova", perms: ["tenant.admin"] },
   { id: "spaces", goal: "organization", to: "/documenti", perms: ["element.read"] },
   { id: "types", goal: "types", to: "/configurazione/tipi", perms: ["tenant.admin"] },

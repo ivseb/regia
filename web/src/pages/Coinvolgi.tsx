@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { EntitySelect, Select } from "../select";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { coinvolgiApi, type CoinvolgiInput, type CoinvolgiResult } from "../coinvolgiApi";
@@ -18,6 +18,9 @@ type Step = (typeof STEPS)[number];
 
 export function CoinvolgiPage() {
   const t = useT();
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  // Un team nuovo lo crea chi può modificare l'architettura (come dalla pagina dei team); gli altri ne scelgono uno.
+  const canNewTeam = ["*", "tenant.admin", "architecture.write"].some((p) => perms.includes(p));
   const [step, setStep] = useState<Step>("team");
   const [teamMode, setTeamMode] = useState<"existing" | "new">("existing");
   const [teamId, setTeamId] = useState("");
@@ -85,11 +88,15 @@ export function CoinvolgiPage() {
                 {teamMode === "existing" && (
                   <EntitySelect kind="team" aria-label={t("configurazione.coinvolgi.team.scegli")} className="field max-w-[420px]" value={teamId} onChange={setTeamId} />
                 )}
-                <label className="flex items-center gap-2">
-                  <input type="radio" name="team-mode" checked={teamMode === "new"} onChange={() => setTeamMode("new")} />
-                  {t("configurazione.coinvolgi.team.nuovo")}
-                </label>
-                {teamMode === "new" && (
+                {canNewTeam ? (
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="team-mode" checked={teamMode === "new"} onChange={() => setTeamMode("new")} />
+                    {t("configurazione.coinvolgi.team.nuovo")}
+                  </label>
+                ) : (
+                  <p className="m-0 text-[12.5px] text-muted" data-testid="coinvolgi-solo-esistenti">{t("configurazione.coinvolgi.team.soloEsistenti")}</p>
+                )}
+                {canNewTeam && teamMode === "new" && (
                   <input className="field max-w-[420px]" aria-label={t("configurazione.coinvolgi.team.nome")} placeholder={t("configurazione.coinvolgi.team.nome")} value={newTeam} maxLength={120} onChange={(e) => setNewTeam(e.target.value)} />
                 )}
               </fieldset>

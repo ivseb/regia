@@ -10,7 +10,7 @@ Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area az
 3. Cosa fa: **parere** (con «obbligatorio» sì/no), **lavoro**, o tutti e due.
 4. Conferma: anteprima in frasi semplici; alla conferma si scrive e compaiono i link «Vedi la regola» e «Modifica il questionario».
 
-**API** (`internal/api/coinvolgi.go`, solo `tenant.admin`)
+**API** (`internal/api/coinvolgi.go`, per chi ha `process.admin` o `tenant.admin`; creare un team nuovo richiede anche `architecture.write` o `tenant.admin`, altrimenti `validation.coinvolgi.new_team_forbidden` e nell'interfaccia resta solo la scelta di un team esistente)
 - `POST /api/v1/coinvolgi/anteprima` e `POST /api/v1/coinvolgi`, stesso corpo: `team_id` oppure `new_team`, `process`, `phase` (vuoto = alla creazione), `when`, `review`, `work`, `mandatory`.
 - L'anteprima esegue **lo stesso codice** della conferma dentro una transazione che poi annulla: non può divergere da ciò che si scrive. Risponde con `team`, `review` (chiave e nome del tipo, modello, team valutatore nuovo o no), `work`, `rule`, `version`, `warnings` (`group_empty`: il gruppo del team valutatore è nuovo e vuoto) e `applied`.
 - Alla conferma, in una sola transazione: eventuale team nuovo; per il parere il team valutatore (si riusa quello con lo stesso nome, altrimenti si crea con un gruppo omonimo, vuoto), un modello di questionario minimo (due domande: «accettabile?» e note) pubblicato, il tipo di valutazione (ambito richiesta); poi la regola `coinvolgi_<team>` aggiunta alla definizione pubblicata, salvata come bozza e pubblicata come nuova versione; infine l'audit `coinvolgi.apply`. Si usano le funzioni di sempre (`SaveDraft`/`Publish` del motore, `CreateTeam`/`CreateType`/`SaveTemplateDraft`/`PublishTemplate` delle valutazioni).
@@ -20,4 +20,4 @@ Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area az
 
 **Testi**: `configurazione-coinvolgi.ts` e `errors-coinvolgi.ts` (it/en); testi del server (questionario, nome della regola) in `internal/api/coinvolgi.go`, nella lingua di chi conferma.
 
-**Test**: `internal/itest/coinvolgi_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, solo amministratore) e `web/e2e/semplicita-coinvolgi.spec.ts`.
+**Test**: `internal/itest/coinvolgi_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/semplicita-coinvolgi.spec.ts`.

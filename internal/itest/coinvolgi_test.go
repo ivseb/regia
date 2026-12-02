@@ -34,6 +34,7 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 	for name, in := range map[string]tenant.MemberInput{
 		"req": {MemberType: "requester", Roles: []string{"requester"}},
 		"dm":  {Roles: []string{"editor"}, Groups: []string{"Demand management"}},
+		"pa":  {Roles: []string{"process_admin"}},
 	} {
 		in.TenantSlug, in.Email, in.Name, in.Password = slug, name+"@"+slug+".test", name, testPassword
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {
@@ -52,6 +53,7 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 	}).Handler())
 	defer srv.Close()
 	admin, req, man := login(t, srv.URL, "admin@"+slug+".test", testPassword), login(t, srv.URL, "req@"+slug+".test", testPassword), login(t, srv.URL, "dm@"+slug+".test", testPassword)
+	pa := login(t, srv.URL, "pa@"+slug+".test", testPassword)
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 	versions := func() int {
@@ -129,6 +131,23 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 	an := admin.do("GET", "/api/v1/demand/requests/"+key+"/analysis", nil, http.StatusOK)
 	if imps := list(an["impacts"]); len(imps) != 1 || obj(imps[0])["team"] != "Cloud broker" {
 		t.Fatalf("impatto per il team non creato: %v", an["impacts"])
+	}
+
+	// Chi amministra i processi usa la procedura con un team che c'è già; un team nuovo no (serve
+	// anche il permesso di modificare l'architettura).
+	if e := pa.do("POST", "/api/v1/coinvolgi/anteprima", map[string]any{"new_team": "Legale", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity); e["code"] != "validation.coinvolgi.new_team_forbidden" {
+		t.Fatalf("team nuovo senza architecture.write: %v", e)
+	}
+	var cloudID string
+	for _, x := range list(admin.do("GET", "/api/v1/teams", nil, http.StatusOK)["items"]) {
+		if obj(x)["name"] == "Cloud broker" {
+			cloudID, _ = obj(x)["id"].(string)
+		}
+	}
+	v1 := versions()
+	byPA := pa.do("POST", "/api/v1/coinvolgi", map[string]any{"team_id": cloudID, "process": "demand_standard", "phase": "Triage", "work": true}, http.StatusOK)
+	if byPA["applied"] != true || byPA["team_new"] != false || byPA["team"] != "Cloud broker" || versions() != v1+1 {
+		t.Fatalf("procedura di chi amministra i processi: %v", byPA)
 	}
 
 	// Una bozza aperta nel processo blocca la procedura (non si pubblica il lavoro di qualcun altro).

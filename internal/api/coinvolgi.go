@@ -30,10 +30,28 @@ import (
 // Nessuna area è cablata: la procedura scrive solo configurazione che l'amministratore potrebbe
 // fare a mano (tipo di valutazione con il suo questionario, regola del processo, nuova versione).
 // L'anteprima esegue lo stesso codice in una transazione che poi si annulla, quindi non può
-// divergere da ciò che la conferma scrive. Solo tenant.admin.
+// divergere da ciò che la conferma scrive. Per chi amministra i processi (o l'organizzazione): è
+// configurazione dei processi e delle valutazioni. Creare un team nuovo dentro la procedura richiede
+// anche il permesso di modificare l'architettura (o tenant.admin), come dalla pagina dei team; gli
+// altri scelgono un team che c'è già.
 func (s *Server) coinvolgiRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/coinvolgi/anteprima", can(rbac.TenantAdmin, s.coinvolgiPreview))
-	mux.HandleFunc("POST /api/v1/coinvolgi", can(rbac.TenantAdmin, s.coinvolgiApply))
+	mux.HandleFunc("POST /api/v1/coinvolgi/anteprima", canCoinvolgi(s.coinvolgiPreview))
+	mux.HandleFunc("POST /api/v1/coinvolgi", canCoinvolgi(s.coinvolgiApply))
+}
+
+// canCoinvolgi lascia passare chi amministra i processi o l'organizzazione.
+func canCoinvolgi(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
+	return authed(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		if p.TenantID == "" {
+			writeProblem(w, r, http.StatusForbidden, "tenant.required", "nessun tenant attivo")
+			return
+		}
+		if !p.Can(rbac.ProcessAdmin) && !p.Can(rbac.TenantAdmin) {
+			writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.ProcessAdmin, map[string]any{"perm": rbac.ProcessAdmin})
+			return
+		}
+		h(w, r, p)
+	})
 }
 
 // coinvolgiInput: quale team, dove e quando entra in gioco, cosa fa.
@@ -225,6 +243,9 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 			return nil, err
 		}
 	case strings.TrimSpace(in.NewTeam) != "":
+		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
+			return nil, engine.InvalidCode("validation.coinvolgi.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
+		}
 		id, err := s.arch.CreateTeam(ctx, tx, adm, architecture.TeamInput{Name: in.NewTeam})
 		if err != nil {
 			return nil, err
