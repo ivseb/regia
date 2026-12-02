@@ -335,9 +335,15 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+    // Se la pagina cambia altezza senza scorrere (contenuti che arrivano dopo), il pulsante si sposta:
+    // l'elenco lo segue, invece di restare dov'era e finire fuori dallo schermo.
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : undefined;
+    ro?.observe(document.body);
+    if (anchor.current) ro?.observe(anchor.current);
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
+      ro?.disconnect();
     };
   }, [phone, anchor]);
 

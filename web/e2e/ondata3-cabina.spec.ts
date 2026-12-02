@@ -117,6 +117,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   expect(pack.items[0].position).toBeGreaterThan(0);
 
   await page.reload();
+  await page.waitForLoadState("networkidle"); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
   const pk = page.locator("[data-cabina-pack]");
   // Sotto carico gli altri test aggiornano la cabina e l'elenco a comparsa si riposiziona di continuo:
   // la seduta si sceglie per identificativo, senza aspettare che l'elenco stia fermo.
