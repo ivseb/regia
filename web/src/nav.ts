@@ -113,6 +113,10 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     ...(has("requirements.admin") || managesAny(me, "requirements") ? [{ to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") }] : []),
     // Chi approva: per chi è responsabile di un iter (gli altri la trovano dall'indice o dalla pagina del processo).
     ...(managesAny(me, "approvals") ? [{ to: "/configurazione/chi-approva", label: tr("responsabili.chiApprova.title") }] : []),
+    // Modifiche da approvare (quattro occhi): chi gestisce una parte della configurazione o amministra.
+    ...(isAdmin || has("process.admin", "requirements.admin", "devsecops.admin", "risk.admin", "grc.admin", "finance.write") || (me?.active_tenant?.config ?? []).length > 0
+      ? [{ to: "/configurazione/modifiche", label: tr("configurazione.quattroOcchi.title") }]
+      : []),
     // Campi personalizzati: amministratore dei campi (fields.admin) o del tenant.
     ...(has("fields.admin", "tenant.admin") ? [{ to: "/configurazione/campi", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).

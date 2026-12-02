@@ -453,9 +453,7 @@ func (s *Server) saveMatrix(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		return
 	}
 	in.Key = r.PathValue("key")
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.Matrix, error) {
-		return s.risk.SaveMatrix(r.Context(), tx, actorOf(r, p), in)
-	})
+	s.submitJSON(w, r, p, vRiskMatrix, in.Key, in, http.StatusOK)
 }
 
 func (s *Server) saveRiskSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -475,9 +473,7 @@ func (s *Server) saveAcceptancePolicy(w http.ResponseWriter, r *http.Request, p 
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.Policy, error) {
-		return s.risk.UpdatePolicy(r.Context(), tx, actorOf(r, p), in.Rules)
-	})
+	s.submitJSON(w, r, p, vRiskAcceptance, "", in, http.StatusOK)
 }
 
 func (s *Server) saveScheme(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

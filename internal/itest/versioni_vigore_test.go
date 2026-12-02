@@ -78,8 +78,11 @@ func TestVersioniInVigore(t *testing.T) {
 	editor.do("POST", "/api/v1/processes/demand_standard/publish/preview", map[string]any{}, http.StatusForbidden)
 
 	// Pubblicazione programmata: nulla cambia finché la data non arriva.
-	conf.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{
-		"effective_from": tomorrow, "transition": plan["rule"]}, http.StatusOK)
+	// Quattro occhi: la bozza ha passi di approvazione, quindi la pubblicazione di chi non amministra
+	// è una proposta (202) che l'amministratore approva.
+	pubProp := conf.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{
+		"effective_from": tomorrow, "transition": plan["rule"]}, http.StatusAccepted)
+	admin.do("POST", "/api/v1/config-proposals/"+pubProp["proposal_id"].(string)+"/approve", nil, http.StatusOK)
 	p := conf.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
 	lifes := map[float64]string{}
 	for _, v := range p["versions"].([]any) {

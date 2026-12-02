@@ -54,7 +54,8 @@ func TestResponsabiliIterApprovazione(t *testing.T) {
 		t.Fatalf("dettaglio: %v", det["can_edit"])
 	}
 	save := map[string]any{"version": det["version"], "rules": det["rules"]}
-	iter.do("PUT", "/api/v1/approval-policies/"+gateID, save, http.StatusOK)
+	// Quattro occhi: il responsabile dell'iter prepara la modifica, non la pubblica da solo (202).
+	iter.do("PUT", "/api/v1/approval-policies/"+gateID, save, http.StatusAccepted)
 	nessuno.do("PUT", "/api/v1/approval-policies/"+gateID, save, http.StatusForbidden)
 	bd := iter.do("GET", "/api/v1/approval-policies/"+budget["id"].(string), nil, http.StatusOK)
 	iter.do("PUT", "/api/v1/approval-policies/"+budget["id"].(string), map[string]any{"version": bd["version"], "rules": bd["rules"]}, http.StatusForbidden)

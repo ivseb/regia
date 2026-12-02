@@ -300,6 +300,8 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 			b.WriteString("\n  " + m.baseURL + TimesheetLink(mem, wk))
 		} else if m.baseURL != "" && it.Kind == KindAccess {
 			b.WriteString("\n  " + m.baseURL + AccessLink(it.Payload))
+		} else if m.baseURL != "" && it.Kind == KindConfigChange {
+			b.WriteString("\n  " + m.baseURL + ConfigChangeLink(it.Payload))
 		} else if m.baseURL != "" && it.Kind == KindDelegation {
 			b.WriteString("\n  " + m.baseURL + DelegationLink())
 		}

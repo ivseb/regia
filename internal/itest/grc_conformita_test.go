@@ -485,8 +485,13 @@ func TestGRCConformita(t *testing.T) {
 		}
 	}
 	co.do("PUT", "/api/v1/grc/requirements/"+art45+"/applicability", map[string]any{"items": []any{map[string]any{"scope": "tenant", "status": "not_applicable"}}}, http.StatusUnprocessableEntity)
-	rd := co.do("PUT", "/api/v1/grc/requirements/"+art45+"/applicability", map[string]any{"items": []any{map[string]any{"scope": "tenant", "status": "not_applicable",
-		"justification": "Nessuna adesione a comunità di condivisione"}}}, http.StatusOK)
+	// Quattro occhi (docs/sviluppo/quattro-occhi.md): l'applicabilità è sensibile; chi ha solo grc.admin
+	// la propone (202) e la decisione vale quando un altro responsabile la approva.
+	prop := co.do("PUT", "/api/v1/grc/requirements/"+art45+"/applicability", map[string]any{"items": []any{map[string]any{"scope": "tenant", "status": "not_applicable",
+		"justification": "Nessuna adesione a comunità di condivisione"}}}, http.StatusAccepted)
+	co.do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusForbidden)
+	co2.do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusOK)
+	rd := co.do("GET", "/api/v1/grc/requirements/"+art45, nil, http.StatusOK)
 	if rd["status"] != "not_applicable" || len(list(rd["decisions"])) != 1 {
 		t.Fatalf("decisione di non applicabilità: %v", rd)
 	}

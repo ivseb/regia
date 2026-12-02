@@ -148,7 +148,5 @@ func (s *Server) vulnSaveExceptionPolicy(w http.ResponseWriter, r *http.Request,
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.UpdateExceptionPolicy(r.Context(), tx, actorOf(r, p), in.Rules)
-	})
+	s.submitJSON(w, r, p, vVulnException, "", in, http.StatusOK)
 }

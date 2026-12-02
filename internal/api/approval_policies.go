@@ -100,9 +100,8 @@ func (s *Server) saveApprovalPolicy(w http.ResponseWriter, r *http.Request, p *a
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	policyJSON(s, w, r, p, false, func(tx pgx.Tx) (*approval.PolicyDetail, error) {
-		return s.approvals.SavePolicy(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Version, in.Rules)
-	})
+	// Modifica sensibile: un responsabile che non amministra la prepara come proposta (quattro occhi).
+	s.submitJSON(w, r, p, vApprovalPolicy, r.PathValue("id"), in, http.StatusOK)
 }
 
 func (s *Server) createApprovalPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -113,7 +112,5 @@ func (s *Server) createApprovalPolicy(w http.ResponseWriter, r *http.Request, p 
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	policyJSON(s, w, r, p, false, func(tx pgx.Tx) (*approval.PolicyDetail, error) {
-		return s.approvals.CreateStagePolicy(r.Context(), tx, actorOf(r, p), in.Stage, in.Rules)
-	})
+	s.submitJSON(w, r, p, vApprovalStage, in.Stage, in, http.StatusOK)
 }

@@ -30,6 +30,8 @@ import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
 import { ChiSeiPerRegia } from "./DaFareRuolo";
+import { proposalTitle } from "./QuattroOcchi";
+import type { Proposal } from "../quattroOcchiModel";
 
 const SECTION_ID = {
   decisions: "da-fare-decisioni",
@@ -38,6 +40,7 @@ const SECTION_ID = {
   impacts: "da-fare-impatti",
   time: "da-fare-tempo",
   mentions: "da-fare-menzioni",
+  config: "da-fare-configurazione",
   today: "da-fare-oggi",
 } as const;
 
@@ -88,12 +91,34 @@ export function DaFare() {
             <Impacts items={data.impacts} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
             <Mentions data={data} />
+            <ConfigChanges items={data.config_proposals} />
             <AccessTodo />
           </>
         )}
         <Today items={todayItems} loading={mine.isPending} />
       </div>
     </>
+  );
+}
+
+// Modifiche alla configurazione che aspettano la mia approvazione (quattro occhi): «Cosa cambia» sta nella
+// pagina della proposta; qui basta riconoscerle e aprirle.
+function ConfigChanges({ items }: { items: Proposal[] }) {
+  const t = useT();
+  return (
+    <Section module="platform" id={SECTION_ID.config} title={t("configurazione.quattroOcchi.todo.title")} count={items.length} hint={t("configurazione.quattroOcchi.todo.hint")}>
+      {items.map((p) => (
+        <Card key={p.id}>
+          <div className="flex flex-col gap-1" data-testid="dafare-modifica">
+            <span className="text-[15px] font-semibold">{proposalTitle(p)}</span>
+            <span className="text-[12.5px] text-muted">{t("configurazione.quattroOcchi.row.by", { name: p.proposed_by ?? "—" })} · {fmtDateTime(p.proposed_at)}</span>
+          </div>
+          <Link to="/configurazione/modifiche/$id" params={{ id: p.id }} className="btn touch-44 self-start no-underline">
+            {t("configurazione.quattroOcchi.todo.open")}
+          </Link>
+        </Card>
+      ))}
+    </Section>
   );
 }
 
@@ -117,6 +142,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     { id: SECTION_ID.impacts, label: t("dafare.sec.impacts"), n: c.impacts, m: "arch" as UiModule },
     { id: SECTION_ID.time, label: t("dafare.sec.time"), n: c.time + c.reports, m: "work" as UiModule },
     { id: SECTION_ID.mentions, label: t("dafare.sec.mentions"), n: c.mentions, m: "demand" as UiModule },
+    { id: SECTION_ID.config, label: t("configurazione.quattroOcchi.todo.title"), n: c.config_changes, m: "platform" as UiModule },
   ].filter((x) => x.n > 0);
   if (hasToday) items.push({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0, m: "work" as UiModule });
   return (

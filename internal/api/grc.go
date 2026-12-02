@@ -416,13 +416,7 @@ func (s *Server) grcRequirementApplicability(w http.ResponseWriter, r *http.Requ
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.RequirementDetail, error) {
-		a := actorOf(r, p)
-		if err := s.grc.SetRequirementApplicability(r.Context(), tx, a, r.PathValue("id"), in.Items); err != nil {
-			return nil, err
-		}
-		return s.grc.Requirement(r.Context(), tx, a, r.PathValue("id"))
-	})
+	s.submitJSON(w, r, p, vReqApplicability, r.PathValue("id"), in, http.StatusOK)
 }
 
 func (s *Server) grcRules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -540,9 +534,7 @@ func (s *Server) grcControlScopes(w http.ResponseWriter, r *http.Request, p *aut
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.ControlView, error) {
-		return s.grc.SetControlScopes(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Items)
-	})
+	s.submitJSON(w, r, p, vCtrlApplicability, r.PathValue("ref"), in, http.StatusOK)
 }
 
 // --- Evidenze ----------------------------------------------------------

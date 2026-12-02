@@ -57,6 +57,10 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 		writeProblem(w, r, http.StatusNotFound, "element.not_found", err.Error())
 	case errors.Is(err, engine.ErrForbidden):
 		writeProblem(w, r, http.StatusForbidden, "auth.forbidden", err.Error())
+	case errors.Is(err, engine.ErrProposalClosed):
+		writeProblem(w, r, http.StatusConflict, "quattro_occhi.closed", err.Error())
+	case errors.Is(err, engine.ErrProposalStale):
+		writeProblem(w, r, http.StatusConflict, "quattro_occhi.stale", err.Error())
 	case errors.Is(err, engine.ErrConflict):
 		writeProblem(w, r, http.StatusConflict, "element.version_conflict", err.Error())
 	case errors.Is(err, approval.ErrNotPending), errors.Is(err, approval.ErrNotYourTurn):

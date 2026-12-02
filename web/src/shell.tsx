@@ -100,6 +100,15 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(""), 4000);
   }, []);
+  // Quattro occhi: una modifica sensibile salvata da un responsabile diventa una proposta (202).
+  useEffect(() => {
+    const onProposed = () => {
+      notify(tr("configurazione.quattroOcchi.proposedNotice"));
+      for (const k of [["config-proposals"], ["todo"]]) void qc.invalidateQueries({ queryKey: k });
+    };
+    window.addEventListener("regia:proposed", onProposed);
+    return () => window.removeEventListener("regia:proposed", onProposed);
+  }, [notify, qc]);
   const canCreate = createKinds(me).length > 0;
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
   const visita = useVisita();

@@ -1,4 +1,5 @@
 import { EntitySelect, Select } from "../../select";
+import { ProposteInAttesa } from "../QuattroOcchi";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -230,6 +231,11 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       return api.publish(proc.key, notesRef.current);
     },
     onSuccess: (r) => {
+      // Quattro occhi: con passi di approvazione la pubblicazione di chi non amministra è una proposta (202).
+      if (!r.process) {
+        qc.invalidateQueries({ queryKey: ["config-proposals"] });
+        return;
+      }
       qc.setQueryData(["process", proc.key], r.process);
       qc.invalidateQueries({ queryKey: ["processes"] });
       qc.invalidateQueries({ queryKey: ["type"] });
@@ -638,6 +644,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
             placeholder={t("configurazione.common.cosaCambiaEPerche")}
           />
         </label>
+        <ProposteInAttesa kinds={["process_publish"]} objKey={proc.key} />
         <div className="flex flex-wrap items-center gap-2">
           <button
             className="btn btn-primary"
