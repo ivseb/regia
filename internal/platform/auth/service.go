@@ -284,6 +284,11 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 		if err != nil {
 			return err
 		}
+		extra, err := areaOwnerPermissions(ctx, tx, m.MemberID)
+		if err != nil {
+			return err
+		}
+		perms = append(perms, extra...)
 		// Le implicazioni di compatibilità (process.admin ⇒ requirements.admin…) valgono qui.
 		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, rbac.Expand(perms)
 		return nil

@@ -75,8 +75,12 @@ type PolicyProcess struct {
 
 // Manager è chi amministra l'iter: un ruolo che concede il permesso d'area o un gruppo che lo ha.
 type Manager struct {
-	Kind string `json:"kind"` // role | group
+	Kind string `json:"kind"` // role | group | person
 	Name string `json:"name"`
+	// Owner: è un responsabile vero (config_owners); gli altri vengono dai ruoli che hanno il permesso.
+	Owner bool `json:"owner"`
+	// People: quante persone ha il gruppo responsabile.
+	People int `json:"people,omitempty"`
 }
 
 // PolicySummary è una politica nell'elenco di «Chi approva».
@@ -169,7 +173,7 @@ func hasPhase(phases []string, name string) (string, bool) {
 }
 
 // classify completa area, processi, soglie e permessi della politica.
-func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Actor) {
+func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Actor, scope *engine.ConfigScope) {
 	p.Processes = []PolicyProcess{}
 	switch {
 	case strings.HasPrefix(p.Stage, "@"):
@@ -217,7 +221,41 @@ func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Acto
 		subject = "kb_document"
 	}
 	p.Perm = AdminPerm(p.Stage, subject, p.Type)
-	p.CanEdit = CanAdminister(actor, p.Stage, subject, p.Type)
+	p.CanEdit = CanAdministerIn(scope, actor, p.ID, p.Stage, subject, p.Type)
+}
+
+// managersOf: «Lo gestisce». Prima i responsabili veri dell'iter e dell'area delle approvazioni
+// (config_owners); se non ce ne sono, ripiega sui ruoli che concedono il permesso d'area, come
+// prima. fallback tiene i ruoli già calcolati per permesso, per non rifarli a ogni iter.
+func managersOf(ctx context.Context, tx pgx.Tx, policyID, perm string, fallback map[string][]Manager) ([]Manager, error) {
+	rows, err := tx.Query(ctx, `select case when o.group_id is not null then 'group' else 'person' end,
+			coalesce(g.name, m.display_name),
+			case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int else 1 end
+		from config_owners o
+		left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
+		left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
+		where o.area = 'approvals' and ((o.kind = '' and o.key = '') or (o.kind = 'approval_policy' and o.key = $1))
+		order by o.kind = '', lower(coalesce(g.name, m.display_name))`, policyID)
+	if err != nil {
+		return nil, err
+	}
+	own, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Manager, error) {
+		m := Manager{Owner: true}
+		err := r.Scan(&m.Kind, &m.Name, &m.People)
+		return m, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(own) > 0 {
+		return own, nil
+	}
+	if _, ok := fallback[perm]; !ok {
+		if fallback[perm], err = managers(ctx, tx, perm); err != nil {
+			return nil, err
+		}
+	}
+	return fallback[perm], nil
 }
 
 // managers: ruoli che concedono il permesso (senza «*», salvo che serva tenant.admin o che
@@ -296,6 +334,10 @@ func (s *Service) Policies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if err != nil {
 		return nil, err
 	}
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
 	q := policySelect + ` where p.active`
 	args := []any{}
 	if f.Stage != "" {
@@ -318,19 +360,16 @@ func (s *Service) Policies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	out := []PolicySummary{}
 	mgr := map[string][]Manager{}
 	for _, p := range list {
-		s.classify(&p, procs, actor)
+		s.classify(&p, procs, actor, scope)
 		if f.Area != "" && p.Area != f.Area {
 			continue
 		}
 		if f.Process != "" && !slices.ContainsFunc(p.Processes, func(x PolicyProcess) bool { return x.Key == f.Process }) {
 			continue
 		}
-		if _, ok := mgr[p.Perm]; !ok {
-			if mgr[p.Perm], err = managers(ctx, tx, p.Perm); err != nil {
-				return nil, err
-			}
+		if p.ManagedBy, err = managersOf(ctx, tx, p.ID, p.Perm, mgr); err != nil {
+			return nil, err
 		}
-		p.ManagedBy = mgr[p.Perm]
 		out = append(out, p)
 	}
 	return out, nil
@@ -355,8 +394,12 @@ func (s *Service) summary(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	if err != nil {
 		return nil, nil, err
 	}
-	s.classify(&p, procs, actor)
-	if p.ManagedBy, err = managers(ctx, tx, p.Perm); err != nil {
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return nil, nil, err
+	}
+	s.classify(&p, procs, actor, scope)
+	if p.ManagedBy, err = managersOf(ctx, tx, p.ID, p.Perm, map[string][]Manager{}); err != nil {
 		return nil, nil, err
 	}
 	return &p, procs, nil
@@ -724,7 +767,11 @@ func (s *Service) CreateStagePolicy(ctx context.Context, tx pgx.Tx, actor engine
 	if !ok {
 		return nil, engine.InvalidParams("validation.chi_approva.stage_not_creatable", "stage", map[string]any{"stage": stage}, "la politica %q non si crea da qui", stage)
 	}
-	if !CanAdminister(actor, stage, "", "") {
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if !CanAdministerIn(scope, actor, "", stage, "", "") {
 		return nil, engine.ErrForbidden
 	}
 	var exists bool
@@ -735,7 +782,7 @@ func (s *Service) CreateStagePolicy(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, ErrPolicyChanged
 	}
 	sum := &PolicySummary{Stage: stage}
-	s.classify(sum, nil, actor)
+	s.classify(sum, nil, actor, scope)
 	normalize(&next)
 	next.Outcomes = Policy{}.Outcomes
 	if err := checkPolicy(ctx, tx, sum, nil, &next); err != nil {

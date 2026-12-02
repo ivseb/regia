@@ -72,7 +72,7 @@ func (st *Settings) level(key string) *RiskLevel {
 
 // UpdateSettings salva livelli di rischio, durata massima e preavviso (process.admin).
 func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Settings) (*Settings, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	if len(in.RiskLevels) < 2 || len(in.RiskLevels) > 10 {
@@ -151,7 +151,7 @@ func (s *Service) GetPolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 // UpdatePolicy salva le regole della politica delle deroghe (process.admin). Ogni regola
 // ha almeno un passo con approvatori esistenti: una deroga non si approva da sola.
 func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, rules []approval.Rule) (*Policy, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	if len(rules) == 0 || len(rules) > 20 {

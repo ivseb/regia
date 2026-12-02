@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/modules/reviews"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -119,8 +120,14 @@ func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
+		// can_edit: configura tutta l'area (nuovi team, importazione, nuovi modelli). Chi è solo
+		// responsabile di un team o di un modello trova can_edit su quel tipo o modello.
+		canEdit, err := engine.CanConfigure(ctx, tx, a, engine.AreaReviews, "", "")
+		if err != nil {
+			return nil, err
+		}
 		return map[string]any{"teams": teams, "types": types, "templates": templates, "groups": groups,
-			"triggers": triggers, "outcomes_default": reviews.DefaultOutcomes, "can_edit": p.Can("process.admin")}, nil
+			"triggers": triggers, "outcomes_default": reviews.DefaultOutcomes, "can_edit": canEdit}, nil
 	})
 }
 

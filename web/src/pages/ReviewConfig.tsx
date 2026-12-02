@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
+import { OwnerLine } from "./ResponsabiliUi";
 import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
@@ -260,6 +261,7 @@ function Types({ cfg }: { cfg: Config }) {
                     {t.archived && <span className="text-muted"> {tr("configurazione.review.archiviato")}</span>}
                   </span>
                   {t.description && <span className="text-[13px] text-muted">{t.description}</span>}
+                  <OwnerLine area="reviews" kind="review_type" objectKey={t.key} readOnly={!(t.can_edit ?? cfg.can_edit)} />
                   <span className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                     <span>{tr("configurazione.review.teamNamed", { name: t.team })}</span>
                     <span>{scopeLabel(t.scope)}</span>
@@ -278,7 +280,7 @@ function Types({ cfg }: { cfg: Config }) {
                     {tr("configurazione.review.outcomesFill", { outcomes: t.outcomes.map((o) => o.label).join(", "), roles: t.owner_roles.map((r) => ROLE_NAMES[r] ?? r).join(" → ") })}
                   </span>
                 </div>
-                {cfg.can_edit && (
+                {(t.can_edit ?? cfg.can_edit) && (
                   <button className="text-[12.5px] text-accent underline" onClick={() => setEditing(t.id)}>
                     {tr("configurazione.common.modifica")}
                   </button>
@@ -605,6 +607,8 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
   }, [cfg]);
   const [newKey, setNewKey] = useState("");
   const current = selected ?? cfg.templates[0]?.key;
+  // Il responsabile di un team modifica i modelli dei suoi tipi; un modello nuovo (non ancora in elenco) solo chi configura tutta l'area.
+  const canEditCurrent = cfg.templates.find((x) => x.key === current)?.can_edit ?? cfg.can_edit;
   return (
     <div className="flex flex-col gap-5">
       <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 border-b border-hair p-0 pb-3">
@@ -639,7 +643,8 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
           </li>
         )}
       </ul>
-      {current && <QuestionnaireEditor key={current} templateKey={current} canEdit={cfg.can_edit} outcomes={outcomes} />}
+      {current && <OwnerLine area="reviews" kind="review_template" objectKey={current} readOnly={!canEditCurrent} />}
+      {current && <QuestionnaireEditor key={current} templateKey={current} canEdit={canEditCurrent} outcomes={outcomes} />}
     </div>
   );
 }

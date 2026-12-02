@@ -99,8 +99,19 @@ var defaultPhaseTexts = map[string]string{
 
 func canPortal(a engine.Actor) bool { return a.Has(rbac.PortalSubmit) || a.Has(rbac.ElementWrite) }
 
-func canConfigurePortal(a engine.Actor) bool {
-	return a.Has(rbac.TenantAdmin) || a.Has(rbac.PortfolioAdmin)
+// canConfigurePortal: impostazioni e catalogo del portale per intero (portfolio.admin o
+// responsabile di tutta l'area del portale).
+func canConfigurePortal(ctx context.Context, tx pgx.Tx, a engine.Actor) (bool, error) {
+	return engine.CanConfigure(ctx, tx, a, engine.AreaPortal, "", "")
+}
+
+// requirePortal e requirePortalEntry: errore di accesso se non può.
+func requirePortal(ctx context.Context, tx pgx.Tx, a engine.Actor) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaPortal, "", "")
+}
+
+func requirePortalEntry(ctx context.Context, tx pgx.Tx, a engine.Actor, key string) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaPortal, engine.KindPortalEntry, key)
 }
 
 // typeFieldKeys sono i campi personalizzati del tipo, nell'ordine.
@@ -174,8 +185,8 @@ func (s *Service) loadPortalSettings(ctx context.Context, tx pgx.Tx) (*PortalSet
 
 // PortalConfig: la configurazione per l'amministratore, con le scelte possibili.
 func (s *Service) PortalConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*PortalSettings, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortal(ctx, tx, actor); err != nil {
+		return nil, err
 	}
 	ps, err := s.loadPortalSettings(ctx, tx)
 	if err != nil {
@@ -258,8 +269,8 @@ type PortalSettingsInput struct {
 
 // SavePortalConfig salva la configurazione; i tipi esposti diventano portal_enabled.
 func (s *Service) SavePortalConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor, in PortalSettingsInput) (*PortalSettings, error) {
-	if !canConfigurePortal(actor) {
-		return nil, engine.ErrForbidden
+	if err := requirePortal(ctx, tx, actor); err != nil {
+		return nil, err
 	}
 	cur, err := s.loadPortalSettings(ctx, tx)
 	if err != nil {

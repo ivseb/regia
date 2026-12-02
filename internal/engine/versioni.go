@@ -275,7 +275,7 @@ type PhaseMove struct {
 // versione in vigore e quante richieste vi sono ferme su qualunque versione pubblicata (in vigore o
 // precedente). Serve all'editor per avvisare prima di pubblicare; una definizione illeggibile non ne ha.
 func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte) ([]PhaseMove, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -454,7 +454,7 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, pr
 // sostituisce e, per fase, quante richieste migrano, restano o vanno spostate a mano.
 // Senza regola in input propone quella predefinita.
 func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in PublishInput) (*PublishPreview, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, typeID, err := resolveProcess(ctx, tx, ref)
@@ -641,7 +641,7 @@ type VigorePatch struct {
 // SetVigore cambia la data di entrata in vigore di una versione programmata e la data di fine di una
 // versione pubblicata (il contenuto resta immutabile).
 func (s *Service) SetVigore(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int, p VigorePatch) (*ProcessInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -791,7 +791,7 @@ func (in *GuideInput) check(ctx context.Context, tx pgx.Tx, processID string) er
 
 // CreateGuide allega una guida al processo o a una sua fase.
 func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in GuideInput) (*Guide, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -818,7 +818,7 @@ func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 
 // UpdateGuide sostituisce i dati di una guida.
 func (s *Service) UpdateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, guideID string, in GuideInput) (*Guide, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -843,7 +843,7 @@ func (s *Service) UpdateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, 
 
 // DeleteGuide toglie una guida.
 func (s *Service) DeleteGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, guideID string) error {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return err
 	}
 	id, _, err := resolveProcess(ctx, tx, ref)
@@ -876,6 +876,8 @@ type VersionNotice struct {
 	PhaseExists bool `json:"phase_exists"`
 	// CanMigrate: chi guarda può chiedere la migrazione (amministratore di processo); gli altri la chiedono a lui.
 	CanMigrate bool `json:"can_migrate"`
+	// Owners: nomi di chi è responsabile del processo (gruppi o persone); vuoto = l'amministratore.
+	Owners []string `json:"owners"`
 }
 
 // VersionNoticeOf restituisce l'avviso per l'elemento, o nil se è sulla versione in vigore (o senza processo).
@@ -883,7 +885,7 @@ func (s *Service) VersionNoticeOf(ctx context.Context, tx pgx.Tx, actor Actor, e
 	if el.ProcessVersionID == nil {
 		return nil, nil
 	}
-	n := &VersionNotice{Kind: "deprecated", CanMigrate: actor.Has(PermProcessAdmin)}
+	n := &VersionNotice{Kind: "deprecated", Owners: []string{}}
 	var processID string
 	var status string
 	var since *time.Time
@@ -897,6 +899,12 @@ func (s *Service) VersionNoticeOf(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return nil, nil
 	}
 	n.Since = *since
+	if n.CanMigrate, err = canProcessKey(ctx, tx, actor, n.ProcessKey); err != nil {
+		return nil, err
+	}
+	if n.Owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, n.ProcessKey); err != nil {
+		return nil, err
+	}
 	var curID string
 	err = tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", processID).Scan(&curID, &n.CurrentVersion)
 	if errors.Is(err, pgx.ErrNoRows) {

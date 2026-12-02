@@ -7,6 +7,7 @@ import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/indice";
 import { cosaFare } from "../casa/domande";
+import { MyAreas } from "./ResponsabiliUi";
 
 export function ConfigHome() {
   const t = useT();
@@ -34,6 +35,7 @@ export function ConfigHome() {
             <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
           </Link>
         </div>
+        <MyAreas />
         {domande.length > 0 && (
           <section className="flex flex-col md:max-w-3xl" aria-labelledby="cosa-fare" data-testid="cosa-fare">
             <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">

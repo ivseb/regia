@@ -222,7 +222,7 @@ var phaseCategoryNames = []NamedKey{{"todo", "da iniziare"}, {"in_progress", "in
 
 // ProcessMeta restituisce i metadati per l'editor del processo indicato.
 func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ProcessMeta, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	_, typeID, err := resolveProcess(ctx, tx, ref)
@@ -561,7 +561,7 @@ type ProcessCatalog struct {
 
 // Catalog elenca i tipi di elemento e i pacchetti di partenza registrati dai moduli.
 func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor Actor) (*ProcessCatalog, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
@@ -593,7 +593,7 @@ func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor Actor) (*Process
 // pubblicazione (coerenza interna e riferimenti ai dati del tenant). L'editor la
 // chiama a ogni modifica per mostrare i problemi dal vivo.
 func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte) ([]Problem, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
 	_, typeID, err := resolveProcess(ctx, tx, ref)
@@ -620,7 +620,7 @@ func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor Actor, r
 // condizioni fuori dall'editor dei processi, come quello dei questionari). Chi legge deve
 // poter configurare: i valori d'esempio vengono da un elemento reale.
 func (s *Service) FactsOfType(ctx context.Context, tx pgx.Tx, actor Actor, typeKey string) ([]FactInfo, error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	t, err := LoadType(ctx, tx, typeKey)

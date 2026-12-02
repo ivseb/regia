@@ -229,7 +229,16 @@ function useDebounced<T>(v: T, ms: number): T {
 /** «Lo gestisce: Finanza e PMO, gruppo Finanza» e, per chi non può modificare, la sola lettura. */
 function Managers({ p }: { p: PolicyDetail }) {
   const t = useT();
-  const who = p.managed_by.map((m) => (m.kind === "group" ? t("chi.approva.gestisce.gruppo", { name: m.name }) : m.name)).join(", ");
+  // I responsabili veri con quante persone sono (gruppo: «Sicurezza (4 persone)»); i ruoli come prima.
+  const who = p.managed_by
+    .map((m) =>
+      m.owner && m.kind === "group"
+        ? t("responsabili.owns.group", { name: m.name, people: t("responsabili.people", { count: m.people ?? 0 }) })
+        : m.kind === "group"
+          ? t("chi.approva.gestisce.gruppo", { name: m.name })
+          : m.name,
+    )
+    .join(", ");
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]" data-testid="chi-approva-gestisce">
       <span>{t("chi.approva.gestisce", { who: who || t("chi.approva.gestisce.admin") })}</span>

@@ -20,11 +20,23 @@ import (
 // La configurazione delle valutazioni (team, tipi, modelli) la gestisce l'amministratore
 // di processo: fa parte dell'SDLC configurabile (sdlc.md §1-2). Leggerla basta element.read.
 
-func requireAdmin(a engine.Actor) error {
-	if !a.Has(rbac.ProcessAdmin) {
-		return engine.ErrForbidden
-	}
-	return nil
+// requireAdmin: configura tutte le valutazioni (team, importazioni, nuovi modelli). Lo fa chi
+// ha process.admin o è responsabile dell'area delle valutazioni (engine.CanConfigure).
+func requireAdmin(ctx context.Context, tx pgx.Tx, a engine.Actor) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaReviews, "", "")
+}
+
+// requireType: modifica il tipo di valutazione indicato. Lo fa anche il responsabile del team
+// a cui il tipo appartiene, senza process.admin.
+func requireType(ctx context.Context, tx pgx.Tx, a engine.Actor, typeKey string) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaReviews, engine.KindReviewType, typeKey)
+}
+
+// requireTemplate: modifica o pubblica il modello di questionario con quella chiave. Il
+// responsabile del team lo fa per i modelli usati solo dai suoi tipi; un modello nuovo (senza
+// tipi) lo crea solo chi configura tutta l'area.
+func requireTemplate(ctx context.Context, tx pgx.Tx, a engine.Actor, key string) error {
+	return engine.RequireConfigure(ctx, tx, a, engine.AreaReviews, engine.KindReviewTemplate, key)
 }
 
 func requireRead(a engine.Actor) error {
@@ -156,7 +168,7 @@ func dbErr(err error) error {
 }
 
 func (s *Service) CreateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput) (*Team, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	return s.createTeam(ctx, tx, actor, in)
@@ -210,7 +222,7 @@ func (s *Service) createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TeamInput) (*Team, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	t, err := s.team(ctx, tx, ref)
@@ -246,6 +258,39 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	return s.team(ctx, tx, t.ID)
+}
+
+// requireTeamOrArea: chi configura tutta l'area, oppure il responsabile del team indicato (id,
+// chiave o nome): così il responsabile crea e sposta tipi solo sul proprio team.
+func requireTeamOrArea(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID, team *string) error {
+	c, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
+	if c.Can(engine.AreaReviews, "", "") {
+		return nil
+	}
+	var ref string
+	switch {
+	case teamID != nil:
+		ref = *teamID
+	case team != nil:
+		ref = *team
+	default:
+		return engine.ErrForbidden
+	}
+	var id, key string
+	err = tx.QueryRow(ctx, "select id::text, key from review_teams where id::text = $1 or key = $1 or lower(name) = lower($1)", ref).Scan(&id, &key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrForbidden
+	}
+	if err != nil {
+		return err
+	}
+	if !c.OwnsTeam(id) {
+		return engine.ErrForbidden
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -287,6 +332,8 @@ type ReviewType struct {
 	LeadID       *string   `json:"-"`
 	TeamName     string    `json:"-"`
 	TemplateIDCu *string   `json:"-"`
+	// CanEdit: l'attore può modificare questo tipo (process.admin, responsabile dell'area o del team).
+	CanEdit bool `json:"can_edit"`
 }
 
 const selectType = `
@@ -314,11 +361,19 @@ func (s *Service) Types(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, selectType+` order by rt.archived, rt.name`)
 	if err != nil {
 		return nil, err
 	}
-	return scanTypes(rows)
+	out, err := scanTypes(rows)
+	for i := range out {
+		out[i].CanEdit = scope.Can(engine.AreaReviews, engine.KindReviewType, out[i].Key)
+	}
+	return out, err
 }
 
 func (s *Service) reviewType(ctx context.Context, tx pgx.Tx, ref string) (*ReviewType, error) {
@@ -440,7 +495,7 @@ func defaultOwnerRoles(scope string) []string {
 }
 
 func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TypeInput) (*ReviewType, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireTeamOrArea(ctx, tx, actor, in.TeamID, in.Team); err != nil {
 		return nil, err
 	}
 	return s.createType(ctx, tx, actor, in)
@@ -486,12 +541,23 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TypeInput) (*ReviewType, error) {
-	if err := requireAdmin(actor); err != nil {
-		return nil, err
-	}
 	t, err := s.reviewType(ctx, tx, ref)
+	if errors.Is(err, engine.ErrNotFound) {
+		if aerr := requireAdmin(ctx, tx, actor); aerr != nil {
+			return nil, aerr
+		}
+	}
 	if err != nil {
 		return nil, err
+	}
+	if err := requireType(ctx, tx, actor, t.Key); err != nil {
+		return nil, err
+	}
+	// Spostare il tipo su un altro team vuol dire esserne responsabili anche lì.
+	if in.TeamID != nil || in.Team != nil {
+		if err := requireTeamOrArea(ctx, tx, actor, in.TeamID, in.Team); err != nil {
+			return nil, err
+		}
 	}
 	if err := in.check(ctx, tx); err != nil {
 		return nil, err
@@ -573,6 +639,10 @@ func (s *Service) Templates(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
+	scope, err := engine.LoadConfigScope(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, selectTemplate+` order by q.key, q.version desc`)
 	if err != nil {
 		return nil, err
@@ -584,7 +654,7 @@ func (s *Service) Templates(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	out := []Template{}
 	for _, v := range vs {
 		if len(out) == 0 || out[len(out)-1].Key != v.Key {
-			out = append(out, Template{Key: v.Key, Name: v.Name, Versions: []*TemplateVersion{}, CanEdit: actor.Has(rbac.ProcessAdmin)})
+			out = append(out, Template{Key: v.Key, Name: v.Name, Versions: []*TemplateVersion{}, CanEdit: scope.Can(engine.AreaReviews, engine.KindReviewTemplate, v.Key)})
 		}
 		t := &out[len(out)-1]
 		light := *v
@@ -605,6 +675,10 @@ func (s *Service) Template(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
+	canEdit, err := engine.CanConfigure(ctx, tx, actor, engine.AreaReviews, engine.KindReviewTemplate, key)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, selectTemplate+` where q.key = $1 order by q.version desc`, key)
 	if err != nil {
 		return nil, err
@@ -616,7 +690,7 @@ func (s *Service) Template(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if len(vs) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	t := &Template{Key: key, Name: vs[0].Name, Versions: []*TemplateVersion{}, CanEdit: actor.Has(rbac.ProcessAdmin)}
+	t := &Template{Key: key, Name: vs[0].Name, Versions: []*TemplateVersion{}, CanEdit: canEdit}
 	for _, v := range vs {
 		switch v.Status {
 		case "published":
@@ -654,7 +728,7 @@ func (s *Service) TemplateVersionByNumber(ctx context.Context, tx pgx.Tx, actor 
 // SaveTemplateDraft crea o sostituisce la bozza del modello (una chiave nuova crea il
 // modello). Salva anche con errori, che tornano in DraftProblems: la pubblicazione li rifiuta.
 func (s *Service) SaveTemplateDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, raw []byte, notes string) (*Template, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireTemplate(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
 	if !keyRe.MatchString(key) {
@@ -693,7 +767,7 @@ func saveTemplateDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key s
 
 // DiscardTemplateDraft scarta la bozza.
 func (s *Service) DiscardTemplateDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) error {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireTemplate(ctx, tx, actor, key); err != nil {
 		return err
 	}
 	tag, err := tx.Exec(ctx, "delete from questionnaire_templates where key = $1 and status = 'draft'", key)
@@ -709,7 +783,7 @@ func (s *Service) DiscardTemplateDraft(ctx context.Context, tx pgx.Tx, actor eng
 // PublishTemplate pubblica la bozza: le nuove valutazioni useranno questa versione, quelle
 // già aperte restano sulla loro (sdlc.md §5).
 func (s *Service) PublishTemplate(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, notes string) (*Template, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := requireTemplate(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
 	var id string

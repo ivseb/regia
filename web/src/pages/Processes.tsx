@@ -3,7 +3,9 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, processEditorApi, type Definition, type ProcessInfo, type Problem, type VersionInfo } from "../api";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { managesAll } from "../responsabiliApi";
+import { OwnerLine } from "./ResponsabiliUi";
 import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading } from "../ui";
 import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
@@ -45,6 +47,10 @@ export function Processes() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const list = useQuery({ queryKey: ["processes"], queryFn: api.processes });
+  const me = useMe();
+  // Creare e importare processi: chi gestisce tutti i processi. Chi ha una delega su alcuni li vede tutti
+  // ma apre e modifica solo i suoi (can_edit).
+  const canAll = managesAll(me.data, "processes");
   const file = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
   const narrow = useNarrowList();
@@ -64,6 +70,7 @@ export function Processes() {
         path={t("configurazione.path.processes")}
         title={t("configurazione.processes.processi")}
         actions={
+          canAll && (
           <>
             <button className="btn btn-primary" onClick={() => setCreating(!creating)} aria-expanded={creating}>
               {t("configurazione.processes.nuovoProcesso")}
@@ -83,9 +90,10 @@ export function Processes() {
               {t("configurazione.processes.importaDaJson")}
             </button>
           </>
+          )
         }
       />
-      {creating && <NewProcess items={list.data?.items ?? []} onClose={() => setCreating(false)} />}
+      {canAll && creating && <NewProcess items={list.data?.items ?? []} onClose={() => setCreating(false)} />}
       <Intro />
       <p className="mx-4 mt-0 mb-3 max-w-3xl text-[13px] text-muted md:mx-7">
         {t("configurazione.automazioni.linkPrima")}{" "}
@@ -126,15 +134,20 @@ export function Processes() {
               const draft = p.versions.find((v) => v.status === "draft");
               const total = p.versions.reduce((n, v) => n + v.elements, 0);
               // Richieste rimaste su una versione precedente: la migrazione è manuale.
-              const stale = cur ? p.versions.filter((v) => v.status === "superseded" && v.elements > 0) : [];
+              const stale = cur && p.can_edit !== false ? p.versions.filter((v) => v.status === "superseded" && v.elements > 0) : [];
               const staleCount = stale.reduce((n, v) => n + v.elements, 0);
               return (
                 <tr key={p.id} className={`border-b border-hair hover:bg-sel/50 ${p.archived ? "text-muted" : ""}`}>
                   <td className="py-2.5 pr-3">
-                    <Link to="/processi/$key" params={{ key: p.key }} className="font-medium text-fg no-underline hover:underline">
-                      {p.name}
-                    </Link>
+                    {p.can_edit === false ? (
+                      <span className="font-medium" data-testid={`processo-chiuso-${p.key}`}>{p.name}</span>
+                    ) : (
+                      <Link to="/processi/$key" params={{ key: p.key }} className="font-medium text-fg no-underline hover:underline">
+                        {p.name}
+                      </Link>
+                    )}
                     <span className="ml-2 font-mono text-[11.5px] text-muted">{p.key}</span>
+                    <OwnerLine area="processes" kind="process" objectKey={p.key} readOnly={p.can_edit === false} className="mt-0.5" />
                     {p.archived && <span className="ml-2 text-[12px]">{t("configurazione.common.archiviato")}</span>}
                     {stale.length > 0 && (
                       <Link
@@ -232,7 +245,7 @@ function ProcessMap({ items }: { items: ProcessInfo[] }) {
 
 function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["process", p.key], queryFn: () => api.process(p.key), staleTime: 60_000 });
+  const q = useQuery({ queryKey: ["process", p.key], queryFn: () => api.process(p.key), staleTime: 60_000, enabled: p.can_edit !== false });
   const def = q.data?.current ?? q.data?.draft;
   const cur = p.versions.find((v) => v.status === "published");
   const draft = p.versions.find((v) => v.status === "draft");
@@ -240,16 +253,21 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
   return (
     <li className={`flex min-w-0 flex-col gap-2 border border-hair p-3 ${p.archived ? "text-muted" : ""}`}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <Link to="/processi/$key" params={{ key: p.key }} className="inline-flex min-h-11 min-w-0 items-center font-semibold text-fg no-underline hover:underline md:min-h-0">
-          {p.name}
-        </Link>
+        {p.can_edit === false ? (
+          <span className="font-semibold">{p.name}</span>
+        ) : (
+          <Link to="/processi/$key" params={{ key: p.key }} className="inline-flex min-h-11 min-w-0 items-center font-semibold text-fg no-underline hover:underline md:min-h-0">
+            {p.name}
+          </Link>
+        )}
         {p.archived && <span className="text-[12px]">{t("configurazione.common.archiviato")}</span>}
       </div>
+      <OwnerLine area="processes" kind="process" objectKey={p.key} readOnly={p.can_edit === false} />
       <p className="m-0 text-[12.5px] text-muted">
         {p.type_name} · {t("configurazione.processes.priorita")} <span className="font-mono">{p.priority}</span>
       </p>
       <div className="border border-hair bg-sel/30 p-2" style={{ minHeight: 72 }}>
-        {def ? <Miniatura def={def} /> : <span className="text-[12px] text-muted">{q.error ? "" : t("configurazione.mappa.caricamento")}</span>}
+        {def ? <Miniatura def={def} /> : <span className="text-[12px] text-muted">{q.error || p.can_edit === false ? "" : t("configurazione.mappa.caricamento")}</span>}
       </div>
       <p className="m-0 text-[12.5px]">
         <Frase p={p} />
@@ -257,7 +275,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
       <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12.5px]">
         {cur ? <span className="font-mono text-[12px]">v{cur.number}</span> : null}
         {draft && <span className="border border-accent px-1 text-[11.5px] text-accent">{t("configurazione.processEditor.draftVersion", { version: draft.number })}</span>}
-        <Migrazione p={p} />
+        {p.can_edit !== false && <Migrazione p={p} />}
       </p>
       {ties.length > 0 && (
         <p className="m-0 text-[12px] font-semibold text-danger">{t("configurazione.mappa.parita", { names: ties.map((x) => t("configurazione.processEditor.quoted", { text: x.name })).join(", ") })}</p>

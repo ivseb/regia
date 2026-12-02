@@ -510,7 +510,14 @@ func memberPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]strin
 		return nil, err
 	}
 	perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	return rbac.Expand(perms), err
+	if err != nil {
+		return nil, err
+	}
+	extra, err := areaOwnerPermissions(ctx, tx, memberID)
+	if err != nil {
+		return nil, err
+	}
+	return rbac.Expand(append(perms, extra...)), nil
 }
 
 func hasWrite(perms []string) bool {

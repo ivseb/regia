@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
@@ -251,8 +252,12 @@ func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *au
 		if teams == nil {
 			teams = []reviews.Team{}
 		}
+		canEdit, err := engine.CanConfigure(ctx, tx, a, engine.AreaRequirements, "", "")
+		if err != nil {
+			return nil, err
+		}
 		return map[string]any{"catalogs": catalogs, "settings": settings, "policy": policy, "teams": teams, "roles": roles,
-			"statuses": requirements.StatusLabels, "can_edit": p.Can(rbac.RequirementsAdmin)}, nil
+			"statuses": requirements.StatusLabels, "can_edit": canEdit}, nil
 	})
 }
 

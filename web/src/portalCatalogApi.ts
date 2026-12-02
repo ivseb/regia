@@ -41,6 +41,8 @@ export type Entry = {
   form: EntryForm;
   draft: EntryForm | null;
   published_at: string | null;
+  /** La persona può modificare questa voce (portfolio.admin o responsabile della voce). */
+  can_edit?: boolean;
 };
 export type CatalogConfig = {
   entries: Entry[];
@@ -51,6 +53,8 @@ export type CatalogConfig = {
   teams: NamedKey[];
   groups: NamedKey[];
   priorities: Priority[];
+  /** Configura tutto il catalogo (nuove voci, ordine); le singole voci hanno il loro can_edit. */
+  can_edit?: boolean;
 };
 export type EntryPatch = Partial<Pick<Entry, "label" | "description" | "category" | "icon" | "active" | "group_id">> & { form?: EntryForm };
 export type EntryPreview = { entry: EntryView; units: NamedKey[]; my_unit: string };

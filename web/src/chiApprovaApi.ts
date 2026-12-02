@@ -42,7 +42,8 @@ export type PolicySummary = {
   updated_by: string | null;
   can_edit: boolean;
   perm: string;
-  managed_by: { kind: "role" | "group"; name: string }[];
+  /** I responsabili veri (owner) o, se non ce ne sono, i ruoli e i gruppi che hanno il permesso d'area. */
+  managed_by: { kind: "role" | "group" | "person"; name: string; owner?: boolean; people?: number }[];
   open_requests: number;
 };
 

@@ -4,6 +4,7 @@
 import type { Me } from "../api";
 import { tr, type Key } from "../i18n/core";
 import { pathVisible } from "../modules";
+import { managesAny, type ConfigArea } from "../responsabiliModel";
 
 export type GoalKey = "people" | "organization" | "types" | "processes" | "governance" | "finance" | "devsecops" | "compliance" | "integrations" | "language";
 
@@ -17,6 +18,8 @@ type Def = {
   search?: Record<string, string>;
   /** Basta uno di questi permessi; vuoto = per tutti. Gli stessi della barra laterale. */
   perms?: string[];
+  /** Oppure chi è responsabile (anche di un solo oggetto) di una di queste aree di configurazione. */
+  areas?: ConfigArea[];
   /**
    * Permessi per modificare (basta uno), quando sono diversi da quelli per vedere: chi vede la voce
    * ma non li ha la trova marcata «sola lettura». Sono quelli che l'API chiede per scrivere
@@ -29,6 +32,7 @@ type Def = {
 
 const DEFS: Def[] = [
   { id: "people", goal: "people", to: "/configurazione/persone", perms: ["tenant.admin"], keywords: "casa.indice.e.people.k" },
+  { id: "responsabili", goal: "people", to: "/configurazione/persone", search: { tab: "responsabili" }, perms: ["tenant.admin"], keywords: "casa.indice.e.responsabili.k" },
   { id: "audit", goal: "people", to: "/configurazione/audit", perms: ["tenant.admin", "audit.read"] },
   { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "tenant.admin"], editPerms: ["access.review"] },
   { id: "org", goal: "organization", to: "/configurazione/organizzazione", perms: ["tenant.admin", "finance.write"] },
@@ -41,12 +45,13 @@ const DEFS: Def[] = [
   { id: "spaces", goal: "organization", to: "/documenti", perms: ["element.read"], editPerms: ["element.write", "tenant.admin"] },
   { id: "types", goal: "types", to: "/configurazione/tipi", perms: ["tenant.admin"] },
   { id: "fields", goal: "types", to: "/configurazione/campi", perms: ["fields.admin", "tenant.admin"], keywords: "casa.indice.e.fields.k" },
-  { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"], keywords: "casa.indice.e.processes.k" },
-  { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"], keywords: "casa.indice.e.automations.k" },
-  { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"], keywords: "casa.indice.e.reviews.k" },
+  { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.processes.k" },
+  { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.automations.k" },
+  { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"], areas: ["reviews"], keywords: "casa.indice.e.reviews.k" },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },
   { id: "progress", goal: "processes", to: "/configurazione/avanzamento", perms: ["portfolio.admin", "tenant.admin"] },
-  { id: "portal", goal: "processes", to: "/configurazione/portale", perms: ["portfolio.admin", "tenant.admin"] },
+  { id: "portal", goal: "processes", to: "/configurazione/portale", perms: ["portfolio.admin", "tenant.admin"], areas: ["portal"] },
+  { id: "chiApprova", goal: "processes", to: "/configurazione/chi-approva", perms: ["process.admin", "tenant.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"], areas: ["approvals"], keywords: "casa.indice.e.chiApprova.k" },
   { id: "bodies", goal: "governance", to: "/governance", perms: ["element.read"], editPerms: ["portfolio.admin"], keywords: "casa.indice.e.bodies.k" },
   { id: "scorecard", goal: "governance", to: "/graduatoria", search: { vista: "scorecard" }, perms: ["element.read"], editPerms: ["portfolio.admin"], keywords: "casa.indice.e.scorecard.k" },
   { id: "finStructure", goal: "finance", to: "/finanza", search: { tab: "struttura" }, perms: ["finance.read"], editPerms: ["finance.write"], keywords: "casa.indice.e.finStructure.k" },
@@ -59,7 +64,7 @@ const DEFS: Def[] = [
   { id: "dora", goal: "devsecops", to: "/devsecops/metriche", perms: ["element.read"], editPerms: ["devsecops.admin", "tenant.admin"] },
   { id: "rules", goal: "compliance", to: "/conformita", search: { tab: "regole" }, perms: ["grc.read", "grc.admin"], editPerms: ["grc.admin"], keywords: "casa.indice.e.rules.k" },
   { id: "catalogs", goal: "compliance", to: "/conformita", search: { tab: "cataloghi" }, perms: ["grc.read", "grc.admin"], editPerms: ["grc.admin"] },
-  { id: "requirements", goal: "compliance", to: "/configurazione/requisiti", perms: ["requirements.admin"] },
+  { id: "requirements", goal: "compliance", to: "/configurazione/requisiti", perms: ["requirements.admin"], areas: ["requirements"] },
   { id: "risks", goal: "compliance", to: "/rischi", search: { tab: "configurazione" }, perms: ["element.read"], editPerms: ["risk.admin", "incident.manage"] },
   { id: "continuity", goal: "compliance", to: "/configurazione/continuita", perms: ["continuity.admin", "tenant.admin"] },
   { id: "testing", goal: "devsecops", to: "/configurazione/test", perms: ["testing.admin", "tenant.admin"] },
@@ -106,7 +111,8 @@ export const goalDescription = (g: GoalKey): string => tr(`casa.indice.goal.${g}
  * corrente e nell'ordine dell'indice. È anche l'elenco per la palette ⌘K.
  */
 export function configEntries(me: Me | undefined | null): ConfigEntry[] {
-  return DEFS.filter((d) => hasAnyPerm(me, d.perms) && pathVisible(me, d.to)).map((d) => ({
+  const allowed = (d: Def) => hasAnyPerm(me, d.perms) || (d.areas ?? []).some((a) => managesAny(me, a));
+  return DEFS.filter((d) => allowed(d) && pathVisible(me, d.to)).map((d) => ({
     id: d.id,
     goal: d.goal,
     goalTitle: goalTitle(d.goal),

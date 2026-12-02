@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/modules/continuity"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/audit"
@@ -287,6 +288,19 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 	}
 	out.Active.Modules = on
 	out.Active.MenuProfile = s.menuProfile(ctx, p)
+	out.Active.Config = []engine.ConfigMineArea{}
+	if !p.Can(rbac.TenantAdmin) {
+		err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+			mine, err := engine.ConfigOf(ctx, tx, engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions})
+			if err == nil {
+				out.Active.Config = mine.Areas
+			}
+			return err
+		})
+		if err != nil {
+			s.log.Warn("aree di configurazione non disponibili", "errore", err, "request_id", requestID(ctx))
+		}
+	}
 }
 
 // ---------------------------------------------------------------------

@@ -92,7 +92,7 @@ type AutomationRunFilter struct {
 // AutomationRuns elenca le esecuzioni delle automazioni dell'organizzazione, dalla più recente
 // (process.admin). more dice se ce ne sono altre oltre il limite.
 func (s *Service) AutomationRuns(ctx context.Context, tx pgx.Tx, actor Actor, f AutomationRunFilter) (items []AutomationRun, more bool, err error) {
-	if err := requireProcessAdmin(actor); err != nil {
+	if err := requireProcessAny(ctx, tx, actor); err != nil {
 		return nil, false, err
 	}
 	if f.Limit <= 0 || f.Limit > 200 {
