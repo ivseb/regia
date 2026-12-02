@@ -155,7 +155,7 @@ func TestProjectBaselines(t *testing.T) {
 	if cr["status"] != "draft" || cr["origin"] != "tolerance" || cr["state"] != "Da inviare" || cr["baseline"] != 1.0 || cr["can_submit"] != true {
 		t.Fatalf("change request automatica: %v", cr)
 	}
-	if bl, _ := cr["blocked"].(map[string]any); bl == nil || bl["code"] != "validation.required" {
+	if bl, _ := cr["blocked"].(map[string]any); bl == nil || bl["code"] != "validation.approval.role_missing" {
 		t.Fatalf("motivo del blocco: %v", cr["blocked"])
 	}
 	devs := cr["deviations"].([]any)

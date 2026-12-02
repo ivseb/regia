@@ -3,6 +3,7 @@ import type it from "../it/configurazione-registro-portale";
 
 export default {
   "configurazione.audit.action.portal.entry.create": "Portal entry created",
+  "configurazione.audit.action.portal.edit": "Request edited from the portal",
   "configurazione.audit.action.portal.entry.update": "Portal entry changed",
   "configurazione.audit.action.portal.entry.publish": "Portal entry published",
   "configurazione.audit.action.portal.entry.discard": "Portal entry draft discarded",

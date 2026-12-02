@@ -276,6 +276,7 @@ func TestRuoliProgettoDaRichiesta(t *testing.T) {
 			body[k] = v
 		}
 		br := admin.do("POST", "/api/v1/demand/requests", body, http.StatusCreated)
+		budgetApprovato(t, br["id"].(string)) // il processo di partenza chiede il budget approvato prima dell'approvazione
 		for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 			admin.do("POST", "/api/v1/elements/"+br["id"].(string)+"/transitions", map[string]any{"to": to}, http.StatusOK)
 		}

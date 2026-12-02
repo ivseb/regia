@@ -473,4 +473,6 @@ var namesEn = map[string]string{
 	"Motivazione (modello)": "Reason (template)",
 	"Serve se il passaggio chiede una motivazione.": "Needed if the transition asks for a reason.",
 	"Porta l'elemento in una fase con un passaggio ammesso dal processo, rispettando gate, campi obbligatori e motivazione.": "Moves the item to a phase through a transition the process allows, respecting gates, required fields and reason.",
+	"Budget approvato (euro; >0 = c'è un budget approvato)":                                                                  "Approved budget (euro; >0 = there is an approved budget)",
+	"Stato della proposta di budget": "Budget proposal status",
 }

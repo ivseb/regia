@@ -5,6 +5,7 @@ import type { Source } from "../types";
 
 export default {
   "configurazione.audit.action.portal.entry.create": "Voce del portale creata",
+  "configurazione.audit.action.portal.edit": "Richiesta modificata dal portale",
   "configurazione.audit.action.portal.entry.update": "Voce del portale modificata",
   "configurazione.audit.action.portal.entry.publish": "Voce del portale pubblicata",
   "configurazione.audit.action.portal.entry.discard": "Bozza della voce del portale scartata",

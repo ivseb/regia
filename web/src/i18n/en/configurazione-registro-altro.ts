@@ -52,6 +52,7 @@ export default {
   "configurazione.audit.action.plan.window": "Plan window changed",
   "configurazione.audit.action.plan.progress": "Plan progress updated",
   "configurazione.audit.action.plan.phase.update": "Plan phase changed",
+  "configurazione.audit.action.plan.phase.delete": "Plan stage deleted",
   "configurazione.audit.action.plan.item.create": "Plan item created",
   "configurazione.audit.action.plan.item.update": "Plan item changed",
   "configurazione.audit.action.plan.item.delete": "Plan item deleted",
