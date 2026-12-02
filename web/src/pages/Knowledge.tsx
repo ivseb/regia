@@ -95,6 +95,7 @@ export function KnowledgeHome() {
               </li>
             ))}
           </ul>
+          <ArchivedSpaces />
         </section>
         <div className="flex min-w-0 flex-col gap-8">
           {h && h.my_readings.length > 0 && <MyReadings items={h.my_readings} />}
@@ -682,6 +683,11 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
             )}
           </div>
         </header>
+        {v?.space.archived && (
+          <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="spazio-archiviato">
+            {t("usabilita.b4.kb.archiviato")}
+          </p>
+        )}
         {transfer === "export" && <ExportDialog space={spaceKey} onClose={() => setTransfer(null)} />}
         {transfer === "import" && <ImportDialog space={spaceKey} onClose={() => setTransfer(null)} />}
         <div role="search" className="flex flex-col gap-2">
@@ -776,9 +782,13 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
   const [name, setName] = useState<string | null>(null);
   const [description, setDescription] = useState<string | null>(null);
   const update = useMutation({
-    mutationFn: (s: { name?: string; description?: string; access?: string }) => kb.updateSpace(spaceKey, s),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["kb"] }),
+    mutationFn: (s: { name?: string; description?: string; access?: string; archived?: boolean }) => kb.updateSpace(spaceKey, s),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["kb"] });
+      qc.invalidateQueries({ queryKey: ["kb-spaces"] });
+    },
   });
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [who, setWho] = useState("");
   const [role, setRole] = useState("viewer");
   const grant = useMutation({
@@ -899,6 +909,35 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
           )}
         </section>
         <TemplatesSection spaceKey={spaceKey} items={templates.data?.items ?? []} canCreate={sp.rights.manage} error={templates.error} />
+        {/* Archiviare lo spazio (verifica di usabilità, F16): esce dall'elenco, le pagine restano. */}
+        {sp.rights.manage && (
+          <section className="flex flex-col gap-2" aria-label={t("usabilita.b4.kb.archivioTitolo")} data-testid="archivia-spazio">
+            <SectionTitle>{t("usabilita.b4.kb.archivioTitolo")}</SectionTitle>
+            {sp.archived ? (
+              <>
+                <p className="m-0 text-[13px]">{t("usabilita.b4.kb.archiviato")}</p>
+                <div>
+                  <button className="btn" disabled={update.isPending} onClick={() => update.mutate({ archived: false })}>{t("usabilita.b4.kb.ripristina")}</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("usabilita.b4.kb.archivioAiuto")}</p>
+                {confirmArchive ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[13px]">{t("usabilita.b4.kb.archivioConferma", { name: sp.name })}</span>
+                    <button className="btn btn-danger" disabled={update.isPending} onClick={() => update.mutate({ archived: true }, { onSuccess: () => setConfirmArchive(false) })}>{t("usabilita.b4.kb.archivia")}</button>
+                    <button className="btn" onClick={() => setConfirmArchive(false)}>{t("knowledge.main.cancel")}</button>
+                  </div>
+                ) : (
+                  <div>
+                    <button className="btn" onClick={() => setConfirmArchive(true)}>{t("usabilita.b4.kb.archivia")}</button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("chi.approva.tab")}>
           <SectionTitle>{t("chi.approva.tab")}</SectionTitle>
           <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.documenti")}</p>
@@ -909,15 +948,40 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
   );
 }
 
+/** Gli spazi archiviati che chi guarda amministra (verifica di usabilità, F16): si riaprono dalle impostazioni. */
+function ArchivedSpaces() {
+  const t = useT();
+  const q = useQuery({ queryKey: ["kb", "archived-spaces"], queryFn: kb.archivedSpaces, staleTime: 60_000 });
+  const items = q.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <details className="mt-2" data-testid="spazi-archiviati">
+      <summary className="cursor-pointer text-[12.5px] text-muted">{t("usabilita.b4.kb.archiviati", { count: items.length })}</summary>
+      <ul className="m-0 mt-1 flex list-none flex-col p-0">
+        {items.map((s) => (
+          <li key={s.id} className="flex items-baseline gap-3 border-b border-hair py-1.5 text-[13px]">
+            <span className="w-14 shrink-0 font-mono text-[12.5px] text-muted">{s.key}</span>
+            <span className="min-w-0 flex-1">{s.name}</span>
+            <Link to="/documenti/spazi/$space/impostazioni" params={{ space: s.key }} className="text-[12.5px] text-accent">
+              {t("usabilita.b4.kb.apriImpostazioni")}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: string; items: import("../knowledgeApi").Template[]; canCreate: boolean; error: unknown }) {
   const t = useT();
   const qc = useQueryClient();
-  const [edit, setEdit] = useState<{ id?: string; key: string; name: string; description: string; body: string; controlled: boolean } | null>(null);
+  // Revisione periodica in mesi (0 = nessuna) e archiviazione (verifica di usabilità, F17).
+  const [edit, setEdit] = useState<{ id?: string; key: string; name: string; description: string; body: string; controlled: boolean; review: number; archived: boolean } | null>(null);
   const save = useMutation({
     mutationFn: () =>
       edit!.id
-        ? kb.updateTemplate(edit!.id, { name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled })
-        : kb.createTemplate(spaceKey, { key: edit!.key, name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled }),
+        ? kb.updateTemplate(edit!.id, { name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled, review_months: edit!.review, archived: edit!.archived })
+        : kb.createTemplate(spaceKey, { key: edit!.key, name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled, review_months: edit!.review || null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["kb", "templates", spaceKey] });
       setEdit(null);
@@ -925,7 +989,7 @@ function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: str
   });
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle aside={canCreate && <button className="text-[12px] text-accent underline" onClick={() => setEdit({ key: "", name: "", description: "", body: t("knowledge.main.tpl.defaultBody"), controlled: false })}>{t("knowledge.main.tpl.new")}</button>}>
+      <SectionTitle aside={canCreate && <button className="text-[12px] text-accent underline" onClick={() => setEdit({ key: "", name: "", description: "", body: t("knowledge.main.tpl.defaultBody"), controlled: false, review: 0, archived: false })}>{t("knowledge.main.tpl.new")}</button>}>
         {t("knowledge.main.tpl.title")}
       </SectionTitle>
       <ErrorNote error={error} />
@@ -937,10 +1001,14 @@ function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: str
                 {tp.name} {tp.controlled && <span className="text-[10.5px] text-flag">{t("knowledge.main.controlledBadge")}</span>} {tp.archived && <span className="text-[10.5px] text-muted">{t("knowledge.main.tpl.archived")}</span>}
               </span>
               <span className="text-[12.5px] text-muted">{tp.description}</span>
-              <span className="text-[11.5px] text-muted">{tp.space_key ? t("knowledge.main.tpl.onlyIn", { space: tp.space_key }) : t("knowledge.main.tpl.allSpaces")}</span>
+              <span className="text-[11.5px] text-muted">
+                {tp.space_key ? t("knowledge.main.tpl.onlyIn", { space: tp.space_key }) : t("knowledge.main.tpl.allSpaces")}
+                {" · "}
+                {tp.review_months ? t("usabilita.b4.tpl.ogniMesi", { count: tp.review_months }) : t("usabilita.b4.tpl.senzaRevisione")}
+              </span>
             </span>
             {tp.can_edit && (
-              <button className="text-[12px] text-muted underline hover:text-fg" onClick={() => setEdit({ id: tp.id, key: tp.key, name: tp.name, description: tp.description, body: tp.body, controlled: tp.controlled })}>
+              <button className="text-[12px] text-muted underline hover:text-fg" onClick={() => setEdit({ id: tp.id, key: tp.key, name: tp.name, description: tp.description, body: tp.body, controlled: tp.controlled, review: tp.review_months ?? 0, archived: tp.archived })}>
                 {t("knowledge.main.tpl.edit")}
               </button>
             )}
@@ -979,6 +1047,26 @@ function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: str
               <input type="checkbox" checked={edit.controlled} onChange={(e) => setEdit({ ...edit, controlled: e.target.checked })} />
               {t("knowledge.main.tpl.controlled")}
             </label>
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("usabilita.b4.tpl.revisione")}</span>
+              <Select className="field max-w-xs" value={edit.review} onChange={(e) => setEdit({ ...edit, review: Number(e.target.value) })}>
+                <option value={0}>{t("usabilita.b4.tpl.senzaRevisione")}</option>
+                {[3, 6, 12, 24, 36].map((m) => (
+                  <option key={m} value={m}>{t("usabilita.b4.tpl.ogniMesi", { count: m })}</option>
+                ))}
+                {edit.review > 0 && ![3, 6, 12, 24, 36].includes(edit.review) && <option value={edit.review}>{t("usabilita.b4.tpl.ogniMesi", { count: edit.review })}</option>}
+              </Select>
+              <span className="text-[12px] text-muted">{t("usabilita.b4.tpl.revisioneAiuto")}</span>
+            </label>
+            {edit.id && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={edit.archived} onChange={(e) => setEdit({ ...edit, archived: e.target.checked })} />
+                <span className="flex flex-col">
+                  {t("usabilita.b4.tpl.archiviato")}
+                  <span className="text-[12px] text-muted">{t("usabilita.b4.tpl.archiviatoAiuto")}</span>
+                </span>
+              </label>
+            )}
             <ErrorNote error={save.error} />
             <div className="flex justify-end gap-2">
               <button type="button" className="btn" onClick={() => setEdit(null)}>{t("knowledge.main.cancel")}</button>

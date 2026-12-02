@@ -83,6 +83,10 @@ const ServiceNowAppSection = lazy(() => import("./ServiceNowRecords").then((m) =
 // DevSecOps: qualità del codice dal connettore Sonar in sola lettura (SonarQuality.tsx).
 const SonarAppSection = lazy(() => import("./SonarQuality").then((m) => ({ default: m.SonarAppSection })));
 
+// Eliminare un elemento di catalogo senza storia (verifica di usabilità, F20).
+const EliminaElemento = lazy(() => import("./EliminaElemento"));
+const DELETABLE_TYPES = ["application", "logical_asset", "risk", "ict_provider", "control"];
+
 // Conformità (piano, passo 20): sezioni del controllo, dell'evidenza, dell'applicazione e del requisito.
 const ControlSection = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.ControlSection })));
 const EvidenceSection = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.EvidenceSection })));
@@ -937,6 +941,12 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
           <WikiAdd element={key} />
         </Suspense>
       </SideSection>
+      {/* Elementi di catalogo senza storia: si eliminano (verifica di usabilità, F20). */}
+      {DELETABLE_TYPES.includes(el.type) && (
+        <Suspense fallback={null}>
+          <EliminaElemento refKey={key} />
+        </Suspense>
+      )}
     </>
   );
 }

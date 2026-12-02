@@ -153,8 +153,9 @@ func TestGRCRischi(t *testing.T) {
 
 	// --- Rischio: inerente 4×4 = 16 (alto, oltre la soglia), residuo che non supera
 	// l'inerente, titolare che tratta ma non riscrive, permessi.
-	editor.do("POST", "/api/v1/risks", map[string]any{"title": "x"}, http.StatusForbidden)
-	im.do("POST", "/api/v1/risks", map[string]any{"title": "x"}, http.StatusForbidden)
+	// Chi crea elementi segnala un rischio (verifica di usabilità, F18), ma il titolare lo sceglie il risk manager.
+	editor.do("POST", "/api/v1/risks", map[string]any{"title": "x", "owner_id": owner.member}, http.StatusUnprocessableEntity)
+	im.do("POST", "/api/v1/risks", map[string]any{"title": "x", "treatment": "accept"}, http.StatusUnprocessableEntity)
 	r1 := rm1.do("POST", "/api/v1/risks", map[string]any{"title": "Indisponibilità del gateway di pagamento", "category": "Terze parti",
 		"inherent_likelihood": 4, "inherent_impact": 4, "owner_id": owner.member, "targets": []string{apps["PAG"]}}, http.StatusCreated)
 	r1Key := r1["key"].(string)

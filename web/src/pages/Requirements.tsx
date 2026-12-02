@@ -452,6 +452,7 @@ function Fact({ k, children }: { k: string; children: ReactNode }) {
 
 export function RequirementDetail({ refKey }: { refKey: string }) {
   const view = useQuery({ queryKey: ["requirements", "view", refKey], queryFn: () => requirementsApi.get(refKey) });
+  const [editing, setEditing] = useState(false);
   const v = view.data;
   if (view.error) return <ErrorNote error={view.error} />;
   if (!v) return <Loading className="m-0 text-muted" />;
@@ -459,7 +460,18 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
   return (
     <>
       <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.il_requisito")}>
-        <SectionTitle>{tr("governance.requirements.il_requisito")}</SectionTitle>
+        <SectionTitle
+          aside={
+            v.can.edit && (
+              <button className="text-[12.5px] text-accent" onClick={() => setEditing((x) => !x)} aria-expanded={editing}>
+                {tr("usabilita.b4.req.modifica")}
+              </button>
+            )
+          }
+        >
+          {tr("governance.requirements.il_requisito")}
+        </SectionTitle>
+        {editing && <RequirementEdit v={v} refKey={refKey} onDone={() => setEditing(false)} />}
         <dl className="m-0 grid grid-cols-[minmax(96px,32%)_minmax(0,1fr)] text-[13px]">
           <Fact k={tr("governance.requirements.ambito")}>
             {r.scope === "project" ? (
@@ -520,6 +532,79 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
       <Verifications v={v} />
       <Exceptions v={v} />
     </>
+  );
+}
+
+// Modifica del requisito (verifica di usabilità, G26): categoria, criterio di verifica e chi
+// verifica, finché il requisito è proposto o accettato (can.edit). Titolo e testo si cambiano
+// sull'elemento, come prima.
+function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: string; onDone: () => void }) {
+  const r = v.requirement;
+  const cfg = useQuery({ queryKey: ["requirement-config"], queryFn: requirementsApi.config, staleTime: 60_000 });
+  const refresh = useRefreshRequirement(refKey);
+  const [category, setCategory] = useState(r.category ?? "");
+  const [method, setMethod] = useState<"manual" | "evidence">(r.verification_method === "evidence" ? "evidence" : "manual");
+  const [check, setCheck] = useState(r.verification_check ?? "");
+  const [criterion, setCriterion] = useState(r.verification_criterion ?? "");
+  const [ver, setVer] = useState<Verifier>({ team: r.verifier_team_key ?? "", role: r.verifier_role ?? "" });
+  const teams = (cfg.data?.teams ?? []).filter((t) => !t.archived || t.key === r.verifier_team_key);
+  const roles = cfg.data?.roles ?? [];
+  const shown = ver.team === "" && ver.role === "" && teams[0] ? { team: teams[0].key, role: "" } : ver;
+  const save = useMutation({
+    mutationFn: () =>
+      requirementsApi.update(refKey, {
+        category,
+        verification_method: method,
+        verification_check: method === "evidence" ? check : "",
+        verification_criterion: criterion,
+        verifier_team: shown.team,
+        verifier_role: shown.role,
+      }),
+    onSuccess: () => {
+      refresh();
+      onDone();
+    },
+  });
+  return (
+    <form
+      className="flex flex-col gap-3 border-l-2 border-accent pl-3"
+      aria-label={tr("usabilita.b4.req.modulo")}
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("governance.requirements.categoria")}</span>
+          <input className="field" maxLength={120} value={category} onChange={(e) => setCategory(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("governance.requirements.criterio_di_verifica")}</span>
+          <Select className="field" value={method} onChange={(e) => setMethod(e.target.value as "manual" | "evidence")}>
+            <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
+            <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
+          </Select>
+        </label>
+        {method === "evidence" && (
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("governance.compliance.controllo")}</span>
+            <input className="field font-mono" required placeholder="sca_block" value={check} onChange={(e) => setCheck(e.target.value)} />
+          </label>
+        )}
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className="label">{tr("governance.requirements.come_si_verifica")}</span>
+        <input className="field" value={criterion} onChange={(e) => setCriterion(e.target.value)} />
+      </label>
+      {cfg.data && <VerifierFields v={shown} onChange={setVer} teams={teams} roles={roles} />}
+      <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.req.nota")}</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-primary" disabled={save.isPending}>{tr("usabilita.b4.salva")}</button>
+        <button type="button" className="btn" onClick={onDone}>{tr("governance.compliance.annulla")}</button>
+      </div>
+      <ErrorNote error={save.error} />
+    </form>
   );
 }
 

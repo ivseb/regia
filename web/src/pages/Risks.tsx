@@ -56,7 +56,7 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
       </div>
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
         {tab === "cruscotto" && <DashboardTab />}
-        {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin")} />}
+        {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write")} admin={hasPerm(perms, "risk.admin")} />}
         {tab === "fornitori" && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
         {tab === "entita" && (
           <Suspense fallback={<Loading className="text-muted" />}>
@@ -313,7 +313,9 @@ function ExpiringContracts({ items, settings }: { items: Contract[]; settings: D
 // ---------------------------------------------------------------------
 // Registro dei rischi
 
-function RisksTab({ canCreate }: { canCreate: boolean }) {
+// Chi crea elementi segnala un rischio, come un incidente (verifica di usabilità, F18): titolare,
+// residuo e trattamento li decide poi il risk manager (admin).
+function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) {
   const tn = useTypeNames();
   const [f, setF] = useState<RiskFilter>({ fase: "aperti" });
   const reg = useQuery({ queryKey: ["risk", "register", f], queryFn: () => riskApi.risks(f) });
@@ -373,12 +375,12 @@ function RisksTab({ canCreate }: { canCreate: boolean }) {
           <a className="btn no-underline" href={riskApi.risksCSV(f)} download>{tr("governance.requirements.esporta_csv")}</a>
           {canCreate && (
             <button className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
-              {tn.create("risk", tr("governance.risks.rischio"))}
+              {admin ? tn.create("risk", tr("governance.risks.rischio")) : tr("usabilita.b4.risk.segnala")}
             </button>
           )}
         </span>
       </div>
-      {creating && <NewRisk onDone={() => setCreating(false)} />}
+      {creating && <NewRisk admin={admin} onDone={() => setCreating(false)} />}
       <ErrorNote error={reg.error} />
       {r && r.items.length === 0 && (f.q || f.livello || f.trattamento || f.categoria || f.oltre_soglia || (f.fase && f.fase !== "aperti") ? (
         <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
@@ -443,7 +445,7 @@ function RisksTab({ canCreate }: { canCreate: boolean }) {
   );
 }
 
-function NewRisk({ onDone }: { onDone: () => void }) {
+function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const cfg = useQuery({ queryKey: ["risk", "config"], queryFn: riskApi.config });
@@ -464,7 +466,7 @@ function NewRisk({ onDone }: { onDone: () => void }) {
         category,
         matrix: m?.key,
         ...(l && i ? { inherent_likelihood: l, inherent_impact: i } : {}),
-        owner_id: owner || undefined,
+        owner_id: admin ? owner || undefined : undefined,
         targets: app ? [app] : undefined,
       }),
     onSuccess: (r) => {
@@ -530,17 +532,20 @@ function NewRisk({ onDone }: { onDone: () => void }) {
             ))}
           </Select>
         </label>
-        <label className="flex w-48 flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.titolare")}</span>
-          <EntitySelect kind="member" noneLabel="—" className="field" value={owner} onChange={(v) => setOwner(v)} />
-        </label>
+        {admin && (
+          <label className="flex w-48 flex-col gap-1">
+            <span className="label">{tr("governance.riskdetail.titolare")}</span>
+            <EntitySelect kind="member" noneLabel="—" className="field" value={owner} onChange={(v) => setOwner(v)} />
+          </label>
+        )}
         <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
           <span className="label">{tr("governance.risks.applicazione_esposta")}</span>
           <EntitySelect kind="application" noneLabel="—" className="field" value={app} onChange={(v) => setApp(v)} />
         </label>
       </div>
+      {!admin && <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.risk.nota")}</p>}
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={create.isPending}>{tr("governance.risks.crea_il_rischio")}</button>
+        <button className="btn btn-primary" disabled={create.isPending}>{admin ? tr("governance.risks.crea_il_rischio") : tr("usabilita.b4.risk.invia")}</button>
         <button type="button" className="btn" onClick={onDone}>{tr("governance.compliance.annulla")}</button>
       </div>
       <ErrorNote error={create.error} />

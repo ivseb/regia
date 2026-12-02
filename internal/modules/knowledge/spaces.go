@@ -42,6 +42,9 @@ type Space struct {
 	Pages       int        `json:"pages"`
 	UpdatedAt   *time.Time `json:"updated_at"`
 	Rights      Rights     `json:"rights"`
+	// Archived: lo spazio è archiviato (verifica di usabilità, F16). Non compare più
+	// nell'elenco, le sue pagine restano leggibili da chi le vedeva e si può ripristinare.
+	Archived bool `json:"archived"`
 }
 
 var spaceKeyRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,19}$`)
@@ -50,7 +53,7 @@ const spaceColumns = `s.id::text, s.key, s.name, coalesce(s.description, ''), co
 	coalesce(m.display_name, ''),
 	(select count(*) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))::int,
 	(select max(e.updated_at) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))),
-	space_access(s.id, $1::uuid)`
+	space_access(s.id, $1::uuid), s.archived`
 
 const spaceFrom = ` from spaces s
 	join element_types t on t.tenant_id = s.tenant_id and t.key = 'page'
@@ -59,7 +62,7 @@ const spaceFrom = ` from spaces s
 func scanSpace(actor engine.Actor, row pgx.Row) (*Space, error) {
 	var sp Space
 	var perms []string
-	if err := row.Scan(&sp.ID, &sp.Key, &sp.Name, &sp.Description, &sp.Access, &sp.LeadID, &sp.Lead, &sp.Pages, &sp.UpdatedAt, &perms); err != nil {
+	if err := row.Scan(&sp.ID, &sp.Key, &sp.Name, &sp.Description, &sp.Access, &sp.LeadID, &sp.Lead, &sp.Pages, &sp.UpdatedAt, &perms, &sp.Archived); err != nil {
 		return nil, err
 	}
 	sp.Rights = rightsOf(actor, sp.Access == "restricted", perms, sp.LeadID)
@@ -94,6 +97,26 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 			if !sp.Rights.Read {
 				sp.Pages, sp.UpdatedAt = 0, nil
 			}
+			out = append(out, *sp)
+		}
+	}
+	return out, rows.Err()
+}
+
+// ArchivedSpaces elenca gli spazi archiviati che l'attore amministra (per ripristinarli).
+func (s *Service) ArchivedSpaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Space, error) {
+	rows, err := tx.Query(ctx, `select `+spaceColumns+spaceFrom+` where s.kind = 'knowledge' and s.archived order by lower(s.name)`, memberArg(actor))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Space{}
+	for rows.Next() {
+		sp, err := scanSpace(actor, rows)
+		if err != nil {
+			return nil, err
+		}
+		if sp.Rights.Manage {
 			out = append(out, *sp)
 		}
 	}
@@ -136,6 +159,8 @@ type SpaceInput struct {
 	Description *string `json:"description"`
 	Access      *string `json:"access"`
 	LeadID      *string `json:"lead_id"`
+	// Archived archivia (true) o ripristina (false) lo spazio: chi lo amministra.
+	Archived *bool `json:"archived"`
 }
 
 // CreateSpace crea uno spazio di documentazione. Serve element.write (o l'amministrazione del
@@ -222,13 +247,17 @@ func (s *Service) UpdateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if _, err := tx.Exec(ctx, `update spaces set name = coalesce($2, name), description = coalesce($3, description),
 		settings = case when $4::text is null then settings else jsonb_set(settings, '{access}', to_jsonb($4::text)) end,
-		lead_id = case when $5::boolean then nullif($6, '')::uuid else lead_id end
-		where id = $1`, sp.ID, name, in.Description, in.Access, in.LeadID != nil, deref(in.LeadID)); err != nil {
+		lead_id = case when $5::boolean then nullif($6, '')::uuid else lead_id end,
+		archived = coalesce($7, archived)
+		where id = $1`, sp.ID, name, in.Description, in.Access, in.LeadID != nil, deref(in.LeadID), in.Archived); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{}
 	if in.Access != nil {
 		payload["access"] = *in.Access
+	}
+	if in.Archived != nil && *in.Archived != sp.Archived {
+		payload["archived"] = *in.Archived
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.space.update", EntityType: "space", EntityID: sp.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {

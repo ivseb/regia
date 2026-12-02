@@ -94,6 +94,8 @@ export type MappingView = {
   source: string;
   system: boolean;
 };
+/** Una decisione a mano su un perimetro: tipo, perimetro (id o chiave), stato e motivazione. */
+export type ScopeDecision = { scope: ScopeKind; target?: string; status: "applicable" | "not_applicable" | "under_review"; justification?: string };
 export type DecisionView = { scope: Scope; status: string; rule?: string; justification: string; decided_by: string; decided_at: string };
 export type ControlBrief = { id: string; key: string; title: string; phase: string; operational: boolean; coverage: string; effectiveness: string; owner: string };
 export type RequirementDetail = CoverageItem & {
@@ -339,6 +341,10 @@ export const grcApi = {
   assess: (ref: string, effectiveness: string, note: string) => call<ControlView>("POST", `/grc/controls/${q(ref)}/assessment`, { effectiveness, note }),
   setControlRequirements: (ref: string, items: { ref: string; coverage?: string }[]) =>
     call<ControlView>("PUT", `/grc/controls/${q(ref)}/requirements`, { items }),
+  /** Decisioni a mano sui perimetri del controllo (verifica di usabilità, G31): l'elenco intero
+   *  sostituisce quello di prima. Con i quattro occhi la risposta è `{ proposed: true }`. */
+  setControlScopes: (ref: string, items: ScopeDecision[]) =>
+    call<ControlView | { proposed: true; proposal_id: string }>("PUT", `/grc/controls/${q(ref)}/scopes`, { items }),
   evidenceList: (status = "") => call<{ items: EvidenceRef[] }>("GET", `/grc/evidence?status=${q(status)}`),
   createEvidence: (e: EvidenceInput) => call<EvidenceView>("POST", "/grc/evidence", e),
   evidence: (ref: string) => call<EvidenceView>("GET", `/grc/evidence/${q(ref)}`),
