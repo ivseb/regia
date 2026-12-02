@@ -32,6 +32,7 @@ const (
 	AreaIA             = "ai"
 	AreaOrganizzazione = "organization"
 	AreaContenuti      = "contents"
+	AreaCalendari      = "calendars"
 	// AreaAltro: azione senza regola. Non si può filtrare; il test delle aree impedisce che
 	// ne restino nel codice.
 	AreaAltro = "other"
@@ -41,7 +42,7 @@ const (
 var Aree = []string{
 	AreaProcessi, AreaValutazioni, AreaRequisiti, AreaDevSecOps, AreaApprovazioni, AreaPortale, AreaGovernance,
 	AreaRischi, AreaGRC, AreaFinanza, AreaPersone, AreaSicurezza, AreaArchitetture, AreaConoscenza,
-	AreaProgetti, AreaTest, AreaIA, AreaOrganizzazione, AreaContenuti,
+	AreaProgetti, AreaTest, AreaIA, AreaOrganizzazione, AreaCalendari, AreaContenuti,
 }
 
 // prefissiArea: per ogni area i prefissi delle azioni. Un prefisso «p» copre l'azione «p» e
@@ -69,6 +70,7 @@ var prefissiArea = map[string][]string{
 	AreaOrganizzazione: {"tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules",
 		"import", "import_profile", "fields", "field", "type", "view", "automation", "time", "space", "sandbox",
 		"avvio.catalog", "avvio.model", "report"},
+	AreaCalendari: {"calendar"},
 	AreaContenuti: {"element", "comment", "attachment", "work", "work_log", "absence", "timesheet", "team", "assignment"},
 }
 

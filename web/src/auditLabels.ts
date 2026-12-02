@@ -12,7 +12,7 @@ export function actionLabel(action: string): string {
 export const AUDIT_AREAS = [
   "processes", "reviews", "requirements", "devsecops", "approvals", "portal", "governance",
   "risks", "grc", "finance", "people", "security", "architecture", "knowledge",
-  "projects", "testing", "ai", "organization", "contents",
+  "projects", "testing", "ai", "organization", "calendars", "contents",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 

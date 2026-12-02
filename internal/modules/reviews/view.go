@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/calendar"
 )
 
 // Ref è un riferimento leggibile a un elemento.
@@ -150,7 +151,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		d := r.DueOn.Format(time.DateOnly)
 		info.DueOn = &d
 		if r.Stage == StageSubmitted || r.Stage == StageExam {
-			info.LateDays = lateDays(*r.DueOn, s.today())
+			info.LateDays = orgCal(ctx, tx).Late(*r.DueOn, s.today())
 		}
 	}
 	if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, q.key,
@@ -329,7 +330,7 @@ const selectSummary = `
 	left join ext_work_package xw on xw.tenant_id = x.tenant_id and xw.element_id = x.work_package_id
 	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)`
 
-func (s *Service) scanSummaries(rows pgx.Rows) ([]Summary, error) {
+func (s *Service) scanSummaries(rows pgx.Rows, cal *calendar.Calendar) ([]Summary, error) {
 	today := s.today()
 	// I giorni di ritardo si contano giorno per giorno: pochi valori diversi per molte righe.
 	late := map[time.Time]int{}
@@ -345,7 +346,7 @@ func (s *Service) scanSummaries(rows pgx.Rows) ([]Summary, error) {
 			if x.Stage == StageSubmitted || x.Stage == StageExam {
 				n, ok := late[*x.DueOn]
 				if !ok {
-					n = lateDays(*x.DueOn, today)
+					n = cal.Late(*x.DueOn, today)
 					late[*x.DueOn] = n
 				}
 				x.LateDays = n
@@ -401,11 +402,12 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.ErrNotFound
 	}
 	where = ` where x.` + col + ` = $1`
+	cal := orgCal(ctx, tx)
 	rows, err := tx.Query(ctx, selectSummary+where+` order by x.superseded_by is not null, coalesce(ie.number, 0), rt.name, e.number desc`, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.Items, err = s.scanSummaries(rows); err != nil {
+	if out.Items, err = s.scanSummaries(rows, cal); err != nil {
 		return nil, err
 	}
 	f := engine.Facts{}
@@ -570,11 +572,12 @@ func (s *Service) inboxQueue(ctx context.Context, tx pgx.Tx, limit int, where st
 	if more {
 		ids = ids[:limit]
 	}
+	cal := orgCal(ctx, tx)
 	rows, err = tx.Query(ctx, selectSummary+` where x.element_id = any($1::uuid[]) order by x.due_on nulls last, x.element_id`, ids)
 	if err != nil {
 		return nil, false, err
 	}
-	out, err := s.scanSummaries(rows)
+	out, err := s.scanSummaries(rows, cal)
 	if out == nil {
 		out = []Summary{}
 	}

@@ -16,6 +16,7 @@ export default {
   "responsabili.area.approvals": "Chi approva",
   "responsabili.area.portal": "Portale",
   "responsabili.area.governance": "Organi di governance",
+  "responsabili.area.organization": "Organizzazione",
   "responsabili.area.processes.d": "Processi, versioni, regole e automazioni.",
   "responsabili.area.reviews.d": "Team valutatori, tipi di valutazione e questionari.",
   "responsabili.area.requirements.d": "Cataloghi, baseline, impostazioni e regole delle deroghe.",
@@ -23,6 +24,7 @@ export default {
   "responsabili.area.approvals.d": "Gli iter di approvazione e la riassegnazione dei passi fermi.",
   "responsabili.area.portal.d": "Le voci del catalogo del portale e le sue impostazioni.",
   "responsabili.area.governance.d": "Gli organi, i loro membri e il quorum.",
+  "responsabili.area.organization.d": "Il calendario aziendale: giorni lavorativi, chiusure, santo patrono e calendari per sede.",
 
   "responsabili.kind.process": "Processo",
   "responsabili.kind.review_template": "Questionario",

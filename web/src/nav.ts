@@ -117,6 +117,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     ...(has("fields.admin", "tenant.admin") ? [{ to: "/configurazione/campi", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).
     ...(has("tenant.admin", "finance.write") ? [{ to: "/configurazione/organizzazione", label: tr("budget.nav.org") }] : []),
+    // Calendari: giorni lavorativi, chiusure, santo patrono; anche per il responsabile dell'area Organizzazione.
+    ...(has("tenant.admin", "finance.write") || managesAny(me, "organization") ? [{ to: "/configurazione/calendari", label: tr("calendari.nav") }] : []),
     // Progetti: modello predefinito, nascita dalla richiesta, ruoli del progetto (tenant.admin).
     ...(isAdmin ? [{ to: "/configurazione/progetti", label: tr("shell.nav.projectsCfg") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).

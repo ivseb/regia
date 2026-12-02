@@ -50,6 +50,7 @@ const AREA_HOME: Record<ConfigArea, string> = {
   approvals: "/configurazione/chi-approva",
   portal: "/configurazione/portale",
   governance: "/governance",
+  organization: "/configurazione/calendari",
 };
 
 /** Per un oggetto, la pagina in cui si modifica (dove la rotta lo permette). */

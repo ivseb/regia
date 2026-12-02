@@ -30,6 +30,8 @@ const (
 	AreaApprovals    = "approvals"
 	AreaPortal       = "portal"
 	AreaGovernance   = "governance"
+	// AreaOrganization: il calendario aziendale (area intera, nessun oggetto).
+	AreaOrganization = "organization"
 )
 
 // Tipi di oggetto delegabili.
@@ -48,6 +50,7 @@ const (
 	permRequirementsKey = "requirements.admin"
 	permDevsecopsKey    = "devsecops.admin"
 	permPortfolioKey    = "portfolio.admin"
+	permFinanceWriteKey = "finance.write"
 )
 
 // AreaKinds: tipi di oggetto che ogni area ammette (DevSecOps: solo l'area intera).
@@ -59,10 +62,11 @@ var AreaKinds = map[string][]string{
 	AreaApprovals:    {KindApprovalPolicy},
 	AreaPortal:       {KindPortalEntry},
 	AreaGovernance:   {KindGovernanceBody},
+	AreaOrganization: {},
 }
 
 // AreaOrder: l'ordine in cui le aree si mostrano.
-var AreaOrder = []string{AreaProcesses, AreaReviews, AreaRequirements, AreaDevsecops, AreaApprovals, AreaPortal, AreaGovernance}
+var AreaOrder = []string{AreaProcesses, AreaReviews, AreaRequirements, AreaDevsecops, AreaApprovals, AreaPortal, AreaGovernance, AreaOrganization}
 
 // areaPerm è il permesso globale che dà la configurazione di tutta l'area. Le approvazioni
 // non ne hanno uno solo (dipende dall'iter: approval.AdminPerm): le gestisce il loro pacchetto.
@@ -73,6 +77,7 @@ var areaPerm = map[string]string{
 	AreaDevsecops:    permDevsecopsKey,
 	AreaPortal:       permPortfolioKey,
 	AreaGovernance:   permPortfolioKey,
+	AreaOrganization: permFinanceWriteKey,
 }
 
 // ConfigRef è un'area (Kind e Key vuoti) o un oggetto di un'area.

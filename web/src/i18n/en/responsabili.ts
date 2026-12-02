@@ -15,6 +15,7 @@ export default {
   "responsabili.area.approvals": "Who approves",
   "responsabili.area.portal": "Portal",
   "responsabili.area.governance": "Governance bodies",
+  "responsabili.area.organization": "Organization",
   "responsabili.area.processes.d": "Processes, versions, rules and automations.",
   "responsabili.area.reviews.d": "Review teams, review types and questionnaires.",
   "responsabili.area.requirements.d": "Catalogs, baselines, settings and exception rules.",
@@ -22,6 +23,7 @@ export default {
   "responsabili.area.approvals.d": "Approval routes and the reassignment of stuck steps.",
   "responsabili.area.portal.d": "The portal catalog entries and its settings.",
   "responsabili.area.governance.d": "Bodies, their members and the quorum.",
+  "responsabili.area.organization.d": "The company calendar: working days, closures, patron saint days and calendars per site.",
 
   "responsabili.kind.process": "Process",
   "responsabili.kind.review_template": "Questionnaire",

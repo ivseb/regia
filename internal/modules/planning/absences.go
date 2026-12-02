@@ -33,7 +33,8 @@ func applyAbsences(ctx context.Context, tx pgx.Tx, teams []TeamLoad, idx map[str
 		if !ok || weekly == nil {
 			return nil
 		}
-		daily := *weekly / 5
+		cal := teams[i].cal
+		daily := *weekly / float64(cal.Nominal())
 		hours := daily
 		if perDayPartial != nil && *perDayPartial < daily {
 			hours = *perDayPartial
@@ -47,7 +48,7 @@ func applyAbsences(ctx context.Context, tx pgx.Tx, teams []TeamLoad, idx map[str
 			end = to
 		}
 		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
-			if !calendar.Workday(d) {
+			if !cal.Workday(d) {
 				continue
 			}
 			w := int(monday(d).Sub(monday(from)).Hours()/24) / 7

@@ -295,7 +295,7 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	switch a.Ref {
 	case StageSubmitted:
 		if r.SubmittedAt == nil {
-			due := addWorkdays(today, r.SLADays)
+			due := orgCal(ctx, tx).AddWorkdays(today, r.SLADays)
 			if _, err := tx.Exec(ctx, `update ext_review set stage = $2, submitted_at = now(), due_on = $3 where element_id = $1`,
 				el.ID, a.Ref, due); err != nil {
 				return "", err
@@ -343,8 +343,9 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // passati in attesa dei compilatori.
 func (s *Service) resume(ctx context.Context, tx pgx.Tx, r *reviewRow, stage string, today time.Time) error {
 	if r.PausedOn != nil && r.DueOn != nil {
-		n := lateDays(*r.PausedOn, today)
-		due := addWorkdays(*r.DueOn, n)
+		cal := orgCal(ctx, tx)
+		n := cal.Late(*r.PausedOn, today)
+		due := cal.AddWorkdays(*r.DueOn, n)
 		_, err := tx.Exec(ctx, `update ext_review set stage = $2, paused_on = null, due_on = $3,
 			reminded_at = case when $4 then null else reminded_at end,
 			overdue_notified_at = case when $4 then null else overdue_notified_at end
@@ -490,7 +491,7 @@ func (s *Service) reviewFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	}
 	if r.DueOn != nil {
 		f.Set("scadenza", *r.DueOn)
-		f.Set("giorni_ritardo", lateDays(*r.DueOn, s.today()))
+		f.Set("giorni_ritardo", orgCal(ctx, tx).Late(*r.DueOn, s.today()))
 	}
 	ev, _, err := s.evaluate(ctx, tx, r)
 	if err != nil {

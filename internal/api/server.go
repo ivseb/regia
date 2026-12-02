@@ -368,6 +368,7 @@ func (s *Server) Handler() http.Handler {
 	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
 	s.configOwnerRoutes(mux)
 	s.configAuditRoutes(mux)
+	s.calendarRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))

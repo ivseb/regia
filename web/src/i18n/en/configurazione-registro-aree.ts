@@ -22,6 +22,7 @@ export default {
   "configurazione.audit.area.testing": "Testing",
   "configurazione.audit.area.ai": "Artificial intelligence",
   "configurazione.audit.area.organization": "Organisation, fields and imports",
+  "configurazione.audit.area.calendars": "Company calendars",
   "configurazione.audit.area.contents": "Items, comments and hours",
   "configurazione.recenti.title": "Latest changes here",
   "configurazione.recenti.empty": "No change recorded yet.",

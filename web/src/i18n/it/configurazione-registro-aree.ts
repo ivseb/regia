@@ -23,6 +23,7 @@ export default {
   "configurazione.audit.area.testing": "Test",
   "configurazione.audit.area.ai": "Intelligenza artificiale",
   "configurazione.audit.area.organization": "Organizzazione, campi e importazioni",
+  "configurazione.audit.area.calendars": "Calendari aziendali",
   "configurazione.audit.area.contents": "Elementi, commenti e ore",
   "configurazione.recenti.title": "Ultime modifiche qui",
   "configurazione.recenti.empty": "Nessuna modifica registrata finora.",
