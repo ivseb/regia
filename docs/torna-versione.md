@@ -44,6 +44,10 @@ Il pulsante compare solo se due cose sono vere:
 
 Le modifiche fatte prima di questa novità non li ricordano. Non hanno il pulsante. Quelle nuove sì.
 
+## Modifiche che servono due persone
+
+Alcune modifiche sono sensibili, per esempio chi approva o le matrici dei rischi. Se non sei amministratore, tornare indietro su una di queste **non** cambia subito i valori. Diventa una proposta, e un secondo responsabile la deve approvare. Dopo il ripristino vedi il link **Vedi la proposta**. → [Quattro occhi](quattro-occhi.md)
+
 ## Se qualcosa non va
 
 - **Non vedo il pulsante.** Non hai il permesso di modificare, oppure la modifica è vecchia.
