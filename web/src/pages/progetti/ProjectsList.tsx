@@ -328,13 +328,16 @@ export function NewProjectPage() {
   const [touched, setTouched] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  // G27: la scadenza (entro quando deve essere finito), distinta dalla fine prevista.
+  const [deadline, setDeadline] = useState("");
   // Il modello predefinito viene dalle impostazioni, finché la persona non ne sceglie uno.
   useEffect(() => {
     if (settings.data && !touched) setTemplate(settings.data.default_template);
   }, [settings.data, touched]);
   const badRange = !!start && !!end && end < start;
   const create = useMutation({
-    mutationFn: () => projectsApi.create({ title: title.trim(), body_text: body.trim() || undefined, template, start: start || undefined, end: end || undefined }),
+    mutationFn: () =>
+      projectsApi.create({ title: title.trim(), body_text: body.trim() || undefined, template, start: start || undefined, end: end || undefined, deadline: deadline || undefined }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: projectKeys.list });
       nav({ to: "/e/$key", params: { key: el.key } });
@@ -388,6 +391,13 @@ export function NewProjectPage() {
           </div>
         </div>
         {badRange && <p role="alert" className="m-0 text-danger">{t("progetti.new.endBeforeStart")}</p>}
+        <div className="flex flex-col gap-1">
+          <label className="label text-muted" htmlFor="np-deadline">
+            {t("progetti.scadenza.label")}
+          </label>
+          <input id="np-deadline" type="date" className="field sm:w-1/2" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-describedby="np-deadline-help" />
+          <p id="np-deadline-help" className="m-0 text-[12.5px] text-muted">{t("progetti.scadenza.newHelp")}</p>
+        </div>
         <ErrorNote error={create.error} />
         <div className="flex flex-wrap gap-3">
           <button type="submit" className="btn btn-primary" disabled={create.isPending || !title.trim() || badRange}>

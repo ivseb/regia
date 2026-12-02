@@ -78,7 +78,7 @@ func (s *Server) projectStatusSnapshot(ctx context.Context, tx pgx.Tx, actor eng
 	sc := &sn.Schedule
 	sc.Start, sc.End = n.Start, n.End
 	switch n.TargetKind {
-	case "regulatory":
+	case "regulatory", "project": // la scadenza del progetto (G27) vale come scadenza
 		sc.Deadline = n.Target
 	case "desired":
 		sc.DesiredDate = n.Target
@@ -209,6 +209,8 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/{ref}/items", inTenant(s.createPlanItem))
 	mux.HandleFunc("POST "+b+"/{ref}/phases", inTenant(s.createPhase))
 	mux.HandleFunc("POST "+b+"/{ref}/requests", inTenant(s.attachRequest))
+	// Terza ondata di correzioni di usabilità (progetti e fornitori): progetti_rettifiche.go.
+	s.projectFixRoutes(mux)
 	// La richiesta: il suo progetto (o se può diventarlo) e «Crea il progetto».
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/project", inTenant(s.requestProject))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/project", inTenant(s.projectFromRequest))

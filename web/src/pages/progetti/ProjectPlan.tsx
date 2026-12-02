@@ -329,8 +329,8 @@ function Gantt({
     ? [
         {
           at: plan.project.target,
-          label: plan.project.target_kind === "regulatory" ? t("progetti.piano.markerRegulatory") : t("progetti.piano.markerDesired"),
-          tone: plan.project.target_kind === "regulatory" ? ("flag" as const) : ("muted" as const),
+          label: plan.project.target_kind === "project" ? t("progetti.scadenza.marker") : plan.project.target_kind === "regulatory" ? t("progetti.piano.markerRegulatory") : t("progetti.piano.markerDesired"),
+          tone: plan.project.target_kind === "desired" ? ("muted" as const) : ("flag" as const),
         },
       ]
     : [];

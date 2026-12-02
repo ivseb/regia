@@ -25,7 +25,8 @@ import (
 // package) solo se il work package lo prevede (supplier_updates). Il fornitore può così entrare
 // come utente esterno, con il solo ruolo sul suo work package, oppure restare fuori da Regia.
 
-// Contract è il contratto del work package. Importi solo a chi pianifica e al contatto del fornitore.
+// Contract è il contratto del work package. Importi solo a chi pianifica o decide, al contatto del
+// fornitore e alla finanza (finance.read), che può annullare un'accettazione (G24).
 // Ref, AmountCents e Currency sono quelli che valgono: i dati scritti sul work package e, dove
 // mancano, quelli del contratto collegato del registro ICT (passo 6). OwnRef e OwnAmountCents sono
 // quelli scritti sul work package.
@@ -72,6 +73,10 @@ type Claim struct {
 	DecidedBy    *string  `json:"decided_by"`
 	DecidedAt    *string  `json:"decided_at"`
 	DecisionNote string   `json:"decision_note"`
+	// Accettazione annullata (G24): chi, quando e perché. Il SAL torna respinto e non conta più.
+	RevokedBy  *string `json:"revoked_by"`
+	RevokedAt  *string `json:"revoked_at"`
+	RevokeNote string  `json:"revoke_note"`
 	// Value: l'avanzamento del work package se questo SAL è (o fosse) l'ultimo accettato.
 	Value *float64 `json:"value"`
 }
@@ -92,14 +97,19 @@ type Deliverable struct {
 	DecidedBy    *string `json:"decided_by"`
 	DecidedAt    *string `json:"decided_at"`
 	DecisionNote string  `json:"decision_note"`
+	// Accettazione annullata (G24): il deliverable torna da consegnare.
+	RevokedBy  *string `json:"revoked_by"`
+	RevokedAt  *string `json:"revoked_at"`
+	RevokeNote string  `json:"revoke_note"`
 	// Restricted: deliverable che l'attore non legge (senza titolo né note).
 	Restricted bool `json:"restricted,omitempty"`
 }
 
-// Person è un membro citato (il contatto del fornitore).
+// Person è un membro citato (il contatto del fornitore). Invited: invitato, non ha ancora accettato.
 type Person struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Invited bool   `json:"invited"`
 }
 
 // SupplierView è la parte «fornitore» del work package.
@@ -118,8 +128,12 @@ type SupplierView struct {
 	// AcceptedCents: somma degli importi dei SAL accettati (solo con gli importi visibili).
 	AcceptedCents  *int64 `json:"accepted_cents"`
 	AmountsVisible bool   `json:"amounts_visible"`
-	// CanEdit: contratto, contatto, accettazione, nuovi deliverable (chi pianifica il progetto).
+	// CanEdit: contratto, contatto, nuovi deliverable (chi pianifica il progetto).
 	CanEdit bool `json:"can_edit"`
+	// CanDecide: accettare o respingere SAL e deliverable (PM e PMO del progetto, projects.plan; G20).
+	CanDecide bool `json:"can_decide"`
+	// CanRevoke: annullare un'accettazione data per errore (chi decide e la finanza; G24).
+	CanRevoke bool `json:"can_revoke"`
 	// CanDeclare: dichiarare un SAL e consegnare un deliverable.
 	CanDeclare bool `json:"can_declare"`
 }
@@ -253,8 +267,13 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
+	decide, err := canDecide(ctx, tx, actor, projectID)
+	if err != nil {
+		return nil, err
+	}
 	v := &SupplierView{ItemID: el.ID, Contacts: []Person{}, Claims: []Claim{}, Deliverables: []Deliverable{},
-		CanEdit: plan, CanDeclare: declare, AmountsVisible: plan || contact}
+		CanEdit: plan, CanDecide: decide, CanRevoke: decide || actor.Has("finance.write"), CanDeclare: declare,
+		AmountsVisible: plan || decide || contact || actor.Has("finance.read")}
 	var amount, ownAmount *int64
 	var lc LinkedContract
 	var lcID, lcRef, lcProvID, lcProv, lcService, lcCur *string
@@ -290,7 +309,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if v.AmountsVisible {
 		v.Contract.AmountCents, v.Contract.OwnAmountCents = amount, ownAmount
 	}
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from stakeholders sh
+	rows, err := tx.Query(ctx, `select m.id::text, m.display_name, m.status = 'invited' from stakeholders sh
 		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		where sh.element_id = $1 order by m.display_name`, el.ID, RoleSupplierContact)
@@ -303,13 +322,15 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	rows, err = tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, c.number, to_char(c.period_end, 'YYYY-MM-DD'),
 		c.percent::float8, c.amount_cents, c.status, coalesce(o.name, ''), c.note, sm.display_name,
 		to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), dm.display_name,
-		to_char(c.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), c.decision_note
+		to_char(c.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), c.decision_note,
+		rm.display_name, to_char(c.revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), c.revoke_note
 		from ext_progress_claim c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join members sm on sm.tenant_id = c.tenant_id and sm.id = c.submitted_by
 		left join members dm on dm.tenant_id = c.tenant_id and dm.id = c.decided_by
+		left join members rm on rm.tenant_id = c.tenant_id and rm.id = c.revoked_by
 		where c.work_package_id = $1 order by c.number`, el.ID)
 	if err != nil {
 		return nil, err
@@ -317,7 +338,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if v.Claims, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Claim, error) {
 		var c Claim
 		err := r.Scan(&c.ID, &c.Key, &c.Number, &c.PeriodEnd, &c.Percent, &c.AmountCents, &c.Status, &c.State, &c.Note, &c.SubmittedBy,
-			&c.SubmittedAt, &c.DecidedBy, &c.DecidedAt, &c.DecisionNote)
+			&c.SubmittedAt, &c.DecidedBy, &c.DecidedAt, &c.DecisionNote, &c.RevokedBy, &c.RevokedAt, &c.RevokeNote)
 		return c, err
 	}); err != nil {
 		return nil, err
@@ -351,7 +372,8 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	}
 	rows, err = tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, d.status, coalesce(o.name, ''), e.due_at,
 		d.milestone_id::text, me.title, dm.display_name, to_char(d.delivered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
-		d.delivery_note, cm.display_name, to_char(d.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), d.decision_note
+		d.delivery_note, cm.display_name, to_char(d.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), d.decision_note,
+		rm.display_name, to_char(d.revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), d.revoke_note
 		from ext_deliverable d
 		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -359,6 +381,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		left join elements me on me.tenant_id = d.tenant_id and me.id = d.milestone_id and me.deleted_at is null and (me.confidential_root_id is null or conf_viewer_ok(me.confidential_root_id))
 		left join members dm on dm.tenant_id = d.tenant_id and dm.id = d.delivered_by
 		left join members cm on cm.tenant_id = d.tenant_id and cm.id = d.decided_by
+		left join members rm on rm.tenant_id = d.tenant_id and rm.id = d.revoked_by
 		where d.work_package_id = $1 order by e.due_at nulls last, e.number`, el.ID)
 	if err != nil {
 		return nil, err
@@ -367,7 +390,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		var d Deliverable
 		var due *time.Time
 		err := r.Scan(&d.ID, &d.Key, &d.Title, &d.Status, &d.State, &due, &d.MilestoneID, &d.Milestone, &d.DeliveredBy, &d.DeliveredAt,
-			&d.DeliveryNote, &d.DecidedBy, &d.DecidedAt, &d.DecisionNote)
+			&d.DeliveryNote, &d.DecidedBy, &d.DecidedAt, &d.DecisionNote, &d.RevokedBy, &d.RevokedAt, &d.RevokeNote)
 		d.Due = dateStr(due)
 		return d, err
 	}); err != nil {
@@ -381,7 +404,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			return nil, err
 		}
 		if !ok {
-			d.Restricted, d.Title, d.DeliveryNote, d.DecisionNote, d.Milestone = true, "", "", "", nil
+			d.Restricted, d.Title, d.DeliveryNote, d.DecisionNote, d.RevokeNote, d.Milestone = true, "", "", "", "", nil
 		}
 		if d.MilestoneID != nil && d.Milestone != nil {
 			if ok, err := rd.can(ctx, tx, *d.MilestoneID); err != nil {
@@ -564,7 +587,18 @@ func (s *Service) setContact(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !engine.IsUUID(memberID) {
 		return engine.InvalidCode("validation.member_not_found", "contact_id", "persona inesistente")
 	}
-	if err := engine.SetStakeholder(ctx, tx, actor, wpID, RoleSupplierContact, memberID, "", true); err != nil {
+	// Una persona invitata che non ha ancora accettato (G25) è già il contatto: il ruolo lo trova
+	// quando entra. SetStakeholder vuole una persona attiva (e la avvisa, ma ancora non legge).
+	var status string
+	if err := tx.QueryRow(ctx, "select status from members where id = $1", memberID).Scan(&status); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if status == "invited" {
+		if _, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id)
+			select app_tenant(), $1, r.id, $2 from stakeholder_roles r where r.key = $3 on conflict do nothing`, wpID, memberID, RoleSupplierContact); err != nil {
+			return err
+		}
+	} else if err := engine.SetStakeholder(ctx, tx, actor, wpID, RoleSupplierContact, memberID, "", true); err != nil {
 		return err
 	}
 	rows, err := tx.Query(ctx, `select element_id::text from ext_progress_claim where work_package_id = $1
@@ -595,7 +629,7 @@ func shareContacts(ctx context.Context, tx pgx.Tx, wpID, childID string) error {
 }
 
 // ClaimInput dichiara un SAL: percentuale complessiva raggiunta e/o importo del periodo.
-// Accept (solo chi pianifica): il PM inserisce e accetta insieme il SAL ricevuto fuori da Regia.
+// Accept (solo chi decide, canDecide): il PM inserisce e accetta insieme il SAL ricevuto fuori da Regia.
 type ClaimInput struct {
 	Percent     *float64 `json:"percent"`
 	AmountCents *int64   `json:"amount_cents"`
@@ -610,9 +644,15 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	plan, declare, _, err := supplierRights(ctx, tx, actor, projectID, el.ID)
+	_, declare, _, err := supplierRights(ctx, tx, actor, projectID, el.ID)
 	if err != nil {
 		return nil, err
+	}
+	decide := false
+	if in.Accept {
+		if decide, err = canDecide(ctx, tx, actor, projectID); err != nil {
+			return nil, err
+		}
 	}
 	var mode string
 	if err := tx.QueryRow(ctx, "select delivery_mode from ext_work_package where element_id = $1", el.ID).Scan(&mode); err != nil {
@@ -621,7 +661,7 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if mode != ModeSupplier {
 		return nil, engine.InvalidCode("validation.projects.not_supplier", "delivery_mode", "i SAL valgono solo per i work package affidati a un fornitore")
 	}
-	if !declare || in.Accept && !plan {
+	if !declare || in.Accept && !decide {
 		return nil, engine.ErrForbidden
 	}
 	if in.Percent == nil && in.AmountCents == nil {
@@ -705,7 +745,7 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.Supplier(ctx, tx, actor, el.ID)
 }
 
-// DecideClaim accetta o respinge il SAL dichiarato (chi pianifica il progetto).
+// DecideClaim accetta o respinge il SAL dichiarato (il PM o il PMO del progetto, canDecide).
 func (s *Service) DecideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, outcome, note string) (*SupplierView, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -721,7 +761,7 @@ func (s *Service) DecideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+	if ok, err := canDecide(ctx, tx, actor, projectID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
 	if outcome != "accepted" && outcome != "rejected" {
@@ -915,14 +955,14 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	return s.Supplier(ctx, tx, actor, wpID)
 }
 
-// DecideDeliverable accetta o respinge il deliverable consegnato (chi pianifica). Respinto, torna
-// da consegnare.
+// DecideDeliverable accetta o respinge il deliverable consegnato (il PM o il PMO, canDecide).
+// Respinto, torna da consegnare.
 func (s *Service) DecideDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, outcome, note string) (*SupplierView, error) {
 	el, projectID, wpID, err := s.deliverableOf(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+	if ok, err := canDecide(ctx, tx, actor, projectID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
 	if outcome != "accepted" && outcome != "rejected" {

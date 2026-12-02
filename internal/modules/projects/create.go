@@ -34,11 +34,14 @@ var templatePhases = map[string][]phaseTpl{
 
 // ProjectInput crea un progetto da zero.
 type ProjectInput struct {
-	Title     string `json:"title"`
-	BodyText  string `json:"body_text"`
-	Template  string `json:"template"` // vuoto = il predefinito del tenant
-	Start     string `json:"start"`    // AAAA-MM-GG, facoltativo
-	End       string `json:"end"`
+	Title    string `json:"title"`
+	BodyText string `json:"body_text"`
+	Template string `json:"template"` // vuoto = il predefinito del tenant
+	Start    string `json:"start"`    // AAAA-MM-GG, facoltativo
+	End      string `json:"end"`
+	// Deadline: la scadenza del progetto (G27), AAAA-MM-GG, facoltativa. Senza, vale quella delle
+	// richieste collegate.
+	Deadline  string `json:"deadline"`
 	ProgramID string `json:"program_id"`
 	// NoPhases: nessuna fase di partenza (per esempio il progetto di una persona sola).
 	NoPhases bool `json:"no_phases"`
@@ -46,7 +49,7 @@ type ProjectInput struct {
 
 // CreateProject crea un progetto da zero: obblighi, manutenzioni, progetti imposti dall'alto, home lab.
 func (s *Service) CreateProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ProjectInput) (*engine.Element, error) {
-	if !actor.Has("element.write") {
+	if !actor.Has("element.write") && !actor.Has(PermPlan) {
 		return nil, engine.ErrForbidden
 	}
 	el, err := s.createProject(ctx, tx, actor, in)
@@ -82,6 +85,14 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		start, end = &a, &b
 	}
+	var deadline *time.Time
+	if in.Deadline != "" {
+		d, err := calendar.Parse(in.Deadline)
+		if err != nil {
+			return nil, engine.DateInvalid("deadline", "data non valida, formato AAAA-MM-GG")
+		}
+		deadline = &d
+	}
 	if in.ProgramID != "" {
 		var ok bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
@@ -97,8 +108,8 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, template, program_id) values (app_tenant(), $1, $2, $3)`,
-		el.ID, in.Template, nullable(in.ProgramID)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, template, program_id, deadline) values (app_tenant(), $1, $2, $3, $4)`,
+		el.ID, in.Template, nullable(in.ProgramID), deadline); err != nil {
 		return nil, err
 	}
 	if start != nil {
@@ -116,7 +127,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "project.create", EntityType: TypeProject, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"template": in.Template}}); err != nil {
+		Payload: map[string]any{"template": in.Template, "deadline": in.Deadline}}); err != nil {
 		return nil, err
 	}
 	return el, nil
