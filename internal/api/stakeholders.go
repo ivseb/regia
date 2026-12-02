@@ -1,0 +1,356 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/projects"
+	"regia/internal/platform/audit"
+	"regia/internal/platform/auth"
+)
+
+// Editor dei ruoli (verifica di usabilità, N1): nel pannello «Persone e ruoli» di ogni scheda si
+// aggiunge, si sostituisce o si toglie una persona o un gruppo per ruolo.
+//
+// Chi può cambiare un ruolo:
+//   - l'amministratore, sempre;
+//   - chi ha element.write, tutti i ruoli;
+//   - sulla richiesta: il demand manager e il PMO dell'elemento;
+//   - sul progetto: chi lo pianifica (PM e PMO); sul programma: chi lo modifica;
+//   - lo sponsor lo cambiano demand manager, PMO o l'amministratore, mai lo sponsor stesso.
+//
+// Le richieste riservate: chi ha un ruolo sulla richiesta la vede, quindi un ruolo non apre la
+// richiesta a chi non la vede già. Prima si aggiunge la persona a «Chi la vede».
+// Il PM del progetto (e il program manager) passa da projects.SetManager, come lo strumento AI.
+
+func (s *Server) stakeholderRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/elements/{ref}/roles", inTenant(s.elementRoles))
+	mux.HandleFunc("PUT /api/v1/elements/{ref}/stakeholders/{role}", inTenant(s.setElementStakeholder))
+	mux.HandleFunc("DELETE /api/v1/elements/{ref}/stakeholders/{role}", inTenant(s.removeElementStakeholder))
+}
+
+// RoleHolder è chi ha un ruolo: una persona o un gruppo.
+type RoleHolder struct {
+	MemberID *string `json:"member_id"`
+	GroupID  *string `json:"group_id"`
+	Name     string  `json:"name"`
+}
+
+// RoleSlot è un ruolo dell'elemento nell'editor.
+type RoleSlot struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Required bool   `json:"required"`
+	// Single: un titolare solo (sponsor, referente di business, PM, program manager): si cambia.
+	Single  bool         `json:"single"`
+	CanEdit bool         `json:"can_edit"`
+	Holders []RoleHolder `json:"holders"`
+	// PersonOnly: il ruolo va a una persona (il PM e il program manager), non a un gruppo.
+	PersonOnly bool `json:"person_only"`
+}
+
+// RoleChoice è un altro ruolo che si può aggiungere all'elemento.
+type RoleChoice struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// ElementRoles è il modello dell'editor.
+type ElementRoles struct {
+	Roles []RoleSlot `json:"roles"`
+	// Others: gli altri ruoli dell'organizzazione, per «Aggiungi un altro ruolo».
+	Others []RoleChoice `json:"others"`
+	// CanEdit: l'attore può cambiare almeno un ruolo.
+	CanEdit bool `json:"can_edit"`
+	// Confidential: l'elemento è riservato (vale la regola di «Chi la vede»).
+	Confidential bool `json:"confidential"`
+}
+
+// singleRoles: ruoli con un titolare solo; assegnarli sostituisce chi c'era.
+var singleRoles = []string{"sponsor", "business_owner", "project_manager", projects.RoleProgramManager}
+
+// typeRoles: i ruoli che l'editor propone per tipo, oltre a quelli del processo e ai già assegnati.
+var typeRoles = map[string][]string{
+	projects.RequestType:       {"sponsor", "business_owner", "requester", "demand_manager", "pmo", "project_manager"},
+	projects.TypeProgram:       {projects.RoleProgramManager, "sponsor", "pmo"},
+	projects.TypeProject:       {"pmo"},
+	projects.TypeWorkPackage:   {"team_lead", projects.RoleSupplierContact},
+	"impact":                   {"team_lead", "technical_analyst", "architect"},
+	"application":              {"architect", "technical_analyst"},
+	projects.TypeChangeRequest: {"sponsor"},
+	projects.TypeProgressClaim: {projects.RoleSupplierContact},
+}
+
+// rolePerm: i fatti che decidono chi cambia un ruolo, letti una volta per elemento.
+type rolePerm struct {
+	typeKey                               string
+	admin, write, sponsor, dmPmo, planner bool
+}
+
+func (s *Server) rolePermOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (rolePerm, error) {
+	p := rolePerm{typeKey: el.TypeKey, admin: actor.Has("tenant.admin"), write: actor.Has("element.write")}
+	var err error
+	if p.sponsor, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"sponsor"}); err != nil {
+		return p, err
+	}
+	if p.dmPmo, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"demand_manager", "pmo"}); err != nil {
+		return p, err
+	}
+	if projects.ManagerRole(el.TypeKey) != "" {
+		if p.planner, err = s.proj.CanSetManager(ctx, tx, actor, el); err != nil {
+			return p, err
+		}
+	}
+	return p, nil
+}
+
+func (p rolePerm) can(role string) bool {
+	switch {
+	case p.admin:
+		return true
+	case role == "sponsor":
+		return !p.sponsor && (p.write || p.dmPmo)
+	case p.write, p.planner:
+		return true
+	}
+	return p.typeKey == projects.RequestType && p.dmPmo
+}
+
+// elementRolesOf costruisce il modello dell'editor per l'attore.
+func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*ElementRoles, error) {
+	perm, err := s.rolePermOf(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	keys := []string{}
+	required := map[string]bool{}
+	add := func(k ...string) {
+		for _, x := range k {
+			if x != "" && !slices.Contains(keys, x) {
+				keys = append(keys, x)
+			}
+		}
+	}
+	// Progetto: i ruoli delle impostazioni dei progetti, con gli obbligatori.
+	if el.TypeKey == projects.TypeProject {
+		rows, err := tx.Query(ctx, `select r.key, pr.required from project_roles pr
+			join stakeholder_roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.key`)
+		if err != nil {
+			return nil, err
+		}
+		var k string
+		var req bool
+		if _, err := pgx.ForEachRow(rows, []any{&k, &req}, func() error {
+			add(k)
+			required[k] = req
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if el.TypeKey == projects.TypeProgram {
+		required[projects.RoleProgramManager] = true
+	}
+	add(typeRoles[el.TypeKey]...)
+	// I ruoli che il processo cita: passaggi, regole che assegnano un ruolo, iter di approvazione.
+	if t, err := engine.LoadType(ctx, tx, el.TypeKey); err == nil && t.Workflow != nil {
+		for _, tr := range t.Workflow.Transitions {
+			add(tr.Roles...)
+		}
+		for _, r := range t.Workflow.Rules {
+			for _, a := range r.Actions {
+				if a.Kind == "assign_role" {
+					add(a.Role)
+				}
+			}
+		}
+	}
+	rows, err := tx.Query(ctx, `select distinct r #>> '{}' from approval_policies p, jsonb_path_query(p.rules, 'lax $.**.role') r
+		where p.type_id = $1 and p.active and jsonb_typeof(r) = 'string' order by 1`, el.TypeID)
+	if err != nil {
+		return nil, err
+	}
+	policyRoles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	add(policyRoles...)
+	holders, err := engine.Stakeholders(ctx, tx, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range holders {
+		add(h.Role)
+	}
+	// Nomi dei ruoli; quelli che l'organizzazione non ha si tralasciano.
+	rows, err = tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	if err != nil {
+		return nil, err
+	}
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[RoleChoice])
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	for _, r := range all {
+		names[r.Key] = r.Name
+	}
+	manager := projects.ManagerRole(el.TypeKey)
+	out := &ElementRoles{Roles: []RoleSlot{}, Others: []RoleChoice{}}
+	for _, k := range keys {
+		name, ok := names[k]
+		if !ok {
+			continue
+		}
+		slot := RoleSlot{Key: k, Name: name, Required: required[k], Single: slices.Contains(singleRoles, k),
+			CanEdit: perm.can(k), Holders: []RoleHolder{}, PersonOnly: k == manager}
+		for _, h := range holders {
+			if h.Role == k {
+				slot.Holders = append(slot.Holders, RoleHolder{MemberID: h.MemberID, GroupID: h.GroupID, Name: h.Name})
+			}
+		}
+		out.CanEdit = out.CanEdit || slot.CanEdit
+		out.Roles = append(out.Roles, slot)
+	}
+	if out.CanEdit {
+		for _, r := range all {
+			if !slices.Contains(keys, r.Key) && perm.can(r.Key) {
+				out.Others = append(out.Others, r)
+			}
+		}
+	}
+	if err := tx.QueryRow(ctx, `select confidential_root_id is not null from elements where id = $1`, el.ID).Scan(&out.Confidential); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// confHolderOK: su un elemento riservato il nuovo titolare deve già vedere la richiesta.
+func confHolderOK(ctx context.Context, tx pgx.Tx, elementID, memberID, groupID string) error {
+	var root *string
+	if err := tx.QueryRow(ctx, `select confidential_root_id::text from elements where id = $1`, elementID).Scan(&root); err != nil {
+		return err
+	}
+	if root == nil {
+		return nil
+	}
+	var ok bool
+	var err error
+	if memberID != "" {
+		err = tx.QueryRow(ctx, `select conf_can_see($1::uuid, $2::uuid)`, *root, memberID).Scan(&ok)
+	} else {
+		err = tx.QueryRow(ctx, `select exists (select 1 from element_visibility where element_id = $1 and group_id::text = $2)
+			or exists (select 1 from stakeholders where element_id = $1 and group_id::text = $2)`, *root, groupID).Scan(&ok)
+	}
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return engine.InvalidCode("validation.stakeholder_confidential", "member_id",
+			"la richiesta è riservata e chi hai scelto non la vede: aggiungilo prima a «Chi la vede»")
+	}
+	return nil
+}
+
+func (s *Server) elementRoles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
+		actor := actorOf(r, p)
+		el, err := s.eng.Get(r.Context(), tx, actor, r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		return s.elementRolesOf(r.Context(), tx, actor, el)
+	})
+}
+
+func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		MemberID string `json:"member_id"`
+		GroupID  string `json:"group_id"`
+		// Replace: sostituisce chi ha il ruolo (per i ruoli a titolare unico vale sempre).
+		Replace bool `json:"replace"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
+		ctx, actor, role := r.Context(), actorOf(r, p), r.PathValue("role")
+		el, err := s.eng.Get(ctx, tx, actor, r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		if (in.MemberID == "") == (in.GroupID == "") {
+			return nil, engine.InvalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
+		}
+		if in.GroupID != "" {
+			var ok bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id::text = $1)`, in.GroupID).Scan(&ok); err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, engine.InvalidCode("validation.group_not_found", "group_id", "gruppo inesistente")
+			}
+		}
+		perm, err := s.rolePermOf(ctx, tx, actor, el)
+		if err != nil {
+			return nil, err
+		}
+		if !perm.can(role) {
+			return nil, engine.ErrForbidden
+		}
+		if err := confHolderOK(ctx, tx, el.ID, in.MemberID, in.GroupID); err != nil {
+			return nil, err
+		}
+		if role == projects.ManagerRole(el.TypeKey) {
+			// Il PM (o il program manager) è una persona e passa dalla stessa funzione dello strumento AI.
+			if in.MemberID == "" {
+				return nil, engine.InvalidCode("validation.projects.manager_required", "member_id", "il responsabile è obbligatorio: indica una persona")
+			}
+			if _, err := s.proj.SetManager(ctx, tx, actor, el.ID, in.MemberID, 0); err != nil {
+				return nil, err
+			}
+			return s.elementRolesOf(ctx, tx, actor, el)
+		}
+		replace := in.Replace || slices.Contains(singleRoles, role)
+		if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
+			return nil, err
+		}
+		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.set", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+			Payload: map[string]any{"key": el.Key, "role": role, "member_id": in.MemberID, "group_id": in.GroupID, "replace": replace}}); err != nil {
+			return nil, err
+		}
+		return s.elementRolesOf(ctx, tx, actor, el)
+	})
+}
+
+func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
+		ctx, actor, role := r.Context(), actorOf(r, p), r.PathValue("role")
+		member, group := r.URL.Query().Get("member_id"), r.URL.Query().Get("group_id")
+		el, err := s.eng.Get(ctx, tx, actor, r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		perm, err := s.rolePermOf(ctx, tx, actor, el)
+		if err != nil {
+			return nil, err
+		}
+		if !perm.can(role) {
+			return nil, engine.ErrForbidden
+		}
+		if err := engine.RemoveStakeholder(ctx, tx, actor, el.ID, role, member, group); err != nil {
+			return nil, err
+		}
+		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.remove", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+			Payload: map[string]any{"key": el.Key, "role": role, "member_id": member, "group_id": group}}); err != nil {
+			return nil, err
+		}
+		return s.elementRolesOf(ctx, tx, actor, el)
+	})
+}

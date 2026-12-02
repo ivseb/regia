@@ -201,7 +201,8 @@ func TestQueryLanguage(t *testing.T) {
 		{br + "fase: chiusa", set()},
 		{br + "segnalatore: me", set(k3)},
 		{br + "-segnalatore: me", set(k1, k2)},
-		{br + "assegnatario: vuoto", set(k1, k2, k3)},
+		// R1 l'ha presa in carico il demand manager (Inviata → Triage): ne è il Responsabile (G14).
+		{br + "assegnatario: vuoto", set(k2, k3)},
 		{br + "-assegnatario: me", set(k1, k2, k3)},
 		{"team: nessuno", set(k2, k3, assetKey)},
 		{"genitore: " + k1, set(impKey)},
