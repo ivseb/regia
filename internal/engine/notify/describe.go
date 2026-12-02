@@ -102,6 +102,8 @@ func DescribeLang(lang string, it Item) string {
 		return describeTimesheet(lang, it, p)
 	case KindAccess:
 		return describeAccess(lang, it, p)
+	case KindDelegation:
+		return describeDelegation(lang, it, p)
 	case KindProject:
 		return byEvent(lang, "notify.project", event, p)
 	case KindAutomation:
