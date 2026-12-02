@@ -193,6 +193,10 @@ func (s *Service) StartProcess(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if err := s.runRules(ctx, tx, actor, el, w, "create"); err != nil {
 		return nil, err
 	}
+	// Avvisi dell'organizzazione sulla nascita della richiesta nel processo.
+	if err := s.NotifyOrgRules(ctx, tx, actor, el, OrgCreated, ""); err != nil {
+		return nil, err
+	}
 	return s.Get(ctx, tx, Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, el.ID)
 }
 

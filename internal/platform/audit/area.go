@@ -48,7 +48,7 @@ var Aree = []string{
 // tutte le «p.qualcosa». Un'azione deve ricadere in un solo prefisso di un'sola area (o in
 // prefissi annidati della stessa area): il test lo controlla.
 var prefissiArea = map[string][]string{
-	AreaProcessi:     {"process", "coinvolgi", "avvio.process"},
+	AreaProcessi:     {"process", "coinvolgi", "avvio.process", "notification_rule"},
 	AreaValutazioni:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard"},
 	AreaRequisiti:    {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy"},
 	AreaDevSecOps:    {"devsecops", "release_gate"},

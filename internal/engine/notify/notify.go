@@ -4,7 +4,8 @@
 // Regole comuni a tutti gli eventi:
 //   - chi compie l'azione non notifica sé stesso;
 //   - si notifica solo chi può leggere l'elemento (mai un titolo a chi non lo vede);
-//   - le preferenze della persona possono silenziare un tipo di evento in app o per email.
+//   - le preferenze della persona possono silenziare un tipo di evento in app o per email
+//     (tranne KindOrg, gli avvisi dell'organizzazione: in app sono sempre obbligatori).
 //
 // Gli osservatori di un elemento sono: chi lo segue esplicitamente, il segnalatore e gli
 // stakeholder (anche tramite gruppo), tolti quelli che hanno scelto di non seguirlo
@@ -78,7 +79,10 @@ type Notice struct {
 	Bodies    []string
 	Followers bool
 	Exclude   []string // es. i menzionati, che hanno già la loro notifica
-	Payload   map[string]any
+	// NoEmail: l'avviso resta in app anche se la persona accetta le email (le regole
+	// dell'organizzazione chiedono l'email una per una).
+	NoEmail bool
+	Payload map[string]any
 }
 
 // followersSQL: osservatori dell'elemento $1, tolti quelli che hanno scelto di non seguirlo.
@@ -140,7 +144,7 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 			left join notification_prefs p on p.member_id = m.id
 			where m.id is distinct from $6::uuid
 			  and not (m.id = any($7::uuid[]))
-			  and not ($8 = any(coalesce(p.muted_kinds, '{}')))
+			  and ($8 = '`+KindOrg+`' or not ($8 = any(coalesce(p.muted_kinds, '{}'))))
 			  and not ($8 = any($11::text[]) and exists (select 1 from notification_silences z where z.member_id = m.id and z.element_id = $1))
 			  and `+canReadSQL+`
 		),
@@ -153,12 +157,12 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 			insert into outbox_events (tenant_id, kind, payload)
 			select app_tenant(), 'notification.email', jsonb_build_object('notification_id', ins.id, 'member_id', ins.member_id)
 			from ins left join notification_prefs p on p.member_id = ins.member_id
-			where $10 and not ($8 = any(coalesce(p.email_muted_kinds, '{}')))
+			where $10 and $12 and not ($8 = any(coalesce(p.email_muted_kinds, '{}')))
 			returning 1
 		)
 		select member_id::text from ins`,
 		n.ElementID, ids(n.Members), ids(n.Groups), ids(n.Bodies), n.Followers, nullable(n.ActorID), ids(n.Exclude),
-		n.Kind, payload, EmailEnabled(), Informational)
+		n.Kind, payload, EmailEnabled(), Informational, !n.NoEmail)
 	if err != nil {
 		return nil, err
 	}

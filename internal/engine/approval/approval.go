@@ -267,8 +267,12 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 	if subject != "stage_gate" {
 		payload["subject"] = subject
 	}
-	return reqID, audit.Append(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+		return "", err
+	}
+	// Avvisi dell'organizzazione: «quando si apre un'approvazione, avvisa…» (solo per le richieste di un processo).
+	return reqID, s.eng.NotifyOrgRules(ctx, tx, actor, el, engine.OrgApprovalOpened, stage)
 }
 
 func match(rules []Rule, f Facts) (Rule, bool) {

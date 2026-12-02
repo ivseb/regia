@@ -167,6 +167,10 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if err := s.runRules(ctx, tx, actor, el, fl.w, "enter:"+target.Name); err != nil {
 		return nil, err
 	}
+	// Avvisi dell'organizzazione: le regole «quando entra in <fase>, avvisa…» (una query sola).
+	if err := s.NotifyOrgRules(ctx, tx, actor, el, OrgPhaseEnter, target.Name); err != nil {
+		return nil, err
+	}
 	ev := TransitionEvent{Element: el, From: from.Name, To: target.Name, Transition: tr, Actor: actor, Comment: comment, System: o.System}
 	for _, fn := range s.hooks.AfterTransition {
 		if err := fn(ctx, tx, ev); err != nil {
