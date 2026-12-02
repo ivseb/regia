@@ -168,6 +168,9 @@ export type Application = {
   criticality: string | null;
   supports_critical_function: boolean;
   data_classification: string | null;
+  /** Tipi di dati (scelta guidata, G32); data_guided è falso per un testo libero di prima, da rivedere. */
+  data_kinds?: string[];
+  data_guided?: boolean;
   hosting: string | null;
   rto_minutes: number | null;
   rpo_minutes: number | null;
@@ -175,6 +178,19 @@ export type Application = {
   team: string | null;
   assets: string[];
 };
+/** Modifica di un'applicazione (PATCH): i campi assenti restano; clear svuota RTO, RPO e gli altri. */
+export type ApplicationInput = Partial<{
+  name: string;
+  code: string;
+  criticality: string;
+  supports_critical_function: boolean;
+  data_classification: string;
+  hosting: string;
+  rto_minutes: number;
+  rpo_minutes: number;
+  team_id: string;
+  clear: ("rto_minutes" | "rpo_minutes" | "hosting" | "data_classification" | "criticality")[];
+}>;
 export type Component = { application_id: string; key: string; code: string | null; name: string; relation: string; team: string | null; criticality: string | null };
 export type Asset = {
   id: string;
@@ -467,6 +483,7 @@ export const api = {
     call<void>("POST", `/architecture/assets/${assetId}/components`, { application_id, relation }),
   removeComponent: (assetId: string, appId: string) => call<void>("DELETE", `/architecture/assets/${assetId}/components/${appId}`),
   applications: (search = "") => call<{ items: Application[] }>("GET", `/architecture/applications?q=${q(search)}`),
+  updateApplication: (id: string, in_: ApplicationInput) => call<Application>("PATCH", `/architecture/applications/${q(id)}`, in_),
   createApplication: (a: Partial<Omit<Application, "id" | "key" | "state" | "state_category" | "team" | "assets">>) =>
     call<Application>("POST", "/architecture/applications", a),
   importApplications: (csv: string, dryRun: boolean) =>

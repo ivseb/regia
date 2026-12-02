@@ -105,7 +105,7 @@ export function IssueAction({ issue }: { issue: Issue }) {
   switch (l.to) {
     case "/e/$key":
       return (
-        <Link to="/e/$key" params={l.params} className={cls}>
+        <Link to="/e/$key" params={l.params} search={l.search} hash={l.hash} className={cls}>
           {label}
         </Link>
       );

@@ -6,6 +6,7 @@ import { api, type Asset, type ImportReport } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { CatalogId } from "../catalogId";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading } from "../ui";
+import { DataKindsPicker, dataText } from "./DatiApplicazione";
 import { workApi } from "../workApi";
 import { proposeKey } from "../boardKey";
 import { EaTabLinks } from "./ea/tabs";
@@ -236,7 +237,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                 <td className="px-3 py-2">
                   <Criticality value={a.criticality} critical={a.supports_critical_function} />
                 </td>
-                <td className="px-3 py-2">{a.data_classification ?? "—"}</td>
+                <td className="px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
                 <td className="px-3 py-2 text-[12.5px]">{a.assets.join(", ") || "—"}</td>
                 <td className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.state}</td>
               </tr>
@@ -311,10 +312,10 @@ function NewApplication() {
           ))}
         </Select>
       </label>
-      <label className="flex w-36 flex-col gap-1">
-        <span className="label">{tr("governance.architecture.dati")}</span>
-        <input className="field" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} placeholder={tr("governance.architecture.es_personali")} />
-      </label>
+      {/* Tipi di dati come scelta guidata (verifica di usabilità, G32). */}
+      <div className="basis-full">
+        <DataKindsPicker value={f.data} onChange={(v) => setF({ ...f, data: v })} compact />
+      </div>
       <label className="flex items-center gap-2 pb-2">
         <input type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
         <span>{tr("governance.architecture.funzione_critica_dora")}</span>
@@ -326,7 +327,7 @@ function NewApplication() {
       </div>
       {/* Con l'AI accesa: applicazioni simili che potrebbero essere la stessa (seguito dell'ondata 3). */}
       <div className="flex min-w-0 basis-full flex-col">
-        <CreateAssistant type="application" title={f.name} description={f.data} />
+        <CreateAssistant type="application" title={f.name} description={f.data && dataText({ data_classification: f.data })} />
       </div>
     </form>
   );

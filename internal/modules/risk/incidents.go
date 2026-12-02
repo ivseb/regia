@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/privacy"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 )
@@ -257,6 +258,10 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := audited(ctx, tx, actor, "incident.create", IncidentType, el.ID, map[string]any{"detected_at": detected.Format(time.RFC3339)}); err != nil {
 		return nil, err
 	}
+	// Dati personali colpiti: il DPO lo sa subito, con la scadenza del Garante (G33).
+	if err := privacy.AlertDPO(ctx, tx, actor, el.ID); err != nil {
+		return nil, err
+	}
 	return s.IncidentView(ctx, tx, actor, el.ID)
 }
 
@@ -497,6 +502,8 @@ func (s *Service) LinkIncident(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	} else if err := s.linkImpacted(ctx, tx, actor, el.ID, target); err != nil {
+		return nil, err
+	} else if err := privacy.AlertDPO(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	cur, err := loadIncident(ctx, tx, el.ID, false)
@@ -1440,6 +1447,9 @@ type IncidentView struct {
 	// Voluntary: le notifiche volontarie che si possono preparare (notice_templates.go).
 	Voluntary []VoluntaryOption `json:"voluntary"`
 	Can       map[string]bool   `json:"can"`
+	// Privacy: possibile violazione di dati personali, con la scadenza del Garante (verifica di
+	// usabilità, G33); nil se l'incidente non tocca dati personali.
+	Privacy *privacy.IncidentNotice `json:"privacy"`
 }
 
 // IncidentView restituisce l'incidente con timeline, notifiche, postmortem e azioni.
@@ -1496,6 +1506,9 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	if v.Voluntary, err = s.VoluntaryOptions(ctx, tx, v); err != nil {
+		return nil, err
+	}
+	if v.Privacy, err = privacy.IncidentPrivacy(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
 	manage := actor.Has(PermIncident)

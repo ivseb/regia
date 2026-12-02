@@ -37,6 +37,7 @@ func (s *Server) riskRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/ict/providers/{ref}", inTenant(s.updateProvider))
 	mux.HandleFunc("POST /api/v1/ict/providers/{ref}/applications", inTenant(s.linkProviderApp))
 	mux.HandleFunc("DELETE /api/v1/ict/providers/{ref}/applications/{app}", inTenant(s.unlinkProviderApp))
+	mux.HandleFunc("GET /api/v1/ict/applications/{ref}/providers", inTenant(s.applicationProviders))
 	mux.HandleFunc("POST /api/v1/ict/providers/{ref}/contracts", inTenant(s.createContract))
 	mux.HandleFunc("GET /api/v1/ict/contracts", inTenant(s.listContracts))
 	mux.HandleFunc("PATCH /api/v1/ict/contracts/{id}", inTenant(s.updateContract))
@@ -219,6 +220,13 @@ func (s *Server) createProvider(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) getProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.ProviderView, error) {
 		return s.risk.ProviderView(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+// applicationProviders: i fornitori ICT di un'applicazione, per la sua scheda (verifica di usabilità, F19).
+func (s *Server) applicationProviders(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.AppProviders, error) {
+		return s.risk.ApplicationProviders(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
 	})
 }
 

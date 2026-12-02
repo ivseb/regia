@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture"
 	"regia/internal/platform/i18n"
 )
 
@@ -274,6 +275,16 @@ type AppAttrs struct {
 
 func has(list []string, v string) bool { return slices.Contains(list, strings.ToLower(v)) }
 
+// hasData: la classificazione dei dati dell'applicazione è nell'elenco, intera o per uno dei suoi
+// tipi (con la scelta guidata un'applicazione ha «personali, finanziari»).
+func hasData(list []string, v string) bool {
+	if has(list, v) {
+		return true
+	}
+	kinds, _ := architecture.ParseDataKinds(v)
+	return slices.ContainsFunc(kinds, func(k string) bool { return has(list, k) })
+}
+
 // ClassOf restituisce la classe di un'applicazione: la prima che corrisponde, altrimenti la
 // classe di ripiego.
 func (d *PolicyDef) ClassOf(a AppAttrs) *Class {
@@ -285,7 +296,7 @@ func (d *PolicyDef) ClassOf(a AppAttrs) *Class {
 		if c.CriticalFunction == "yes" && !a.CriticalFunction || c.CriticalFunction == "no" && a.CriticalFunction {
 			continue
 		}
-		if len(c.Data) > 0 && !has(c.Data, a.Data) {
+		if len(c.Data) > 0 && !hasData(c.Data, a.Data) {
 			continue
 		}
 		if len(c.Exposure) > 0 && !has(c.Exposure, a.Exposure) {
@@ -393,7 +404,8 @@ func (s *Service) Policy(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 
 func observed(ctx context.Context, tx pgx.Tx, exposureField string) (Observed, error) {
 	o := Observed{Data: []string{}, Exposure: []string{}, Checks: []string{}}
-	rows, err := tx.Query(ctx, `select distinct lower(data_classification) from ext_application where data_classification is not null and data_classification <> '' order by 1 limit 50`)
+	rows, err := tx.Query(ctx, `select distinct lower(btrim(k)) from ext_application, unnest(string_to_array(data_classification, ',')) k
+		where btrim(k) <> '' order by 1 limit 50`)
 	if err != nil {
 		return o, err
 	}

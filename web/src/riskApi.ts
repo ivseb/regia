@@ -255,6 +255,18 @@ export type PhaseMove = {
   message: string;
   options: { to: string; label: string }[];
 };
+/** La violazione vista da chi gestisce l'incidente (privacy/breaches.go, IncidentNotice). */
+export type IncidentPrivacy = {
+  source: "manual" | "treatment" | "application";
+  applications: string[];
+  deadline_at: string;
+  hours_left: number;
+  status: "open" | "overdue" | "notified" | "notified_late" | "not_required";
+  notified_at: string | null;
+  dpos: string[];
+  alerted_at: string | null;
+};
+
 export type IncidentView = {
   element: Element;
   key: string;
@@ -290,6 +302,8 @@ export type IncidentView = {
   options: { data_loss: Record<string, string>; cause: Record<string, string> };
   voluntary: VoluntaryOption[];
   can: { manage: boolean };
+  /** Possibile violazione di dati personali con la scadenza del Garante (verifica di usabilità, G33); null se non tocca dati personali. */
+  privacy?: IncidentPrivacy | null;
 };
 export type IncidentInput = Partial<{
   title: string;
@@ -400,6 +414,8 @@ export const riskApi = {
   updateProvider: (ref: string, in_: ProviderInput) => call<ProviderView>("PATCH", `/ict/providers/${q(ref)}`, in_),
   linkApp: (ref: string, application: string) => call<ProviderView>("POST", `/ict/providers/${q(ref)}/applications`, { application }),
   unlinkApp: (ref: string, app: string) => call<ProviderView>("DELETE", `/ict/providers/${q(ref)}/applications/${q(app)}`),
+  /** Fornitori ICT di un'applicazione, per la sua scheda (verifica di usabilità, F19). */
+  applicationProviders: (app: string) => call<{ providers: Ref[]; can_edit: boolean }>("GET", `/ict/applications/${q(app)}/providers`),
   createContract: (ref: string, in_: ContractInput) => call<Contract>("POST", `/ict/providers/${q(ref)}/contracts`, in_),
   updateContract: (id: string, in_: ContractInput) => call<Contract>("PATCH", `/ict/contracts/${q(id)}`, in_),
   deleteContract: (id: string) => call<void>("DELETE", `/ict/contracts/${q(id)}`),

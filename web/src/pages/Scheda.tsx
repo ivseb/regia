@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../api";
 import { schedaApi, type App360, type App360Node, type RequestSummary, type SummaryAction, type SumRisk } from "../schedaApi";
 import { Criticality, ErrorNote, Loading, SectionTitle, ago, date, euro, euroRange } from "../ui";
+import { dataText } from "./DatiApplicazione";
 import { lookup, tr } from "../i18n/core";
 import { useT } from "../i18n/react";
 import { fmtNumber } from "../i18n/format";
@@ -605,7 +606,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
               {app.data_classification && (
                 <>
                   <dt className="border-b border-hair py-1.5 text-muted">{t("scheda.app.data")}</dt>
-                  <dd className="m-0 border-b border-hair py-1.5">{app.data_classification}</dd>
+                  <dd className="m-0 border-b border-hair py-1.5">{dataText(app)}</dd>
                 </>
               )}
             </>
