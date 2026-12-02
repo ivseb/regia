@@ -205,7 +205,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
           key={who}
           kind={who}
           className="field min-w-0 md:max-w-md"
-          aria-label={who === "group" ? t("responsabili.add.group") : t("responsabili.add.member")}
+          aria-label={t(who === "member" ? "responsabili.add.member" : "responsabili.add.group")}
           memory={`responsabili.${who}`}
           value={target}
           onChange={setTarget}
