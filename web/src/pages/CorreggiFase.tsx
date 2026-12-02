@@ -21,8 +21,11 @@ export function CorreggiFasePanel({
   isRequest,
   onClose,
   onDone,
+  initialTo,
 }: {
   refKey: string;
+  /** La fase da proporre (da un campo bloccato: quella fino a cui si modifica). */
+  initialTo?: string;
   c: PhaseCorrection;
   /** Nome della fase nella lingua di chi guarda. */
   nm: (phase: string) => string;
@@ -34,7 +37,7 @@ export function CorreggiFasePanel({
   const t = useT();
   const qc = useQueryClient();
   const me = useMe();
-  const [to, setTo] = useState(c.targets[c.targets.length - 1] ?? "");
+  const [to, setTo] = useState(initialTo && c.targets.includes(initialTo) ? initialTo : (c.targets[c.targets.length - 1] ?? ""));
   const [reason, setReason] = useState("");
   const save = useMutation({
     mutationFn: () => indietroApi.correct(refKey, to, reason.trim()),

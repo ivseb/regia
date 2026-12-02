@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
-import { ErrorNote, SectionTitle, date, euro, euroRange } from "../ui";
+import { SectionTitle, date, euro, euroRange } from "../ui";
 import { Select } from "../select";
 import { useT } from "../i18n/react";
 import { driverName } from "./ElementSections";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
+import type { FieldLock } from "../blocchiApi";
+import { BloccoErrore, LockNote, Lucchetto, PropostaBlocchiElemento } from "./Blocchi";
 
 const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
 
@@ -103,35 +105,52 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
     },
   });
   if (!d) return null;
+  // Dati bloccati nella fase della richiesta (blocchi per fase): in sola lettura, con il motivo e il rimedio.
+  const locks: Record<string, FieldLock> = (d as typeof d & { locks?: Record<string, FieldLock> }).locks ?? {};
+  const lk = (...keys: string[]) => keys.map((k) => locks[k]).find(Boolean);
+  const notes = [...new Map(Object.values(locks).map((l) => [l.until, l])).values()];
+  const refKey = detail.element.key || detail.element.id;
   const approved = approvedAmount(detail);
   const newHigh = kToCents(f.high);
   const estimateChanged = (kToCents(f.low) ?? null) !== (d.estimate_low_cents ?? null) || (newHigh ?? null) !== (d.estimate_high_cents ?? null);
   const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
   const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
-  const rows: [string, string][] = [
-    [t("lavoro.elementsections.requestingUnit"), d.requesting_unit ?? "—"],
-    [t("lavoro.elementsections.driver"), d.driver ? driverName(d.driver) : "—"],
-    [t("datiDomanda.mandatory"), d.is_mandatory ? t("datiDomanda.yes") : t("datiDomanda.no")],
-    [t("datiDomanda.deadline"), date(d.regulatory_deadline)],
-    [t("lavoro.elementsections.desiredDate"), date(d.desired_date)],
-    [t("lavoro.elementsections.estimate"), euroRange(d.estimate_low_cents, d.estimate_high_cents)],
-    [t("lavoro.elementsections.effort"), d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—"],
+  const rows: [string, string, FieldLock | undefined][] = [
+    [t("lavoro.elementsections.requestingUnit"), d.requesting_unit ?? "—", lk("unita")],
+    [t("lavoro.elementsections.driver"), d.driver ? driverName(d.driver) : "—", lk("driver")],
+    [t("datiDomanda.mandatory"), d.is_mandatory ? t("datiDomanda.yes") : t("datiDomanda.no"), lk("obbligatoria")],
+    [t("datiDomanda.deadline"), date(d.regulatory_deadline), lk("scadenza_normativa")],
+    [t("lavoro.elementsections.desiredDate"), date(d.desired_date), lk("data_desiderata")],
+    [t("lavoro.elementsections.estimate"), euroRange(d.estimate_low_cents, d.estimate_high_cents), lk("stima_min", "stima_max")],
+    [t("lavoro.elementsections.effort"), d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—", lk("giornate")],
   ];
-  if (approved != null) rows.push([t("datiDomanda.approved"), euro(approved)]);
+  if (approved != null) rows.push([t("datiDomanda.approved"), euro(approved), undefined]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <section ref={ref} className="flex flex-col gap-2" data-rimedio="estimate">
       <SectionTitle aside={canEdit && !editing && <button className="text-[12px] text-accent underline" onClick={open}>{t("datiDomanda.edit")}</button>}>
         {t("lavoro.elementsections.demandData")}
       </SectionTitle>
+      {detail.element.type === "business_request" && (
+        <PropostaBlocchiElemento elementKey={refKey} typeKey={detail.element.type} typeName={detail.element.type_name} />
+      )}
       <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
-        {rows.map(([k, v]) => (
+        {rows.map(([k, v, lock]) => (
           <div key={k} className="contents">
             <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
-            <dd className="m-0 border-b border-hair py-1.5 font-medium tabular">{v}</dd>
+            <dd className="m-0 flex items-baseline gap-1.5 border-b border-hair py-1.5 font-medium tabular">
+              <span>{v}</span>
+              {lock && (
+                <span className="text-muted" title={t("blocchi.motivo", { key: refKey, phase: lock.phase, until: lock.until })}>
+                  <Lucchetto />
+                  <span className="sr-only">{t("blocchi.motivo", { key: refKey, phase: lock.phase, until: lock.until })}</span>
+                </span>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
+      {canEdit && notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
       {editing && (
         <form
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
@@ -143,26 +162,26 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
         >
           <label className="flex flex-col gap-1">
             <span className="label">{t("lavoro.elementsections.driver")}</span>
-            <Select className="field" value={f.driver} onChange={set("driver")}>
+            <Select className="field" value={f.driver} disabled={!!locks.driver} onChange={set("driver")}>
               <option value="">—</option>
               {DRIVERS.map((k) => <option key={k} value={k}>{driverName(k)}</option>)}
             </Select>
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("datiDomanda.deadline")}</span>
-            <input className="field" type="date" value={f.deadline} onChange={set("deadline")} />
+            <input className="field" type="date" value={f.deadline} disabled={!!locks.scadenza_normativa} onChange={set("deadline")} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("lavoro.elementsections.desiredDate")}</span>
-            <input className="field" type="date" value={f.desired} onChange={set("desired")} />
+            <input className="field" type="date" value={f.desired} disabled={!!locks.data_desiderata} onChange={set("desired")} />
           </label>
           <label className="flex items-center gap-2 sm:col-span-3">
-            <input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />
+            <input type="checkbox" checked={f.mandatory} disabled={!!locks.obbligatoria} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />
             <span>{t("datiDomanda.mandatoryLong")}</span>
           </label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.minK")}</span><input className="field tabular" inputMode="decimal" value={f.low} onChange={set("low")} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.maxK")}</span><input className="field tabular" inputMode="decimal" value={f.high} onChange={set("high")} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.personDaysLabel")}</span><input className="field tabular" inputMode="decimal" value={f.days} onChange={set("days")} /></label>
+          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.minK")}</span><input className="field tabular" inputMode="decimal" value={f.low} disabled={!!locks.stima_min} onChange={set("low")} /></label>
+          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.maxK")}</span><input className="field tabular" inputMode="decimal" value={f.high} disabled={!!locks.stima_max} onChange={set("high")} /></label>
+          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.personDaysLabel")}</span><input className="field tabular" inputMode="decimal" value={f.days} disabled={!!locks.giornate} onChange={set("days")} /></label>
           <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.clearHint")}</p>
           {over > 0 && (
             <p role="alert" className="m-0 border-l-[3px] border-flag pl-3 text-[13px] font-semibold sm:col-span-3" data-testid="stima-oltre-approvato">
@@ -177,7 +196,8 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
             <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementsections.save")}</button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementsections.cancel")}</button>
           </div>
-          <div className="sm:col-span-3"><ErrorNote error={save.error} /></div>
+          {notes.length > 0 && <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("blocchi.datiBloccati")}</p>}
+          <div className="sm:col-span-3"><BloccoErrore error={save.error} elementKey={refKey} /></div>
         </form>
       )}
     </section>

@@ -32,6 +32,7 @@ func (s *Server) fieldsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/types/{key}/fields", inTenant(s.typeFields))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/links", inTenant(s.elementLinks))
 	mux.HandleFunc("GET /api/v1/groups", inTenant(s.listGroups))
+	s.blocchiRoutes(mux) // blocchi per fase dei campi (blocchi.go)
 }
 
 func (s *Server) listFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

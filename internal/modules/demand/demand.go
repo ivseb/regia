@@ -60,6 +60,21 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "punteggio", Name: "Punteggio della scorecard", Kind: "number"},
 	)
 	eng.Starter(starterProcess)
+	// Blocchi per fase dei dati della domanda (engine/fields_blocchi.go). Nel processo di partenza: dopo
+	// l'invio il richiedente non modifica più (tranne quando la richiesta gli torna in Bozza) e
+	// dall'Approvazione in poi stima, obbligo, scadenza normativa, driver e unità sono bloccati.
+	eng.Lockable(TypeKey,
+		engine.LockableData{Key: engine.RequesterLockKey, Name: "Modifiche del richiedente", Default: "Bozza", Requester: true},
+		engine.LockableData{Key: "stima_min", Name: "Stima minima", Default: LockUntil},
+		engine.LockableData{Key: "stima_max", Name: "Stima massima", Default: LockUntil},
+		engine.LockableData{Key: "obbligatoria", Name: "Obbligo normativo", Default: LockUntil},
+		engine.LockableData{Key: "scadenza_normativa", Name: "Scadenza normativa", Default: LockUntil},
+		engine.LockableData{Key: "driver", Name: "Driver", Default: LockUntil},
+		engine.LockableData{Key: "unita", Name: "Unità richiedente", Default: LockUntil},
+		engine.LockableData{Key: "giornate", Name: "Giornate stimate"},
+		engine.LockableData{Key: "data_desiderata", Name: "Data desiderata"},
+		engine.LockableData{Key: "valuta", Name: "Valuta"},
+	)
 	ap.Facts(TypeKey, func(ctx context.Context, tx pgx.Tx, el *engine.Element) (approval.Facts, error) {
 		var f approval.Facts
 		var driver *string
@@ -74,6 +89,11 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	})
 	return s
 }
+
+// LockUntil è la fase fino a cui i dati economici e normativi si modificano nel processo di partenza: la
+// fase prima dell'Approvazione. Dopo, per cambiarli si riporta la richiesta qui con «Correggi la fase» e
+// la richiesta ripassa dall'approvazione.
+const LockUntil = "Prioritizzazione"
 
 // driverNames sono le etichette italiane dei driver, usate anche nelle condizioni.
 var driverNames = map[string]string{"strategic": "strategico", "regulatory": "normativo", "operational": "operativo",
@@ -236,6 +256,10 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := d.validate(); err != nil {
 		return err
 	}
+	// Dati bloccati dopo la fase (dati_modifica.go): per tutti, amministratore compreso.
+	if err := s.checkLocks(ctx, tx, el, d); err != nil {
+		return err
+	}
 	chk, err := s.checkChange(ctx, tx, el.ID, &d)
 	if err != nil {
 		return err
@@ -292,6 +316,9 @@ type View struct {
 	Score              *float64   `json:"score"`
 	BudgetPeriodID     *string    `json:"budget_period_id"`
 	BudgetPeriod       *string    `json:"budget_period"`
+	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (stima_max, driver…), con il
+	// motivo e la fase in cui riportarla (engine/fields_blocchi.go).
+	Locks map[string]engine.FieldLock `json:"locks"`
 }
 
 func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View, error) {
@@ -307,7 +334,27 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return v, err
+	if err != nil {
+		return nil, err
+	}
+	v.Locks = map[string]engine.FieldLock{}
+	el, err := s.eng.Get(ctx, tx, engine.SystemReader, elementID)
+	if errors.Is(err, engine.ErrNotFound) {
+		return v, nil // bozza personale: nessun blocco
+	}
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.eng.ElementLocks(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	for k, l := range all {
+		if !l.Field && !l.Requester {
+			v.Locks[k] = l
+		}
+	}
+	return v, nil
 }
 
 // OrgUnit è un'unità organizzativa (unità di business, centro di costo...).

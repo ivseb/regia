@@ -58,9 +58,11 @@ type FieldAssoc struct {
 	TypeName     string `json:"type_name,omitempty"`
 	Required     bool   `json:"required"`
 	RequiredFrom string `json:"required_from,omitempty"`
-	VisibleWhen  string `json:"visible_when,omitempty"`
-	Section      string `json:"section,omitempty"`
-	Ordinal      int    `json:"ordinal"`
+	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocchi.go).
+	EditableUntil string `json:"editable_until,omitempty"`
+	VisibleWhen   string `json:"visible_when,omitempty"`
+	Section       string `json:"section,omitempty"`
+	Ordinal       int    `json:"ordinal"`
 	// Problem: avviso, es. la fase "obbligatorio da" non esiste più nel processo corrente.
 	Problem string `json:"problem,omitempty"`
 }
@@ -121,9 +123,11 @@ type FieldInput struct {
 type AssocInput struct {
 	Required     bool   `json:"required"`
 	RequiredFrom string `json:"required_from"`
-	VisibleWhen  string `json:"visible_when"`
-	Section      string `json:"section"`
-	Ordinal      *int   `json:"ordinal"`
+	// EditableUntil: fase fino a cui il campo si modifica ("" = sempre); assente = resta com'è.
+	EditableUntil *string `json:"editable_until"`
+	VisibleWhen   string  `json:"visible_when"`
+	Section       string  `json:"section"`
+	Ordinal       *int    `json:"ordinal"`
 }
 
 type fieldRow struct {
@@ -264,7 +268,7 @@ func (s *Service) fieldConfigs(ctx context.Context, tx pgx.Tx, onlyID string) ([
 	}
 	// Associazioni, con il controllo della fase "obbligatorio da" sul processo corrente.
 	r, err := tx.Query(ctx, `
-		select tf.field_id::text, t.id::text, t.key, t.name, tf.required, tf.required_from, tf.visible_when, tf.section, tf.ordinal
+		select tf.field_id::text, t.id::text, t.key, t.name, tf.required, tf.required_from, tf.editable_until, tf.visible_when, tf.section, tf.ordinal
 		from type_fields tf join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id
 		where tf.space_id is null and ($1 = '' or tf.field_id::text = $1)
 		order by t.name, tf.ordinal`, onlyID)
@@ -277,7 +281,7 @@ func (s *Service) fieldConfigs(ctx context.Context, tx pgx.Tx, onlyID string) ([
 	}
 	assocs, err := pgx.CollectRows(r, func(row pgx.CollectableRow) (assocRow, error) {
 		var x assocRow
-		err := row.Scan(&x.fieldID, &x.typeID, &x.a.Type, &x.a.TypeName, &x.a.Required, &x.a.RequiredFrom, &x.a.VisibleWhen, &x.a.Section, &x.a.Ordinal)
+		err := row.Scan(&x.fieldID, &x.typeID, &x.a.Type, &x.a.TypeName, &x.a.Required, &x.a.RequiredFrom, &x.a.EditableUntil, &x.a.VisibleWhen, &x.a.Section, &x.a.Ordinal)
 		return x, err
 	})
 	if err != nil {
@@ -289,7 +293,7 @@ func (s *Service) fieldConfigs(ctx context.Context, tx pgx.Tx, onlyID string) ([
 		if !ok {
 			continue
 		}
-		if x.a.RequiredFrom != "" {
+		if x.a.RequiredFrom != "" || x.a.EditableUntil != "" {
 			t, ok := types[x.typeID]
 			if !ok {
 				if t, err = loadTypeByID(ctx, tx, x.typeID); err != nil {
@@ -297,8 +301,10 @@ func (s *Service) fieldConfigs(ctx context.Context, tx pgx.Tx, onlyID string) ([
 				}
 				types[x.typeID] = t
 			}
-			if len(t.States) > 0 && mainPathIndex(t.States, x.a.RequiredFrom) < 0 {
+			if len(t.States) > 0 && x.a.RequiredFrom != "" && mainPathIndex(t.States, x.a.RequiredFrom) < 0 {
 				x.a.Problem = "la fase «" + x.a.RequiredFrom + "» non è nel percorso principale del processo corrente: l'obbligo non si applica"
+			} else if len(t.States) > 0 && x.a.EditableUntil != "" && mainPathIndex(t.States, x.a.EditableUntil) < 0 {
+				x.a.Problem = "la fase «" + x.a.EditableUntil + "» non è nel percorso principale del processo corrente: il blocco non si applica"
 			}
 		}
 		c.Types = append(c.Types, x.a)
@@ -878,11 +884,16 @@ func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if utf8.RuneCountInString(section) > 60 {
 		return nil, TooLong("section", 60, "sezione troppo lunga (massimo 60 caratteri)")
 	}
-	var assocID string
-	err = tx.QueryRow(ctx, `select id::text from type_fields where type_id = $1 and field_id = $2 and space_id is null`, t.ID, f.id).Scan(&assocID)
+	var assocID, until string
+	err = tx.QueryRow(ctx, `select id::text, editable_until from type_fields where type_id = $1 and field_id = $2 and space_id is null`, t.ID, f.id).Scan(&assocID, &until)
 	isNew := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !isNew {
 		return nil, err
+	}
+	if in.EditableUntil != nil {
+		if until, err = validLockPhase(t, "editable_until", *in.EditableUntil); err != nil {
+			return nil, err
+		}
 	}
 	ordinal := 0
 	if in.Ordinal != nil {
@@ -893,20 +904,20 @@ func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, re
 		}
 	}
 	if isNew {
-		_, err = tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, required, required_from, visible_when, section, ordinal)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, db.NewID(), t.ID, f.id, in.Required, in.RequiredFrom, in.VisibleWhen, section, ordinal)
+		_, err = tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, required, required_from, visible_when, section, ordinal, editable_until)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`, db.NewID(), t.ID, f.id, in.Required, in.RequiredFrom, in.VisibleWhen, section, ordinal, until)
 	} else if in.Ordinal != nil {
-		_, err = tx.Exec(ctx, `update type_fields set required = $2, required_from = $3, visible_when = $4, section = $5, ordinal = $6 where id = $1`,
-			assocID, in.Required, in.RequiredFrom, in.VisibleWhen, section, ordinal)
+		_, err = tx.Exec(ctx, `update type_fields set required = $2, required_from = $3, visible_when = $4, section = $5, ordinal = $6, editable_until = $7 where id = $1`,
+			assocID, in.Required, in.RequiredFrom, in.VisibleWhen, section, ordinal, until)
 	} else {
-		_, err = tx.Exec(ctx, `update type_fields set required = $2, required_from = $3, visible_when = $4, section = $5 where id = $1`,
-			assocID, in.Required, in.RequiredFrom, in.VisibleWhen, section)
+		_, err = tx.Exec(ctx, `update type_fields set required = $2, required_from = $3, visible_when = $4, section = $5, editable_until = $6 where id = $1`,
+			assocID, in.Required, in.RequiredFrom, in.VisibleWhen, section, until)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if err := auditField(ctx, tx, actor, "field.associate", f.id, map[string]any{"key": f.key, "type": t.Key, "new": isNew,
-		"required": in.Required, "required_from": in.RequiredFrom, "visible_when": in.VisibleWhen, "section": section}); err != nil {
+		"required": in.Required, "required_from": in.RequiredFrom, "editable_until": until, "visible_when": in.VisibleWhen, "section": section}); err != nil {
 		return nil, err
 	}
 	return s.GetField(ctx, tx, actor, f.id)

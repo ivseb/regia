@@ -311,6 +311,11 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		if el.Version != in.Version {
 			return nil, ErrConflict
 		}
+		// Blocco per fase di chi ha aperto l'elemento (fields_blocchi.go): dopo l'invio lo modifica solo
+		// quando gli torna indietro.
+		if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
 	}
 	changes := map[string]any{}
 	title, body := el.Title, el.BodyText
@@ -338,6 +343,13 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		}
 		if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields); err != nil {
 			return nil, err
+		}
+		// Campi bloccati dopo la fase (fields_blocchi.go): per tutti, amministratore compreso; le regole
+		// del processo invece scrivono.
+		if !byRule {
+			if err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields))); err != nil {
+				return nil, err
+			}
 		}
 		if err := syncValues(ctx, tx, el.ID, defs, rows); err != nil {
 			return nil, err
@@ -413,6 +425,9 @@ func (s *Service) CheckUpdate(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 	} else if !ok {
 		return ErrForbidden
 	}
+	if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
+		return err
+	}
 	if len(in.Fields) == 0 {
 		return nil
 	}
@@ -422,6 +437,9 @@ func (s *Service) CheckUpdate(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 	}
 	fields, _, err := normalize(ctx, tx, defs, el.Fields, in.Fields, true)
 	if err != nil {
+		return err
+	}
+	if err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields))); err != nil {
 		return err
 	}
 	return s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields)

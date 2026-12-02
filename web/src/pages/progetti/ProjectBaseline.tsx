@@ -12,6 +12,7 @@ import { errorText } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle, date } from "../../ui";
 import { ItemLink } from "./shared";
+import { Lucchetto } from "../Blocchi";
 
 export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
   const t = useT();
@@ -53,9 +54,16 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
       <p className="m-0 text-[12.5px] text-muted">{t("progetti.baseline.tolerance", { days: tol.days, pct: tol.budget_pct })}</p>
       <ToleranceRow plan={plan} refKey={refKey} busy={busy} run={run} />
       {b ? (
-        <p className="m-0" data-testid="baseline-corrente">
-          {t("progetti.baseline.current", { number: b.number, date: date(b.created_at), who: b.created_by ?? t("progetti.common.none") })}
-        </p>
+        <>
+          <p className="m-0" data-testid="baseline-corrente">
+            {t("progetti.baseline.current", { number: b.number, date: date(b.created_at), who: b.created_by ?? t("progetti.common.none") })}
+          </p>
+          {/* Lo stesso linguaggio dei campi bloccati per fase: date e stime cambiano con una change request. */}
+          <p className="m-0 flex items-start gap-1.5 text-[12.5px] text-muted" data-testid="baseline-bloccata">
+            <Lucchetto className="mt-[3px]" />
+            <span>{t("blocchi.baseline", { number: b.number })}</span>
+          </p>
+        </>
       ) : (
         <div className="flex flex-col gap-2">
           <p className="m-0">{t("progetti.baseline.none")}</p>

@@ -126,16 +126,16 @@ func snapFields(ctx context.Context, tx pgx.Tx, out pSnap) error {
 func snapTypes(ctx context.Context, tx pgx.Tx, out pSnap) error {
 	tf := map[string]map[string]any{}
 	rows, err := tx.Query(ctx, `select tf.type_id, f.key, tf.required, tf.default_value, tf.ordinal, tf.is_private, tf.show_in_list, tf.condition,
-		tf.section, tf.visible_when, tf.required_from from type_fields tf join field_defs f on f.id = tf.field_id where tf.space_id is null`)
+		tf.section, tf.visible_when, tf.required_from, tf.editable_until from type_fields tf join field_defs f on f.id = tf.field_id where tf.space_id is null`)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
-		var typ, key, section, vis, reqFrom string
+		var typ, key, section, vis, reqFrom, until string
 		var required, private, show bool
 		var def, cond any
 		var ord int
-		if err := rows.Scan(&typ, &key, &required, &def, &ord, &private, &show, &cond, &section, &vis, &reqFrom); err != nil {
+		if err := rows.Scan(&typ, &key, &required, &def, &ord, &private, &show, &cond, &section, &vis, &reqFrom, &until); err != nil {
 			rows.Close()
 			return err
 		}
@@ -143,7 +143,7 @@ func snapTypes(ctx context.Context, tx pgx.Tx, out pSnap) error {
 			tf[typ] = map[string]any{}
 		}
 		tf[typ][key] = map[string]any{"required": required, "default": def, "ordinal": ord, "private": private, "show_in_list": show,
-			"condition": cond, "section": section, "visible_when": vis, "required_from": reqFrom}
+			"condition": cond, "section": section, "visible_when": vis, "required_from": reqFrom, "editable_until": until}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -632,15 +632,15 @@ func (pr *promoter) typeFields(ctx context.Context, tx pgx.Tx, it provaItem, typ
 		}
 		keep = append(keep, fieldID)
 		tag, err := tx.Exec(ctx, `update type_fields set required = $3, default_value = $4, ordinal = $5, is_private = $6, show_in_list = $7, condition = $8,
-			section = $9, visible_when = $10, required_from = $11 where type_id = $1 and field_id = $2 and space_id is null`,
-			typeID, fieldID, f["required"], f["default"], f["ordinal"], f["private"], f["show_in_list"], f["condition"], f["section"], f["visible_when"], f["required_from"])
+			section = $9, visible_when = $10, required_from = $11, editable_until = coalesce($12::text, '') where type_id = $1 and field_id = $2 and space_id is null`,
+			typeID, fieldID, f["required"], f["default"], f["ordinal"], f["private"], f["show_in_list"], f["condition"], f["section"], f["visible_when"], f["required_from"], f["editable_until"])
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, required, default_value, ordinal, is_private, show_in_list, condition,
-				section, visible_when, required_from) values (app_tenant(), gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-				typeID, fieldID, f["required"], f["default"], f["ordinal"], f["private"], f["show_in_list"], f["condition"], f["section"], f["visible_when"], f["required_from"]); err != nil {
+				section, visible_when, required_from, editable_until) values (app_tenant(), gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, coalesce($12::text, ''))`,
+				typeID, fieldID, f["required"], f["default"], f["ordinal"], f["private"], f["show_in_list"], f["condition"], f["section"], f["visible_when"], f["required_from"], f["editable_until"]); err != nil {
 				return err
 			}
 		}

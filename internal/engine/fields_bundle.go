@@ -208,13 +208,13 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 				rep.Warnings = append(rep.Warnings, path("tipo «"+a.Type+"» inesistente in questo tenant: associazione saltata"))
 				continue
 			}
-			ord := a.Ordinal
+			ord, until := a.Ordinal, a.EditableUntil
 			if bf.Archived {
 				rep.Warnings = append(rep.Warnings, path("archiviato: associazione a «"+a.Type+"» saltata"))
 				continue
 			}
 			if _, err := s.AssociateField(ctx, tx, actor, bf.Key, a.Type, AssocInput{Required: a.Required, RequiredFrom: a.RequiredFrom,
-				VisibleWhen: a.VisibleWhen, Section: a.Section, Ordinal: &ord}); err != nil {
+				EditableUntil: &until, VisibleWhen: a.VisibleWhen, Section: a.Section, Ordinal: &ord}); err != nil {
 				return nil, prefixed(err, path)
 			}
 			rep.Associations++

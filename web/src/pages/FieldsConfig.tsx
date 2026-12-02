@@ -31,6 +31,8 @@ import { ErrorNote, SectionTitle, ago, mainPath } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
+import { blocchiApi, blocchiKeys } from "../blocchiApi";
+import { BlocchiTipo, PropostaBlocchi } from "./Blocchi";
 
 const NEW = "nuovo";
 
@@ -104,7 +106,10 @@ export function FieldsConfig() {
       <div className="flex min-h-0 flex-1 flex-wrap">
         <div className="min-w-0 flex-[999_1_520px] px-4 md:px-7">
           <ErrorNote error={list.error} />
+          {/* Blocchi consigliati non ancora in vigore (organizzazioni nate prima): la richiesta li ha. */}
+          {!tipo && (catalog.data?.types ?? []).some((ty) => ty.key === "business_request") && <PropostaTipo typeKey="business_request" />}
           {tipo && catalog.data && <TypeOrder type={tipo} fields={shown.filter((f) => !f.archived)} catalog={catalog.data} />}
+          {tipo && <div className="py-5"><BlocchiTipo typeKey={tipo} /></div>}
           <FieldList items={shown} selected={campo} onSelect={(k) => go({ campo: k })} loading={list.isPending} />
         </div>
         {campo && catalog.data && (
@@ -120,6 +125,17 @@ export function FieldsConfig() {
         )}
       </div>
     </>
+  );
+}
+
+/** La proposta dei blocchi di un tipo, se c'è e chi guarda la può decidere. */
+function PropostaTipo({ typeKey }: { typeKey: string }) {
+  const q = useQuery({ queryKey: blocchiKeys.type(typeKey), queryFn: () => blocchiApi.type(typeKey), retry: false });
+  if (!q.data?.can_edit || q.data.proposal.length === 0) return null;
+  return (
+    <div className="py-4">
+      <PropostaBlocchi typeKey={typeKey} typeName={q.data.type.name} items={q.data.proposal} />
+    </div>
   );
 }
 
@@ -176,6 +192,7 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
                         {a.type_name}
                         <span className="text-muted">
                           {a.required ? t("configurazione.fields.obbligatorio") : a.required_from ? t("configurazione.fields.requiredFromSuffix", { stage: a.required_from }) : ""}
+                          {a.editable_until ? t("blocchi.assoc.suffix", { stage: a.editable_until }) : ""}
                           {a.visible_when ? t("configurazione.fields.condizionale") : ""}
                         </span>
                         {a.problem && <span className="block text-flag">{a.problem}</span>}
@@ -757,7 +774,13 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
   const qc = useQueryClient();
   const a = field.types.find((x) => x.type === type.key);
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState<AssocInput>({ required: a?.required ?? false, required_from: a?.required_from ?? "", visible_when: a?.visible_when ?? "", section: a?.section ?? "" });
+  const [v, setV] = useState<AssocInput>({
+    required: a?.required ?? false,
+    required_from: a?.required_from ?? "",
+    editable_until: a?.editable_until ?? "",
+    visible_when: a?.visible_when ?? "",
+    section: a?.section ?? "",
+  });
   const done = () => {
     qc.invalidateQueries({ queryKey: ["fields-admin"] });
     qc.invalidateQueries({ queryKey: ["type-fields"] });
@@ -790,6 +813,7 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
       {a && !open && (
         <p className="m-0 text-[12.5px] text-muted">
           {a.required ? t("configurazione.fields.obbligatorio2") : a.required_from ? t("configurazione.fields.requiredFrom", { stage: a.required_from }) : t("configurazione.fields.facoltativo")}
+          {a.editable_until ? t("blocchi.assoc.suffix", { stage: a.editable_until }) : ""}
           {a.section ? t("configurazione.fields.sectionSuffix", { section: a.section }) : ""}
           {a.visible_when ? t("configurazione.fields.visibleIfSuffix", { condition: a.visible_when }) : ""}
           {a.problem && <span className="block text-flag">{a.problem}</span>}
@@ -812,6 +836,14 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
               <Select className="field" value={v.required_from} disabled={v.required} onChange={(e) => setV({ ...v, required_from: e.target.value })}>
                 <option value="">{t("configurazione.fields.nessuna")}</option>
                 {phases.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+              </Select>
+            </Labeled>
+          )}
+          {phases.length > 0 && (
+            <Labeled label={t("blocchi.assoc.label")} hint={t("blocchi.config.intro")}>
+              <Select className="field" value={v.editable_until ?? ""} onChange={(e) => setV({ ...v, editable_until: e.target.value })}>
+                <option value="">{t("blocchi.config.always")}</option>
+                {phases.map((p) => <option key={p.id} value={p.name}>{t("blocchi.config.untilPhase", { phase: p.name })}</option>)}
               </Select>
             </Labeled>
           )}

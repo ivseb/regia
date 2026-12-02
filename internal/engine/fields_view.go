@@ -50,11 +50,15 @@ type FieldView struct {
 	Visible     bool                `json:"visible"`
 	RequiredNow bool                `json:"required_now"`
 	Labels      map[string]RefLabel `json:"labels,omitempty"`
+	// EditableUntil: fase fino a cui il campo si modifica (fields_blocchi.go).
+	EditableUntil string `json:"editable_until,omitempty"`
+	// Locked: solo nel dettaglio, il blocco in vigore (sola lettura, con il motivo e il rimedio).
+	Locked *FieldLock `json:"locked,omitempty"`
 }
 
 func viewOf(d FieldDef) FieldView {
 	return FieldView{Key: d.Key, Name: d.Name, DataType: d.DataType, Multi: d.Multi, Help: d.Help, Section: d.Section,
-		Ordinal: d.Ordinal, Required: d.Required, RequiredFrom: d.RequiredFrom, VisibleWhen: d.VisibleWhen,
+		Ordinal: d.Ordinal, Required: d.Required, RequiredFrom: d.RequiredFrom, EditableUntil: d.EditableUntil, VisibleWhen: d.VisibleWhen,
 		Archived: d.Archived, Settings: d.Settings, Default: d.Default, Visible: true}
 }
 
@@ -170,11 +174,22 @@ func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]Fie
 			}
 		}
 	}
+	var pos *lockPos
 	for i, d := range defs {
 		v := viewOf(d)
 		v.Value = el.Fields[d.Key]
 		v.Visible = d.visibleWith(facts)
 		v.RequiredNow = v.Visible && (d.Required || d.RequiredFrom != "") && d.requiredIn(states, el.State)
+		if d.EditableUntil != "" {
+			if pos == nil {
+				if pos, err = s.lockPosition(ctx, tx, el); err != nil {
+					return nil, err
+				}
+			}
+			if pos.lockedAfter(d.EditableUntil) {
+				v.Locked = &FieldLock{Key: d.Key, Name: d.Name, Phase: pos.phase, Until: pos.canonicalPhase(d.EditableUntil), Field: true}
+			}
+		}
 		views[i] = v
 	}
 	if err := withOptions(ctx, tx, defs, views); err != nil {

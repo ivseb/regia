@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // approveAll fa decidere a sponsor e PMO tutti i passi aperti della richiesta di approvazione più recente.
@@ -58,6 +60,17 @@ func TestDatiDomandaDopoLaCreazione(t *testing.T) {
 	if s := state(t, e.dm, key); s != "Pianificazione" {
 		t.Fatalf("richiesta dopo l'approvazione: %q", s)
 	}
+	// Con i blocchi per fase del processo di partenza la stima approvata non si cambia più (blocchi_fase_test.go).
+	if got := patch(e.dm, map[string]any{"estimate_high_cents": 9_000_000, "reason": "x"}, http.StatusUnprocessableEntity); got["code"] != "validation.field_locked" {
+		t.Fatalf("stima dopo l'approvazione con i blocchi: %v", got)
+	}
+	// Un'organizzazione che non ha accettato i blocchi (proposta ancora da decidere) tiene la motivazione
+	// e la segnalazione dell'importo oltre l'approvato.
+	e.tx(func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `insert into type_lock_settings (tenant_id, type_id, mode)
+			select app_tenant(), id, 'proposed' from element_types where key = 'business_request'`)
+		return err
+	})
 	if got := patch(e.dm, map[string]any{"estimate_high_cents": 9_000_000}, http.StatusUnprocessableEntity); got["code"] != "validation.demand.reason_after_approval" {
 		t.Fatalf("stima dopo l'approvazione senza motivazione: %v", got)
 	}
