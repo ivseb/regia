@@ -4,7 +4,7 @@
 // - DevsecopsPage: /devsecops, il portafoglio;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
-import { Select } from "../select";
+import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -919,9 +919,13 @@ function ChangesConfig({ c }: { c: Config }) {
   );
 }
 
+// La richiesta del change si sceglie per nome (rifiniture dopo la quarta ondata, come «Collega a una
+// richiesta» del change, ChangeRequestLink.tsx): il valore è la chiave della richiesta collegata o l'id di
+// quella scelta, il server accetta entrambi; «Nessuna richiesta» stacca.
 function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: boolean }) {
   const qc = useQueryClient();
   const [req, setReq] = useState(ch.request_key ?? "");
+  const hints = ch.request_key ? { [ch.request_key]: `${ch.request_key} ${ch.request_title ?? ""}`.trim() } : undefined;
   const [num, setNum] = useState(ch.number);
   const save = useMutation({
     mutationFn: () => dsoApi.updateChange(ch.id, { request: req.trim(), ...(num.trim() !== ch.number ? { number: num.trim() } : {}) }),
@@ -946,7 +950,19 @@ function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: bo
             ch.title || tr("governance.devsecops.nessuna_richiesta")
           )}
         </span>
-        <input aria-label={tr("governance.devsecops.richiesta")} className="field py-1 font-mono" placeholder="DEM-12" disabled={!canEdit} value={req} onChange={(e) => setReq(e.target.value)} />
+        <EntitySelect
+          kind="element"
+          types={["business_request"]}
+          memory="change-richiesta"
+          aria-label={tr("governance.devsecops.richiesta")}
+          className="field py-1"
+          disabled={!canEdit}
+          value={req}
+          hints={hints}
+          noneLabel={tr("rifiniture.change.nessuna")}
+          placeholder={tr("selettori.change.cerca")}
+          onChange={(v: string) => setReq(v)}
+        />
         {canEdit && <button className="btn py-1" disabled={!dirty || save.isPending}>{tr("governance.compliancesections.salva")}</button>}
       </form>
       <ErrorNote error={save.error} />

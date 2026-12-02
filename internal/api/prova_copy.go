@@ -38,6 +38,9 @@ var provaTables = []copySpec{
 	{"spaces", "true"},
 	{"space_types", "true"},
 	{"type_fields", "true"},
+	// Blocchi per fase dei dati dei moduli e modo dei predefiniti (migrazione 0181).
+	{"type_data_locks", "true"},
+	{"type_lock_settings", "true"},
 	{"relation_types", "true"},
 	{"stakeholder_roles", "true"},
 	{"governance_bodies", "true"},

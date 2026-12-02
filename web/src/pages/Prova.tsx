@@ -255,12 +255,35 @@ const ATTRS = new Set([
   "name", "description", "data_type", "multi", "settings", "aliases", "help", "default", "archived", "options", "plural_name", "icon", "color", "portal",
   "labels", "fields", "type", "priority", "applies_when", "mode", "rules", "override_enabled", "override_hours", "kind", "approval_limit_cents", "quorum",
   "inline_decision", "definition", "required", "ordinal", "private", "show_in_list", "condition", "section", "visible_when", "required_from", "category",
+  // Blocchi per fase (migrazione 0181): dei campi e dei dati del modulo, con il modo dei predefiniti.
+  "editable_until", "data_locks", "lock_mode",
 ]);
 
 function ChangeLine({ c }: { c: ProvaChange }) {
   const t = useT();
   const lab = (a: string) => (ATTRS.has(a) ? t(`configurazione.prova.attr.${a}` as Key) : a);
   let label = lab(c.attr);
+  if (c.attr === "data_locks" && c.sub) {
+    // Blocco per fase di un dato del modulo: «fino a Valutazione» → «fino a Triage» (vuoto = mai bloccato).
+    const until = (v: unknown) => (v ? t("rifiniture.prova.finoA", { phase: String(v) }) : t("rifiniture.prova.maiBloccato"));
+    return (
+      <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
+        <span className="font-semibold">{t("rifiniture.prova.blocco", { name: c.sub_name || c.sub })}</span>
+        <span className="break-words text-muted">{t("configurazione.prova.nelPrincipale")}: {until(c.before)}</span>
+        <span className="break-words">{t("configurazione.prova.nellaProva")}: {until(c.after)}</span>
+      </li>
+    );
+  }
+  if (c.attr === "lock_mode") {
+    const mode = (v: unknown) => t(`rifiniture.prova.modo.${v === "configured" || v === "proposed" || v === "dismissed" ? v : "default"}`);
+    return (
+      <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
+        <span className="font-semibold">{lab(c.attr)}</span>
+        <span className="break-words text-muted">{t("configurazione.prova.nelPrincipale")}: {mode(c.before)}</span>
+        <span className="break-words">{t("configurazione.prova.nellaProva")}: {mode(c.after)}</span>
+      </li>
+    );
+  }
   if (c.sub) {
     const sub = c.attr === "options" ? t("configurazione.prova.sub.option", { name: c.sub }) : t("configurazione.prova.sub.field", { name: c.sub });
     label = c.detail && c.detail !== "+" && c.detail !== "-" ? `${sub} · ${lab(c.detail)}` : sub;

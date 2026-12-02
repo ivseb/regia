@@ -29,7 +29,8 @@ export type ElementRoles = {
   confidential: boolean;
 };
 
-export type HolderInput = { member_id?: string; group_id?: string; replace?: boolean };
+/** reason: perché si cambia il ruolo; il server la chiede se qualcuno lo perde. */
+export type HolderInput = { member_id?: string; group_id?: string; replace?: boolean; reason?: string };
 
 export const roleKeys = {
   of: (ref: string) => ["element-roles", ref] as const,
@@ -38,9 +39,10 @@ export const roleKeys = {
 export const ruoliApi = {
   roles: (ref: string) => call<ElementRoles>("GET", `/elements/${q(ref)}/roles`),
   set: (ref: string, role: string, h: HolderInput) => call<ElementRoles>("PUT", `/elements/${q(ref)}/stakeholders/${q(role)}`, h),
-  remove: (ref: string, role: string, h: RoleHolder) => {
+  /** Toglie un titolare dal ruolo: la motivazione è obbligatoria e resta nella storia. */
+  remove: (ref: string, role: string, h: RoleHolder, reason: string) => {
     const p = h.member_id ? `member_id=${q(h.member_id)}` : `group_id=${q(h.group_id ?? "")}`;
-    return call<ElementRoles>("DELETE", `/elements/${q(ref)}/stakeholders/${q(role)}?${p}`);
+    return call<ElementRoles>("DELETE", `/elements/${q(ref)}/stakeholders/${q(role)}?${p}`, { reason });
   },
   /** Team owner dell'applicazione (architecture.write): il suo responsabile rivede gli accessi. */
   appTeam: (appId: string, teamId: string) => call<unknown>("PATCH", `/architecture/applications/${q(appId)}`, { team_id: teamId }),

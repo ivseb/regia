@@ -64,7 +64,7 @@ test("chi pianifica ma non è PM né PMO non decide sui SAL e il pannello dice c
   const arch = await apiAs(playwright, baseURL!, "arch");
   const { p, wp } = await supplierWP(req);
   // L'architetto (element.write) è sponsor del progetto: pianifica, ma i SAL li decide il PM.
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { member_id: arch.me.active_tenant!.member_id });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { reason: "prova", member_id: arch.me.active_tenant!.member_id });
   await call(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, { percent: 20 });
   await login(page, "arch");
   await page.goto(`/e/${wp.key}?scheda=dettagli`);

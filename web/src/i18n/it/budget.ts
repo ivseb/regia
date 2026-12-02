@@ -558,7 +558,6 @@ export default {
   "budget.fin.residualBasis": "residuo (plafond − approvato)",
   "budget.fin.respinto": "Respinto:",
   "budget.fin.richiesta": "Richiesta",
-  "budget.fin.richiestaOProgettoChiave": "Richiesta o progetto (chiave, es. DEM-12)",
   "budget.fin.riga": "Riga",
   "budget.fin.rigaDiArrivo": "Riga di arrivo",
   "budget.fin.rigaDiPartenza": "Riga di partenza",

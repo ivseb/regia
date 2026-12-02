@@ -84,14 +84,15 @@ export function SospensioneConConsegne({ memberId, onSuspend, pending }: { membe
       const items = h.data?.items ?? [];
       const errs: Record<string, unknown> = {};
       let moved = 0;
-      // I ruoli, uno per uno, con le regole dell'editor dei ruoli.
+      // I ruoli, uno per uno, con le regole dell'editor dei ruoli: la motivazione è il passaggio di consegne.
+      const reason = tr("usabilita.b4.ho.motivo", { who: h.data?.member ?? "" });
       for (const it of items.filter((x) => x.kind === "role")) {
         try {
           if ((it.others ?? 0) === 0 || it.single) {
-            await ruoliApi.set(it.key, it.role!, { member_id: to, replace: true });
+            await ruoliApi.set(it.key, it.role!, { member_id: to, replace: true, reason });
           } else {
             await ruoliApi.set(it.key, it.role!, { member_id: to });
-            await ruoliApi.remove(it.key, it.role!, { member_id: memberId, group_id: null, name: "" });
+            await ruoliApi.remove(it.key, it.role!, { member_id: memberId, group_id: null, name: "" }, reason);
           }
           moved++;
         } catch (e) {

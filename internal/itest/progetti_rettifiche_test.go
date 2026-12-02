@@ -94,9 +94,9 @@ func TestProgettiRettifiche(t *testing.T) {
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Portale fornitori", "template": "contract", "no_phases": true,
 		"start": "2027-01-04", "end": "2027-06-30"}, http.StatusCreated)
 	pk := pj["key"].(string)
-	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member, "replace": true}, http.StatusOK)
-	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo", map[string]any{"member_id": u["pmo"].member}, http.StatusOK)
-	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/sponsor", map[string]any{"member_id": u["sponsor"].member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member, "replace": true}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo", map[string]any{"reason": "prova", "member_id": u["pmo"].member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/sponsor", map[string]any{"reason": "prova", "member_id": u["sponsor"].member}, http.StatusOK)
 	wp := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Sviluppo portale",
 		"delivery_mode": "supplier", "estimate_effort_days": 30, "start": "2027-02-01", "end": "2027-05-31"}, http.StatusCreated)
 	wpID := wp["id"].(string)

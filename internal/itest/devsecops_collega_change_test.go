@@ -63,8 +63,8 @@ func TestCollegaChangeARichiesta(t *testing.T) {
 	r1 := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Portale clienti"}, http.StatusCreated)
 	r2 := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "App mobile"}, http.StatusCreated)
 	k1, k2 := r1["key"].(string), r2["key"].(string)
-	admin.do("PUT", "/api/v1/elements/"+k1+"/stakeholders/demand_manager", map[string]any{"member_id": u["dm"].member}, http.StatusOK)
-	admin.do("PUT", "/api/v1/elements/"+k2+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+k1+"/stakeholders/demand_manager", map[string]any{"reason": "prova", "member_id": u["dm"].member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+k2+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 
 	// Un rilascio della pipeline con un change che nessuna regola collega.
 	tok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
@@ -104,7 +104,7 @@ func TestCollegaChangeARichiesta(t *testing.T) {
 		t.Fatal("il PM di un'altra richiesta non cambia il collegamento")
 	}
 	link(u["pm"], map[string]any{"request": k2}, http.StatusForbidden)
-	admin.do("PUT", "/api/v1/elements/"+k1+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+k1+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	if c := link(u["pm"], map[string]any{"request": k2}, http.StatusOK); c["request_key"] != k2 {
 		t.Fatalf("spostato dal PM: %v", c)
 	}

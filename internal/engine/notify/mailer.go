@@ -304,6 +304,8 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 			b.WriteString("\n  " + m.baseURL + ConfigChangeLink(it.Payload))
 		} else if m.baseURL != "" && it.Kind == KindDelegation {
 			b.WriteString("\n  " + m.baseURL + DelegationLink())
+		} else if m.baseURL != "" && it.Kind == KindMeeting {
+			b.WriteString("\n  " + m.baseURL + MeetingLink(it.Payload))
 		}
 		b.WriteString("\n\n")
 	}

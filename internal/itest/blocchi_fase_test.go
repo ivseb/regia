@@ -119,7 +119,7 @@ func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
 	}
 
 	// I ruoli restano modificabili.
-	e.dm.do("PUT", "/api/v1/elements/"+key+"/stakeholders/sponsor", map[string]any{"member_id": e.cur.member}, http.StatusOK)
+	e.dm.do("PUT", "/api/v1/elements/"+key+"/stakeholders/sponsor", map[string]any{"reason": "prova", "member_id": e.cur.member}, http.StatusOK)
 
 	// «Correggi la fase»: torna in Prioritizzazione, la stima si cambia, la richiesta ripassa dall'approvazione.
 	e.admin.do("POST", "/api/v1/elements/"+key+"/correct-phase", map[string]any{"to": "Prioritizzazione", "reason": "stima da rifare"}, http.StatusOK)

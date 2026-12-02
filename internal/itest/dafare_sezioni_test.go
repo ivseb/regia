@@ -186,7 +186,7 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 	if s := u["admin"].do("GET", "/api/v1/elements/"+r1, nil, http.StatusOK)["element"].(map[string]any)["state"]; s != "Pianificazione" {
 		t.Fatalf("fase dopo l'approvazione: %v", s)
 	}
-	u["admin"].do("PUT", "/api/v1/elements/"+r1+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusOK)
+	u["admin"].do("PUT", "/api/v1/elements/"+r1+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	it = e.find("pm", "requests", r1)
 	if it == nil || it["kind"] != "start" || it["step"].(map[string]any)["to"] != "In esecuzione" {
 		t.Fatalf("richiesta da avviare per il PM: %v", it)
@@ -212,7 +212,7 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 	// Riservata: chi ha un ruolo la vede sempre (conf_can_see); qui il demand management la segue con
 	// una sola persona, e il resto del gruppo non ne trova traccia.
 	r3 := newReq("Acquisizione riservata")
-	u["admin"].do("PUT", "/api/v1/elements/"+r3+"/stakeholders/demand_manager", map[string]any{"member_id": u["dm1"].member}, http.StatusOK)
+	u["admin"].do("PUT", "/api/v1/elements/"+r3+"/stakeholders/demand_manager", map[string]any{"reason": "prova", "member_id": u["dm1"].member}, http.StatusOK)
 	if _, err := needDB(t).Owner.Exec(context.Background(), `delete from stakeholders where tenant_id = $1 and element_id = $2 and group_id is not null`, e.ten.TenantID, r3); err != nil {
 		t.Fatal(err)
 	}
@@ -236,12 +236,12 @@ func TestDaFareProgettiSALeProposte(t *testing.T) {
 	admin := u["admin"]
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "IDP: secondo fattore", "template": "contract", "no_phases": true}, http.StatusCreated)
 	pk, pid := pj["key"].(string), pj["id"].(string)
-	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	var pmoGroup string
 	if err := needDB(t).Owner.QueryRow(context.Background(), `select id::text from groups where tenant_id = $1 and name = 'PMO'`, e.ten.TenantID).Scan(&pmoGroup); err != nil {
 		t.Fatal(err)
 	}
-	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo", map[string]any{"group_id": pmoGroup}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo", map[string]any{"reason": "prova", "group_id": pmoGroup}, http.StatusOK)
 	wp := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Integrazione IDP",
 		"delivery_mode": "supplier", "estimate_effort_days": 20}, http.StatusCreated)
 	wpID, wpKey := wp["id"].(string), wp["key"].(string)

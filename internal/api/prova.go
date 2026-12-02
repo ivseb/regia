@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/tenant"
 )
@@ -389,7 +390,19 @@ func (s *Server) provaDiff(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if err != nil {
 			return nil, err
 		}
-		return &provaDiffOut{MainName: env.MainName, SbxName: env.SbxName, Items: items}, bindTo(ctx, tx, p.TenantID)
+		if err := bindTo(ctx, tx, p.TenantID); err != nil {
+			return nil, err
+		}
+		// I nomi dei dati bloccati nella lingua di chi guarda.
+		lang := i18n.Lang(langCtx(ctx, tx, p))
+		for i := range items {
+			for j := range items[i].Changes {
+				if c := &items[i].Changes[j]; c.SubName != "" {
+					c.SubName = i18n.Name(lang, c.SubName)
+				}
+			}
+		}
+		return &provaDiffOut{MainName: env.MainName, SbxName: env.SbxName, Items: items}, nil
 	})
 }
 

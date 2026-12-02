@@ -100,6 +100,8 @@ type Hooks struct {
 	ModuleFacts     map[string][]FactsFunc // per modulo: valgono per i tipi del modulo senza fatti propri (anche creati dopo)
 	AfterTransition []func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error
 	Actions         map[string]actionDef // azioni delle regole registrate dai moduli
+	// Warnings: avvisi dei moduli sui passaggi delle persone (avvisi_passaggio.go).
+	Warnings []TransitionWarningFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione
