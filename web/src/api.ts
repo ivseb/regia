@@ -1645,7 +1645,7 @@ export type FactInfo = {
 export type ActionField = { key: string; name: string; kind: string; required?: boolean; help?: string };
 export type ActionSchema = { kind: string; name: string; description?: string; fields: ActionField[]; one_of?: string[] };
 export type NamedKey = { key: string; name: string };
-export type PolicyInfo = { name: string; stage: string; type?: string; outcomes: Record<string, string> };
+export type PolicyInfo = { id: string; name: string; stage: string; type?: string; outcomes: Record<string, string> };
 export type ProcessMeta = {
   type: NamedKey;
   module: string;

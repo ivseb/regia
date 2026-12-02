@@ -1,0 +1,180 @@
+// «Chi approva»: funzioni pure su soglie, passi e cambiamenti, provate con `pnpm test`
+// (web/test/chi-approva.test.ts). I testi arrivano dalla funzione `say` (la t() della pagina),
+// così qui non si importa il catalogo.
+import type { Approver, PolicyChange, Rule, Step, Thresholds, When } from "../../chiApprovaApi.ts";
+
+/** Un livello di rischio con nome (deroghe ai requisiti, vulnerabilità): punteggio → nome. */
+export type Level = { score: number; name: string };
+export type Say = (key: string, params?: Record<string, string | number>) => string;
+
+export type Fmt = {
+  say: Say;
+  /** Importo in centesimi → «50.000 €». */
+  money: (cents: number) => string;
+  kind: Thresholds;
+  levels?: Level[];
+  /** Le soglie della bozza: la soglia «tutto il resto» si legge «Oltre <il limite più alto>». */
+  context?: Rule[];
+};
+
+/** I confini della soglia sulla dimensione della politica (importo o rischio). */
+export function boundsOf(w: When, kind: Thresholds): { lte?: number; gt?: number } {
+  return kind === "risk" ? { lte: w.risk_lte, gt: w.risk_gt } : { lte: w.amount_lte, gt: w.amount_gt };
+}
+
+export function isCatchAll(w: When): boolean {
+  return w.amount_lte == null && w.amount_gt == null && w.risk_lte == null && w.risk_gt == null && !w.driver;
+}
+
+/** Il valore di un confine come si legge: importo, livello di rischio o punteggio. */
+export function boundText(v: number, f: Fmt): string {
+  if (f.kind === "risk") {
+    const l = f.levels?.find((x) => x.score === v);
+    return l ? l.name : f.say("chi.approva.rischio", { n: v });
+  }
+  return f.money(v);
+}
+
+/** Etichetta di una condizione presa da sola (anteprima): «Fino a 50.000 €», «In tutti gli altri casi». */
+export function whenText(w: When, f: Fmt): string {
+  const { lte, gt } = boundsOf(w, f.kind);
+  let s: string;
+  if (lte != null && gt != null) s = f.say("chi.approva.soglia.tra", { da: boundText(gt, f), a: boundText(lte, f) });
+  else if (lte != null) s = f.say("chi.approva.soglia.fino", { v: boundText(lte, f) });
+  else if (gt != null) s = f.say("chi.approva.soglia.oltre", { v: boundText(gt, f) });
+  else {
+    const tops = (f.context ?? []).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
+    s = tops.length > 0 && !w.driver ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) }) : f.say("chi.approva.soglia.altrimenti");
+  }
+  return w.driver ? `${s} · ${f.say("chi.approva.soglia.driver", { driver: w.driver })}` : s;
+}
+
+/**
+ * Etichetta della soglia i nella tabella: come whenText, ma l'ultima soglia senza limiti dopo
+ * altre si legge «Oltre <il limite più alto prima>», e una sola soglia senza limiti «Sempre».
+ */
+export function thresholdLabel(rules: Rule[], i: number, f: Fmt): string {
+  const w = rules[i].when;
+  if (isCatchAll(w)) {
+    if (rules.length === 1) return f.say("chi.approva.soglia.sempre");
+    const before = rules.slice(0, i).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
+    if (before.length > 0) return f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...before), f) });
+  }
+  return whenText(w, f);
+}
+
+export function approverKey(a: Approver): string {
+  if (a.role !== undefined) return `role:${a.role}`;
+  if (a.body !== undefined) return `body:${a.body}`;
+  return `member:${a.member ?? ""}`;
+}
+
+/** I passi in una riga: «Sponsor → PMO e Finanza → Comitato investimenti». */
+export function stepsLine(steps: string[][], say: Say): string {
+  if (steps.length === 0) return say("chi.approva.nessunaApprovazione");
+  return steps.map((s) => s.join(say("chi.approva.e"))).join(" → ");
+}
+
+export function stepNames(steps: Step[], nameOf: (a: Approver) => string): string[][] {
+  return steps.map((s) => s.approvers.map(nameOf));
+}
+
+const asWhen = (v: unknown): When => (v && typeof v === "object" ? (v as When) : {});
+const asSteps = (v: unknown): string[][] => (Array.isArray(v) ? (v as string[][]) : []);
+
+/** La frase di un cambiamento dell'anteprima («Cosa cambia se pubblichi»). */
+export function changeText(c: PolicyChange, f: Fmt): string {
+  const p = c.params ?? {};
+  const line = (v: unknown) => stepsLine(asSteps(v), f.say);
+  const phase = (v: unknown) => (typeof v === "string" && v ? v : f.say("chi.approva.esito.nessuna"));
+  switch (c.code) {
+    case "rule_added":
+      return f.say("chi.approva.cambia.aggiunta", { soglia: whenText(asWhen(p.when), f), passi: line(p.steps) });
+    case "rule_removed":
+      return f.say("chi.approva.cambia.tolta", { soglia: whenText(asWhen(p.when), f), passi: line(p.steps) });
+    case "threshold_changed":
+      return p.steps_after !== undefined
+        ? f.say("chi.approva.cambia.sogliaPassi", { prima: whenText(asWhen(p.before), f), dopo: whenText(asWhen(p.after), f), passiPrima: line(p.steps_before), passiDopo: line(p.steps_after) })
+        : f.say("chi.approva.cambia.soglia", { prima: whenText(asWhen(p.before), f), dopo: whenText(asWhen(p.after), f) });
+    case "steps_changed":
+      return f.say("chi.approva.cambia.passi", { soglia: whenText(asWhen(p.when), f), prima: line(p.steps_before), dopo: line(p.steps_after) });
+    case "outcome_changed": {
+      const o = p.outcome === "reject" ? "reject" : p.outcome === "defer" ? "defer" : "approve";
+      return f.say(`chi.approva.cambia.esito.${o}`, { prima: phase(p.before), dopo: phase(p.after) });
+    }
+    case "open_requests":
+      return f.say("chi.approva.cambia.aperte", { count: Number(p.count ?? 0) });
+    default:
+      return f.say("chi.approva.cambia.nessuno");
+  }
+}
+
+/** Una copia profonda delle regole (la bozza non tocca i dati letti). */
+export function copyRules(rules: Rule[]): Rule[] {
+  return rules.map((r) => ({ when: { ...r.when }, steps: r.steps.map((s) => ({ approvers: s.approvers.map((a) => ({ ...a })) })) }));
+}
+
+/**
+ * Una soglia in più. Se l'ultima soglia vale per «tutto il resto», la nuova va subito prima,
+ * con un limite oltre quelli che ci sono (il doppio dell'importo più alto, o il livello dopo);
+ * altrimenti si aggiunge in fondo una soglia per «tutto il resto». I passi si copiano
+ * dall'ultima soglia, così si parte da qualcosa di sensato.
+ */
+export function addThreshold(rules: Rule[], f: Pick<Fmt, "kind" | "levels">): Rule[] {
+  const out = copyRules(rules);
+  const last = out.at(-1);
+  const steps = last ? copyRules([last])[0].steps : [];
+  if (last && !isCatchAll(last.when)) {
+    out.push({ when: {}, steps });
+    return out;
+  }
+  const highest = out
+    .slice(0, -1)
+    .map((r) => boundsOf(r.when, f.kind).lte)
+    .filter((x): x is number => x != null);
+  const top = highest.length > 0 ? Math.max(...highest) : undefined;
+  let v: number;
+  if (f.kind === "risk") {
+    const next = f.levels?.map((l) => l.score).sort((a, b) => a - b).find((s) => top === undefined || s > top);
+    v = next ?? (top ?? 0) + 1;
+  } else {
+    v = top ? top * 2 : 5_000_000;
+  }
+  const when: When = f.kind === "risk" ? { risk_lte: v } : { amount_lte: v };
+  out.splice(Math.max(out.length - 1, 0), 0, { when, steps });
+  return out;
+}
+
+/** La soglia con il confine cambiato (undefined lo toglie). */
+export function setBound(w: When, which: "lte" | "gt", kind: Thresholds, v: number | undefined): When {
+  const key = (kind === "risk" ? (which === "lte" ? "risk_lte" : "risk_gt") : which === "lte" ? "amount_lte" : "amount_gt") as keyof When;
+  const out: When = { ...w };
+  if (v === undefined || Number.isNaN(v)) delete out[key];
+  else (out as Record<string, unknown>)[key] = v;
+  return out;
+}
+
+/** «50.000», «50000», «1.250,50» → centesimi; testo vuoto o non numerico → undefined. */
+export function parseEuro(s: string): number | undefined {
+  const clean = s.replace(/[^\d,]/g, "").replace(",", ".");
+  if (!clean) return undefined;
+  const n = Number(clean);
+  return Number.isFinite(n) ? Math.round(n * 100) : undefined;
+}
+
+/** Centesimi → testo per il campo (euro interi, senza separatori). */
+export function euroInput(cents: number | undefined): string {
+  if (cents == null) return "";
+  const v = cents / 100;
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ",");
+}
+
+/** Passi senza approvatori vuoti (un approvatore senza scelta si scarta, poi i passi vuoti). */
+export function cleanRules(rules: Rule[]): Rule[] {
+  return rules.map((r) => ({
+    when: r.when,
+    steps: r.steps
+      .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.member ?? "").trim() !== "") }))
+      .filter((s) => s.approvers.length > 0),
+  }));
+}

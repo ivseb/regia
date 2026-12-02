@@ -1,0 +1,609 @@
+// «Chi approva» (configurazione delegata, seconda ondata; docs/sviluppo/chi-approva.md): una vista
+// unica per gli iter di approvazione di richieste, progetti, budget, trasferimenti, documenti,
+// rischi, deroghe, vulnerabilità e gate. Sopra chi lo gestisce; una tabella di soglie con i passi
+// in sequenza (persone, ruoli e organi per nome, mai chiavi); gli esiti in frase per i processi;
+// «Cosa cambia se pubblichi» in frasi, con le approvazioni già aperte; lo storico delle versioni.
+// Chi non ha il permesso d'area la vede in sola lettura. La sintassi testuale resta solo in
+// «Opzioni avanzate», chiuso.
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type Rule, type Rules, type Step } from "../../chiApprovaApi";
+import { lookup } from "../../i18n/core";
+import { fmtCurrency, fmtDateTime } from "../../i18n/format";
+import { useT } from "../../i18n/react";
+import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
+import { ErrorNote, Loading } from "../../ui";
+import { useBozza } from "../../casa/Bozza";
+import { parseSteps, stepsText } from "../riskConfig/model";
+import {
+  addThreshold,
+  approverKey,
+  boundsOf,
+  changeText,
+  cleanRules,
+  copyRules,
+  euroInput,
+  isCatchAll,
+  parseEuro,
+  setBound,
+  thresholdLabel,
+  type Fmt,
+  type Level,
+} from "./model";
+
+/** Gli iter che nascono alla prima modifica (internal/engine/approval/policies.go, creatableStages). */
+const CREATABLE = ["@risk_acceptance", "@exception", "@vuln_exception", "@gate_override"];
+
+type Props = {
+  /** Le fasi con approvazione di un processo (chiave del processo). */
+  process?: string;
+  /** Un iter preciso, es. «@budget». */
+  stage?: string;
+  /** Un'area, es. «kb_document». */
+  area?: Area;
+  /** Nomi dei livelli di rischio (punteggio → nome) per le soglie sul rischio. */
+  levels?: Level[];
+  /** Dopo una pubblicazione: la pagina che ospita rilegge i suoi dati. */
+  onSaved?: () => void;
+  /** Politica da mettere in vista (link dall'editor del processo). */
+  focus?: string;
+  /** Per un iter che nasce alla prima modifica: chi guarda può crearlo (lo sa la pagina che ospita). */
+  canCreate?: boolean;
+};
+
+const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? k;
+const money = (cents: number) => fmtCurrency(cents / 100, "EUR", { maximumFractionDigits: 0 });
+
+export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCreate }: Props) {
+  const t = useT();
+  const filter = { process, stage, area };
+  const list = useQuery({ queryKey: ["chi-approva", "list", filter], queryFn: () => chiApprovaApi.list(filter) });
+  useEffect(() => {
+    if (focus && list.data) document.getElementById(`chi-approva-${focus}`)?.scrollIntoView({ block: "start" });
+  }, [focus, list.data]);
+  if (list.isPending) return <Loading className="text-muted" />;
+  if (list.error) return <ErrorNote error={list.error} />;
+  const items = list.data.items;
+  if (items.length === 0) {
+    if (stage && CREATABLE.includes(stage)) return <PolicyCard stage={stage} levels={levels} onSaved={onSaved} canCreate={!!canCreate} />;
+    return <p className="m-0 text-muted">{t("chi.approva.nessuna")}</p>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-8" data-testid="chi-approva">
+      {items.map((p) => (
+        <PolicyCard key={p.id} id={p.id} levels={levels} onSaved={onSaved} />
+      ))}
+    </div>
+  );
+}
+
+/** Il titolo dell'iter: dove si usa. */
+function whereText(p: PolicyDetail | undefined, stage: string | undefined): string {
+  const a = p?.area ?? areaOfStage(stage);
+  if (p && (a === "process" || a === "kb_document")) {
+    const procs = p.processes;
+    if (a === "kb_document") return say("chi.approva.area.kb_document", { phase: procs[0]?.phase ?? p.stage });
+    if (procs.length === 0) return say("chi.approva.area.processNone", { phase: p.stage });
+    return say("chi.approva.area.process", { phase: procs[0].phase, process: procs.map((x) => x.name).join(", ") });
+  }
+  if (a === "other") return p?.name ?? stage ?? "";
+  return say(`chi.approva.area.${a}`);
+}
+
+function areaOfStage(stage?: string): Area {
+  const m: Record<string, Area> = { "@risk_acceptance": "risk_acceptance", "@exception": "exception", "@vuln_exception": "vuln_exception", "@gate_override": "gate_override", "@budget": "budget", "@budget_transfer": "budget_transfer" };
+  return (stage && m[stage]) || "other";
+}
+
+function emptyRules(): Rules {
+  return { outcomes: { approve: "", reject: "", defer: "" }, rules: [{ when: {}, steps: [{ approvers: [{ role: "" }] }] }] };
+}
+
+/** Una politica: esistente (id) oppure da creare alla prima pubblicazione (stage). */
+function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; stage?: string; levels?: Level[]; onSaved?: () => void; canCreate?: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const det = useQuery({ queryKey: ["chi-approva", "policy", id], queryFn: () => chiApprovaApi.get(id!), enabled: !!id });
+  const choices = useQuery({ queryKey: ["chi-approva", "approvers"], queryFn: chiApprovaApi.approvers, staleTime: 60_000 });
+  const p = det.data;
+  const creating = !id;
+  const saved: Rules = useMemo(() => (p ? { outcomes: { ...p.rules.outcomes }, rules: copyRules(p.rules.rules) } : emptyRules()), [p]);
+  const { draft, setDraft, dirty, discard } = useBozza<Rules>(saved, id ? `chi-approva.${id}.v${p?.version ?? 0}` : `chi-approva.nuova.${stage}`);
+  const [published, setPublished] = useState(false);
+  const canEdit = creating ? !!canCreate : !!p?.can_edit;
+  // Si legge come tabella di etichette; «Modifica» apre i selettori (una bozza aperta li tiene aperti).
+  const [editing, setEditing] = useState(false);
+  const edit = canEdit && (editing || dirty || creating);
+  const kind = p?.thresholds ?? (stage === "@gate_override" ? "none" : "risk");
+  const fmt: Fmt = { say, money, kind, levels, context: draft.rules };
+  const names = useMemo(() => {
+    const m: Record<string, string> = { ...(p?.names ?? {}) };
+    for (const r of choices.data?.roles ?? []) m[`role:${r.key}`] = r.name;
+    for (const b of choices.data?.bodies ?? []) m[`body:${b.key}`] = b.name;
+    return m;
+  }, [p, choices.data]);
+  const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
+  const incomplete = draft.rules.some((r) => r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.member ?? "").trim())));
+  const clean: Rules = { outcomes: draft.outcomes, rules: cleanRules(draft.rules) };
+  const sig = JSON.stringify(clean);
+  const debounced = useDebounced(sig, 350);
+  const preview = useQuery({
+    queryKey: ["chi-approva", "preview", id, debounced],
+    queryFn: () => chiApprovaApi.preview(id!, JSON.parse(debounced) as Rules),
+    enabled: !!id && canEdit && (dirty || creating) && !incomplete,
+    retry: false,
+  });
+  const save = useMutation({
+    mutationFn: () => (creating ? chiApprovaApi.create(stage!, clean) : chiApprovaApi.save(id!, p!.version, clean)),
+    onSuccess: (d) => {
+      qc.setQueryData(["chi-approva", "policy", d.id], d);
+      void qc.invalidateQueries({ queryKey: ["chi-approva", "list"] });
+      void qc.invalidateQueries({ queryKey: ["chi-approva", "history", d.id] });
+      setPublished(true);
+      setEditing(false);
+      onSaved?.();
+    },
+  });
+  useEffect(() => {
+    if (dirty) setPublished(false);
+  }, [dirty]);
+  if (id && det.isPending) return <Loading className="text-muted" />;
+  if (id && det.error) return <ErrorNote error={det.error} />;
+  const setRules = (rules: Rule[]) => setDraft({ ...draft, rules });
+  const title = whereText(p, stage);
+  if (creating && !canEdit) {
+    return (
+      <section className="flex min-w-0 flex-col gap-1 border-b-2 border-rule pb-1.5" aria-label={title} data-testid="chi-approva-politica">
+        <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
+        <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.nessunoScelto")}</p>
+      </section>
+    );
+  }
+  return (
+    <section id={id ? `chi-approva-${id}` : undefined} className="flex min-w-0 flex-col gap-3" aria-label={title} data-testid="chi-approva-politica">
+      <div className="flex flex-col gap-1 border-b-2 border-rule pb-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
+          {canEdit && !edit && (
+            <button type="button" className="btn" onClick={() => setEditing(true)}>
+              {t("chi.approva.modifica")}
+            </button>
+          )}
+        </div>
+        {p && <Managers p={p} />}
+        {creating && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.daCreare")}</p>}
+      </div>
+      {p && p.open_requests > 0 && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.aperteOra", { count: p.open_requests })}</p>}
+      <ThresholdTable
+        rules={edit ? draft.rules : saved.rules}
+        edit={edit}
+        fmt={fmt}
+        needsSteps={p?.needs_steps ?? true}
+        nameOf={nameOf}
+        names={names}
+        roles={choices.data?.roles ?? []}
+        bodies={choices.data?.bodies ?? []}
+        onChange={setRules}
+      />
+      {p?.has_outcomes && (
+        <OutcomesLine outcomes={edit ? draft.outcomes : saved.outcomes} phases={p.phases} edit={edit} onChange={(outcomes) => setDraft({ ...draft, outcomes })} />
+      )}
+      {edit && (
+        <ChangesBar
+          dirty={dirty || creating}
+          incomplete={incomplete}
+          changes={creating ? [t("chi.approva.cambia.nuova")] : (preview.data?.changes.map((c) => changeText(c, fmt)) ?? [])}
+          loading={!creating && (preview.isFetching || debounced !== sig)}
+          previewError={preview.error}
+          error={save.error}
+          pending={save.isPending}
+          published={published && !dirty}
+          onPublish={() => save.mutate()}
+          onDiscard={() => {
+            discard();
+            save.reset();
+            setEditing(false);
+          }}
+        />
+      )}
+      {p && <History id={p.id} />}
+      {!edit && published && (
+        <p role="status" className="m-0 text-[12.5px] text-ok">
+          {t("chi.approva.pubblicato")}
+        </p>
+      )}
+      {edit && <Advanced rules={draft.rules} fmt={fmt} onChange={setRules} />}
+    </section>
+  );
+}
+
+function useDebounced<T>(v: T, ms: number): T {
+  const [d, setD] = useState(v);
+  useEffect(() => {
+    const h = setTimeout(() => setD(v), ms);
+    return () => clearTimeout(h);
+  }, [v, ms]);
+  return d;
+}
+
+/** «Lo gestisce: Finanza e PMO, gruppo Finanza» e, per chi non può modificare, la sola lettura. */
+function Managers({ p }: { p: PolicyDetail }) {
+  const t = useT();
+  const who = p.managed_by.map((m) => (m.kind === "group" ? t("chi.approva.gestisce.gruppo", { name: m.name }) : m.name)).join(", ");
+  return (
+    <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]" data-testid="chi-approva-gestisce">
+      <span>{t("chi.approva.gestisce", { who: who || t("chi.approva.gestisce.admin") })}</span>
+      {!p.can_edit && <span className="font-semibold text-muted">{t("chi.approva.solaLettura")}</span>}
+    </p>
+  );
+}
+
+type TableProps = {
+  rules: Rule[];
+  edit: boolean;
+  fmt: Fmt;
+  needsSteps: boolean;
+  nameOf: (a: Approver) => string;
+  names: Record<string, string>;
+  roles: Choice[];
+  bodies: Choice[];
+  onChange: (r: Rule[]) => void;
+};
+
+/** La tabella delle soglie: «Quando» e «Chi approva, in ordine». Sul telefono le righe vanno a capo. */
+function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bodies, onChange }: TableProps) {
+  const t = useT();
+  const set = (i: number, r: Rule) => onChange(rules.map((x, j) => (j === i ? r : x)));
+  const thresholds = fmt.kind === "amount" || fmt.kind === "risk";
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <table className="block w-full border-collapse text-[13px] md:table">
+        <thead className="hidden md:table-header-group">
+          <tr>
+            <th scope="col" className="label w-56 border-b border-rule py-1.5 pr-3 text-left">{t("chi.approva.col.quando")}</th>
+            <th scope="col" className="label border-b border-rule py-1.5 text-left">{t("chi.approva.col.chi")}</th>
+          </tr>
+        </thead>
+        <tbody className="block md:table-row-group">
+          {rules.map((r, i) => {
+            const label = thresholdLabel(rules, i, fmt);
+            return (
+              <tr key={i} className="flex flex-col gap-2 border-b border-hair py-2.5 md:table-row" data-testid="chi-approva-soglia">
+                <th scope="row" className="block text-left align-top font-semibold md:table-cell md:py-2.5 md:pr-3">
+                  {edit && thresholds && !isCatchAll(r.when) ? <BoundEditor rule={r} n={i + 1} fmt={fmt} onChange={(w) => set(i, { ...r, when: w })} /> : <span>{label}</span>}
+                  {edit && thresholds && rules.length > 1 && (
+                    <button type="button" className="touch-44 mt-1 block text-[12px] font-normal text-muted underline hover:text-danger" onClick={() => onChange(rules.filter((_, j) => j !== i))}>
+                      {t("chi.approva.togliSoglia", { soglia: label })}
+                    </button>
+                  )}
+                </th>
+                <td className="block min-w-0 align-top md:table-cell md:py-2.5">
+                  <StepsCell
+                    steps={r.steps}
+                    edit={edit}
+                    needsSteps={needsSteps}
+                    nameOf={nameOf}
+                    names={names}
+                    roles={roles}
+                    bodies={bodies}
+                    label={label}
+                    onChange={(steps) => set(i, { ...r, steps })}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {edit && thresholds && (
+        <button type="button" className="btn self-start" onClick={() => onChange(addThreshold(rules, fmt))}>
+          {t("chi.approva.aggiungiSoglia")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** «Fino a [50000] €», «Oltre [ ]» o entrambi; per il rischio con i livelli, un menu. */
+function BoundEditor({ rule, n, fmt, onChange }: { rule: Rule; n: number; fmt: Fmt; onChange: (w: Rule["when"]) => void }) {
+  const t = useT();
+  const { lte, gt } = boundsOf(rule.when, fmt.kind);
+  const field = (which: "lte" | "gt", v: number | undefined) => {
+    const label = t(which === "lte" ? "chi.approva.fino" : "chi.approva.oltre");
+    const aria = t("chi.approva.valoreSoglia", { n, cosa: label });
+    if (fmt.kind === "risk" && fmt.levels && fmt.levels.length > 0) {
+      return (
+        <Select className="field w-auto py-1" aria-label={aria} value={v == null ? "" : String(v)} onChange={(e) => onChange(setBound(rule.when, which, fmt.kind, e.target.value === "" ? undefined : Number(e.target.value)))}>
+          {fmt.levels.map((l) => (
+            <option key={l.score} value={String(l.score)}>
+              {l.name}
+            </option>
+          ))}
+        </Select>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1">
+        <input
+          className="field w-28 py-1 tabular"
+          inputMode="numeric"
+          aria-label={aria}
+          value={fmt.kind === "amount" ? euroInput(v) : v == null ? "" : String(v)}
+          onChange={(e) => onChange(setBound(rule.when, which, fmt.kind, fmt.kind === "amount" ? parseEuro(e.target.value) : e.target.value.trim() === "" ? undefined : Number(e.target.value)))}
+        />
+        {fmt.kind === "amount" && <span className="font-normal text-muted">€</span>}
+      </span>
+    );
+  };
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-normal">
+      {gt != null && (
+        <>
+          <span>{t("chi.approva.oltre")}</span>
+          {field("gt", gt)}
+        </>
+      )}
+      {lte != null && (
+        <>
+          <span>{gt != null ? t("chi.approva.eFinoA") : t("chi.approva.fino")}</span>
+          {field("lte", lte)}
+        </>
+      )}
+      {rule.when.driver && <span className="text-[12px] text-muted">{t("chi.approva.soglia.driver", { driver: rule.when.driver })}</span>}
+    </span>
+  );
+}
+
+type StepsProps = {
+  steps: Step[];
+  edit: boolean;
+  needsSteps: boolean;
+  nameOf: (a: Approver) => string;
+  names: Record<string, string>;
+  roles: Choice[];
+  bodies: Choice[];
+  label: string;
+  onChange: (s: Step[]) => void;
+};
+
+/** I passi in sequenza come etichette («Sponsor → PMO → Comitato investimenti»); in modifica, un selettore per approvatore. */
+function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, label, onChange }: StepsProps) {
+  const t = useT();
+  if (!edit) {
+    if (steps.length === 0) return <span className="text-muted">{t("chi.approva.nessunaApprovazione")}</span>;
+    return (
+      <ol className="m-0 flex list-none flex-wrap items-center gap-x-1.5 gap-y-1 p-0" aria-label={t("chi.approva.passiDi", { soglia: label })}>
+        {steps.map((s, i) => (
+          <li key={i} className="inline-flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden="true" className="text-muted">→</span>}
+            <span className="inline-flex border border-rule bg-sel px-2 py-0.5 text-fg">{s.approvers.map(nameOf).join(t("chi.approva.e"))}</span>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  const setStep = (i: number, approvers: Approver[]) => onChange(approvers.length === 0 ? steps.filter((_, j) => j !== i) : steps.map((s, j) => (j === i ? { approvers } : s)));
+  return (
+    // Come in lettura: i passi uno dopo l'altro, con la freccia; sul telefono uno sotto l'altro.
+    <ol className="m-0 flex min-w-0 list-none flex-col gap-2 p-0 md:flex-row md:flex-wrap md:items-start" aria-label={t("chi.approva.passiDi", { soglia: label })}>
+      {steps.length === 0 && <li className="self-center text-muted">{needsSteps ? t("chi.approva.serveUnPasso") : t("chi.approva.nessunaApprovazione")}</li>}
+      {steps.map((s, i) => (
+        <li key={i} className="flex min-w-0 items-start gap-2">
+          {i > 0 && (
+            <span aria-hidden="true" className="hidden pt-7 text-muted md:inline">
+              →
+            </span>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 border border-hair border-l-2 border-l-accent px-2.5 py-2">
+          <span className="label text-muted">{t("chi.approva.passoN", { n: i + 1 })}</span>
+          {s.approvers.map((a, k) => (
+            <div key={k} className="flex min-w-0 flex-wrap items-center gap-2">
+              {k > 0 && <span className="text-[12px] text-muted">{t("chi.approva.insiemeA")}</span>}
+              <ApproverPicker
+                value={a}
+                n={i + 1}
+                names={names}
+                roles={roles}
+                bodies={bodies}
+                onChange={(v) => setStep(i, s.approvers.map((x, j) => (j === k ? v : x)))}
+              />
+              <button
+                type="button"
+                className="touch-44 inline-flex items-center text-[12px] text-muted underline hover:text-danger"
+                aria-label={t("chi.approva.togliApprovatore", { name: nameOf(a), n: i + 1 })}
+                onClick={() => setStep(i, s.approvers.filter((_, j) => j !== k))}
+              >
+                {t("chi.approva.togli")}
+              </button>
+            </div>
+          ))}
+          <button type="button" className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline" onClick={() => setStep(i, [...s.approvers, { role: "" }])}>
+            {t("chi.approva.aggiungiInsieme")}
+          </button>
+          </div>
+        </li>
+      ))}
+      <li className="md:self-center">
+        <button type="button" className="touch-44 inline-flex items-center text-[12.5px] font-semibold text-accent underline" onClick={() => onChange([...steps, { approvers: [{ role: "" }] }])}>
+          {t("chi.approva.aggiungiDopo")}
+        </button>
+      </li>
+    </ol>
+  );
+}
+
+/** Un solo selettore per ruoli e organi (per nome); «Una persona precisa…» apre la ricerca delle persone. */
+function ApproverPicker({ value, n, names, roles, bodies, onChange }: { value: Approver; n: number; names: Record<string, string>; roles: Choice[]; bodies: Choice[]; onChange: (a: Approver) => void }) {
+  const t = useT();
+  const key = approverKey(value);
+  const options: Opt[] = [
+    ...roles.map((r) => ({ value: `role:${r.key}`, label: r.name, group: t("chi.approva.gruppo.ruoli") })),
+    ...bodies.map((b) => ({ value: `body:${b.key}`, label: b.name, group: t("chi.approva.gruppo.organi") })),
+    { value: "member:", label: t("chi.approva.unaPersona"), group: t("chi.approva.gruppo.persone") },
+  ];
+  // Un ruolo o un organo che non c'è più resta visibile, segnalato.
+  if ((value.role || value.body) && !options.some((o) => o.value === key)) options.unshift({ value: key, label: names[key] ?? t("chi.approva.nonTrovato") });
+  const picked = value.member !== undefined ? "member:" : value.role || value.body ? key : "";
+  return (
+    <>
+      <OptionSelect
+        className="field w-auto min-w-48 max-w-full py-1"
+        aria-label={t("chi.approva.sceltaApprovatore", { n })}
+        options={options}
+        placeholder={t("chi.approva.scegli")}
+        value={picked}
+        onChange={(v) => onChange(v.startsWith("role:") ? { role: v.slice(5) } : v.startsWith("body:") ? { body: v.slice(5) } : { member: "" })}
+      />
+      {value.member !== undefined && (
+        <EntitySelect
+          kind="member"
+          className="field w-auto min-w-48 max-w-full py-1"
+          aria-label={t("chi.approva.sceltaPersona", { n })}
+          value={value.member}
+          hints={value.member ? { [value.member]: names[`member:${value.member}`] ?? "" } : undefined}
+          filter={(o) => !o.requester}
+          onChange={(v) => onChange({ member: v })}
+        />
+      )}
+    </>
+  );
+}
+
+/** Gli esiti in frase: «Se approvata passa in «Pianificazione»». */
+function OutcomesLine({ outcomes, phases, edit, onChange }: { outcomes: Rules["outcomes"]; phases: string[]; edit: boolean; onChange: (o: Rules["outcomes"]) => void }) {
+  const t = useT();
+  const keys = ["approve", "reject", "defer"] as const;
+  if (!edit) {
+    return (
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]" data-testid="chi-approva-esiti">
+        {keys.map((k) => (
+          <li key={k}>{outcomes[k] ? t(`chi.approva.esito.${k}`, { phase: outcomes[k] }) : t(`chi.approva.esito.${k}.resta`)}</li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0" data-testid="chi-approva-esiti">
+      <legend className="label mb-1">{t("chi.approva.esiti")}</legend>
+      {keys.map((k) => (
+        <label key={k} className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span>{t(`chi.approva.esitoLabel.${k}`)}</span>
+          <Select className="field w-auto py-1" value={outcomes[k]} onChange={(e) => onChange({ ...outcomes, [k]: e.target.value })}>
+            <option value="">{t("chi.approva.esito.nessuna")}</option>
+            {outcomes[k] && !phases.includes(outcomes[k]) && <option value={outcomes[k]}>{outcomes[k]}</option>}
+            {phases.map((ph) => (
+              <option key={ph} value={ph}>
+                {ph}
+              </option>
+            ))}
+          </Select>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+type BarProps = {
+  dirty: boolean;
+  incomplete: boolean;
+  changes: string[];
+  loading: boolean;
+  previewError: unknown;
+  error: unknown;
+  pending: boolean;
+  published: boolean;
+  onPublish: () => void;
+  onDiscard: () => void;
+};
+
+/** «Cosa cambia se pubblichi», in frasi, con Pubblica e Scarta. */
+function ChangesBar({ dirty, incomplete, changes, loading, previewError, error, pending, published, onPublish, onDiscard }: BarProps) {
+  const t = useT();
+  if (!dirty) {
+    return published ? (
+      <p role="status" className="m-0 text-[12.5px] text-ok">
+        {t("chi.approva.pubblicato")}
+      </p>
+    ) : null;
+  }
+  const blocked = incomplete || !!previewError || loading;
+  return (
+    <section className="flex min-w-0 flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3" aria-label={t("chi.approva.cambia.titolo")} data-testid="chi-approva-cambia">
+      <h4 className="m-0 text-[13px] font-semibold">{t("chi.approva.cambia.titolo")}</h4>
+      {incomplete ? (
+        <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.incompleta")}</p>
+      ) : previewError ? (
+        <ErrorNote error={previewError} />
+      ) : loading && changes.length === 0 ? (
+        <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.cambia.calcolo")}</p>
+      ) : (
+        <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px]" aria-live="polite">
+          {changes.map((c, i) => (
+            <li key={i}>{c}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary" disabled={blocked || pending} onClick={onPublish}>
+          {pending ? t("chi.approva.pubblicando") : t("chi.approva.pubblica")}
+        </button>
+        <button type="button" className="btn" disabled={pending} onClick={onDiscard}>
+          {t("chi.approva.scarta")}
+        </button>
+      </div>
+      <ErrorNote error={error} />
+    </section>
+  );
+}
+
+/** Lo storico delle versioni: chi e quando. Si legge all'apertura. */
+function History({ id }: { id: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const h = useQuery({ queryKey: ["chi-approva", "history", id], queryFn: () => chiApprovaApi.history(id), enabled: open });
+  const who = (n: string | null) => n ?? t("chi.approva.qualcuno");
+  return (
+    <details className="text-[12.5px]" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="chi-approva-storico">
+      <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">{t("chi.approva.storico")}</summary>
+      {h.isPending && open && <Loading className="mt-1 text-muted" rows={2} />}
+      <ErrorNote error={h.error} />
+      {h.data && (
+        <ol className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+          {h.data.items.map((v) => (
+            <li key={v.version} className="flex flex-wrap gap-x-2">
+              <span className="font-semibold">{t("chi.approva.versione", { n: v.version })}</span>
+              {v.current && <span className="text-ok">{t("chi.approva.inVigore")}</span>}
+              <span className="text-muted">{v.at ? t("chi.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) }) : t("chi.approva.iniziale")}</span>
+              {v.replaced_at && <span className="text-muted">{t("chi.approva.sostituitaDa", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
+
+/** Il testo grezzo dei passi per chi lo preferisce o deve incollarlo: chiuso, si applica uscendo dal campo. */
+function Advanced({ rules, fmt, onChange }: { rules: Rule[]; fmt: Fmt; onChange: (r: Rule[]) => void }) {
+  const t = useT();
+  return (
+    <details className="text-[12.5px]" data-testid="chi-approva-avanzate">
+      <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">{t("chi.approva.avanzate")}</summary>
+      <p className="m-0 mt-1 text-muted">{t("chi.approva.avanzateHelp")}</p>
+      {rules.map((r, i) => {
+        const text = stepsText(r.steps);
+        const label = thresholdLabel(rules, i, fmt);
+        return (
+          <label key={`${i}-${text}`} className="mt-1.5 flex flex-col gap-1">
+            <span className="text-muted">{t("chi.approva.avanzatePassi", { soglia: label })}</span>
+            <input
+              className="field font-mono text-[12.5px]"
+              defaultValue={text}
+              onBlur={(e) => e.target.value !== text && onChange(rules.map((x, j) => (j === i ? { ...x, steps: parseSteps(e.target.value) } : x)))}
+            />
+          </label>
+        );
+      })}
+    </details>
+  );
+}

@@ -103,9 +103,12 @@ const processRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/processi/$key",
   // Dalle valutazioni: ?regola=<chiave> apre una regola, ?nuova=open_review:<tipo> ne prepara una nuova.
-  validateSearch: (s: Record<string, unknown>): { regola?: string; nuova?: string } => ({
+  // Dall'editor: ?vista=chi-approva apre la scheda «Chi approva», ?politica=<id> la porta in vista.
+  validateSearch: (s: Record<string, unknown>): { regola?: string; nuova?: string; vista?: "chi-approva"; politica?: string } => ({
     regola: typeof s.regola === "string" && s.regola ? s.regola : undefined,
     nuova: typeof s.nuova === "string" && s.nuova ? s.nuova : undefined,
+    vista: s.vista === "chi-approva" ? "chi-approva" : undefined,
+    politica: typeof s.politica === "string" && s.politica ? s.politica : undefined,
   }),
   component: function ProcessPage() {
     const { key } = processRoute.useParams();

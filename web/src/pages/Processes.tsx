@@ -1,6 +1,6 @@
 import { Select } from "../select";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, processEditorApi, type Definition, type ProcessInfo, type Problem, type VersionInfo } from "../api";
 import { PageHeader } from "../shell";
@@ -18,6 +18,7 @@ import { BozzaBar, useBozza } from "../casa/Bozza";
 import { diffFields } from "../casa/differenze";
 import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type FlowPreview } from "../versioni";
 import { ProcessGuides } from "./ProcessGuides";
+import { ChiApprova } from "./chiApprova/ChiApprova";
 
 // Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
@@ -501,9 +502,10 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
   );
 }
 
-type View = "editor" | "read" | "json";
+type View = "editor" | "who" | "read" | "json";
 const VIEWS: { key: View; label: string }[] = [
   { key: "editor", get label() { return tr("configurazione.processes.view.editor"); } },
+  { key: "who", get label() { return tr("chi.approva.tab"); } },
   { key: "read", get label() { return tr("configurazione.processes.view.read"); } },
   { key: "json", get label() { return tr("configurazione.processes.view.json"); } },
 ];
@@ -512,7 +514,12 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
   const t = useT();
   const p = useQuery({ queryKey: ["process", processKey], queryFn: () => api.process(processKey) });
   const [shown, setShown] = useState<number | null>(null);
-  const [view, setView] = useState<View>("editor");
+  // «Chi approva» si apre anche dal link dell'editor (?vista=chi-approva&politica=<id>).
+  const search = useSearch({ strict: false }) as { vista?: string; politica?: string };
+  const [view, setView] = useState<View>(search.vista === "chi-approva" ? "who" : "editor");
+  useEffect(() => {
+    if (search.vista === "chi-approva") setView("who");
+  }, [search.vista, search.politica]);
   if (p.isPending) return <Loading className="p-8 text-muted" />;
   if (p.error) return <div className="p-8"><ErrorNote error={p.error} /></div>;
   const proc = p.data!;
@@ -554,6 +561,12 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
             <Suspense fallback={<p className="m-0 text-muted">{t("configurazione.processes.caricamentoDellEditor")}</p>}>
               <ProcessEditor key={proc.key} proc={proc} />
             </Suspense>
+          )}
+          {view === "who" && (
+            <div className="flex max-w-4xl flex-col gap-4">
+              <p className="m-0 text-[13px] text-muted">{t("chi.approva.intro")}</p>
+              <ChiApprova process={proc.key} focus={search.politica} />
+            </div>
           )}
           {view === "read" && <VersionView proc={proc} number={selected} />}
           {view === "json" && (

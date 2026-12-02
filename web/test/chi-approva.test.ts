@@ -1,0 +1,64 @@
+// «Chi approva»: etichette delle soglie, aggiunta di una soglia e frasi dell'anteprima
+// (web/src/pages/chiApprova/model.ts). `pnpm test` (node:test).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { addThreshold, changeText, parseEuro, setBound, stepsLine, thresholdLabel, type Fmt } from "../src/pages/chiApprova/model.ts";
+import type { Rule } from "../src/chiApprovaApi.ts";
+
+// Al posto del catalogo: la chiave con i parametri, così il test vede cosa si chiede.
+const say = (k: string, p?: Record<string, string | number>) => (p ? `${k}(${Object.entries(p).map(([a, b]) => `${a}=${b}`).join(",")})` : k);
+const money = (c: number) => `${c / 100}€`;
+const amount: Fmt = { say, money, kind: "amount" };
+const step = (role: string) => ({ approvers: [{ role }] });
+
+const stageGate: Rule[] = [
+  { when: { amount_lte: 5_000_000 }, steps: [step("sponsor")] },
+  { when: { amount_lte: 25_000_000 }, steps: [step("sponsor"), step("pmo")] },
+  { when: {}, steps: [step("sponsor"), step("pmo"), { approvers: [{ body: "investment_committee" }] }] },
+];
+
+test("soglie: «Fino a», «Oltre» il limite più alto prima, «Sempre» da sola", () => {
+  assert.equal(thresholdLabel(stageGate, 0, amount), "chi.approva.soglia.fino(v=50000€)");
+  assert.equal(thresholdLabel(stageGate, 2, amount), "chi.approva.soglia.oltre(v=250000€)");
+  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, amount), "chi.approva.soglia.sempre");
+  const risk: Fmt = { say, money, kind: "risk", levels: [{ score: 3, name: "alta" }] };
+  assert.equal(thresholdLabel([{ when: { risk_gt: 3 }, steps: [] }, { when: { risk_lte: 3 }, steps: [] }], 0, risk), "chi.approva.soglia.oltre(v=alta)");
+});
+
+test("aggiungi una soglia: prima di «Oltre», al doppio dell'importo più alto, con i passi dell'ultima", () => {
+  const r = addThreshold(stageGate, amount);
+  assert.equal(r.length, 4);
+  assert.deepEqual(r[2].when, { amount_lte: 50_000_000 });
+  assert.deepEqual(r[2].steps, stageGate[2].steps);
+  assert.notEqual(r[2].steps, stageGate[2].steps, "copia, non lo stesso oggetto");
+  assert.deepEqual(addThreshold([{ when: {}, steps: [] }], amount)[0].when, { amount_lte: 5_000_000 });
+  // Rischio con i livelli: il livello dopo il più alto già usato.
+  const levels = [{ score: 1, name: "bassa" }, { score: 2, name: "media" }, { score: 4, name: "critica" }];
+  const rr = addThreshold([{ when: { risk_lte: 2 }, steps: [] }, { when: {}, steps: [] }], { kind: "risk", levels });
+  assert.deepEqual(rr[1].when, { risk_lte: 4 });
+  // L'ultima ha un limite: si aggiunge «tutto il resto».
+  assert.deepEqual(addThreshold([{ when: { risk_lte: 2 }, steps: [] }], { kind: "risk" }).at(-1)!.when, {});
+});
+
+test("confini e importi scritti a mano", () => {
+  assert.deepEqual(setBound({ amount_lte: 1 }, "lte", "amount", 500), { amount_lte: 500 });
+  assert.deepEqual(setBound({ risk_lte: 2 }, "lte", "risk", undefined), {});
+  assert.equal(parseEuro("50.000"), 5_000_000);
+  assert.equal(parseEuro("1.250,50"), 125_050);
+  assert.equal(parseEuro(""), undefined);
+});
+
+test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
+  assert.equal(stepsLine([["Sponsor"], ["PMO", "Finanza"]], say), "Sponsor → PMOchi.approva.eFinanza");
+  assert.equal(stepsLine([], say), "chi.approva.nessunaApprovazione");
+  assert.equal(
+    changeText({ code: "steps_changed", params: { when: { amount_lte: 5_000_000 }, steps_before: [["Sponsor"]], steps_after: [["Sponsor"], ["PMO"]] } }, amount),
+    "chi.approva.cambia.passi(soglia=chi.approva.soglia.fino(v=50000€),prima=Sponsor,dopo=Sponsor → PMO)",
+  );
+  assert.equal(
+    changeText({ code: "outcome_changed", params: { outcome: "reject", before: "Respinta", after: "" } }, amount),
+    "chi.approva.cambia.esito.reject(prima=Respinta,dopo=chi.approva.esito.nessuna)",
+  );
+  assert.equal(changeText({ code: "open_requests", params: { count: 2 } }, amount), "chi.approva.cambia.aperte(count=2)");
+  assert.equal(changeText({ code: "none" }, amount), "chi.approva.cambia.nessuno");
+});

@@ -3,7 +3,6 @@
 // politica di approvazione delle deroghe a soglie. Il catalogo si modifica con l'editor
 // visuale (configEditors/CatalogEditor), con i problemi controllati dal server mentre si scrive;
 // poi bozza e pubblicazione.
-import { Select } from "../select";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +10,6 @@ import {
   requirementsApi,
   type Baseline,
   type CatalogDefinition,
-  type PolicyRule,
   type PreviewItem,
   type RequirementConfig,
   type RequirementSettings,
@@ -26,6 +24,7 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { conditionError } from "./processEditor/model";
 import { useDebounced, type CondCount } from "../casaApi";
 import { CatalogEditor } from "./configEditors/CatalogEditor";
+import { ChiApprova } from "./chiApprova/ChiApprova";
 
 export type RequirementsConfigTab = "cataloghi" | "deroghe";
 
@@ -371,100 +370,12 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
 function PolicyEditor({ cfg }: { cfg: RequirementConfig }) {
   const t = useT();
   const qc = useQueryClient();
-  const [rules, setRules] = useState<PolicyRule[]>(cfg.policy.rules);
-  const save = useMutation({ mutationFn: () => requirementsApi.savePolicy(rules), onSuccess: () => qc.invalidateQueries({ queryKey: ["requirement-config"] }) });
-  const levels = cfg.settings.risk_levels;
-  const roleName = (k?: string) => cfg.roles.find((r) => r.key === k)?.name ?? k ?? "";
-  const setRule = (i: number, r: PolicyRule) => setRules(rules.map((x, j) => (j === i ? r : x)));
+  const levels = cfg.settings.risk_levels.map((l) => ({ score: l.score, name: l.name }));
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex min-w-0 flex-col gap-3">
       <SectionTitle>{t("configurazione.requirements.politicaDiApprovazione")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">
-        {t("configurazione.requirements.leRegoleSiLeggono")}
-      </p>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {rules.map((r, i) => (
-          <li key={i} className="flex flex-col gap-2 border-l-2 border-hair pl-3">
-            <span className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span className="font-mono text-[12px] text-muted">{i + 1}.</span>
-              <Select
-                className="field w-auto py-1 text-[12.5px]"
-                aria-label={t("configurazione.requirements.sogliaDiRischio")}
-                disabled={!cfg.can_edit}
-                value={r.when.risk_lte != null ? `lte:${r.when.risk_lte}` : r.when.risk_gt != null ? `gt:${r.when.risk_gt}` : ""}
-                onChange={(e) => {
-                  const [op, n] = e.target.value.split(":");
-                  setRule(i, { ...r, when: op === "lte" ? { risk_lte: Number(n) } : op === "gt" ? { risk_gt: Number(n) } : {} });
-                }}
-              >
-                <option value="">{t("configurazione.requirements.qualsiasiRischio")}</option>
-                {levels.map((l) => (
-                  <option key={`lte${l.key}`} value={`lte:${l.score}`}>
-                    {t("configurazione.requirements.riskUpTo", { level: l.name.toLowerCase() })}
-                  </option>
-                ))}
-                {levels.slice(0, -1).map((l) => (
-                  <option key={`gt${l.key}`} value={`gt:${l.score}`}>
-                    {t("configurazione.requirements.riskAbove", { level: l.name.toLowerCase() })}
-                  </option>
-                ))}
-              </Select>
-              {cfg.can_edit && (
-                <button className="ml-auto text-[12px] text-muted underline" onClick={() => setRules(rules.filter((_, j) => j !== i))}>
-                  {t("configurazione.common.togliLaRegola")}
-                </button>
-              )}
-            </span>
-            {r.steps.map((st, si) => (
-              <span key={si} className="flex flex-wrap items-center gap-2 text-[13px]">
-                <span className="text-muted">{t("configurazione.requirements.stepColon", { n: si + 1 })}</span>
-                {cfg.can_edit ? (
-                  <Select
-                    className="field w-auto py-1 text-[12.5px]"
-                    aria-label={t("configurazione.requirements.approverOfStep", { n: si + 1 })}
-                    value={st.approvers[0]?.role ?? ""}
-                    onChange={(e) => setRule(i, { ...r, steps: r.steps.map((x, k) => (k === si ? { approvers: [{ role: e.target.value }] } : x)) })}
-                  >
-                    {cfg.roles.map((ro) => (
-                      <option key={ro.key} value={ro.key}>
-                        {ro.name}
-                      </option>
-                    ))}
-                  </Select>
-                ) : (
-                  <span>{st.approvers.map((a) => roleName(a.role) || a.body || a.member).join(", ")}</span>
-                )}
-                {st.approvers.length > 1 && <span className="text-[12px] text-muted">{t("configurazione.requirements.andOthersParallel", { count: st.approvers.length - 1 })}</span>}
-                {cfg.can_edit && r.steps.length > 1 && (
-                  <button className="text-[12px] text-muted underline" onClick={() => setRule(i, { ...r, steps: r.steps.filter((_, k) => k !== si) })}>
-                    {t("configurazione.common.togli2")}
-                  </button>
-                )}
-              </span>
-            ))}
-            {cfg.can_edit && (
-              <button
-                className="self-start text-[12px] text-accent underline"
-                onClick={() => setRule(i, { ...r, steps: [...r.steps, { approvers: [{ role: "sponsor" }] }] })}
-              >
-                {t("configurazione.common.aggiungiUnPasso")}
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
-      {cfg.can_edit && (
-        <span className="flex flex-wrap gap-2">
-          <button className="btn" onClick={() => setRules([...rules, { when: {}, steps: [{ approvers: [{ role: "requirement_verifier" }] }] }])}>
-            {t("configurazione.common.aggiungiUnaRegola")}
-          </button>
-          <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-            {t("configurazione.common.salvaLaPolitica")}
-          </button>
-        </span>
-      )}
-      {save.isSuccess && <p className="m-0 text-[12.5px] text-ok">{t("configurazione.common.salvata")}</p>}
-      <ErrorNote error={save.error} />
+      <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.nota.deroghe")}</p>
+      <ChiApprova stage="@exception" levels={levels} canCreate={cfg.can_edit} onSaved={() => void qc.invalidateQueries({ queryKey: ["requirement-config"] })} />
     </section>
   );
 }

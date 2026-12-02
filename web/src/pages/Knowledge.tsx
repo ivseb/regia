@@ -1,4 +1,5 @@
 import { Select } from "../select";
+import { ChiApprova } from "./chiApprova/ChiApprova";
 import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -897,6 +898,11 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
           )}
         </section>
         <TemplatesSection spaceKey={spaceKey} items={templates.data?.items ?? []} canCreate={sp.rights.manage} error={templates.error} />
+        <section className="flex min-w-0 flex-col gap-3" aria-label={t("chi.approva.tab")}>
+          <SectionTitle>{t("chi.approva.tab")}</SectionTitle>
+          <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.documenti")}</p>
+          <ChiApprova area="kb_document" />
+        </section>
       </div>
     </>
   );
