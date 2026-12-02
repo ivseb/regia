@@ -26,6 +26,7 @@ import { ChiApprova } from "./chiApprova/ChiApprova";
 import { AvvisiProcesso } from "./AvvisiOrg";
 import { RiportaVersione } from "./RiportaVersione";
 import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/ripristino";
+import { BlocchiTipo } from "./Blocchi";
 
 // Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
@@ -567,6 +568,8 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
         {proc.description && <p className="m-0 max-w-3xl text-muted">{proc.description}</p>}
         {proc.can_edit !== false && <AzioniOggetto nomi={["campo", "indietro"]} oggetto={proc.key} />}
         <Settings proc={proc} />
+        {/* «Modificabile fino a» dei campi del tipo (blocchi per fase, Blocchi.tsx). */}
+        <BlocchiTipo typeKey={proc.type} />
         <Versions proc={proc} selected={selected} onSelect={setShown} onRestored={() => {
           // L'editor, se è aperto, si rimonta dalla bozza nuova senza riscriverla con i suoi cambiamenti non salvati.
           if (view === "editor") evitaSalvataggioEditor(proc.key);

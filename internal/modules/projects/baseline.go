@@ -233,12 +233,12 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if _, err := tx.Exec(ctx, "select 1 from elements where id = $1 for update", proj.ID); err != nil {
 		return nil, err
 	}
-	var has bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from plan_baselines where project_id = $1)", proj.ID).Scan(&has); err != nil {
+	var number int
+	if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) from plan_baselines where project_id = $1", proj.ID).Scan(&number); err != nil {
 		return nil, err
 	}
-	if has {
-		return nil, engine.InvalidCode("validation.projects.baseline_exists", "baseline", "il piano ha già una baseline: per cambiarla serve una change request")
+	if number > 0 {
+		return nil, BaselineLocked(proj, number)
 	}
 	p, err := s.loadPlan(ctx, tx, proj)
 	if err != nil {
@@ -256,6 +256,16 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	return s.baseline(ctx, tx, actor, proj, id)
+}
+
+// BaselineLocked è il blocco del piano dopo la baseline, con lo stesso linguaggio dei campi bloccati per
+// fase (engine/fields_blocchi.go): date e stime della baseline non si cambiano a mano, e il rimedio è
+// una change request (approvata, il piano proposto diventa la baseline successiva).
+func BaselineLocked(proj *engine.Element, number int) error {
+	return engine.InvalidParams("validation.projects.baseline_exists", "baseline",
+		map[string]any{"number": number, "key": proj.Key, "remedy": "change_request"},
+		"date e stime di %s sono fissate dalla baseline %d: per cambiarle serve una change request, che approvata diventa la baseline successiva",
+		proj.Key, number)
 }
 
 // Baselines elenca le baseline del progetto, dalla più recente, senza le voci.

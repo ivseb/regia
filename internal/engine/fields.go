@@ -72,17 +72,19 @@ type FieldDef struct {
 	VisibleWhen string
 	// RequiredFrom: fase da cui il campo è obbligatorio (gate implicito sui passaggi).
 	RequiredFrom string
-	Ordinal      int
+	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocchi.go).
+	EditableUntil string
+	Ordinal       int
 }
 
 const fieldDefColumns = `f.id, f.key, f.name, f.data_type, f.is_multi, f.option_set_id, tf.required,
-	f.settings, f.default_value, f.help, f.archived, tf.section, tf.visible_when, tf.required_from, tf.ordinal`
+	f.settings, f.default_value, f.help, f.archived, tf.section, tf.visible_when, tf.required_from, tf.editable_until, tf.ordinal`
 
 func scanFieldDef(row pgx.CollectableRow) (FieldDef, error) {
 	var d FieldDef
 	var settings, def []byte
 	err := row.Scan(&d.ID, &d.Key, &d.Name, &d.DataType, &d.Multi, &d.OptionSetID, &d.Required,
-		&settings, &def, &d.Help, &d.Archived, &d.Section, &d.VisibleWhen, &d.RequiredFrom, &d.Ordinal)
+		&settings, &def, &d.Help, &d.Archived, &d.Section, &d.VisibleWhen, &d.RequiredFrom, &d.EditableUntil, &d.Ordinal)
 	if err != nil {
 		return d, err
 	}

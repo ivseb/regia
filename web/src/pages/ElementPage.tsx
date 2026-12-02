@@ -20,6 +20,8 @@ import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHas
 import { ApplicationFacts, Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
 import { Transitions } from "./Passaggi";
 import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
+import { useCorreggiDaBlocco } from "./Blocchi";
+import { takeRemedy } from "./Rimedio";
 import { ProposteProcesso } from "./ProposteProcesso";
 import { ChiediRitiro } from "./ChiediRitiro";
 import { indietroApi } from "../indietroApi";
@@ -274,7 +276,23 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
   const [correcting, setCorrecting] = useState(false);
   const [corrected, setCorrected] = useState<string | null>(null);
+  // La fase proposta quando la correzione si apre da un campo bloccato (Blocchi.tsx).
+  const [correctTo, setCorrectTo] = useState<string | undefined>(undefined);
   const c = correction.data;
+  const openCorrection = (to?: string) => {
+    setCorrected(null);
+    setCorrectTo(to);
+    setCorrecting(true);
+  };
+  useCorreggiDaBlocco(!!c && c.targets.length > 0, (to) => openCorrection(to));
+  useEffect(() => {
+    // Arrivati da un campo bloccato di un'altra pagina: il rimedio annunciato prima che la scheda ci fosse.
+    if (c && c.targets.length > 0) {
+      const r = takeRemedy("correct_phase");
+      if (r?.target) openCorrection(r.target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!c]);
   return (
     <header className="flex flex-col gap-3 px-4 pt-5 pb-4 md:px-7 md:pt-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -293,14 +311,7 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
           <FollowButton refKey={key} />
           <MoreMenu
             detail={detail}
-            onCorrect={
-              c && c.targets.length > 0
-                ? () => {
-                    setCorrected(null);
-                    setCorrecting(true);
-                  }
-                : undefined
-            }
+            onCorrect={c && c.targets.length > 0 ? () => openCorrection() : undefined}
           />
         </span>
       </div>
@@ -346,13 +357,15 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
       {correcting && c && (
-        <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase">
+        <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase" data-rimedio="correct_phase">
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
             {t("percorso.correggi.title")}
           </h3>
           <CorreggiFasePanel
+            key={correctTo ?? ""}
             refKey={key}
             c={c}
+            initialTo={correctTo}
             nm={nm}
             isRequest={el.type === "business_request"}
             onClose={() => setCorrecting(false)}

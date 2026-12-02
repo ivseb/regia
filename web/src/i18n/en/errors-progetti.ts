@@ -24,7 +24,7 @@ export default {
   "errors.validation.projects.contract_supplier": "The contract belongs to another supplier.",
   "errors.validation.projects.tolerance_days": "The tolerance goes from 0 to 365 working days.",
   "errors.validation.projects.tolerance_budget": "The budget tolerance goes from 0 to 100%.",
-  "errors.validation.projects.baseline_exists": "The plan already has a baseline: changing it takes a change request.",
+  "errors.validation.projects.baseline_exists": "{key} dates and estimates are fixed by baseline {number}: changing them takes a change request, which once approved becomes the next baseline.",
   "errors.validation.projects.baseline_empty": "The plan is empty: add at least one item before setting the baseline.",
   "errors.validation.projects.baseline_missing": "The plan has no baseline yet: set it before requesting a change.",
   "errors.validation.projects.cr_no_policy": "No approval policy for change requests: set one up in Approvals.",

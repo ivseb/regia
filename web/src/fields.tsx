@@ -13,8 +13,8 @@ import { compiled, evalCondition, type Facts } from "./condition";
 import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel } from "./fieldsApi";
 import { useMe } from "./shell";
 import { EntitySelect, type EntityKind, type Opt } from "./select";
-import { ErrorNote } from "./ui";
 import { Markdown } from "./markdown";
+import { BloccoErrore, LockNote } from "./pages/Blocchi";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
 export const COLOR_DOT: Record<string, string> = {
@@ -432,7 +432,9 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   const [draft, setDraft] = useState<unknown>(null);
   const save = useSaveField(detail);
   const box = useRef<HTMLFormElement>(null);
-  const editable = canEdit && !f.archived;
+  // Bloccato dopo la fase (blocchi per fase): in sola lettura, con il motivo e il rimedio.
+  const editable = canEdit && !f.archived && !f.locked;
+  const refKey = detail.element.key || detail.element.id;
   const open = () => {
     setDraft(f.value ?? (f.multi ? [] : null));
     save.reset();
@@ -451,8 +453,9 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
         <FieldValue f={f} />
       </button>
     ) : (
-      <span className="flex min-h-7 items-center">
+      <span className="flex min-h-7 flex-col justify-center">
         <FieldValue f={f} />
+        {f.locked && canEdit && <LockNote lock={f.locked} elementKey={refKey} />}
       </span>
     );
   }
@@ -477,7 +480,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
         <button className="btn btn-primary py-1" disabled={save.isPending}>{tr("altro.fields.save")}</button>
         <button type="button" className="btn py-1" onClick={() => setEditing(false)}>{tr("altro.fields.cancel")}</button>
       </span>
-      <ErrorNote error={save.error} />
+      <BloccoErrore error={save.error} elementKey={refKey} />
     </form>
   );
 }

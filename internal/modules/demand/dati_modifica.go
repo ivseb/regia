@@ -21,6 +21,61 @@ import (
 //     la stima massima supera l'approvato la storia e il registro lo dicono («supera l'approvato di X:
 //     serve una nuova approvazione») e la Sintesi lo mostra a chi decide.
 
+//
+// Blocchi per fase (engine/fields_blocchi.go): dove il processo blocca un dato dopo una fase (nel processo
+// di partenza stima, obbligo, scadenza normativa, driver e unità dall'Approvazione in poi), la modifica è
+// rifiutata per tutti con il rimedio: riportare la richiesta indietro con «Correggi la fase», così ripassa
+// dall'approvazione. Le organizzazioni che non hanno accettato i blocchi mantengono la motivazione e la
+// segnalazione dell'importo oltre l'approvato.
+
+// checkLocks rifiuta i dati che cambiano davvero e sono bloccati nella fase della richiesta. La chiave del
+// blocco è quella del fatto (stima_max, driver, unita…).
+func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element, d Data) error {
+	var cur struct {
+		unit, driver      *string
+		mandatory         bool
+		deadline, desired *string
+		low, high         *int64
+		days              *float64
+		currency          string
+	}
+	err := tx.QueryRow(ctx, `select requesting_unit_id::text, driver, is_mandatory, to_char(regulatory_deadline, 'YYYY-MM-DD'),
+		to_char(desired_date, 'YYYY-MM-DD'), estimate_low_cents, estimate_high_cents, estimate_effort_days::float8, currency
+		from ext_demand where element_id = $1`, el.ID).Scan(&cur.unit, &cur.driver, &cur.mandatory, &cur.deadline, &cur.desired,
+		&cur.low, &cur.high, &cur.days, &cur.currency)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	str := func(next, now *string) bool { // "" svuota
+		if next == nil {
+			return false
+		}
+		if now == nil {
+			return *next != ""
+		}
+		return *next != *now
+	}
+	var keys []string
+	add := func(changed bool, key string) {
+		if changed {
+			keys = append(keys, key)
+		}
+	}
+	add(d.EstimateLowCents != nil && (cur.low == nil || *d.EstimateLowCents != *cur.low), "stima_min")
+	add(d.EstimateHighCents != nil && (cur.high == nil || *d.EstimateHighCents != *cur.high), "stima_max")
+	add(d.IsMandatory != nil && *d.IsMandatory != cur.mandatory, "obbligatoria")
+	add(str(d.RegulatoryDeadline, cur.deadline), "scadenza_normativa")
+	add(str(d.Driver, cur.driver), "driver")
+	add(str(d.RequestingUnitID, cur.unit), "unita")
+	add(d.EstimateEffortDays != nil && (cur.days == nil || *d.EstimateEffortDays != *cur.days), "giornate")
+	add(str(d.DesiredDate, cur.desired), "data_desiderata")
+	add(d.Currency != nil && *d.Currency != cur.currency, "valuta")
+	return s.eng.CheckDataLocks(ctx, tx, el, keys...)
+}
+
 // changeCheck è ciò che la modifica cambia rispetto a ora.
 type changeCheck struct {
 	approved  *int64 // importo dell'ultima approvazione della richiesta (nil = mai approvata)

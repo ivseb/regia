@@ -24,7 +24,7 @@ export default {
   "errors.validation.projects.contract_supplier": "Il contratto è di un altro fornitore.",
   "errors.validation.projects.tolerance_days": "La tolleranza va da 0 a 365 giorni lavorativi.",
   "errors.validation.projects.tolerance_budget": "La tolleranza sul budget va da 0 a 100%.",
-  "errors.validation.projects.baseline_exists": "Il piano ha già una baseline: per cambiarla serve una change request.",
+  "errors.validation.projects.baseline_exists": "Date e stime di {key} sono fissate dalla baseline {number}: per cambiarle serve una change request, che approvata diventa la baseline successiva.",
   "errors.validation.projects.baseline_empty": "Il piano è vuoto: aggiungi almeno una voce prima di fissare la baseline.",
   "errors.validation.projects.baseline_missing": "Il piano non ha ancora una baseline: fissala prima di chiedere una variazione.",
   "errors.validation.projects.cr_no_policy": "Nessuna politica di approvazione per le change request: configurala in Approvazioni.",

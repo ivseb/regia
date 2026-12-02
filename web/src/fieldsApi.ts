@@ -3,6 +3,7 @@
 // internal/engine/fields*.go e internal/api/fields.go.
 import { call, type Element, type State } from "./api";
 import { tr } from "./i18n/core";
+import type { FieldLock } from "./blocchiApi";
 
 const q = encodeURIComponent;
 
@@ -61,6 +62,10 @@ export type FieldView = {
   visible: boolean;
   required_now: boolean;
   labels?: Record<string, RefLabel>;
+  /** Fase fino a cui il campo si modifica (blocchi per fase). */
+  editable_until?: string;
+  /** Nel dettaglio: il blocco in vigore (sola lettura, con il motivo e il rimedio). */
+  locked?: FieldLock;
 };
 
 export type FieldAssoc = {
@@ -68,6 +73,7 @@ export type FieldAssoc = {
   type_name?: string;
   required: boolean;
   required_from?: string;
+  editable_until?: string;
   visible_when?: string;
   section?: string;
   ordinal: number;
@@ -110,7 +116,7 @@ export type FieldInput = {
   options?: OptionInput[];
 };
 export type OptionInput = { id?: string; name: string; color?: OptionColor; archived?: boolean; labels?: Record<string, string> };
-export type AssocInput = { required: boolean; required_from: string; visible_when: string; section: string; ordinal?: number };
+export type AssocInput = { required: boolean; required_from: string; editable_until?: string; visible_when: string; section: string; ordinal?: number };
 
 export type FieldCatalog = {
   types: { key: string; name: string; module: string; phases: State[] }[];
