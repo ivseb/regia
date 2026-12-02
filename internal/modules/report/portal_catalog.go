@@ -497,6 +497,8 @@ type CatalogConfig struct {
 	Teams      []NamedField    `json:"teams"`
 	Groups     []NamedField    `json:"groups"`
 	Priorities []string        `json:"priorities"`
+	// CanEdit: l'attore configura tutto il catalogo (nuove voci, ordine); le singole voci hanno il loro can_edit.
+	CanEdit bool `json:"can_edit"`
 }
 
 func (s *Service) namedList(ctx context.Context, tx pgx.Tx, q string) ([]NamedField, error) {
@@ -527,7 +529,8 @@ func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for i := range entries {
 		entries[i].CanEdit = scope.Can(engine.AreaPortal, engine.KindPortalEntry, entries[i].Key)
 	}
-	out := &CatalogConfig{Entries: entries, Stored: stored, Types: []AvailableType{}, Standard: []NamedField{}, Priorities: []string{"low", "medium", "high"}}
+	whole := scope.Can(engine.AreaPortal, "", "")
+	out := &CatalogConfig{CanEdit: whole, Entries: entries, Stored: stored, Types: []AvailableType{}, Standard: []NamedField{}, Priorities: []string{"low", "medium", "high"}}
 	rows, err := tx.Query(ctx, `select t.key, t.name from element_types t
 		where t.module in ('strategy', 'core', 'grc') and t.archived_at is null and exists (select 1 from space_types st where st.type_id = t.id)
 		order by t.name`)

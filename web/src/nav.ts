@@ -1,6 +1,7 @@
 // Voci della barra laterale: dai permessi, dai moduli accesi del tenant e dal profilo di menu
 // (revisore) esce l'elenco delle sezioni. La palette ⌘K usa le stesse regole (modules.ts).
 import type { Me } from "./api";
+import { managesAny } from "./responsabiliModel";
 import { tr } from "./i18n/core";
 import { pathVisible } from "./modules";
 import { LISTS } from "./views/lists";
@@ -104,14 +105,14 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
   // DevSecOps: devsecops.admin (chi ha architecture.write lo ha per implicazione) o l'organizzazione.
   const dsoAdmin = has("devsecops.admin", "tenant.admin");
   const config: NavItem[] = [
-    ...(has("process.admin")
-      ? [
-          { to: "/processi", label: tr("shell.nav.processes") },
-          { to: "/configurazione/valutazioni", label: tr("shell.nav.reviewCfg") },
-        ]
-      : []),
+    // Chi è responsabile di un processo, di un questionario, di un catalogo… (config_owners) trova
+    // la voce anche senza il permesso d'area: la modifica è poi per oggetto (can_edit).
+    ...(has("process.admin") || managesAny(me, "processes") ? [{ to: "/processi", label: tr("shell.nav.processes") }] : []),
+    ...(has("process.admin") || managesAny(me, "reviews") ? [{ to: "/configurazione/valutazioni", label: tr("shell.nav.reviewCfg") }] : []),
     // Requisiti: requirements.admin (chi ha process.admin lo ha per implicazione).
-    ...(has("requirements.admin") ? [{ to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") }] : []),
+    ...(has("requirements.admin") || managesAny(me, "requirements") ? [{ to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") }] : []),
+    // Chi approva: per chi è responsabile di un iter (gli altri la trovano dall'indice o dalla pagina del processo).
+    ...(managesAny(me, "approvals") ? [{ to: "/configurazione/chi-approva", label: tr("responsabili.chiApprova.title") }] : []),
     // Campi personalizzati: amministratore dei campi (fields.admin) o del tenant.
     ...(has("fields.admin", "tenant.admin") ? [{ to: "/configurazione/campi", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).
@@ -121,7 +122,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).
     ...(isAdmin ? [{ to: "/configurazione/tipi", label: tr("shell.nav.types") }] : []),
     // Status report e portale (piano, passi 13 e 14): governo del portafoglio o amministratore.
-    ...(has("portfolio.admin", "tenant.admin") ? [{ to: "/configurazione/avanzamento", label: tr("shell.nav.progress") }, { to: "/configurazione/portale", label: tr("configurazione.portale.nav") }] : []),
+    ...(has("portfolio.admin", "tenant.admin") ? [{ to: "/configurazione/avanzamento", label: tr("shell.nav.progress") }] : []),
+    ...(has("portfolio.admin", "tenant.admin") || managesAny(me, "portal") ? [{ to: "/configurazione/portale", label: tr("configurazione.portale.nav") }] : []),
     ...(dsoAdmin
       ? [
           { to: "/configurazione/devsecops", label: tr("shell.nav.devsecops") },

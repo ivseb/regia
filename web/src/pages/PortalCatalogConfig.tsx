@@ -1,6 +1,7 @@
 // Configurazione → Portale: il catalogo delle voci, l'editor visivo del modulo di ciascuna (passi, campi, testi,
 // condizioni di visibilità) con l'anteprima dal vivo, e le regole di instradamento «se… allora assegna…».
 // «Modifica → anteprima → pubblica»: il modulo si salva in bozza e il richiedente vede solo quello pubblicato.
+import { OwnerLine } from "./ResponsabiliUi";
 import { Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -71,6 +72,8 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
     order.mutate(keys);
   };
   const typeName = (k: string) => cfg.types.find((x) => x.key === k)?.name ?? k;
+  // Nuove voci e ordine: chi configura tutto il portale. Chi è responsabile di una voce modifica solo quella.
+  const whole = cfg.can_edit !== false;
   return (
     <>
       <p className="m-0 max-w-2xl text-muted">{t("configurazione.portale.intro")}</p>
@@ -82,6 +85,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
               <span className="text-accent"><CatalogIcon name={e.icon} /></span>
               <span className="flex min-w-0 flex-1 basis-48 flex-col">
                 <span className="font-semibold">{e.label}</span>
+                <OwnerLine area="portal" kind="portal_entry" objectKey={e.key} readOnly={e.can_edit === false} />
                 <span className="text-[12.5px] text-muted">
                   {typeName(e.type)}
                   {e.category && ` · ${e.category}`}
@@ -90,21 +94,21 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
                 </span>
               </span>
               <label className="flex min-h-11 items-center gap-2">
-                <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={e.active} disabled={toggle.isPending}
+                <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={e.active} disabled={toggle.isPending || e.can_edit === false}
                   aria-label={t("configurazione.portale.activeNamed", { name: e.label })} onChange={(x) => toggle.mutate({ key: e.key, active: x.target.checked })} />
                 <span>{t("configurazione.portale.active")}</span>
               </label>
               <span className="flex gap-1">
-                <button type="button" className="btn" disabled={i === 0 || order.isPending} aria-label={t("configurazione.portale.moveUpNamed", { name: e.label })} onClick={() => move(i, -1)}>↑</button>
-                <button type="button" className="btn" disabled={i === cfg.entries.length - 1 || order.isPending} aria-label={t("configurazione.portale.moveDownNamed", { name: e.label })} onClick={() => move(i, 1)}>↓</button>
+                <button type="button" className="btn" disabled={i === 0 || order.isPending || !whole} aria-label={t("configurazione.portale.moveUpNamed", { name: e.label })} onClick={() => move(i, -1)}>↑</button>
+                <button type="button" className="btn" disabled={i === cfg.entries.length - 1 || order.isPending || !whole} aria-label={t("configurazione.portale.moveDownNamed", { name: e.label })} onClick={() => move(i, 1)}>↓</button>
               </span>
-              <button type="button" className="btn" aria-label={t("configurazione.portale.editNamed", { name: e.label })} onClick={() => onOpen(e.key)}>{t("configurazione.portale.edit")}</button>
+              <button type="button" className="btn" disabled={e.can_edit === false} aria-label={t("configurazione.portale.editNamed", { name: e.label })} onClick={() => onOpen(e.key)}>{t("configurazione.portale.edit")}</button>
             </li>
           ))}
         </ul>
         <ErrorNote error={toggle.error ?? order.error} />
       </section>
-      <section className="flex flex-col gap-3" aria-label={t("configurazione.portale.addTitle")}>
+      {whole && <section className="flex flex-col gap-3" aria-label={t("configurazione.portale.addTitle")}>
         <SectionTitle>{t("configurazione.portale.addTitle")}</SectionTitle>
         <form
           className="flex flex-wrap items-end gap-3"
@@ -126,7 +130,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
           <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>{t("configurazione.portale.addButton")}</button>
         </form>
         <ErrorNote error={create.error} />
-      </section>
+      </section>}
     </>
   );
 }

@@ -545,7 +545,9 @@ export const portalRequestRoute = createRoute({
 const progressConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avanzamento", component: ProgressConfig });
 const PortalCatalogConfig = lazyRouteComponent(() => import("./pages/PortalCatalogConfig"), "PortalCatalogConfig");
 const portalCatalogConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/portale", component: PortalCatalogConfig });
-const progressRoutes = [dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
+const ChiApprovaPage = lazyRouteComponent(() => import("./pages/chiApprova/ChiApprovaPage"), "ChiApprovaPage");
+const chiApprovaPageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/chi-approva", component: ChiApprovaPage });
+const progressRoutes = [chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");
@@ -553,8 +555,8 @@ const AuditLog = lazyRouteComponent(() => import("./pages/AuditLog"), "AuditLog"
 const WebhooksPage = lazyRouteComponent(() => import("./pages/Webhooks"), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/PublicLinks"), "PasswordPage");
-type AdminTabKey = "membri" | "ruoli" | "gruppi" | "oggetti" | "identita" | "sicurezza";
-const ADMIN_TAB_KEYS: AdminTabKey[] = ["membri", "ruoli", "gruppi", "oggetti", "identita", "sicurezza"];
+type AdminTabKey = "membri" | "ruoli" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
+const ADMIN_TAB_KEYS: AdminTabKey[] = ["membri", "ruoli", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/persone",

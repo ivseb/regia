@@ -203,6 +203,8 @@ export type CatalogSummary = {
   baselines: Baseline[];
   has_draft: boolean;
   draft_version: number | null;
+  /** La persona può modificare e pubblicare questo catalogo (requirements.admin o responsabile del catalogo). */
+  can_edit?: boolean;
 };
 export type CatalogVersion = {
   id: string;

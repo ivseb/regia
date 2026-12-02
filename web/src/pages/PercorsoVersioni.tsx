@@ -79,7 +79,7 @@ export function VersionNotice({ p }: { p: Percorso }) {
           {t("configurazione.versioni.percorso.noticeMigrate")}
         </Link>
       ) : (
-        <span className="text-muted">{t("configurazione.versioni.percorso.noticeAsk")}</span>
+        <span className="text-muted" data-testid="chiedi-responsabile">{n.owners?.length ? t("responsabili.noticeAskOwner", { who: n.owners.join(", ") }) : t("configurazione.versioni.percorso.noticeAsk")}</span>
       )}
     </div>
   );
@@ -132,7 +132,7 @@ export function ResumeOffer({ p }: { p: Percorso }) {
           <MutError errors={[enable.error]} />
         </>
       ) : (
-        <span className="text-muted">{t("configurazione.versioni.percorso.resumeAsk")}</span>
+        <span className="text-muted" data-testid="chiedi-responsabile">{o.owners?.length ? t("responsabili.resumeAskOwner", { who: o.owners.join(", ") }) : t("configurazione.versioni.percorso.resumeAsk")}</span>
       )}
     </div>
   );

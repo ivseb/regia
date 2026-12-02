@@ -22,19 +22,21 @@ import { ErrorNote, SectionTitle, ago } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
+import { ResponsabiliTab } from "./ResponsabiliConfig";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
 import { SostitutiSection } from "./Sostituti";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 
-export type AdminTab = "membri" | "ruoli" | "gruppi" | "oggetti" | "identita" | "sicurezza";
-export const ADMIN_TABS: AdminTab[] = ["membri", "ruoli", "gruppi", "oggetti", "identita", "sicurezza"];
+export type AdminTab = "membri" | "ruoli" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
+export const ADMIN_TABS: AdminTab[] = ["membri", "ruoli", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
 const TAB_LABELS: Record<AdminTab, string> = {
   get membri() { return tr("configurazione.admin.tab.membri"); },
   get ruoli() { return tr("configurazione.admin.tab.ruoli"); },
   get gruppi() { return tr("configurazione.admin.tab.gruppi"); },
   get oggetti() { return tr("configurazione.admin.tab.oggetti"); },
+  get responsabili() { return tr("responsabili.tab"); },
   get identita() { return tr("identita.tab"); },
   get sicurezza() { return tr("configurazione.admin.tab.sicurezza"); },
 };
@@ -92,6 +94,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       {tab === "ruoli" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "gruppi" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "oggetti" && <StakeholderTab />}
+      {tab === "responsabili" && <ResponsabiliTab />}
       {tab === "identita" && <IdentityTab />}
       {tab === "sicurezza" && <SecurityTab />}
     </>

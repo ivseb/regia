@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, portfolioApi, type AgendaItem, type BodyInput, type GovBody, type MeetingDetail, type MeetingStatus, type MeetingSummary } from "../api";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { managesAll } from "../responsabiliApi";
+import { OwnerLine } from "./ResponsabiliUi";
 import { ErrorNote, SectionTitle, euro } from "../ui";
 import { fmtScore } from "./Evaluation";
 import { useT } from "../i18n/react";
@@ -65,6 +67,9 @@ export function Governance() {
   const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
   const me = useQuery({ queryKey: ["ranking"], queryFn: portfolioApi.ranking }); // can_admin
   const canAdmin = !!me.data?.can_admin;
+  const meUser = useMe();
+  // Creare un organo: chi gestisce tutta la governance. Modificarne uno: anche il suo responsabile (can_edit).
+  const canNew = canAdmin || managesAll(meUser.data, "governance");
 
   return (
     <>
@@ -87,7 +92,7 @@ export function Governance() {
         <section className="flex flex-col gap-2">
           <SectionTitle
             aside={
-              canAdmin && (
+              canNew && (
                 <button className="text-[12px] text-accent underline" onClick={() => setEditing("new")}>
                   {t("lavoro.governance.newBody")}
                 </button>
@@ -109,12 +114,13 @@ export function Governance() {
                       {t("lavoro.governance.pending", { count: b.pending })}
                     </span>
                   )}
-                  {canAdmin && (
+                  {(canAdmin || b.can_edit) && (
                     <button className="ml-auto text-[12px] text-accent underline" onClick={() => setEditing(editing === b ? null : b)}>
                       {editing === b ? t("lavoro.governance.close") : t("lavoro.governance.edit")}
                     </button>
                   )}
                 </div>
+                <OwnerLine area="governance" kind="governance_body" objectKey={b.id} />
                 <div className="flex flex-wrap gap-x-5 gap-y-0.5 text-[12.5px]">
                   <span>
                     <span className="text-muted">{t("lavoro.governance.chair")}</span> {b.chair ?? "—"}

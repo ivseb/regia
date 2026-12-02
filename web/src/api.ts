@@ -34,6 +34,8 @@ export type Me = {
     modules?: Record<string, boolean>;
     /** «auditor»: menu ridotto ai moduli di controllo, in sola lettura. */
     menu_profile?: string;
+    /** Aree e oggetti di configurazione di cui la persona è responsabile (vuoto per chi amministra). */
+    config?: { area: string; all: boolean; objects: { area: string; kind: string; key: string; name: string }[] }[];
   } | null;
 };
 
@@ -374,6 +376,8 @@ export type ProcessInfo = {
   archived: boolean;
   updated_at: string;
   versions: VersionInfo[];
+  /** La persona può modificare e pubblicare questo processo (responsabile del processo o dell'area). */
+  can_edit?: boolean;
   current?: Definition;
   draft?: Definition;
   draft_problems?: Problem[];
@@ -841,6 +845,8 @@ export type GovBody = {
   secretary: string | null;
   quorum: number | null;
   quorum_required: number;
+  /** La persona può modificare l'organo (portfolio.admin o responsabile dell'organo). */
+  can_edit?: boolean;
   approval_limit_cents: number | null;
   // Si può decidere dall'elenco senza aprire la richiesta.
   inline_decision: boolean;
@@ -1384,6 +1390,8 @@ export type ReviewType = {
   deciders: "team" | "lead";
   owner_roles: string[];
   archived: boolean;
+  /** La persona può modificare questo tipo (permesso, responsabile dell'area o del team). */
+  can_edit?: boolean;
 };
 export type TemplateVersion = {
   id: string;

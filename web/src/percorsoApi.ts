@@ -27,6 +27,8 @@ export type PcVersionNotice = {
   ends_at?: string;
   phase_exists: boolean;
   can_migrate: boolean;
+  /** Nomi di chi è responsabile del processo (gruppi o persone); vuoto = l'amministratore. */
+  owners?: string[];
 };
 
 export type PcResumeOffer = {
@@ -38,6 +40,8 @@ export type PcResumeOffer = {
   roles: string[];
   ready: boolean;
   can_enable: boolean;
+  /** Nomi di chi è responsabile del processo; vuoto = l'amministratore. */
+  owners?: string[];
 };
 
 /** «Correggi la fase»: per chi amministra i processi, la richiesta torna in una fase già attraversata. */

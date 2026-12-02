@@ -15,6 +15,7 @@ import {
   type RequirementSettings,
   type RiskLevel,
 } from "../requirementsApi";
+import { OwnerLine } from "./ResponsabiliUi";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
@@ -130,16 +131,19 @@ function CatalogDetail({ catalogKey, cfg }: { catalogKey: string; cfg: Requireme
   const t = useT();
   const qc = useQueryClient();
   const known = cfg.catalogs.some((c) => c.key === catalogKey);
+  // Il responsabile di un catalogo modifica il suo; un catalogo nuovo (non in elenco) solo chi configura tutta l'area.
+  const canEdit = cfg.catalogs.find((c) => c.key === catalogKey)?.can_edit ?? cfg.can_edit;
   const cat = useQuery({ queryKey: ["requirement-config", "catalog", catalogKey], queryFn: () => requirementsApi.catalog(catalogKey), enabled: known, retry: false });
   const c = cat.data;
   const base = c?.draft?.definition ?? c?.current?.definition ?? emptyCatalog();
   // Chi può modificare vede le voci e le baseline nell'editor; gli altri, la versione pubblicata.
-  const shown = cfg.can_edit ? null : (c?.current?.definition ?? (known ? null : emptyCatalog()));
+  const shown = canEdit ? null : (c?.current?.definition ?? (known ? null : emptyCatalog()));
   const initial = base;
   return (
     <div className="grid grid-cols-1 gap-6">
       <div className="flex min-w-0 flex-col gap-5">
         <ErrorNote error={cat.error} />
+        {known && <OwnerLine area="requirements" kind="requirements_catalog" objectKey={catalogKey} readOnly={!canEdit} />}
         {c?.current && (
           <p className="m-0 text-[12.5px] text-muted">
             <Trans
@@ -171,7 +175,7 @@ function CatalogDetail({ catalogKey, cfg }: { catalogKey: string; cfg: Requireme
           </section>
         )}
       </div>
-      {cfg.can_edit && (cat.data || !known) && (
+      {canEdit && (cat.data || !known) && (
         <CatalogEditor
           key={c?.draft?.id ?? c?.current?.id ?? "nuovo"}
           catalogKey={catalogKey}
