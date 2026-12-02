@@ -20,7 +20,7 @@ export default {
   "scheda.action.req_open": { one: "{count} requisito da realizzare", other: "{count} requisiti da realizzare" },
   "scheda.action.req_verify": { one: "{count} requisito da verificare", other: "{count} requisiti da verificare" },
   "scheda.action.risk_over": "Rischio oltre la soglia: {detail}",
-  "scheda.action.blocked": "Per «{who}»: {detail}",
+  "scheda.action.blocked": "Per «{step}»: {detail}",
 
   // Cosa manca (applicazione)
   "scheda.action.no_owner": "Nessun team né responsabile assegnato",

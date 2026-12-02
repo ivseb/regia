@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/errors-moduli1";
 
 export default {
-  "errors.validation.approval.body_not_configured": "The governance board “{body}” isn't configured.",
+  "errors.validation.approval.body_not_configured": "No “{body}” board is configured: create it in Governance, or change who approves in “Who approves”.",
   "errors.validation.approval.engine_unavailable": "The approval engine isn't available.",
   "errors.validation.approval.no_approver": "No approver for “{label}”.",
   "errors.validation.approval.no_approvers_for_case": "The policy “{policy}” has no approvers for this case.",

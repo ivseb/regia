@@ -168,6 +168,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Metriche DORA: ricalcolo orario dei punti di metric_points (DevSecOps, fase 5a).
 	go dsoSvc.RunDora(ctx, rt.db, time.Hour, log)
 	go reviewSvc.RunSLA(ctx, rt.db, 15*time.Minute, log)
+	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/solleciti.go).
+	go approvals.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	go reportSvc.RunReminders(ctx, rt.db, time.Hour, log)
 	// Versioni dei processi programmate: alla data di entrata in vigore la precedente diventa deprecata e
 	// le richieste previste dalla regola di transizione migrano.

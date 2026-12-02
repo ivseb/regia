@@ -3,7 +3,7 @@
 // della domanda e dell'applicazione, persone, approvazioni, storia.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ElementDetail, type Step, type TransitionView } from "../api";
+import { api, type ElementDetail, type GateResult, type Step, type TransitionView } from "../api";
 import { primaryFirst } from "../transitions";
 import { useMe } from "../shell";
 import { Criticality, ErrorNote, SectionTitle, ago, date, euro, euroRange } from "../ui";
@@ -12,6 +12,9 @@ import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { ReassignStep, ReassignedNote } from "./RiassegnaPasso";
+import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
+import type { ApprovalRequestMore } from "../approvazioniApi";
+import { RemedyButton, type Remedy } from "./Rimedio";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -55,14 +58,27 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
         })}
       </div>
       {detail.transitions.some((t) => t.blocked.length > 0) && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
           {detail.transitions
             .filter((t) => t.blocked.length > 0)
-            .map((t) => (
-              <li key={t.to} id={gateId(t.to)} className="text-muted">
-                <span className="font-semibold text-fg">{t.label}</span>: {t.blocked.join("; ")}
-              </li>
-            ))}
+            .map((t) => {
+              // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
+              const failed = (t.gates as (GateResult & { remedy?: Remedy | null })[]).filter((g) => !g.passed && g.message);
+              return (
+                <li key={t.to} id={gateId(t.to)} className="text-muted">
+                  <span className="font-semibold text-fg">{t.label}</span>:{" "}
+                  {failed.length === 0
+                    ? t.blocked.join("; ")
+                    : failed.map((g, i) => (
+                        <span key={g.key + i} className="inline">
+                          {i > 0 && "; "}
+                          {g.message}{" "}
+                          <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={detail.element.key || detail.element.id} />
+                        </span>
+                      ))}
+                </li>
+              );
+            })}
         </ul>
       )}
       {pending && (
@@ -222,14 +238,23 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   return (
     <section ref={ref} className="flex flex-col gap-2">
       <SectionTitle>{t("lavoro.elementsections.approvals")}</SectionTitle>
-      {detail.approvals.map((r) => (
+      {(detail.approvals as ApprovalRequestMore[]).map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5">
           <div className="text-[12px] text-muted">
             {t("lavoro.elementsections.stage", { stage: r.stage })} · {euro(r.amount_cents)} · {decisionName(r.status)}
+            {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
             <StepRow key={st.id} step={st} onDone={onDone} />
           ))}
+          {r.status === "pending" && (r.can_withdraw || r.can_remind || r.due_at) && (
+            <div className="flex flex-col gap-2 pl-4 md:pl-7">
+              <RemindApproval request={r} onDone={onDone} />
+              {r.can_withdraw && (
+                <WithdrawApproval requestId={r.id} kind={r.subject === "budget" ? "budget" : r.subject === "budget_transfer" ? "transfer" : "stage"} onDone={onDone} />
+              )}
+            </div>
+          )}
         </div>
       ))}
     </section>
@@ -384,6 +409,7 @@ export function describe(
     case "created":
       return hn(`created.${s(added?.type)}`) ?? h("created.element");
     case "state":
+      if (added?.withdrawn) return t("ritiro.stateWithdrawn", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       if (added?.corrected) return h("stateCorrected", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       return added?.comment
         ? h("stateComment", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added.comment) })
@@ -393,6 +419,12 @@ export function describe(
     case "stakeholder":
       return h("stakeholder", { role: field ? roleName(field) : "" });
     case "approval":
+      if (field === "withdrawn")
+        return added?.to
+          ? t("ritiro.historyBack", { stage: s(added?.stage ?? ""), to: s(added.to), reason: s(added?.reason ?? "") })
+          : t("ritiro.history", { stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
+      if (field === "reminded") return t("sollecito.history", { stage: s(added?.stage ?? "") });
+      if (field === "overdue") return t("sollecito.historyOverdue", { stage: s(added?.stage ?? "") });
       if (field === "reassigned") return h("approvalReassigned", { from: s(added?.from ?? "?"), to: s(added?.to ?? "?"), reason: s(added?.reason ?? "") });
       return field === "requested"
         ? h("approvalRequested")

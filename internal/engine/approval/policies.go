@@ -682,6 +682,10 @@ func (s *Service) prepare(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	normalize(&before)
 	normalize(next)
+	if next.DueDays < 0 || next.DueDays > maxDueDays {
+		return nil, Policy{}, engine.InvalidParams("validation.chi_approva.due_days", "due_days", map[string]any{"max": maxDueDays},
+			"la scadenza va da 0 (nessuna) a %d giorni lavorativi", maxDueDays)
+	}
 	if !sum.HasOutcomes {
 		next.Outcomes = before.Outcomes
 	}
@@ -703,11 +707,20 @@ func (s *Service) PreviewPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	pv := &Preview{Changes: diffPolicies(before, next, names, sum.HasOutcomes), OpenRequests: sum.OpenRequests, Version: sum.Version}
+	if before.DueDays != next.DueDays {
+		pv.Changes = append(pv.Changes, Change{"due_days_changed", map[string]any{"before": before.DueDays, "after": next.DueDays}})
+	}
 	if len(pv.Changes) == 0 {
 		pv.Changes = append(pv.Changes, Change{Code: "none"})
 	} else if sum.OpenRequests > 0 {
 		pv.Changes = append(pv.Changes, Change{"open_requests", map[string]any{"count": sum.OpenRequests}})
 	}
+	// Ruoli che le richieste aperte non hanno: l'approvazione si fermerebbe all'apertura (G4).
+	gaps, err := roleGaps(ctx, tx, sum.typeID, next)
+	if err != nil {
+		return nil, err
+	}
+	pv.Changes = append(pv.Changes, gaps...)
 	return pv, nil
 }
 

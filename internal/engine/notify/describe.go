@@ -60,9 +60,9 @@ func DescribeLang(lang string, it Item) string {
 		}
 		return t("notify.role")
 	case KindPhase:
-		return t("notify.phase")
+		return describePhase(lang, it, p)
 	case KindApproval:
-		return t("notify.approval")
+		return byEvent(lang, "notify.approval", event, p)
 	case KindReferent:
 		return t("notify.referent")
 	case KindReview:

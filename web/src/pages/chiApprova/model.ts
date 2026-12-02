@@ -104,6 +104,12 @@ export function changeText(c: PolicyChange, f: Fmt): string {
     }
     case "open_requests":
       return f.say("chi.approva.cambia.aperte", { count: Number(p.count ?? 0) });
+    case "due_days_changed":
+      return Number(p.after ?? 0) > 0
+        ? f.say("chi.approva.cambia.scadenza", { prima: Number(p.before ?? 0), dopo: Number(p.after ?? 0) })
+        : f.say("chi.approva.cambia.scadenzaTolta");
+    case "role_missing_open":
+      return f.say("chi.approva.cambia.ruoloMancante", { role: String(p.role ?? ""), count: Number(p.count ?? 0) });
     default:
       return f.say("chi.approva.cambia.nessuno");
   }

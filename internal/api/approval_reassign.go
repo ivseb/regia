@@ -14,6 +14,38 @@ import (
 // (approval.Service.Reassign, internal/engine/approval/riassegna.go).
 func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/approvals/steps/{id}/reassign", inTenant(s.reassignStep))
+	// Ritiro e sollecito di una richiesta di approvazione (verifica di usabilità, B1 e G8):
+	// approval.Service.Withdraw e Remind (internal/engine/approval/ritira.go, solleciti.go).
+	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/withdraw", inTenant(s.withdrawApproval))
+	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/remind", inTenant(s.remindApproval))
+}
+
+func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return s.approvals.Withdraw(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
+	})
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) remindApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return s.approvals.Remind(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) reassignStep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

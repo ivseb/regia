@@ -27,6 +27,7 @@ import { BudgetSource, type SourceLine } from "./budget/BudgetSource";
 import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, kindLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { crumbs } from "../crumbs";
 import { FinanceTabs } from "./portafoglio-ui";
+import { WithdrawApproval } from "./RitiraApprovazione";
 
 // Pagina Finanza (demand.md §9-10, schermate D08 e D09): esercizi, budget e trasferimenti;
 // voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
@@ -431,15 +432,21 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
         <button className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={onClose}>{t("budget.fin.chiudi")}</button>
       </div>
       {d.decision_note && d.status === "draft" && (
-        <p className="m-0 border-l-2 border-danger pl-3 text-[13px]"><span className="font-semibold">{t("budget.fin.respinto")} </span>{d.decision_note}</p>
+        <p className="m-0 border-l-2 border-danger pl-3 text-[13px]">
+          <span className="font-semibold">{d.approval_status === "cancelled" ? t("ritiro.budgetWithdrawn") : t("budget.fin.respinto")} </span>
+          {d.decision_note}
+        </p>
       )}
       {d.status === "submitted" && (
-        <p className="m-0 text-[13px] text-muted">
-          <Trans
-            k="budget.fin.inApproval"
-            slots={{ link: <Link to="/approvazioni" className="text-accent underline">{t("budget.fin.leMieApprovazioni")}</Link> }}
-          />
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-[13px] text-muted">
+            <Trans
+              k="budget.fin.inApproval"
+              slots={{ link: <Link to="/approvazioni" className="text-accent underline">{t("budget.fin.leMieApprovazioni")}</Link> }}
+            />
+          </p>
+          {ov.can_write && d.approval_request_id && <WithdrawApproval requestId={d.approval_request_id} kind="budget" onDone={invalidate} />}
+        </div>
       )}
       <BudgetSource cur={cur} canWrite={ov.can_write} kind={d.kind} budget={{ id: d.id, status: d.status }} lines={sourceLines(lines)} />
       {d.can_edit ? (
@@ -603,6 +610,9 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
             <Td>
               <Status s={t.status} />
               {t.decided_by && <span className="block text-[11.5px] text-muted">{t.decided_by}</span>}
+              {ov.can_write && t.status === "pending" && t.approval_request_id && (
+                <WithdrawApproval requestId={t.approval_request_id} kind="transfer" onDone={invalidate} short />
+              )}
             </Td>
             <Td hide="hidden md:table-cell"><span className="block max-w-80 break-words">{t.reason}</span></Td>
           </tr>

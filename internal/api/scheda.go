@@ -63,6 +63,9 @@ type SummaryAction struct {
 	Tab string `json:"tab,omitempty"`
 	// Mine: l'azione tocca a chi guarda.
 	Mine bool `json:"mine,omitempty"`
+	// Step: il passaggio che il blocco ferma («Chiedi l'approvazione»); Remedy: dove si rimedia (G4).
+	Step   string         `json:"step,omitempty"`
+	Remedy *engine.Remedy `json:"remedy,omitempty"`
 }
 
 type sumDecision struct {
@@ -371,8 +374,20 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 			if !t.Forward {
 				continue
 			}
-			for _, b := range t.Blocked {
-				out.Missing = append(out.Missing, SummaryAction{Kind: "blocked", Detail: b, Who: t.Label})
+			for _, g := range t.Gates {
+				if g.Passed {
+					continue
+				}
+				a := SummaryAction{Kind: "blocked", Detail: g.Message, Step: t.Label, Remedy: g.Remedy}
+				switch {
+				case g.Remedy != nil && g.Remedy.Kind == "tab":
+					a.Tab = g.Remedy.Target
+				case g.Remedy != nil && (g.Remedy.Kind == "field" || g.Remedy.Kind == "estimate"):
+					a.Tab = "dettagli"
+				case g.Remedy == nil && (g.Key == "campi" || g.Key == "campi_esito"):
+					a.Tab = "dettagli"
+				}
+				out.Missing = append(out.Missing, a)
 			}
 			break
 		}

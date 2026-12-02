@@ -128,7 +128,10 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const choices = useQuery({ queryKey: ["chi-approva", "approvers"], queryFn: chiApprovaApi.approvers, staleTime: 60_000 });
   const p = det.data;
   const creating = !id;
-  const saved: Rules = useMemo(() => (p ? { outcomes: { ...p.rules.outcomes }, rules: copyRules(p.rules.rules) } : emptyRules()), [p]);
+  const saved: Rules = useMemo(
+    () => (p ? { outcomes: { ...p.rules.outcomes }, rules: copyRules(p.rules.rules), due_days: p.rules.due_days ?? 0 } : emptyRules()),
+    [p],
+  );
   const { draft, setDraft, dirty, discard } = useBozza<Rules>(saved, id ? `chi-approva.${id}.v${p?.version ?? 0}` : `chi-approva.nuova.${stage}`);
   const [published, setPublished] = useState(false);
   // «Torna a questa versione»: la versione da cui è partita la modifica in corso.
@@ -148,7 +151,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   }, [p, choices.data]);
   const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
   const incomplete = draft.rules.some((r) => r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.member ?? "").trim())));
-  const clean: Rules = { outcomes: draft.outcomes, rules: cleanRules(draft.rules) };
+  const clean: Rules = { outcomes: draft.outcomes, rules: cleanRules(draft.rules), due_days: draft.due_days ?? 0 };
   const sig = JSON.stringify(clean);
   const debounced = useDebounced(sig, 350);
   const preview = useQuery({
@@ -221,6 +224,9 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
       {p?.has_outcomes && (
         <OutcomesLine outcomes={edit ? draft.outcomes : saved.outcomes} phases={p.phases} edit={edit} onChange={(outcomes) => setDraft({ ...draft, outcomes })} />
       )}
+      {(p || creating) && (
+        <DueDays value={(edit ? draft.due_days : saved.due_days) ?? 0} edit={edit} onChange={(due_days) => setDraft({ ...draft, due_days })} />
+      )}
       {edit && (
         <ChangesBar
           dirty={dirty || creating}
@@ -250,7 +256,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
           id={p.id}
           canRestore={canEdit}
           onRestore={(v) => {
-            setDraft({ outcomes: { ...v.rules.outcomes }, rules: copyRules(v.rules.rules) });
+            setDraft({ outcomes: { ...v.rules.outcomes }, rules: copyRules(v.rules.rules), due_days: v.rules.due_days ?? 0 });
             setRestoredFrom(v.version);
             setPublished(false);
             setEditing(true);
@@ -532,6 +538,29 @@ function ApproverPicker({ value, n, names, roles, bodies, onChange }: { value: A
 }
 
 /** Gli esiti in frase: «Se approvata passa in «Pianificazione»». */
+/** Scadenza della decisione in giorni lavorativi: passata, chi decide, chi ha chiesto e i responsabili ricevono l'avviso (G8). */
+function DueDays({ value, edit, onChange }: { value: number; edit: boolean; onChange: (n: number) => void }) {
+  const t = useT();
+  if (!edit)
+    return <p className="m-0 text-[12.5px] text-muted">{value > 0 ? t("chi.approva.scadenza.giorni", { count: value }) : t("chi.approva.scadenza.nessuna")}</p>;
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span>{t("chi.approva.scadenza.label")}</span>
+      <input
+        className="field w-20 py-1 tabular"
+        type="number"
+        min={0}
+        max={60}
+        inputMode="numeric"
+        value={value || ""}
+        placeholder="0"
+        onChange={(e) => onChange(Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))))}
+      />
+      <span className="text-[12.5px] text-muted">{t("chi.approva.scadenza.aiuto")}</span>
+    </label>
+  );
+}
+
 function OutcomesLine({ outcomes, phases, edit, onChange }: { outcomes: Rules["outcomes"]; phases: string[]; edit: boolean; onChange: (o: Rules["outcomes"]) => void }) {
   const t = useT();
   const keys = ["approve", "reject", "defer"] as const;

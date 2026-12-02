@@ -13,6 +13,7 @@ import { Criticality, ErrorNote, Loading, SectionTitle, ago, date, euro, euroRan
 import { lookup, tr } from "../i18n/core";
 import { useT } from "../i18n/react";
 import { fmtNumber } from "../i18n/format";
+import { RemedyButton, announceRemedy, remedyLabel, remedyTab } from "./Rimedio";
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
 export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
@@ -47,7 +48,28 @@ function Stat({ label, value, tone, children }: { label: string; value: ReactNod
 }
 
 function actionText(a: SummaryAction): string {
-  return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "" }) ?? a.kind;
+  return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "", step: a.step ?? a.who ?? "" }) ?? a.kind;
+}
+
+/** Il pulsante di un blocco: porta dove si rimedia (G4), nella scheda giusta o fuori (budget, ruoli). */
+function RemedyOpen({ a, elementKey, onTab }: { a: SummaryAction; elementKey: string; onTab: (t: SummaryTab) => void }) {
+  const t = useT();
+  const r = a.remedy;
+  if (!r) return <ToTab tab={a.tab} onTab={onTab} />;
+  const tab = remedyTab(r);
+  if (!tab) return <RemedyButton remedy={r} elementKey={elementKey} className="btn" />;
+  return (
+    <button
+      type="button"
+      className="btn"
+      onClick={() => {
+        onTab(tab as SummaryTab);
+        announceRemedy(r);
+      }}
+    >
+      {remedyLabel(r, t)}
+    </button>
+  );
 }
 
 /** Elenco di cosa manca: ogni riga dice che cosa, a chi tocca e porta dove si risolve. */
@@ -151,7 +173,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           items={s.missing.filter((a) => a.kind !== "decision")}
           empty={t("scheda.req.missingNone")}
           label={t("scheda.req.missing")}
-          open={(a) => <ToTab tab={a.tab} onTab={onTab} />}
+          open={(a) => (a.kind === "blocked" ? <RemedyOpen a={a} elementKey={detail.element.key || detail.element.id} onTab={onTab} /> : <ToTab tab={a.tab} onTab={onTab} />)}
         />
       </Block>
 

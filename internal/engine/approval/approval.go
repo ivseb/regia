@@ -30,6 +30,8 @@ type Policy struct {
 	} `json:"outcomes"`
 	// Rules: vince la prima la cui condizione è vera.
 	Rules []Rule `json:"rules"`
+	// DueDays: giorni lavorativi entro cui decidere (0 = nessuna scadenza; solleciti.go).
+	DueDays int `json:"due_days,omitempty"`
 }
 
 type Rule struct {
@@ -230,13 +232,18 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 		reqID, el.ID, nullable(policyID), stage, subject, amount, nullable(actor.MemberID)); err != nil {
 		return "", err
 	}
+	if err := setDue(ctx, tx, reqID, policyID); err != nil {
+		return "", err
+	}
 	for i, st := range rule.Steps {
 		for _, a := range st.Approvers {
 			var bodyID *string
 			if a.Body != "" {
 				var id string
 				if err := tx.QueryRow(ctx, "select id from governance_bodies where kind = $1 and not archived limit 1", a.Body).Scan(&id); err != nil {
-					return "", engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": a.Body}, "organo di governance %q non configurato", a.Body)
+					name := bodyKindName(a.Body)
+					return "", engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
+						"nessun organo «%s» configurato: crealo in Governance o cambia chi approva in «Chi approva»", name)
 				}
 				bodyID = &id
 			}
@@ -244,7 +251,12 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 				if n, err := holders(ctx, tx, el.ID, a.Role); err != nil {
 					return "", err
 				} else if n == 0 {
-					return "", engine.Required("approval", "manca il ruolo %q sulla richiesta: assegnalo prima di chiedere l'approvazione", a.Role)
+					name, err := roleDisplayName(ctx, tx, a.Role)
+					if err != nil {
+						return "", err
+					}
+					return "", engine.InvalidParams("validation.approval.role_missing", "approval", map[string]any{"role": name, "role_key": a.Role},
+						"manca «%s» sulla richiesta: assegnalo in Persone e ruoli prima di chiedere l'approvazione", name)
 				}
 			}
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
@@ -532,21 +544,37 @@ type RequestView struct {
 	RequestedAt time.Time  `json:"requested_at"`
 	ClosedAt    *time.Time `json:"closed_at"`
 	Steps       []StepView `json:"steps"`
+	// Subject: «stage_gate», «budget», «budget_transfer»…; RequestedBy: il nome di chi l'ha chiesta.
+	Subject     string  `json:"subject"`
+	RequestedBy *string `json:"requested_by"`
+	// CanWithdraw: chi guarda può ritirare la richiesta (ritira.go).
+	CanWithdraw bool `json:"can_withdraw"`
+	// DueAt e Overdue: scadenza della decisione, se l'iter ne prevede una (solleciti.go).
+	DueAt     *time.Time `json:"due_at"`
+	Overdue   bool       `json:"overdue"`
+	CanRemind bool       `json:"can_remind"`
+	// RemindedAt: l'ultimo sollecito.
+	RemindedAt *time.Time `json:"reminded_at"`
 }
 
 // ForElement elenca le richieste di approvazione di un elemento, la più recente prima.
 func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) ([]RequestView, error) {
-	rows, err := tx.Query(ctx, `select id, stage, status, amount_cents, requested_at, closed_at, subject, coalesce(requested_by::text, '')
-		from approval_requests where element_id = $1 order by requested_at desc`, elementID)
+	rows, err := tx.Query(ctx, `select rq.id, rq.stage, rq.status, rq.amount_cents, rq.requested_at, rq.closed_at, rq.subject, coalesce(rq.requested_by::text, ''),
+		m.display_name, rq.due_at, rq.reminded_at
+		from approval_requests rq left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
+		where rq.element_id = $1 order by rq.requested_at desc`, elementID)
 	if err != nil {
 		return nil, err
 	}
 	selfRequested := map[string]bool{} // separazione dei compiti: chi ha chiesto non decide
+	subjects, requesters := map[string]string{}, map[string]string{}
 	reqs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (RequestView, error) {
 		var v RequestView
-		var subject, by string
-		err := r.Scan(&v.ID, &v.Stage, &v.Status, &v.AmountCents, &v.RequestedAt, &v.ClosedAt, &subject, &by)
-		selfRequested[v.ID] = s.separate[subject] && by != "" && by == actor.MemberID
+		var by string
+		err := r.Scan(&v.ID, &v.Stage, &v.Status, &v.AmountCents, &v.RequestedAt, &v.ClosedAt, &v.Subject, &by, &v.RequestedBy, &v.DueAt, &v.RemindedAt)
+		selfRequested[v.ID] = s.separate[v.Subject] && by != "" && by == actor.MemberID
+		subjects[v.ID], requesters[v.ID] = v.Subject, by
+		v.Overdue = v.Status == "pending" && v.DueAt != nil && v.DueAt.Before(time.Now())
 		return v, err
 	})
 	if err != nil {
@@ -603,6 +631,12 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 		reqs[i].Steps = steps
+	}
+	if err := s.fillWithdraw(ctx, tx, actor, reqs, subjects, requesters, elementID); err != nil {
+		return nil, err
+	}
+	if err := s.fillRemind(ctx, tx, actor, reqs, subjects, requesters, elementID); err != nil {
+		return nil, err
 	}
 	return reqs, s.fillReassign(ctx, tx, actor, reqs)
 }
