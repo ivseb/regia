@@ -51,6 +51,8 @@ const ACTIONS: Record<string, string> = {
   get "element.transition"() { return tr("configurazione.audit.action.element.transition"); },
   get "element.correct_phase"() { return tr("configurazione.audit.action.element.correct_phase"); },
   get "approval.decision"() { return tr("configurazione.audit.action.approval.decision"); },
+  get "delegation.create"() { return tr("configurazione.audit.action.delegation.create"); },
+  get "delegation.revoke"() { return tr("configurazione.audit.action.delegation.revoke"); },
 };
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
@@ -63,6 +65,7 @@ const ACTION_GROUPS: { v: string; label: string }[] = [
   { v: "api_token", get label() { return tr("configurazione.audit.group.api_token"); } },
   { v: "element", get label() { return tr("configurazione.audit.group.element"); } },
   { v: "approval", get label() { return tr("configurazione.audit.group.approval"); } },
+  { v: "delegation", get label() { return tr("configurazione.audit.group.delegation"); } },
   { v: "process", get label() { return tr("configurazione.audit.group.process"); } },
   { v: "finance", get label() { return tr("configurazione.audit.group.finance"); } },
 ];

@@ -11,6 +11,7 @@ import { fmtCurrency, fmtDate, fmtTime } from "../i18n/format";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { weekLabel } from "../tempoApi";
 import { AccessDescribe, AccessNotifLink } from "./access/notif";
+import { dayText } from "../sostitutiApi";
 
 // Notifiche in-app (piano, passo 3): elenco per giorno, lettura, preferenze.
 
@@ -38,6 +39,8 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   automation: { label: "configurazione.regole.notif.label", hint: "configurazione.regole.notif.hint" },
   // Revisione degli accessi (docs/sviluppo/revisione-accessi.md).
   access: { label: "accessi.notif.label", hint: "accessi.notif.hint" },
+  // Sostituti per assenza (docs/sviluppo/sostituti.md).
+  delegation: { label: "sostituti.notif.label", hint: "sostituti.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -215,6 +218,10 @@ export function Describe({ n }: { n: Notification }) {
       return R("project.plain");
     case "access":
       return <AccessDescribe p={p} />;
+    case "delegation": {
+      const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
+      return <Rich k={ev === "named_by" ? "sostituti.notif.named_by" : ev === "revoked" ? "sostituti.notif.revoked" : "sostituti.notif.named"} params={params} />;
+    }
     case "automation":
       return str(p.message) ? (
         <>
@@ -339,6 +346,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <AccessNotifLink payload={n.payload} className={cls} onClick={() => onOpen(n)}>
           {body}
         </AccessNotifLink>
+      ) : n.kind === "delegation" ? (
+        <Link to="/profilo" hash="sostituti" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
       ) : n.kind === "timesheet" ? (
         <Link to="/tempo" search={{ settimana: str(n.payload.week) || undefined, persona: n.payload.event === "submitted" ? str(n.payload.member_id) || undefined : undefined }} className={cls} onClick={() => onOpen(n)}>
           {body}

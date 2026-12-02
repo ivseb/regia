@@ -116,6 +116,8 @@ export type Step = {
   can_decide: boolean;
   // Per un organo vale la sua impostazione «si può decidere in linea»; negli altri casi è vero.
   inline_decision: boolean;
+  /** Nome di chi sostituisci, se puoi decidere il passo solo come sostituto. */
+  on_behalf_of?: string | null;
 };
 export type ApprovalRequest = { id: string; stage: string; status: string; amount_cents: number | null; requested_at: string; steps: Step[] };
 
@@ -281,6 +283,8 @@ export type InboxItem = {
   approval_subject: string;
   timesheet_member: string | null;
   timesheet_week: string | null;
+  /** Nome di chi sostituisci, se il passo arriva solo per sostituzione. */
+  on_behalf_of?: string | null;
 };
 
 export type Member = { id: string; display_name: string; member_type: string };
@@ -543,7 +547,9 @@ export type NotificationKind = "mention" | "comment" | "role" | "phase" | "appro
   // Automazioni: notifica mandata da una regola di processo (azione «notify»).
   | "automation"
   // Revisione degli accessi: voci da rivedere, promemoria, revoche da applicare, scadenze.
-  | "access";
+  | "access"
+  // Sostituti per assenza: nomina e revoca, al sostituto (sostitutiApi.ts).
+  | "delegation";
 export type Notification = {
   id: string;
   kind: NotificationKind;

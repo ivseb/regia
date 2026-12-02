@@ -23,6 +23,7 @@ import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
+import { SostitutiSection } from "./Sostituti";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -605,6 +606,8 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
           <span className="text-[12px] text-muted">{t("configurazione.admin.iTeamSiGestiscono")}</span>
         </section>
       )}
+
+      {x.member_type !== "requester" && <SostitutiSection memberId={x.id} memberName={x.display_name} />}
 
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("configurazione.admin.stato")}</SectionTitle>

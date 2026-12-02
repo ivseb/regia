@@ -287,7 +287,7 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 		return out, err
 	} else if c != nil {
 		return out, engine.InvalidParams("validation.delegation.overlap", "from", map[string]any{"name": c.toName, "from": fmtDay(ctx, c.fromDate), "to": fmtDay(ctx, c.toDate)},
-			"%s ha già %s come sostituto dal %s al %s", fromName, c.toName, fmtDay(ctx, c.fromDate), fmtDay(ctx, c.toDate))
+			"%s ha già %s come sostituto dal %s al %s: revoca quella sostituzione o cambia le date", fromName, c.toName, fmtDay(ctx, c.fromDate), fmtDay(ctx, c.toDate))
 	}
 	// Ciclo: il sostituto ha nominato chi si assenta nello stesso periodo.
 	if c, err := overlapping(ctx, tx, tz, vf, vt, `d.from_member_id = $4 and d.to_member_id = $5`, in.ToMemberID, fromMemberID); err != nil {

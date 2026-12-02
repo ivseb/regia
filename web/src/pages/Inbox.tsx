@@ -7,6 +7,12 @@ import { useT } from "../i18n/react";
 import { useTypeNames } from "../typesApi";
 import { weekLabel } from "../tempoApi";
 
+/** Il passo arriva per sostituzione: «come sostituto di …» (Sostituti.tsx). */
+function OnBehalf({ name }: { name: string }) {
+  const t = useT();
+  return <span className="block text-[12.5px] text-flag" data-testid="inbox-sostituto">{t("sostituti.inbox.onBehalf", { name })}</span>;
+}
+
 export function Inbox() {
   const t = useT();
   const tn = useTypeNames();
@@ -39,6 +45,7 @@ export function Inbox() {
                         {t("lavoro.inbox.timesheetOpen", { name: it.title })}
                         {it.timesheet_week && <span className="font-normal text-muted">· {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}</span>}
                       </Link>
+                      {it.on_behalf_of && <OnBehalf name={it.on_behalf_of} />}
                     </td>
                     <td className="hidden px-3 py-2.5 sm:table-cell">{t("lavoro.inbox.timesheetStage")}</td>
                   </>
@@ -49,6 +56,7 @@ export function Inbox() {
                       <Link to="/e/$key" params={{ key: it.element_key }} search={{ scheda: "approvazioni" }} className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline">
                         {it.title}
                       </Link>
+                      {it.on_behalf_of && <OnBehalf name={it.on_behalf_of} />}
                     </td>
                     <td className="hidden px-3 py-2.5 sm:table-cell">{it.stage}</td>
                   </>
