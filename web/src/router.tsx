@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root } from "./shell";
+import { scorrimentoDaGestire } from "./scorrimento";
 import { Requests } from "./pages/Requests";
 import { NewRequest } from "./pages/NewRequest";
 import { Inbox } from "./pages/Inbox";
@@ -1186,19 +1187,6 @@ const aiRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/ai", component: AiConfigPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/ai/consumo", component: AiUsagePage }), // i18n-ok: codice TypeScript letto come testo
 ];
-
-// Scorrimento della pagina dopo una navigazione. Il router, di suo, riporta la pagina in cima a ogni
-// cambio di indirizzo, anche quando cambia solo la scheda o un filtro (?scheda=…, ?tab=…): chi aveva
-// scorso fino alla barra delle schede si ritrovava in cima senza vedere la scheda aperta. Sulla stessa
-// pagina (stesso percorso) lo scorrimento resta dov'è; cambiando pagina si parte dall'alto, e con
-// «indietro» si torna alla posizione di prima (ripristino dello scorrimento del router).
-let percorsoPrecedente: string | null = null;
-function scorrimentoDaGestire({ location }: { location: { pathname: string; hash?: string } }): boolean {
-  const stessaPagina = percorsoPrecedente === location.pathname;
-  percorsoPrecedente = location.pathname;
-  // Un'ancora (#sezione) sulla stessa pagina deve ancora portare alla sezione.
-  return !stessaPagina || !!location.hash;
-}
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
