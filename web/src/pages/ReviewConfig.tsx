@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
 import { OwnerLine } from "./ResponsabiliUi";
+import { AzioneLink } from "./AzioniPronteLink";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
 import { keyFrom } from "./processEditor/model";
@@ -36,6 +37,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
         title={t("configurazione.review.valutazioni")}
         actions={
           <>
+            {cfg.data?.templates.some((x) => x.can_edit) && <AzioneLink nome="domanda" oggetto={tab === "modelli" ? template : undefined} className="btn no-underline" />}
             <Link to="/configurazione/coinvolgi" className="btn no-underline">
               {t("configurazione.coinvolgi.button")}
             </Link>

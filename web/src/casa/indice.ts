@@ -50,6 +50,12 @@ const DEFS: Def[] = [
   { id: "avvisiOrg", goal: "processes", to: "/configurazione/avvisi", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.avvisiOrg.k" },
   { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.automations.k" },
   { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"], areas: ["reviews"], keywords: "casa.indice.e.reviews.k" },
+  // Azioni pronte (docs/sviluppo/azioni-pronte.md): le stesse cose, in poche domande e con anteprima.
+  { id: "azDomanda", goal: "processes", to: "/configurazione/azioni/domanda", perms: ["process.admin"], areas: ["reviews"], keywords: "casa.indice.e.azDomanda.k" },
+  { id: "azCampo", goal: "processes", to: "/configurazione/azioni/campo", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.azCampo.k" },
+  { id: "azIndietro", goal: "processes", to: "/configurazione/azioni/indietro", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.azIndietro.k" },
+  { id: "azSla", goal: "devsecops", to: "/configurazione/azioni/sla", perms: ["devsecops.admin", "tenant.admin"], areas: ["devsecops"], keywords: "casa.indice.e.azSla.k" },
+  { id: "azNorma", goal: "compliance", to: "/configurazione/azioni/norma", perms: ["grc.admin"], editPerms: ["grc.admin"], keywords: "casa.indice.e.azNorma.k" },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },
   { id: "progress", goal: "processes", to: "/configurazione/avanzamento", perms: ["portfolio.admin", "tenant.admin"] },
   { id: "portal", goal: "processes", to: "/configurazione/portale", perms: ["portfolio.admin", "tenant.admin"], areas: ["portal"] },

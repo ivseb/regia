@@ -49,15 +49,15 @@ var Aree = []string{
 // tutte le «p.qualcosa». Un'azione deve ricadere in un solo prefisso di un'sola area (o in
 // prefissi annidati della stessa area): il test lo controlla.
 var prefissiArea = map[string][]string{
-	AreaProcessi:     {"process", "coinvolgi", "avvio.process", "notification_rule"},
-	AreaValutazioni:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard"},
+	AreaProcessi:     {"process", "coinvolgi", "avvio.process", "notification_rule", "azione_pronta.campo", "azione_pronta.indietro"},
+	AreaValutazioni:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "azione_pronta.domanda"},
 	AreaRequisiti:    {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy"},
-	AreaDevSecOps:    {"devsecops", "release_gate"},
+	AreaDevSecOps:    {"devsecops", "release_gate", "azione_pronta.sla"},
 	AreaApprovazioni: {"approval"},
 	AreaPortale:      {"portal"},
 	AreaGovernance:   {"governance"},
 	AreaRischi:       {"risk", "risk_matrix", "risk_policy", "risk_settings", "risk_config"},
-	AreaGRC: {"grc", "privacy", "incident", "incident_scheme", "regulatory_notification", "continuity", "impact",
+	AreaGRC: {"grc", "azione_pronta.norma", "privacy", "incident", "incident_scheme", "regulatory_notification", "continuity", "impact",
 		"ict_contract", "ict_entity", "ict_provider", "ict_register"},
 	AreaFinanza:      {"budget", "cost", "rate", "exchange_rate", "funding_source", "finance", "fiscal_year", "cost_category"},
 	AreaPersone:      {"member", "role", "group", "delegation", "stakeholder_role", "config_owner", "org", "org_unit"},

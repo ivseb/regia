@@ -17,6 +17,7 @@ import { validateListSearch, type ListSearch } from "./views/ElementList";
 import { Lists } from "./pages/Lists";
 import { ListsIndex } from "./pages/ListsIndex";
 import { NotFound } from "./pages/NotFound";
+import { isAzione } from "./azioniProntaModel";
 import { Loading } from "./ui";
 import { api } from "./api";
 import { isAuditorProfile, moduleOn } from "./modules";
@@ -387,6 +388,26 @@ const ConfigHome = lazyRouteComponent(() => import("./pages/ConfigHome"), "Confi
 // Procedura guidata «Coinvolgi un team» (ondata semplicità).
 const CoinvolgiPage = lazyRouteComponent(() => import("./pages/Coinvolgi"), "CoinvolgiPage");
 const coinvolgiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/coinvolgi", component: CoinvolgiPage });
+// Azioni pronte: una pagina per tutte (/configurazione/azioni/<nome>?oggetto=<chiave>&fase=<fase>).
+const AzionePageLazy = lazy(() => import("./pages/AzioniPronte").then((m) => ({ default: m.AzionePage })));
+const azioneRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/azioni/$nome",
+  validateSearch: (s: Record<string, unknown>): { oggetto?: string; fase?: string } => ({
+    oggetto: typeof s.oggetto === "string" && s.oggetto ? s.oggetto : undefined,
+    fase: typeof s.fase === "string" && s.fase ? s.fase : undefined,
+  }),
+  component: function AzioneRoute() {
+    const { nome } = azioneRoute.useParams();
+    const search = azioneRoute.useSearch();
+    if (!isAzione(nome)) return <NotFound />;
+    return (
+      <Suspense fallback={<Loading className="px-4 py-6 text-muted md:px-7" />}>
+        <AzionePageLazy key={nome} nome={nome} search={search} />
+      </Suspense>
+    );
+  },
+});
 const configHomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione", component: ConfigHome });
 // Configurazione → Campi personalizzati (fields.admin o tenant.admin), caricata alla prima visita.
 const FieldsConfig = lazyRouteComponent(() => import("./pages/FieldsConfig"), "FieldsConfig");
@@ -1217,6 +1238,7 @@ export const router = createRouter({
     configHomeRoute,
     ...guidaAdminRoutes,
     coinvolgiRoute,
+    azioneRoute,
     ...projectRoutes,
     ...aiRoutes,
   ]),

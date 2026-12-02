@@ -41,6 +41,12 @@ const DEFS: Def[] = [
   { id: "avvisiOrg", text: "casa.cosaFare.q.avvisiOrg", hint: "casa.cosaFare.q.avvisiOrg.h", to: "/configurazione/avvisi", perms: ["process.admin"], areas: ["processes"] },
   { id: "norma", text: "casa.cosaFare.q.norma", to: "/conformita", search: { tab: "regole" }, perms: ["grc.admin"] },
   { id: "rilascio", text: "casa.cosaFare.q.rilascio", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"] },
+  // Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande, anteprima in frasi, conferma.
+  { id: "azDomanda", text: "casa.cosaFare.q.azDomanda", to: "/configurazione/azioni/domanda", perms: ["process.admin", "tenant.admin"], areas: ["reviews"] },
+  { id: "azCampo", text: "casa.cosaFare.q.azCampo", to: "/configurazione/azioni/campo", perms: ["process.admin", "tenant.admin"], areas: ["processes"] },
+  { id: "azIndietro", text: "casa.cosaFare.q.azIndietro", to: "/configurazione/azioni/indietro", perms: ["process.admin", "tenant.admin"], areas: ["processes"] },
+  { id: "azSla", text: "casa.cosaFare.q.azSla", to: "/configurazione/azioni/sla", perms: ["devsecops.admin", "tenant.admin"], areas: ["devsecops"] },
+  { id: "azNorma", text: "casa.cosaFare.q.azNorma", to: "/configurazione/azioni/norma", perms: ["grc.admin", "tenant.admin"] },
   { id: "sistema", text: "casa.cosaFare.q.sistema", to: "/configurazione", hash: "obiettivo-integrations", perms: ["tenant.admin"] },
 ];
 

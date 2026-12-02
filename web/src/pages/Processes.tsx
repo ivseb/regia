@@ -6,6 +6,7 @@ import { api, ApiError, processEditorApi, type Definition, type ProcessInfo, typ
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
+import { AzioniOggetto } from "./AzioniPronteLink";
 import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading } from "../ui";
 import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
@@ -564,6 +565,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
       />
       <div className="flex flex-col gap-8 px-4 md:px-7 pb-10">
         {proc.description && <p className="m-0 max-w-3xl text-muted">{proc.description}</p>}
+        {proc.can_edit !== false && <AzioniOggetto nomi={["campo", "indietro"]} oggetto={proc.key} />}
         <Settings proc={proc} />
         <Versions proc={proc} selected={selected} onSelect={setShown} onRestored={() => {
           // L'editor, se è aperto, si rimonta dalla bozza nuova senza riscriverla con i suoi cambiamenti non salvati.
