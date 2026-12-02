@@ -1,6 +1,6 @@
 # Configurazione delegata
 
-Le configurazioni devono poter passare ai responsabili d'area (sicurezza, architetture, PMO, legale…), che non sono tecnici. Questa pagina raccoglie la prima e la seconda ondata; le successive riguardano i responsabili per area e per oggetto, l'approvazione a quattro occhi e il ripristino delle versioni.
+Le configurazioni devono poter passare ai responsabili d'area (sicurezza, architetture, PMO, legale…), che non sono tecnici. Questa pagina raccoglie le prime tre ondate; la quarta riguarda l'approvazione a quattro occhi, il ripristino delle versioni e il registro per area.
 
 ## «Correggi la fase» (R1)
 
@@ -41,3 +41,9 @@ Guida per chi usa Regia: [Approvazioni](../approvazioni.md).
 ## Linguaggio (R5)
 
 Nei testi di configurazione il gate di processo è «controllo» (il gate di rilascio DevSecOps resta «gate»), l'override è «deroga», la migrazione è «sposta le richieste alla versione nuova»; i JSON stanno sotto «Opzioni avanzate», chiuso. I termini sono in `web/src/i18n/GLOSSARIO.md`.
+
+## Terza ondata: responsabili, permessi separati, riservatezza
+
+- [Responsabili della configurazione](responsabili-configurazione.md): `config_owners` (migrazione 0166) per area o per oggetto, con titolare gruppo o persona; `engine.CanConfigure(ctx, tx, actor, area, kind, key)` è l'unico punto che decide (amministratore, permesso globale dell'area, incarico d'area, incarico sull'oggetto, responsabile del team valutatore). Gli incarichi sull'area intera dei requisiti e di DevSecOps valgono il permesso dell'area (`internal/platform/auth/config_owners.go`).
+- Permessi separati: `requirements.admin` (`rbac/requisiti.go`) e `devsecops.admin` (`rbac/devsecops.go`), con le implicazioni di compatibilità `process.admin ⇒ requirements.admin` e `architecture.write ⇒ devsecops.admin` in `rbac.Implied`, applicate solo da `rbac.Expand` nel calcolo dei permessi del membro (`loadTenant`, `memberPermissions`) e dei token. `approval.AdminPerm` passa `@exception` a `requirements.admin` e `@vuln_exception`/`@gate_override` a `devsecops.admin`. L'import di un pacchetto dei requisiti salta le modifiche ai processi se manca `process.admin`. Test: `internal/itest/permessi_separati_test.go`, `TestImplicazioni` e `TestDescrizioniComincianoConVerbo` in `rbac`.
+- [Riservatezza della richiesta](riservatezza.md): `elements.confidential_root_id` e `element_visibility` (migrazione 0167), `app.viewer` impostato da `db.InTenant`, filtro in `CanRead`, nel piano delle query e nelle query dei moduli (`engine.ConfOK`). Le radici annidate (un figlio marcato a sé) tengono il loro elenco: la propagazione si ferma lì.

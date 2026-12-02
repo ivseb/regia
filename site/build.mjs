@@ -89,7 +89,7 @@ const { docs, assets: docAssets } = loadDocs();
 // nuova che non è in nessun gruppo finisce in «Altre guide», in fondo: va aggiunta qui.
 const GUIDE_GROUPS = [
   ["start", ["come-funziona", "novita", "operativo", "import"]],
-  ["access", ["identita-aziendale", "revisione-accessi"]],
+  ["access", ["identita-aziendale", "revisione-accessi", "responsabili-configurazione", "riservatezza"]],
   ["ai", ["ai", "ai-mcp"]],
   ["process", ["approvazioni", "valutazioni", "automazioni"]],
   ["devsecops", ["rilasci", "test-management", "devsecops-api"]],
@@ -107,6 +107,8 @@ const GUIDE_BLURB = {
   import: "Portare in Regia progetti da Jira, YouTrack o un foglio di calcolo.",
   "identita-aziendale": "Accesso con il login aziendale, gruppi dell'IdP e SCIM.",
   "revisione-accessi": "Campagne di revisione, scadenze e accessi alle applicazioni.",
+  "responsabili-configurazione": "Chi configura cosa: responsabili per area e per oggetto, permessi dei requisiti e di DevSecOps.",
+  riservatezza: "Richieste riservate: chi le vede e dove restano nascoste.",
   ai: "Fornitori, livelli, budget, assistente e funzioni dell'AI.",
   "ai-mcp": "Collegare Claude Desktop, Claude Code o un IDE con il server MCP.",
   approvazioni: "Chi approva cosa, sostituti per assenza e passi fermi da riassegnare.",
@@ -130,9 +132,9 @@ const GUIDE_BLURB = {
 // Note per sviluppatori raggruppate per area (stesso principio: una nota nuova va aggiunta qui).
 const DEV_GROUPS = [
   ["d_base", ["sviluppo", "esercizio", "interfaccia", "testi-e-lingue", "etichette-lingua", "test", "organizzazioni", "primo-avvio", "visita-guidata", "modello-persona-sola", "ambiente-prova"]],
-  ["d_access", ["accessi", "identita-aziendale", "revisione-accessi"]],
+  ["d_access", ["accessi", "identita-aziendale", "revisione-accessi", "riservatezza"]],
   ["d_demand", ["demand", "percorso-richiesta", "governance", "cabina-portafoglio", "catalogo-portale", "scorecard-catalogo", "budget-collegamento"]],
-  ["d_process", ["processi-guidati", "regole-frase", "automazioni", "coinvolgi-team", "percorso-guidato-mappa", "versioni-vigore", "configurazione-delegata", "chi-approva", "sostituti", "riassegna-passo"]],
+  ["d_process", ["processi-guidati", "regole-frase", "automazioni", "coinvolgi-team", "percorso-guidato-mappa", "versioni-vigore", "configurazione-delegata", "chi-approva", "sostituti", "riassegna-passo", "responsabili-configurazione"]],
   ["d_work", ["progetti", "valutazioni-progetto", "lavoro", "board-team", "tipi-lavoro", "timesheet-approvazioni"]],
   ["d_devsecops", ["devsecops", "commit-elementi", "requisiti", "test-management"]],
   ["d_grc", ["grc", "controlli-vivi", "vista-dpo", "spazio-auditor", "continuita"]],

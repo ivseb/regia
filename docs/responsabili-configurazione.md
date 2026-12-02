@@ -67,6 +67,19 @@ Chi ha già il permesso di un'area continua a poter fare tutto in quell'area. Pe
 
 Assegnare un responsabile **aggiunge** poteri a una persona. Non ne toglie a nessuno.
 
+## Permessi per i requisiti e per DevSecOps
+
+I requisiti e DevSecOps hanno ora un permesso tutto loro. Prima bisognava dare permessi molto più larghi.
+
+- **Configurare i requisiti**: cataloghi dei requisiti, baseline e regole delle deroghe. Prima serviva il permesso di configurare i processi.
+- **Configurare DevSecOps**: regole del gate di rilascio, tempi per correggere le vulnerabilità, politica della pipeline e soglie DORA. Prima serviva il permesso di gestire il catalogo dell'architettura.
+
+Ci sono due ruoli pronti: **Responsabile dei requisiti** e **Responsabile DevSecOps**. Li trovi in **Configurazione** → **Persone** → **Ruoli**.
+
+Chi aveva già il permesso di prima non perde niente. Chi configura i processi configura anche i requisiti. Chi gestisce il catalogo dell'architettura configura anche DevSecOps. Vale anche per i token API.
+
+Nella pagina dei ruoli i permessi sono divisi per area. Sotto ognuno c'è una frase che comincia con «Chi ha questo permesso…» e spiega cosa permette.
+
 ## Quando serve chiedere a qualcuno
 
 Se una richiesta è su una versione vecchia del processo e non puoi spostarla, Regia ti dice a chi chiedere: **il nome di chi è responsabile di quel processo**. Se non c'è nessuno, ti dice di chiedere all'amministratore.
