@@ -508,6 +508,12 @@ type StepView struct {
 	// InlineDecision: si può decidere dall'elenco senza aprire il pacchetto. Per un passo di un
 	// organo vale l'impostazione dell'organo; negli altri casi è sempre vero.
 	InlineDecision bool `json:"inline_decision"`
+	// CanReassign e Reassigned…: riassegnazione di un passo fermo (riassegna.go, fillReassign).
+	CanReassign    bool       `json:"can_reassign"`
+	ReassignedFrom *string    `json:"reassigned_from"` // chi decideva prima, come lo si leggeva
+	ReassignedBy   *string    `json:"reassigned_by"`   // nome di chi l'ha riassegnato
+	ReassignedAt   *time.Time `json:"reassigned_at"`
+	ReassignReason *string    `json:"reassign_reason"`
 }
 
 type RequestView struct {
@@ -585,7 +591,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		reqs[i].Steps = steps
 	}
-	return reqs, nil
+	return reqs, s.fillReassign(ctx, tx, actor, reqs)
 }
 
 // InboxItem è un passo che attende la decisione dell'attore.
