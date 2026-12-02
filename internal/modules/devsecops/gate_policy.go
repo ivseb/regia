@@ -518,6 +518,10 @@ func (s *Service) SaveApprovers(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	} else {
 		raw, _ := json.Marshal(map[string]any{"rules": []approval.Rule{{Steps: steps}}})
+		// Storico di «Chi approva»: la versione in vigore resta per le richieste già aperte.
+		if err := approval.RecordStageVersion(ctx, tx, actor.MemberID, gateOverrideStage); err != nil {
+			return nil, err
+		}
 		tag, err := tx.Exec(ctx, "update approval_policies set rules = $2, active = true where stage = $1", gateOverrideStage, raw)
 		if err != nil {
 			return nil, err

@@ -224,8 +224,9 @@ func (s *Service) OpenSubjectWith(ctx context.Context, tx pgx.Tx, actor engine.A
 func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
 	amount *int64, rule Rule) (string, error) {
 	reqID := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`,
+	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
+	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3))`,
 		reqID, el.ID, nullable(policyID), stage, subject, amount, nullable(actor.MemberID)); err != nil {
 		return "", err
 	}
@@ -477,8 +478,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	}
 	var p Policy
 	if policyID != "" {
-		var raw []byte
-		if err := tx.QueryRow(ctx, "select rules from approval_policies where id = $1", policyID).Scan(&raw); err != nil {
+		// Gli esiti della versione con cui la richiesta si è aperta (policies.go).
+		raw, err := requestRules(ctx, tx, reqID, policyID)
+		if err != nil {
 			return err
 		}
 		if err := json.Unmarshal(raw, &p); err != nil {

@@ -181,6 +181,7 @@ type NamedKey struct {
 
 // PolicyInfo è una politica di approvazione attiva, per fase.
 type PolicyInfo struct {
+	ID       string            `json:"id"` // per aprirla in «Chi approva»
 	Name     string            `json:"name"`
 	Stage    string            `json:"stage"`
 	Type     string            `json:"type,omitempty"` // vuoto = vale per tutti i tipi
@@ -247,7 +248,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		select p.name, p.stage, coalesce(t.key, ''), p.rules
+		select p.id::text, p.name, p.stage, coalesce(t.key, ''), p.rules
 		from approval_policies p left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
 		where p.active and (p.type_id = $1 or p.type_id is null)
 		order by lower(p.stage), p.type_id nulls last, p.name`, typeID)
@@ -257,7 +258,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	m.Policies = []PolicyInfo{}
 	var pi PolicyInfo
 	var raw []byte
-	if _, err := pgx.ForEachRow(rows, []any{&pi.Name, &pi.Stage, &pi.Type, &raw}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&pi.ID, &pi.Name, &pi.Stage, &pi.Type, &raw}, func() error {
 		var body struct {
 			Outcomes map[string]string `json:"outcomes"`
 		}
