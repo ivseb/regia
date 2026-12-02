@@ -514,7 +514,7 @@ func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	rows, err := tx.Query(ctx, `select t.name, t.version, t.vendor, t.category, coalesce(to_char(t.end_of_support, 'YYYY-MM-DD'), ''),
 		coalesce(to_char(t.end_of_life, 'YYYY-MM-DD'), ''),
 		coalesce((select array_agg(coalesce(a.code, s.key || '-' || e.number) order by e.title) from application_technologies at
-		  join elements e on e.tenant_id = at.tenant_id and e.id = at.application_id and e.deleted_at is null
+		  join elements e on e.tenant_id = at.tenant_id and e.id = at.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		  join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		  join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		  where at.technology_id = t.id), '{}')
@@ -526,7 +526,7 @@ func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	trows, err := tx.Query(ctx, `select coalesce(a.code, s.key || '-' || e.number), a.time_rating, a.time_note from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where a.time_rating is not null order by e.title`)
 	if err != nil {

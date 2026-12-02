@@ -165,7 +165,7 @@ func (s *Service) releaseItems(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		from (select c.element_id, count(*)::int as n, max(c.committed_at) as last_at from element_commits c
 			where c.service_id = $1 and ($2::timestamptz is null or c.committed_at > $2) and c.committed_at <= $3
 			group by c.element_id) x
-		join elements e on e.tenant_id = app_tenant() and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = app_tenant() and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -319,7 +319,7 @@ func (s *Service) ProductionOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			select e.id, 0 from elements e where e.id = $1
 			union all
 			select c.id, d.depth + 1 from elements c join d on c.parent_id = d.id
-			where c.tenant_id = app_tenant() and c.deleted_at is null and d.depth < 5
+			where c.tenant_id = app_tenant() and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and d.depth < 5
 		)
 		select e.id::text, coalesce(sp.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')
 		from d join elements e on e.tenant_id = app_tenant() and e.id = d.id

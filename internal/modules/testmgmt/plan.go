@@ -51,7 +51,7 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 	}
 	// Casi dello spazio (per «Tutti i casi» e, tolti quelli nelle cartelle, «Senza cartella»).
 	if err := tx.QueryRow(ctx, `select count(*) from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.space_id = $1 and t.key = $2 and e.deleted_at is null and e.number is not null`, sp.ID, CaseType).Scan(&p.Space.Cases); err != nil {
+		where e.space_id = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null`, sp.ID, CaseType).Scan(&p.Space.Cases); err != nil {
 		return nil, err
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
@@ -90,9 +90,9 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join ext_test_case x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null
+		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 		left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-		where ` + strings.Join(where, " and ")
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and ` + strings.Join(where, " and ")
 	if err := tx.QueryRow(ctx, "select count(*)"+from, args...).Scan(&p.Total); err != nil {
 		return nil, err
 	}
@@ -218,9 +218,9 @@ func (s *Service) CoverageOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			coalesce(x.kind, 'manual'), x.folder_id, coalesce(jsonb_array_length(x.steps), 0),
 			case when t.id = $1 then null else t.id::text end, st.key || '-' || t.number, t.title
 		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id and t.deleted_at is null
+		join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id and t.deleted_at is null and (t.confidential_root_id is null or conf_viewer_ok(t.confidential_root_id))
 		join spaces st on st.tenant_id = t.tenant_id and st.id = t.space_id
-		join elements c on c.tenant_id = r.tenant_id and c.id = r.source_id and c.deleted_at is null and c.number is not null
+		join elements c on c.tenant_id = r.tenant_id and c.id = r.source_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.number is not null
 		join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
 		left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
 		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id

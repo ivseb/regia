@@ -219,7 +219,7 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 		         where a.tenant_id = e.tenant_id and a.body_id = $2 and rq.element_id = e.id),
 		       i.outcome, i.note, i.conditions, dm.display_name, i.decided_at
 		from meeting_items i
-		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = i.tenant_id and e.id = i.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
@@ -275,7 +275,7 @@ func proposals(ctx context.Context, tx pgx.Tx, bodyID, meetingID string) ([]Prop
 		from approval_step_assignees a
 		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id

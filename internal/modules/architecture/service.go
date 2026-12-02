@@ -194,14 +194,14 @@ const selectApp = `
 	       a.owner_team_id, t.name,
 	       coalesce((select array_agg(ae.title order by ae.title) from relations r
 	                 join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
-	                 join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null
+	                 join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 	                 where r.target_id = e.id), '{}')
 	from elements e
 	join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-	where e.deleted_at is null`
+	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
 
 func scanApps(rows pgx.Rows) ([]Application, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Application, error) {
@@ -413,7 +413,7 @@ func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join org_units u on u.tenant_id = x.tenant_id and u.id = x.owner_unit_id
-		where e.deleted_at is null order by e.title`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`)
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +435,7 @@ func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 		select r.source_id, e.id, s.key || '-' || e.number, a.code, e.title, rt.key, t.name, a.criticality
 		from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
@@ -493,7 +493,7 @@ func (s *Service) createAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor
 func assetByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `select e.id from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		where lower(e.title) = lower($1) and e.deleted_at is null limit 1`, strings.TrimSpace(name)).Scan(&id)
+		where lower(e.title) = lower($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) limit 1`, strings.TrimSpace(name)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -536,7 +536,7 @@ func unrelate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKeys []stri
 func isType(ctx context.Context, tx pgx.Tx, id, typeKey string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id::text = $1 and t.key = $2 and e.deleted_at is null)`, id, typeKey).Scan(&ok)
+		where e.id::text = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, id, typeKey).Scan(&ok)
 	return ok, err
 }
 

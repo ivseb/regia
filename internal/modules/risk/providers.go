@@ -248,7 +248,7 @@ const providerStatsSQL = `
 	select p.element_id::text,
 	  (select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'provided_by'
 	     join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.source_id and a.supports_critical_function
-	     join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null
+	     join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 	     where r.target_id = p.element_id) as critical_apps,
 	  exists (select 1 from ict_contracts c where c.provider_element_id = p.element_id and c.supports_critical_function) as critical_contract,
 	  (select count(*) from ict_contracts c where c.provider_element_id = p.element_id) as contracts,
@@ -298,7 +298,7 @@ type Provider struct {
 const selectProvider = `
 	select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), p.legal_name, p.lei, p.country, p.provider_type, p.is_intragroup, p.substitutability
 	from ext_ict_provider p
-	join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null
+	join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
 
@@ -359,7 +359,7 @@ func (s *Service) Providers(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	arows, err := tx.Query(ctx, `select r.target_id::text, e.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null order by e.title`, RelProvidedBy)
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`, RelProvidedBy)
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +435,7 @@ const selectContract = `
 	       c.data_locations, c.processing_locations, c.subcontractors, c.exit_strategy, c.exit_tested_on, c.governing_law, c.auto_renewal,
 	       c.rto_minutes, c.rpo_minutes
 	from ict_contracts c
-	join elements e on e.tenant_id = c.tenant_id and e.id = c.provider_element_id and e.deleted_at is null
+	join elements e on e.tenant_id = c.tenant_id and e.id = c.provider_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id`
 
 func (s *Service) scanContracts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, noticeDays int) ([]Contract, error) {
@@ -896,7 +896,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 		join ext_risk x on x.tenant_id = r.tenant_id and x.element_id = r.source_id
 		join risk_matrices m on m.tenant_id = x.tenant_id and m.id = x.matrix_id
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where r.target_id = $1 and x.residual_score > m.appetite_score and coalesce(o.category, '') not in ('done', 'cancelled')`, el.ID, RelRiskOf).Scan(&over); err != nil {
 		return err

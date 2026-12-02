@@ -101,10 +101,10 @@ type Info struct {
 const selectInfo = `
 	select x.element_id::text, s.key || '-' || e.number, e.title, e.body_text, x.scope, x.origin, x.category, x.stage, coalesce(o.name, ''),
 	       x.request_id::text, rs.key || '-' || re.number, re.title,
-	       (select ss.key || '-' || ie.number from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where ie.id = x.impact_id),
-	       (select ap.title from ext_impact xi join elements ap on ap.tenant_id = xi.tenant_id and ap.id = xi.application_id where xi.element_id = x.impact_id),
-	       (select ss.key || '-' || ve.number from elements ve join spaces ss on ss.tenant_id = ve.tenant_id and ss.id = ve.space_id where ve.id = x.review_id),
-	       (select ve.title from elements ve where ve.id = x.review_id),
+	       (select ss.key || '-' || ie.number from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.id = x.impact_id),
+	       (select ap.title from ext_impact xi join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id where xi.element_id = x.impact_id),
+	       (select ss.key || '-' || ve.number from elements ve join spaces ss on ss.tenant_id = ve.tenant_id and ss.id = ve.space_id where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
+	       (select ve.title from elements ve where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
 	       (select p.text from review_prescriptions p where p.id = x.prescription_id),
 	       x.catalog_key, (select c.name from requirement_catalogs c where c.key = x.catalog_key and c.version = x.catalog_version),
 	       x.catalog_version, x.catalog_item_key, x.baseline_key,
@@ -112,10 +112,10 @@ const selectInfo = `
 	       t.name, t.key, x.verifier_role, (select r.name from stakeholder_roles r where r.key = x.verifier_role),
 	       to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
 	from ext_requirement x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id
+	join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
 	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 	left join review_teams t on t.tenant_id = x.tenant_id and t.id = x.verifier_team_id
 	where x.element_id = $1`
@@ -297,11 +297,11 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 
 func verifications(ctx context.Context, tx pgx.Tx, requirementID string) ([]VerificationView, error) {
 	rows, err := tx.Query(ctx, `select v.id::text, s.key || '-' || ie.number, v.outcome, v.method, v.collector, v.note, v.links, v.attachment_ids::text[],
-		(select ss.key || '-' || ee.number from elements ee join spaces ss on ss.tenant_id = ee.tenant_id and ss.id = ee.space_id where ee.id = v.evidence_element_id),
-		(select ee.title from elements ee where ee.id = v.evidence_element_id),
+		(select ss.key || '-' || ee.number from elements ee join spaces ss on ss.tenant_id = ee.tenant_id and ss.id = ee.space_id where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
+		(select ee.title from elements ee where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
 		m.display_name, v.verified_at, v.signature
 		from requirement_verifications v
-		join elements ie on ie.tenant_id = v.tenant_id and ie.id = v.impact_id
+		join elements ie on (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.tenant_id = v.tenant_id and ie.id = v.impact_id
 		join spaces s on s.tenant_id = ie.tenant_id and s.id = ie.space_id
 		left join members m on m.tenant_id = v.tenant_id and m.id = v.verified_by
 		where v.requirement_id = $1 order by v.verified_at desc, v.id`, requirementID)
@@ -844,15 +844,15 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		from applicability c
 		join mine on mine.element_id = c.requirement_element_id
 		join ext_requirement x on x.tenant_id = c.tenant_id and x.element_id = c.requirement_element_id and x.stage <> 'not_applicable'
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join elements ie on ie.tenant_id = c.tenant_id and ie.id = c.target_element_id and ie.deleted_at is null
+		join elements ie on ie.tenant_id = c.tenant_id and ie.id = c.target_element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
 		join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-		join elements ap on ap.tenant_id = xi.tenant_id and ap.id = xi.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id
 		left join teams t on t.tenant_id = xi.tenant_id and t.id = xi.team_id
-		join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id
+		join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join members im on im.tenant_id = c.tenant_id and im.id = c.implemented_by
 		where c.progress = 'to_verify' and c.status = 'applicable' and coalesce(io.category, '') <> 'cancelled'

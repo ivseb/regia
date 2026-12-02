@@ -130,7 +130,7 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	rows, err := tx.Query(ctx, `
 		select w.id::text, s.key || '-' || e.number, w.member_id::text, m.display_name, to_char(w.work_date, 'YYYY-MM-DD'), w.minutes, w.text
 		from work_logs w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = w.tenant_id and e.id = w.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join members m on m.tenant_id = w.tenant_id and m.id = w.member_id
 		where w.element_id = $1 order by w.work_date desc, w.created_at desc limit 200`, el.ID)
@@ -146,7 +146,7 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	if err := tx.QueryRow(ctx, `
-		with recursive fam(id) as (select $1::uuid union select c.id from elements c join fam f on c.parent_id = f.id where c.deleted_at is null)
+		with recursive fam(id) as (select $1::uuid union select c.id from elements c join fam f on c.parent_id = f.id where c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)))
 		select coalesce((select sum(minutes) from work_logs where element_id = $1), 0),
 		       coalesce((select sum(minutes) from work_logs where element_id in (select id from fam)), 0)`, el.ID).
 		Scan(&out.Minutes, &out.TotalMinutes); err != nil {

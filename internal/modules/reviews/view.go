@@ -157,7 +157,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		(select c.version from questionnaire_templates c where c.key = q.key and c.status = 'published')
 		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join questionnaire_templates q on q.id = $2
-		where e.id = $1`, r.RequestID, r.TemplateID).
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, r.RequestID, r.TemplateID).
 		Scan(&info.Request.ID, &info.Request.Key, &info.Request.Title, &info.TemplateKey, &info.TemplateCurrent); err != nil {
 		return nil, err
 	}
@@ -167,8 +167,8 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.title
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join ext_work_package x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
+			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
 			return nil, err
 		}
 		info.Impact, info.Application = &imp, app
@@ -178,8 +178,8 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.title
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
+			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
 			return nil, err
 		}
 		info.Impact, info.Application = &imp, &app
@@ -316,18 +316,18 @@ const selectSummary = `
 	       x.due_on, x.paused_on is not null, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
 	       x.superseded_by is not null, e.created_at, x.project_id is not null
 	from ext_review x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
 	join review_teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-	join elements re on re.tenant_id = x.tenant_id and re.id = coalesce(x.request_id, x.project_id)
+	join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = coalesce(x.request_id, x.project_id)
 	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-	left join elements ie on ie.tenant_id = x.tenant_id and ie.id = coalesce(x.impact_id, x.work_package_id)
+	left join elements ie on (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.tenant_id = x.tenant_id and ie.id = coalesce(x.impact_id, x.work_package_id)
 	left join spaces is_ on is_.tenant_id = ie.tenant_id and is_.id = ie.space_id
 	left join ext_impact xi on xi.tenant_id = x.tenant_id and xi.element_id = x.impact_id
 	left join ext_work_package xw on xw.tenant_id = x.tenant_id and xw.element_id = x.work_package_id
-	left join elements ap on ap.tenant_id = x.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)`
+	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)`
 
 func (s *Service) scanSummaries(rows pgx.Rows) ([]Summary, error) {
 	today := s.today()
@@ -452,10 +452,10 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if el.TypeKey == RequestType {
 		rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, ap.title from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
 		if err != nil {
 			return nil, err
@@ -467,10 +467,10 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if el.TypeKey == ProjectType {
 		// Per i tipi con ambito work package: i work package aperti, con l'applicazione se c'è.
 		rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, coalesce(ap.title, e.title) from ext_work_package x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
 		if err != nil {
 			return nil, err
@@ -557,7 +557,7 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 func (s *Service) inboxQueue(ctx context.Context, tx pgx.Tx, limit int, where string, args ...any) ([]Summary, bool, error) {
 	rows, err := tx.Query(ctx, `select x.element_id::text from ext_review x
 		where x.superseded_by is null and `+where+`
-		  and exists (select 1 from elements e where e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null)
+		  and exists (select 1 from elements e where e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
 		order by x.due_on nulls last, x.element_id limit `+fmt.Sprint(limit+1), args...)
 	if err != nil {
 		return nil, false, err

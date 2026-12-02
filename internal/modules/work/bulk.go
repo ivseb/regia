@@ -785,7 +785,7 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and coalesce(o.category, '') not in ('done', 'cancelled')`+where+`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')`+where+`
 		order by coalesce(o.category, '') = 'in_progress' desc, e.start_at nulls last, e.number limit 100`, args...)
 	if err != nil {
 		return nil, err

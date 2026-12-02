@@ -818,7 +818,7 @@ func (s *Service) similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, ty
 			case when length(e.title) >= 3 and strpos(lower($4), lower(e.title)) > 0 then 0.6 else 0 end) as score
 		from elements e cross join q
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where t.key = any($1) and e.deleted_at is null and not e.is_draft
+		where t.key = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and (similarity(e.title, $2) > 0.2 or word_similarity($2, e.title) > 0.4 or (q.ts is not null and e.search @@ q.ts)
 		       or (length(e.title) >= 3 and strpos(lower($4), lower(e.title)) > 0))
 		order by score desc, e.updated_at desc limit $5`, types, title, words, title+" "+text, n*3)

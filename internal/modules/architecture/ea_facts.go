@@ -37,7 +37,7 @@ func appDependents(ctx context.Context, tx pgx.Tx, id string) (all, direct int, 
 			select e.dependent, 2 from edges e join d on e.dependency = d.id
 		)
 		select count(distinct x.id), count(distinct x.id) filter (where exists (select 1 from edges where dependency = $1 and dependent = x.id))
-		from d join elements x on x.id = d.id and x.deleted_at is null
+		from d join elements x on x.id = d.id and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id))
 		join element_types t on t.tenant_id = x.tenant_id and t.id = x.type_id and t.key = 'application'
 		where d.id <> $1`, id).Scan(&all, &direct)
 	return all, direct, err
@@ -63,7 +63,7 @@ func loadAppEA(ctx context.Context, tx pgx.Tx, id string) (*appEA, error) {
 			where r.source_id = $1
 			union select e.parent_id from elements e join up on e.id = up.id where e.parent_id is not null
 		)
-		select e.title, c.code from up join elements e on e.id = up.id and e.deleted_at is null
+		select e.title, c.code from up join elements e on e.id = up.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id`, id)
 	if err != nil {
 		return nil, err
@@ -81,7 +81,7 @@ func loadAppEA(ctx context.Context, tx pgx.Tx, id string) (*appEA, error) {
 	}
 	rows, err = tx.Query(ctx, `with edges as (`+depEdgesSQL+`)
 		select distinct e.title, coalesce(a.code, c.code) from edges
-		join elements e on e.id = edges.dependency and e.deleted_at is null
+		join elements e on e.id = edges.dependency and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
 		where edges.dependent = $1`, id)
@@ -152,7 +152,7 @@ func (s *Service) eaImpactFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 
 func (s *Service) eaRequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	rows, err := tx.Query(ctx, `select i.application_id from ext_impact i
-		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id and e.deleted_at is null where i.request_id = $1`, el.ID)
+		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) where i.request_id = $1`, el.ID)
 	if err != nil {
 		return err
 	}

@@ -574,7 +574,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := tx.QueryRow(ctx, `select count(*) from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.parent_id = $1 and e.deleted_at is null and coalesce(o.category, '') not in ('done', 'cancelled')`,
+		where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')`,
 		p.Project.ID, TypeChangeRequest).Scan(&n.OpenChangeRequests); err != nil {
 		return nil, err
 	}
@@ -584,7 +584,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, s.key || '-' || k.number, k.title, coalesce(o.name, '')
 		from relations rel
-		join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null
+		join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
 		  and k.id = case when rel.source_id = any($1::uuid[]) then rel.target_id else rel.source_id end
 		join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
 		join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id

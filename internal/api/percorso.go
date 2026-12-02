@@ -288,10 +288,10 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 	// Impatti per team.
 	impactSQL := `select e.id::text, s.key || '-' || e.number, e.title, coalesce(ap.title, ''), coalesce(t.name, ''), coalesce(o.name, ''), coalesce(o.category, '')
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id`
 	if el.TypeKey == "business_request" {
 		impactSQL += ` where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`

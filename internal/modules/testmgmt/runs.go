@@ -86,12 +86,12 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 			r.duration_seconds, r.notes, r.url, r.links, s.id::text, coalesce(s.name, ''), coalesce(s.release, ''), coalesce(s.environment, r.environment), coalesce(s.change_number, ''),
 			coalesce(a.title, '')
 		from test_runs r
-		left join elements c on c.tenant_id = r.tenant_id and c.id = r.test_case_id and c.deleted_at is null
+		left join elements c on c.tenant_id = r.tenant_id and c.id = r.test_case_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		left join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
 		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
 		left join members m on m.tenant_id = r.tenant_id and m.id = r.tester_member_id
 		left join test_sets s on s.tenant_id = r.tenant_id and s.id = r.test_set_id
-		left join elements a on a.tenant_id = s.tenant_id and a.id = s.application_element_id
+		left join elements a on (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)) and a.tenant_id = s.tenant_id and a.id = s.application_element_id
 		where r.id::text = $1 and r.origin in ('native', 'import')`, id).
 		Scan(&v.ID, &v.Origin, &v.Status, &completed, &caseID, &caseKey, &caseTitle, &v.CaseVersion, &v.Preconditions, &v.ItemID, &v.Tester,
 			&v.StartedAt, &v.ExecutedAt, &v.Duration, &v.Notes, &v.URL, &links, &setID, &cyc.Name, &cyc.Version, &cyc.Environment, &cyc.ChangeNumber, &cyc.Application)
@@ -117,7 +117,7 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	v.InProgress = v.Origin == "native" && completed == nil
 	rows, err := tx.Query(ctx, `select rs.position, rs.action, rs.expected, rs.data, rs.status, rs.actual, rs.bug_id::text, sp.key || '-' || b.number, b.title, rs.executed_at
 		from test_run_steps rs
-		left join elements b on b.tenant_id = rs.tenant_id and b.id = rs.bug_id and b.deleted_at is null
+		left join elements b on b.tenant_id = rs.tenant_id and b.id = rs.bug_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
 		left join spaces sp on sp.tenant_id = b.tenant_id and sp.id = b.space_id
 		where rs.run_id = $1 order by rs.position`, v.ID)
 	if err != nil {

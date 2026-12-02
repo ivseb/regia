@@ -872,7 +872,7 @@ func (s *Service) checkReadingReminders(ctx context.Context, tx pgx.Tx) (int, er
 		select c.id::text, c.page_id::text, c.name, c.version, c.due_date, c.remind_days, c.reminded_for, c.overdue_reminded_on,
 		       coalesce(c.created_by::text, ''), e.space_id::text, c.due_date < current_date
 		from kb_read_campaigns c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null
+		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where c.status = 'active' and c.due_date is not null
 		  and c.due_date - c.remind_days <= current_date
 		for update of c skip locked`)

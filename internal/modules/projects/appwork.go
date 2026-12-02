@@ -59,10 +59,10 @@ func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engi
 	rows, err := tx.Query(ctx, `select w.element_id::text, ws.key || '-' || we.number, we.title, w.project_id::text, ps.key || '-' || pe.number, pe.title,
 		coalesce(wo.name, ''), coalesce(wo.category, ''), coalesce(po.category, ''), ph.name, w.delivery_mode, t.name, we.start_at, we.due_at
 		from ext_work_package w
-		join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null
+		join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
 		join spaces ws on ws.tenant_id = we.tenant_id and ws.id = we.space_id
 		left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
-		join elements pe on pe.tenant_id = w.tenant_id and pe.id = w.project_id and pe.deleted_at is null and not pe.is_draft
+		join elements pe on pe.tenant_id = w.tenant_id and pe.id = w.project_id and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) and not pe.is_draft
 		join spaces ps on ps.tenant_id = pe.tenant_id and ps.id = pe.space_id
 		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
 		left join plan_phases ph on ph.tenant_id = w.tenant_id and ph.id = w.phase_id

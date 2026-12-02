@@ -377,7 +377,7 @@ func columnCond(sf *sysField, vals []bval, resolvable bool) cond {
 	c := cond{pred: func(b *sqlb) string { return orSQL(b, sf.col, vals) }}
 	if resolvable && sf.indexed {
 		c.res = func(b *sqlb) string {
-			return "select e.id from elements e where " + orSQL(b, sf.col, vals) + " and e.deleted_at is null and not e.is_draft"
+			return "select e.id from elements e where " + orSQL(b, sf.col, vals) + " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft"
 		}
 	}
 	return c
@@ -674,15 +674,15 @@ func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool)
 			join spaces s on s.key = u.sk
 			join elements e on e.tenant_id = s.tenant_id and e.space_id = s.id and e.number = u.n
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.deleted_at is null and not e.is_draft and ($4 = '' or t.key = $4)
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($4 = '' or t.key = $4)
 			union all
 			select e.id::text, e.id::text from elements e
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.id = any($3::uuid[]) and e.deleted_at is null and not e.is_draft and ($4 = '' or t.key = $4)
+			where e.id = any($3::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($4 = '' or t.key = $4)
 			union all
 			select e.id::text, lower(e.title) from elements e
 			where cardinality($5::text[]) > 0 and e.type_id = (select id from element_types where key = $4)
-			  and e.deleted_at is null and not e.is_draft and lower(e.title) = any($5)`,
+			  and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and lower(e.title) = any($5)`,
 			spaces, numbers, uuids, refType, names)
 		if err != nil {
 			return nil, nil, flags, err
@@ -872,7 +872,7 @@ func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
 		return "(" + strings.Join(ors, " or ") + ")"
 	}
 	return cond{pred: pred, res: func(sb *sqlb) string {
-		return "select e.id from elements e where " + pred(sb) + " and e.deleted_at is null and not e.is_draft"
+		return "select e.id from elements e where " + pred(sb) + " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft"
 	}}, nil
 }
 
@@ -1510,6 +1510,9 @@ func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
 	}
 	if len(sc.hidden) > 0 {
 		where = append(where, "not ("+a+".space_id = any("+sb.arg(sc.hidden)+"::uuid[]))")
+	}
+	if len(sc.confHidden) > 0 {
+		where = append(where, ConfHiddenSQL(a, sb.arg(sc.confHidden)))
 	}
 	return where
 }

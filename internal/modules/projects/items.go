@@ -103,7 +103,7 @@ func validElement(ctx context.Context, tx pgx.Tx, id *string, typeKey, field, wh
 	}
 	var ok bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id::text = $1 and t.key = $2 and e.deleted_at is null)`, *id, typeKey).Scan(&ok); err != nil {
+		where e.id::text = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, *id, typeKey).Scan(&ok); err != nil {
 		return err
 	}
 	if !ok {
@@ -225,7 +225,7 @@ func resolveID(ctx context.Context, tx pgx.Tx, ref string) string {
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `select e.id::text from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where upper(s.key || '-' || e.number) = upper($1) and e.deleted_at is null`, ref).Scan(&id); err != nil {
+		where upper(s.key || '-' || e.number) = upper($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, ref).Scan(&id); err != nil {
 		return ref
 	}
 	return id
@@ -596,7 +596,7 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if _, err := tx.Exec(ctx, `update elements p set start_at = w.s, due_at = w.e from (
 			select min(e.start_at) s, max(e.due_at) e from elements e
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.deleted_at is null and e.start_at is not null and coalesce(o.category, '') <> 'cancelled'
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.start_at is not null and coalesce(o.category, '') <> 'cancelled'
 			  and e.id in (select element_id from ext_work_package where project_id = $1
 			               union all select element_id from ext_plan_activity where project_id = $1
 			               union all select element_id from ext_milestone where project_id = $1)) w

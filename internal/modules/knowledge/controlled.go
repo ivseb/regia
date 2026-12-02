@@ -240,7 +240,7 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 	rows, err := tx.Query(ctx, `
 		select k.element_id::text, k.next_review, coalesce(e.reporter_id::text, '')
 		from kb_pages k
-		join elements e on e.tenant_id = k.tenant_id and e.id = k.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = k.tenant_id and e.id = k.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'done'
 		where k.controlled and k.next_review is not null and k.next_review - $1::int <= current_date
 		  and k.reminded_for is distinct from k.next_review

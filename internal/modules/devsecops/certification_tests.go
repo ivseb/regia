@@ -71,7 +71,7 @@ func certTests(ctx context.Context, tx pgx.Tx, numbers []string) ([]TestRun, err
 	rows, err := tx.Query(ctx, `select s.origin, s.project, s.name, s.folder, s.cycle, s.release, s.url, coalesce(e.title, ''), `+countCols+`
 		from test_sets s
 		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
-		left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id and e.deleted_at is null
+		left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where s.change_number = any($1) and test_origin_counts(s.origin, s.application_element_id) and not test_set_superseded(s.origin, s.source_key)
 		group by s.tenant_id, s.id, e.title order by coalesce(e.title, s.project), s.release, s.cycle, s.name limit 200`, numbers)
 	if err != nil {

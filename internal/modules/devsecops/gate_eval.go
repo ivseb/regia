@@ -229,7 +229,7 @@ func requestByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	err := tx.QueryRow(ctx, `select e.id::text from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where e.deleted_at is null and (e.id::text = $1 or s.key || '-' || e.number = upper($1)) limit 1`, ref).Scan(&id)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = $1 or s.key || '-' || e.number = upper($1)) limit 1`, ref).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

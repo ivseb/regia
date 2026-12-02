@@ -30,7 +30,7 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	// al primo caso o alla prima cartella).
 	rows, err := tx.Query(ctx, `select sp.id, sp.key, sp.name,
 			(select count(*) from elements e join element_types ct on ct.tenant_id = e.tenant_id and ct.id = e.type_id
-			 where e.tenant_id = sp.tenant_id and e.space_id = sp.id and ct.key = $1 and e.deleted_at is null and e.number is not null)
+			 where e.tenant_id = sp.tenant_id and e.space_id = sp.id and ct.key = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null)
 		from spaces sp
 		where not sp.archived and exists (select 1 from space_types st join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
 			where st.space_id = sp.id and (t.key = $1 or (t.key = 'story' and sp.kind = 'project')))
@@ -113,7 +113,7 @@ type Folder struct {
 func (s *Service) folders(ctx context.Context, tx pgx.Tx, spaceID string) ([]Folder, error) {
 	rows, err := tx.Query(ctx, `select f.id, f.parent_id, f.name, f.position,
 			(select count(*) from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-			 where x.folder_id = f.id and e.deleted_at is null)
+			 where x.folder_id = f.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
 		from test_folders f where f.space_id = $1 order by f.position, lower(f.name)`, spaceID)
 	if err != nil {
 		return nil, err
@@ -301,7 +301,7 @@ func (s *Service) DeleteFolder(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	var busy bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from test_folders where parent_id = $1)
-		or exists (select 1 from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id where x.folder_id = $1 and e.deleted_at is null)`,
+		or exists (select 1 from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id where x.folder_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`,
 		id).Scan(&busy); err != nil {
 		return err
 	}

@@ -99,7 +99,8 @@ const followersSQL = `
 // element.read a livello di tenant, oppure segnalatore o stakeholder). Prima decide lo
 // spazio (migrazione 0026): uno spazio riservato senza un ruolo del membro nega, un ruolo
 // sullo spazio concede.
-const canReadSQL = `(element_space_read($1, m.id) = 1 or element_space_read($1, m.id) = 0 and (
+const canReadSQL = `(conf_can_see((select e.confidential_root_id from elements e where e.id = $1), m.id)
+  and (element_space_read($1, m.id) = 1 or element_space_read($1, m.id) = 0 and (
 	exists (select 1 from role_assignments ra
 		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
 		where ra.space_id is null
@@ -107,7 +108,7 @@ const canReadSQL = `(element_space_read($1, m.id) = 1 or element_space_read($1, 
 		  and ro.permissions && array['*', 'element.read'])
 	or exists (select 1 from elements e where e.id = $1 and e.reporter_id = m.id)
 	or exists (select 1 from stakeholders sh where sh.element_id = $1
-		and (sh.member_id = m.id or sh.group_id in (select member_groups(m.id))))))`
+		and (sh.member_id = m.id or sh.group_id in (select member_groups(m.id)))))))`
 
 // Emit scrive una riga di notifica per ogni destinatario e, se le email sono attive e la
 // persona non le ha silenziate, un evento nell'outbox. Restituisce i destinatari.

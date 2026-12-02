@@ -56,7 +56,7 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'page'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
-		where e.space_id = $1 and e.deleted_at is null and not e.is_draft
+		where e.space_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		order by e.rank collate "C" nulls last, e.number`, sp.ID)
 	if err != nil {
 		return nil, err
@@ -199,7 +199,7 @@ func (s *Service) GetPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 			select e.id, e.parent_id, 0 from elements e where e.id = $1
 			union all
 			select p.id, p.parent_id, up.depth + 1 from elements p join up on p.id = up.parent_id
-			where up.depth < 20 and p.deleted_at is null
+			where up.depth < 20 and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		)
 		select s.key || '-' || e.number, e.title from up
 		join elements e on e.id = up.id
@@ -216,7 +216,7 @@ func (s *Service) GetPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	rows, err = tx.Query(ctx, `select s.key || '-' || e.number, e.title from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.parent_id = $1 and e.deleted_at is null and not e.is_draft order by e.rank collate "C" nulls last, e.number limit 500`, el.ID)
+		where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft order by e.rank collate "C" nulls last, e.number limit 500`, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -508,7 +508,7 @@ func (s *Service) syncRefs(ctx context.Context, tx pgx.Tx, pageID, body string) 
 	_, err := tx.Exec(ctx, `insert into kb_refs (tenant_id, page_id, target_id)
 		select app_tenant(), $1, e.id from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where s.key || '-' || e.number = any($2) and e.id <> $1 and e.deleted_at is null
+		where s.key || '-' || e.number = any($2) and e.id <> $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		on conflict do nothing`, pageID, keys)
 	return err
 }
@@ -666,7 +666,7 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
 			left join members m on m.tenant_id = e.tenant_id and m.id = e.updated_by
-			where e.space_id = any($1::uuid[]) and e.deleted_at is null and not e.is_draft and `+where+`
+			where e.space_id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and `+where+`
 			order by `+order+` limit `+strconv.Itoa(limit), append([]any{ids}, args...)...)
 		if err != nil {
 			return nil, err

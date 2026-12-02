@@ -85,7 +85,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if in.ProgramID != "" {
 		var ok bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.id::text = $1 and t.key = $2 and e.deleted_at is null)`, in.ProgramID, TypeProgram).Scan(&ok); err != nil {
+			where e.id::text = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, in.ProgramID, TypeProgram).Scan(&ok); err != nil {
 			return nil, err
 		}
 		if !ok {
@@ -268,8 +268,8 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 	rows, err := tx.Query(ctx, `select x.element_id::text, e.title, ap.title, x.application_id::text, x.team_id::text,
 		x.estimate_effort_days::float8, e.start_at, e.due_at, coalesce(o.category, '')
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $1 and not exists (select 1 from ext_work_package w where w.impact_id = x.element_id)
 		order by e.number`, requestID)

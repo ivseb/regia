@@ -35,7 +35,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 	q := `select e.id::text from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and not e.is_draft`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft`
 	if !includeClosed {
 		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
 	}
@@ -95,7 +95,7 @@ func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	var r Ref
 	err = tx.QueryRow(ctx, `select p.id::text, s.key || '-' || p.number, p.title from project_requests pr
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
 		where pr.request_id = $1`, req.ID).Scan(&r.ID, &r.Key, &r.Title)
 	if err == pgx.ErrNoRows {

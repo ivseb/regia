@@ -79,7 +79,7 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 		x.is_major, x.detected_at, x.resolved_at, mk.personal, coalesce(mk.note, ''), mk.notified_at, coalesce(mk.not_required, false),
 		coalesce(mk.not_required_reason, '')
 		from ext_incident x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join privacy_incident_marks mk on mk.tenant_id = x.tenant_id and mk.incident_id = x.element_id
@@ -117,7 +117,7 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 	// Applicazioni colpite.
 	ar, err := tx.Query(ctx, `select r.source_id::text, e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(a.data_classification, '')
 		from relations r
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where r.source_id = any($1::uuid[]) and r.type_id = (select id from relation_types where key = 'incident_impacts')

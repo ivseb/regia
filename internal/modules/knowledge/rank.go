@@ -73,7 +73,7 @@ func placeAmong(ctx context.Context, tx pgx.Tx, spaceID, id, parentID, after, be
 	sibling := func(ref string) (string, error) {
 		var r *string
 		err := tx.QueryRow(ctx, `select e.rank from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where e.space_id = $1 and e.parent_id is not distinct from $2::uuid and e.deleted_at is null and e.id <> $3
+			where e.space_id = $1 and e.parent_id is not distinct from $2::uuid and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id <> $3
 			  and (e.id::text = $4 or s.key || '-' || e.number = upper($4))`, spaceID, nullable(parentID), id, ref).Scan(&r)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", engine.InvalidCode("validation.knowledge.position_reference", "position", "la pagina di riferimento non è tra le sorelle")

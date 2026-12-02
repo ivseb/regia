@@ -58,15 +58,15 @@ const depsSQL = `
 	       d.milestone_id::text, ms.key || '-' || m.number, m.title, m.due_at, xm.baseline_date::timestamptz, coalesce(mo.category, ''),
 	       xm.project_id::text, qs.key || '-' || q.number, q.title, d.need_by::timestamptz, d.note, d.alerted_end::timestamptz
 	from project_dependencies d
-	join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id and p.deleted_at is null
+	join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 	join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
-	left join elements i on i.tenant_id = d.tenant_id and i.id = d.item_id and i.deleted_at is null
+	left join elements i on i.tenant_id = d.tenant_id and i.id = d.item_id and i.deleted_at is null and (i.confidential_root_id is null or conf_viewer_ok(i.confidential_root_id))
 	left join spaces iss on iss.tenant_id = i.tenant_id and iss.id = i.space_id
-	join elements m on m.tenant_id = d.tenant_id and m.id = d.milestone_id and m.deleted_at is null
+	join elements m on m.tenant_id = d.tenant_id and m.id = d.milestone_id and m.deleted_at is null and (m.confidential_root_id is null or conf_viewer_ok(m.confidential_root_id))
 	join spaces ms on ms.tenant_id = m.tenant_id and ms.id = m.space_id
 	left join options mo on mo.tenant_id = m.tenant_id and mo.id = m.state_id
 	join ext_milestone xm on xm.tenant_id = d.tenant_id and xm.element_id = d.milestone_id
-	join elements q on q.tenant_id = xm.tenant_id and q.id = xm.project_id and q.deleted_at is null
+	join elements q on q.tenant_id = xm.tenant_id and q.id = xm.project_id and q.deleted_at is null and (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id))
 	join spaces qs on qs.tenant_id = q.tenant_id and qs.id = q.space_id`
 
 func scanDeps(rows pgx.Rows, now time.Time) ([]CrossDep, error) {
@@ -298,10 +298,10 @@ func (s *Service) DepCandidates(ctx context.Context, tx pgx.Tx, actor engine.Act
 	rows, err := tx.Query(ctx, `select m.id::text, ms.key || '-' || m.number, m.title, q.id::text, qs.key || '-' || q.number, q.title,
 		m.due_at, coalesce(mo.category, ''), coalesce(xq.program_id is not null and xq.program_id = xp.program_id, false)
 		from ext_milestone xm
-		join elements m on m.tenant_id = xm.tenant_id and m.id = xm.element_id and m.deleted_at is null
+		join elements m on m.tenant_id = xm.tenant_id and m.id = xm.element_id and m.deleted_at is null and (m.confidential_root_id is null or conf_viewer_ok(m.confidential_root_id))
 		join spaces ms on ms.tenant_id = m.tenant_id and ms.id = m.space_id
 		left join options mo on mo.tenant_id = m.tenant_id and mo.id = m.state_id
-		join elements q on q.tenant_id = xm.tenant_id and q.id = xm.project_id and q.deleted_at is null and not q.is_draft
+		join elements q on q.tenant_id = xm.tenant_id and q.id = xm.project_id and q.deleted_at is null and (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) and not q.is_draft
 		join spaces qs on qs.tenant_id = q.tenant_id and qs.id = q.space_id
 		left join options qo on qo.tenant_id = q.tenant_id and qo.id = q.state_id
 		left join ext_project xq on xq.tenant_id = q.tenant_id and xq.element_id = q.id

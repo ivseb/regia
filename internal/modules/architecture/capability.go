@@ -65,7 +65,7 @@ func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, 
 		with recursive caps as (
 			select e.id, e.parent_id, e.title, c.position from elements e
 			join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-			where e.deleted_at is null
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		), tree(id, level, path, sort) as (
 			select id, 1, array[title], array[lpad(position::text, 6, '0') || lower(title)] from caps
 			where parent_id is null or parent_id not in (select id from caps)
@@ -76,7 +76,7 @@ func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, 
 		select e.id, s.key || '-' || e.number, e.title, e.body_text, c.code, case when tree.level = 1 then null else e.parent_id end,
 		       tree.level, tree.path, c.criticality, c.position, coalesce(o.name, ''), coalesce(o.category, ''), c.owner_unit_id, u.name
 		from tree
-		join elements e on e.id = tree.id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = tree.id
 		join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -106,7 +106,7 @@ func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, 
 		       a.time_rating, tm.name, coalesce(o.category, '') = 'done'
 		from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'capability'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -195,7 +195,7 @@ func (s *Service) createCapability(ctx context.Context, tx pgx.Tx, actor engine.
 		pos = *in.Position
 	} else if err := tx.QueryRow(ctx, `select coalesce(max(c.position) + 10, 0) from ext_capability c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-		where e.deleted_at is null and e.parent_id is not distinct from $1::uuid and e.id <> $2`, nullable(parent), el.ID).Scan(&pos); err != nil {
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.parent_id is not distinct from $1::uuid and e.id <> $2`, nullable(parent), el.ID).Scan(&pos); err != nil {
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_capability (tenant_id, element_id, position) values (app_tenant(), $1, $2)`, el.ID, pos); err != nil {
@@ -247,7 +247,7 @@ func checkParent(ctx context.Context, tx pgx.Tx, id, parent string) error {
 	var depth int
 	err := tx.QueryRow(ctx, `with recursive up(id, parent_id, n) as (
 			select id, parent_id, 1 from elements where id = $1
-			union all select e.id, e.parent_id, up.n + 1 from elements e join up on e.id = up.parent_id where up.n < 50
+			union all select e.id, e.parent_id, up.n + 1 from elements e join up on e.id = up.parent_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and up.n < 50
 		) select coalesce(bool_or(id::text = $2), false), count(*) from up`, parent, id).Scan(&cycle, &depth)
 	if err != nil {
 		return err
@@ -258,7 +258,7 @@ func checkParent(ctx context.Context, tx pgx.Tx, id, parent string) error {
 	var below int
 	if id != "" {
 		if err := tx.QueryRow(ctx, `with recursive down(id, n) as (
-				select $1::uuid, 0 union all select e.id, d.n + 1 from elements e join down d on e.parent_id = d.id where d.n < 50 and e.deleted_at is null
+				select $1::uuid, 0 union all select e.id, d.n + 1 from elements e join down d on e.parent_id = d.id where d.n < 50 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			) select max(n) from down`, id).Scan(&below); err != nil {
 			return err
 		}

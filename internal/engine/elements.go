@@ -46,6 +46,8 @@ type Element struct {
 	DueAt   *time.Time `json:"due_at"`
 	// Tags: etichette dell'elemento, solo nelle liste (la ricerca le aggiunge con AttachTags).
 	Tags []Tag `json:"tags,omitempty"`
+	// Confidential: l'elemento è una richiesta riservata o dipende da una (riservatezza.go).
+	Confidential bool `json:"confidential,omitempty"`
 }
 
 // elementColumns ed elementFrom compongono selectElement; la ricerca vi aggiunge la
@@ -53,7 +55,8 @@ type Element struct {
 const elementColumns = `
 	e.id, coalesce(s.key || '-' || e.number, ''), s.id, s.key, t.id, t.key, t.name, e.number,
 	       e.title, e.body_text, e.state_id, coalesce(o.name, ''), coalesce(o.category, ''),
-	       e.assignee_id, e.reporter_id, e.parent_id, e.fields, e.version, e.created_at, e.updated_at, e.resolved_at, e.process_version_id, e.start_at, e.due_at`
+	       e.assignee_id, e.reporter_id, e.parent_id, e.fields, e.version, e.created_at, e.updated_at, e.resolved_at, e.process_version_id, e.start_at, e.due_at,
+	       e.confidential_root_id is not null`
 
 const elementFrom = `
 	from elements e
@@ -73,7 +76,7 @@ func scanElementWith(row pgx.Row, extra ...any) (*Element, error) {
 	var fields []byte
 	dest := []any{&el.ID, &el.Key, &el.SpaceID, &el.SpaceKey, &el.TypeID, &el.TypeKey, &el.TypeName, &el.Number,
 		&el.Title, &el.BodyText, &el.StateID, &el.State, &el.StateCategory,
-		&el.AssigneeID, &el.ReporterID, &el.ParentID, &fields, &el.Version, &el.CreatedAt, &el.UpdatedAt, &el.ResolvedAt, &el.ProcessVersionID, &el.StartAt, &el.DueAt}
+		&el.AssigneeID, &el.ReporterID, &el.ParentID, &fields, &el.Version, &el.CreatedAt, &el.UpdatedAt, &el.ResolvedAt, &el.ProcessVersionID, &el.StartAt, &el.DueAt, &el.Confidential}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
@@ -149,6 +152,10 @@ func (s *Service) catalogCodeID(ctx context.Context, tx pgx.Tx, code string) str
 // arriverà con element_visibility); il richiedente del portale vede solo gli
 // elementi in cui è segnalatore o stakeholder.
 func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
+	// Riservatezza della singola richiesta (riservatezza.go): vale prima di ogni altro permesso.
+	if ok, err := s.confVisible(ctx, tx, actor, elementID); err != nil || !ok {
+		return false, err
+	}
 	// Accesso per spazio (space_access.go): uno spazio riservato decide da solo, un ruolo
 	// sullo spazio concede la lettura anche senza element.read.
 	if ok, decided, err := s.readBySpace(ctx, tx, actor, elementID); err != nil || decided {

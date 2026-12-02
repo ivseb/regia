@@ -41,9 +41,9 @@ func progressOf(ctx context.Context, tx pgx.Tx, epicIDs []string) (Progress, err
 		       count(c.id) filter (where coalesce(co.category, '') <> 'cancelled')::int
 		from elements ep
 		left join options eo on eo.tenant_id = ep.tenant_id and eo.id = ep.state_id
-		left join elements c on c.tenant_id = ep.tenant_id and c.parent_id = ep.id and c.deleted_at is null
+		left join elements c on c.tenant_id = ep.tenant_id and c.parent_id = ep.id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		left join options co on co.tenant_id = c.tenant_id and co.id = c.state_id
-		where ep.id = any($1::uuid[]) and ep.deleted_at is null
+		where ep.id = any($1::uuid[]) and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))
 		group by ep.id, eo.category`, epicIDs)
 	if err != nil {
 		return p, err
@@ -80,10 +80,10 @@ func epicsOf(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, erro
 	switch el.TypeKey {
 	case ImpactType:
 		sql = `select ep.id::text from elements ep join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
-			where ep.parent_id = $1 and ep.deleted_at is null`
+			where ep.parent_id = $1 and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))`
 	case RequestType:
 		sql = `select ep.id::text from ext_impact x
-			join elements ep on ep.tenant_id = x.tenant_id and ep.parent_id = x.element_id and ep.deleted_at is null
+			join elements ep on ep.tenant_id = x.tenant_id and ep.parent_id = x.element_id and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))
 			join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
 			where x.request_id = $1`
 	case WorkPackageType:
@@ -103,7 +103,7 @@ func epicsOf(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, erro
 func EpicsOfWorkPackage(ctx context.Context, tx pgx.Tx, wpID string) ([]string, error) {
 	rows, err := tx.Query(ctx, `select ep.id::text from elements ep
 		join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
-		where ep.deleted_at is null and (ep.parent_id = $1
+		where ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) and (ep.parent_id = $1
 		   or ep.parent_id = (select impact_id from ext_work_package where element_id = $1))
 		order by ep.created_at`, wpID)
 	if err != nil {
@@ -130,7 +130,7 @@ func (s *Service) deliveryFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		return err
 	}
 	rows, err := tx.Query(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.id = any($1::uuid[]) order by s.key, e.number`, ids)
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func (s *Service) actionCreateEpic(ctx context.Context, tx pgx.Tx, actor engine.
 		return "epic " + ep.Key + " nello spazio " + ep.SpaceKey, nil
 	case RequestType:
 		rows, err := tx.Query(ctx, `select x.element_id::text from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and x.team_id is not null and coalesce(o.category, '') <> 'cancelled'
 			order by e.number`, el.ID)
@@ -273,10 +273,10 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		select e.title, rs.key || '-' || r.number, r.title, ap.title, x.technical_note, x.team_id, t.name, t.lead_id,
 		       x.estimate_effort_days::float8, x.estimate_cost_cents
 		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join elements r on r.tenant_id = x.tenant_id and r.id = x.request_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
+		join elements r on (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and r.tenant_id = x.tenant_id and r.id = x.request_id
 		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.element_id = $1`, impactID).Scan(&title, &reqKey, &reqTitle, &app, &note, &teamID, &team, &lead, &effort, &cost)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -294,7 +294,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			(select delivery_element_id::text from assignments where element_id = $1 and team_id = $2
 			   and status not in ('rejected', 'cancelled') and delivery_element_id is not null limit 1),
 			(select ep.id::text from elements ep join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
-			   where ep.parent_id = $1 and ep.deleted_at is null limit 1))`, impactID, *teamID).Scan(&existing); err != nil {
+			   where ep.parent_id = $1 and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) limit 1))`, impactID, *teamID).Scan(&existing); err != nil {
 		return nil, false, err
 	}
 	if existing != nil {
@@ -360,10 +360,10 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		select e.title, ps.key || '-' || p.number, p.title, x.delivery_mode, ap.title, x.team_id, t.name, t.lead_id,
 		       x.estimate_effort_days::float8, x.impact_id
 		from ext_work_package x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join elements p on p.tenant_id = x.tenant_id and p.id = x.project_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
+		join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
 		join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
-		left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.element_id = $1`, wpID).Scan(&title, &projKey, &projTitle, &mode, &app, &teamID, &team, &lead, &effort, &impactID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -386,7 +386,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			(select delivery_element_id::text from assignments where element_id = $1 and team_id = $2
 			   and status not in ('rejected', 'cancelled') and delivery_element_id is not null limit 1),
 			(select ep.id::text from elements ep join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
-			   where ep.parent_id = $1 and ep.deleted_at is null limit 1))`, wpID, *teamID).Scan(&existing); err != nil {
+			   where ep.parent_id = $1 and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) limit 1))`, wpID, *teamID).Scan(&existing); err != nil {
 		return nil, false, err
 	}
 	if existing != nil {
@@ -548,7 +548,7 @@ func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		var sp Ref
 		err := tx.QueryRow(ctx, `select ss.key || '-' || e.number, e.title, coalesce(o.name, '') from relations r
 			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-			join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id
+			join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.target_id
 			join spaces ss on ss.tenant_id = e.tenant_id and ss.id = e.space_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where r.source_id = $1 limit 1`, el.ID).Scan(&sp.Key, &sp.Title, &sp.State)
@@ -576,12 +576,12 @@ func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error)
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join teams t on t.tenant_id = s.tenant_id and t.delivery_space_id = s.id
-		left join elements p on p.tenant_id = e.tenant_id and p.id = e.parent_id
+		left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
 		left join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 		left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.parent_id
-		left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join members m on m.tenant_id = e.tenant_id and m.id = e.assignee_id
-		where e.id = any($1::uuid[]) order by s.key, e.number`, ids)
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 	if err != nil {
 		return nil, err
 	}

@@ -91,9 +91,15 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 		if o.Finance {
 			finance = "on"
 		}
+		// app.viewer: la persona per cui si legge (riservatezza della richiesta, migrazione 0167).
+		// Viene dal contesto della richiesta; il lavoro per conto di una persona la passa in Member.
+		viewer := ViewerOf(ctx)
+		if viewer == "" {
+			viewer = o.Member
+		}
 		if _, err := tx.Exec(ctx,
-			"select set_config('app.tenant_id', $1, true), set_config('app.finance', $2, true), set_config('app.member_id', $3, true)",
-			tenantID, finance, o.Member); err != nil {
+			"select set_config('app.tenant_id', $1, true), set_config('app.finance', $2, true), set_config('app.member_id', $3, true), set_config('app.viewer', $4, true)",
+			tenantID, finance, o.Member, viewer); err != nil {
 			return err
 		}
 		return fn(tx)
@@ -104,4 +110,18 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 // solo le tabelle globali (account, sessioni) e le funzioni dedicate sono raggiungibili.
 func (d *DB) Global(ctx context.Context, fn func(pgx.Tx) error) error {
 	return pgx.BeginTxFunc(ctx, d.App, pgx.TxOptions{}, fn)
+}
+
+type viewerKey struct{}
+
+// WithViewer annota nel contesto la persona (membro) che sta guardando: le transazioni aperte
+// con questo contesto filtrano le richieste riservate che non vede (conf_viewer_ok).
+func WithViewer(ctx context.Context, memberID string) context.Context {
+	return context.WithValue(ctx, viewerKey{}, memberID)
+}
+
+// ViewerOf è la persona annotata da WithViewer ("" = lavoro di sistema).
+func ViewerOf(ctx context.Context) string {
+	v, _ := ctx.Value(viewerKey{}).(string)
+	return v
 }

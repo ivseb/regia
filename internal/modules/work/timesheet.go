@@ -391,7 +391,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		       coalesce((select sum(minutes) from work_logs x where x.element_id = e.id), 0)
 		from (select element_id, work_date, sum(minutes)::int as minutes from work_logs
 		      where member_id = $1 and work_date between $2::date and $2::date + 6 group by element_id, work_date) w
-		join elements e on e.tenant_id = app_tenant() and e.id = w.element_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = app_tenant() and e.id = w.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -429,7 +429,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.module = 'work' and t.key <> 'sprint'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.assignee_id = $1 and e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+		where e.assignee_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 		order by (coalesce(o.category, '') = 'in_progress') desc, e.updated_at desc limit 40`, memberID)
 	if err != nil {
 		return nil, err
@@ -448,7 +448,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		select e.id::text, sp.key || '-' || e.number, e.title, t.key, coalesce(o.name, ''), p.minutes
 		from (select element_id, sum(minutes)::int as minutes from work_logs
 		      where member_id = $1 and work_date between $2::date - 7 and $2::date - 1 group by element_id) p
-		join elements e on e.tenant_id = app_tenant() and e.id = p.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = app_tenant() and e.id = p.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -690,7 +690,7 @@ func (s *Service) CopyWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 		}
 		var gone bool
 		if err := tx.QueryRow(ctx, `select not exists (select 1 from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.id::text = $1 and e.deleted_at is null and coalesce(o.category, '') <> 'cancelled')`, x.el).Scan(&gone); err != nil {
+			where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled')`, x.el).Scan(&gone); err != nil {
 			return nil, 0, err
 		}
 		if gone {

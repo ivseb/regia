@@ -131,7 +131,7 @@ func budgetDeviation(p *Plan, cur *Budget) *Deviation {
 func openChangeRequest(ctx context.Context, tx pgx.Tx, projectID string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from ext_change_request x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where x.project_id = $1 and x.status in ('draft', 'pending') and e.deleted_at is null)`, projectID).Scan(&ok)
+		where x.project_id = $1 and x.status in ('draft', 'pending') and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, projectID).Scan(&ok)
 	return ok, err
 }
 
@@ -180,7 +180,7 @@ func (s *Service) BudgetChanged(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return err
 	}
 	rows, err := tx.Query(ctx, `select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id = $1 and t.key = $2 and e.deleted_at is null
+		where e.id = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		union select project_id::text from project_requests where request_id = $1`, elementID, TypeProject)
 	if err != nil {
 		return err
@@ -553,7 +553,7 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), m.display_name,
 		to_char(x.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
 		from ext_change_request x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join plan_baselines b on b.tenant_id = x.tenant_id and b.id = x.baseline_id
@@ -595,7 +595,7 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if len(out) > 0 {
 		rows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title from elements e
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where e.id in (select (d->>'id')::uuid from ext_change_request x, jsonb_array_elements(x.deviations) d where x.project_id = $1)`, proj.ID)
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id in (select (d->>'id')::uuid from ext_change_request x, jsonb_array_elements(x.deviations) d where x.project_id = $1)`, proj.ID)
 		if err != nil {
 			return nil, err
 		}

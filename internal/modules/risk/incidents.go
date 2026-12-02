@@ -81,7 +81,7 @@ const selectIncident = `
 	       x.clients_affected, x.clients_affected_pct::float8, x.downtime_minutes, x.data_loss, x.economic_impact_cents, x.member_states,
 	       x.reputational, x.recurring, x.cause, x.postmortem, x.postmortem_at, m.display_name
 	from ext_incident x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join members m on m.tenant_id = x.tenant_id and m.id = x.postmortem_by`
@@ -680,9 +680,9 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if err := tx.QueryRow(ctx, `select
 		(select count(*) from regulatory_notifications where incident_element_id = $1 and status in ('pending', 'draft')),
 		(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		   join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null where r.target_id = $1),
+		   join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) where r.target_id = $1),
 		(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		   join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		   join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		   left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		   where r.target_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'))`, el.ID, RelCorrective).Scan(&open, &actions, &actionsOpen); err != nil {
 		return err
@@ -984,7 +984,7 @@ const selectNotification = `
 	       coalesce(n.stage_key, ''), coalesce(n.stage_name, ''), n.ordinal, n.status, n.due_at, n.content, coalesce(n.payload->>'hint', ''),
 	       n.reference, n.channel, n.note, n.submitted_at, m.display_name, n.due_rule
 	from regulatory_notifications n
-	join elements e on e.tenant_id = n.tenant_id and e.id = n.incident_element_id and e.deleted_at is null
+	join elements e on e.tenant_id = n.tenant_id and e.id = n.incident_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join members m on m.tenant_id = n.tenant_id and m.id = n.submitted_by`
 

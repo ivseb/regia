@@ -397,9 +397,9 @@ func appIDs(a []reqApp) []string {
 func (s *Server) requestApps(ctx context.Context, tx pgx.Tx, requestID string) ([]reqApp, error) {
 	rows, err := tx.Query(ctx, `select distinct a.id::text, sp.key || '-' || a.number
 		from ext_impact x
-		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null
+		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null
+		join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 		join spaces sp on sp.tenant_id = a.tenant_id and sp.id = a.space_id
 		where x.request_id = $1 and coalesce(io.category, '') <> 'cancelled'
 		order by 2 limit 12`, requestID)
@@ -759,10 +759,10 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	rows, err := tx.Query(ctx, `select ie.id::text, isp.key || '-' || ie.number, ie.title, coalesce(io.name, ''), coalesce(io.category, ''),
 		rs.key || '-' || rq.number, rq.title, coalesce(ro.name, ''), coalesce(ro.category, '')
 		from ext_impact x
-		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and not ie.is_draft
+		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and not ie.is_draft
 		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join elements rq on rq.tenant_id = x.tenant_id and rq.id = x.request_id and rq.deleted_at is null
+		join elements rq on rq.tenant_id = x.tenant_id and rq.id = x.request_id and rq.deleted_at is null and (rq.confidential_root_id is null or conf_viewer_ok(rq.confidential_root_id))
 		join spaces rs on rs.tenant_id = rq.tenant_id and rs.id = rq.space_id
 		left join options ro on ro.tenant_id = rq.tenant_id and ro.id = rq.state_id
 		where x.application_id = $1 and coalesce(io.category, '') not in ('done', 'cancelled') and coalesce(ro.category, '') not in ('done', 'cancelled')
@@ -996,7 +996,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 				from relations r
 				join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 				join ext_incident x on x.tenant_id = r.tenant_id and x.element_id = r.source_id
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 				join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 				where r.target_id = $1 order by x.detected_at desc limit 40`, el.ID, risk.RelImpacts)

@@ -281,7 +281,7 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		       d.score, sc.version, coalesce(sc.status <> 'published', false),
 		       coalesce(d.rank, 0), d.rank_reason, rm.display_name, d.rank_set_at, e.created_at
 		from ext_demand d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and not e.is_draft
+		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join scorecards sc on sc.tenant_id = d.tenant_id and sc.id = d.score_scorecard_id

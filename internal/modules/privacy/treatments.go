@@ -125,7 +125,7 @@ func fill(ctx context.Context, tx pgx.Tx, list []Treatment) error {
 	}
 	rows, err := tx.Query(ctx, `select ta.treatment_id::text, e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(a.data_classification, '')
 		from privacy_treatment_apps ta
-		join elements e on e.tenant_id = ta.tenant_id and e.id = ta.application_id and e.deleted_at is null
+		join elements e on e.tenant_id = ta.tenant_id and e.id = ta.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		where ta.treatment_id = any($1::uuid[]) order by e.title`, ids)
@@ -280,7 +280,7 @@ func checkElements(ctx context.Context, tx pgx.Tx, field, what string, ids []str
 	}
 	var n int
 	if err := tx.QueryRow(ctx, `select count(*) from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id = any($1::uuid[]) and e.deleted_at is null and t.key = $2`, ids, typeKey).Scan(&n); err != nil {
+		where e.id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and t.key = $2`, ids, typeKey).Scan(&n); err != nil {
 		return err
 	}
 	if n != len(ids) {

@@ -132,14 +132,14 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (Deadline
 	}
 	var dues []due
 	drows, err := tx.Query(ctx, `select x.element_id::text, 'review', x.review_due from ext_risk x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.review_due is not null and x.review_notice_sent_at is null and x.review_due <= $1::date + $2 * interval '1 day'
 		  and not (x.acceptance_stage = 'accepted' and x.accepted_until < $1)
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
 		union all
 		select x.element_id::text, 'treatment', x.treatment_due from ext_risk x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.treatment_due is not null and x.treatment_notice_sent_at is null and x.treatment is distinct from 'accept'
 		  and x.treatment_due <= $1::date + $2 * interval '1 day' and coalesce(o.category, '') = 'in_progress'`, today, st.ReviewNoticeDays)

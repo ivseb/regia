@@ -52,17 +52,17 @@ const selectCells = `
 	       coalesce(es.key || '-' || ee.number, ''), coalesce(ex.stage, ''), ex.expires_on,
 	       c.implemented_by::text, im.display_name, c.implemented_at, c.verified_by::text, vm.display_name, c.verified_at, coalesce(c.id::text, '')
 	from ext_requirement x
-	join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null
+	join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 	left join applicability c on c.tenant_id = x.tenant_id and c.requirement_element_id = x.element_id
-	left join elements ie on ie.tenant_id = c.tenant_id and ie.id = c.target_element_id
+	left join elements ie on (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.tenant_id = c.tenant_id and ie.id = c.target_element_id
 	left join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 	left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
 	left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-	left join elements ap on ap.tenant_id = xi.tenant_id and ap.id = xi.application_id
+	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id
 	left join teams t on t.tenant_id = xi.tenant_id and t.id = xi.team_id
-	left join elements ee on ee.tenant_id = c.tenant_id and ee.id = c.exception_id
+	left join elements ee on (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.tenant_id = c.tenant_id and ee.id = c.exception_id
 	left join spaces es on es.tenant_id = ee.tenant_id and es.id = ee.space_id
 	left join ext_exception ex on ex.tenant_id = c.tenant_id and ex.element_id = c.exception_id
 	left join members im on im.tenant_id = c.tenant_id and im.id = c.implemented_by
@@ -429,10 +429,10 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	// Colonne: gli impatti attivi della richiesta (anche senza requisiti), nell'ordine.
 	crows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, ap.title, coalesce(t.name, ''), coalesce(o.name, '')
-		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, req.ID)
 	if err != nil {
@@ -647,7 +647,7 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and (lower(a.code) = lower($1) or e.id::text = $1 or s.key || '-' || e.number = upper($1))
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (lower(a.code) = lower($1) or e.id::text = $1 or s.key || '-' || e.number = upper($1))
 		limit 1`, application).Scan(&res.Application.ID, &res.Application.Key, &res.Application.Code, &res.Application.Title)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -656,9 +656,9 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	q := `select ie.id::text from ext_impact x
-		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null
+		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id and re.deleted_at is null
+		join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 		where x.application_id = $1 and coalesce(io.category, '') <> 'cancelled'`

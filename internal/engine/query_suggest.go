@@ -441,7 +441,7 @@ func (s *Service) suggestValues(ctx context.Context, tx pgx.Tx, actor Actor, f *
 					select s.key || '-' || e.number as k, e.title from elements e
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 					join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-					where (cardinality($3::text[]) = 0 or t.key = any($3)) and e.deleted_at is null and not e.is_draft
+					where (cardinality($3::text[]) = 0 or t.key = any($3)) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 					order by e.updated_at desc limit 500) x
 				where $1 = '%' or title ilike $1 or title ilike $2 or k ilike $1 order by title limit 10`, l1, l2, append([]string{}, cf.Settings.Types...)); err == nil {
 				for _, r := range rs {
@@ -476,7 +476,7 @@ func (s *Service) suggestValues(ctx context.Context, tx pgx.Tx, actor Actor, f *
 			if rs, err = rowsOf(`select k, title from (
 					select s.key || '-' || e.number as k, e.title from elements e
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-					where e.type_id = (select id from element_types where key = $1) and e.deleted_at is null and not e.is_draft
+					where e.type_id = (select id from element_types where key = $1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 					order by e.updated_at desc limit 500) x
 				where $2 = '%' or title ilike $2 or title ilike $3 or k ilike $2 order by title limit 10`, mf.RefType, l1, l2); err == nil {
 				for _, r := range rs {

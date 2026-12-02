@@ -107,7 +107,7 @@ func (s *Service) appOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	ref = strings.TrimSpace(ref)
 	var id string
 	if err := tx.QueryRow(ctx, `select x.element_id from ext_application x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where e.deleted_at is null and upper(x.code) = upper($1) limit 1`, ref).Scan(&id); err == nil {
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and upper(x.code) = upper($1) limit 1`, ref).Scan(&id); err == nil {
 		ref = id
 	}
 	el, err := s.eng.Get(ctx, tx, actor, ref)
@@ -135,7 +135,7 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	err = tx.QueryRow(ctx, `select x.kind, x.folder_id, x.automation_key, x.preconditions, x.steps, x.steps_version, x.source_key, x.links,
 			a.id::text, sa.key || '-' || a.number, a.title
 		from ext_test_case x
-		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null
+		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 		left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
 		where x.element_id = $1`, el.ID).Scan(&v.Kind, &v.FolderID, &v.AutomationKey, &v.Preconditions, &raw, &v.StepsVersion, &source, &links,
 		&appID, &appKey, &appTitle)
@@ -210,7 +210,7 @@ func folderPath(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 func (s *Service) verifies(ctx context.Context, tx pgx.Tx, actor engine.Actor, caseID string) ([]Cover, error) {
 	rows, err := tx.Query(ctx, `select e.id, sp.key || '-' || e.number, e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')
 		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and e.number is not null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

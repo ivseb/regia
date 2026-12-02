@@ -585,7 +585,7 @@ func (s *Service) applyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	case RequestType:
 		req = el
 		rows, err := tx.Query(ctx, `select x.element_id::text from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
 		if err != nil {
@@ -761,7 +761,7 @@ func (s *Service) PreviewCondition(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	rows, err := tx.Query(ctx, `select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where t.key = $1 and e.deleted_at is null and e.number is not null and coalesce(o.category, '') not in ('done', 'cancelled')
+		where t.key = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null and coalesce(o.category, '') not in ('done', 'cancelled')
 		order by e.number desc limit 200`, typ)
 	if err != nil {
 		return nil, err

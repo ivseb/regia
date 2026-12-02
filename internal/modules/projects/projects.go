@@ -213,10 +213,10 @@ func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f 
 	var team, phase, supplier *string
 	err := tx.QueryRow(ctx, `select x.delivery_mode, p.title, t.name, ph.name, sp.title
 		from ext_work_package x
-		join elements p on p.tenant_id = x.tenant_id and p.id = x.project_id
+		join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		left join plan_phases ph on ph.tenant_id = x.tenant_id and ph.id = x.phase_id
-		left join elements sp on sp.tenant_id = x.tenant_id and sp.id = x.supplier_id
+		left join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = x.tenant_id and sp.id = x.supplier_id
 		where x.element_id = $1`, el.ID).Scan(&mode, &project, &team, &phase, &supplier)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -347,7 +347,7 @@ func checkGate(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 			left join ext_plan_activity a on a.tenant_id = e.tenant_id and a.element_id = e.id
 			left join ext_work_package aw on aw.tenant_id = a.tenant_id and aw.element_id = a.work_package_id
 			left join ext_milestone m on m.tenant_id = e.tenant_id and m.element_id = e.id
-			where e.id = $1)
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1)
 		select prev.name from mine
 		join plan_phases ph on ph.id = mine.phase_id
 		join plan_phases prev on prev.tenant_id = ph.tenant_id and prev.project_id = ph.project_id and prev.ordinal < ph.ordinal

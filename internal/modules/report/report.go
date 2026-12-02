@@ -330,7 +330,7 @@ func registerQueryFields(eng *engine.Service) {
 		Source: `select element_id, element_id as v from cost_rollups
 			union all select x.request_id, x.request_id from cost_rollups r join ext_impact x on x.tenant_id = r.tenant_id and x.element_id = r.element_id
 			union all select e.parent_id, e.parent_id from cost_rollups r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id
-				where e.parent_id is not null and e.deleted_at is null`,
+				where e.parent_id is not null and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`,
 	})
 	eng.QueryField(engine.QueryField{
 		Key: "rag", Names: []string{"semaforo", "rag"},

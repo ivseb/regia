@@ -375,7 +375,7 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where e.deleted_at is null order by e.title`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`)
 	if err != nil {
 		return nil, err
 	}

@@ -66,7 +66,7 @@ const selectReport = `
 	       (select p.id from status_reports p where p.element_id = r.element_id and p.status = 'submitted' and p.period_end < r.period_end
 	        order by p.period_end desc limit 1)
 	from status_reports r
-	join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id
+	join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.element_id
 	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	left join members au on au.tenant_id = r.tenant_id and au.id = r.author_id
 	left join members ak on ak.tenant_id = r.tenant_id and ak.id = r.acknowledged_by`
@@ -205,7 +205,7 @@ type ProjectLink struct {
 func projectOf(ctx context.Context, tx pgx.Tx, requestID string) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `select pr.project_id::text from project_requests pr
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		where pr.request_id = $1`, requestID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
@@ -224,7 +224,7 @@ func (s *Service) projectLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	l := &ProjectLink{ID: projectID}
 	if err := tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title, (select count(*) from status_reports r where r.element_id = e.id and r.status = 'submitted')
-		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, projectID).Scan(&l.Key, &l.Title, &l.Submitted); err != nil {
+		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, projectID).Scan(&l.Key, &l.Title, &l.Submitted); err != nil {
 		return nil, err
 	}
 	r, err := scanReport(tx.QueryRow(ctx, selectReport+` where r.element_id = $1 and r.status = 'submitted' order by r.period_end desc limit 1`, projectID))

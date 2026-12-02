@@ -290,7 +290,7 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.InvalidCode("validation.continuity.not_capability", "capability", "la BIA si fa su una capability")
 	}
 	var existing string
-	err = tx.QueryRow(ctx, `select s.key || '-' || e.number from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+	err = tx.QueryRow(ctx, `select s.key || '-' || e.number from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.capability_id = $1 and coalesce(o.category, '') <> 'cancelled' limit 1`, c.ID).Scan(&existing)

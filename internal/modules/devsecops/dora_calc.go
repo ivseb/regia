@@ -154,7 +154,7 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 	d := &doraData{apps: map[string]*appInfo{}, appNames: map[string]string{}}
 	// Applicazioni: team owner e asset che le compongono.
 	rows, err := tx.Query(ctx, `select a.element_id::text, coalesce(a.owner_team_id::text, ''), s.key || '-' || e.number || ' ' || e.title
-		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null
+		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id`)
 	if err != nil {
 		return nil, err
@@ -244,11 +244,11 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 		coalesce(array_agg(r.target_id::text) filter (where tt.key = '`+architecture.AppType+`'), '{}'),
 		coalesce(array_agg(r.target_id::text) filter (where tt.key = '`+architecture.AssetType+`'), '{}')
 		from ext_incident i
-		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join relation_types rt on rt.tenant_id = i.tenant_id and rt.key = '`+doraRelImpacts+`'
 		join relations r on r.tenant_id = i.tenant_id and r.source_id = i.element_id and r.type_id = rt.id
-		join elements te on te.tenant_id = r.tenant_id and te.id = r.target_id and te.deleted_at is null
+		join elements te on te.tenant_id = r.tenant_id and te.id = r.target_id and te.deleted_at is null and (te.confidential_root_id is null or conf_viewer_ok(te.confidential_root_id))
 		join element_types tt on tt.tenant_id = te.tenant_id and tt.id = te.type_id
 		where i.detected_at >= $1 and i.detected_at < $2
 		group by 1, 2, 3, 4, 5 order by i.detected_at`, from.Add(-90*24*time.Hour), to)

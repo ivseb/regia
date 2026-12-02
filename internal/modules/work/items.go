@@ -246,12 +246,12 @@ func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	err := tx.QueryRow(ctx, `
 		select (select display_name from members where id = $2),
 		       (select count(*) from elements c left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
-		         where c.parent_id = $1 and c.deleted_at is null and coalesce(o.category, '') <> 'cancelled')::int,
+		         where c.parent_id = $1 and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled')::int,
 		       (select count(*) from elements c left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
-		         where c.parent_id = $1 and c.deleted_at is null and coalesce(o.category, '') not in ('done', 'cancelled'))::int,
+		         where c.parent_id = $1 and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled'))::int,
 		       (select sp.key || '-' || e.number from relations r
 		          join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		          join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id
+		          join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.target_id
 		          join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		         where r.source_id = $1 limit 1),
 		       coalesce((select sum(minutes) from work_logs where element_id = $1), 0)`,
@@ -283,11 +283,11 @@ func (s *Service) sprintFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 		select (select count(*) from elements e
 		          join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
 		          join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
-		         where e.space_id = $2 and e.id <> $1 and e.deleted_at is null)::int,
+		         where e.space_id = $2 and e.id <> $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))::int,
 		       (select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 		         where r.target_id = $1)::int,
 		       (select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		          join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id
+		          join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.source_id
 		          left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		         where r.target_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'))::int`,
 		el.ID, el.SpaceID).Scan(&active, &items, &open)
@@ -316,6 +316,6 @@ func elementRef(ctx context.Context, tx pgx.Tx, id string) any {
 	}
 	var key, title string
 	_ = tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.id::text = $1`, id).Scan(&key, &title)
+		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id::text = $1`, id).Scan(&key, &title)
 	return map[string]any{"id": id, "key": key, "title": title}
 }

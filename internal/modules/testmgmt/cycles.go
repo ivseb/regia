@@ -70,7 +70,7 @@ const cycleCols = `s.id, s.name, s.origin, s.status, a.id::text, sa.key || '-' |
 	s.starts_on, s.ends_on`
 
 const cycleFrom = ` from test_sets s
-	left join elements a on a.tenant_id = s.tenant_id and a.id = s.application_element_id and a.deleted_at is null
+	left join elements a on a.tenant_id = s.tenant_id and a.id = s.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id`
 
 func scanCycle(row pgx.Row, extra ...any) (CycleBrief, error) {
@@ -230,7 +230,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id)),
 			x.folder_id::text
 		from test_set_items i
-		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id and c.deleted_at is null
+		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		left join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
 		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
 		left join members m on m.tenant_id = i.tenant_id and m.id = i.assignee_id
@@ -288,7 +288,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	}
 	drows, err := tx.Query(ctx, `select d.id, coalesce(sp.key || '-' || e.number, d.external_id), d.summary, d.status, d.open, d.severity, d.url, sp.key || '-' || e.number
 		from test_defects d
-		left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
+		left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where $1::uuid = any(d.test_set_ids) order by d.open desc, `+severityOrder+`, d.first_seen_at limit 200`, v.ID)
 	if err != nil {
@@ -515,7 +515,7 @@ func (s *Service) AddItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	if in.Folder != "" {
 		rows, err := tx.Query(ctx, `select e.id::text from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.deleted_at is null and coalesce(o.category, '') <> 'cancelled' and x.folder_id in (
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled' and x.folder_id in (
 				with recursive down as (select id from test_folders where id::text = $1
 					union all select c.id from test_folders c join down on c.parent_id = down.id where $2)
 				select id from down) order by e.number`, in.Folder, in.Deep)
@@ -548,7 +548,7 @@ func (s *Service) AddItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		select app_tenant(), gen_random_uuid(), $1, e.id::text, e.id, sp.key || '-' || e.number, left(e.title, 300), 'no_run', $3,
 			(select coalesce(max(position), 0) from test_set_items where test_set_id = $1) + ord
 		from unnest($2::uuid[]) with ordinality as u(id, ord)
-		join elements e on e.id = u.id join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = u.id join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		on conflict do nothing`, v.ID, ids, assignee)
 	if err != nil {
 		return nil, err

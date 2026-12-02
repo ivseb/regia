@@ -63,7 +63,7 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	out := &RiskControlsView{Controls: []RiskControl{}, Incidents: []RiskIncident{}, CVEs: []RiskCVE{}}
 	rows, err := tx.Query(ctx, `select e.id::text from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'mitigates'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and e.type_id = (select id from element_types where key = $2)
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.type_id = (select id from element_types where key = $2)
 		where r.target_id = $1 order by e.number`, el.ID, ControlType)
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	rows, err = tx.Query(ctx, `select sp.key || '-' || e.number, e.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'materializes'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where r.target_id = $1 order by e.number`, el.ID)
 	if err != nil {

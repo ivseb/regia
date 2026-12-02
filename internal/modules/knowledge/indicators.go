@@ -72,13 +72,13 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := tx.QueryRow(ctx, `
 		select count(*) filter (where k.next_review < current_date)::int,
 		       count(*) filter (where k.next_review >= current_date and k.next_review <= current_date + 30)::int
-		from kb_pages k join elements e on e.tenant_id = k.tenant_id and e.id = k.element_id and e.deleted_at is null
+		from kb_pages k join elements e on e.tenant_id = k.tenant_id and e.id = k.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where k.controlled and k.next_review is not null and e.space_id = any($1::uuid[])`, spaceIDs).Scan(&in.ReviewOverdue, &in.ReviewSoon); err != nil {
 		return err
 	}
 	if err := tx.QueryRow(ctx, `
 		select count(*)::int, count(*) filter (where t.orphan)::int
-		from kb_threads t join elements e on e.tenant_id = t.tenant_id and e.id = t.page_id and e.deleted_at is null
+		from kb_threads t join elements e on e.tenant_id = t.tenant_id and e.id = t.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where t.status = 'open' and e.space_id = any($1::uuid[])
 		  and exists (select 1 from kb_thread_comments c where c.thread_id = t.id and c.deleted_at is null)`, spaceIDs).Scan(&in.OpenThreads, &in.OrphanThreads); err != nil {
 		return err
@@ -88,7 +88,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		       coalesce(l.body, ''), coalesce(m.display_name, ''), l.created_at,
 		       (select count(*) from kb_thread_comments c where c.thread_id = t.id and c.deleted_at is null)::int - 1
 		from kb_threads t
-		join elements e on e.tenant_id = t.tenant_id and e.id = t.page_id and e.deleted_at is null
+		join elements e on e.tenant_id = t.tenant_id and e.id = t.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join lateral (select c.body, c.author_id, c.created_at from kb_thread_comments c
 		              where c.thread_id = t.id and c.deleted_at is null order by c.created_at desc limit 1) l on true
@@ -115,13 +115,13 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if err := tx.QueryRow(ctx, `
 		select count(*)::int, count(*) filter (where c.due_date < current_date)::int
-		from kb_read_campaigns c join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null
+		from kb_read_campaigns c join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where c.status = 'active' and e.space_id = any($1::uuid[])`, spaceIDs).Scan(&in.CampaignsActive, &in.CampaignsOverdue); err != nil {
 		return err
 	}
 	if err := tx.QueryRow(ctx, `
 		select count(*)::int from kb_read_campaigns c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null
+		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join kb_read_targets t on t.tenant_id = c.tenant_id and t.campaign_id = c.id
 		join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
 		where c.status = 'active' and e.space_id = any($1::uuid[])
@@ -132,7 +132,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	rows, err = tx.Query(ctx, `
 		select s.key || '-' || e.number, e.title, s.key, c.name, c.version, c.due_date::text, coalesce(c.due_date < current_date, false)
 		from kb_read_campaigns c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null
+		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join kb_read_targets t on t.tenant_id = c.tenant_id and t.campaign_id = c.id and t.member_id::text = $2
 		where c.status = 'active' and e.space_id = any($1::uuid[])
@@ -161,7 +161,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		         where t.campaign_id = c.id and exists (select 1 from kb_read_confirms f where f.campaign_id = c.id and f.member_id = t.member_id and f.version >= c.version))::int,
 		       coalesce(c.due_date < current_date, false)
 		from kb_read_campaigns c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null
+		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where c.status = 'active' and e.space_id = any($1::uuid[])
 		order by c.due_date nulls last, c.created_at limit 8`, spaceIDs)

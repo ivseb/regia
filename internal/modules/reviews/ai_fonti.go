@@ -149,7 +149,7 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 	// Oggetto valutato e applicazione.
 	if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, r.RequestID).
+		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, r.RequestID).
 		Scan(&out.Request.ID, &out.Request.Key, &out.Request.Title); err != nil {
 		return nil, err
 	}
@@ -162,9 +162,9 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
 			left join ext_work_package w on w.tenant_id = e.tenant_id and w.element_id = e.id
-			left join elements ap on ap.tenant_id = e.tenant_id and ap.id = coalesce(x.application_id, w.application_id)
+			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = e.tenant_id and ap.id = coalesce(x.application_id, w.application_id)
 			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
-			where e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &appIDp, &appKey, &appTitle); err != nil {
+			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &appIDp, &appKey, &appTitle); err != nil {
 			return nil, err
 		}
 		out.Impact = &imp
@@ -297,7 +297,7 @@ func (s *Service) similarApps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `select a.element_id::text, coalesce(a.hosting, '') = coalesce($4, '') and $4 is not null
-		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null
+		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where a.element_id <> $1 and a.data_classification = $2 and a.criticality = $3
 		order by 2 desc, e.updated_at desc limit 40`, appID, *dc, *crit, host)
 	if err != nil {
@@ -340,11 +340,11 @@ func (s *Service) aiPast(ctx context.Context, tx pgx.Tx, actor engine.Actor, out
 	rows, err := tx.Query(ctx, `select x.element_id::text, s.key || '-' || e.number, e.title, x.answers, q.key, x.template_id::text,
 		coalesce(x.outcome_label, x.outcome, ''), x.decided_at, ap.id::text, aps.key || '-' || ap.number, ap.title
 		from ext_review x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join questionnaire_templates q on q.tenant_id = x.tenant_id and q.id = x.template_id
 		join ext_impact i on i.tenant_id = x.tenant_id and i.element_id = x.impact_id
-		join elements ap on ap.tenant_id = i.tenant_id and ap.id = i.application_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = i.tenant_id and ap.id = i.application_id
 		join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 		where i.application_id::text = any($1) and x.element_id <> $2 and x.outcome is not null and x.decided_at is not null
 		order by x.decided_at desc limit $3`, apps, self, aiMaxPastReviews)

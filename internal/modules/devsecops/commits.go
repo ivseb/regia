@@ -61,7 +61,7 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 			tg, seen := elements[ref]
 			if !seen {
 				err := tx.QueryRow(ctx, `select e.id::text, e.space_id::text from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-					where sp.key = $1 and e.number = $2 and e.deleted_at is null`, ref.Space, ref.Number).Scan(&tg.id, &tg.space)
+					where sp.key = $1 and e.number = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, ref.Space, ref.Number).Scan(&tg.id, &tg.space)
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return n, err
 				}

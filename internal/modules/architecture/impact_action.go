@@ -47,9 +47,9 @@ func touchedApplications(ctx context.Context, tx pgx.Tx, requestID string) ([]to
 		join relations a on a.tenant_id = c.tenant_id and a.source_id = c.target_id
 		join relation_types at on at.tenant_id = a.tenant_id and at.id = a.type_id and at.key in ('composed_of', 'uses')
 		join ext_application x on x.tenant_id = a.tenant_id and x.element_id = a.target_id
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.target_id and e.deleted_at is null
+		join elements e on e.tenant_id = a.tenant_id and e.id = a.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where c.source_id = $1
-		  and not exists (select 1 from ext_impact i join elements ie on ie.tenant_id = i.tenant_id and ie.id = i.element_id and ie.deleted_at is null
+		  and not exists (select 1 from ext_impact i join elements ie on ie.tenant_id = i.tenant_id and ie.id = i.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		                  where i.request_id = $1 and i.application_id = a.target_id)
 		order by e.title`, requestID, RelConcerns)
 	if err != nil {

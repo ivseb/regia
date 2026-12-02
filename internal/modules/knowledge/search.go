@@ -83,7 +83,7 @@ func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor engine.Actor, spa
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.id = any($1::uuid[]) and e.deleted_at is null
+		where e.id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		order by ts_rank(e.search, websearch_to_tsquery('simple', unaccent($4)) || to_tsquery('simple', unaccent($2))) desc, e.updated_at desc
 		limit 50`, ids, prefix, opts, q)
 	if err != nil {

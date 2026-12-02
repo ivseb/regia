@@ -114,7 +114,7 @@ func (s *Service) program(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 // aggregato e quelli dei progetti (che vedono anche baseline e budget).
 func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, programID string, withBudget bool) (Numbers, []ProgramProject, error) {
 	rows, err := tx.Query(ctx, `select x.element_id::text from ext_project x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and not e.is_draft
+		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		where x.program_id = $1 order by e.start_at nulls last, e.number`, programID)
 	if err != nil {
 		return Numbers{}, nil, err
@@ -263,7 +263,7 @@ func (s *Service) Programs(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	q := `select e.id::text from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'program'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and not e.is_draft`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft`
 	if !includeClosed {
 		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
 	}

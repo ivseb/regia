@@ -219,7 +219,7 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join members mb on mb.tenant_id = x.tenant_id and mb.id = x.owner_id
-		where e.deleted_at is null order by e.number`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number`)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +264,7 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 		left join elements e on e.tenant_id = a.tenant_id and e.id = a.target_element_id
 		left join spaces se on se.tenant_id = e.tenant_id and se.id = e.space_id
 		left join org_units ou on ou.tenant_id = a.tenant_id and ou.id = a.target_org_unit_id
-		where a.requirement_element_id is null and (e.id is null or e.deleted_at is null)
+		where a.requirement_element_id is null and (e.id is null or e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
 		order by a.rule_key nulls last`)
 	if err != nil {
 		return nil, err
@@ -298,7 +298,7 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 	// Peso dei perimetri: la criticità dell'applicazione.
 	m.weights = map[string]int{}
 	rows, err = tx.Query(ctx, `select a.element_id::text, coalesce(a.criticality, '') from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null`)
+		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`)
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +329,7 @@ func (s *Service) loadEvidence(ctx context.Context, tx pgx.Tx, m *model) error {
 		left join elements te on te.tenant_id = x.tenant_id and te.id = x.target_element_id
 		left join spaces st on st.tenant_id = te.tenant_id and st.id = te.space_id
 		left join org_units ou on ou.tenant_id = x.tenant_id and ou.id = x.target_org_unit_id
-		where e.deleted_at is null order by x.valid_from desc`)
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by x.valid_from desc`)
 	if err != nil {
 		return err
 	}
@@ -372,7 +372,7 @@ func (s *Service) loadEvidence(ctx context.Context, tx pgx.Tx, m *model) error {
 		select links.fk, links.ref, v.id, s.key || '-' || e.number, e.title, imp.application_id::text,
 		  coalesce(sa.key || '-' || ae.number, ''), coalesce(ae.title, ''), v.verified_at, coalesce(mb.display_name, ''), v.signature
 		from links
-		join elements e on e.id = links.rid and e.deleted_at is null
+		join elements e on e.id = links.rid and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join applicability c on c.tenant_id = e.tenant_id and c.requirement_element_id = links.rid and c.status = 'applicable'
 		  and c.progress = 'verified' and c.last_verification_id is not null

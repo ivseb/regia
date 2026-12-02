@@ -271,8 +271,8 @@ func (s *Service) UpdateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 	// I tipi ammessi non possono escludere relazioni già presenti.
 	var bad int
 	if err := tx.QueryRow(ctx, `select count(*) from relations r
-		join elements s on s.tenant_id = r.tenant_id and s.id = r.source_id
-		join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id
+		join elements s on (s.confidential_root_id is null or conf_viewer_ok(s.confidential_root_id)) and s.tenant_id = r.tenant_id and s.id = r.source_id
+		join elements t on (t.confidential_root_id is null or conf_viewer_ok(t.confidential_root_id)) and t.tenant_id = r.tenant_id and t.id = r.target_id
 		where r.type_id = $1 and (($2::uuid[] is not null and not s.type_id = any($2::uuid[])) or ($3::uuid[] is not null and not t.type_id = any($3::uuid[])))`,
 		rt.ID, src, tgt).Scan(&bad); err != nil {
 		return nil, err
@@ -329,12 +329,12 @@ const selectRelation = `
 	       r.attrs, r.created_at
 	from relations r
 	join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-	join elements se on se.tenant_id = r.tenant_id and se.id = r.source_id and se.deleted_at is null
+	join elements se on se.tenant_id = r.tenant_id and se.id = r.source_id and se.deleted_at is null and (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id))
 	join element_types st on st.tenant_id = se.tenant_id and st.id = se.type_id
 	join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id
 	left join ext_application sa on sa.tenant_id = se.tenant_id and sa.element_id = se.id
 	left join ext_capability sc on sc.tenant_id = se.tenant_id and sc.element_id = se.id
-	join elements te on te.tenant_id = r.tenant_id and te.id = r.target_id and te.deleted_at is null
+	join elements te on te.tenant_id = r.tenant_id and te.id = r.target_id and te.deleted_at is null and (te.confidential_root_id is null or conf_viewer_ok(te.confidential_root_id))
 	join element_types tt on tt.tenant_id = te.tenant_id and tt.id = te.type_id
 	join spaces ts on ts.tenant_id = te.tenant_id and ts.id = te.space_id
 	left join ext_application ta on ta.tenant_id = te.tenant_id and ta.element_id = te.id

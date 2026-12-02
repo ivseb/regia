@@ -101,7 +101,7 @@ func loadPlan(ctx context.Context, tx pgx.Tx, elementID string) (*evPlan, error)
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select e.start_at, e.due_at, x.estimate_effort_days::float8, coalesce(o.category, 'todo')
-		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $1`, elementID)
 	if err != nil {
@@ -444,7 +444,7 @@ func (s *Service) TakeSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // Projects elenca i progetti con l'earned value attivo e l'ultima fotografia.
 func (s *Service) Projects(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Project, error) {
 	rows, err := tx.Query(ctx, `select p.element_id from ext_project p join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id
-		where p.ev_enabled and e.deleted_at is null order by e.number limit 200`)
+		where p.ev_enabled and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number limit 200`)
 	if err != nil {
 		return nil, err
 	}

@@ -91,7 +91,7 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 			from elements e
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $3
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.deleted_at is null and not e.is_draft and e.resolved_at is null and o.name = any($1)
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and e.resolved_at is null and o.name = any($1)
 			  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
 			on conflict (tenant_id, element_id) do nothing`, st.Phases, first, requestType); err != nil {
 			return 0, err
@@ -103,7 +103,7 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 			from elements e
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.deleted_at is null and not e.is_draft and e.resolved_at is null and o.category = 'in_progress'
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and e.resolved_at is null and o.category = 'in_progress'
 			on conflict (tenant_id, element_id) do nothing`, first, projectType); err != nil {
 			return 0, err
 		}
@@ -111,7 +111,7 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 	rows, err := tx.Query(ctx, `
 		select sc.element_id, sc.next_due
 		from status_report_schedules sc
-		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and e.resolved_at is null
+		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where ((t.key = $5 and o.name = any($1) and not exists (select 1 from project_requests pr where pr.request_id = e.id))

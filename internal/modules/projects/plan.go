@@ -249,14 +249,14 @@ const itemsSQL = `
 	                 where rel.source_id = i.id), '[]'::jsonb),
 	       coalesce(t.weekly_capacity_hours::float8 / 8, 0)
 	from items i
-	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null
+	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join teams t on t.tenant_id = e.tenant_id and t.id = i.team_id
-	left join elements ap on ap.tenant_id = e.tenant_id and ap.id = i.application_id
-	left join elements su on su.tenant_id = e.tenant_id and su.id = i.supplier_id
+	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = e.tenant_id and ap.id = i.application_id
+	left join elements su on (su.confidential_root_id is null or conf_viewer_ok(su.confidential_root_id)) and su.tenant_id = e.tenant_id and su.id = i.supplier_id
 	left join members mb on mb.tenant_id = e.tenant_id and mb.id = e.assignee_id
-	left join elements im on im.tenant_id = e.tenant_id and im.id = i.impact_id and im.deleted_at is null
+	left join elements im on im.tenant_id = e.tenant_id and im.id = i.impact_id and im.deleted_at is null and (im.confidential_root_id is null or conf_viewer_ok(im.confidential_root_id))
 	left join spaces ims on ims.tenant_id = im.tenant_id and ims.id = im.space_id
 	order by e.start_at nulls last, e.number`
 
@@ -277,7 +277,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	var tolBudget *float64
 	err = tx.QueryRow(ctx, `select x.template, x.program_id::text, ps.key || '-' || pg.number, pg.title,
 		x.tolerance_days, x.tolerance_budget_pct::float8 from ext_project x
-		left join elements pg on pg.tenant_id = x.tenant_id and pg.id = x.program_id and pg.deleted_at is null
+		left join elements pg on pg.tenant_id = x.tenant_id and pg.id = x.program_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
 		left join spaces ps on ps.tenant_id = pg.tenant_id and ps.id = pg.space_id
 		where x.element_id = $1`, el.ID).Scan(&h.Template, &programID, &programKey, &programTitle, &tolDays, &tolBudget)
 	if tolDays != nil {
@@ -297,7 +297,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	}
 	rows, err := tx.Query(ctx, `select r.id::text, s.key || '-' || r.number, r.title, coalesce(o.name, '')
 		from project_requests pr
-		join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null
+		join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 		join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
 		left join options o on o.tenant_id = r.tenant_id and o.id = r.state_id
 		where pr.project_id = $1 order by pr.created_at`, el.ID)
@@ -386,7 +386,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 		}
 		it.epicProgress = &pr
 		rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title from elements e
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = any($1::uuid[]) order by s.key, e.number`, ids)
+			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 		if err != nil {
 			return nil, err
 		}

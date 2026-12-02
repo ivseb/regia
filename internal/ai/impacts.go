@@ -273,7 +273,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 	// Impatti della richiesta: esclusi (o, nella prova, la verità del confronto).
 	rows, err := tx.Query(ctx, `select x.application_id::text, coalesce(op.category, '') = 'cancelled'
-		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options op on op.tenant_id = e.tenant_id and op.id = e.state_id
 		where x.request_id = $1 order by e.number`, req.ID)
 	if err != nil {
@@ -333,7 +333,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	// Capability e dipendenze fra le applicazioni del catalogo.
 	rows, err = tx.Query(ctx, `select r.source_id::text, c.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'capability'
-		join elements c on c.tenant_id = r.tenant_id and c.id = r.target_id and c.deleted_at is null
+		join elements c on c.tenant_id = r.tenant_id and c.id = r.target_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
 		where r.source_id = any($1::uuid[]) order by c.title`, appIDs)
 	if err != nil {
 		return "", nil, nil, err
@@ -369,7 +369,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var ab strings.Builder
 	rows, err = tx.Query(ctx, `select a.id::text, a.title from relations c
 		join relation_types rt on rt.tenant_id = c.tenant_id and rt.id = c.type_id and rt.key = 'concerns'
-		join elements a on a.tenant_id = c.tenant_id and a.id = c.target_id and a.deleted_at is null
+		join elements a on a.tenant_id = c.tenant_id and a.id = c.target_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 		where c.source_id = $1 order by a.title`, req.ID)
 	if err != nil {
 		return "", nil, nil, err
@@ -444,7 +444,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	withImpacts := func(id string) bool {
 		var ok bool
-		_ = tx.QueryRow(ctx, `select exists (select 1 from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		_ = tx.QueryRow(ctx, `select exists (select 1 from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			where x.request_id = $1)`, id).Scan(&ok)
 		return ok
 	}
@@ -478,11 +478,11 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		return nil
 	}
-	const hasImpacts = ` and exists (select 1 from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null where x.request_id = e.id)`
+	const hasImpacts = ` and exists (select 1 from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = e.id)`
 	if requesterID != "" {
 		if err := more("stesso richiedente", `select e.id::text from stakeholders sh
 			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
-			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and not e.is_draft
+			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 			where sh.member_id = $1 and e.id <> $2`+hasImpacts+` order by e.created_at desc limit 5`, requesterID, req.ID); err != nil {
 			return "", nil, nil, err
 		}
@@ -490,7 +490,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if unit != "" {
 		if err := more("stessa unità", `select e.id::text from ext_demand d
 			join ext_demand d2 on d2.tenant_id = d.tenant_id and d2.requesting_unit_id = d.requesting_unit_id and d2.element_id <> d.element_id
-			join elements e on e.tenant_id = d2.tenant_id and e.id = d2.element_id and e.deleted_at is null and not e.is_draft
+			join elements e on e.tenant_id = d2.tenant_id and e.id = d2.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 			where d.element_id = $1`+hasImpacts+` order by e.created_at desc limit 5`, req.ID); err != nil {
 			return "", nil, nil, err
 		}
@@ -501,7 +501,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var sb strings.Builder
 	for _, r := range sims {
 		rows, err := tx.Query(ctx, `select x.application_id::text from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join options op on op.tenant_id = e.tenant_id and op.id = e.state_id
 			where x.request_id = $1 and coalesce(op.category, '') <> 'cancelled' order by e.number`, r.el.ID)
 		if err != nil {
@@ -761,7 +761,7 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, 
 	rows, err := tx.Query(ctx, `select p.id::text, p.application_id::text, s.key || '-' || e.number, e.title, a.code, t.name,
 			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.impact_id::text, coalesce(p.error, ''), p.created_at
 		from impact_ai_proposals p
-		join elements e on e.tenant_id = p.tenant_id and e.id = p.application_id
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = p.tenant_id and e.id = p.application_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
@@ -898,8 +898,8 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 		}
 		rows, err := tx.Query(ctx, `select r.id::text from elements r
 			join element_types t on t.tenant_id = r.tenant_id and t.id = r.type_id and t.key = 'business_request'
-			where r.deleted_at is null and not r.is_draft and exists (select 1 from ext_impact x
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+			where r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and not r.is_draft and exists (select 1 from ext_impact x
+				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 				left join options op on op.tenant_id = e.tenant_id and op.id = e.state_id
 				where x.request_id = r.id and coalesce(op.category, '') <> 'cancelled')
 			order by r.created_at desc, r.number desc limit $1`, limit*2)
@@ -932,7 +932,7 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 		if err != nil {
 			row := ImpactsBacktestRow{Request: id, Error: errCode(err)}
 			_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, id).Scan(&row.Request, &row.Title)
+				return tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, id).Scan(&row.Request, &row.Title)
 			})
 			out.Rows = append(out.Rows, row)
 			out.WithErrors++

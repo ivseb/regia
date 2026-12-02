@@ -328,7 +328,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		       coalesce(x.impact_id, (select w.impact_id from ext_work_package w join ext_impact i on i.tenant_id = w.tenant_id and i.element_id = w.impact_id
 		         where w.element_id = x.work_package_id))::text,
 		       x.team_id::text, s.key || '-' || e.number
-		from ext_review x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
+		from ext_review x join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1`, reviewID).
 		Scan(&requestIDp, &impactID, &teamID, &reviewKey); err != nil {
 		return nil, err
@@ -524,7 +524,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 		}
 	} else if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
 		select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
-		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
 		on conflict do nothing`, el.ID, req.ID); err != nil {
@@ -636,7 +636,7 @@ func (s *Service) actionSync(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	tag, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
 		select app_tenant(), gen_random_uuid(), r.element_id, r.request_id, $1,
 		       case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
-		from ext_requirement r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null
+		from ext_requirement r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		where r.request_id = $2 and r.scope = 'project'
 		on conflict do nothing`, el.ID, *el.ParentID)
 	if err != nil {

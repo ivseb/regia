@@ -2,15 +2,43 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
+
+// confClass è la «classe di visibilità» della persona rispetto alle richieste riservate: entra
+// nella chiave della cache, così chi non vede una richiesta riservata non riceve il calcolo di chi
+// la vede. Vuota per chi vede tutto o se non ci sono richieste riservate nascoste alla persona.
+func (s *Server) confClass(ctx context.Context, p *auth.Principal) string {
+	var hidden []string
+	err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		hidden, err = engine.ConfHidden(ctx, tx, engine.Actor{MemberID: p.MemberID, Permissions: p.Permissions})
+		return err
+	})
+	if err != nil {
+		return "m:" + p.MemberID // nel dubbio, una voce per persona
+	}
+	if len(hidden) == 0 {
+		return ""
+	}
+	slices.Sort(hidden)
+	h := sha256.New()
+	for _, id := range hidden {
+		h.Write([]byte(id))
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
 
 // Cache breve per le viste pesanti che si calcolano su tutto il tenant (cruscotto di
 // portafoglio, roadmap): su 300.000 elementi costano da 0,3 a 1 s e non rientrerebbero nel
@@ -117,6 +145,7 @@ func (c *swrCache) serve(s *Server, w http.ResponseWriter, r *http.Request, p *a
 // che il hub non conta come strict): ogni altra modifica invalida subito, come lag = 0.
 func (c *swrCache) serveMode(s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, key string, readOnly bool, lag time.Duration, soft bool,
 	compute func(ctx context.Context, tx pgx.Tx) (any, error)) {
+	key += "|conf:" + s.confClass(r.Context(), p)
 	gen := s.events.generation(p.TenantID)
 	strict := s.events.strictGeneration(p.TenantID)
 	get := func() (any, bool) { return c.getStrict(key, gen, strict, soft, lag) }
@@ -126,7 +155,7 @@ func (c *swrCache) serveMode(s *Server, w http.ResponseWriter, r *http.Request, 
 			if ch, leader := c.begin(key); leader {
 				go func() {
 					defer c.end(key, ch)
-					ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+					ctx, cancel := context.WithTimeout(db.WithViewer(context.Background(), p.MemberID), 30*time.Second)
 					defer cancel()
 					err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: readOnly}, func(tx pgx.Tx) error {
 						out, err := compute(ctx, tx)
