@@ -2,6 +2,7 @@
 // soglia di attenzione, preavvisi e colonne del registro delle informazioni, politica di
 // accettazione, schemi di classificazione degli incidenti con criteri, regola dell'esito e
 // tappe di notifica. Tutto per tenant; export e import in JSON.
+import { ProposteInAttesa } from "./QuattroOcchi";
 import { Select } from "../select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +37,7 @@ export default function RiskConfig() {
         {t("configurazione.risk.matriciSogliePoliticaDi")}
         {!c.can_edit && t("configurazione.risk.perModificareMatriciE")}
       </p>
+      <ProposteInAttesa kinds={["risk_matrix", "risk_acceptance_policy"]} />
       {c.matrices.map((m) => (
         <MatrixEditor key={m.key} m={m} c={c} />
       ))}

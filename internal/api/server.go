@@ -63,9 +63,11 @@ type Server struct {
 	auth      *auth.Service
 	eng       *engine.Service
 	approvals *approval.Service
-	demand    *demand.Service
-	arch      *architecture.Service
-	plan      *planning.Service
+	// «Quattro occhi» sulle modifiche sensibili (quattro_occhi.go).
+	fe     *engine.FourEyes
+	demand *demand.Service
+	arch   *architecture.Service
+	plan   *planning.Service
 	// Valutazione e priorità del portafoglio, governance (piano, passi 8 e 9).
 	portfolio *portfolio.Service
 	gov       *governance.Service
@@ -223,7 +225,7 @@ type Options struct {
 func New(o Options) *Server {
 	trustedProxies = o.TrustedProxies
 	cs := newCollab(o)
-	s := &Server{collab: cs, db: o.DB, auth: o.Auth, eng: o.Engine, approvals: o.Approvals, demand: o.Demand, arch: o.Arch, plan: planning.New(o.Engine), events: newHub(), log: o.Log, web: o.Web, version: o.Version, commit: o.Commit, source: o.SourceURL, dev: o.Dev, ttl: o.SessionTTL}
+	s := &Server{collab: cs, db: o.DB, auth: o.Auth, eng: o.Engine, approvals: o.Approvals, fe: engine.NewFourEyes(), demand: o.Demand, arch: o.Arch, plan: planning.New(o.Engine), events: newHub(), log: o.Log, web: o.Web, version: o.Version, commit: o.Commit, source: o.SourceURL, dev: o.Dev, ttl: o.SessionTTL}
 	s.oidc, s.stateKey = o.OIDC, o.StateKey
 	// Budget e costi: l'esito delle approvazioni di budget e trasferimenti lo applica il modulo.
 	if o.Approvals != nil {
@@ -367,6 +369,8 @@ func (s *Server) Handler() http.Handler {
 	s.approvalReassignRoutes(mux)
 	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
 	s.configOwnerRoutes(mux)
+	// Quattro occhi (quarta ondata): proposte di modifica sensibile e approvazione di un secondo responsabile.
+	s.quattroOcchiRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))

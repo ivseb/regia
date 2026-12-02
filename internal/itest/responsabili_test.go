@@ -162,7 +162,11 @@ func TestResponsabiliProcessi(t *testing.T) {
 	def := asObj(cur["current"])
 	asObj(asList(def["phases"])[0])["description"] = "Scritta dal responsabile"
 	uno.do("PUT", "/api/v1/processes/demand_standard/draft", map[string]any{"definition": def, "notes": "Responsabile"}, http.StatusOK)
-	uno.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{"notes": "Responsabile"}, http.StatusOK)
+	// Quattro occhi: il processo ha passi di approvazione; il responsabile propone la pubblicazione e
+	// la mette in vigore un altro responsabile dei processi (pa), non lui.
+	pubProp := uno.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{"notes": "Responsabile"}, http.StatusAccepted)
+	uno.do("POST", "/api/v1/config-proposals/"+pubProp["proposal_id"].(string)+"/approve", nil, http.StatusForbidden)
+	pa.do("POST", "/api/v1/config-proposals/"+pubProp["proposal_id"].(string)+"/approve", nil, http.StatusOK)
 	uno.do("PATCH", "/api/v1/processes/demand_standard", map[string]any{"description": "Descritta dal responsabile"}, http.StatusOK)
 	uno.do("GET", "/api/v1/process-catalog", nil, http.StatusOK)
 	other := adm.do("GET", "/api/v1/processes/altro_processo", nil, http.StatusOK)

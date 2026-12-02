@@ -58,6 +58,29 @@ export function useBozza<T>(saved: T, storageKey?: string) {
   };
 }
 
+/**
+ * L'elenco delle differenze («Cosa cambia»). Una riga con prima e dopo vuoti è una frase intera
+ * (le modifiche già raccontate dal server, come quelle di «Chi approva»).
+ */
+export function ChangeList({ changes, testId = "bozza-differenze" }: { changes: Change[]; testId?: string }) {
+  return (
+    <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0" data-testid={testId}>
+      {changes.map((c, i) => (
+        <li key={i} className="flex flex-wrap gap-x-2">
+          <span className="font-medium">{c.label}</span>
+          {(c.before !== "" || c.after !== "") && (
+            <>
+              <span className="text-muted line-through decoration-1">{c.before}</span>
+              <span aria-hidden="true">→</span>
+              <span className="text-fg">{c.after}</span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type BarProps = {
   changes: Change[];
   /** Impatto previsto: quante persone, elementi o regole cambiano di effetto. */
@@ -104,16 +127,7 @@ export function BozzaBar({ changes, impact, onPublish, onDiscard, pending, error
       {n > 0 && (
         <details open className="text-[12.5px]">
           <summary className="cursor-pointer font-semibold">{t("casa.bozza.whatChanges")}</summary>
-          <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0" data-testid="bozza-differenze">
-            {changes.map((c, i) => (
-              <li key={i} className="flex flex-wrap gap-x-2">
-                <span className="font-medium">{c.label}</span>
-                <span className="text-muted line-through decoration-1">{c.before}</span>
-                <span aria-hidden="true">→</span>
-                <span className="text-fg">{c.after}</span>
-              </li>
-            ))}
-          </ul>
+          <ChangeList changes={changes} />
         </details>
       )}
       {n > 0 && impact && (

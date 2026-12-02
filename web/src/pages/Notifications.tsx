@@ -41,6 +41,8 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   access: { label: "accessi.notif.label", hint: "accessi.notif.hint" },
   // Sostituti per assenza (docs/sviluppo/sostituti.md).
   delegation: { label: "sostituti.notif.label", hint: "sostituti.notif.hint" },
+  // Modifiche alla configurazione da approvare (docs/sviluppo/quattro-occhi.md).
+  config_change: { label: "configurazione.quattroOcchi.notif.label", hint: "configurazione.quattroOcchi.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -218,6 +220,11 @@ export function Describe({ n }: { n: Notification }) {
       return R("project.plain");
     case "access":
       return <AccessDescribe p={p} />;
+    case "config_change": {
+      const params = { by: str(p.by), title: str(p.title), note: str(p.note) };
+      const k = ["proposed", "approved", "rejected", "superseded", "withdrawn"].includes(ev) ? ev : "plain";
+      return <Rich k={`configurazione.quattroOcchi.notif.${k}` as Key} params={params} />;
+    }
     case "delegation": {
       const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
       return <Rich k={ev === "named_by" ? "sostituti.notif.named_by" : ev === "revoked" ? "sostituti.notif.revoked" : "sostituti.notif.named"} params={params} />;
@@ -346,6 +353,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <AccessNotifLink payload={n.payload} className={cls} onClick={() => onOpen(n)}>
           {body}
         </AccessNotifLink>
+      ) : n.kind === "config_change" ? (
+        <Link to="/configurazione/modifiche/$id" params={{ id: str(n.payload.proposal_id) }} className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
       ) : n.kind === "delegation" ? (
         <Link to="/profilo" hash="sostituti" className={cls} onClick={() => onOpen(n)}>
           {body}

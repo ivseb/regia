@@ -106,6 +106,8 @@ func DescribeLang(lang string, it Item) string {
 		return describeDelegation(lang, it, p)
 	case KindProject:
 		return byEvent(lang, "notify.project", event, p)
+	case KindConfigChange:
+		return byEvent(lang, "notify.config_change", event, p)
 	case KindAutomation:
 		return describeAutomation(lang, it, p)
 	case KindAI:

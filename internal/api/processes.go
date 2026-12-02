@@ -159,18 +159,9 @@ func (s *Server) publishProcess(w http.ResponseWriter, r *http.Request, p *auth.
 		s.engineError(w, r, err)
 		return
 	}
-	var out *engine.ProcessInfo
-	var problems []engine.Problem
-	err = s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var err error
-		out, problems, err = s.eng.PublishWith(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
-		return err
-	})
-	if err != nil {
-		s.problemsError(w, r, err, problems)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"process": out, "problems": problems})
+	_ = in
+	// Una bozza con passi di approvazione, se chi pubblica non amministra, va ai quattro occhi.
+	s.submitJSON(w, r, p, vProcessPublish, r.PathValue("ref"), body, http.StatusOK)
 }
 
 func (s *Server) exportProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

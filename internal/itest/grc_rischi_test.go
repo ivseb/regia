@@ -133,8 +133,12 @@ func TestGRCRischi(t *testing.T) {
 	rm1.do("PUT", "/api/v1/risk-config/matrices/tre", bad, http.StatusUnprocessableEntity)
 	im.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusForbidden)
 	editor.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusForbidden)
-	if m := rm1.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusOK); m["default"] != false || m["key"] != "tre" {
-		t.Fatalf("seconda matrice: %v", m)
+	// Quattro occhi (docs/sviluppo/quattro-occhi.md): la matrice è una modifica sensibile, chi ha solo
+	// risk.admin la propone (202) e la seconda matrice nasce quando un altro responsabile la approva.
+	prop := rm1.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusAccepted)
+	rm1.do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusForbidden)
+	if m := admin.do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusOK); m["status"] != "approved" {
+		t.Fatalf("approvazione: %v", m)
 	}
 
 	// --- Catalogo: un'applicazione con funzione critica e una no, un asset.

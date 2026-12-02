@@ -158,7 +158,12 @@ func TestChiApprova(t *testing.T) {
 	if r := u["viewer"].doRaw("POST", gateURL+"/preview", map[string]any{"rules": rules}); r.status != http.StatusForbidden {
 		t.Fatalf("lettore: %d %s", r.status, r.body)
 	}
-	if b := u["fin"].do("PUT", budgetURL, map[string]any{"version": 1, "rules": budgetRules}, http.StatusOK); b["version"].(float64) != 2 {
+	// Dai «quattro occhi» (docs/sviluppo/quattro-occhi.md): chi non amministra non pubblica una politica
+	// da solo, la propone (202); il budget cambia quando un amministratore approva.
+	prop := u["fin"].do("PUT", budgetURL, map[string]any{"version": 1, "rules": budgetRules}, http.StatusAccepted)
+	u["fin"].do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusForbidden)
+	u["admin"].do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusOK)
+	if b := u["fin"].do("GET", budgetURL, nil, http.StatusOK); b["version"].(float64) != 2 {
 		t.Fatalf("budget salvato: %v", b)
 	}
 
@@ -223,15 +228,18 @@ func TestChiApprova(t *testing.T) {
 	if strings.Join(codes, ",") != "outcome_changed,open_requests" {
 		t.Fatalf("cambiamenti: %v", pv["changes"])
 	}
-	saved := u["pa"].do("PUT", gateURL, map[string]any{"version": 1, "rules": next}, http.StatusOK)
-	if saved["version"].(float64) != 2 || obj(saved["rules"])["outcomes"].(map[string]any)["approve"] != "Prioritizzazione" || saved["updated_by"] != "pa" {
+	// Come sopra: la proposta di chi ha il permesso d'area entra in vigore con l'approvazione dell'amministratore.
+	prop2 := u["pa"].do("PUT", gateURL, map[string]any{"version": 1, "rules": next}, http.StatusAccepted)
+	u["admin"].do("POST", "/api/v1/config-proposals/"+prop2["proposal_id"].(string)+"/approve", nil, http.StatusOK)
+	saved := u["pa"].do("GET", gateURL, nil, http.StatusOK)
+	if saved["version"].(float64) != 2 || obj(saved["rules"])["outcomes"].(map[string]any)["approve"] != "Prioritizzazione" {
 		t.Fatalf("salvataggio: %v", saved)
 	}
 	if r := u["admin"].doRaw("PUT", gateURL, map[string]any{"version": 1, "rules": next}); r.status != http.StatusConflict || code(r) != "approval.policy_changed" {
 		t.Fatalf("versione superata: %d %s", r.status, r.body)
 	}
 	h := list(u["viewer"].do("GET", gateURL+"/history", nil, http.StatusOK)["items"])
-	if len(h) != 2 || obj(h[0])["version"].(float64) != 2 || obj(h[0])["current"] != true || obj(h[1])["version"].(float64) != 1 || obj(h[1])["replaced_by"] != "pa" {
+	if len(h) != 2 || obj(h[0])["version"].(float64) != 2 || obj(h[0])["current"] != true || obj(h[1])["version"].(float64) != 1 || obj(h[1])["replaced_by"] != saved["updated_by"] {
 		t.Fatalf("storico: %v", h)
 	}
 	var payload []byte

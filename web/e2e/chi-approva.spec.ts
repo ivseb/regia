@@ -3,9 +3,19 @@
 // processo ha la scheda «Chi approva» (con il link dall'editor); chi non ha il permesso d'area la
 // vede in sola lettura; sul telefono la tabella va a capo senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
-import { call, expectNoHorizontalScroll, login, scegli } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, scegli } from "./fixtures";
 
-test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo storico", async ({ page }) => {
+/**
+ * Quattro occhi (docs/quattro-occhi.md): chi gestisce la finanza non pubblica da solo una politica, la propone;
+ * qui l'amministratore (un secondo responsabile) approva tutte le proposte in attesa dell'iter «Budget».
+ */
+async function approvaProposte(playwright: Parameters<typeof apiAs>[0], baseURL: string) {
+  const adm = await apiAs(playwright, baseURL, "admin");
+  const { items } = await call<{ items: { id: string; sensitive_kind: string }[] }>(adm.req, "GET", "/api/v1/config-proposals?todo=1");
+  for (const p of items.filter((x) => x.sensitive_kind === "approval_policy")) await call(adm.req, "POST", `/api/v1/config-proposals/${p.id}/approve`);
+}
+
+test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo storico", async ({ page, playwright, baseURL }) => {
   await login(page, "finanza");
   await page.goto("/finanza?tab=struttura");
   const budget = page.getByRole("region", { name: "Budget", exact: true });
@@ -30,14 +40,17 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   const avanzate = budget.getByTestId("chi-approva-avanzate");
   await expect(avanzate).not.toHaveAttribute("open", "");
   await cambia.getByRole("button", { name: "Pubblica" }).click();
-  await expect(budget.getByRole("status").filter({ hasText: "Pubblicato" })).toBeVisible();
+  // Quattro occhi: la modifica è una proposta, l'iter resta com'è finché un secondo responsabile non approva.
+  await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
+  await approvaProposte(playwright, baseURL!);
+  await page.goto("/finanza?tab=struttura");
   await expect(soglie).toHaveCount(prima + 1);
 
-  // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita.
+  // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita (chi ha approvato).
   const storico = budget.getByTestId("chi-approva-storico");
   await storico.locator("summary").click();
   await expect(storico).toContainText("in vigore");
-  await expect(storico).toContainText("sostituita da Giulia Bassi");
+  await expect(storico).toContainText("sostituita da Admin Demo");
 
   // Si torna come prima: la soglia aggiunta si toglie e si pubblica.
   await budget.getByRole("button", { name: "Modifica" }).click();
@@ -45,7 +58,10 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await expect(soglie).toHaveCount(prima);
   await expect(cambia.getByRole("listitem").first()).toContainText("Non c'è più la soglia");
   await cambia.getByRole("button", { name: "Pubblica" }).click();
-  await expect(budget.getByRole("status").filter({ hasText: "Pubblicato" })).toBeVisible();
+  await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
+  await approvaProposte(playwright, baseURL!);
+  await page.goto("/finanza?tab=struttura");
+  await expect(soglie).toHaveCount(prima);
 });
 
 test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e scarta", async ({ page }) => {

@@ -139,13 +139,15 @@ type todoMeeting struct {
 }
 
 type todoCounts struct {
-	Decisions     int  `json:"decisions"`
-	Reviews       int  `json:"reviews"`
-	Verifications int  `json:"verifications"`
-	Impacts       int  `json:"impacts"`
-	Time          int  `json:"time"`
-	Reports       int  `json:"reports"`
-	Mentions      int  `json:"mentions"`
+	Decisions     int `json:"decisions"`
+	Reviews       int `json:"reviews"`
+	Verifications int `json:"verifications"`
+	Impacts       int `json:"impacts"`
+	Time          int `json:"time"`
+	Reports       int `json:"reports"`
+	Mentions      int `json:"mentions"`
+	// ConfigChanges: modifiche alla configurazione che aspettano la tua approvazione (quattro occhi).
+	ConfigChanges int  `json:"config_changes"`
 	Total         int  `json:"total"`
 	More          bool `json:"more"`
 }
@@ -159,9 +161,11 @@ type todoResponse struct {
 	Time          []todoWeek     `json:"time"`
 	Reports       []todoReport   `json:"reports"`
 	Mentions      []notify.Item  `json:"mentions"`
-	NextMeeting   *todoMeeting   `json:"next_meeting"`
-	Silenced      []string       `json:"silenced"`
-	CanTime       bool           `json:"can_time"`
+	// ConfigProposals: le proposte di modifica sensibile che puoi approvare (docs/sviluppo/quattro-occhi.md).
+	ConfigProposals []engine.Proposal `json:"config_proposals"`
+	NextMeeting     *todoMeeting      `json:"next_meeting"`
+	Silenced        []string          `json:"silenced"`
+	CanTime         bool              `json:"can_time"`
 }
 
 func (s *Server) todoRoutes(mux *http.ServeMux) {
@@ -206,7 +210,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	ctx := r.Context()
 	actor := actorOf(r, p)
 	out := &todoResponse{Decisions: []todoDecision{}, Reviews: []todoReview{}, Verifications: []todoVerify{}, Impacts: []todoImpact{},
-		Time: []todoWeek{}, Reports: []todoReport{}, Mentions: []notify.Item{}, Silenced: []string{}}
+		Time: []todoWeek{}, Reports: []todoReport{}, Mentions: []notify.Item{}, Silenced: []string{}, ConfigProposals: []engine.Proposal{}}
 	more := false
 
 	// Decisioni: i passi che l'attore può decidere.
@@ -294,9 +298,19 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		out.Mentions = men
 	}
 
+	// Modifiche alla configurazione da approvare (quattro occhi): quelle che l'attore può decidere.
+	props, err := s.fe.Proposals(ctx, tx, actor, engine.ProposalFilter{ToDo: true, Limit: todoLimit})
+	if err != nil {
+		return nil, err
+	}
+	out.Counts.ConfigChanges = len(props)
+	if full {
+		out.ConfigProposals = props
+	}
+
 	c := &out.Counts
 	c.More = more
-	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions
+	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges
 	if full {
 		if out.NextMeeting, err = nextMeeting(ctx, tx, p.MemberID); err != nil {
 			return nil, err

@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -112,15 +113,11 @@ func (s *Server) gateSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.SaveGatePolicy(r.Context(), tx, actorOf(r, p), r.PathValue("env"), in)
-	})
+	s.submitJSON(w, r, p, vGatePolicy, gateEnv(r), in, http.StatusOK)
 }
 
 func (s *Server) gateDeletePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.dso.DeleteGatePolicy(r.Context(), tx, actorOf(r, p), r.PathValue("env"))
-	})
+	s.submitJSON(w, r, p, vGatePolicyDelete, gateEnv(r), struct{}{}, http.StatusNoContent)
 }
 
 func (s *Server) gateSaveApprovers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -130,10 +127,7 @@ func (s *Server) gateSaveApprovers(w http.ResponseWriter, r *http.Request, p *au
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		a, err := s.dso.SaveApprovers(r.Context(), tx, actorOf(r, p), in.Approvers)
-		return map[string]any{"approvers": a}, err
-	})
+	s.submitJSON(w, r, p, vGateApprovers, "", in, http.StatusOK)
 }
 
 func (s *Server) gateSaveEvidenceMap(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -143,9 +137,7 @@ func (s *Server) gateSaveEvidenceMap(w http.ResponseWriter, r *http.Request, p *
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.SaveEvidenceMap(r.Context(), tx, actorOf(r, p), in.Items)
-	})
+	s.submitJSON(w, r, p, vGateEvidence, "", in, http.StatusOK)
 }
 
 func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -183,3 +175,6 @@ func (s *Server) gatePanel(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		return s.dso.GatePanel(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
 	})
 }
+
+// gateEnv è la chiave dell'oggetto per i quattro occhi: l'ambiente scritto come lo salva il modulo.
+func gateEnv(r *http.Request) string { return strings.ToLower(strings.TrimSpace(r.PathValue("env"))) }

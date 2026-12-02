@@ -5,6 +5,8 @@
 // «Cosa cambia se pubblichi» in frasi, con le approvazioni già aperte; lo storico delle versioni.
 // Chi non ha il permesso d'area la vede in sola lettura. La sintassi testuale resta solo in
 // «Opzioni avanzate», chiuso.
+import { isProposed } from "../../quattroOcchiModel";
+import { ProposteInAttesa } from "../QuattroOcchi";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type Rule, type Rules, type Step } from "../../chiApprovaApi";
@@ -70,11 +72,28 @@ export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCr
   }
   return (
     <div className="flex min-w-0 flex-col gap-8" data-testid="chi-approva">
+      <ProposteInAttesa kinds={kindsOfStage(stage)} />
       {items.map((p) => (
         <PolicyCard key={p.id} id={p.id} levels={levels} onSaved={onSaved} />
       ))}
     </div>
   );
+}
+
+/** Le modifiche sensibili in attesa che riguardano gli iter di quello stage (quattro occhi). */
+function kindsOfStage(stage: string | undefined): string[] {
+  switch (stage) {
+    case "@risk_acceptance":
+      return ["risk_acceptance_policy", "approval_stage_policy"];
+    case "@exception":
+      return ["requirement_exception_policy", "approval_stage_policy"];
+    case "@vuln_exception":
+      return ["vuln_exception_policy", "approval_stage_policy"];
+    case "@gate_override":
+      return ["gate_approvers", "approval_stage_policy"];
+    default:
+      return ["approval_policy", "approval_stage_policy"];
+  }
 }
 
 /** Il titolo dell'iter: dove si usa. */
@@ -136,6 +155,12 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const save = useMutation({
     mutationFn: () => (creating ? chiApprovaApi.create(stage!, clean) : chiApprovaApi.save(id!, p!.version, clean)),
     onSuccess: (d) => {
+      // Quattro occhi: chi non amministra prepara la modifica (202), l'iter resta com'è finché non è approvata.
+      if (isProposed(d)) {
+        void qc.invalidateQueries({ queryKey: ["config-proposals"] });
+        setEditing(false);
+        return;
+      }
       qc.setQueryData(["chi-approva", "policy", d.id], d);
       void qc.invalidateQueries({ queryKey: ["chi-approva", "list"] });
       void qc.invalidateQueries({ queryKey: ["chi-approva", "history", d.id] });

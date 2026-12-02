@@ -547,7 +547,12 @@ const PortalCatalogConfig = lazyRouteComponent(() => import("./pages/PortalCatal
 const portalCatalogConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/portale", component: PortalCatalogConfig });
 const ChiApprovaPage = lazyRouteComponent(() => import("./pages/chiApprova/ChiApprovaPage"), "ChiApprovaPage");
 const chiApprovaPageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/chi-approva", component: ChiApprovaPage });
-const progressRoutes = [chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
+// Quattro occhi: modifiche sensibili in attesa di una seconda approvazione.
+const ModifichePage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModifichePage");
+const ModificaPage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModificaPage");
+const modificheRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche", component: ModifichePage });
+const modificaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche/$id", component: ModificaPage });
+const progressRoutes = [modificheRoute, modificaRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");

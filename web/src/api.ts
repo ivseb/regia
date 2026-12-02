@@ -421,6 +421,8 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   if (!res.ok)
     throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field, data.problems,
       typeof data.pos === "number" ? { pos: data.pos, end: data.end } : undefined, data.params);
+  // Quattro occhi: la modifica sensibile non è stata applicata ma proposta (202). Il guscio lo dice a chi l'ha fatta.
+  if (res.status === 202 && data.proposed === true) window.dispatchEvent(new CustomEvent("regia:proposed", { detail: data }));
   return data as T;
 }
 
@@ -564,7 +566,9 @@ export type NotificationKind = "mention" | "comment" | "role" | "phase" | "appro
   // Revisione degli accessi: voci da rivedere, promemoria, revoche da applicare, scadenze.
   | "access"
   // Sostituti per assenza: nomina e revoca, al sostituto (sostitutiApi.ts).
-  | "delegation";
+  | "delegation"
+  // Modifiche sensibili alla configurazione che aspettano una seconda approvazione (quattro occhi).
+  | "config_change";
 export type Notification = {
   id: string;
   kind: NotificationKind;

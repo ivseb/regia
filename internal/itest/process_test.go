@@ -163,7 +163,10 @@ func TestConfigurableProcess(t *testing.T) {
 		}
 	}
 	conf.do("PUT", "/api/v1/processes/demand_standard/draft", map[string]any{"definition": good, "notes": "Priorità"}, http.StatusOK)
-	conf.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{}, http.StatusOK)
+	// Quattro occhi: la bozza ha passi di approvazione, quindi chi non amministra la propone (202) e
+	// la versione 2 entra in vigore quando l'amministratore approva.
+	pubProp := conf.do("POST", "/api/v1/processes/demand_standard/publish", map[string]any{}, http.StatusAccepted)
+	admin.do("POST", "/api/v1/config-proposals/"+pubProp["proposal_id"].(string)+"/approve", nil, http.StatusOK)
 
 	// Le versioni pubblicate non si toccano, nemmeno dal database.
 	if _, err := d.Owner.Exec(ctx, `update process_versions set definition = '{}' where status <> 'draft'`); err == nil {

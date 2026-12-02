@@ -2,6 +2,7 @@
 // impatti del team, tempo e menzioni, e il numero per il campanello. Le azioni usano le API già
 // esistenti (decisione del passo, passaggio di fase, stima dell'impatto, timesheet).
 import { call, type InboxItem, type Notification } from "./api";
+import type { Proposal } from "./quattroOcchiModel";
 
 const q = encodeURIComponent;
 
@@ -88,6 +89,7 @@ export type TodoCounts = {
   time: number;
   reports: number;
   mentions: number;
+  config_changes: number;
   total: number;
   more: boolean;
 };
@@ -101,6 +103,7 @@ export type Todo = {
   time: TodoWeek[];
   reports: TodoReport[];
   mentions: Notification[];
+  config_proposals: Proposal[];
   next_meeting: { at: string; body: string; title: string } | null;
   silenced: string[];
   can_time: boolean;

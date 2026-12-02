@@ -1,6 +1,8 @@
 // Configurazione → Gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5):
 // regole per ambiente con anteprima «cosa succederebbe ora», chi approva gli override e la
 // mappatura dei controlli della pipeline sui controlli GRC (evidenze automatiche).
+import { isProposed } from "../quattroOcchiModel";
+import { ProposteInAttesa } from "./QuattroOcchi";
 import { Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -73,6 +75,7 @@ export function GateConfigPage() {
         <p className="m-0 max-w-3xl text-muted">
           {t("configurazione.gate.primaDelDeployLa")}
         </p>
+        <ProposteInAttesa kinds={["gate_policy", "gate_policy_delete", "gate_evidence_map", "gate_approvers"]} />
         <ErrorNote error={cfg.error} />
         {cfg.isPending && <Loading className="m-0 text-muted" />}
         {c && (
@@ -190,6 +193,8 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
   const save = useMutation({
     mutationFn: () => gateApi.savePolicy(env, { mode: draft.mode, rules: draft.rules, override_enabled: draft.override_enabled, override_hours: draft.override_hours }),
     onSuccess: (p) => {
+      // Quattro occhi: la modifica è una proposta (202); le regole in vigore non cambiano finché non è approvata.
+      if (isProposed(p)) return;
       setDraft(p);
       void qc.invalidateQueries({ queryKey: ["gate-config"] });
       void qc.invalidateQueries({ queryKey: ["gate-panel"] });
@@ -197,7 +202,8 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
   });
   const del = useMutation({
     mutationFn: () => gateApi.deletePolicy(env),
-    onSuccess: () => {
+    onSuccess: (r) => {
+      if (isProposed(r)) return;
       void qc.invalidateQueries({ queryKey: ["gate-config"] });
       onGone();
     },
@@ -770,6 +776,7 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
   const save = useMutation({
     mutationFn: () => gateApi.saveEvidenceMap(rows.filter((r) => r.control)),
     onSuccess: (r) => {
+      if (isProposed(r)) return;
       setRows(r.items);
       void qc.invalidateQueries({ queryKey: ["gate-config"] });
     },

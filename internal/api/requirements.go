@@ -278,9 +278,7 @@ func (s *Server) updateExceptionPolicy(w http.ResponseWriter, r *http.Request, p
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	reqJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*requirements.Policy, error) {
-		return s.req.UpdatePolicy(r.Context(), tx, actorOf(r, p), in.Rules)
-	})
+	s.submitJSON(w, r, p, vReqException, "", in, http.StatusOK)
 }
 
 func (s *Server) exportRequirements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
