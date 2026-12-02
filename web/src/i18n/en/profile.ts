@@ -37,6 +37,7 @@ export default {
   "profile.perm.architecture.write": "Manage the architecture catalog",
   "profile.perm.requirements.admin": "Configure requirements",
   "profile.perm.devsecops.admin": "Configure DevSecOps",
+  "profile.perm.devsecops.vuln": "Manage vulnerabilities",
   "profile.perm.tenant.admin": "Administer the organization",
 
   "profile.language.title": "Language",

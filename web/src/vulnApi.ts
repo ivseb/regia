@@ -167,10 +167,13 @@ export type Dashboard = {
   filters: { teams: IDName[]; applications: IDName[] };
   can_act: boolean;
   can_configure: boolean;
+  /** Chiude le critiche e segna i falsi positivi su ogni applicazione (permesso «Gestire le vulnerabilità»). */
+  can_secure?: boolean;
 };
 
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
-export type BulkResult = { changed: number; skipped: number; notes: string[] };
+/** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
+export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
 export type ExceptionBody = { ids: string[]; reason: string; until: string; compensating?: string; risk?: string };
 
 function qs(f: Filters): string {

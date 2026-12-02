@@ -366,14 +366,16 @@ const STAGE_TABS: { key: StageTab; label: string }[] = [
 // ---------------------------------------------------------------------
 // Azioni in blocco
 
-type Panel = null | "assign" | "exception" | "false_positive" | "resolve";
+type Panel = null | "assign" | "exception" | "false_positive" | "resolve" | "reopen";
+type BulkDone = { changed: number; skipped: number; notes: string[]; reserved?: number };
 
-function BulkBar({ ids, canAct, onDone, onClear }: { ids: string[]; canAct: boolean; onDone: (msg: string) => void; onClear: () => void }) {
+function BulkBar({ ids, canAct, canSecure, stage, onDone, onClear }: { ids: string[]; canAct: boolean; canSecure: boolean; stage: StageTab; onDone: (msg: string) => void; onClear: () => void }) {
   const qc = useQueryClient();
   const [panel, setPanel] = useState<Panel>(null);
-  const done = (r: { changed: number; skipped: number; notes: string[] }) => {
+  const done = (r: BulkDone) => {
     qc.invalidateQueries({ queryKey: ["vuln"] });
-    onDone(tr("governance.vulnerabilities.n_cambiate", { count: r.changed, extra: r.skipped ? tr("governance.vulnerabilities.no", { skipped: r.skipped, notes: r.notes.join(" ") }) : "" }));
+    const notes = [...r.notes, ...(r.reserved ? [tr("governance.vulnerabilities.riservate", { count: r.reserved })] : [])];
+    onDone(tr("governance.vulnerabilities.n_cambiate", { count: r.changed, extra: r.skipped ? tr("governance.vulnerabilities.no", { skipped: r.skipped, notes: notes.join(" ") }) : "" }));
   };
   const act = useMutation({ mutationFn: (action: string) => vulnApi.bulk({ ids, action }), onSuccess: done });
   if (ids.length === 0 || !canAct) return null;
@@ -381,19 +383,25 @@ function BulkBar({ ids, canAct, onDone, onClear }: { ids: string[]; canAct: bool
     <div className="sticky bottom-0 z-20 flex flex-col gap-2 border-t-2 border-rule bg-bg px-3 py-3 md:px-4" role="region" aria-label={tr("governance.vulnerabilities.azioni_sulle_vulnerabilita_selezionate")}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-[13px] font-semibold tabular">{tr("governance.vulnerabilities.n_selezionate", { count: ids.length })}</span>
-        <button type="button" className="btn btn-primary py-1.5" disabled={act.isPending} onClick={() => act.mutate("take")}>{tr("governance.vulnerabilities.prendi_in_carico")}</button>
-        <button type="button" className="btn py-1.5" disabled={act.isPending} onClick={() => act.mutate("start")}>{tr("governance.vulnerabilities.in_correzione")}</button>
-        <button type="button" className="btn py-1.5" onClick={() => setPanel("assign")}>{tr("governance.vulnerabilities.assegna")}</button>
-        <button type="button" className="btn py-1.5" onClick={() => setPanel("exception")}>{tr("governance.vulnerabilities.chiedi_eccezione")}</button>
-        <button type="button" className="btn py-1.5" onClick={() => setPanel("resolve")}>{tr("governance.vulnerabilities.risolta")}</button>
-        <button type="button" className="btn py-1.5" onClick={() => setPanel("false_positive")}>{tr("governance.vulnerabilities.falso_positivo")}</button>
+        {stage === "closed" ? (
+          <button type="button" className="btn btn-primary py-1.5" onClick={() => setPanel("reopen")}>{tr("governance.vulnerabilities.riapri")}</button>
+        ) : (
+          <>
+            <button type="button" className="btn btn-primary py-1.5" disabled={act.isPending} onClick={() => act.mutate("take")}>{tr("governance.vulnerabilities.prendi_in_carico")}</button>
+            <button type="button" className="btn py-1.5" disabled={act.isPending} onClick={() => act.mutate("start")}>{tr("governance.vulnerabilities.in_correzione")}</button>
+            <button type="button" className="btn py-1.5" onClick={() => setPanel("assign")}>{tr("governance.vulnerabilities.assegna")}</button>
+            <button type="button" className="btn py-1.5" onClick={() => setPanel("exception")}>{tr("governance.vulnerabilities.chiedi_eccezione")}</button>
+            <button type="button" className="btn py-1.5" onClick={() => setPanel("resolve")}>{tr("governance.vulnerabilities.risolta")}</button>
+            <button type="button" className="btn py-1.5" onClick={() => setPanel("false_positive")}>{tr("governance.vulnerabilities.falso_positivo")}</button>
+          </>
+        )}
         <button type="button" className="ml-auto text-[12.5px] text-muted underline hover:text-fg" onClick={onClear}>{tr("governance.vulnerabilities.deseleziona")}</button>
       </div>
       <ErrorNote error={act.error} />
       {panel === "assign" && <AssignDialog ids={ids} onClose={() => setPanel(null)} onDone={(r) => { setPanel(null); done(r); }} />}
       {panel === "exception" && <ExceptionDialog ids={ids} onClose={() => setPanel(null)} onDone={(msg) => { setPanel(null); qc.invalidateQueries({ queryKey: ["vuln"] }); onDone(msg); }} />}
-      {(panel === "false_positive" || panel === "resolve") && (
-        <NoteDialog ids={ids} action={panel} onClose={() => setPanel(null)} onDone={(r) => { setPanel(null); done(r); }} />
+      {(panel === "false_positive" || panel === "resolve" || panel === "reopen") && (
+        <NoteDialog ids={ids} action={panel} canSecure={canSecure} onClose={() => setPanel(null)} onDone={(r) => { setPanel(null); done(r); }} />
       )}
     </div>
   );
@@ -430,20 +438,24 @@ function AssignDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => 
   );
 }
 
-function NoteDialog({ ids, action, onClose, onDone }: { ids: string[]; action: "false_positive" | "resolve"; onClose: () => void; onDone: (r: { changed: number; skipped: number; notes: string[] }) => void }) {
+function NoteDialog({ ids, action, canSecure, onClose, onDone }: { ids: string[]; action: "false_positive" | "resolve" | "reopen"; canSecure: boolean; onClose: () => void; onDone: (r: BulkDone) => void }) {
   const [note, setNote] = useState("");
   const fp = action === "false_positive";
+  const reopen = action === "reopen";
+  const required = fp || reopen;
   const m = useMutation({ mutationFn: () => vulnApi.bulk({ ids, action, note }), onSuccess: onDone });
   return (
-    <Dialog title={fp ? tr("governance.vulnerabilities.falso_positivo_2") : tr("governance.vulnerabilities.segna_come_risolta")} onClose={onClose}>
+    <Dialog title={reopen ? tr("governance.vulnerabilities.riapri_titolo") : fp ? tr("governance.vulnerabilities.falso_positivo_2") : tr("governance.vulnerabilities.segna_come_risolta")} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <label className="flex flex-col gap-1">
-          <span className="label">{fp ? tr("governance.vulnerabilities.perche_e_un_falso_positivo") : tr("governance.requirements.cosa_e_stato_fatto_facoltativo")}</span>
-          <textarea className="field min-h-20" required={fp} value={note} onChange={(e) => setNote(e.target.value)} />
+          <span className="label">{reopen ? tr("governance.vulnerabilities.perche_la_riapri") : fp ? tr("governance.vulnerabilities.perche_e_un_falso_positivo") : tr("governance.requirements.cosa_e_stato_fatto_facoltativo")}</span>
+          <textarea className="field min-h-20" required={required} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        {!fp && <p className="m-0 text-[12.5px] text-muted">{tr("governance.vulnerabilities.resta_risolta_finche_compare_nei")}</p>}
+        {action === "resolve" && <p className="m-0 text-[12.5px] text-muted">{tr("governance.vulnerabilities.resta_risolta_finche_compare_nei")}</p>}
+        {!reopen && !canSecure && <p className="m-0 text-[12.5px] text-muted">{fp ? tr("governance.vulnerabilities.fp_riservato") : tr("governance.vulnerabilities.critiche_riservate")}</p>}
+        {reopen && <p className="m-0 text-[12.5px] text-muted">{tr("governance.vulnerabilities.riapri_aiuto")}</p>}
         <ErrorNote error={m.error} />
-        <div className="flex gap-2"><button className="btn btn-primary" disabled={m.isPending || (fp && !note.trim())}>{tr("governance.vulnerabilities.conferma")}</button><button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button></div>
+        <div className="flex gap-2"><button className="btn btn-primary" disabled={m.isPending || (required && !note.trim())}>{reopen ? tr("governance.vulnerabilities.riapri_conferma") : tr("governance.vulnerabilities.conferma")}</button><button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button></div>
       </form>
     </Dialog>
   );
@@ -777,7 +789,7 @@ export function VulnerabilitiesPage() {
           </section>
         )}
       </div>
-      <BulkBar ids={view === "vulnerabilita" ? sel : []} canAct={!!d?.can_act} onClear={() => setSel([])} onDone={(m) => { setMsg(m); setSel([]); }} />
+      <BulkBar ids={view === "vulnerabilita" ? sel : []} canAct={!!d?.can_act} canSecure={!!d?.can_secure} stage={stage} onClear={() => setSel([])} onDone={(m) => { setMsg(m); setSel([]); }} />
     </>
   );
 }

@@ -196,8 +196,8 @@ func TestTimesheetApprovazioni(t *testing.T) {
 	if n := notes(dev, "approved"); len(n) != 1 {
 		t.Fatalf("notifica di approvazione: %v", n)
 	}
-	// Riaprire una settimana approvata: solo un amministratore del tempo; la persona è avvisata.
-	lead.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusForbidden)
+	// Riaprire una settimana approvata: non chi non l'ha approvata né la decide; la persona è avvisata.
+	dev2.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusForbidden)
 	admin.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusNoContent)
 	if n := notes(dev, "reopened"); len(n) != 1 {
 		t.Fatalf("notifica di riapertura: %v", n)

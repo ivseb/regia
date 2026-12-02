@@ -14,5 +14,7 @@ export default {
   "lavoro.notifications.timesheet.approved": "Timesheet for {week} <b>approved</b>",
   "lavoro.notifications.timesheet.rejected": "<d>Timesheet rejected</d> for {week}: {comment}",
   "lavoro.notifications.timesheet.reopened": "Timesheet for {week} <f>reopened</f>: you can edit and resubmit it",
+  "lavoro.notifications.timesheet.correction": "<b>{member}</b> asks to correct the approved timesheet for the week {week}: {comment}",
+  "lavoro.notifications.timesheet.correction_declined": "Timesheet for the week {week} <b>kept closed</b>: {comment}",
   "lavoro.notifications.timesheet.plain": "Timesheet for {week}",
 } satisfies Translation<typeof it>;

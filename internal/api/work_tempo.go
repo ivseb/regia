@@ -27,6 +27,8 @@ func (s *Server) tempoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/work/timesheet/withdraw", inTenant(s.tsWithdraw))
 	mux.HandleFunc("POST /api/v1/work/timesheet/decide", inTenant(s.tsDecide))
 	mux.HandleFunc("POST /api/v1/work/timesheet/reopen", inTenant(s.tsReopen))
+	mux.HandleFunc("POST /api/v1/work/timesheet/correction", inTenant(s.tsCorrection))
+	mux.HandleFunc("POST /api/v1/work/timesheet/correction/decline", inTenant(s.tsDeclineCorrection))
 	mux.HandleFunc("GET /api/v1/work/timesheet/pending", inTenant(s.tsPending))
 	mux.HandleFunc("GET /api/v1/work/time/settings", inTenant(s.timeSettings))
 	mux.HandleFunc("PUT /api/v1/work/time/settings", inTenant(s.saveTimeSettings))
@@ -157,12 +159,41 @@ func (s *Server) tsReopen(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	var in struct {
 		Member string `json:"member"`
 		Week   string `json:"week"`
+		Reason string `json:"reason"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.work.ReopenWeek(r.Context(), tx, actorOf(r, p), in.Member, in.Week)
+		return nil, s.work.ReopenWeek(r.Context(), tx, actorOf(r, p), in.Member, in.Week, in.Reason)
+	})
+}
+
+// Correzione delle ore approvate (G2): la persona chiede, chi può riaprire lascia chiusa.
+func (s *Server) tsCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Week   string `json:"week"`
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*work.Timesheet, error) {
+		return s.work.RequestCorrection(r.Context(), tx, actorOf(r, p), in.Week, in.Reason)
+	})
+}
+
+func (s *Server) tsDeclineCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Member string `json:"member"`
+		Week   string `json:"week"`
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*work.Timesheet, error) {
+		return s.work.DeclineCorrection(r.Context(), tx, actorOf(r, p), in.Member, in.Week, in.Reason)
 	})
 }
 

@@ -8,7 +8,6 @@ import { CatalogId } from "../catalogId";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading } from "../ui";
 import { DataKindsPicker, dataText } from "./DatiApplicazione";
 import { workApi } from "../workApi";
-import { proposeKey } from "../boardKey";
 import { EaTabLinks } from "./ea/tabs";
 import { useTypeNames } from "../typesApi";
 import { tr } from "../i18n/core";
@@ -55,7 +54,7 @@ export function Architecture({ tab }: { tab: Tab }) {
       <div className="flex flex-col gap-8 px-4 md:px-7 py-6">
         {tab === "asset" && <Assets canWrite={canWrite} />}
         {tab === "applicazioni" && <Applications canWrite={canWrite} />}
-        {tab === "team" && <Teams canWrite={canWrite} />}
+        {tab === "team" && <Teams />}
       </div>
     </>
   );
@@ -436,69 +435,19 @@ function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean
   );
 }
 
-function Teams({ canWrite }: { canWrite: boolean }) {
-  const qc = useQueryClient();
+/** Team in Architettura: le applicazioni di ciascuno, la capacità e le metriche di consegna. Si creano e
+ *  si gestiscono in un posto solo, Tempo → Team (verifica di usabilità, F6): qui c'è il collegamento. */
+function Teams() {
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
-  const [name, setName] = useState("");
-  const [lead, setLead] = useState("");
-  // Board del team (pilota home lab, difetto 7): chiave vuota = quella proposta dal nome.
-  const [boardKey, setBoardKey] = useState("");
-  const [boardModel, setBoardModel] = useState("");
   const [delivery, setDelivery] = useState<string | null>(null); // team con il riquadro delle metriche aperto
-  const create = useMutation({
-    mutationFn: () => api.createTeam(name, lead || undefined, { board_key: boardKey.trim().toUpperCase(), board_model: boardModel }),
-    onSuccess: () => {
-      setName("");
-      setLead("");
-      setBoardKey("");
-      setBoardModel("");
-      qc.invalidateQueries({ queryKey: ["teams"] });
-      qc.invalidateQueries({ queryKey: ["work", "spaces"] }); // il team nuovo ha già il suo spazio
-    },
-  });
-  const setLeadOf = useMutation({
-    mutationFn: ({ id, name, lead, capacity }: { id: string; name: string; lead: string; capacity?: number }) =>
-      api.updateTeam(id, name, lead || undefined, capacity),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["teams"] }),
-  });
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.il_referente_del_team_diventa")}</p>
-      {canWrite && (
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            create.mutate();
-          }}
-        >
-          <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-            <span className="label">{tr("governance.architecture.nuovo_team")}</span>
-            <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="flex w-56 flex-col gap-1">
-            <span className="label">{tr("governance.riskdetail.referente")}</span>
-            <EntitySelect kind="member" noneLabel="—" className="field" value={lead} onChange={(v) => setLead(v)} />
-          </label>
-          <label className="flex w-40 flex-col gap-1">
-            <span className="label">{tr("governance.team.chiave")}</span>
-            <input className="field font-mono uppercase" maxLength={20} value={boardKey} placeholder={name.trim() ? proposeKey(name) : ""}
-              pattern="[A-Za-z][A-Za-z0-9_]{0,19}" onChange={(e) => setBoardKey(e.target.value)} aria-describedby="team-chiave-aiuto" />
-          </label>
-          <label className="flex w-56 flex-col gap-1">
-            <span className="label">{tr("governance.team.modello")}</span>
-            <Select className="field" value={boardModel} onChange={(e) => setBoardModel(e.target.value)}>
-              <option value="">{tr("governance.team.modello.nessuno")}</option>
-              <option value="scrum">{tr("governance.team.modello.scrum")}</option>
-              <option value="kanban">{tr("governance.team.modello.kanban")}</option>
-              <option value="supporto">{tr("governance.team.modello.supporto")}</option>
-            </Select>
-          </label>
-          <button className="btn btn-primary" disabled={create.isPending}>{tr("governance.compliance.aggiungi")}</button>
-          <p id="team-chiave-aiuto" className="m-0 basis-full text-[12.5px] text-muted">{tr("governance.team.chiaveAiuto")}</p>
-        </form>
-      )}
-      <ErrorNote error={create.error ?? setLeadOf.error ?? teams.error} />
+      <p className="m-0 flex max-w-3xl flex-wrap items-center gap-3">
+        <span>{tr("governance.architecture.team_si_gestiscono_in_tempo")}</span>
+        <Link to="/tempo/team" className="btn no-underline">{tr("governance.architecture.gestisci_i_team")}</Link>
+      </p>
+      <ErrorNote error={teams.error} />
       <div className="overflow-x-auto">
       <table className="w-full max-w-3xl border-collapse">
         <thead>
@@ -524,31 +473,14 @@ function Teams({ canWrite }: { canWrite: boolean }) {
                 >{tr("governance.architecture.consegna")}</button>
               </td>
               <td className="px-3 py-1.5">
-                {canWrite ? (
-                  <EntitySelect kind="member" noneLabel={tr("governance.architecture.nessuno")} aria-label={tr("governance.architecture.referente_del_team", { name: t.name })} className="field py-1" value={t.lead_id ?? ""} onChange={(v) => setLeadOf.mutate({ id: t.id, name: t.name, lead: v })} />
-                ) : (
-                  (t.lead ?? <span className="text-flag">{tr("governance.devsecops.nessuno")}</span>)
-                )}
+                {t.lead ?? <span className="text-flag">{tr("governance.devsecops.nessuno")}</span>}
               </td>
               <td className="px-3 py-1.5 text-right">
-                {canWrite ? (
-                  <input
-                    aria-label={tr("governance.architecture.capacita_del_team", { name: t.name })}
-                    className="field w-20 py-1 text-right font-mono"
-                    inputMode="decimal"
-                    defaultValue={t.capacity_days_week ?? 5}
-                    onBlur={(e) => {
-                      const v = Number(e.target.value.replace(",", "."));
-                      if (!Number.isNaN(v) && v !== (t.capacity_days_week ?? 5)) setLeadOf.mutate({ id: t.id, name: t.name, lead: t.lead_id ?? "", capacity: v });
-                    }}
-                  />
-                ) : (
-                  <span className="font-mono text-[12px]">{t.capacity_days_week ?? 5}</span>
-                )}
+                <span className="font-mono text-[12px]">{t.capacity_days_week ?? 5}</span>
               </td>
               <td className="py-2 pl-3 text-right font-mono text-[12px]">{t.applications}</td>
               <td className="py-1.5 pl-3">
-                <TeamSpaceCell teamId={t.id} canWrite={canWrite} />
+                <TeamSpaceCell teamId={t.id} canWrite={false} />
               </td>
             </tr>
             {delivery === t.id && (

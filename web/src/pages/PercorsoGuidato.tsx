@@ -15,7 +15,7 @@ type Dest = { to: string; search?: Record<string, string> };
 /** Dove porta ogni tappa. */
 const TAPPA_LINK: Record<TappaKey, Dest> = {
   persone: { to: "/configurazione/persone" },
-  team: { to: "/architettura", search: { tab: "team" } },
+  team: { to: "/tempo/team" },
   processi: { to: "/processi" },
   valutazioni: { to: "/configurazione/valutazioni" },
   spazi: { to: "/documenti" },
@@ -27,8 +27,8 @@ const HAS_MODEL: TappaKey[] = ["processi", "valutazioni", "moduli"];
 
 /** Dove si sistema ogni incoerenza. */
 const ISSUE_LINK: Record<IssueCode, Dest> = {
-  team_senza_membri: { to: "/architettura", search: { tab: "team" } },
-  team_senza_spazio: { to: "/architettura", search: { tab: "team" } },
+  team_senza_membri: { to: "/tempo/team" },
+  team_senza_spazio: { to: "/tempo/team" },
   processo_non_pubblicato: { to: "/processi" },
   processo_di_partenza: { to: "/processi" },
   valutazione_team_senza_membri: { to: "/configurazione/valutazioni", search: { tab: "team" } },

@@ -350,6 +350,8 @@ type VulnDashboard struct {
 	} `json:"filters"`
 	CanAct       bool `json:"can_act"`
 	CanConfigure bool `json:"can_configure"`
+	// CanSecure: chiude le critiche e segna i falsi positivi su ogni applicazione (devsecops.vuln).
+	CanSecure bool `json:"can_secure"`
 }
 
 // IDName è una voce di elenco.
@@ -371,7 +373,7 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	now := s.now()
 	where, args := fl.where(3, actor.MemberID, true, now, pol.SoonDays)
-	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, CanAct: canAct(actor), CanConfigure: CanConfigure(actor)}
+	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, CanAct: canAct(actor), CanConfigure: CanConfigure(actor), CanSecure: canSecure(actor)}
 	d.KPIs.SoonDays = pol.SoonDays
 	prodIDs, err := s.prodCriticalIDs(ctx, tx)
 	if err != nil {

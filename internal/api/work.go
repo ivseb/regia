@@ -33,6 +33,7 @@ func (s *Server) workRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/work/sprints/{ref}", inTenant(s.workUpdateSprint))
 	mux.HandleFunc("POST /api/v1/work/sprints/{ref}/start", inTenant(s.workStartSprint))
 	mux.HandleFunc("POST /api/v1/work/sprints/{ref}/close", inTenant(s.workCloseSprint))
+	mux.HandleFunc("POST /api/v1/work/sprints/{ref}/reopen", inTenant(s.workReopenSprint))
 	mux.HandleFunc("GET /api/v1/work/sprints/{ref}/burndown", inTenant(s.workBurndown))
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/rank", inTenant(s.workRank))
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/assignee", inTenant(s.workAssign))
@@ -212,6 +213,18 @@ func (s *Server) workCloseSprint(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+func (s *Server) workReopenSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Comment string `json:"comment"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.Element, error) {
+		return s.work.ReopenSprint(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Comment)
+	})
+}
+
 func (s *Server) workBurndown(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.Burndown, error) {
 		return s.work.SprintBurndown(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
@@ -322,6 +335,11 @@ func (s *Server) workCreateEpic(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) workMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.work.MyWork(r.Context(), tx, actorOf(r, p))
-		return map[string]any{"items": items}, err
+		if err != nil {
+			return nil, err
+		}
+		// Le voci di piano dei progetti in cui lavora (G29); i doppioni con items li toglie l'interfaccia.
+		plan, err := s.work.PlanItems(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"items": items, "plan": plan}, err
 	})
 }

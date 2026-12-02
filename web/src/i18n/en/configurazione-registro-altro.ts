@@ -167,6 +167,8 @@ export default {
   "configurazione.audit.action.timesheet.update": "Timesheet changed",
   "configurazione.audit.action.timesheet.withdraw": "Timesheet withdrawn",
   "configurazione.audit.action.timesheet.reopen": "Timesheet reopened",
+  "configurazione.audit.action.timesheet.correction_request": "Timesheet correction requested",
+  "configurazione.audit.action.timesheet.correction_declined": "Timesheet kept closed",
   "configurazione.audit.action.timesheet.approved": "Timesheet approved",
   "configurazione.audit.action.timesheet.rejected": "Timesheet rejected",
   "configurazione.audit.action.work.bulk": "Bulk change of work items",

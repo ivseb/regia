@@ -1,6 +1,7 @@
 // Il mio lavoro: gli elementi assegnati a me in tutti gli spazi (story, task, bug, ma anche
 // impatti e valutazioni), raggruppati per fase: prima in corso, poi da fare, poi i chiusi
-// degli ultimi sette giorni.
+// degli ultimi sette giorni. In fondo le voci di piano dei progetti in cui la persona lavora
+// (work package e attività dei suoi team, G29), su cui registra le ore.
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +19,8 @@ import { TagChips } from "../tags";
 
 const CATEGORY: Record<string, Key> = { in_progress: "lavoro.mywork.cat.in_progress", todo: "lavoro.mywork.cat.todo", done: "lavoro.mywork.cat.done", cancelled: "lavoro.mywork.cat.cancelled" };
 const ORDER = ["in_progress", "todo", "done", "cancelled", ""];
+// Voci di piano dei progetti: non sono lavoro dei team, ma le ore si registrano anche lì.
+const PLAN = new Set(["work_package", "plan_activity"]);
 
 export function MyWork() {
   const t = useT();
@@ -25,7 +28,7 @@ export function MyWork() {
   const workTypes = useWorkTypes();
   const stateName = useStateName();
   const mine = useQuery({ queryKey: ["work", "me"], queryFn: workApi.mine });
-  const [logFor, setLogFor] = useState<MyItem | null>(null);
+  const [logFor, setLogFor] = useState<{ key: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
   const workIds = useMemo(() => (mine.data?.items ?? []).filter((i) => workTypes.isWork(i.type)).map((i) => i.id), [mine.data, workTypes]);
   const selection = useSelection(workIds);
@@ -40,6 +43,10 @@ export function MyWork() {
     return ORDER.filter((c) => byCat.has(c)).map((c) => ({ cat: c, states: [...byCat.get(c)!.entries()] }));
   }, [mine.data]);
   const open = (mine.data?.items ?? []).filter((i) => i.category !== "done" && i.category !== "cancelled").length;
+  const plan = useMemo(() => {
+    const have = new Set((mine.data?.items ?? []).map((i) => i.id));
+    return (mine.data?.plan ?? []).filter((p) => !have.has(p.id));
+  }, [mine.data]);
   return (
     <>
       <PageHeader path={t("lavoro.mywork.path")} title={t("lavoro.mywork.title")} />
@@ -93,7 +100,7 @@ export function MyWork() {
                           )}
                           {it.due && <span className="tabular">{t("lavoro.mywork.dueBy", { date: date(it.due) })}</span>}
                           <span>{tn.name(it.type, it.type_name)}</span>
-                          {workTypes.isWork(it.type) && it.category !== "done" && (
+                          {(workTypes.isWork(it.type) || PLAN.has(it.type)) && it.category !== "done" && (
                             <button className="inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline" onClick={() => setLogFor(it)}>
                               {t("lavoro.mywork.hours")}
                             </button>
@@ -107,6 +114,32 @@ export function MyWork() {
             </section>
           ))}
         {mine.data && open === 0 && <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>}
+        {plan.length > 0 && (
+          <section aria-label={t("lavoro.mywork.fromProjects")} className="flex flex-col gap-2">
+            <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">{t("lavoro.mywork.fromProjects")}</h2>
+            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.mywork.fromProjectsHint")}</p>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {plan.map((it) => (
+                <li key={it.id} className="flex min-h-[44px] flex-wrap items-center gap-x-2.5 gap-y-0.5 border-b border-hair py-1.5">
+                  <TypeMark type={it.type} />
+                  <Link to="/e/$key" params={{ key: it.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+                    {it.key}
+                  </Link>
+                  <span className="min-w-0 flex-[1_1_240px] break-words">{it.title}</span>
+                  <span className="flex shrink-0 items-center gap-2.5 text-[12px] text-muted">
+                    <Link to="/e/$key" params={{ key: it.project }} className="no-underline hover:text-fg">
+                      {it.project_title}
+                    </Link>
+                    <span>{it.state ? stateName(it.state) : "—"}</span>
+                    <button className="inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline" onClick={() => setLogFor({ key: it.key })}>
+                      {t("lavoro.mywork.hours")}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
       <BulkBar ids={[...selection.sel]} onClear={selection.clear} />
       {logFor && (

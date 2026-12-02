@@ -271,19 +271,19 @@ func TestWorkManagement(t *testing.T) {
 	for _, it := range []map[string]any{s1, s2, s3} {
 		dev.do("PUT", "/api/v1/work/elements/"+it["key"].(string)+"/sprint", map[string]any{"sprint": sp1["key"]}, http.StatusOK)
 	}
-	// Il referente del team ha il ruolo di sola lettura: non pianifica. La pagina non gli mostra i
-	// pulsanti (can_manage falso) e il server rifiuta comunque ogni azione sugli sprint.
-	if lb := lead.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK); lb["can_manage"] != false || lb["can_work"] != false {
-		t.Fatalf("il referente in sola lettura non deve poter gestire gli sprint: %v %v", lb["can_manage"], lb["can_work"])
+	// Il referente del team ha il ruolo di sola lettura: non sposta le card, ma gli sprint del suo
+	// team li gestisce lui (terza ondata di correzioni di usabilità, G19). La pagina gli mostra i
+	// pulsanti degli sprint e gli dice a chi chiedere il permesso di modifica.
+	lb := lead.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK)
+	if lb["can_manage"] != true || lb["can_work"] != false || lb["lead"] != true || len(lb["access_from"].([]any)) == 0 {
+		t.Fatalf("il referente in sola lettura gestisce gli sprint, non il lavoro: %v %v %v %v", lb["can_manage"], lb["can_work"], lb["lead"], lb["access_from"])
 	}
-	lead.do("POST", "/api/v1/work/spaces/WEB/sprints", map[string]any{"title": "Sprint del referente"}, http.StatusForbidden)
-	lead.do("PATCH", "/api/v1/work/sprints/"+sp2["key"].(string), map[string]any{"title": "Altro nome"}, http.StatusForbidden)
-	lead.do("POST", "/api/v1/work/sprints/"+sp1["key"].(string)+"/start", nil, http.StatusForbidden)
-	// Lo sprint 2 non parte senza date; lo sprint 1 sì, e poi nessun altro finché è attivo.
+	lead.do("PATCH", "/api/v1/work/sprints/"+sp2["key"].(string), map[string]any{"title": "Sprint 2"}, http.StatusOK)
+	// Lo sprint 2 non parte senza date; lo sprint 1 sì (lo avvia il referente), e poi nessun altro finché è attivo.
 	if r := dev.do("POST", "/api/v1/work/sprints/"+sp2["key"].(string)+"/start", nil, http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "data di inizio") {
 		t.Fatalf("gate delle date: %v", r)
 	}
-	dev.do("POST", "/api/v1/work/sprints/"+sp1["key"].(string)+"/start", nil, http.StatusOK)
+	lead.do("POST", "/api/v1/work/sprints/"+sp1["key"].(string)+"/start", nil, http.StatusOK)
 	dev.do("PATCH", "/api/v1/work/sprints/"+sp2["key"].(string), map[string]any{"start": today, "end": time.Now().AddDate(0, 0, 20).Format(time.DateOnly)}, http.StatusOK)
 	if r := dev.do("POST", "/api/v1/work/sprints/"+sp2["key"].(string)+"/start", nil, http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "già uno sprint attivo") {
 		t.Fatalf("gate dello sprint attivo: %v", r)

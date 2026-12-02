@@ -109,12 +109,16 @@ func (s *Service) LogTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		Payload: map[string]any{"element_id": el.ID, "member_id": actor.MemberID, "minutes": minutes, "source": "work"}})
 }
 
-// canLog: chi può scrivere gli elementi, l'assegnatario, i membri del team dello spazio.
+// canLog: chi può scrivere gli elementi, l'assegnatario, i membri del team dello spazio e, sulle
+// voci di piano dei progetti, i membri del team su cui sono pianificate (G29).
 func canLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
 	if (el.AssigneeID != nil && *el.AssigneeID == actor.MemberID) || actor.Has("element.write") {
 		return true, nil
 	}
-	return inTeam(ctx, tx, actor, el.SpaceID)
+	if ok, err := inTeam(ctx, tx, actor, el.SpaceID); err != nil || ok {
+		return ok, err
+	}
+	return onPlanTeam(ctx, tx, actor, el.ID)
 }
 
 // TimeOf restituisce le ore registrate sull'elemento (ultime 200) e i totali.

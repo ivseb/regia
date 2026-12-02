@@ -212,8 +212,8 @@ func TestTempoETeam(t *testing.T) {
 	}
 	dev.do("POST", "/api/v1/work/timesheet/withdraw", map[string]any{"week": w1}, http.StatusUnprocessableEntity)
 	cells(dev, w1, http.StatusUnprocessableEntity, cell(k1, day(w1, 3), "3"))
-	// Solo chi amministra il tempo riapre una settimana approvata.
-	lead.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusForbidden)
+	// Chi non l'ha approvata e non decide le settimane della persona non la riapre (G2: il referente sì).
+	dev2.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusForbidden)
 	admin.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusNoContent)
 	cells(dev, w1, http.StatusOK, cell(k1, day(w1, 3), "3"))
 

@@ -278,6 +278,8 @@ export default {
   "lavoro.mywork.dueBy": "by {date}",
   "lavoro.mywork.hours": "Hours",
   "lavoro.mywork.noOpen": "Nothing open is assigned to you.",
+  "lavoro.mywork.fromProjects": "From your projects",
+  "lavoro.mywork.fromProjectsHint": "Work packages and plan activities of projects your team works on: log hours here or from the timesheet.",
   "lavoro.mywork.hoursOn": "Hours on {key}",
   "lavoro.newrequest.path": "demand / new",
   "lavoro.newrequest.title": "Title",

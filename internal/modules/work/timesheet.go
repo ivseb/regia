@@ -239,6 +239,14 @@ type Timesheet struct {
 	WeeklyHrs  float64        `json:"weekly_hours"`
 	Absences   []Absence      `json:"absences"`
 	CanLogHere bool           `json:"can_log"`
+	// Correction: la richiesta di correzione in attesa sulla settimana approvata (G2).
+	Correction *TSCorrection `json:"correction"`
+	// CanReopen: l'attore può riaprire la settimana approvata (o lasciarla chiusa).
+	CanReopen bool `json:"can_reopen"`
+	// LockContacts: a chi chiedere se un giorno è nel periodo chiuso (F7).
+	LockContacts []string `json:"lock_contacts"`
+	// Projects: work package e attività di piano dei progetti in cui la persona lavora (G29).
+	Projects []TSSuggestion `json:"projects"`
 }
 
 // canSeeMember: la persona stessa, chi amministra il tempo o la finanza, il responsabile
@@ -328,7 +336,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	out := &Timesheet{MemberID: memberID, Mine: memberID == actor.MemberID, Week: week.Format(time.DateOnly),
 		Prev: week.AddDate(0, 0, -7).Format(time.DateOnly), Next: week.AddDate(0, 0, 7).Format(time.DateOnly),
 		Days: make([]TSDay, 7), Rows: []TSRow{}, Assigned: []TSSuggestion{}, Previous: []TSSuggestion{}, Settings: st,
-		MaxDay: st.MaxDayMinutes, Absences: []Absence{}, SubmitTo: []string{}, Status: "draft"}
+		MaxDay: st.MaxDayMinutes, Absences: []Absence{}, SubmitTo: []string{}, Status: "draft", LockContacts: []string{}, Projects: []TSSuggestion{}}
 	if err := tx.QueryRow(ctx, "select display_name, weekly_hours::float8 from members where id = $1", memberID).Scan(&out.Member, &out.WeeklyHrs); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
@@ -387,6 +395,19 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if out.Status == "submitted" && !out.Mine {
 		if out.CanDecide, err = mayDecideWeek(ctx, tx, actor, memberID, out.Week); err != nil {
+			return nil, err
+		}
+	}
+	if out.Status == "approved" {
+		if out.Correction, err = correctionOf(ctx, tx, memberID, out.Week); err != nil {
+			return nil, err
+		}
+		if out.CanReopen, err = mayReopen(ctx, tx, actor, memberID, out.Week); err != nil {
+			return nil, err
+		}
+	}
+	if !lock.IsZero() && !week.After(lock) {
+		if out.LockContacts, err = lockContacts(ctx, tx); err != nil {
 			return nil, err
 		}
 	}
@@ -449,6 +470,16 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil
 	}); err != nil {
 		return nil, err
+	}
+	// Le voci di piano dei progetti in cui lavoro (G29).
+	plan, err := planItemsOf(ctx, tx, memberID)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range plan {
+		if _, ok := idx[p.ID]; !ok {
+			out.Projects = append(out.Projects, TSSuggestion{ID: p.ID, Key: p.Key, Title: p.Title, Type: p.Type, State: p.State})
+		}
 	}
 	// Ciò su cui ho lavorato la settimana scorsa.
 	prow, err := tx.Query(ctx, `
@@ -877,30 +908,42 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.GetTimesheet(ctx, tx, actor, w, in.Member)
 }
 
-// ReopenWeek riapre una settimana approvata (solo chi amministra il tempo): torna in bozza.
-func (s *Service) ReopenWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor, member, weekS string) error {
-	if !canAdminTime(actor) {
-		return engine.ErrForbidden
-	}
+// ReopenWeek riapre una settimana approvata: torna in bozza, la persona corregge e la reinvia (una
+// nuova approvazione). La riaprono chi amministra il tempo, chi l'ha approvata e chi decide le
+// settimane della persona (mayReopen); il motivo e l'eventuale richiesta di correzione vanno nel
+// registro.
+func (s *Service) ReopenWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor, member, weekS, reason string) error {
 	week, err := parseWeek(weekS)
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from timesheets where member_id::text = $1 and week_start = $2", member, week.Format(time.DateOnly))
+	w := week.Format(time.DateOnly)
+	if ok, err := mayReopen(ctx, tx, actor, member, w); err != nil || !ok {
+		return firstErr(err, engine.ErrForbidden)
+	}
+	var asked *string
+	err = tx.QueryRow(ctx, "delete from timesheets where member_id::text = $1 and week_start = $2 and status = 'approved' returning correction_reason", member, w).Scan(&asked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return engine.ErrNotFound
-	}
-	if err := closeRequests(ctx, tx, member, week.Format(time.DateOnly), "cancelled"); err != nil {
+	if err := closeRequests(ctx, tx, member, w, "cancelled"); err != nil {
 		return err
+	}
+	payload := map[string]any{"week": w}
+	if r := strings.TrimSpace(reason); r != "" {
+		payload["reason"] = r
+	}
+	if asked != nil {
+		payload["request"] = *asked
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "timesheet.reopen", EntityType: "member", EntityID: member,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"week": week.Format(time.DateOnly)}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return err
 	}
-	return notify.TimesheetOutcome(ctx, tx, actor.MemberID, member, "reopened", week.Format(time.DateOnly), "")
+	return notify.TimesheetOutcome(ctx, tx, actor.MemberID, member, "reopened", w, strings.TrimSpace(reason))
 }
 
 // PendingWeek è una settimana in attesa della decisione dell'attore.
@@ -911,6 +954,9 @@ type PendingWeek struct {
 	Minutes     int    `json:"minutes"`
 	SubmittedAt string `json:"submitted_at"`
 	Capacity    int    `json:"capacity"`
+	// Correction: settimana approvata di cui la persona chiede la correzione (il motivo), da
+	// riaprire o lasciare chiusa (G2). Vuoto: settimana inviata da approvare.
+	Correction *string `json:"correction,omitempty"`
 }
 
 // PendingWeeks elenca le settimane inviate che l'attore può decidere: quelle in cui è tra gli
@@ -941,5 +987,32 @@ func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if out == nil {
 		out = []PendingWeek{}
 	}
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	// Le richieste di correzione delle settimane approvate che l'attore può riaprire.
+	crow, err := tx.Query(ctx, `
+		select t.member_id::text, m.display_name, to_char(t.week_start, 'YYYY-MM-DD'), t.minutes,
+		       to_char(t.correction_requested_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), (m.weekly_hours * 60)::int, t.correction_reason
+		from timesheets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id
+		where t.status = 'approved' and t.correction_requested_at is not null
+		order by t.correction_requested_at limit 200`)
+	if err != nil {
+		return nil, err
+	}
+	asks, err := pgx.CollectRows(crow, func(r pgx.CollectableRow) (PendingWeek, error) {
+		var p PendingWeek
+		return p, r.Scan(&p.MemberID, &p.Member, &p.Week, &p.Minutes, &p.SubmittedAt, &p.Capacity, &p.Correction)
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range asks {
+		if ok, err := mayReopen(ctx, tx, actor, p.MemberID, p.Week); err != nil {
+			return nil, err
+		} else if ok && p.MemberID != actor.MemberID {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }

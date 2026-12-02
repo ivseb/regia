@@ -279,7 +279,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       <div className="flex flex-wrap items-center gap-2 px-4 pt-2 pb-1 md:px-7">
         <MineChip q={search.q} onChange={(q) => onSearch({ ...search, spazio: current, q })} />
       </div>
-      {b && !b.can_work && <ReadOnlyBanner what={t("lavoro.board.readOnly")} />}
+      {b && !b.can_work && <ReadOnlyBanner what={t("lavoro.board.readOnly")} from={b.access_from} lead={b.lead} />}
       {board.error &&!(board.error instanceof ApiError && board.error.span) && (
         <div className="px-4 pt-3 md:px-7">
           <ErrorNote error={board.error} />
@@ -366,7 +366,7 @@ function NoSpaces() {
         <EmptyState
           title={t("lavoro.board.noSpace")}
           text={t("lavoro.board.noSpaceText")}
-          action={<Link to="/architettura" search={{ tab: "team" }} className="btn no-underline">{t("lavoro.board.goTeams")}</Link>}
+          action={<Link to="/tempo/team" className="btn no-underline">{t("lavoro.board.goTeams")}</Link>}
         />
       </div>
     </>

@@ -12,6 +12,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -166,20 +167,59 @@ func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID 
 	if actor.Has("tenant.admin") || actor.Has(permArch) || actor.Has("element.write") {
 		return true, nil
 	}
+	return leadsSpace(ctx, tx, actor, spaceID)
+}
+
+// leadsSpace: l'attore è il responsabile dello spazio o il referente di un team che lo usa.
+func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where id = $1 and lead_id = $2)
-		or exists (select 1 from teams where delivery_space_id = $1 and lead_id = $2)`, spaceID, actor.MemberID).Scan(&ok)
+		or exists (select 1 from teams where delivery_space_id = $1 and lead_id = $2 and not archived)`, spaceID, nullable(actor.MemberID)).Scan(&ok)
 	return ok, err
 }
 
-// canManageSprints: creare, modificare, avviare e chiudere gli sprint. Oltre a gestire lo spazio
-// serve poter lavorare sugli elementi (element.write) o essere amministratore: chi guida un team
-// ma ha il ruolo di sola lettura non pianifica, e la pagina non gli mostra i pulsanti.
+// canManageSprints: creare, modificare, avviare, chiudere e riaprire gli sprint. Chi può
+// lavorare sugli elementi (element.write) o amministra, se gestisce lo spazio; e il referente del
+// team (o il responsabile dello spazio) anche con il solo ruolo di lettura: gli sprint del suo
+// team li pianifica lui (terza ondata di correzioni di usabilità, G19). Le operazioni sugli
+// sprint passano poi da sprintActor.
 func canManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
-	if !actor.Has("tenant.admin") && !actor.Has("element.write") {
-		return false, nil
+	if actor.Has("tenant.admin") || actor.Has("element.write") {
+		return canManageSpace(ctx, tx, actor, spaceID)
 	}
-	return canManageSpace(ctx, tx, actor, spaceID)
+	return leadsSpace(ctx, tx, actor, spaceID)
+}
+
+// sprintActor è l'attore con cui il motore crea e fa avanzare lo sprint, dopo canManageSprints:
+// al referente senza element.write si aggiunge per questa operazione, così il processo dello
+// sprint (gate, regole, registro) vale come per tutti.
+func sprintActor(actor engine.Actor) engine.Actor {
+	if actor.Has("element.write") {
+		return actor
+	}
+	a := actor
+	a.Permissions = append(slices.Clone(actor.Permissions), "element.read", "element.write")
+	return a
+}
+
+// grantersOf: chi concede i permessi nell'organizzazione (amministratori), per dire a chi
+// chiedere quando la pagina è in sola lettura. Al massimo tre nomi.
+func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+		select m.display_name from members m
+		where m.status = 'active' and m.member_type = 'standard' and m.id is distinct from $1::uuid and exists (
+		  select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+		  where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
+		    and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+		order by m.display_name limit 3`, nullable(actor.MemberID))
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if out == nil {
+		out = []string{}
+	}
+	return out, err
 }
 
 // canWork: lavorare sugli elementi di uno spazio di team (creare, ordinare, assegnare,
