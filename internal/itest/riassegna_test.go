@@ -76,7 +76,9 @@ func TestRiassegnaPassoFermo(t *testing.T) {
 		}
 		return obj(list(obj(reqs[0])["steps"])[0])
 	}
-	inbox := func(u *user) int { return len(list(u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"])) }
+	inbox := func(u *user) int {
+		return len(list(u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"]))
+	}
 	st := step(pa)
 	stepID := st["id"].(string)
 	if st["can_reassign"] != true || st["reassigned_from"] != nil {
