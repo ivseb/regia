@@ -79,7 +79,7 @@ var Modes = []string{ModeAgile, ModeWaterfall, ModeSupplier}
 // Templates sono i modelli di progetto.
 var Templates = []string{"agile", "waterfall", "mixed", "contract"}
 
-// planRoles possono modificare il piano, oltre a chi ha element.write.
+// planRoles possono modificare il piano e decidere su SAL e deliverable (canPlan, canDecide).
 var planRoles = []string{"project_manager", "pmo"}
 
 //go:embed starter/*.json
@@ -152,12 +152,65 @@ func describe(eng *engine.Service) {
 // ---------------------------------------------------------------------------
 // Permessi
 
-// canPlan: chi può scrivere gli elementi o ha un ruolo di pianificazione sul progetto.
+// PermPlan: pianificare tutti i progetti e decidere su SAL e deliverable (rbac.ProjectsPlan, G20).
+const PermPlan = "projects.plan"
+
+// canPlan dice chi modifica il piano del progetto (verifica di usabilità, G20). Prima bastava
+// element.write, su qualsiasi progetto; ora serve una di queste:
+//   - il permesso projects.plan (l'ufficio di PMO; chi ha portfolio.admin lo ha per implicazione);
+//   - il ruolo di PM o PMO sul progetto;
+//   - la delega sul processo del progetto (engine.CanConfigure: process.admin, tenant.admin o il
+//     responsabile del processo);
+//   - compatibilità: element.write insieme a un ruolo qualsiasi sul progetto. Chi pianificava un
+//     progetto in cui ha un ruolo non perde l'accesso; chi non c'entra non lo modifica più.
 func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
-	if actor.Has("element.write") {
+	if actor.Has(PermPlan) {
+		return true, nil
+	}
+	if ok, err := engine.HasRole(ctx, tx, projectID, actor.MemberID, planRoles); err != nil || ok {
+		return ok, err
+	}
+	if ok, err := canConfigureProcess(ctx, tx, actor, projectID); err != nil || ok {
+		return ok, err
+	}
+	if !actor.Has("element.write") || !engine.IsUUID(actor.MemberID) {
+		return false, nil
+	}
+	var has bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh where sh.element_id = $1
+		and (sh.member_id = $2::uuid or sh.group_id in (select member_groups($2::uuid))))`, projectID, actor.MemberID).Scan(&has)
+	return has, err
+}
+
+// canDecide dice chi accetta, respinge o annulla l'accettazione di SAL e deliverable: il PM e il PMO
+// del progetto e chi ha projects.plan (G20). La decisione conta per i pagamenti: non basta poter
+// modificare il piano, e resta separata da chi dichiara (il contatto del fornitore).
+func canDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+	if actor.Has(PermPlan) {
 		return true, nil
 	}
 	return engine.HasRole(ctx, tx, projectID, actor.MemberID, planRoles)
+}
+
+// canConfigureProcess: l'attore configura il processo del progetto (delega o permesso d'area).
+func canConfigureProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+	if actor.Has("process.admin") || actor.Has("tenant.admin") {
+		return true, nil
+	}
+	var key *string
+	if err := tx.QueryRow(ctx, `select p.key from elements e
+		join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
+		join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
+		where e.id = $1`, projectID).Scan(&key); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	if key == nil {
+		return false, nil
+	}
+	return engine.CanConfigure(ctx, tx, actor, engine.AreaProcesses, engine.KindProcess, *key)
 }
 
 // canUpdateItem: oltre a chi pianifica, il responsabile della voce (assegnatario, referente
@@ -276,6 +329,9 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	switch el.TypeKey {
 	case RequestType:
 		return s.requestMoved(ctx, tx, ev)
+	case TypeProject:
+		// Il progetto in esecuzione o chiuso porta con sé la richiesta (G28, coerenza.go).
+		return s.projectMoved(ctx, tx, ev)
 	case TypeProgressClaim, TypeDeliverable:
 		// «Ritira» il SAL o «Annulla» il deliverable dal processo.
 		if el.StateCategory == "cancelled" {

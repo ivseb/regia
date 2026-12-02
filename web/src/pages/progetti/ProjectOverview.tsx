@@ -17,6 +17,7 @@ import { reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { kindLabel, statusLabel } from "../finance-ui";
+import { ProjectFrame } from "./Coerenza";
 
 // «Attinge da» (docs/sviluppo/budget-collegamento.md) per chi vede la finanza: lo stesso componente della richiesta.
 const BudgetSourceList = lazy(() => import("../budget/RequestBudgetSource").then((m) => ({ default: m.RequestBudgetSource })));
@@ -46,6 +47,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       ) : (
         <>
           <Head data={q.data} refKey={refKey} />
+          {/* Terza ondata: ciò che non torna (G28), scadenza (G27) e richieste collegate (F4). */}
+          <ProjectFrame data={q.data} refKey={refKey} />
           {n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
           <div className="grid gap-7 md:grid-cols-2">
             <Block title={t("progetti.overview.late")}>
@@ -179,6 +182,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           </div>
         </>
       )}
+      {empty && <ProjectFrame data={q.data} refKey={refKey} />}
       <Block title={t("progetti.overview.phases")}>
         <OverviewPhases data={q.data} refKey={refKey} />
       </Block>

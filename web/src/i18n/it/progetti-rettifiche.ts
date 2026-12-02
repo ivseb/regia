@@ -1,0 +1,67 @@
+// Progetti e fornitori, terza ondata di correzioni di usabilità: chi decide sui SAL (G20), annullare
+// un'accettazione (G24), invitare il contatto del fornitore (G25), scadenza del progetto (G27),
+// coerenza tra progetto, work package e richiesta (G28), collegare una richiesta (F4).
+import type { Source } from "../types";
+
+export default {
+  "progetti.rettifiche.decideWho": "Accetta o respinge il PM o il PMO del progetto.",
+  "progetti.rettifiche.revoke.open": "Annulla l'accettazione",
+  "progetti.rettifiche.revoke.reason": "Perché va annullata",
+  "progetti.rettifiche.revoke.confirm": "Conferma l'annullamento",
+  "progetti.rettifiche.revoke.keep": "Lascia com'è",
+  "progetti.rettifiche.revoke.done": "Accettazione annullata da {who} il {when}",
+  "progetti.rettifiche.revoke.claimHelp": "Il SAL torna respinto: non conta più per l'avanzamento né per gli importi, e il fornitore ne dichiara uno nuovo con i numeri giusti. Il contatto del fornitore riceve un avviso.",
+  "progetti.rettifiche.revoke.deliverableHelp": "Il deliverable torna da consegnare e il fornitore lo consegna di nuovo. Il contatto del fornitore riceve un avviso.",
+
+  "progetti.rettifiche.contact.noSupplier": "Il contatto è la persona del fornitore che dichiara i SAL e consegna i deliverable. Il fornitore del work package si sceglie nella scheda della voce.",
+  "progetti.rettifiche.contact.invitedNote": "{name} è invitata e non ha ancora accettato: il ruolo sul work package lo trova quando entra.",
+  "progetti.rettifiche.contact.invite": "Invita il contatto del fornitore",
+  "progetti.rettifiche.contact.inviteHelp": "Se la persona non è ancora in Regia, la inviti da qui: entra con il solo ruolo di contatto su questo work package e non vede il resto dell'organizzazione. Gli amministratori ricevono un avviso.",
+  "progetti.rettifiche.contact.name": "Nome e cognome",
+  "progetti.rettifiche.contact.email": "Email",
+  "progetti.rettifiche.contact.send": "Invita",
+  "progetti.rettifiche.contact.existing": "La persona era già in Regia: ora è il contatto del fornitore.",
+  "progetti.rettifiche.contact.emailed": "Invito mandato per email: la persona è il contatto del fornitore.",
+  "progetti.rettifiche.contact.notEmailed": "Invito pronto, ma la posta non è configurata: l'amministratore ha ricevuto un avviso e manda il link dalla scheda della persona.",
+
+  "progetti.scadenza.title": "Scadenza",
+  "progetti.scadenza.label": "Scadenza del progetto",
+  "progetti.scadenza.ofProject": "del progetto",
+  "progetti.scadenza.from.regulatory": "scadenza normativa della richiesta",
+  "progetti.scadenza.from.desired": "data desiderata della richiesta",
+  "progetti.scadenza.none": "Nessuna scadenza: il margine e il semaforo sulla scadenza non si calcolano",
+  "progetti.scadenza.save": "Salva la scadenza",
+  "progetti.scadenza.useRequest": "Usa quella della richiesta",
+  "progetti.scadenza.clear": "Togli la scadenza",
+  "progetti.scadenza.help": "Entro quando deve essere finito: serve al margine e al semaforo «La previsione supera la scadenza».",
+  "progetti.scadenza.helpRequest": "Ora vale quella della richiesta. Se il progetto ne ha una sua, scrivila qui.",
+  "progetti.scadenza.newHelp": "Entro quando deve essere finito, anche se la fine prevista è un'altra. Serve al margine e al semaforo; si può cambiare dopo dalla Panoramica.",
+  "progetti.scadenza.marker": "scadenza del progetto",
+  "progetti.overview.target.project": "Scadenza del progetto {date}",
+
+  "progetti.richieste.title": "Richieste del progetto",
+  "progetti.richieste.none": "Nessuna richiesta: il progetto è nato da zero.",
+  "progetti.richieste.choose": "Scegli una richiesta approvata…",
+  "progetti.richieste.attach": "Collega una richiesta",
+  "progetti.richieste.noCandidates": "Nessuna richiesta approvata senza progetto da collegare.",
+  "progetti.richieste.help": "Le richieste approvate che non hanno ancora un progetto. I loro impatti diventano work package di questo progetto.",
+
+  "progetti.coerenza.title": "Cose che non tornano",
+  "progetti.coerenza.wp_started_project_planning": {
+    one: "Un work package è già in corso ma il progetto è ancora in pianificazione: avvia l'esecuzione del progetto.",
+    other: "{count} work package sono già in corso ma il progetto è ancora in pianificazione: avvia l'esecuzione del progetto.",
+  },
+  "progetti.coerenza.open_wps_project_closed": {
+    one: "Il progetto è chiuso o annullato ma un work package è ancora aperto: chiudilo o annullalo.",
+    other: "Il progetto è chiuso o annullato ma {count} work package sono ancora aperti: chiudili o annullali.",
+  },
+  "progetti.coerenza.request_behind": "Il progetto è in esecuzione ma la richiesta {key} è ancora «{state}»: portala in esecuzione.",
+  "progetti.coerenza.request_open_project_closed": "Il progetto è chiuso ma la richiesta {key} è ancora «{state}»: chiudila.",
+  "progetti.coerenza.request_open_project_cancelled": "Il progetto è annullato ma la richiesta {key} è ancora «{state}»: decidi se ritirarla o collegarla a un altro progetto.",
+  "progetti.coerenza.request_closed_project_open": "La richiesta {key} è già «{state}» ma il progetto è ancora aperto.",
+  "progetti.coerenza.items_outside_dates": {
+    one: "Una voce del piano esce dalle date del progetto: sposta la voce o allarga le date.",
+    other: "{count} voci del piano escono dalle date del progetto: sposta le voci o allarga le date.",
+  },
+  "progetti.coerenza.deadline_after_regulatory": "La scadenza del progetto è dopo la scadenza normativa della richiesta ({date}).",
+} satisfies Source;

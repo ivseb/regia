@@ -244,6 +244,9 @@ type Numbers struct {
 	// Signal: green | amber | red | none (piano vuoto); Reasons sono i codici del perché.
 	Signal  string   `json:"signal"`
 	Reasons []string `json:"reasons"`
+	// Coherence: ciò che non torna tra progetto, work package, richieste e date (G28, coerenza.go).
+	// Solo nella Panoramica (Numbers); altrove resta vuoto.
+	Coherence []Coherence `json:"coherence"`
 }
 
 // ModeStat: quanti work package per modo di consegna e il loro avanzamento.
@@ -320,7 +323,7 @@ func parse(s *string) *time.Time {
 
 // computeNumbers calcola i numeri del piano già caricato: è l'unica funzione che li calcola.
 func computeNumbers(p *Plan, now time.Time) Numbers {
-	n := Numbers{Late: []ItemRef{}, Blocked: []Blocked{}, Risks: []ItemRef{}, MissingRoles: []RoleRef{}, ByMode: []ModeStat{}, Reasons: []string{},
+	n := Numbers{Late: []ItemRef{}, Blocked: []Blocked{}, Risks: []ItemRef{}, MissingRoles: []RoleRef{}, ByMode: []ModeStat{}, Reasons: []string{}, Coherence: []Coherence{},
 		OverTolerance: []ItemRef{}, Tolerance: p.Tolerance, Conflicts: []Conflict{}, ScopeAdded: []ItemRef{}, ScopeRemoved: []ItemRef{},
 		ExternalLate: []CrossDep{}}
 	for _, d := range p.External {
@@ -550,7 +553,13 @@ func (s *Service) Numbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return nil, nil, err
 	}
 	n, err := s.numbersOf(ctx, tx, actor, p, true)
-	return n, p, err
+	if err != nil {
+		return nil, nil, err
+	}
+	if n.Coherence, err = s.coherence(ctx, tx, p); err != nil {
+		return nil, nil, err
+	}
+	return n, p, nil
 }
 
 func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, withBudget bool) (*Numbers, error) {

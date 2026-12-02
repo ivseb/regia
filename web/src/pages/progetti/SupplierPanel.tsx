@@ -1,7 +1,9 @@
 // Progetti, passo 4: la parte «fornitore» di un work package. Contratto e contatto, interruttore
 // «il fornitore aggiorna da sé», SAL (dichiarati dal contatto o dal PM, accettati o respinti dal PM)
 // e deliverable (creati dal PM, consegnati da chi dichiara, accettati o respinti dal PM).
-// Il server calcola l'avanzamento e dice chi può fare cosa (can_edit, can_declare): qui si mostra.
+// Il server calcola l'avanzamento e dice chi può fare cosa (can_edit, can_decide, can_revoke, can_declare):
+// qui si mostra. Terza ondata di correzioni: decide solo il PM o il PMO (G20), un'accettazione sbagliata
+// si annulla con il motivo (G24), il contatto si invita da qui (G25).
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
@@ -11,6 +13,7 @@ import { useT } from "../../i18n/react";
 import { useTypeNames } from "../../typesApi";
 import { projectKeys, projectsApi, type Claim, type Deliverable, type SupplierView } from "../../projectsApi";
 import { useClaimName } from "./shared";
+import { InviteContact, RevokeAcceptance, RevokedLine } from "./Rettifiche";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
@@ -124,18 +127,19 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
       )}
       {!v.amounts_visible && edit && <p className="m-0 text-[12px] text-muted">{t("progetti.fornitori.amountsHidden")}</p>}
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1" data-testid="fornitore-contatto">
         <span className="label">{t("progetti.fornitori.contact")}</span>
         {edit ? (
-          v.supplier_id || contact ? (
+          <>
             <EntitySelect kind="member" className="field w-full sm:w-72" aria-label={t("progetti.fornitori.contact")} noneLabel={t("progetti.fornitori.contactNone")} disabled={busy}
               hints={contact ? { [contact.id]: contact.name } : undefined} value={contact?.id ?? ""} onChange={(id) => run(() => projectsApi.updateSupplier(v.item_id, { contact_id: id }))} />
-          ) : (
-            <span className="text-[13px] text-muted">{t("progetti.fornitori.supplierNone")}</span>
-          )
+            {!v.supplier_id && !contact && <span className="text-[12px] text-muted">{t("progetti.rettifiche.contact.noSupplier")}</span>}
+          </>
         ) : (
           <span>{contact ? contact.name : t("progetti.fornitori.contactNone")}</span>
         )}
+        {contact?.invited && <span className="text-[12px] text-muted" data-testid="contatto-invitato">{t("progetti.rettifiche.contact.invitedNote", { name: contact.name })}</span>}
+        {v.can_decide && <InviteContact itemId={v.item_id} busy={busy} run={run} />}
       </div>
 
       <label className="flex min-h-[44px] items-start gap-2 md:min-h-0">
@@ -282,10 +286,15 @@ function ClaimRow({ c, cur, v, busy, run }: { c: Claim; cur: string; v: Supplier
       <span className="text-[12px] text-muted">{t("progetti.fornitori.claims.by", { who: c.submitted_by ?? "—", when: date(c.submitted_at) })}</span>
       {c.note && <span className="break-words">{c.note}</span>}
       {c.decided_at && <span className="text-[12px] text-muted">{t("progetti.fornitori.claims.decidedBy", { who: c.decided_by ?? "—", when: date(c.decided_at) })}{c.decision_note ? ` · ${c.decision_note}` : ""}</span>}
-      {pending && v.can_edit && (
+      {c.revoked_at && <RevokedLine who={c.revoked_by} when={c.revoked_at} note={c.revoke_note} />}
+      {pending && v.can_decide && (
         <DecisionButtons busy={busy} acceptLabel={t("progetti.fornitori.accept")} rejectLabel={t("progetti.fornitori.reject")}
           onAccept={() => run(() => projectsApi.decideClaim(c.id, { outcome: "accepted" }))}
           onReject={(note) => run(() => projectsApi.decideClaim(c.id, { outcome: "rejected", note }))} />
+      )}
+      {pending && !v.can_decide && v.can_edit && <span className="text-[12px] text-muted">{t("progetti.rettifiche.decideWho")}</span>}
+      {c.status === "accepted" && v.can_revoke && (
+        <RevokeAcceptance busy={busy} help={t("progetti.rettifiche.revoke.claimHelp")} onRevoke={(note) => run(() => projectsApi.revokeClaim(c.id, note))} />
       )}
     </li>
   );
@@ -312,7 +321,7 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
         ...(a != null ? { amount_cents: Math.round(a * 100) } : {}),
         ...(period ? { period_end: period } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(accept && v.can_edit ? { accept: true } : {}),
+        ...(accept && v.can_decide ? { accept: true } : {}),
       });
       setPercent(""); setAmount(""); setPeriod(""); setNote(""); setAccept(false);
       return next;
@@ -343,7 +352,7 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {v.can_edit && (
+        {v.can_decide && (
           <label className="flex min-h-[44px] items-center gap-2 md:min-h-0">
             <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
             <span>{t("progetti.fornitori.claims.acceptNow")}</span>
@@ -409,10 +418,15 @@ function DeliverableRow({ d, v, busy, run }: { d: Deliverable; v: SupplierView; 
         ) : (
           <button type="button" className="btn touch-44 self-start" disabled={busy} onClick={() => setDelivering(true)}>{t("progetti.fornitori.deliverables.deliver")}</button>
         ))}
-      {d.status === "delivered" && v.can_edit && (
+      {d.revoked_at && <RevokedLine who={d.revoked_by} when={d.revoked_at} note={d.revoke_note} />}
+      {d.status === "delivered" && v.can_decide && (
         <DecisionButtons busy={busy} acceptLabel={t("progetti.fornitori.accept")} rejectLabel={t("progetti.fornitori.reject")}
           onAccept={() => run(() => projectsApi.decideDeliverable(d.id, { outcome: "accepted" }))}
           onReject={(n) => run(() => projectsApi.decideDeliverable(d.id, { outcome: "rejected", note: n }))} />
+      )}
+      {d.status === "delivered" && !v.can_decide && v.can_edit && <span className="text-[12px] text-muted">{t("progetti.rettifiche.decideWho")}</span>}
+      {d.status === "accepted" && v.can_revoke && !d.restricted && (
+        <RevokeAcceptance busy={busy} help={t("progetti.rettifiche.revoke.deliverableHelp")} onRevoke={(note) => run(() => projectsApi.revokeDeliverable(d.id, note))} />
       )}
     </li>
   );

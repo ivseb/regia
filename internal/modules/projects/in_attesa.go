@@ -72,7 +72,8 @@ func scanWaiting(rows pgx.Rows, amounts, decide bool) ([]Waiting, error) {
 	return out, err
 }
 
-// WaitingOf: SAL e deliverable in attesa del progetto, per la Panoramica. Decide chi pianifica.
+// WaitingOf: SAL e deliverable in attesa del progetto, per la Panoramica. Gli importi li vede chi
+// pianifica; decide il PM o il PMO (canDecide, G20).
 func (s *Service) WaitingOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]Waiting, error) {
 	el, err := s.project(ctx, tx, actor, ref)
 	if err != nil {
@@ -82,11 +83,15 @@ func (s *Service) WaitingOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	decide, err := canDecide(ctx, tx, actor, el.ID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, waitingSQL+`w.project_id = $1 order by w.since limit 200`, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	return scanWaiting(rows, plan, plan)
+	return scanWaiting(rows, plan || decide, decide)
 }
 
 // pmOrPMOSQL: il membro $1 è PM del progetto w.project_id o, se il progetto non ha PM, è del PMO.

@@ -46,9 +46,10 @@ call admin POST /api/v1/governance/meetings/$M/minutes/approve > /dev/null
 # dei progetti «dalla richiesta approvata»); se l'impostazione è spenta lo si crea qui.
 PRJ=$(call dm GET /api/v1/demand/requests/$B2B/project | py '(d.get("project") or {}).get("key") or ""')
 [ -n "$PRJ" ] || PRJ=$(call dm POST /api/v1/demand/requests/$B2B/project '{}' | py 'd["project"]["key"]')
-# Il progetto nato dall'approvazione eredita sponsor e PMO; PM e referente di business li assegna il demand manager.
-call dm PUT /api/v1/elements/$PRJ/stakeholders/project_manager "{\"member_id\":\"$(me lead)\",\"replace\":true}" > /dev/null
-call dm PUT /api/v1/elements/$PRJ/stakeholders/business_owner "{\"member_id\":\"$(me richiedente)\",\"replace\":true}" > /dev/null
+# Il progetto nato dall'approvazione eredita sponsor e PMO; PM e referente di business li assegna il PMO
+# (dalla terza ondata di correzioni, G20, il piano e i ruoli del progetto li gestisce chi ha un ruolo sul progetto).
+call pmo PUT /api/v1/elements/$PRJ/stakeholders/project_manager "{\"member_id\":\"$(me lead)\",\"replace\":true}" > /dev/null
+call pmo PUT /api/v1/elements/$PRJ/stakeholders/business_owner "{\"member_id\":\"$(me richiedente)\",\"replace\":true}" > /dev/null
 WP=$(call dm GET /api/v1/projects/$PRJ/plan | python3 -c "
 import json,sys
 def wp(x):

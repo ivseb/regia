@@ -25,10 +25,17 @@ type Head struct {
 	Start         *string      `json:"start"`
 	End           *string      `json:"end"`
 	Requests      []RequestRef `json:"requests"`
-	// Target: la scadenza normativa (o, senza, la data desiderata) più vicina delle richieste.
+	// Deadline: la scadenza scritta sul progetto (G27); nil se il progetto non ne ha una sua.
+	Deadline *string `json:"deadline"`
+	// Target: la scadenza che vale. Quella del progetto, se c'è; altrimenti la scadenza normativa
+	// (o, senza, la data desiderata) più vicina delle richieste.
 	Target     *string `json:"target"`
-	TargetKind string  `json:"target_kind"` // regulatory | desired | ""
-	Program    *Ref    `json:"program"`
+	TargetKind string  `json:"target_kind"` // project | regulatory | desired | ""
+	// RequestTarget: la scadenza che verrebbe dalle richieste (anche quando il progetto ne ha una sua),
+	// per proporla come valore predefinito e per confrontarla (coerenza, G28).
+	RequestTarget     *string `json:"request_target"`
+	RequestTargetKind string  `json:"request_target_kind"` // regulatory | desired | ""
+	Program           *Ref    `json:"program"`
 }
 
 // RequestRef è una richiesta confluita nel progetto.
@@ -282,11 +289,13 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	var programID, programKey, programTitle *string
 	var tolDays *int
 	var tolBudget *float64
+	var deadline *time.Time
 	err = tx.QueryRow(ctx, `select x.template, x.program_id::text, ps.key || '-' || pg.number, pg.title,
-		x.tolerance_days, x.tolerance_budget_pct::float8 from ext_project x
+		x.tolerance_days, x.tolerance_budget_pct::float8, x.deadline::timestamptz from ext_project x
 		left join elements pg on pg.tenant_id = x.tenant_id and pg.id = x.program_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
 		left join spaces ps on ps.tenant_id = pg.tenant_id and ps.id = pg.space_id
-		where x.element_id = $1`, el.ID).Scan(&h.Template, &programID, &programKey, &programTitle, &tolDays, &tolBudget)
+		where x.element_id = $1`, el.ID).Scan(&h.Template, &programID, &programKey, &programTitle, &tolDays, &tolBudget, &deadline)
+	h.Deadline = dateStr(deadline)
 	if tolDays != nil {
 		p.Tolerance.Days = *tolDays
 	}
@@ -325,9 +334,13 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	}
 	switch {
 	case reg != nil:
-		h.Target, h.TargetKind = dateStr(reg), "regulatory"
+		h.RequestTarget, h.RequestTargetKind = dateStr(reg), "regulatory"
 	case desired != nil:
-		h.Target, h.TargetKind = dateStr(desired), "desired"
+		h.RequestTarget, h.RequestTargetKind = dateStr(desired), "desired"
+	}
+	h.Target, h.TargetKind = h.RequestTarget, h.RequestTargetKind
+	if h.Deadline != nil {
+		h.Target, h.TargetKind = h.Deadline, "project"
 	}
 	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text
 		from plan_phases where project_id = $1 order by ordinal, created_at`, el.ID)

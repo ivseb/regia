@@ -30,11 +30,31 @@ export type ProjectHead = {
   start: string | null;
   end: string | null;
   requests: RequestRef[];
-  /** Scadenza normativa (o data desiderata) più vicina delle richieste. */
+  /** Scadenza scritta sul progetto (G27); null se vale quella delle richieste. */
+  deadline: string | null;
+  /** La scadenza che vale: quella del progetto o, senza, la normativa (o la data desiderata) più vicina delle richieste. */
   target: string | null;
-  target_kind: "regulatory" | "desired" | "";
+  target_kind: "project" | "regulatory" | "desired" | "";
+  /** La scadenza che verrebbe dalle richieste, anche quando il progetto ne ha una sua. */
+  request_target: string | null;
+  request_target_kind: "regulatory" | "desired" | "";
   program: Ref | null;
 };
+
+/** Ciò che non torna tra progetto, work package, richieste e date (G28). */
+export type CoherenceCode =
+  | "wp_started_project_planning"
+  | "open_wps_project_closed"
+  | "request_behind"
+  | "request_open_project_closed"
+  | "request_open_project_cancelled"
+  | "request_closed_project_open"
+  | "items_outside_dates"
+  | "deadline_after_regulatory";
+export type Coherence = { code: CoherenceCode; count: number; ref?: Ref; state?: string; date?: string };
+
+/** Richiesta approvata senza progetto, da collegare (F4). */
+export type RequestCandidate = { id: string; key: string; title: string; state: string };
 
 export type Phase = {
   id: string;
@@ -234,7 +254,7 @@ export type Numbers = {
   actual_start: string | null;
   actual_end: string | null;
   target: string | null;
-  target_kind: "regulatory" | "desired" | "";
+  target_kind: "project" | "regulatory" | "desired" | "";
   /** Giorni lavorativi di margine sulla scadenza (negativo = oltre). */
   margin_days: number | null;
   work_packages: number;
@@ -262,6 +282,8 @@ export type Numbers = {
   budget_visible: boolean;
   signal: Signal;
   reasons: Reason[];
+  /** Solo nella Panoramica (G28). */
+  coherence?: Coherence[];
 };
 
 export type Overview = { numbers: Numbers; project: ProjectHead; phases: Phase[]; can_edit: boolean };
@@ -394,6 +416,10 @@ export type Claim = {
   decided_by: string | null;
   decided_at: string | null;
   decision_note: string;
+  /** Accettazione annullata (G24): chi, quando, perché. */
+  revoked_by: string | null;
+  revoked_at: string | null;
+  revoke_note: string;
   value: number | null;
 };
 
@@ -414,6 +440,10 @@ export type Deliverable = {
   decided_by: string | null;
   decided_at: string | null;
   decision_note: string;
+  /** Accettazione annullata (G24): chi, quando, perché. */
+  revoked_by: string | null;
+  revoked_at: string | null;
+  revoke_note: string;
   restricted?: boolean;
 };
 
@@ -424,7 +454,8 @@ export type SupplierView = {
   supplier: string | null;
   /** Il contatto del fornitore dichiara i SAL e consegna i deliverable (altrimenti solo il PM). */
   supplier_updates: boolean;
-  contacts: { id: string; name: string }[];
+  /** invited: invitato, non ha ancora accettato l'invito (G25). */
+  contacts: { id: string; name: string; invited: boolean }[];
   /** ref, amount_cents e currency valgono: quelli del work package o, dove mancano, del contratto collegato.
    * own_* sono quelli scritti sul work package; gli importi sono null per chi non li vede. */
   contract: { ref: string | null; amount_cents: number | null; currency: string; own_ref: string | null; own_amount_cents: number | null; linked: LinkedContract | null };
@@ -435,8 +466,12 @@ export type SupplierView = {
   /** Somma degli importi dei SAL accettati (null per chi non vede gli importi). */
   accepted_cents: number | null;
   amounts_visible: boolean;
-  /** Contratto, contatto, accettazione, nuovi deliverable. */
+  /** Contratto, contatto, nuovi deliverable. */
   can_edit: boolean;
+  /** Accettare o respingere SAL e deliverable: PM e PMO del progetto (G20). */
+  can_decide: boolean;
+  /** Annullare un'accettazione data per errore: chi decide e la finanza (G24). */
+  can_revoke: boolean;
   /** Dichiarare un SAL, consegnare un deliverable. */
   can_declare: boolean;
 };
@@ -552,7 +587,7 @@ export type ProgramSummary = {
   late: number;
 };
 
-export type NewProject = { title: string; body_text?: string; template?: Template; start?: string; end?: string; program_id?: string; no_phases?: boolean };
+export type NewProject = { title: string; body_text?: string; template?: Template; start?: string; end?: string; deadline?: string; program_id?: string; no_phases?: boolean };
 
 export type DepInput = { ref: string; kind?: DepKind; lag?: number };
 
@@ -628,6 +663,11 @@ export const projectsApi = {
   createItem: (ref: string, it: NewItem) => call<PlanItemView>("POST", `/projects/${q(ref)}/items`, it),
   createPhase: (ref: string, p: { name: string; gate_enabled?: boolean; ordinal?: number }) => call<Phase>("POST", `/projects/${q(ref)}/phases`, p),
   attachRequest: (ref: string, request: string) => call<Element>("POST", `/projects/${q(ref)}/requests`, { request }),
+  /** Richieste approvate senza progetto che si possono collegare (F4). */
+  requestCandidates: (ref: string, search = "") =>
+    call<{ items: RequestCandidate[] }>("GET", `/projects/${q(ref)}/request-candidates${search ? `?q=${q(search)}` : ""}`),
+  /** Scadenza del progetto ("" la toglie: torna a valere quella delle richieste). */
+  setDeadline: (ref: string, deadline: string) => call<ProjectPlan>("PUT", `/projects/${q(ref)}/deadline`, { deadline }),
 
   item: (id: string) => call<PlanItemView>("GET", `/plan-items/${q(id)}`).then((it) => ({ ...it, ...veilItem(it) })),
   updateItem: (id: string, p: ItemPatch) => call<PlanItemView>("PATCH", `/plan-items/${q(id)}`, p),
@@ -664,6 +704,12 @@ export const projectsApi = {
     call<SupplierView>("POST", `/plan-items/${q(id)}/deliverables`, d).then(veilSupplier),
   deliver: (deliverableId: string, note = "") => call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/deliver`, { note }).then(veilSupplier),
   decideDeliverable: (deliverableId: string, d: Decision) => call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/decision`, d).then(veilSupplier),
+  /** Annulla l'accettazione (G24): il SAL torna respinto, il deliverable da consegnare. */
+  revokeClaim: (claimId: string, note: string) => call<SupplierView>("POST", `/progress-claims/${q(claimId)}/revoke`, { note }).then(veilSupplier),
+  revokeDeliverable: (deliverableId: string, note: string) => call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/revoke`, { note }).then(veilSupplier),
+  /** Invita il contatto del fornitore (G25): solo il ruolo sul work package; emailed dice se l'invito è partito per email. */
+  inviteContact: (id: string, p: { email: string; display_name: string }) =>
+    call<{ supplier: SupplierView; invited: boolean; emailed: boolean }>("POST", `/plan-items/${q(id)}/supplier/contact-invite`, p).then((r) => ({ ...r, supplier: veilSupplier(r.supplier) })),
 
   // Programmi (passo 4).
   programs: (closed = false) =>
