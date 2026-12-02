@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Asset, type ImportReport } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { CatalogId } from "../catalogId";
-import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading } from "../ui";
+import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading, useInvioUnico } from "../ui";
 import { DataKindsPicker, dataText } from "./DatiApplicazione";
 import { workApi } from "../workApi";
 import { EaTabLinks } from "./ea/tabs";
@@ -65,7 +65,7 @@ function Assets({ canWrite }: { canWrite: boolean }) {
   const assets = useQuery({ queryKey: ["assets"], queryFn: api.assets });
   const [name, setName] = useState("");
   const [kind, setKind] = useState("product");
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => api.createAsset({ name, kind }),
     onSuccess: () => {
       setName("");
@@ -118,7 +118,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
     qc.invalidateQueries({ queryKey: ["assets"] });
     qc.invalidateQueries({ queryKey: ["applications"] });
   };
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () => api.addComponent(asset.id, appId, rel),
     onSuccess: () => {
       setAppId("");
@@ -258,7 +258,7 @@ function NewApplication() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "" });
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () =>
       api.createApplication({
         name: f.name,
@@ -414,7 +414,7 @@ function ImportCSV() {
 function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean }) {
   const qc = useQueryClient();
   const spaces = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, staleTime: 30_000 });
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: (key: string) => workApi.createSpace(teamId, key),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["work", "spaces"] }),
   });

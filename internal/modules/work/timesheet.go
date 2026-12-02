@@ -964,7 +964,7 @@ type PendingWeek struct {
 // È lo stesso insieme che il motore mostra in «Le mie approvazioni».
 func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PendingWeek, error) {
 	rows, err := tx.Query(ctx, `
-		select t.member_id::text, m.display_name, to_char(t.week_start, 'YYYY-MM-DD'), t.minutes, to_char(t.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
+		select t.member_id::text, m.display_name, to_char(t.week_start, 'YYYY-MM-DD'), t.minutes, to_char(t.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'),
 		       (m.weekly_hours * 60)::int
 		from timesheets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id
 		where t.status = 'submitted' and t.member_id <> $1::uuid and (
@@ -993,7 +993,7 @@ func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	// Le richieste di correzione delle settimane approvate che l'attore può riaprire.
 	crow, err := tx.Query(ctx, `
 		select t.member_id::text, m.display_name, to_char(t.week_start, 'YYYY-MM-DD'), t.minutes,
-		       to_char(t.correction_requested_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), (m.weekly_hours * 60)::int, t.correction_reason
+		       to_char(t.correction_requested_at, 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'), (m.weekly_hours * 60)::int, t.correction_reason
 		from timesheets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id
 		where t.status = 'approved' and t.correction_requested_at is not null
 		order by t.correction_requested_at limit 200`)

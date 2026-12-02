@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ErrorNote, Loading, SectionTitle } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { catalogApi, type CatalogConfig, type Entry, type EntryForm, type EntryPreview, type FormField, type FormStep, type Priority, type Route, type SponsorMode } from "../portalCatalogApi";
 import { useDebounced } from "../casaApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
@@ -67,7 +67,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
   const order = useMutation({ mutationFn: (keys: string[]) => catalogApi.reorder(keys), onSuccess: refresh });
   const [name, setName] = useState("");
   const [type, setType] = useState("");
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => catalogApi.create({ label: name, type: type || cfg.types[0]?.key }),
     onSuccess: async (e) => {
       setName("");

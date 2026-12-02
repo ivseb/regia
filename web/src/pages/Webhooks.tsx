@@ -9,7 +9,7 @@ import { useTypeNames } from "../typesApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { webhookApi, type Delivery, type Webhook, type WebhookEvent } from "../adminApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, CopyBox, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
@@ -147,7 +147,7 @@ function HookForm({
   const [filterType, setFilterType] = useState("");
   const types = useTypeNames();
   const [active, setActive] = useState(w?.active ?? true);
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body = { name, url, events: chosen, filter, active };
       if (w) {

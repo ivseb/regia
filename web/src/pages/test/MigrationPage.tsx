@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
 import { testingApi, type ImportInput, type ImportPreview, type ImportView } from "../../testingApi";
@@ -82,7 +82,7 @@ function NewImport() {
       setUsers(u);
     },
   });
-  const start = useMutation({
+  const start = useInvioUnico({
     mutationFn: () => testingApi.startImport(input()),
     onSuccess: () => {
       setPreview(null);

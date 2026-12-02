@@ -9,7 +9,7 @@ import { ApiError } from "../api";
 import { aiApi, REASONINGS, usd, type Reasoning, type AIKind, type AIModel, type AIProvider, type AISettings, type AISettingsView, type ProviderInput, type Route, type TierChoice, type TierKey } from "../aiApi";
 import { PageHeader } from "../shell";
 import { Select } from "../select";
-import { ErrorNote, Loading, SectionTitle } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
@@ -160,7 +160,7 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
   const k = kinds.find((x) => x.key === kind);
   const cloud = k?.cloud ?? "";
   const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => {
       const body: ProviderInput = {
         name,

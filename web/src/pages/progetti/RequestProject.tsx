@@ -3,13 +3,13 @@
 // richiesta non lo ha, il referente di business (facoltativo): verifica di usabilità, N1.
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { projectKeys, projectsApi } from "../../projectsApi";
 import { ruoliApi } from "../../ruoliApi";
 import { EntitySelect } from "../../select";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
+import { ErrorNote, useInvioUnico } from "../../ui";
 import { Trans } from "../../i18n/Trans";
 import { useT } from "../../i18n/react";
 
@@ -19,7 +19,7 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey) });
   const [asking, setAsking] = useState(false);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: (roles: { manager_id?: string; business_owner_id?: string }) => ruoliApi.projectFromRequest(refKey, roles),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: projectKeys.ofRequest(refKey) });

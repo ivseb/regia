@@ -1,10 +1,10 @@
 import { Select } from "../select";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
 import type { ReviewScope } from "../api";
-import { ErrorNote, SectionTitle } from "../ui";
+import { ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { Due, Outcome } from "./Reviews";
 import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
@@ -26,7 +26,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
   const [opening, setOpening] = useState(false);
   const [type, setType] = useState("");
   const [impact, setImpact] = useState("");
-  const open = useMutation({
+  const open = useInvioUnico({
     mutationFn: () => reviewsApi.open(refKey, type, impact || undefined),
     onSuccess: (v) => {
       qc.invalidateQueries({ queryKey: ["reviews"] });

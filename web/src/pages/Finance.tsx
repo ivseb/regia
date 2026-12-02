@@ -23,7 +23,7 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ErrorNote, SectionTitle, date } from "../ui";
+import { ErrorNote, SectionTitle, date, useBozzaModulo, useInvioUnico } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, type SourceLine } from "./budget/BudgetSource";
@@ -320,7 +320,7 @@ function NewFiscalYear({ ov, onDone }: { ov: FinOverview; onDone: (id: string) =
   const [end, setEnd] = useState(`${y}-12-31`);
   const [env, setEnv] = useState("");
   const invalidate = useInvalidate();
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => financeApi.createFiscalYear({ name, start_date: start, end_date: end, envelope_cents: parseMoney(env) }),
     onSuccess: (f) => {
       invalidate();
@@ -438,7 +438,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
     onSuccess: invalidate,
   });
   const del = useMutation({ mutationFn: () => financeApi.deleteBudget(id), onSuccess: () => { invalidate(); onClose(); } });
-  const derive = useMutation({
+  const derive = useInvioUnico({
     mutationFn: (kind: BudgetKind) => financeApi.createBudget({ element: b.data!.element_id, fiscal_year_id: b.data!.fiscal_year_id, kind }),
     onSuccess: (nb) => { invalidate(); onSelect(nb.id); },
   });
@@ -551,24 +551,32 @@ function useBudgetGuide(ov: FinOverview, richiesta?: string): BudgetGuide | null
   }, [richiesta, mine.data, el.isPending, el.data, ov]);
 }
 
+type NewBudgetDraft = { open: boolean; element: string; lines: EditLine[]; allocId: string };
+
 function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverview; fyID: string; richiesta?: string; startOpen?: boolean; onCreated: (id: string) => void }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const [element, setElement] = useState(richiesta ?? "");
-  const [lines, setLines] = useState<EditLine[]>([]);
-  const [allocId, setAllocId] = useState("");
+  // Il modulo aperto, l'elemento e le righe restano cambiando scheda; uscendo dalla pagina con
+  // righe scritte si chiede conferma (useBozzaModulo).
+  const bozza = useBozzaModulo<NewBudgetDraft>({ open: false, element: richiesta ?? "", lines: [], allocId: "" }, `nuovo-budget.${fyID}.${richiesta ?? ""}`, {
+    modificato: (d) => d.open && (d.lines.length > 1 || d.lines.some((l) => l.amount.trim() !== "" || l.note.trim() !== "") || d.element !== (richiesta ?? "") || d.allocId !== ""),
+  });
+  const { open, element, lines, allocId } = bozza.draft;
+  const setOpen = (v: boolean) => (v ? bozza.patch({ open: true }) : bozza.discard());
+  const setElement = (v: string) => bozza.patch({ element: v });
+  const setLines = (v: EditLine[]) => bozza.patch({ lines: v });
+  const setAllocId = (v: string) => bozza.patch({ allocId: v });
   const invalidate = useInvalidate();
   const pers = ov.categories.find((c) => c.code === "PERS")?.id ?? ov.categories[0]?.id ?? "";
   const start = () => {
-    setOpen(true);
-    setLines([{ cost_category_id: pers, funding_source_id: "", period: "", amount: "", note: "" }]);
+    if (open) return;
+    bozza.patch({ open: true, lines: [{ cost_category_id: pers, funding_source_id: "", period: "", amount: "", note: "" }] });
   };
   useEffect(() => {
     if (startOpen) start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startOpen]);
   // «Crea e invia» (G18): la bozza nasce e va subito in approvazione, un passo invece di due.
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: async (send: boolean) => {
       const b = await financeApi.createBudget({ element, fiscal_year_id: fyID, kind: "requested", lines: lines.map(fromEdit), allocation_id: allocId || null });
       if (!send) return b;
@@ -577,15 +585,14 @@ function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverv
       } catch (e) {
         // La bozza c'è: si apre il dettaglio con l'errore dell'invio, senza crearne un'altra.
         invalidate();
+        bozza.discard();
         onCreated(b.id);
         throw e;
       }
     },
     onSuccess: (b) => {
       invalidate();
-      setOpen(false);
-      setLines([]);
-      setAllocId("");
+      bozza.discard();
       onCreated(b.id);
     },
   });
@@ -640,7 +647,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   const fromD = useQuery({ queryKey: ["finance", "budget", fromB], queryFn: () => financeApi.budget(fromB), enabled: !!fromB });
   const toD = useQuery({ queryKey: ["finance", "budget", toB], queryFn: () => financeApi.budget(toB), enabled: !!toB });
   const invalidate = useInvalidate();
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => financeApi.createTransfer({ from_line_id: fromL, to_line_id: toL, amount_cents: parseMoney(amount) ?? 0, reason }),
     onSuccess: () => {
       invalidate();
@@ -860,7 +867,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   const blank = () => ({ element: richiesta ?? "", cost_category_id: cons, source: "invoice", kind: "actual", entry_date: today(), amount: "", currency: ov.settings.base_currency, description: "", supplier: "", source_ref: "", capitalizable: false });
   const [f, setF] = useState(blank);
   const invalidate = useInvalidate();
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () =>
       financeApi.createCost({
         element: f.element.trim(),
@@ -979,7 +986,7 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
     mutationFn: () => financeApi.previewImport({ profile_id: profileID, file_name: file!.name, csv: file!.text }),
     onSuccess: (r) => { setRun(r); setSkip(false); invalidate(); },
   });
-  const confirm = useMutation({
+  const confirm = useInvioUnico({
     mutationFn: () => financeApi.confirmImport(run!.id, file!.text, skip),
     onSuccess: (r) => { setRun(r); invalidate(); },
   });
@@ -1176,7 +1183,7 @@ function ProfileEditor({
   // Colonne: quelle del profilo più quelle lette dal file scelto.
   const cols = Array.from(new Set([...Object.keys(m.columns), ...header]));
   const invalidate = useInvalidate();
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => financeApi.saveProfile(asNew ? null : profile!.id, name, m, target),
     onSuccess: (p) => { invalidate(); onSaved(p.id); },
   });
@@ -1357,7 +1364,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
   const [to, setTo] = useState(rate?.valid_to ?? "");
   const [note, setNote] = useState(rate?.note ?? "");
   const invalidate = useInvalidate();
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => {
       const r = {
         member_id: subject === "member" ? member : null,
@@ -1405,7 +1412,7 @@ function WorkLogForm({ richiesta }: { richiesta?: string }) {
   const t = useT();
   const [f, setF] = useState({ element: richiesta ?? "", member_id: "", work_date: today(), hours: "8", role_key: "", capitalizable: false });
   const invalidate = useInvalidate();
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () =>
       financeApi.createWorkLog({ element: f.element.trim(), member_id: f.member_id || undefined, work_date: f.work_date, hours: Number(f.hours.replace(",", ".")), role_key: f.role_key || null, capitalizable: f.capitalizable }),
     onSuccess: invalidate,
@@ -1621,10 +1628,10 @@ function StructureTab({ ov }: { ov: FinOverview }) {
   const invalidate = useInvalidate();
   const rates = useQuery({ queryKey: ["finance", "fx"], queryFn: financeApi.exchangeRates });
   const [cat, setCat] = useState({ name: "", code: "", nature: "opex", sourcing: "external" });
-  const addCat = useMutation({ mutationFn: () => financeApi.createCategory(cat), onSuccess: () => { invalidate(); setCat({ ...cat, name: "", code: "" }); } });
+  const addCat = useInvioUnico({ mutationFn: () => financeApi.createCategory(cat), onSuccess: () => { invalidate(); setCat({ ...cat, name: "", code: "" }); } });
   const toggle = useMutation({ mutationFn: (c: { id: string; active: boolean }) => financeApi.updateCategory(c.id, { active: c.active }), onSuccess: invalidate });
   const [fs, setFs] = useState("");
-  const addFs = useMutation({ mutationFn: () => financeApi.createFundingSource(fs), onSuccess: () => { invalidate(); setFs(""); } });
+  const addFs = useInvioUnico({ mutationFn: () => financeApi.createFundingSource(fs), onSuccess: () => { invalidate(); setFs(""); } });
   const [fx, setFx] = useState({ currency: "USD", valid_on: today(), rate: "" });
   const addFx = useMutation({ mutationFn: () => financeApi.setExchangeRate({ currency: fx.currency, valid_on: fx.valid_on, rate_to_base: Number(fx.rate.replace(",", ".")) }), onSuccess: invalidate });
   const [labor, setLabor] = useState(ov.settings.labor_category_id ?? "");

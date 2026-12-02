@@ -18,7 +18,7 @@ import {
   type GLTestResult,
 } from "../gitlabApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -255,7 +255,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: GLIntegration; 
   const [archived, setArchived] = useState(c?.include_archived ?? false);
   const [active, setActive] = useState(it?.active ?? true);
   const [byProject, setByProject] = useState((c?.projects ?? []).length > 0 && (c?.groups ?? []).length === 0);
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body: GLIntegrationInput = {
         name, active, base_url: baseURL, groups: byProject ? [] : lines(groups), projects: byProject ? lines(projects) : [],
@@ -787,7 +787,7 @@ function ProfilesTab({ integrations, selected, onSelect }: { integrations: GLInt
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["gh-profiles"], queryFn: githubApi.profiles });
   const presets = useQuery({ queryKey: ["gl-presets"], queryFn: gitlabApi.presets });
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: (i: number) => {
       const p = presets.data!.presets[i];
       return githubApi.createProfile({ name: p.name, description: p.description, definition: p.definition });

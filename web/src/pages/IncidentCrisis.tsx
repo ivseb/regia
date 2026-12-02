@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { crisisApi, type CrisisApp, type CrisisView, type DraftField, type NextAction, type TimelineItem } from "../crisisApi";
 import { riskApi, EVENT_KINDS, type Notification } from "../riskApi";
-import { ErrorNote, Loading, SectionTitle, StageGate, date } from "../ui";
+import { ErrorNote, Loading, SectionTitle, StageGate, date, useInvioUnico } from "../ui";
 import { Countdown, dateTime, fromLocalInput } from "./riskUi";
 import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
@@ -228,7 +228,7 @@ function RecordDialog({ kind, refKey, onClose }: { kind: "decision" | "communica
   const refresh = useRefresh(refKey);
   const [text, setText] = useState("");
   const [at, setAt] = useState("");
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () => riskApi.addEvent(refKey, { kind, text, at: fromLocalInput(at) }),
     onSuccess: () => {
       refresh();

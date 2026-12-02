@@ -1,11 +1,11 @@
 // Sezione «Impatto nel tempo» della BIA (elemento di tipo `bia`): griglia orizzonti × categorie,
 // proposta calcolata mentre si compila (stessa regola del backend), valori scelti, critica sì/no,
 // versioni approvate e applicazioni della capability con il dichiarato contro il richiesto.
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
 import { useT } from "../../i18n/react";
 import { continuityApi, fmtMinutes, gridComplete, proposeBia, type BiaInput, type BiaView, type Impacts } from "../../continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
@@ -57,7 +57,11 @@ function changes(v: BiaView, d: Draft): BiaInput {
 function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const [d, setD] = useState<Draft>(() => fromView(view));
+  // La griglia scritta resta cambiando scheda o pagina (bozza nella sessione); uscendo dalla pagina con
+  // modifiche si chiede conferma (useBozzaModulo).
+  const bozza = useBozzaModulo<Draft>(fromView(view), view.can.edit ? `bia.${refKey}` : null, { modificato: (x) => Object.keys(changes(view, x)).length > 0 });
+  const d = bozza.draft;
+  const setD = bozza.setDraft;
   const edit = view.can.edit;
   const cfg = view.config;
   const horizons = useMemo(() => [...cfg.horizons].sort((a, b) => a.minutes - b.minutes), [cfg.horizons]);
@@ -69,7 +73,7 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
     void qc.invalidateQueries({ queryKey: ["continuity"], predicate: (x) => x.queryKey[1] !== "bia" || x.queryKey[2] !== refKey });
     void qc.invalidateQueries({ queryKey: ["element", refKey] });
   };
-  const save = useMutation({ mutationFn: () => continuityApi.saveBia(refKey, diff), onSuccess: done });
+  const save = useMutation({ mutationFn: () => continuityApi.saveBia(refKey, diff), onSuccess: (v) => { bozza.discard(); done(v); } });
   const approve = useMutation({ mutationFn: () => continuityApi.approveBia(refKey), onSuccess: done });
   const setLevel = (cat: string, hor: string, v: string) =>
     setD((x) => {
@@ -252,7 +256,7 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
               </button>
             )}
             {edit && dirty && (
-              <button type="button" className="btn min-h-[44px]" onClick={() => setD(fromView(view))}>
+              <button type="button" className="btn min-h-[44px]" onClick={() => bozza.discard()}>
                 {t("continuita.common.discard")}
               </button>
             )}

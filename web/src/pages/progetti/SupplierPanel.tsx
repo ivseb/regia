@@ -4,10 +4,10 @@
 // Il server calcola l'avanzamento e dice chi può fare cosa (can_edit, can_decide, can_revoke, can_declare):
 // qui si mostra. Terza ondata di correzioni: decide solo il PM o il PMO (G20), un'accettazione sbagliata
 // si annulla con il motivo (G24), il contatto si invita da qui (G25).
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
 import { fmtCurrency } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { useTypeNames } from "../../typesApi";
@@ -23,12 +23,16 @@ export function SupplierPanel({ itemId, projectKey }: { itemId: string; projectK
   const q = useQuery({ queryKey: projectKeys.supplier(itemId), queryFn: () => projectsApi.supplier(itemId) });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // Un'azione alla volta, con un controllo sincrono: un doppio clic non dichiara due SAL.
+  const inCorso = useRef(false);
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="text-muted" />;
   const v = q.data;
 
   /** Dopo ogni mutazione: la vista del fornitore, la voce e i numeri del piano e della panoramica. */
   const run: Run = async (fn) => {
+    if (inCorso.current) return;
+    inCorso.current = true;
     setBusy(true);
     setErr(null);
     try {
@@ -46,6 +50,7 @@ export function SupplierPanel({ itemId, projectKey }: { itemId: string; projectK
     } catch (e) {
       setErr(e);
     } finally {
+      inCorso.current = false;
       setBusy(false);
     }
   };
@@ -70,14 +75,16 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
   const edit = v.can_edit;
   // Il modulo modifica i dati scritti sul work package; quelli del contratto collegato fanno da segnaposto.
   const own = v.contract.own_amount_cents;
-  const [ref, setRef] = useState(v.contract.own_ref ?? "");
-  const [amount, setAmount] = useState(own == null ? "" : String(own / 100));
-  const [currency, setCurrency] = useState(v.contract.currency || "EUR");
-  useEffect(() => {
-    setRef(v.contract.own_ref ?? "");
-    setAmount(own == null ? "" : String(own / 100));
-    setCurrency(v.contract.currency || "EUR");
-  }, [v.contract.own_ref, own, v.contract.currency]);
+  // Ciò che si scrive resta cambiando scheda; quando i dati salvati cambiano il modulo riparte da lì.
+  const bozza = useBozzaModulo(
+    { ref: v.contract.own_ref ?? "", amount: own == null ? "" : String(own / 100), currency: v.contract.currency || "EUR" },
+    edit ? `fornitore.${v.item_id}.contratto` : null,
+    { avvisa: edit },
+  );
+  const { ref, amount, currency } = bozza.draft;
+  const setRef = (x: string) => bozza.patch({ ref: x });
+  const setAmount = (x: string) => bozza.patch({ amount: x });
+  const setCurrency = (x: string) => bozza.patch({ currency: x });
   const linked = v.contract.linked;
   const n = amount.trim() === "" ? null : Number(amount.replace(",", "."));
   const amountOk = n == null || (Number.isFinite(n) && n >= 0);
@@ -303,11 +310,14 @@ function ClaimRow({ c, cur, v, busy, run }: { c: Claim; cur: string; v: Supplier
 function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; run: Run; itemId: string }) {
   const t = useT();
   const name = useClaimName();
-  const [percent, setPercent] = useState("");
-  const [amount, setAmount] = useState("");
-  const [period, setPeriod] = useState("");
-  const [note, setNote] = useState("");
-  const [accept, setAccept] = useState(false);
+  // Il SAL che si sta scrivendo resta cambiando scheda (useBozzaModulo).
+  const bozza = useBozzaModulo({ percent: "", amount: "", period: "", note: "", accept: false }, `fornitore.${itemId}.sal`);
+  const { percent, amount, period, note, accept } = bozza.draft;
+  const setPercent = (x: string) => bozza.patch({ percent: x });
+  const setAmount = (x: string) => bozza.patch({ amount: x });
+  const setPeriod = (x: string) => bozza.patch({ period: x });
+  const setNote = (x: string) => bozza.patch({ note: x });
+  const setAccept = (x: boolean) => bozza.patch({ accept: x });
   const p = percent.trim() === "" ? null : Number(percent.replace(",", "."));
   const a = amount.trim() === "" ? null : Number(amount.replace(",", "."));
   const pOk = p == null || (Number.isFinite(p) && p >= 0 && p <= 100);
@@ -323,7 +333,7 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(accept && v.can_decide ? { accept: true } : {}),
       });
-      setPercent(""); setAmount(""); setPeriod(""); setNote(""); setAccept(false);
+      bozza.discard();
       return next;
     });
   };

@@ -6,7 +6,7 @@ import { api, portfolioApi, type BodyInput, type GovBody, type MeetingDetail, ty
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
-import { ErrorNote, SectionTitle, euro } from "../ui";
+import { ErrorNote, SectionTitle, euro, useInvioUnico } from "../ui";
 import { fmtScore } from "./Evaluation";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
@@ -276,7 +276,7 @@ function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void 
   const [location, setLocation] = useState("");
   const [link, setLink] = useState("");
   const [propose, setPropose] = useState(true);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => portfolioApi.createMeeting({ body_id: body, title, scheduled_at: new Date(when).toISOString(), location, link, propose }),
     onSuccess: (m) => {
       qc.invalidateQueries({ queryKey: ["meetings"] });
@@ -728,7 +728,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
 function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
   const t = useT();
   const [ref, setRef] = useState("");
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: (key: string) => portfolioApi.addItem(m.id, key),
     onSuccess: (d) => {
       setRef("");

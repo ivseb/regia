@@ -21,7 +21,7 @@ import {
   type TestResult,
 } from "../githubApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { TagSchemeQuestions } from "./TagSchemes";
 import { useT } from "../i18n/react";
@@ -270,7 +270,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: Integration; da
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [archived, setArchived] = useState(c?.include_archived ?? false);
   const [active, setActive] = useState(it?.active ?? true);
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body: IntegrationInput = {
         name, active, base_url: baseURL, owners: lines(owners), auth_mode: mode, app_id: appID, installation_id: instID,
@@ -789,7 +789,7 @@ function ProfilesTab({ integrations, selected, onSelect }: { integrations: Integ
   const [preset, setPreset] = useState("");
   const [importErr, setImportErr] = useState<unknown>(null);
   const [imported, setImported] = useState<string | null>(null);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => githubApi.createProfile({ preset }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["gh-profiles"] });

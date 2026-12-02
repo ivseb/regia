@@ -18,7 +18,7 @@ import {
   type GTTestResult,
 } from "../giteaApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { TagSchemeQuestions } from "./TagSchemes";
 import { useT } from "../i18n/react";
@@ -255,7 +255,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: GTIntegration; 
   const [archived, setArchived] = useState(c?.include_archived ?? false);
   const [active, setActive] = useState(it?.active ?? true);
   const [byRepo, setByRepo] = useState((c?.repositories ?? []).length > 0 && (c?.owners ?? []).length === 0);
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body: GTIntegrationInput = {
         name, active, base_url: baseURL, owners: byRepo ? [] : lines(owners), repositories: byRepo ? lines(repos) : [],
@@ -778,7 +778,7 @@ function ProfilesTab({ integrations, selected, onSelect }: { integrations: GTInt
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["gh-profiles"], queryFn: githubApi.profiles });
   const presets = useQuery({ queryKey: ["gt-presets"], queryFn: giteaApi.presets });
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: (i: number) => {
       const p = presets.data!.presets[i];
       return githubApi.createProfile({ name: p.name, description: p.description, definition: p.definition });

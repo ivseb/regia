@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ssoApi, type APIToken } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ErrorNote, SectionTitle, ago, date } from "../ui";
+import { ErrorNote, SectionTitle, ago, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
@@ -150,7 +150,7 @@ function Tokens({ tenantName }: { tenantName: string }) {
   const [scopes, setScopes] = useState<string[]>([]);
   const [secret, setSecret] = useState<{ name: string; token: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => ssoApi.createToken({ name, expires_in_days: days, scopes: reduced ? scopes : [] }),
     onSuccess: (r) => {
       setSecret({ name: r.item.name, token: r.token });

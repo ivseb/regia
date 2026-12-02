@@ -12,7 +12,7 @@ import { Select } from "../select";
 import { WikiAdd } from "./WikiAdd";
 import { PageMarkdown } from "../kbMarkdown";
 import type { RefInfo } from "../knowledgeApi";
-import { ErrorNote, Loading } from "../ui";
+import { ErrorNote, Loading, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
@@ -131,7 +131,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
   const [run, setRun] = useState(r.valid ? r.query : "");
   const [name, setName] = useState(r.question.length > 80 ? `${r.question.slice(0, 79)}…` : r.question);
   const found = useQuery({ queryKey: ["ai-graph-run", run], queryFn: () => api.search(run, undefined, 25), enabled: !!run, retry: false });
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => viewsApi.create({ page: "domande", name: name.trim(), kind: "table", query: run, settings: {}, scope: "private" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["views"] }),
   });

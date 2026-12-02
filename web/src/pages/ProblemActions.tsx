@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { problemApi, type ProblemContext, type ProblemKind, type ProblemLink } from "../crisisApi";
 import { vulnApi } from "../vulnApi";
 import { EntitySelect } from "../select";
-import { ErrorNote } from "../ui";
+import { ErrorNote, useInvioUnico } from "../ui";
 import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
@@ -104,7 +104,7 @@ function WorkDialog({ kind, refKey, control, ctx, onClose }: { kind: ProblemKind
   const [body, setBody] = useState(ctx.body);
   const [team, setTeam] = useState(ctx.team?.id ?? "");
   const [due, setDue] = useState("");
-  const m = useMutation({
+  const m = useInvioUnico({
     mutationFn: () => problemApi.createWork({ kind, ref: refKey, control, title, body_text: body, team_id: team, due: due || undefined }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["problems"] });

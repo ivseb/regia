@@ -4,14 +4,14 @@
 // commenta). Si carica alla prima apertura, come la palette.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, collab, type Element, type Me } from "./api";
 import { workApi } from "./workApi";
 import { kb } from "./knowledgeApi";
 import { riskApi } from "./riskApi";
 import { Dialog } from "./pages/work-ui";
 import { Select } from "./select";
-import { ErrorNote } from "./ui";
+import { ErrorNote, useInvioUnico } from "./ui";
 import { useT } from "./i18n/react";
 import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
@@ -167,7 +167,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
 
   const label = useKindLabel();
 
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: async (): Promise<{ key: string; document?: boolean }> => {
       const name = title.trim();
       const text = description.trim();

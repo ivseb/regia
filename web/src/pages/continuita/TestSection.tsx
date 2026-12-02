@@ -1,11 +1,10 @@
 // Sezione «Esito» del test di resilienza (elemento `resilience_test`): tipo e date, RTO/RPO misurati
 // contro richiesti e dichiarati, esito, rilievi (ognuno con il lavoro da creare nel team), note
 // ed evidenza nata entrando in «Eseguito».
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useBozzaModulo } from "../../ui";
 import { useT } from "../../i18n/react";
 import { ProblemActions } from "../ProblemActions";
 import { OUTCOMES, continuityApi, withinLimit, type Outcome, type TestInput, type TestView } from "../../continuityApi";
@@ -62,13 +61,18 @@ function changes(v: TestView, d: Draft): TestInput {
 function TestEditor({ view, refKey, types }: { view: TestView; refKey: string; types: { key: string; name: string }[] }) {
   const t = useT();
   const qc = useQueryClient();
-  const [d, setD] = useState<Draft>(() => fromView(view));
+  // Ciò che si scrive resta cambiando scheda o pagina (bozza nella sessione); uscendo dalla pagina con
+  // modifiche si chiede conferma (useBozzaModulo).
+  const bozza = useBozzaModulo<Draft>(fromView(view), view.can.edit ? `test.${refKey}` : null, { modificato: (x) => Object.keys(changes(view, x)).length > 0 });
+  const d = bozza.draft;
+  const setD = bozza.setDraft;
   const edit = view.can.edit;
   const diff = changes(view, d);
   const dirty = Object.keys(diff).length > 0;
   const save = useMutation({
     mutationFn: () => continuityApi.saveTest(refKey, diff),
     onSuccess: (v) => {
+      bozza.discard();
       qc.setQueryData(["continuity", "test", refKey], v);
       void qc.invalidateQueries({ queryKey: ["continuity", "tests"] });
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
@@ -240,7 +244,7 @@ function TestEditor({ view, refKey, types }: { view: TestView; refKey: string; t
               {save.isPending ? t("continuita.common.saving") : t("continuita.common.save")}
             </button>
             {dirty && (
-              <button type="button" className="btn min-h-[44px]" onClick={() => setD(fromView(view))}>
+              <button type="button" className="btn min-h-[44px]" onClick={() => bozza.discard()}>
                 {t("continuita.common.discard")}
               </button>
             )}

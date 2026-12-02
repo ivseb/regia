@@ -31,7 +31,7 @@ import {
   type ALMUnitStatus,
 } from "../almApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -285,7 +285,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: ALMIntegration;
   const [proxy, setProxy] = useState(c?.use_proxy ?? false);
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [active, setActive] = useState(it?.active ?? true);
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: async () => {
       const body: ALMIntegrationInput = {
         name, active, base_url: baseURL, auth,

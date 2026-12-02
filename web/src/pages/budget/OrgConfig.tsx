@@ -7,7 +7,7 @@ import { ApiError, orgApi, type OrgImportReport, type OrgKind, type OrgRole, typ
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect } from "../../select";
 import { PageHeader, useMe } from "../../shell";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
 import { Field } from "./budget-ui";
 
 // i18n-ok: intestazione del file CSV, non un testo dell'interfaccia
@@ -207,7 +207,7 @@ function UnitForm({ unit, parent, onDone, onCancel }: { unit?: OrgUnitNode; pare
   const [kind, setKind] = useState<OrgKind>(unit?.kind ?? (parent ? (parent.kind === "legal_entity" ? "business_unit" : parent.kind === "business_unit" ? "department" : "cost_center") : "legal_entity"));
   const [code, setCode] = useState(unit?.code ?? "");
   const [manager, setManager] = useState(unit?.manager_id ?? "");
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () =>
       unit
         ? orgApi.updateUnit(unit.id, { name, kind, code, manager_id: manager })
@@ -361,7 +361,7 @@ export function ImportCsv() {
   const [report, setReport] = useState<OrgImportReport | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const preview = useMutation({ mutationFn: () => orgApi.importPreview(csv), onSuccess: setReport });
-  const confirm = useMutation({
+  const confirm = useInvioUnico({
     mutationFn: () => orgApi.importConfirm(csv, report!.sha256),
     onSuccess: (r) => { setReport(r); qc.invalidateQueries({ queryKey: ["org"] }); },
   });

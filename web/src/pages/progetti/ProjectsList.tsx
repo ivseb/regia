@@ -1,10 +1,10 @@
 // Elenco dei progetti (/progetti) e «Nuovo progetto» (/progetti/nuovo).
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
 import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, date } from "../../ui";
+import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
 import { projectKeys, projectsApi, type ProgramSummary, type ProjectSummary, type Template } from "../../projectsApi";
 import { useTypeNames } from "../../typesApi";
 import { useT } from "../../i18n/react";
@@ -188,7 +188,7 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () => projectsApi.createProgram({ title: title.trim(), body_text: body.trim() || undefined }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: projectKeys.programs });
@@ -335,7 +335,7 @@ export function NewProjectPage() {
     if (settings.data && !touched) setTemplate(settings.data.default_template);
   }, [settings.data, touched]);
   const badRange = !!start && !!end && end < start;
-  const create = useMutation({
+  const create = useInvioUnico({
     mutationFn: () =>
       projectsApi.create({ title: title.trim(), body_text: body.trim() || undefined, template, start: start || undefined, end: end || undefined, deadline: deadline || undefined }),
     onSuccess: (el) => {

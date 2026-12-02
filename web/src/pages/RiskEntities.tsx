@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { riskApi, type Entity, type EntityInput } from "../riskApi";
-import { ErrorNote, SectionTitle, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { EmptyState } from "../emptyState";
 import { tr } from "../i18n/core";
 
@@ -151,7 +151,7 @@ function EntityForm({ types, entity, onDone }: { types: string[]; entity?: Entit
     notes: entity?.notes ?? "",
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => {
       const body: EntityInput = { ...f, lei: f.lei.trim().toUpperCase(), parent_lei: f.parent_lei.trim().toUpperCase() };
       return entity ? riskApi.updateEntity(entity.id, body) : riskApi.createEntity(body);

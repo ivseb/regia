@@ -5,7 +5,7 @@ import { Suspense, lazy, useState, type FormEvent, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { ErrorNote, SectionTitle, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import {
   EVENT_KINDS,
   NOTIFICATION_STATUS,
@@ -608,7 +608,7 @@ function Notifications({ x, refKey }: { x: IncidentView; refKey: string }) {
 // gestisce l'incidente; il server dice quali si possono preparare e perché le altre no.
 function VoluntaryNotices({ x, refKey }: { x: IncidentView; refKey: string }) {
   const refresh = useRefresh(refKey);
-  const create = useMutation({ mutationFn: (kind: string) => riskApi.createVoluntary(refKey, kind), onSuccess: refresh });
+  const create = useInvioUnico({ mutationFn: (kind: string) => riskApi.createVoluntary(refKey, kind), onSuccess: refresh });
   return (
     <div className="mt-2 flex flex-col gap-1.5" data-testid="notifiche-volontarie">
       <p className="label m-0">{tr("notifiche.voluntary.title")}</p>
@@ -776,7 +776,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
   const [text, setText] = useState("");
   const [kind, setKind] = useState("update");
   const [at, setAt] = useState("");
-  const add = useMutation({
+  const add = useInvioUnico({
     mutationFn: () => riskApi.addEvent(refKey, { kind, text, at: fromLocalInput(at) }),
     onSuccess: () => {
       setText("");
@@ -836,7 +836,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
     },
   });
   const [a, setA] = useState({ title: "", assignee: "", team: "", due: "" });
-  const addAction = useMutation({
+  const addAction = useInvioUnico({
     mutationFn: () => riskApi.addAction(refKey, { title: a.title, assignee_id: a.assignee || undefined, team_id: a.team || undefined, due: a.due || undefined }),
     onSuccess: () => {
       setA({ title: "", assignee: "", team: "", due: "" });
@@ -1176,7 +1176,7 @@ function ContractForm({ p, refKey, c, onDone }: { p: ProviderView; refKey: strin
     rto: c?.rto_minutes ?? null,
     rpo: c?.rpo_minutes ?? null,
   });
-  const save = useMutation({
+  const save = useInvioUnico({
     mutationFn: () => {
       const body: ContractInput = {
         reference: f.reference,
