@@ -7,8 +7,6 @@ export default {
   "lavoro.roadmap.includeClosed": "include closed",
   "lavoro.roadmap.view": "View",
   "lavoro.roadmap.tabList": "List",
-  "lavoro.roadmap.comingSoon": "Coming soon",
-  "lavoro.roadmap.tabBoard": "Board",
   "lavoro.roadmap.tabRoadmap": "Roadmap",
   "lavoro.roadmap.help": "Each bar is a request: segments are the stage-gate phases, orange lines are regulatory deadlines. Drag a bar to move the whole request with its impacts; tap to open the plan.",
   "lavoro.roadmap.deadline": "Regulatory deadline: {date}",

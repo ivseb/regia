@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -26,6 +27,11 @@ import (
 // Le richieste riservate: chi ha un ruolo sulla richiesta la vede, quindi un ruolo non apre la
 // richiesta a chi non la vede già. Prima si aggiunge la persona a «Chi la vede».
 // Il PM del progetto (e il program manager) passa da projects.SetManager, come lo strumento AI.
+//
+// Motivazione (rifiniture dopo la quarta ondata): chi toglie qualcuno da un ruolo, o lo sostituisce
+// con un altro, scrive perché. La motivazione finisce nella storia (engine.WithRoleReason) e nel
+// registro. Non serve per assegnare un ruolo vuoto o aggiungere un titolare accanto agli altri;
+// le assegnazioni delle regole del processo non passano da qui.
 
 func (s *Server) stakeholderRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/roles", inTenant(s.elementRoles))
@@ -273,6 +279,8 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		GroupID  string `json:"group_id"`
 		// Replace: sostituisce chi ha il ruolo (per i ruoli a titolare unico vale sempre).
 		Replace bool `json:"replace"`
+		// Reason: perché si cambia il ruolo; obbligatoria se qualcuno lo perde.
+		Reason string `json:"reason"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -305,23 +313,42 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		if err := confHolderOK(ctx, tx, el.ID, in.MemberID, in.GroupID); err != nil {
 			return nil, err
 		}
-		if role == projects.ManagerRole(el.TypeKey) {
-			// Il PM (o il program manager) è una persona e passa dalla stessa funzione dello strumento AI.
-			if in.MemberID == "" {
-				return nil, engine.InvalidCode("validation.projects.manager_required", "member_id", "il responsabile è obbligatorio: indica una persona")
+		manager := role == projects.ManagerRole(el.TypeKey)
+		if manager && in.MemberID == "" {
+			// Il PM (o il program manager) è una persona.
+			return nil, engine.InvalidCode("validation.projects.manager_required", "member_id", "il responsabile è obbligatorio: indica una persona")
+		}
+		replace := manager || in.Replace || slices.Contains(singleRoles, role)
+		reason := ""
+		if replace {
+			// Chi perde il ruolo: i titolari che non sono quello nuovo.
+			lost, err := roleLosers(ctx, tx, el.ID, role, in.MemberID, in.GroupID)
+			if err != nil {
+				return nil, err
 			}
+			if reason, err = roleReasonOf(in.Reason, len(lost) > 0); err != nil {
+				return nil, err
+			}
+		}
+		ctx = engine.WithRoleReason(ctx, reason)
+		payload := map[string]any{"key": el.Key, "role": role, "member_id": in.MemberID, "group_id": in.GroupID, "replace": replace}
+		if reason != "" {
+			payload["reason"] = reason
+		}
+		if manager {
+			// Il PM passa dalla stessa funzione dello strumento AI (che scrive projects.manager nel registro);
+			// qui si aggiunge la voce dell'editor quando sostituisce qualcuno, con la motivazione.
 			if _, err := s.proj.SetManager(ctx, tx, actor, el.ID, in.MemberID, 0); err != nil {
 				return nil, err
 			}
-			return s.elementRolesOf(ctx, tx, actor, el)
-		}
-		replace := in.Replace || slices.Contains(singleRoles, role)
-		if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
+			if reason == "" {
+				return s.elementRolesOf(ctx, tx, actor, el)
+			}
+		} else if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
 			return nil, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.set", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "role": role, "member_id": in.MemberID, "group_id": in.GroupID, "replace": replace}}); err != nil {
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 			return nil, err
 		}
 		return s.elementRolesOf(ctx, tx, actor, el)
@@ -329,6 +356,18 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 }
 
 func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	// La motivazione arriva nel corpo ({"reason": "…"}) o, per i client semplici, nel parametro reason.
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength > 0 {
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+	}
+	if in.Reason == "" {
+		in.Reason = r.URL.Query().Get("reason")
+	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
 		ctx, actor, role := r.Context(), actorOf(r, p), r.PathValue("role")
 		member, group := r.URL.Query().Get("member_id"), r.URL.Query().Get("group_id")
@@ -343,14 +382,47 @@ func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request
 		if !perm.can(role) {
 			return nil, engine.ErrForbidden
 		}
-		if err := engine.RemoveStakeholder(ctx, tx, actor, el.ID, role, member, group); err != nil {
+		reason, err := roleReasonOf(in.Reason, true)
+		if err != nil {
+			return nil, err
+		}
+		if err := engine.RemoveStakeholder(engine.WithRoleReason(ctx, reason), tx, actor, el.ID, role, member, group); err != nil {
 			return nil, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.remove", EntityType: el.TypeKey, EntityID: el.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "role": role, "member_id": member, "group_id": group}}); err != nil {
+			Payload: map[string]any{"key": el.Key, "role": role, "member_id": member, "group_id": group, "reason": reason}}); err != nil {
 			return nil, err
 		}
 		return s.elementRolesOf(ctx, tx, actor, el)
 	})
+}
+
+// maxRoleReason: la motivazione di un cambio di ruolo (come quella dell'annullamento di una seduta).
+const maxRoleReason = 2000
+
+// roleReasonOf controlla la motivazione: obbligatoria se qualcuno perde il ruolo.
+func roleReasonOf(reason string, needed bool) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if needed && reason == "" {
+		return "", engine.InvalidCode("validation.stakeholder_reason", "reason",
+			"scrivi perché cambi o togli il ruolo: la motivazione resta nella storia")
+	}
+	if len([]rune(reason)) > maxRoleReason {
+		return "", engine.TooLong("reason", maxRoleReason, "motivazione troppo lunga")
+	}
+	return reason, nil
+}
+
+// roleLosers elenca chi ha il ruolo e lo perderebbe sostituendolo con la persona o il gruppo indicati.
+func roleLosers(ctx context.Context, tx pgx.Tx, elementID, role, memberID, groupID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, sh.group_id::text) from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id = $1 and r.key = $2
+		  and not (sh.member_id is not null and sh.member_id::text = $3)
+		  and not (sh.group_id is not null and sh.group_id::text = $4)`, elementID, role, memberID, groupID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

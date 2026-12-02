@@ -16,6 +16,7 @@ import { useT } from "../i18n/react";
 import { fmtNumber } from "../i18n/format";
 import { RemedyButton, announceRemedy, remedyLabel, remedyTab } from "./Rimedio";
 import { BudgetCheckBlock, DecisionNumbers } from "./SchedaBudget";
+import { CondizioniAperte } from "./comitati/CondizioniAperte";
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
 export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
@@ -170,6 +171,8 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           </button>
         </section>
       )}
+
+      <CondizioniAperte refKey={detail.element.key || detail.element.id} />
 
       {s.budget?.warning && (
         <p role="note" className="m-0 max-w-3xl border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="budget-non-approvato">

@@ -2,6 +2,8 @@
 // ruolo, il Responsabile della richiesta e, per chi può, l'editor per aggiungere, cambiare o
 // togliere una persona o un gruppo. I ruoli obbligatori che mancano stanno in cima con «Assegna».
 // Un avviso altrove (Panoramica del progetto) apre l'editor su un ruolo con openRoleEditor.
+// Chi toglie qualcuno da un ruolo, o lo sostituisce, scrive perché: la motivazione resta nella storia
+// e nel registro (stakeholders.go). Assegnare un ruolo vuoto o aggiungere un titolare non la chiede.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -137,9 +139,12 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
     qc.invalidateQueries({ queryKey: projectKeys.list });
     refresh();
   };
+  // «Togli» chiede prima la motivazione.
+  const [removing, setRemoving] = useState<RoleHolder | null>(null);
+  const [why, setWhy] = useState("");
   const remove = useMutation({
-    mutationFn: (h: RoleHolder) => ruoliApi.remove(p.refKey, s.key, h),
-    onSuccess: (data, h) => { done(data); p.onSaved(t("ruoli.removed", { name: h.name, role: s.name })); },
+    mutationFn: (h: RoleHolder) => ruoliApi.remove(p.refKey, s.key, h, why.trim()),
+    onSuccess: (data, h) => { setRemoving(null); setWhy(""); done(data); p.onSaved(t("ruoli.removed", { name: h.name, role: s.name })); },
   });
   const action = s.holders.length === 0 ? t("ruoli.assign") : s.single ? t("ruoli.change") : t("ruoli.add");
   return (
@@ -157,21 +162,42 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
               {h.name}
               {h.group_id ? <span className="text-muted"> {t("ruoli.groupSuffix")}</span> : null}
             </span>
-            {s.can_edit && !p.editing && (
+            {s.can_edit && !p.editing && !removing && (
               <button
                 type="button"
                 className="btn btn-quiet shrink-0 px-1.5 py-0 text-[12px]"
                 aria-label={t("ruoli.removeLabel", { name: h.name, role: s.name })}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(h)}
+                onClick={() => { setRemoving(h); setWhy(""); remove.reset(); }}
               >
                 {t("ruoli.remove")}
               </button>
             )}
           </span>
         ))}
+        {removing && (
+          <form
+            className="mt-1 flex flex-col gap-2 border-l-2 border-flag pl-2.5"
+            aria-label={t("rifiniture.ruoli.removeTitle", { name: removing.name, role: s.name })}
+            onSubmit={(e) => { e.preventDefault(); if (why.trim()) remove.mutate(removing); }}
+          >
+            <label className="flex flex-col gap-1">
+              <span className="text-[12.5px] font-semibold">{t("rifiniture.ruoli.removeTitle", { name: removing.name, role: s.name })}</span>
+              <textarea className="field min-h-16 py-1 text-[12.5px]" required autoFocus maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} />
+            </label>
+            <span className="text-[12px] text-muted">{t("rifiniture.ruoli.reasonHelp")}</span>
+            <span className="flex gap-2">
+              <button className="btn btn-primary px-2.5 py-1 text-[12.5px]" disabled={!why.trim() || remove.isPending}>
+                {t("ruoli.remove")}
+              </button>
+              <button type="button" className="btn px-2.5 py-1 text-[12.5px]" onClick={() => { setRemoving(null); remove.reset(); }}>
+                {t("ruoli.cancel")}
+              </button>
+            </span>
+          </form>
+        )}
         <ErrorNote error={remove.error} />
-        {s.can_edit && !p.editing && (
+        {s.can_edit && !p.editing && !removing && (
           <button type="button" className="btn self-start px-2 py-0.5 text-[12.5px]" aria-label={t("ruoli.actionLabel", { action, role: s.name })} onClick={() => p.onEdit(true)}>
             {action}
           </button>
@@ -188,8 +214,16 @@ function RoleEditor(p: { refKey: string; slot: RoleSlot; confidential: boolean; 
   const { slot: s } = p;
   const [kind, setKind] = useState<"member" | "group">("member");
   const [value, setValue] = useState("");
+  const [why, setWhy] = useState("");
+  // Chi perde il ruolo sostituendolo (ruoli a titolare unico): serve la motivazione.
+  const losers = s.single ? s.holders.filter((h) => (kind === "member" ? h.member_id : h.group_id) !== value) : [];
+  const needsWhy = losers.length > 0;
   const save = useMutation({
-    mutationFn: () => ruoliApi.set(p.refKey, s.key, kind === "member" ? { member_id: value } : { group_id: value }),
+    mutationFn: () =>
+      ruoliApi.set(p.refKey, s.key, {
+        ...(kind === "member" ? { member_id: value } : { group_id: value }),
+        ...(needsWhy ? { reason: why.trim() } : {}),
+      }),
     onSuccess: (data) => { p.onDone(data); p.onSaved(t("ruoli.saved", { role: s.name })); },
   });
   const replaced = s.single && s.holders.length > 0 ? s.holders.map((h) => h.name).join(", ") : "";
@@ -197,7 +231,7 @@ function RoleEditor(p: { refKey: string; slot: RoleSlot; confidential: boolean; 
     <form
       className="mt-1 flex flex-col gap-2 border-l-2 border-accent pl-2.5"
       aria-label={t("ruoli.whoFor", { role: s.name })}
-      onSubmit={(e) => { e.preventDefault(); if (value) save.mutate(); }}
+      onSubmit={(e) => { e.preventDefault(); if (value && (!needsWhy || why.trim())) save.mutate(); }}
     >
       <span className="text-[12.5px] font-semibold">{t("ruoli.whoFor", { role: s.name })}</span>
       {!s.person_only && (
@@ -219,10 +253,17 @@ function RoleEditor(p: { refKey: string; slot: RoleSlot; confidential: boolean; 
         onChange={(v: string) => setValue(v)}
       />
       {replaced && <span className="text-[12px] text-muted">{t("ruoli.replaceHint", { name: replaced })}</span>}
+      {needsWhy && (
+        <label className="flex flex-col gap-1">
+          <span className="text-[12.5px] font-semibold">{t("rifiniture.ruoli.changeTitle", { role: s.name })}</span>
+          <textarea className="field min-h-16 py-1 text-[12.5px]" required maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} />
+          <span className="text-[12px] text-muted">{t("rifiniture.ruoli.reasonHelp")}</span>
+        </label>
+      )}
       {p.confidential && <span className="text-[12px] text-muted">{t("ruoli.confidential")}</span>}
       <ErrorNote error={save.error} />
       <span className="flex gap-2">
-        <button className="btn btn-primary px-2.5 py-1 text-[12.5px]" disabled={!value || save.isPending}>
+        <button className="btn btn-primary px-2.5 py-1 text-[12.5px]" disabled={!value || (needsWhy && !why.trim()) || save.isPending}>
           {t("ruoli.save")}
         </button>
         <button type="button" className="btn px-2.5 py-1 text-[12.5px]" onClick={() => p.onEdit(false)}>

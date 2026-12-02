@@ -149,6 +149,10 @@ func snapTypes(ctx context.Context, tx pgx.Tx, out pSnap) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	locks, modes, err := snapTypeLocks(ctx, tx)
+	if err != nil {
+		return err
+	}
 	tr, err := tx.Query(ctx, `select id, key, name, plural_name, description, icon, color, portal_enabled, archived_at is not null, labels from element_types order by key`)
 	if err != nil {
 		return err
@@ -164,9 +168,72 @@ func snapTypes(ctx context.Context, tx pgx.Tx, out pSnap) error {
 		}
 		d := map[string]any{"name": name, "plural_name": plural, "description": desc, "icon": icon, "color": color, "portal": portal,
 			"archived": archived, "labels": labels, "fields": tf[id]}
+		// Blocchi per fase dei dati del modulo (migrazione 0181), quelli in vigore: senza il modo valgono i
+		// predefiniti del modulo. Solo se il tipo ne ha, così l'impronta dei tipi che non li usano resta
+		// quella di prima.
+		m, configured := modes[id]
+		l := locks[id]
+		if !configured {
+			l = defaultLocks(key)
+		} else {
+			d["lock_mode"] = m
+		}
+		if len(l) > 0 || configured {
+			if l == nil {
+				l = map[string]any{}
+			}
+			d["data_locks"] = l
+		}
 		out.add(&pObj{Kind: kindType, Key: key, Name: name, Data: d})
 	}
 	return tr.Err()
+}
+
+// defaultLocks: i blocchi consigliati dal modulo per il tipo (quelli che valgono senza configurazione).
+func defaultLocks(typeKey string) map[string]any {
+	var out map[string]any
+	for _, d := range engine.LockableOf(typeKey) {
+		if d.Default != "" {
+			if out == nil {
+				out = map[string]any{}
+			}
+			out[d.Key] = d.Default
+		}
+	}
+	return out
+}
+
+// snapTypeLocks legge i blocchi per fase dei dati dei moduli (type_data_locks: dato → fase fino a cui si
+// modifica) e il modo dei predefiniti (type_lock_settings), per id del tipo.
+func snapTypeLocks(ctx context.Context, tx pgx.Tx) (map[string]map[string]any, map[string]string, error) {
+	locks := map[string]map[string]any{}
+	rows, err := tx.Query(ctx, `select type_id, data_key, editable_until from type_data_locks`)
+	if err != nil {
+		return nil, nil, err
+	}
+	var typ, key, until string
+	if _, err := pgx.ForEachRow(rows, []any{&typ, &key, &until}, func() error {
+		if locks[typ] == nil {
+			locks[typ] = map[string]any{}
+		}
+		locks[typ][key] = until
+		return nil
+	}); err != nil {
+		return nil, nil, err
+	}
+	modes := map[string]string{}
+	rows, err = tx.Query(ctx, `select type_id, mode from type_lock_settings`)
+	if err != nil {
+		return nil, nil, err
+	}
+	var mode string
+	if _, err := pgx.ForEachRow(rows, []any{&typ, &mode}, func() error {
+		modes[typ] = mode
+		return nil
+	}); err != nil {
+		return nil, nil, err
+	}
+	return locks, modes, nil
 }
 
 func snapProcesses(ctx context.Context, tx pgx.Tx, out pSnap) error {
@@ -258,11 +325,13 @@ func snapMisc(ctx context.Context, tx pgx.Tx, out pSnap) error {
 // un'opzione) e valori prima (principale) e dopo (prova). Detail «+» e «-» indicano una voce annidata
 // aggiunta o tolta.
 type provaChange struct {
-	Attr   string `json:"attr"`
-	Sub    string `json:"sub,omitempty"`
-	Detail string `json:"detail,omitempty"`
-	Before any    `json:"before"`
-	After  any    `json:"after"`
+	Attr string `json:"attr"`
+	Sub  string `json:"sub,omitempty"`
+	// SubName: il nome leggibile della voce (per i blocchi dei dati: «Stima massima», non «stima_max»).
+	SubName string `json:"sub_name,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+	Before  any    `json:"before"`
+	After   any    `json:"after"`
 }
 
 type provaItem struct {
@@ -308,6 +377,15 @@ func diffData(kind string, before, after map[string]any) []provaChange {
 		}
 		bm, bok := b.(map[string]any)
 		am, aok := a.(map[string]any)
+		if attr == "data_locks" && (bok || b == nil) && (aok || a == nil) {
+			// Un dato per riga: «stima: fino a Valutazione → fino a Prioritizzazione».
+			for _, sub := range sortedKeys(bm, am) {
+				if !same(bm[sub], am[sub]) {
+					out = append(out, provaChange{Attr: attr, Sub: sub, Before: bm[sub], After: am[sub]})
+				}
+			}
+			continue
+		}
 		if (attr == "fields" || attr == "options") && (bok || b == nil) && (aok || a == nil) {
 			for _, sub := range sortedKeys(bm, am) {
 				sb, sa := bm[sub], am[sub]
@@ -331,6 +409,19 @@ func diffData(kind string, before, after map[string]any) []provaChange {
 		out = append(out, provaChange{Attr: attr, Before: b, After: a})
 	}
 	return out
+}
+
+// nameLocks dà il nome del dato alle righe dei blocchi per fase (i nomi li registra il modulo).
+func nameLocks(typeKey string, changes []provaChange) {
+	names := map[string]string{}
+	for _, d := range engine.LockableOf(typeKey) {
+		names[d.Key] = d.Name
+	}
+	for i := range changes {
+		if changes[i].Attr == "data_locks" {
+			changes[i].SubName = names[changes[i].Sub]
+		}
+	}
 }
 
 // computeDiff confronta la prova con il principale a partire dalla baseline.
@@ -376,6 +467,9 @@ func computeDiff(main, sbx pSnap, baseline map[string]string) []provaItem {
 			}
 			it.Change = "modified"
 			it.Changes = diffData(kind, m.Data, s.Data)
+			if kind == kindType {
+				nameLocks(key, it.Changes)
+			}
 			it.Conflict = hadBase && m.Hash != base
 		default: // s == nil: tolto nella prova
 			if !hadBase || kind == kindCatalog {
@@ -614,7 +708,38 @@ func (pr *promoter) typ(ctx context.Context, tx pgx.Tx, it provaItem, o *pObj) e
 			return err
 		}
 	}
-	return pr.typeFields(ctx, tx, it, *mainID, d)
+	if err := pr.typeFields(ctx, tx, it, *mainID, d); err != nil {
+		return err
+	}
+	return pr.typeLocks(ctx, tx, *mainID, d)
+}
+
+// typeLocks riallinea i blocchi per fase dei dati del modulo e il modo dei predefiniti: il principale
+// diventa come la prova (senza blocchi né modo nella prova valgono i predefiniti del modulo).
+func (pr *promoter) typeLocks(ctx context.Context, tx pgx.Tx, typeID string, d map[string]any) error {
+	var who any
+	if m := pr.env.Member[pr.env.MainID]; m != "" {
+		who = m
+	}
+	if _, err := tx.Exec(ctx, "delete from type_data_locks where type_id = $1", typeID); err != nil {
+		return err
+	}
+	mode, _ := d["lock_mode"].(string)
+	if mode == "" {
+		// La prova usa i predefiniti del modulo: anche il principale.
+		_, err := tx.Exec(ctx, "delete from type_lock_settings where type_id = $1", typeID)
+		return err
+	}
+	locks, _ := d["data_locks"].(map[string]any)
+	for key, until := range locks {
+		if _, err := tx.Exec(ctx, `insert into type_data_locks (tenant_id, type_id, data_key, editable_until, updated_by)
+			values (app_tenant(), $1, $2, $3, $4)`, typeID, key, fmt.Sprint(until), who); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `insert into type_lock_settings (tenant_id, type_id, mode, decided_at, decided_by) values (app_tenant(), $1, $2, now(), $3)
+		on conflict (tenant_id, type_id) do update set mode = excluded.mode, decided_at = now(), decided_by = excluded.decided_by`, typeID, mode, who)
+	return err
 }
 
 // typeFields riallinea i campi del tipo (quelli di base, non gli override per spazio).

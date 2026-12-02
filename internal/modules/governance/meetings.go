@@ -414,10 +414,18 @@ func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 		id, at, in.Title, in.Location, in.Link); err != nil {
 		return nil, err
 	}
-	// Una seduta spostata: l'ordine del giorno e le presenze restano (G10); la storia delle richieste lo dice.
+	// Una seduta spostata: l'ordine del giorno e le presenze restano (G10); la storia delle richieste lo dice
+	// e i partecipanti ricevono l'avviso, anche se cambiano solo il luogo o il collegamento (avvisi.go).
 	moved := !at.Equal(m.ScheduledAt)
 	if moved {
 		if err := s.agendaMoved(ctx, tx, actor, m, at); err != nil {
+			return nil, err
+		}
+		if err := s.notifyParticipants(ctx, tx, actor, m, "moved", at, m.ScheduledAt, in.Title, in.Location, in.Link, ""); err != nil {
+			return nil, err
+		}
+	} else if in.Location != m.Location || in.Link != m.Link {
+		if err := s.notifyParticipants(ctx, tx, actor, m, "relocated", at, at, in.Title, in.Location, in.Link, ""); err != nil {
 			return nil, err
 		}
 	}
@@ -478,6 +486,9 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if to == Cancelled {
 		if err := s.agendaCancelled(ctx, tx, actor, m, reason); err != nil {
+			return nil, err
+		}
+		if err := s.notifyParticipants(ctx, tx, actor, m, "cancelled", m.ScheduledAt, m.ScheduledAt, m.Title, m.Location, m.Link, reason); err != nil {
 			return nil, err
 		}
 	}

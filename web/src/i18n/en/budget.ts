@@ -551,7 +551,6 @@ export default {
   "budget.fin.residualBasis": "residual (budget − approved)",
   "budget.fin.respinto": "Rejected:",
   "budget.fin.richiesta": "Request",
-  "budget.fin.richiestaOProgettoChiave": "Request or project (key, e.g. DEM-12)",
   "budget.fin.riga": "Line",
   "budget.fin.rigaDiArrivo": "Destination line",
   "budget.fin.rigaDiPartenza": "Source line",

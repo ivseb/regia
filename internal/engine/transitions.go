@@ -109,6 +109,19 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if !ok {
 		return nil, NotFound("to", "", "stato %q inesistente", tr.To)
 	}
+	// Avvisi dei moduli (avvisi_passaggio.go): solo per le persone; con la motivazione, se la chiedono.
+	var warnings []TransitionWarning
+	if !o.System && !o.Rule {
+		step := TransitionStep{From: from, To: target, Label: tr.Label, Confirm: confirmOf(fl.w, fl.states, tr)}
+		if warnings, err = s.transitionWarnings(ctx, tx, el, step); err != nil {
+			return nil, err
+		}
+		if comment == "" && warningsNeedReason(warnings) {
+			return nil, InvalidParams("validation.transition_warning_reason", "comment", map[string]any{"warnings": warningMessages(warnings)},
+				"per procedere scrivi perché: %s", strings.Join(warningMessages(warnings), "; "))
+		}
+		gates = append(gates, warningGates(warnings)...)
+	}
 	// Gate implicito dei campi personalizzati obbligatori nella fase di arrivo (anche per i
 	// passaggi di sistema, come l'esito di un'approvazione: la regola non si aggira).
 	missing, err := s.missingForPhase(ctx, tx, el, fl.states, target, lf)
@@ -135,6 +148,9 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	}
 	actorID := actor.MemberID
 	added := map[string]any{"name": target.Name, "comment": comment}
+	if len(warnings) > 0 {
+		added["warnings"] = warningMessages(warnings) // si è proceduto nonostante gli avvisi, con la motivazione
+	}
 	if run, ok := RunOf(ctx); ok && o.Rule {
 		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola
 	}
@@ -150,6 +166,9 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	}
 	if len(gates) > 0 {
 		payload["gates"] = gates
+	}
+	if len(warnings) > 0 && comment != "" {
+		payload["reason"] = comment
 	}
 	if o.Rule {
 		payload = withRuleAudit(ctx, payload)
@@ -276,6 +295,14 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		}
 		v := TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
 			Forward: movesForward(fl.states, from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
+		if target, ok := findState(fl.states, tr.To); ok {
+			ws, err := s.transitionWarnings(ctx, tx, el, TransitionStep{From: from, To: target, Label: tr.Label, Confirm: v.Confirm})
+			if err != nil {
+				return nil, err
+			}
+			v.Gates = append(v.Gates, warningGates(ws)...)
+			v.CommentRequired = v.CommentRequired || warningsNeedReason(ws)
+		}
 		for _, g := range gates {
 			if !g.Passed {
 				v.Blocked = append(v.Blocked, g.Message)
@@ -406,7 +433,7 @@ func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, role
 			return err
 		}
 	}
-	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", roleKey, map[string]any{"member_id": memberID, "group_id": groupID}, nil)
+	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", roleKey, withReason(ctx, map[string]any{"member_id": memberID, "group_id": groupID}), nil)
 }
 
 // RemoveStakeholder toglie un titolare (persona o gruppo) da un ruolo dell'elemento. I permessi
@@ -428,7 +455,7 @@ func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, r
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder_removed", roleKey, nil, map[string]any{"member_id": memberID, "group_id": groupID})
+	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder_removed", roleKey, withReason(ctx, nil), map[string]any{"member_id": memberID, "group_id": groupID})
 }
 
 // Stakeholders elenca i ruoli dell'elemento con il nome del titolare.

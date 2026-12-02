@@ -99,7 +99,7 @@ func TestTornareIndietro(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 	setRole := func(ref, role string, who *user) {
-		admin.do("PUT", "/api/v1/elements/"+ref+"/stakeholders/"+role, map[string]any{"member_id": who.member}, http.StatusOK)
+		admin.do("PUT", "/api/v1/elements/"+ref+"/stakeholders/"+role, map[string]any{"reason": "prova", "member_id": who.member}, http.StatusOK)
 	}
 	proposals := func(who *user, ref string) []map[string]any {
 		t.Helper()

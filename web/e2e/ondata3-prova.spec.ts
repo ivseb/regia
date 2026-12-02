@@ -1,6 +1,7 @@
 // Ondata 3, configurazione §5: ambiente di prova e promuovi. Dal tenant «prova» (solo dell'account prova@)
 // si crea la prova collegata, si entra (barra «Ambiente di prova» in cima a ogni pagina), si aggiunge una
-// fase a un processo, si promuove con «Cosa cambia» e il principale ha la fase nuova; telefono a 375 px.
+// fase a un processo e si blocca prima la stima massima delle richieste, si promuove con «Cosa cambia» e il
+// principale ha la fase nuova e il blocco; telefono a 375 px.
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
 
@@ -14,6 +15,10 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/processes", { key, name, type: "business_request", priority: 950, copy_from: "demand_standard" });
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "Per la prova" });
+  // Il blocco per fase della stima massima nel principale, da cambiare nella prova.
+  const lockOf = async () =>
+    (await call<{ items: { key: string; until: string }[] }>(page.request, "GET", "/api/v1/types/business_request/locks")).items.find((i) => i.key === "stima_max")!.until;
+  const until = (await lockOf()) === "Triage" ? "Valutazione" : "Triage";
 
   await page.goto("/configurazione/prova");
   await expect(page.getByRole("heading", { name: "Ambiente di prova", level: 1 })).toBeVisible();
@@ -50,6 +55,7 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(page.getByRole("status").filter({ hasText: /Pubblicata la v\d+/ })).toBeVisible();
+  await call(page.request, "PUT", "/api/v1/types/business_request/locks/stima_max", { until });
 
   // Il principale non è ancora cambiato (si guarda dall'API della prova stessa tramite il confronto).
   await page.getByTestId("prova-barra").getByRole("link", { name: "Promuovi nel principale" }).click();
@@ -59,6 +65,11 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   await expect(voce).toHaveAttribute("data-change", "modified");
   await voce.getByRole("button", { name: "Cosa cambia" }).click();
   await expect(voce.getByTestId("prova-cosa-cambia")).toContainText("Collaudo in prova");
+  // Anche i blocchi per fase dei dati, con il nome del dato.
+  const tipo = page.getByTestId("prova-voce-type-business_request");
+  await tipo.getByRole("button", { name: "Cosa cambia" }).click();
+  await expect(tipo.getByTestId("prova-cosa-cambia")).toContainText("Blocco per fase: Stima massima");
+  await expect(tipo.getByTestId("prova-cosa-cambia")).toContainText(`Nella prova: modificabile fino a ${until}`);
 
   // Promozione.
   await page.getByRole("button", { name: /^Promuovi \d+ ogget/ }).click();
@@ -71,10 +82,11 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   expect(JSON.stringify(p.current)).toContain("Collaudo in prova");
   expect(p.versions.filter((v) => v.status === "published")).toHaveLength(1);
   expect(p.versions.length).toBeGreaterThanOrEqual(2);
+  expect(await lockOf()).toBe(until);
 
   // Lo storico del principale la mostra.
   await page.goto("/configurazione/prova");
-  await expect(page.getByTestId("prova-storico-riga").first()).toContainText("1 oggetto");
+  await expect(page.getByTestId("prova-storico-riga").first()).toContainText("2 oggetti");
 });
 
 test("telefono a 375 px: pagina e barra senza scorrimento orizzontale, bersagli da 44 px", async ({ page }) => {

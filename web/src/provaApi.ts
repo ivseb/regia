@@ -12,7 +12,8 @@ export type ProvaState = {
 };
 
 export type ProvaKind = "field" | "type" | "process" | "gate" | "body" | "catalog";
-export type ProvaChange = { attr: string; sub?: string; detail?: string; before: unknown; after: unknown };
+/** sub_name: il nome leggibile della voce (blocchi per fase dei dati: «Stima massima»). */
+export type ProvaChange = { attr: string; sub?: string; sub_name?: string; detail?: string; before: unknown; after: unknown };
 export type ProvaItem = {
   kind: ProvaKind;
   key: string;

@@ -75,7 +75,7 @@ test("change: il demand manager lo collega alla richiesta dalla certificazione",
   const admin = await apiAs(playwright, baseURL!, "admin");
   const title = uniq("Richiesta del change");
   const r = await newRequest(admin.req, title);
-  await call(admin.req, "PUT", `/api/v1/elements/${r.key}/stakeholders/demand_manager`, { member_id: await memberId(admin.req, "Sara Villa") });
+  await call(admin.req, "PUT", `/api/v1/elements/${r.key}/stakeholders/demand_manager`, { reason: "prova", member_id: await memberId(admin.req, "Sara Villa") });
   const tok = (await call<{ token: string }>(admin.req, "POST", "/api/v1/me/tokens", { name: uniq("CI"), scopes: ["devsecops.write"] })).token;
   const number = `CHG${Date.now()}`;
   const push = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${tok}` } });

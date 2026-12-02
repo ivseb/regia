@@ -7,8 +7,6 @@ export default {
   "lavoro.roadmap.includeClosed": "anche chiuse",
   "lavoro.roadmap.view": "Vista",
   "lavoro.roadmap.tabList": "Lista",
-  "lavoro.roadmap.comingSoon": "In arrivo",
-  "lavoro.roadmap.tabBoard": "Board",
   "lavoro.roadmap.tabRoadmap": "Roadmap",
   "lavoro.roadmap.help": "Ogni barra è una richiesta: i segmenti sono le fasi dello stage-gate, le linee arancioni le scadenze normative. Trascina una barra per spostare tutta la richiesta con i suoi impatti; tocca per aprire il piano.",
   "lavoro.roadmap.deadline": "Scadenza normativa: {date}",

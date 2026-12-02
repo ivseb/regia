@@ -373,9 +373,11 @@ export function describe(
     case "confidential":
       return t(("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key);
     case "stakeholder":
-      return h("stakeholder", { role: field ? roleName(field) : "" });
-    case "stakeholder_removed":
-      return h("stakeholderRemoved", { role: field ? roleName(field) : "" });
+    case "stakeholder_removed": {
+      // Con la motivazione del cambio (editor dei ruoli, stakeholders.go).
+      const text = h(kind === "stakeholder" ? "stakeholder" : "stakeholderRemoved", { role: field ? roleName(field) : "" });
+      return added?.reason ? t("rifiniture.storia.motivo", { text, reason: s(added.reason) }) : text;
+    }
     case "approval":
       if (field === "withdrawn")
         return added?.to

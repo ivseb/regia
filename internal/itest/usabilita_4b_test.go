@@ -318,7 +318,7 @@ func TestUsabilita4B(t *testing.T) {
 		t.Fatalf("consegne passate: %v", res)
 	}
 	// Il ruolo con l'editor dei ruoli; poi non resta niente.
-	admin.do("PUT", "/api/v1/elements/"+br2Key+"/stakeholders/sponsor", map[string]any{"member_id": erede.member, "replace": true}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+br2Key+"/stakeholders/sponsor", map[string]any{"reason": "prova", "member_id": erede.member, "replace": true}, http.StatusOK)
 	if h := admin.do("GET", path, nil, http.StatusOK); len(list(h["items"])) != 0 {
 		t.Fatalf("dopo il passaggio non resta niente: %v", h["items"])
 	}

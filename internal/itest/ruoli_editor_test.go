@@ -120,11 +120,13 @@ func TestRuoliEditorRichiesta(t *testing.T) {
 	br := u["admin"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo portale fornitori", "sponsor_id": u["sponsor"].member}, http.StatusCreated)
 	key, id := br["key"].(string), br["id"].(string)
 	base := "/api/v1/elements/" + key
+	// Con la motivazione, che serve quando qualcuno perde il ruolo (TestRuoliMotivazione).
 	put := func(who, role string, body map[string]any, status int) map[string]any {
+		body["reason"] = "prova"
 		return u[who].do("PUT", base+"/stakeholders/"+role, body, status)
 	}
 	del := func(who, role, member string, status int) map[string]any {
-		return u[who].do("DELETE", base+"/stakeholders/"+role+"?member_id="+member, nil, status)
+		return u[who].do("DELETE", base+"/stakeholders/"+role+"?member_id="+member+"&reason=prova", nil, status)
 	}
 
 	// Chi non ha ruoli né element.write vede i ruoli ma non li cambia.
@@ -232,12 +234,14 @@ func TestRuoliEditorProgetto(t *testing.T) {
 	}
 	// Chi non pianifica il progetto non cambia il PM.
 	u["pm"].do("PUT", base+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusForbidden)
-	// Il PM passa da projects.SetManager: audit «projects.manager», non quello generico.
-	r = u["admin"].do("PUT", base+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusOK)
+	// Il PM passa da projects.SetManager: audit «projects.manager»; la voce dell'editor c'è solo per la
+	// motivazione della sostituzione (chi aveva il ruolo lo perde).
+	u["admin"].do("PUT", base+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member}, http.StatusUnprocessableEntity)
+	r = u["admin"].do("PUT", base+"/stakeholders/project_manager", map[string]any{"member_id": u["pm"].member, "reason": "passa al PMO"}, http.StatusOK)
 	if h := holders(r, "project_manager"); len(h) != 1 || h[0] != u["pm"].member {
 		t.Fatalf("PM cambiato: %v", h)
 	}
-	if e.auditCount("projects.manager", id) != 1 || e.auditCount("element.stakeholder.set", id) != 0 {
+	if e.auditCount("projects.manager", id) != 1 || e.auditCount("element.stakeholder.set", id) != 1 {
 		t.Fatalf("audit del PM: manager %d, set %d", e.auditCount("projects.manager", id), e.auditCount("element.stakeholder.set", id))
 	}
 	// Il PM è una persona, non un gruppo.
@@ -257,7 +261,8 @@ func TestRuoliEditorProgetto(t *testing.T) {
 		t.Fatalf("ruoli ancora mancanti: %v", m)
 	}
 	// Togliere il referente lo fa tornare tra i mancanti.
-	u["pm"].do("DELETE", base+"/stakeholders/business_owner?member_id="+u["altro"].member, nil, http.StatusOK)
+	u["pm"].do("DELETE", base+"/stakeholders/business_owner?member_id="+u["altro"].member, nil, http.StatusUnprocessableEntity)
+	u["pm"].do("DELETE", base+"/stakeholders/business_owner?member_id="+u["altro"].member, map[string]any{"reason": "lascia l'azienda"}, http.StatusOK)
 	ov = u["pm"].do("GET", "/api/v1/projects/"+key+"/overview", nil, http.StatusOK)
 	if m := ov["numbers"].(map[string]any)["missing_roles"].([]any); len(m) != 1 || m[0].(map[string]any)["key"] != "business_owner" {
 		t.Fatalf("referente tolto: %v", m)

@@ -25,19 +25,31 @@ test("richiesta: Responsabile con «Seguo io», un ruolo aggiunto, cambiato e to
   await expect(side.getByRole("status")).toHaveText("Referente di business: fatto.");
   await expect(side).toContainText("Paolo Riva");
 
-  // Ruolo a titolare unico: «Cambia» sostituisce.
+  // Ruolo a titolare unico: «Cambia» sostituisce, con la motivazione (chi aveva il ruolo lo perde).
   await side.getByRole("button", { name: "Cambia: Referente di business" }).click();
   form = side.getByRole("form", { name: "Chi è Referente di business?" });
   await expect(form).toContainText("Prende il posto di Paolo Riva.");
   await scegli(form.getByRole("combobox", { name: "Scegli la persona per Referente di business" }), /Elena Conti/, { cerca: "Elena" });
+  await expect(form.getByRole("button", { name: "Salva" })).toBeDisabled();
+  await form.getByRole("textbox", { name: "Perché cambi Referente di business?" }).fill("Paolo passa a un altro progetto");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(side).toContainText("Elena Conti");
   await expect(side).not.toContainText("Paolo Riva");
 
-  // «Togli».
+  // «Togli» chiede perché.
   await side.getByRole("button", { name: "Togli Elena Conti dal ruolo Referente di business" }).click();
+  const why = side.getByRole("form", { name: "Perché togli Elena Conti dal ruolo Referente di business?" });
+  await expect(why.getByRole("button", { name: "Togli" })).toBeDisabled();
+  await why.getByRole("textbox").fill("Il referente lo indica la direzione");
+  await why.getByRole("button", { name: "Togli" }).click();
   await expect(side.getByRole("status")).toHaveText("Elena Conti non è più Referente di business.");
   await expect(side.getByRole("button", { name: /^Togli Elena Conti/ })).toHaveCount(0);
+
+  // La storia dice perché.
+  const dm = await apiAs(playwright, baseURL!, "dm");
+  const storia = await call<{ items: { kind: string; added: { reason?: string } | null }[] }>(dm.req, "GET", `/api/v1/elements/${key}/activity`);
+  await dm.req.dispose();
+  expect(storia.items.filter((a) => a.kind.startsWith("stakeholder")).map((a) => a.added?.reason).filter(Boolean)).toEqual(["Paolo passa a un altro progetto", "Il referente lo indica la direzione"]);
 
   // Lo sponsor vede il ruolo ma non lo cambia (sola lettura e sponsor di sé stesso).
   await page.context().clearCookies();

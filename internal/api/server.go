@@ -381,6 +381,7 @@ func (s *Server) Handler() http.Handler {
 	s.stakeholderRoutes(mux)
 	// Comitati (verifica di usabilità, terza ondata): correzioni delle decisioni e condizioni (comitati.go).
 	s.comitatiRoutes(mux)
+	s.condizioniAperteRoutes(mux) // condizioni dell'approvazione aperte (Sintesi, Panoramica)
 	// Quarta ondata, 4B: consegne alla sospensione, eliminazione e archiviazione (usabilita_4b.go).
 	s.usabilita4bRoutes(mux)
 

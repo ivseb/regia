@@ -1,7 +1,8 @@
 // Panoramica del progetto, terza ondata di correzioni di usabilità:
 // G27: la scadenza del progetto (sua, o quella delle richieste come valore predefinito);
 // F4: le richieste del progetto e «Collega una richiesta» da un selettore;
-// G28: ciò che non torna tra progetto, work package, richieste e date, con la voce da aprire.
+// G28: ciò che non torna tra progetto, work package, richieste e date, con la voce da aprire;
+// le condizioni dell'approvazione delle richieste ancora aperte (rifiniture dopo la quarta ondata).
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import { ErrorNote, SectionTitle, date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { projectKeys, projectsApi, type Coherence, type Overview } from "../../projectsApi";
 import { ItemLink } from "./shared";
+import { CondizioniAperte } from "../comitati/CondizioniAperte";
 
 export function ProjectFrame({ data, refKey }: { data: Overview; refKey: string }) {
   const t = useT();
@@ -24,6 +26,7 @@ export function ProjectFrame({ data, refKey }: { data: Overview; refKey: string 
           </ul>
         </section>
       )}
+      <CondizioniAperte refKey={refKey} withRequest />
       <div className="grid gap-7 md:grid-cols-2">
         <Deadline data={data} refKey={refKey} />
         <Requests data={data} refKey={refKey} />

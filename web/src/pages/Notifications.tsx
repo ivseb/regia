@@ -41,6 +41,8 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   access: { label: "accessi.notif.label", hint: "accessi.notif.hint" },
   // Sostituti per assenza (docs/sviluppo/sostituti.md).
   delegation: { label: "sostituti.notif.label", hint: "sostituti.notif.hint" },
+  // Sedute degli organi spostate o annullate (notify/sedute.go).
+  meeting: { label: "rifiniture.seduta.notif.label", hint: "rifiniture.seduta.notif.hint" },
   // Modifiche alla configurazione da approvare (docs/sviluppo/quattro-occhi.md).
   config_change: { label: "configurazione.quattroOcchi.notif.label", hint: "configurazione.quattroOcchi.notif.hint" },
   // Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): in app sono obbligatori.
@@ -241,6 +243,14 @@ export function Describe({ n }: { n: Notification }) {
       const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
       return <Rich k={ev === "named_by" ? "sostituti.notif.named_by" : ev === "revoked" ? "sostituti.notif.revoked" : "sostituti.notif.named"} params={params} />;
     }
+    case "meeting": {
+      const params = {
+        title: str(p.title), body: str(p.body), date: dayText(str(p.date)), time: str(p.time),
+        before_date: dayText(str(p.before_date)), before_time: str(p.before_time), reason: str(p.reason),
+      };
+      const k = ev === "moved" || ev === "relocated" || ev === "cancelled" ? ev : "plain";
+      return <Rich k={`rifiniture.seduta.notif.${k}` as Key} params={params} slots={{ actor }} />;
+    }
     case "org": {
       const known = ["phase_enter", "created", "approval_opened"].includes(ev);
       return (
@@ -315,6 +325,7 @@ function moduleOfKind(kind: NotificationKind): UiModule | undefined {
     case "approval":
     case "referent":
     case "org":
+    case "meeting":
       return "demand";
     case "review":
       return "arch";
@@ -382,6 +393,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         </Link>
       ) : n.kind === "delegation" ? (
         <Link to="/profilo" hash="sostituti" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
+      ) : n.kind === "meeting" && str(n.payload.meeting_id) ? (
+        <Link to="/governance/sedute/$id" params={{ id: str(n.payload.meeting_id) }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.kind === "timesheet" ? (

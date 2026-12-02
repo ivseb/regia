@@ -586,6 +586,8 @@ export type NotificationKind = "mention" | "comment" | "role" | "phase" | "appro
   | "access"
   // Sostituti per assenza: nomina e revoca, al sostituto (sostitutiApi.ts).
   | "delegation"
+  // Sedute degli organi: spostata, con un altro luogo o annullata, ai partecipanti (notify/sedute.go).
+  | "meeting"
   // Modifiche sensibili alla configurazione che aspettano una seconda approvazione (quattro occhi).
   | "config_change"
   // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (avvisiOrgApi.ts).

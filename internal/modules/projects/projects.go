@@ -117,6 +117,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Facts(TypeProject, s.projectFacts)
 	describe(eng)
 	eng.OnTransition(s.afterTransition)
+	// Condizioni dell'approvazione ancora aperte all'avvio dell'esecuzione (condizioni_avvio.go).
+	eng.OnTransitionWarning(s.conditionsWarning)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
 		if err != nil {
