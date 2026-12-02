@@ -43,6 +43,8 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   delegation: { label: "sostituti.notif.label", hint: "sostituti.notif.hint" },
   // Modifiche alla configurazione da approvare (docs/sviluppo/quattro-occhi.md).
   config_change: { label: "configurazione.quattroOcchi.notif.label", hint: "configurazione.quattroOcchi.notif.hint" },
+  // Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): in app sono obbligatori.
+  org: { label: "configurazione.avvisi.notif.label", hint: "configurazione.avvisi.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -229,6 +231,16 @@ export function Describe({ n }: { n: Notification }) {
       const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
       return <Rich k={ev === "named_by" ? "sostituti.notif.named_by" : ev === "revoked" ? "sostituti.notif.revoked" : "sostituti.notif.named"} params={params} />;
     }
+    case "org": {
+      const known = ["phase_enter", "created", "approval_opened"].includes(ev);
+      return (
+        <Rich
+          k={(known ? `configurazione.avvisi.notif.${ev}` : "configurazione.avvisi.notif.plain") as Key}
+          params={{ stage: str(p.stage), process: str(p.process), message_suffix: str(p.message) ? `: ${str(p.message)}` : "" }}
+          slots={{ key }}
+        />
+      );
+    }
     case "automation":
       return str(p.message) ? (
         <>
@@ -292,6 +304,7 @@ function moduleOfKind(kind: NotificationKind): UiModule | undefined {
     case "phase":
     case "approval":
     case "referent":
+    case "org":
       return "demand";
     case "review":
       return "arch";
@@ -606,15 +619,20 @@ function Preferences() {
               <td className="py-2 pr-3">
                 <span className="block font-medium">{KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].label) : k.kind}</span>
                 <span className="block text-[12px] text-muted">{KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].hint) : ""}</span>
+                {k.mandatory && <span className="block text-[12px] text-muted" data-testid="preferenze-obbligatorio">{t("configurazione.avvisi.notif.mandatory")}</span>}
               </td>
               <td className="text-center">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
-                  aria-label={t("lavoro.notifications.ariaInApp", { label: KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].label) : k.kind })}
-                  checked={k.in_app}
-                  onChange={() => toggle(k.kind, "in_app")}
-                />
+                {k.mandatory ? (
+                  <span className="text-[12px] font-semibold text-muted">{t("configurazione.avvisi.notif.always")}</span>
+                ) : (
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[var(--accent)]"
+                    aria-label={t("lavoro.notifications.ariaInApp", { label: KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].label) : k.kind })}
+                    checked={k.in_app}
+                    onChange={() => toggle(k.kind, "in_app")}
+                  />
+                )}
               </td>
               <td className="text-center">
                 <input

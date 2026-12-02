@@ -47,6 +47,7 @@ const DEFS: Def[] = [
   { id: "types", goal: "types", to: "/configurazione/tipi", perms: ["tenant.admin"] },
   { id: "fields", goal: "types", to: "/configurazione/campi", perms: ["fields.admin", "tenant.admin"], keywords: "casa.indice.e.fields.k" },
   { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.processes.k" },
+  { id: "avvisiOrg", goal: "processes", to: "/configurazione/avvisi", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.avvisiOrg.k" },
   { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.automations.k" },
   { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"], areas: ["reviews"], keywords: "casa.indice.e.reviews.k" },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },

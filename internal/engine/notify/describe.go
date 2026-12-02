@@ -110,6 +110,8 @@ func DescribeLang(lang string, it Item) string {
 		return byEvent(lang, "notify.config_change", event, p)
 	case KindAutomation:
 		return describeAutomation(lang, it, p)
+	case KindOrg:
+		return describeOrg(lang, p, event, str("message"))
 	case KindAI:
 		p["percent"] = num("percent")
 		return byEvent(lang, "notify.ai", event, p)

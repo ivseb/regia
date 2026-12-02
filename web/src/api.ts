@@ -568,7 +568,9 @@ export type NotificationKind = "mention" | "comment" | "role" | "phase" | "appro
   // Sostituti per assenza: nomina e revoca, al sostituto (sostitutiApi.ts).
   | "delegation"
   // Modifiche sensibili alla configurazione che aspettano una seconda approvazione (quattro occhi).
-  | "config_change";
+  | "config_change"
+  // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (avvisiOrgApi.ts).
+  | "org";
 export type Notification = {
   id: string;
   kind: NotificationKind;
@@ -581,7 +583,7 @@ export type Notification = {
   read_at: string | null;
   created_at: string;
 };
-export type NotificationPrefs = { kinds: { kind: NotificationKind; in_app: boolean; email: boolean }[]; email_available: boolean };
+export type NotificationPrefs = { kinds: { kind: NotificationKind; in_app: boolean; email: boolean; mandatory?: boolean }[]; email_available: boolean };
 
 /** Carica un file con l'avanzamento (fetch non lo espone): onProgress riceve 0..1. */
 function uploadFile(elementRef: string, file: File, commentId?: string, onProgress?: (p: number) => void): Promise<Attachment> {

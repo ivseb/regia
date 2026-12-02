@@ -373,6 +373,8 @@ func (s *Server) Handler() http.Handler {
 	s.calendarRoutes(mux)
 	// Quattro occhi (quarta ondata): proposte di modifica sensibile e approvazione di un secondo responsabile.
 	s.quattroOcchiRoutes(mux)
+	// Avvisi dell'organizzazione: regole di notifica per processo, dei responsabili.
+	s.avvisiOrgRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))

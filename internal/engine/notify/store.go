@@ -136,6 +136,8 @@ type KindPref struct {
 	Kind  string `json:"kind"`
 	InApp bool   `json:"in_app"`
 	Email bool   `json:"email"`
+	// Mandatory: in app arriva sempre, lo decide l'organizzazione (KindOrg); si sceglie solo l'email.
+	Mandatory bool `json:"mandatory,omitempty"`
 }
 
 // GetPrefs restituisce le preferenze (di default tutto attivo).
@@ -147,7 +149,7 @@ func GetPrefs(ctx context.Context, tx pgx.Tx, memberID string) (Prefs, error) {
 	}
 	out := Prefs{EmailAvailable: EmailEnabled()}
 	for _, k := range Kinds {
-		out.Kinds = append(out.Kinds, KindPref{Kind: k, InApp: !contains(muted, k), Email: !contains(emailMuted, k)})
+		out.Kinds = append(out.Kinds, KindPref{Kind: k, InApp: k == KindOrg || !contains(muted, k), Email: !contains(emailMuted, k), Mandatory: k == KindOrg})
 	}
 	return out, nil
 }
@@ -159,7 +161,8 @@ func SetPrefs(ctx context.Context, tx pgx.Tx, memberID string, kinds []KindPref)
 		if !ValidKind(k.Kind) {
 			return fmt.Errorf("%w: %q", ErrUnknownKind, k.Kind)
 		}
-		if !k.InApp {
+		// Gli avvisi dell'organizzazione in app non si tolgono: si può togliere solo l'email.
+		if !k.InApp && k.Kind != KindOrg {
 			muted = append(muted, k.Kind)
 		}
 		if !k.Email {

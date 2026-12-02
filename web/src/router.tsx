@@ -554,7 +554,9 @@ const ModifichePage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "
 const ModificaPage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModificaPage");
 const modificheRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche", component: ModifichePage });
 const modificaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche/$id", component: ModificaPage });
-const progressRoutes = [modificheRoute, modificaRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
+const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/AvvisiOrg"), "AvvisiOrganizzazione");
+const avvisiOrgRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avvisi", component: AvvisiOrganizzazione });
+const progressRoutes = [modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");
