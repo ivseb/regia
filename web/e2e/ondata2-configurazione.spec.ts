@@ -116,7 +116,7 @@ test("processo: bozza → differenze → pubblica (e scarta)", async ({ page }) 
   await page.goto(`/processi/${key}`);
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
   await expect(bozza).toContainText("Nessuna modifica");
-  const priorita = page.getByLabel("Priorità", { exact: true });
+  const priorita = page.getByRole("textbox", { name: "Priorità", exact: true }); // c'è anche il blocco per fase del campo «Priorità»
   await priorita.fill("905");
   await expect(bozza).toContainText("1 modifica non salvata");
   await expect(bozza.getByTestId("bozza-differenze")).toContainText(/Priorità\s*900\s*→\s*905/);
