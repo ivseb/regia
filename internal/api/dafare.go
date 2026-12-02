@@ -22,7 +22,9 @@ import (
 // «Da fare» (replica/usabilita.md, proposta 1): una sola pagina con ciò che aspetta la persona, letto dalle
 // stesse fonti dei numeri già usati altrove (inbox delle approvazioni, delle valutazioni e dei requisiti,
 // graduatoria, impatti, timesheet, status report, menzioni). Le decisioni portano il contesto (importo,
-// punteggio, posizione in graduatoria, cosa manca); gli impatti la capacità libera del team.
+// punteggio, posizione in graduatoria, cosa manca); gli impatti la capacità libera del team. Con la verifica
+// di usabilità (G1) la pagina ha anche il resto del lavoro: richieste da far avanzare, progetti, test,
+// sicurezza, scadenze normative, auditor, controlli e prese visione (dafare_sezioni.go).
 
 const todoLimit = 100
 
@@ -147,9 +149,18 @@ type todoCounts struct {
 	Reports       int `json:"reports"`
 	Mentions      int `json:"mentions"`
 	// ConfigChanges: modifiche alla configurazione che aspettano la tua approvazione (quattro occhi).
-	ConfigChanges int  `json:"config_changes"`
-	Total         int  `json:"total"`
-	More          bool `json:"more"`
+	ConfigChanges int `json:"config_changes"`
+	// Sezioni della verifica di usabilità (G1, dafare_sezioni.go).
+	Requests  int  `json:"requests"`
+	Projects  int  `json:"projects"`
+	Tests     int  `json:"tests"`
+	Security  int  `json:"security"`
+	Deadlines int  `json:"deadlines"`
+	Audit     int  `json:"audit"`
+	Checks    int  `json:"checks"`
+	Readings  int  `json:"readings"`
+	Total     int  `json:"total"`
+	More      bool `json:"more"`
 }
 
 type todoResponse struct {
@@ -163,9 +174,18 @@ type todoResponse struct {
 	Mentions      []notify.Item  `json:"mentions"`
 	// ConfigProposals: le proposte di modifica sensibile che puoi approvare (docs/sviluppo/quattro-occhi.md).
 	ConfigProposals []engine.Proposal `json:"config_proposals"`
-	NextMeeting     *todoMeeting      `json:"next_meeting"`
-	Silenced        []string          `json:"silenced"`
-	CanTime         bool              `json:"can_time"`
+	// Sezioni della verifica di usabilità (G1, dafare_sezioni.go).
+	Requests    []todoItem   `json:"requests"`
+	Projects    []todoItem   `json:"projects"`
+	Tests       []todoItem   `json:"tests"`
+	Security    []todoItem   `json:"security"`
+	Deadlines   []todoItem   `json:"deadlines"`
+	Audit       []todoItem   `json:"audit"`
+	Checks      []todoItem   `json:"checks"`
+	Readings    []todoItem   `json:"readings"`
+	NextMeeting *todoMeeting `json:"next_meeting"`
+	Silenced    []string     `json:"silenced"`
+	CanTime     bool         `json:"can_time"`
 }
 
 func (s *Server) todoRoutes(mux *http.ServeMux) {
@@ -175,6 +195,15 @@ func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me/silenced", inTenant(s.listSilenced))
 	mux.HandleFunc("PUT /api/v1/me/silenced/{id}", inTenant(s.silenceElement))
 	mux.HandleFunc("DELETE /api/v1/me/silenced/{id}", inTenant(s.unsilenceElement))
+	// SAL e deliverable in attesa del progetto, per la Panoramica (G23).
+	mux.HandleFunc("GET /api/v1/projects/{ref}/supplier-waiting", inTenant(s.projectWaiting))
+}
+
+func (s *Server) projectWaiting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.proj.WaitingOf(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+		return map[string]any{"items": items}, err
+	})
 }
 
 func (s *Server) todo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -308,9 +337,17 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		out.ConfigProposals = props
 	}
 
+	// Le sezioni della verifica di usabilità (G1): richieste, progetti, test, sicurezza, scadenze,
+	// auditor, controlli e prese visione.
+	smore, err := s.collectSections(ctx, tx, p.TenantID, actor, out, full)
+	if err != nil {
+		return nil, err
+	}
+
 	c := &out.Counts
-	c.More = more
-	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges
+	c.More = more || smore
+	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
+		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings
 	if full {
 		if out.NextMeeting, err = nextMeeting(ctx, tx, p.MemberID); err != nil {
 			return nil, err

@@ -9,7 +9,8 @@ import { projectKeys, projectsApi, type ItemRef, type Overview } from "../../pro
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, SectionTitle, date, euro } from "../../ui";
 import { useT } from "../../i18n/react";
-import { ItemLink, ProgressBar, SignalMark, useClaimName, useConflictText } from "./shared";
+import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
+import { WaitingList } from "./InAttesa";
 import { AddPhase, GateLine, PhaseMenu } from "./PhaseControls";
 import { useMe } from "../../shell";
 import { reportsOf, type RAG } from "../../reportApi";
@@ -24,7 +25,6 @@ const projectReports = reportsOf("project");
 export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
   const t = useT();
   const conflictText = useConflictText();
-  const claimName = useClaimName();
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
@@ -132,19 +132,9 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                 </ul>
               )}
             </Block>
+            {/* G23: SAL e deliverable in attesa con il collegamento al work package e la decisione qui. */}
             <Block title={t("progetti.fornitori.pending.title")}>
-              {n.claims_pending === 0 ? (
-                <None text={t("progetti.fornitori.pending.none")} />
-              ) : (
-                <p className="m-0 font-semibold" data-testid="panoramica-sal">
-                  {t("progetti.fornitori.pending.count", { name: n.claims_pending === 1 ? claimName.one : claimName.many, count: n.claims_pending })}
-                </p>
-              )}
-              {n.claims_pending > 0 && (
-                <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
-                  {t("progetti.overview.openWp")}
-                </button>
-              )}
+              <WaitingList refKey={refKey} fallback={<None text={t("progetti.fornitori.pending.none")} />} />
             </Block>
             <Block title={t("progetti.overview.risks")}>
               {n.risks.length === 0 ? <None text={t("progetti.overview.risksNone")} /> : <ul className="m-0 list-none p-0">{n.risks.map((r) => <li key={r.id} className="border-b border-hair py-1"><ItemLink itemKey={r.key} title={r.title} /></li>)}</ul>}

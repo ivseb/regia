@@ -167,7 +167,11 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   // Il campanello conta le azioni (decisioni e menzioni), non tutte le notifiche non lette.
   expect(c.decisions).toBeGreaterThanOrEqual(1);
   expect(c.mentions).toBeGreaterThanOrEqual(1);
-  expect(c.total).toBe(c.decisions + c.reviews + c.verifications + c.impacts + c.time + c.reports + c.mentions);
+  // Il totale è la somma di tutte le sezioni (anche quelle aggiunte con la verifica di usabilità, G1).
+  expect(c.total).toBe(
+    c.decisions + c.reviews + c.verifications + c.impacts + c.time + c.reports + c.mentions + c.config_changes +
+      c.requests + c.projects + c.tests + c.security + c.deadlines + c.audit + c.checks + c.readings,
+  );
   expect(notes.unread).toBeGreaterThan(c.mentions);
   await me.req.dispose();
   await page.goto("/richieste");

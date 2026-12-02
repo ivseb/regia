@@ -90,6 +90,14 @@ export type TodoCounts = {
   reports: number;
   mentions: number;
   config_changes: number;
+  requests: number;
+  projects: number;
+  tests: number;
+  security: number;
+  deadlines: number;
+  audit: number;
+  checks: number;
+  readings: number;
   total: number;
   more: boolean;
 };
@@ -104,9 +112,86 @@ export type Todo = {
   reports: TodoReport[];
   mentions: Notification[];
   config_proposals: Proposal[];
+  requests: TodoItem[];
+  projects: TodoItem[];
+  tests: TodoItem[];
+  security: TodoItem[];
+  deadlines: TodoItem[];
+  audit: TodoItem[];
+  checks: TodoItem[];
+  readings: TodoItem[];
   next_meeting: { at: string; body: string; title: string } | null;
   silenced: string[];
   can_time: boolean;
+};
+
+/**
+ * Voce delle sezioni aggiunte con la verifica di usabilità (G1; internal/api/dafare_sezioni.go). `kind` dice
+ * di che cosa si tratta e quale azione porta:
+ * - richieste: take (presa in carico), approval (approvazione da chiedere), start (esecuzione da avviare),
+ *   resubmit (rimandata al richiedente);
+ * - progetti: claim (SAL), deliverable, wp (work package proposto);
+ * - test; vuln (assegnata a me), vuln_team (scaduta senza assegnatario nel team che guido);
+ * - notification (alle autorità), breach (violazione GDPR); audit; evidence, document, bia; reading.
+ */
+export type TodoItemKind =
+  | "take"
+  | "approval"
+  | "start"
+  | "resubmit"
+  | "claim"
+  | "deliverable"
+  | "wp"
+  | "test"
+  | "vuln"
+  | "vuln_team"
+  | "notification"
+  | "breach"
+  | "audit"
+  | "evidence"
+  | "document"
+  | "bia"
+  | "reading";
+
+export type TodoItem = {
+  kind: TodoItemKind;
+  id: string;
+  key?: string;
+  title: string;
+  context?: string;
+  context_key?: string;
+  context_id?: string;
+  parent?: string;
+  parent_key?: string;
+  state?: string;
+  /** AAAA-MM-GG o data e ora (RFC 3339). */
+  due?: string;
+  late: boolean;
+  note?: string;
+  by?: string;
+  since?: string;
+  percent?: number;
+  amount_cents?: number;
+  severity?: string;
+  resume?: boolean;
+  step?: TodoTransition;
+};
+
+/** SAL o deliverable in attesa di accettazione (Panoramica del progetto, G23). */
+export type SupplierWaiting = {
+  kind: "claim" | "deliverable";
+  id: string;
+  key: string;
+  title: string;
+  number: number;
+  percent: number | null;
+  amount_cents: number | null;
+  project: { id: string; key: string; title: string };
+  work_package: { id: string; key: string; title: string };
+  by: string | null;
+  since: string;
+  note: string;
+  can_decide: boolean;
 };
 
 export type Decision = "approved" | "approved_with_conditions" | "deferred" | "rejected";
@@ -124,6 +209,8 @@ export const dafareApi = {
   silence: (ref: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/me/silenced/${q(ref)}`),
   /** «Chi sei per Regia» (internal/api/ruoli.go): i profili dai ruoli che la persona ha davvero. */
   profile: () => call<MyProfile>("GET", "/me/profilo"),
+  /** SAL e deliverable in attesa del progetto (Panoramica, G23). */
+  supplierWaiting: (ref: string) => call<{ items: SupplierWaiting[] }>("GET", `/projects/${q(ref)}/supplier-waiting`),
 };
 
 export type MyProfile = { profiles: string[]; roles: string[]; object_roles: string[]; teams: string[] };
