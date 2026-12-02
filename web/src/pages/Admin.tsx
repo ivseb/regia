@@ -741,7 +741,7 @@ function PermissionList({ catalog, value, onChange, readOnly }: { catalog: Permi
                 <span>
                   <span className="font-medium">{p.name}</span>
                   {p.sensitive && <span className="text-flag"> {t("configurazione.admin.riservato")}</span>} <span className="font-mono text-[11px] text-muted">{p.key}</span>
-                  <span className="block text-[12px] text-muted">{p.description}</span>
+                  {p.description && <span className="block text-[12px] text-muted">{t("configurazione.admin.chiHaPermesso", { cosa: p.description.charAt(0).toLowerCase() + p.description.slice(1) })}</span>}
                 </span>
               </label>
             );

@@ -205,6 +205,7 @@ export default {
   "configurazione.admin.tuttiIPermessi": "All permissions",
   "configurazione.admin.ruoloInesistente": "Role not found.",
   "configurazione.admin.tuttiIPermessiAnche": "All permissions, including those coming with new modules.",
+  "configurazione.admin.chiHaPermesso": "Whoever has this permission: {cosa}",
   "configurazione.admin.riservato": "· reserved",
   "configurazione.common.nome": "Name",
   "configurazione.common.descrizione": "Description",

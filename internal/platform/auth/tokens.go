@@ -211,7 +211,8 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 				eff = append(eff, sc)
 			}
 		}
-		p.Permissions = eff
+		// Un token limitato a process.admin porta anche requirements.admin, come il membro.
+		p.Permissions = rbac.Expand(eff)
 	}
 	return p, nil
 }

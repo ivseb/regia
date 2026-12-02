@@ -22,7 +22,7 @@ import (
 //
 // La lettura (politica, aderenza, «cosa manca») vale per chi ha element.read; la modifica
 // della politica e l'adozione (anteprima, scarico dei file, pull request) per chi gestisce il
-// catalogo (architecture.write) o l'organizzazione.
+// DevSecOps (devsecops.admin) o l'organizzazione.
 
 func (s *Server) policyRoutes(mux *http.ServeMux) {
 	const b = "/api/v1/devsecops"
@@ -189,7 +189,7 @@ func connectorItems(b *ghconn.AdoptionBrief, prs []ghconn.AdoptionPR, existing [
 // requireConfigure: l'adozione è di chi gestisce il catalogo o l'organizzazione.
 func (s *Server) requireConfigure(w http.ResponseWriter, r *http.Request, p *auth.Principal) bool {
 	if !devsecops.CanConfigure(actorOf(r, p)) {
-		writeProblem(w, r, http.StatusForbidden, "auth.forbidden", "serve il permesso di gestire il catalogo (architecture.write) o l'amministrazione")
+		writeProblem(w, r, http.StatusForbidden, "auth.forbidden", "serve il permesso di configurare DevSecOps (devsecops.admin) o l'amministrazione")
 		return false
 	}
 	if s.gh == nil {

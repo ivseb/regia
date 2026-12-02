@@ -221,8 +221,10 @@ func (d *Definition) item(key string) *Item {
 	return nil
 }
 
+// requireAdmin: cataloghi, baseline, impostazioni e politica delle deroghe sono di
+// requirements.admin (chi ha process.admin lo ha per implicazione, rbac.Expand).
 func requireAdmin(a engine.Actor) error {
-	if !a.Has(rbac.ProcessAdmin) {
+	if !a.Has(rbac.RequirementsAdmin) {
 		return engine.ErrForbidden
 	}
 	return nil

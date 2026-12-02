@@ -11,3 +11,30 @@ func TestCatalogoSenzaVociNude(t *testing.T) {
 		}
 	}
 }
+
+// Le implicazioni di compatibilità: nessun ruolo esistente perde poteri.
+func TestImplicazioni(t *testing.T) {
+	got := Expand([]string{ProcessAdmin, ArchWrite})
+	for _, want := range []string{ProcessAdmin, ArchWrite, RequirementsAdmin, DevsecopsAdmin} {
+		if !contains(got, want) {
+			t.Errorf("Expand: manca %s in %v", want, got)
+		}
+	}
+	if got := Expand([]string{ElementRead}); len(got) != 1 {
+		t.Errorf("Expand non deve aggiungere nulla a element.read: %v", got)
+	}
+	if got := Expand([]string{All}); len(got) != 1 || got[0] != All {
+		t.Errorf("Expand(*) = %v", got)
+	}
+}
+
+// La pagina dei ruoli scrive «Chi ha questo permesso <descrizione>»: la descrizione comincia
+// con un verbo, quindi con una maiuscola seguita da minuscole (niente sigle in testa).
+func TestDescrizioniComincianoConVerbo(t *testing.T) {
+	for _, p := range Catalog() {
+		r := []rune(p.Description)
+		if len(r) < 2 || r[0] < 'A' || r[0] > 'Z' || r[1] < 'a' || r[1] > 'z' {
+			t.Errorf("descrizione di %q: deve cominciare con un verbo (%q)", p.Key, p.Description)
+		}
+	}
+}

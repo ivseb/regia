@@ -23,10 +23,12 @@ import (
 	"regia/internal/modules/grc"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/rbac"
 )
 
 // Permessi: l'invio dei dati è devsecops.write (ruolo "Pipeline"); la lettura è element.read;
-// la configurazione (ambienti, giorni, associazioni) è del catalogo, architecture.write, o
+// la configurazione (ambienti, giorni, associazioni, gate, SLA, politica, soglie DORA) è di
+// devsecops.admin (chi ha architecture.write lo ha per implicazione, rbac.Expand) o
 // dell'amministratore del tenant.
 const (
 	PermWrite = "devsecops.write"
@@ -82,9 +84,9 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 
 func (s *Service) now() time.Time { return s.Now().UTC() }
 
-// CanConfigure: chi gestisce il catalogo (o l'amministratore) configura il modulo.
+// CanConfigure: il responsabile DevSecOps (o l'amministratore) configura il modulo.
 func CanConfigure(a engine.Actor) bool {
-	return a.Has(architecture.PermWrite) || a.Has("tenant.admin")
+	return a.Has(rbac.DevsecopsAdmin) || a.Has(rbac.TenantAdmin)
 }
 
 // ---------------------------------------------------------------------------

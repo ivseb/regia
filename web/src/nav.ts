@@ -101,15 +101,17 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     : [];
 
   const isAdmin = has("tenant.admin");
-  const archWrite = has("architecture.write", "tenant.admin");
+  // DevSecOps: devsecops.admin (chi ha architecture.write lo ha per implicazione) o l'organizzazione.
+  const dsoAdmin = has("devsecops.admin", "tenant.admin");
   const config: NavItem[] = [
     ...(has("process.admin")
       ? [
           { to: "/processi", label: tr("shell.nav.processes") },
           { to: "/configurazione/valutazioni", label: tr("shell.nav.reviewCfg") },
-          { to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") },
         ]
       : []),
+    // Requisiti: requirements.admin (chi ha process.admin lo ha per implicazione).
+    ...(has("requirements.admin") ? [{ to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") }] : []),
     // Campi personalizzati: amministratore dei campi (fields.admin) o del tenant.
     ...(has("fields.admin", "tenant.admin") ? [{ to: "/configurazione/campi", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).
@@ -120,8 +122,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     ...(isAdmin ? [{ to: "/configurazione/tipi", label: tr("shell.nav.types") }] : []),
     // Status report e portale (piano, passi 13 e 14): governo del portafoglio o amministratore.
     ...(has("portfolio.admin", "tenant.admin") ? [{ to: "/configurazione/avanzamento", label: tr("shell.nav.progress") }, { to: "/configurazione/portale", label: tr("configurazione.portale.nav") }] : []),
-    // DevSecOps: la configurazione per chi gestisce il catalogo (architecture.write) o l'organizzazione.
-    ...(archWrite
+    ...(dsoAdmin
       ? [
           { to: "/configurazione/devsecops", label: tr("shell.nav.devsecops") },
           { to: "/configurazione/gate", label: tr("shell.nav.gate") },

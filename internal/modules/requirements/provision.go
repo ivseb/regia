@@ -139,6 +139,12 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		res.Catalogs = append(res.Catalogs, c.Key)
 	}
 	for _, pp := range p.ProcessPatches {
+		// Le modifiche ai processi restano di chi configura i processi: chi ha solo
+		// requirements.admin importa cataloghi e politica, i processi li salta.
+		if !actor.Has(engine.PermProcessAdmin) {
+			res.Skipped = append(res.Skipped, pp.Process)
+			continue
+		}
 		applied, err := s.applyPatch(ctx, tx, actor, pp)
 		if err != nil {
 			return nil, fmt.Errorf("processo %s: %w", pp.Process, err)

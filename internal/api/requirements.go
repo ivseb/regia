@@ -252,7 +252,7 @@ func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *au
 			teams = []reviews.Team{}
 		}
 		return map[string]any{"catalogs": catalogs, "settings": settings, "policy": policy, "teams": teams, "roles": roles,
-			"statuses": requirements.StatusLabels, "can_edit": p.Can(rbac.ProcessAdmin)}, nil
+			"statuses": requirements.StatusLabels, "can_edit": p.Can(rbac.RequirementsAdmin)}, nil
 	})
 }
 

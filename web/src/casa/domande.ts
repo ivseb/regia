@@ -35,7 +35,7 @@ const DEFS: Def[] = [
   { id: "persona", text: "casa.cosaFare.q.persona", to: "/configurazione/persone", perms: ["tenant.admin"] },
   { id: "avvisi", text: "casa.cosaFare.q.avvisi", hint: "casa.cosaFare.q.avvisi.h", to: "/processi", perms: ["process.admin"] },
   { id: "norma", text: "casa.cosaFare.q.norma", to: "/conformita", search: { tab: "regole" }, perms: ["grc.admin"] },
-  { id: "rilascio", text: "casa.cosaFare.q.rilascio", to: "/configurazione/gate", perms: ["architecture.write", "tenant.admin"] },
+  { id: "rilascio", text: "casa.cosaFare.q.rilascio", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"] },
   { id: "sistema", text: "casa.cosaFare.q.sistema", to: "/configurazione", hash: "obiettivo-integrations", perms: ["tenant.admin"] },
 ];
 

@@ -206,6 +206,7 @@ export default {
   "configurazione.admin.tuttiIPermessi": "Tutti i permessi",
   "configurazione.admin.ruoloInesistente": "Ruolo inesistente.",
   "configurazione.admin.tuttiIPermessiAnche": "Tutti i permessi, anche quelli che arriveranno con i nuovi moduli.",
+  "configurazione.admin.chiHaPermesso": "Chi ha questo permesso {cosa}",
   "configurazione.admin.riservato": "· riservato",
   "configurazione.common.nome": "Nome",
   "configurazione.common.descrizione": "Descrizione",

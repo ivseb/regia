@@ -14,7 +14,8 @@ const (
 	permProcessAdmin = "process.admin"
 	permFinanceWrite = "finance.write"
 	permRiskAdmin    = "risk.admin"
-	permArchWrite    = "architecture.write"
+	permDevsecops    = "devsecops.admin"
+	permRequirements = "requirements.admin"
 )
 
 // AdminPerm è il permesso d'area che serve, oltre a tenant.admin, per amministrare l'iter
@@ -25,11 +26,15 @@ const (
 //   - budget e trasferimenti (@budget, @budget_transfer): finance.write;
 //   - accettazione dei rischi (@risk_acceptance): risk.admin;
 //   - eccezioni sulle vulnerabilità e deroghe ai gate di rilascio (@vuln_exception,
-//     @gate_override): architecture.write, come la configurazione DevSecOps;
+//     @gate_override): devsecops.admin, come la configurazione DevSecOps;
+//   - deroghe ai requisiti (@exception): requirements.admin, come la loro politica;
 //   - documenti controllati della knowledge (soggetto kb_document, tipo page): solo tenant.admin;
 //   - timesheet: solo tenant.admin (gli approvatori li sceglie il modulo del tempo);
-//   - tutto il resto (stage-gate delle richieste, fasi e change request dei progetti, deroghe
-//     ai requisiti @exception): process.admin.
+//   - tutto il resto (stage-gate delle richieste, fasi e change request dei progetti):
+//     process.admin.
+//
+// I permessi nuovi valgono anche per chi ha quelli di prima (rbac.Expand): process.admin
+// porta requirements.admin, architecture.write porta devsecops.admin.
 func AdminPerm(stage, subject, typeKey string) string {
 	switch {
 	case stage == "@budget" || stage == "@budget_transfer" || subject == "budget" || subject == "budget_transfer":
@@ -37,7 +42,9 @@ func AdminPerm(stage, subject, typeKey string) string {
 	case stage == "@risk_acceptance" || subject == "risk_acceptance":
 		return permRiskAdmin
 	case stage == "@vuln_exception" || stage == "@gate_override" || subject == "vuln_exception" || subject == "gate_override":
-		return permArchWrite
+		return permDevsecops
+	case stage == "@exception":
+		return permRequirements
 	case subject == "kb_document" || typeKey == "page" || subject == "timesheet":
 		return ""
 	default:

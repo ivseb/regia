@@ -509,7 +509,8 @@ func memberPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	return rbac.Expand(perms), err
 }
 
 func hasWrite(perms []string) bool {

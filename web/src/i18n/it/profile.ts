@@ -36,6 +36,8 @@ export default {
   "profile.perm.portal.submit": "Aprire richieste dal portale",
   "profile.perm.process.admin": "Configurare i processi",
   "profile.perm.architecture.write": "Gestire il catalogo dell'architettura",
+  "profile.perm.requirements.admin": "Configurare i requisiti",
+  "profile.perm.devsecops.admin": "Configurare DevSecOps",
   "profile.perm.tenant.admin": "Amministrare l'organizzazione",
 
   "profile.language.title": "Lingua",

@@ -217,7 +217,7 @@ jq -r '"Gate: \(.result) — \(.summary)", (.reasons[] | select(.status != "pass
 
 Con `curl -fsS` (senza `-o`) lo step si ferma al primo `409`, ma non stampa i motivi: per averli serve la forma sopra. Se Regia non deve fermare il rilascio quando non risponde, ignora gli errori di rete (`code.txt` vuoto) e fermati solo su `409`.
 
-**Letture e configurazione** (sessione o token con `element.read`; la configurazione richiede `architecture.write` o `tenant.admin`):
+**Letture e configurazione** (sessione o token con `element.read`; la configurazione richiede `devsecops.admin` o `tenant.admin`; chi ha `architecture.write` ha anche `devsecops.admin`):
 - `GET /api/v1/devsecops/gate/config`: regole per ambiente, approvatori, mappatura delle evidenze, fasi della richiesta, fatti per le condizioni;
 - `PUT /api/v1/devsecops/gate/policies/{ambiente}` (`*` = tutti gli altri) e `DELETE`; `PUT /api/v1/devsecops/gate/approvers`; `PUT /api/v1/devsecops/gate/evidence-map`;
 - `POST /api/v1/devsecops/gate/preview`: la stessa domanda del gate (più `policy` per provare una bozza) senza registrare nulla;
@@ -232,4 +232,4 @@ Con una sessione o un token con `element.read`:
 - `GET /api/v1/devsecops/services/{id}`: un servizio con lo storico dei rilasci;
 - `GET /api/v1/devsecops/config`: impostazioni, ambienti, servizi, change.
 
-Configurazione (`architecture.write` o `tenant.admin`): `PUT /api/v1/devsecops/config/settings`, `PATCH /api/v1/devsecops/environments/{id}`, `PATCH /api/v1/devsecops/services/{id}` con `{"application": "API-CLI" | ""}`, `PATCH /api/v1/devsecops/changes/{id}` con `{"request": "DEM-12", "number": "CHG…"}`.
+Configurazione (`devsecops.admin` o `tenant.admin`): `PUT /api/v1/devsecops/config/settings`, `PATCH /api/v1/devsecops/environments/{id}`, `PATCH /api/v1/devsecops/services/{id}` con `{"application": "API-CLI" | ""}`, `PATCH /api/v1/devsecops/changes/{id}` con `{"request": "DEM-12", "number": "CHG…"}`.

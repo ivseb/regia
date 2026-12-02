@@ -28,7 +28,7 @@
   curl -H "Authorization: Bearer myt_…" "https://<host>/api/v1/release-gate?application=FE&request=DEM-12"
   ```
   Ogni chiamata finisce nell'audit (`release_gate.check`).
-- **Configurazione** (scrittura con `process.admin`, lettura con `element.read`):
+- **Configurazione** (scrittura con `requirements.admin`, che chi ha `process.admin` ha per implicazione; lettura con `element.read`):
   - `GET /api/v1/requirement-config`: cataloghi, impostazioni, politica delle deroghe, team valutatori, ruoli;
   - `PUT /api/v1/requirement-config/settings` con `{"risk_levels": [{"key", "name", "score"}], "max_exception_days", "expiry_notice_days"}`;
   - `PUT /api/v1/requirement-config/exception-policy` con `{"rules": [{"when": {"risk_lte": 2}, "steps": [{"approvers": [{"role": "requirement_verifier"}]}]}]}`;

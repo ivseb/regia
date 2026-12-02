@@ -21,5 +21,5 @@ func init() {
 	permissionInfo[ContinuityApprove] = PermissionInfo{Name: "Approvare le BIA", Area: "Governo",
 		Description: "Approva una BIA: MTPD, RTO e RPO richiesti diventano quelli in vigore."}
 	permissionInfo[ContinuityAdmin] = PermissionInfo{Name: "Configurare la continuità", Area: "Configurazione",
-		Description: "Scale d'impatto, orizzonti, tipi di test e soglie della continuità operativa."}
+		Description: "Configura scale d'impatto, orizzonti, tipi di test e soglie della continuità operativa."}
 }

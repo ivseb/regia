@@ -8,7 +8,7 @@ affida a una persona precisa, con una motivazione obbligatoria.
 
 `approval.CanAdminister(actor, stage, subject, typeKey)` (`internal/engine/approval/admin.go`): `tenant.admin`
 sempre, oppure il permesso d'area dell'iter (stage-gate, fasi e change request → `process.admin`; budget e
-trasferimenti → `finance.write`; rischi → `risk.admin`; vulnerabilità e gate → `architecture.write`; documenti
+trasferimenti → `finance.write`; rischi → `risk.admin`; vulnerabilità e gate → `devsecops.admin`; deroghe ai requisiti → `requirements.admin`; documenti
 controllati e timesheet → solo `tenant.admin`). Per un passo: `stage` = `approval_policies.stage` della politica
 della richiesta (vuoto se la richiesta non ha politica), `subject` = `approval_requests.subject`, `typeKey` = chiave
 del tipo dell'elemento.
