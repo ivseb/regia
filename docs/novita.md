@@ -2,6 +2,27 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: vista breve di richiesta e progetto, e ultime rifiniture (correzioni di usabilità)
+
+**Vista breve.** Chi non pianifica, come lo sponsor, il richiedente o chi passa solo a dare un'occhiata, apre richieste e progetti nella **vista breve**. La vista mostra come va, cosa tocca a te, i numeri e chi è coinvolto. In testata si passa a **Mostra tutto**, e la scelta resta. Le schede hanno nomi più chiari («Dati, stima e budget», «Valutazioni dei team»). La panoramica del progetto parla a parole, con il «?» su baseline e SAL.
+
+**Un dato in una forma sola.** «Referente IT» diventa un ruolo della richiesta. «Data go-live richiesta» confluisce nella «Data desiderata di go-live». «Driver» si chiama «Motivazione principale». La barra della query resta chiusa per chi non la usa.
+
+**Altri ritocchi.**
+- Si può togliere un caso da un ciclo di test.
+- I parametri del gate di rilascio sono scritti a parole.
+- Gli avvisi della cabina portano dove si rimedia.
+- L'unità richiedente sta nei dati della domanda.
+- Le fonti di finanziamento si rinominano e si disattivano.
+- Nell'elenco dei progetti il titolo apre il progetto.
+
+**Rifiniture.**
+- Sostituire o togliere qualcuno da un ruolo chiede il perché, che resta nella storia.
+- L'ambiente di prova copia anche i blocchi per fase.
+- I change recenti si collegano alla richiesta scegliendola per nome.
+- Chi partecipa a una seduta riceve un avviso se la seduta si sposta o viene annullata.
+- Se l'approvazione ha condizioni ancora aperte, «Avvia l'esecuzione» chiede conferma e motivazione. Le condizioni compaiono anche nella Sintesi e nella Panoramica.
+
 ## 2 dicembre 2026: le schede non riportano più la pagina in cima
 
 Cambiare scheda (in una richiesta, in un progetto, in Finanza e in tutte le pagine con le schede) o cambiare un filtro lascia la pagina dov'è: la scheda appena aperta si vede subito, senza scorrere di nuovo. Cambiando pagina si parte dall'alto, e con «indietro» si torna al punto in cui si era.
