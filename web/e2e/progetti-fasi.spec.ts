@@ -3,6 +3,7 @@
 // e il cancello spento che annulla l'approvazione aperta. Nel Piano e nella Panoramica.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, uniq } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 type Phase = { id: string; name: string; ordinal: number; gate_enabled: boolean; gate_status: string; gate_request_id: string | null };
 const fasi = async (req: APIRequestContext, key: string) =>
@@ -64,6 +65,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 1_000_000, estimate_high_cents: 2_000_000 });
+  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
   await advance(dm.req, id, "Prioritizzazione", "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL!, "sponsor");
