@@ -2,6 +2,30 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: tornare indietro, «Da fare» completo, applicazioni modificabili (correzioni di usabilità, seconda ondata)
+
+**Correggi la fase, ovunque.** «Correggi la fase» ora c'è su ogni elemento che segue un processo: progetti, programmi, work package, incidenti, documenti controllati, e non più solo richieste e impatti. Con una motivazione riporta l'elemento in una fase già attraversata, anche da una fase ancora in corso. Per esempio, un progetto avviato per errore torna In pianificazione. Lo possono fare il responsabile dell'elemento (PM e PMO sui progetti, demand manager e PMO sulle richieste) e chi ha la delega su quel processo.
+
+**Conferma sui passaggi importanti.** Avvio dell'esecuzione, chiusura, annullamento e respingimento chiedono conferma e dicono prima cosa succede.
+
+**Riprendere dalla fase giusta.** Una richiesta sospesa riprende dalla fase da cui era stata sospesa, e possono farlo anche PMO e sponsor. Uno sprint chiuso si riapre, un progetto sospeso riprende dalla sua fase e un documento obsoleto torna indietro. Nelle organizzazioni esistenti questi passaggi arrivano come proposta a chi amministra il processo.
+
+**«Da fare» completo.** Ci sono sezioni nuove, ognuna con il pulsante per agire:
+- richieste da far avanzare, cioè da prendere in carico, pronte per l'approvazione, da avviare o rimandate al richiedente;
+- SAL e deliverable da accettare;
+- test assegnati;
+- vulnerabilità;
+- scadenze DORA, NIS2 e GDPR;
+- richieste dell'auditor;
+- evidenze, documenti e BIA da rivedere;
+- documenti da leggere e confermare.
+
+Ogni sezione compare solo se ha qualcosa per te. La Panoramica del progetto mostra i SAL in attesa con «Accetta» e «Respingi». Se il progetto non ha un PM, l'avviso va al PMO.
+
+**Applicazioni modificabili.** Il blocco «Applicazione» della scheda ha «Modifica»: codice, team owner, criticità, funzione critica, dati, hosting, RTO e RPO si cambiano dopo la creazione. Chi gestisce la continuità cambia RTO, RPO e funzione critica. Le azioni del suo cruscotto aprono il modulo sul campo giusto. «Dati» si sceglie da un elenco: personali, particolari, giudiziari, finanziari, credenziali, nessuno. I valori di prima sono stati tradotti, e quelli non riconosciuti sono segnati «da rivedere». Se l'import trova un'applicazione con lo stesso nome, la aggiorna invece di duplicarla. La scheda elenca anche i fornitori ICT dell'applicazione. → [Continuità operativa](continuita.md)
+
+**Incidenti con dati personali.** Chi gestisce l'incidente vede la scadenza del Garante e se il DPO è stato avvisato. Il DPO riceve l'avviso.
+
 ## 2 dicembre 2026: tutto quello che vedi si gestisce (correzioni di usabilità, prima ondata)
 
 **Persone e ruoli dalla scheda.** In «Persone e ruoli», chi ne ha il permesso assegna, cambia o toglie persone e gruppi per ogni ruolo: sponsor, referente di business, demand manager, project manager, PMO e gli altri. I ruoli obbligatori che mancano compaiono in cima, con **Assegna**. Chi non ha il permesso legge a chi chiederlo. **Crea il progetto** chiede chi è il project manager.
