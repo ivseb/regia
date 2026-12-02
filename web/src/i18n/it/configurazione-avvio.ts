@@ -134,6 +134,6 @@ export default {
   "configurazione.avvio.fuoriPercorso": "fuori percorso",
   "configurazione.avvio.fase": "Fase",
   "configurazione.avvio.passaggio": "Passaggio",
-  "configurazione.avvio.gate": "Gate",
+  "configurazione.avvio.gate": "Controlli",
   "configurazione.avvio.regola": "Regola",
 } satisfies Source;

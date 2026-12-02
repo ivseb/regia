@@ -686,7 +686,7 @@ export function layout(d: Definition): Layout {
     const lo = Math.min(...xs), hi = Math.max(...xs);
     const noLabel = tr("configurazione.processEditor.senzaEtichetta");
     const full = t.system ? tr("configurazione.processEditor.layout.outcomeSystem", { label: t.label || tr("configurazione.processEditor.layout.outcome") }) : t.label || noLabel;
-    const text = short(t.label || (t.system ? tr("configurazione.processEditor.layout.outcome") : noLabel), 22) + (t.gates?.length ? ` · ${t.gates.length}g` : "");
+    const text = short(t.label || (t.system ? tr("configurazione.processEditor.layout.outcome") : noLabel), 22) + (t.gates?.length ? ` · ${t.gates.length}c` : "");
     const mid = (lo + hi) / 2;
     const lw = labelWidth(text);
     return { g, xs, lo: Math.min(lo, mid - lw / 2), hi: Math.max(hi, mid + lw / 2), mid, text, full, level: 0 };

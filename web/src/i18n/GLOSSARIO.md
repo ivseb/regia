@@ -18,7 +18,10 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 | fase | stage | del processo di un elemento; non «status» né «state» |
 | passaggio | transition | da una fase all'altra |
 | regola | rule | le regole dei processi e dell'applicabilità |
-| deroga | waiver | non «exception» |
+| deroga | waiver | non «exception»; anche per il gate di rilascio, non «override» |
+| controllo (di un passaggio) | check | la condizione da superare per un passaggio di fase; non «gate» |
+| gate di rilascio | release gate | solo DevSecOps: il via libera della pipeline prima del deploy |
+| spostare le richieste alla versione nuova | move requests to the new version | non «migrare» |
 | prescrizione | directive | |
 
 Un termine nuovo va aggiunto prima qui e nella tabella di `replica/design.md`, poi usato.

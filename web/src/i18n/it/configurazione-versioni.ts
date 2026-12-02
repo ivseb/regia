@@ -79,7 +79,7 @@ export default {
   "configurazione.versioni.percorso.noticeBody": "Questa richiesta è ancora sulla versione {version} del processo «{process}»; ora vale la {current}. Adeguala quando puoi.",
   "configurazione.versioni.percorso.noticeEnds": "La versione attuale vale fino al {date}.",
   "configurazione.versioni.percorso.noticePhase": "La fase in cui si trova non esiste nella versione nuova: serve indicare dove portarla.",
-  "configurazione.versioni.percorso.noticeMigrate": "Vai alla migrazione",
+  "configurazione.versioni.percorso.noticeMigrate": "Vai allo spostamento delle richieste",
   "configurazione.versioni.percorso.noticeAsk": "Chiedi all'amministratore di processo di spostarla sulla versione nuova.",
   "configurazione.versioni.percorso.resumeTitle": "Questa richiesta non si può riprendere.",
   "configurazione.versioni.percorso.resumeBody": "Il processo «{process}» non prevede di uscire da «{phase}». Se è stata ritirata per errore, si può aggiungere il passaggio «{label}», che la riporta in «{to}».",

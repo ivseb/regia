@@ -133,6 +133,6 @@ export default {
   "configurazione.avvio.fuoriPercorso": "off path",
   "configurazione.avvio.fase": "Phase",
   "configurazione.avvio.passaggio": "Transition",
-  "configurazione.avvio.gate": "Gate",
+  "configurazione.avvio.gate": "Checks",
   "configurazione.avvio.regola": "Rule",
 } satisfies Translation<typeof it>;

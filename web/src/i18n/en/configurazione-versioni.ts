@@ -78,7 +78,7 @@ export default {
   "configurazione.versioni.percorso.noticeBody": "This request is still on version {version} of the “{process}” process; {current} now applies. Bring it up to date when you can.",
   "configurazione.versioni.percorso.noticeEnds": "The current version applies until {date}.",
   "configurazione.versioni.percorso.noticePhase": "Its current stage does not exist in the new version: you need to say where to move it.",
-  "configurazione.versioni.percorso.noticeMigrate": "Go to the migration",
+  "configurazione.versioni.percorso.noticeMigrate": "Go to moving requests",
   "configurazione.versioni.percorso.noticeAsk": "Ask the process administrator to move it to the new version.",
   "configurazione.versioni.percorso.resumeTitle": "This request can't be resumed.",
   "configurazione.versioni.percorso.resumeBody": "The “{process}” process has no way out of “{phase}”. If it was withdrawn by mistake, you can add the “{label}” transition, which brings it back to “{to}”.",

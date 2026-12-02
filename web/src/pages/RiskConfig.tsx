@@ -611,28 +611,34 @@ function ImportExport() {
   const exp = useMutation({ mutationFn: riskApi.exportConfig, onSuccess: (p) => setRaw(JSON.stringify(p, null, 2)) });
   const imp = useMutation({ mutationFn: () => riskApi.importConfig(raw), onSuccess: saved });
   return (
-    <section className="flex flex-col gap-2" aria-label={t("configurazione.risk.exportEImport")}>
-      <SectionTitle>{t("configurazione.risk.exportEImportJson")}</SectionTitle>
-      <textarea className="field min-h-32 font-mono text-[12px]" aria-label={t("configurazione.risk.configurazioneInJson")} value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={t("configurazione.risk.formatRegiaRiskV")} />
-      <div className="flex gap-2">
-        <button className="btn" disabled={exp.isPending} onClick={() => exp.mutate()}>
-          {t("configurazione.risk.esportaLaConfigurazione")}
-        </button>
-        <button className="btn btn-primary" disabled={imp.isPending || !raw.trim()} onClick={() => imp.mutate()}>
-          {t("configurazione.common.importa")}
-        </button>
-        {imp.data && (
-          <span className="self-center text-[13px] text-ok">
-            {t("configurazione.risk.imported", { matrices: imp.data.matrices.length, schemes: imp.data.schemes.length })}
-          </span>
-        )}
-      </div>
-      {imp.error && (
-        <p role="alert" className="m-0 text-danger">
-          {String((imp.error as Error).message)}
-        </p>
-      )}
-      <ErrorNote error={exp.error} />
+    <section aria-label={t("configurazione.risk.exportEImport")}>
+      {/* Il JSON grezzo sta dietro «Opzioni avanzate», chiuso: serve a chi copia la configurazione. */}
+      <details className="border border-hair px-3 py-2" data-testid="avanzato-json">
+        <summary className="cursor-pointer text-[12.5px] font-semibold">{t("configurazione.editorCommon.advanced")}</summary>
+        <div className="mt-2 flex flex-col gap-2">
+          <SectionTitle>{t("configurazione.risk.exportEImportJson")}</SectionTitle>
+          <textarea className="field min-h-32 font-mono text-[12px]" aria-label={t("configurazione.risk.configurazioneInJson")} value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={t("configurazione.risk.formatRegiaRiskV")} />
+          <div className="flex gap-2">
+            <button className="btn" disabled={exp.isPending} onClick={() => exp.mutate()}>
+              {t("configurazione.risk.esportaLaConfigurazione")}
+            </button>
+            <button className="btn btn-primary" disabled={imp.isPending || !raw.trim()} onClick={() => imp.mutate()}>
+              {t("configurazione.common.importa")}
+            </button>
+            {imp.data && (
+              <span className="self-center text-[13px] text-ok">
+                {t("configurazione.risk.imported", { matrices: imp.data.matrices.length, schemes: imp.data.schemes.length })}
+              </span>
+            )}
+          </div>
+          {imp.error && (
+            <p role="alert" className="m-0 text-danger">
+              {String((imp.error as Error).message)}
+            </p>
+          )}
+          <ErrorNote error={exp.error} />
+        </div>
+      </details>
     </section>
   );
 }

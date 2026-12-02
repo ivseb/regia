@@ -126,10 +126,10 @@ test("differenze leggibili", () => {
   renamePhase(after, "Sospesa", "In attesa");
   const diff = describeDiff(before, after, { role: (k) => (k === "sponsor" ? "Sponsor" : k) });
   assert.ok(diff.includes("Aggiunta la fase «Pianificazione»."), diff.join("\n"));
-  assert.ok(diff.includes("Il passaggio «Chiedi l'approvazione» verso Approvazione ora richiede il gate «Sponsor indicato»."), diff.join("\n"));
+  assert.ok(diff.includes("Il passaggio «Chiedi l'approvazione» verso Approvazione ora richiede il controllo «Sponsor indicato»."), diff.join("\n"));
   assert.ok(diff.includes("Il passaggio «Invia» verso Valutazione ora può eseguirlo anche «Sponsor»."), diff.join("\n"));
   assert.ok(diff.includes("Rinominata la fase «Sospesa» in «In attesa»."), diff.join("\n"));
-  assert.ok(diff.includes("Nuovo gate «Sponsor indicato»."), diff.join("\n"));
+  assert.ok(diff.includes("Nuovo controllo «Sponsor indicato»."), diff.join("\n"));
   assert.deepEqual(describeDiff(before, def()), []);
 });
 

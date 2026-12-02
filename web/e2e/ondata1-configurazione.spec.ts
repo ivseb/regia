@@ -84,10 +84,10 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
   const riga = page.getByRole("row").filter({ hasText: "demand_standard" });
   const avviso = riga.getByRole("link", { name: /12 richieste sono ancora su v\d+/ });
   await expect(avviso).toBeVisible();
-  await expect(avviso).toContainText("Migra");
+  await expect(avviso).toContainText("Sposta le richieste alla versione nuova");
   await avviso.click();
   await expect(page).toHaveURL(/\/processi\/demand_standard#migrazione/);
-  await expect(page.getByRole("heading", { name: "Migrazione delle richieste in corso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" })).toBeVisible();
 });
 
 test("processi: priorità obbligatoria nell'applicabilità", async ({ page }) => {
@@ -133,7 +133,7 @@ test("editor dei processi: pannello fisso con sezioni comprimibili, senza barra 
 
   // Il pannello di un passaggio ha le stesse sezioni, con i gate già a vista.
   await props.getByRole("button", { name: "+ Nuovo passaggio da questa fase" }).click();
-  await expect(props.getByRole("button", { name: "+ Nuovo gate per questo passaggio" })).toBeVisible();
+  await expect(props.getByRole("button", { name: "+ Nuovo controllo per questo passaggio" })).toBeVisible();
   const condizione = props.locator("details", { hasText: "Condizione e approvazione" });
   await expect(condizione).not.toHaveAttribute("open", "");
   const scorre2 = await props.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
@@ -159,7 +159,7 @@ test("processi: la condizione dei gate si legge in parole, non nella sintassi de
   await login(page, "admin");
   await page.goto("/processi/demand_standard");
   await page.getByRole("tab", { name: "Definizione" }).click();
-  const gate = page.getByRole("heading", { name: "Gate", level: 4 });
+  const gate = page.getByRole("heading", { name: "Controlli", level: 4 });
   await expect(gate).toBeVisible();
   const tabella = page.locator("table").filter({ has: page.getByRole("columnheader", { name: "Condizione" }) });
   const testo = await tabella.innerText();

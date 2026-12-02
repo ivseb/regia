@@ -3,8 +3,8 @@
 import type { Source } from "../types";
 
 export default {
-  "configurazione.editorCommon.advanced": "Avanzato: definizione in JSON",
-  "configurazione.editorCommon.advancedHelp": "Per chi preferisce scrivere la definizione a mano. Le modifiche si applicano al modulo qui sopra; poi si salva la bozza come al solito.",
+  "configurazione.editorCommon.advanced": "Opzioni avanzate",
+  "configurazione.editorCommon.advancedHelp": "La definizione in JSON, per chi preferisce scriverla a mano. Le modifiche si applicano al modulo qui sopra; poi si salva la bozza come al solito.",
   "configurazione.editorCommon.applyJson": "Applica al modulo",
   "configurazione.editorCommon.discardJson": "Annulla le modifiche al JSON",
   "configurazione.editorCommon.invalidJson": "JSON non valido: {error}",

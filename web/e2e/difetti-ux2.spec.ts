@@ -86,13 +86,13 @@ test("editor dei processi: la fase nuova va prima di quella finale e il primo pa
   expect(final).toContain(toValue);
 
   // Un gate nato dal passaggio si compila nel pannello del passaggio, che resta a vista.
-  await props.getByRole("button", { name: "+ Nuovo gate per questo passaggio" }).click();
-  const gate = props.getByRole("group", { name: /Gate «Nuovo gate»/ });
+  await props.getByRole("button", { name: "+ Nuovo controllo per questo passaggio" }).click();
+  const gate = props.getByRole("group", { name: /Controllo «Nuovo controllo»/ });
   await expect(gate).toBeVisible();
   await gate.getByLabel("Nome").fill("Collaudo firmato");
   // Il titolo del gruppo segue il nome: si continua dal pannello.
   await props.getByLabel("Messaggio quando non è superato").fill("Serve il collaudo firmato");
-  await expect(props.getByRole("group", { name: /Gate «Collaudo firmato»/ })).toBeVisible();
+  await expect(props.getByRole("group", { name: /Controllo «Collaudo firmato»/ })).toBeVisible();
   await expect(props.getByLabel("Messaggio quando non è superato")).toHaveValue("Serve il collaudo firmato");
 });
 

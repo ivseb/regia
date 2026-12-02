@@ -60,7 +60,7 @@ export default {
   "configurazione.regole.imposta": "Imposta la regola",
   "configurazione.regole.annulla": "Annulla",
   "configurazione.regole.apriLaRegola": "Apri la regola",
-  "configurazione.regole.tipiIntro": "Un tipo dice chi valuta (team), cosa (l'intera richiesta o ogni applicazione impattata), con quale questionario e con quali esiti. Le valutazioni si aprono con una regola «Quando… allora…» nei {link} (la trovi in «Quando si apre» di ogni tipo) oppure a mano dal dettaglio della richiesta. Le obbligatorie aperte bloccano il gate «valutazioni».",
+  "configurazione.regole.tipiIntro": "Un tipo dice chi valuta (team), cosa (l'intera richiesta o ogni applicazione impattata), con quale questionario e con quali esiti. Le valutazioni si aprono con una regola «Quando… allora…» nei {link} (la trovi in «Quando si apre» di ogni tipo) oppure a mano dal dettaglio della richiesta. Le obbligatorie aperte bloccano il controllo «valutazioni».",
   "configurazione.regole.nessunProcesso": "Nessun processo adatto: crea prima un processo per le richieste.",
   // Automazioni: eventi sul cambio di un campo, sulle date e periodici; azioni sui dati.
   "configurazione.regole.evento.change": "cambia il campo «{field}»",
@@ -118,7 +118,7 @@ export default {
   "configurazione.regole.tipo.webhook": "Invia un webhook",
   "configurazione.regole.tipo.set_phase": "Cambia fase",
   "configurazione.regole.faseArrivo": "Fase di arrivo",
-  "configurazione.regole.faseArrivoHint": "Vale come il pulsante di una persona: serve un passaggio dalla fase attuale, i gate devono passare e i campi obbligatori devono esserci. Se qualcosa manca, la storia dice «non applicata» e perché. I ruoli del passaggio non servono: la regola agisce per il processo.",
+  "configurazione.regole.faseArrivoHint": "Vale come il pulsante di una persona: serve un passaggio dalla fase attuale, i controlli devono essere superati e i campi obbligatori devono esserci. Se qualcosa manca, la storia dice «non applicata» e perché. I ruoli del passaggio non servono: la regola agisce per il processo.",
   "configurazione.regole.motivazione": "Motivazione (se il passaggio la chiede)",
   "configurazione.regole.esecuzioniTutte": "Tutte le esecuzioni delle automazioni",
   "configurazione.regole.campo": "Campo",

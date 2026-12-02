@@ -2,8 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-scorecard";
 
 export default {
-  "configurazione.editorCommon.advanced": "Advanced: definition as JSON",
-  "configurazione.editorCommon.advancedHelp": "For those who prefer to write the definition by hand. Changes are applied to the form above; then save the draft as usual.",
+  "configurazione.editorCommon.advanced": "Advanced options",
+  "configurazione.editorCommon.advancedHelp": "The definition as JSON, for those who prefer to write it by hand. Changes are applied to the form above; then save the draft as usual.",
   "configurazione.editorCommon.applyJson": "Apply to the form",
   "configurazione.editorCommon.discardJson": "Discard the JSON changes",
   "configurazione.editorCommon.invalidJson": "Invalid JSON: {error}",

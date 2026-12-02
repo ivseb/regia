@@ -6,13 +6,13 @@ export default {
   "configurazione.prova.path": "configurazione / ambiente di prova",
   "configurazione.prova.title": "Ambiente di prova",
   "configurazione.prova.nav": "Ambiente di prova",
-  "configurazione.prova.intro": "Prima di cambiare processi, tipi, campi e gate in uso, provali in un ambiente di prova: una copia separata della configurazione. Quando va bene, promuovi nel principale solo ciò che scegli.",
+  "configurazione.prova.intro": "Prima di cambiare processi, tipi, campi e gate di rilascio in uso, provali in un ambiente di prova: una copia separata della configurazione. Quando va bene, promuovi nel principale solo ciò che scegli.",
 
   "configurazione.prova.scope.title": "Cosa si copia e cosa si promuove",
   "configurazione.prova.scope.copia": "Si copia:",
   "configurazione.prova.scope.copiaTesto": "tipi, campi e opzioni, spazi, processi pubblicati, gate di rilascio, organi di governo, tipi di valutazione, cataloghi di requisiti e le impostazioni dei moduli. Se lo chiedi, anche un piccolo campione di elementi con titoli generici e senza testi, valori né persone.",
   "configurazione.prova.scope.promuovi": "Si promuove:",
-  "configurazione.prova.scope.promuoviTesto": "campi (con le opzioni), tipi (con i loro campi), processi (come versione nuova pubblicata: le richieste già avviate restano sulla loro, le sposti dalla pagina Processi), gate, organi di governo e cataloghi di requisiti. Ogni promozione finisce nel registro di audit di entrambi gli ambienti.",
+  "configurazione.prova.scope.promuoviTesto": "campi (con le opzioni), tipi (con i loro campi), processi (come versione nuova pubblicata: le richieste già avviate restano sulla loro, le sposti dalla pagina Processi), gate di rilascio, organi di governo e cataloghi di requisiti. Ogni promozione finisce nel registro di audit di entrambi gli ambienti.",
   "configurazione.prova.scope.no": "Non si copia né si promuove:",
   "configurazione.prova.scope.noTesto": "persone, ruoli e permessi, dati e documenti veri, importi e budget, regole di applicabilità e di efficacia dei controlli, integrazioni e token.",
 

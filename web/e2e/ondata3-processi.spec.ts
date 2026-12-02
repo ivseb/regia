@@ -26,7 +26,7 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
   await form.getByLabel("Il passo serve solo in certi casi (condizione)").check();
   await form.getByRole("button", { name: "Scrivi come testo" }).first().click();
   await form.getByRole("textbox", { name: /come testo/ }).first().fill("stima_max: >1000");
-  await form.getByLabel("Prima di entrare serve un controllo da superare (gate)").check();
+  await form.getByLabel("Prima di entrare serve un controllo da superare").check();
   const gate = form.getByTestId("passo-gate");
   await gate.getByLabel("Nome del controllo").fill("Stima presente");
   await gate.getByRole("button", { name: "Scrivi come testo" }).click();
