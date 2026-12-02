@@ -31,7 +31,9 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	d := &Dashboard{OverThreshold: []RiskItem{}, Overdue: []RiskItem{}, Can: map[string]bool{
-		"risk": actor.Has(PermAdmin), "incident": canReport(actor), "manage_incidents": actor.Has(PermIncident)}}
+		"risk": actor.Has(PermAdmin), "incident": canReport(actor), "manage_incidents": actor.Has(PermIncident),
+		// report_risk: «Segnala un rischio» anche dal cruscotto (quinta ondata).
+		"report_risk": canReportRisk(actor)}}
 	var err error
 	if d.Settings, err = loadSettings(ctx, tx); err != nil {
 		return nil, err

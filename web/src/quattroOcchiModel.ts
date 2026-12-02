@@ -29,6 +29,8 @@ export type Proposal = {
   can_withdraw: boolean;
   /** L'oggetto è cambiato dopo la proposta (solo nel dettaglio). */
   stale?: boolean;
+  /** Il contenuto proposto (solo nel dettaglio). */
+  after?: unknown;
 };
 
 export type SensitiveItem = { kind: string; area: string; enabled: boolean; default: boolean };
@@ -68,6 +70,20 @@ const money = (cents: number) => `${(cents / 100).toLocaleString("it-IT", { maxi
 /** Una riga di «Cosa cambia»: le frasi intere hanno prima e dopo vuoti. */
 function sentence(text: string): Change {
   return { label: text, before: "", after: "" };
+}
+
+/**
+ * Il perimetro di una decisione di applicabilità come lo legge l'approvatore: chiave e nome
+ * («ARC-3 · Gestione ordini»), «tutta l'organizzazione», e per le proposte di prima della quinta
+ * ondata (senza nome) il tipo e l'identificativo.
+ */
+export function scopeText(p: Record<string, unknown>): string {
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  if (s(p.scope) === "tenant" || (!s(p.scope) && !s(p.target))) return tr("configurazione.quattroOcchi.change.whole");
+  const name = s(p.name);
+  const ref = s(p.ref);
+  if (name) return ref ? `${ref} · ${name}` : name;
+  return `${s(p.scope)} ${s(p.target)}`.trim();
 }
 
 /** Il nome leggibile di un campo: la traduzione se c'è, altrimenti il nome stesso. */
@@ -116,8 +132,14 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
       case "decisions_replaced":
         out.push(sentence(tr("configurazione.quattroOcchi.change.decisions_replaced", { before: Number(p.before ?? 0), after: Number(p.after ?? 0) })));
         break;
-      case "decision":
-        out.push(sentence(tr(`configurazione.quattroOcchi.change.decision.${str(p.status)}` as never, { scope: str(p.scope), target: str(p.target) } as never) as string));
+      case "decision": {
+        const text = tr(`configurazione.quattroOcchi.change.decision.${str(p.status)}` as never, { target: scopeText(p) } as never) as string;
+        const why = str(p.justification).trim();
+        out.push(sentence(why ? `${text} ${tr("configurazione.quattroOcchi.change.justification", { text: why })}` : text));
+        break;
+      }
+      case "decision_removed":
+        out.push(sentence(tr("configurazione.quattroOcchi.change.decision_removed", { target: scopeText(p) })));
         break;
       case "process_publish":
         out.push(sentence(tr("configurazione.quattroOcchi.change.process_publish", { version: Number(p.version ?? 0), in_force: Number(p.in_force ?? 0) })));

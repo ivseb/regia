@@ -6,7 +6,7 @@
 import { ProposteInAttesa } from "./QuattroOcchi";
 import { AzioneLink } from "./AzioniPronteLink";
 import { EntitySelect, Select } from "../select";
-import { FrameworkSelect, RequirementSelect } from "./RequirementPicker";
+import { FrameworkSelect, RequirementRows, RequirementSelect, type ReqRow } from "./RequirementPicker";
 import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -742,7 +742,7 @@ function NewControl({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");
   const [owner, setOwner] = useState("");
   const [freq, setFreq] = useState("annual");
-  const [refs, setRefs] = useState("");
+  const [rows, setRows] = useState<ReqRow[]>([]);
   const create = useMutation({
     mutationFn: () =>
       grcApi.createControl({
@@ -750,11 +750,7 @@ function NewControl({ onDone }: { onDone: () => void }) {
         text,
         owner_id: owner || undefined,
         frequency: freq,
-        requirements: refs
-          .split(/\n/)
-          .map((r) => r.trim())
-          .filter(Boolean)
-          .map((ref) => ({ ref })),
+        requirements: rows.map((r) => (r.partial ? { ref: r.ref, coverage: "partial" } : { ref: r.ref })),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["grc"] });
@@ -791,10 +787,10 @@ function NewControl({ onDone }: { onDone: () => void }) {
           ))}
         </Select>
       </label>
-      <label className="flex flex-col gap-1 md:col-span-2">
-        <span className="label text-muted">{tr("governance.compliance.requisiti_coperti_uno_per_riga")}</span>
-        <textarea className="field min-h-[72px] font-mono" value={refs} onChange={(e) => setRefs(e.target.value)} placeholder={/* i18n-ok: esempio di riferimenti */ "dora:Art. 12\nnis2:Art. 21(2)(c)\niso27001:A.8.13"} />
-      </label>
+      <div className="flex flex-col gap-2 md:col-span-2" data-testid="nuovo-controllo-requisiti">
+        <span className="label text-muted">{tr("governance.compliancesections.requisiti_coperti")}</span>
+        <RequirementRows rows={rows} onChange={setRows} />
+      </div>
       <ErrorNote error={create.error} />
       <div className="flex gap-2 md:col-span-2">
         <button className="btn btn-primary" disabled={!title.trim() || create.isPending}>{tr("governance.compliance.crea_il_controllo")}</button>

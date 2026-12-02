@@ -3,7 +3,7 @@
 // (o chi amministra). Due viste sulle stesse regole: la scheda «Avvisi» del processo e la pagina
 // Configurazione → Avvisi dell'organizzazione, con tutte le regole che la persona vede.
 // Gruppi e persone si scelgono con il selettore unico; ruoli e organi con quello a lista.
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import {
@@ -204,12 +204,19 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
   const t = useT();
   const [r, setR] = useState<OrgRuleInput>(initial);
   const patch = (p: Partial<OrgRuleInput>) => setR((x) => ({ ...x, ...p }));
+  // All'apertura il fuoco va sul primo campo (quinta ondata), come negli altri moduli.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const first = formRef.current?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button");
+    first?.focus();
+  }, []);
   const proc = data.processes.find((p) => p.key === r.process);
   const processOptions = useMemo(() => data.processes.filter((p) => p.can_edit).map((p) => ({ value: p.key, label: p.name })), [data.processes]);
   const stageOptions = (proc?.phases ?? []).map((s) => ({ value: s, label: s }));
   const ready = inputReady(r);
   return (
     <form
+      ref={formRef}
       className="flex min-w-0 flex-col gap-4 border-2 border-rule p-3"
       aria-label={t("configurazione.avvisi.f.title")}
       data-testid="avvisi-modulo"

@@ -174,7 +174,12 @@ function Editor({ cal, canEdit, onSaved, onGone }: { cal: CalendarDef | null; ca
   });
   const patch = (p: Partial<CalendarInput>) => setDraft({ ...draft, ...p });
   const setDay = (i: number, p: Partial<SpecialDay>) => patch({ days: draft.days.map((d, j) => (j === i ? { ...d, ...p } : d)) });
-  const addDay = (kind: DayKind) => patch({ days: [...draft.days, { kind, name: "", from: "", to: "", yearly: kind === "patron" }] });
+  // Il giorno aggiunto riceve il fuoco sul nome (quinta ondata): si scrive subito, senza cercarlo.
+  const [added, setAdded] = useState<number | null>(null);
+  const addDay = (kind: DayKind) => {
+    setAdded(draft.days.length);
+    patch({ days: [...draft.days, { kind, name: "", from: "", to: "", yearly: kind === "patron" }] });
+  };
   const names = weekdayNames();
   const dirtyChanges = changes(saved, draft);
   const links = (kind: LinkKind) => draft.links.filter((l) => l.kind === kind).map((l) => l.id);
@@ -250,7 +255,7 @@ function Editor({ cal, canEdit, onSaved, onGone }: { cal: CalendarDef | null; ca
                 </label>
                 <label className="flex min-w-0 flex-col gap-1 sm:col-span-1">
                   <span className="label">{t("calendari.day.name")}</span>
-                  <input className="field" maxLength={100} value={d.name} placeholder={t("calendari.day.namePlaceholder")} aria-label={t("calendari.day.nameFor", { n: i + 1 })} onChange={(e) => setDay(i, { name: e.target.value })} />
+                  <input className="field" maxLength={100} autoFocus={added === i} value={d.name} placeholder={t("calendari.day.namePlaceholder")} aria-label={t("calendari.day.nameFor", { n: i + 1 })} onChange={(e) => setDay(i, { name: e.target.value })} />
                 </label>
                 <label className="flex min-w-0 flex-col gap-1">
                   <span className="label">{t("calendari.day.from")}</span>

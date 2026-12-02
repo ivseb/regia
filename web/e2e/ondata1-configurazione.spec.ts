@@ -5,7 +5,7 @@
 import { test, expect } from "@playwright/test";
 import { login, uniq, scegli } from "./fixtures";
 
-test("menu dati del costruttore: nomi senza chiavi, le chiavi stanno in «Avanzato»", async ({ page }) => {
+test("menu dati del costruttore: nomi senza chiavi, le chiavi stanno in «Mostra i nomi tecnici»", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/processi/demand_standard");
   await expect(page.getByRole("heading", { name: "Applicabilità" })).toBeVisible();
@@ -24,8 +24,8 @@ test("menu dati del costruttore: nomi senza chiavi, le chiavi stanno in «Avanza
   // Nessun nome porta la chiave tecnica accanto («Nome · chiave»).
   expect(labels.filter((l) => l.includes(" · "))).toEqual([]);
   expect(labels.some((l) => /^[a-z]+(_[a-z]+)+$/.test(l.trim()))).toBe(false);
-  // «Avanzato» mostra le chiavi accanto ai nomi.
-  await builder.getByLabel(/^Avanzato/).check();
+  // «Mostra i nomi tecnici» mostra le chiavi accanto ai nomi.
+  await builder.getByLabel(/^Mostra i nomi tecnici/).check();
   const advanced = await voci();
   expect(advanced.filter((l) => l.includes(" · ")).length).toBeGreaterThan(0);
   expect(advanced.length).toBeGreaterThanOrEqual(labels.length);

@@ -225,5 +225,7 @@ export default {
   "errors.validation.work.week_not_approved": "The week isn't approved: you can correct the hours directly.",
   "errors.validation.work.no_correction": "There is no correction request for this week.",
   "errors.validation.work.sprint_reopen_closed": "Only a closed sprint can be reopened.",
+  "errors.validation.work.sprint_cancel_open": "Only a planned or active sprint can be cancelled.",
+  "errors.validation.work.sprint_cancel_active_process": "The sprint process does not allow cancelling an active sprint: whoever manages processes applies the proposal from the sprint page.",
   "errors.validation.work.week_submitted": "The week of {date} has been submitted: recall it to edit it.",
 } satisfies Source;

@@ -139,6 +139,8 @@ export type ExceptionSummary = {
 };
 export type RequirementView = {
   requirement: RequirementInfo;
+  /** Chi ha davvero il ruolo di verificatore (persone e gruppi). */
+  verifiers?: string[];
   element: Element;
   cells: RequirementCell[];
   verifications: Verification[];
@@ -237,6 +239,8 @@ export type RequirementConfig = {
   roles: { key: string; name: string }[];
   statuses: Record<CellStatus, string>;
   can_edit: boolean;
+  /** I controlli DevSecOps da scegliere per la verifica da evidenza. */
+  checks?: string[];
 };
 export type PreviewItem = { id: string; key: string; code?: string; title: string; matched: boolean; facts: Record<string, string> };
 

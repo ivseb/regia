@@ -8,8 +8,10 @@ const (
 	DevsecopsAdmin = "devsecops.admin"
 	// DevsecopsVuln: lavorare sulle vulnerabilità da sicurezza (terza ondata di correzioni di
 	// usabilità, G21): prendere in carico, assegnare, chiedere eccezioni, chiudere anche le
-	// critiche, segnare i falsi positivi e riaprire. Non dà la politica né le SLA. Chi configura
-	// DevSecOps lo ha già (Implied).
+	// critiche, segnare i falsi positivi e riaprire. Non dà la politica né le SLA. Non viene da
+	// devsecops.admin: chi configura DevSecOps per conto di architecture.write (gli architetti)
+	// regola gate e SLA ma non agisce sulle vulnerabilità. Il ruolo «Responsabile DevSecOps» lo
+	// ha in modo esplicito (migrazione 0189 per i ruoli già salvati).
 	DevsecopsVuln = "devsecops.vuln"
 )
 
@@ -20,9 +22,9 @@ func init() {
 	permissionInfo[DevsecopsVuln] = PermissionInfo{Name: "Gestire le vulnerabilità", Area: "DevSecOps",
 		Description: "Prende in carico e assegna le vulnerabilità, chiede le eccezioni, chiude anche le critiche, segna i falsi positivi e riapre quelle chiuse. Non cambia la politica né i tempi di correzione."}
 	SystemRoles = append(SystemRoles,
-		SystemRole{"devsecops_admin", "Responsabile DevSecOps", []string{ElementRead, CommentWrite, DevsecopsAdmin}},
-		SystemRole{"security_ops", "Sicurezza operativa", []string{ElementRead, CommentWrite, DevsecopsVuln}},
+		SystemRole{"devsecops_admin", "Responsabile DevSecOps", []string{ElementRead, CommentWrite, DevsecopsAdmin, DevsecopsVuln}},
+		// Sicurezza operativa segnala anche rischi e incidenti (quinta ondata, risk.report).
+		SystemRole{"security_ops", "Sicurezza operativa", []string{ElementRead, CommentWrite, DevsecopsVuln, RiskReport}},
 	)
 	Implied[ArchWrite] = append(Implied[ArchWrite], DevsecopsAdmin)
-	Implied[DevsecopsAdmin] = append(Implied[DevsecopsAdmin], DevsecopsVuln)
 }

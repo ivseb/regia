@@ -30,7 +30,7 @@ export default {
 
   // Dati come scelta guidata (G32)
   "applicazione.data.legend": "Dati trattati",
-  "applicazione.data.hint": "Scegli tutti i tipi che l'applicazione conserva o elabora. La privacy li usa per riconoscere le violazioni di dati personali.",
+  "applicazione.data.hint": "Scegli tutti i tipi che l'applicazione conserva o elabora. La privacy li usa per riconoscere le violazioni di dati personali: anche i dati finanziari e le credenziali contano come personali, se non sono solo dell'azienda.",
   "applicazione.data.personali": "Personali",
   "applicazione.data.personali.hint": "nomi, contatti, anagrafiche, identificativi",
   "applicazione.data.particolari": "Particolari",
@@ -41,6 +41,9 @@ export default {
   "applicazione.data.finanziari.hint": "conti, carte, pagamenti",
   "applicazione.data.credenziali": "Credenziali",
   "applicazione.data.credenziali.hint": "password, chiavi, token di accesso",
+  "applicazione.data.aziendali": "Solo aziendali",
+  "applicazione.data.aziendali.box": "Solo dati aziendali, non di persone",
+  "applicazione.data.aziendali.hint": "conti dell'azienda, chiavi di servizio: la privacy non li conta come dati personali",
   "applicazione.data.nessuno": "Nessuno di questi",
   "applicazione.data.nessuno.hint": "solo dati pubblici, aggregati o tecnici",
 

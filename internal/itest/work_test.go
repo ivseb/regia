@@ -271,12 +271,11 @@ func TestWorkManagement(t *testing.T) {
 	for _, it := range []map[string]any{s1, s2, s3} {
 		dev.do("PUT", "/api/v1/work/elements/"+it["key"].(string)+"/sprint", map[string]any{"sprint": sp1["key"]}, http.StatusOK)
 	}
-	// Il referente del team ha il ruolo di sola lettura: non sposta le card, ma gli sprint del suo
-	// team li gestisce lui (terza ondata di correzioni di usabilità, G19). La pagina gli mostra i
-	// pulsanti degli sprint e gli dice a chi chiedere il permesso di modifica.
+	// Il referente del team ha il ruolo di sola lettura: gli sprint del suo team li gestisce lui
+	// (terza ondata, G19) e dalla quinta ondata li riempie anche (sposta e ordina le card).
 	lb := lead.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK)
-	if lb["can_manage"] != true || lb["can_work"] != false || lb["lead"] != true || len(lb["access_from"].([]any)) == 0 {
-		t.Fatalf("il referente in sola lettura gestisce gli sprint, non il lavoro: %v %v %v %v", lb["can_manage"], lb["can_work"], lb["lead"], lb["access_from"])
+	if lb["can_manage"] != true || lb["can_work"] != true || lb["lead"] != true {
+		t.Fatalf("il referente in sola lettura gestisce e riempie gli sprint: %v %v %v", lb["can_manage"], lb["can_work"], lb["lead"])
 	}
 	lead.do("PATCH", "/api/v1/work/sprints/"+sp2["key"].(string), map[string]any{"title": "Sprint 2"}, http.StatusOK)
 	// Lo sprint 2 non parte senza date; lo sprint 1 sì (lo avvia il referente), e poi nessun altro finché è attivo.

@@ -241,7 +241,8 @@ func TestReferenteGestisceGliSprint(t *testing.T) {
 	lead.do("POST", "/api/v1/work/sprints/"+key+"/reopen", map[string]any{"comment": "Serve ancora"}, http.StatusUnprocessableEntity) // è attivo
 	lead.do("POST", "/api/v1/work/sprints/"+key+"/close", map[string]any{"move_to": "backlog"}, http.StatusOK)
 	b := lead.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK)
-	if closed := b["closed"].([]any); len(closed) != 1 || closed[0].(map[string]any)["key"] != key || b["can_manage"] != true || b["can_work"] != false {
+	// Dalla quinta ondata il referente lavora anche sulle card del suo spazio (can_work).
+	if closed := b["closed"].([]any); len(closed) != 1 || closed[0].(map[string]any)["key"] != key || b["can_manage"] != true || b["can_work"] != true {
 		t.Fatalf("sprint chiusi da riaprire: %v %v %v", b["closed"], b["can_manage"], b["can_work"])
 	}
 	lettore.do("POST", "/api/v1/work/sprints/"+key+"/reopen", map[string]any{"comment": "Serve ancora"}, http.StatusForbidden)
@@ -260,8 +261,9 @@ func TestReferenteGestisceGliSprint(t *testing.T) {
 	if who != "Lead" || comment != "Manca la demo al cliente" {
 		t.Fatalf("storia della riapertura: %q %q", who, comment)
 	}
-	// Le card restano a chi ha il permesso di modifica.
-	lead.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Card"}, http.StatusForbidden)
+	// Le card: dalla quinta ondata il referente riempie lo sprint del suo team; chi legge e basta no.
+	lead.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Card"}, http.StatusCreated)
+	lettore.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Card"}, http.StatusForbidden)
 }
 
 func TestFoglioOreTrovaLeVociDiPiano(t *testing.T) {

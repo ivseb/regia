@@ -198,7 +198,11 @@ type ExceptionSummary struct {
 
 // View è la pagina del requisito.
 type View struct {
-	Requirement   *Info              `json:"requirement"`
+	Requirement *Info `json:"requirement"`
+	// Verifiers: chi ha davvero il ruolo di verificatore sull'elemento (persone e gruppi), quello che
+	// decide chi può verificare. La card «Chi verifica» legge questo (quinta ondata): il ruolo si
+	// cambia anche dalla scheda dei ruoli, non solo con il team o il ruolo del requisito.
+	Verifiers     []string           `json:"verifiers"`
 	Element       *engine.Element    `json:"element"`
 	Cells         []Cell             `json:"cells"`
 	Verifications []VerificationView `json:"verifications"`
@@ -286,6 +290,9 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	v.Can.Edit = (owner || writer) && slices.Contains([]string{StageProposed, StageAccepted}, info.Stage)
 	v.Can.Verify = verifier
+	if v.Verifiers, err = verifierNames(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
 	if v.Verifications, err = verifications(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
@@ -293,6 +300,39 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	return v, nil
+}
+
+// verifierNames: i nomi di chi ha il ruolo di verificatore sull'elemento (persone e gruppi).
+func verifierNames(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `select coalesce(m.display_name, g.name, '') from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
+		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
+		where sh.element_id = $1 order by 1`, elementID, RoleVerifier)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if out == nil {
+		out = []string{}
+	}
+	return out, err
+}
+
+// AlignVerifier riallinea il team verificatore del requisito dopo un cambio del ruolo dalla scheda
+// dei ruoli (rotta degli stakeholder): se ora il ruolo lo ha soltanto il gruppo di un team
+// valutatore, quel team diventa il verificatore del requisito, così modifica e card dicono lo
+// stesso. Negli altri casi (persone scelte a mano) la card legge comunque chi ha il ruolo.
+func AlignVerifier(ctx context.Context, tx pgx.Tx, elementID string) error {
+	_, err := tx.Exec(ctx, `update ext_requirement x set verifier_team_id = t.id, verifier_role = null
+		from review_teams t
+		where x.element_id = $1 and t.tenant_id = x.tenant_id
+		  and (select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		       where sh.element_id = $1) = 1
+		  and t.group_id = (select sh.group_id from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		       where sh.element_id = $1 and sh.group_id is not null limit 1)
+		  and x.verifier_team_id is distinct from t.id`, elementID, RoleVerifier)
+	return err
 }
 
 func verifications(ctx context.Context, tx pgx.Tx, requirementID string) ([]VerificationView, error) {

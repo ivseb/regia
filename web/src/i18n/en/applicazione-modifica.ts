@@ -28,7 +28,7 @@ export default {
   "applicazione.badDuration": "Write a number (decimals are fine), or leave it empty.",
 
   "applicazione.data.legend": "Data handled",
-  "applicazione.data.hint": "Choose every kind the application stores or processes. Privacy uses them to recognise personal data breaches.",
+  "applicazione.data.hint": "Choose every kind the application stores or processes. Privacy uses them to recognise personal data breaches: financial data and credentials count as personal too, unless they belong only to the company.",
   "applicazione.data.personali": "Personal",
   "applicazione.data.personali.hint": "names, contacts, personal records, identifiers",
   "applicazione.data.particolari": "Special categories",
@@ -39,6 +39,9 @@ export default {
   "applicazione.data.finanziari.hint": "accounts, cards, payments",
   "applicazione.data.credenziali": "Credentials",
   "applicazione.data.credenziali.hint": "passwords, keys, access tokens",
+  "applicazione.data.aziendali": "Company only",
+  "applicazione.data.aziendali.box": "Company data only, not about people",
+  "applicazione.data.aziendali.hint": "company accounts, service keys: privacy does not count them as personal data",
   "applicazione.data.nessuno": "None of these",
   "applicazione.data.nessuno.hint": "only public, aggregated or technical data",
 

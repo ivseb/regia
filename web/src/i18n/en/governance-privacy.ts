@@ -10,7 +10,7 @@ export default {
   "governance.privacy.tab.dpia": "DPIA",
   "governance.privacy.tab.violazioni": "Breaches",
   "governance.privacy.tab.flussi": "Data flows",
-  "governance.privacy.legalNote": "GDPR references (Arts. 6, 30, 33 and 35): to be verified by a person before official use.",
+  "governance.privacy.legalNote": "GDPR references (Arts. 6, 30, 33 and 35): have the DPO or the legal office check them before using them in official documents.",
   "governance.privacy.save": "Save",
   "governance.privacy.close": "Close",
   "governance.privacy.delete": "Delete",

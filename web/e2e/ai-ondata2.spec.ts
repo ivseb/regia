@@ -34,7 +34,7 @@ async function enableFake(req: APIRequestContext, extra: Record<string, unknown>
 async function openGraph(page: Page) {
   await page.getByTestId("apri-assistente").click();
   const panel = page.getByTestId("assistente");
-  await panel.getByRole("radio", { name: "Domanda sul grafo" }).click();
+  await panel.getByRole("radio", { name: "Domanda sui collegamenti" }).click();
   return panel;
 }
 

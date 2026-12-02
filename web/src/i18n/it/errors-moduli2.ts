@@ -225,5 +225,7 @@ export default {
   "errors.validation.work.week_not_approved": "La settimana non è approvata: le ore si correggono direttamente.",
   "errors.validation.work.no_correction": "Per questa settimana non c'è una richiesta di correzione.",
   "errors.validation.work.sprint_reopen_closed": "Si riapre solo uno sprint chiuso.",
+  "errors.validation.work.sprint_cancel_open": "Si annulla solo uno sprint pianificato o attivo.",
+  "errors.validation.work.sprint_cancel_active_process": "Il processo dello sprint non prevede di annullare uno sprint attivo: chi amministra i processi applica la proposta dalla scheda dello sprint.",
   "errors.validation.work.week_submitted": "La settimana del {date} è stata inviata: richiamala per modificarla.",
 } satisfies Source;

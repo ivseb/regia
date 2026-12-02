@@ -972,7 +972,11 @@ function ArchivedSpaces() {
   );
 }
 
-function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: string; items: import("../knowledgeApi").Template[]; canCreate: boolean; error: unknown }) {
+/**
+ * I modelli di pagina: quelli di uno spazio (impostazioni dello spazio) o, con spaceKey null, quelli
+ * comuni a tutti gli spazi (pagina «Modelli comuni dei documenti» delle impostazioni).
+ */
+export function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: string | null; items: import("../knowledgeApi").Template[]; canCreate: boolean; error: unknown }) {
   const t = useT();
   const qc = useQueryClient();
   // Revisione periodica in mesi (0 = nessuna) e archiviazione (verifica di usabilità, F17).
@@ -981,9 +985,11 @@ function TemplatesSection({ spaceKey, items, canCreate, error }: { spaceKey: str
     mutationFn: () =>
       edit!.id
         ? kb.updateTemplate(edit!.id, { name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled, review_months: edit!.review, archived: edit!.archived })
-        : kb.createTemplate(spaceKey, { key: edit!.key, name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled, review_months: edit!.review || null }),
+        : spaceKey === null
+          ? kb.createCommonTemplate({ key: edit!.key, name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled, review_months: edit!.review || null })
+          : kb.createTemplate(spaceKey, { key: edit!.key, name: edit!.name, description: edit!.description, body: edit!.body, controlled: edit!.controlled, review_months: edit!.review || null }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["kb", "templates", spaceKey] });
+      qc.invalidateQueries({ queryKey: ["kb", "templates"] });
       setEdit(null);
     },
   });

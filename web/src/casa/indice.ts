@@ -44,6 +44,8 @@ const DEFS: Def[] = [
   { id: "coinvolgi", goal: "processes", to: "/configurazione/coinvolgi", perms: ["tenant.admin", "process.admin"] },
   { id: "prova", goal: "organization", to: "/configurazione/prova", perms: ["tenant.admin"] },
   { id: "spaces", goal: "organization", to: "/documenti", perms: ["element.read"], editPerms: ["element.write", "tenant.admin"] },
+  // Modelli comuni a tutti gli spazi: anche per chi ha solo l'area «Documenti» (quinta ondata).
+  { id: "docTemplates", goal: "organization", to: "/documenti/modelli-comuni", perms: ["tenant.admin"], areas: ["documents"], keywords: "casa.indice.e.docTemplates.k" },
   { id: "types", goal: "types", to: "/configurazione/tipi", perms: ["tenant.admin"] },
   { id: "fields", goal: "types", to: "/configurazione/campi", perms: ["fields.admin", "tenant.admin"], keywords: "casa.indice.e.fields.k" },
   { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.processes.k" },

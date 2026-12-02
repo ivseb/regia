@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/requirements"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 )
@@ -347,6 +348,11 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		} else if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
 			return nil, err
 		}
+		if el.TypeKey == requirements.TypeKey && role == requirements.RoleVerifier {
+			if err := requirements.AlignVerifier(ctx, tx, el.ID); err != nil {
+				return nil, err
+			}
+		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.set", EntityType: el.TypeKey, EntityID: el.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 			return nil, err
@@ -388,6 +394,11 @@ func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request
 		}
 		if err := engine.RemoveStakeholder(engine.WithRoleReason(ctx, reason), tx, actor, el.ID, role, member, group); err != nil {
 			return nil, err
+		}
+		if el.TypeKey == requirements.TypeKey && role == requirements.RoleVerifier {
+			if err := requirements.AlignVerifier(ctx, tx, el.ID); err != nil {
+				return nil, err
+			}
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.remove", EntityType: el.TypeKey, EntityID: el.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,

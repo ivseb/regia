@@ -160,7 +160,7 @@ func pair(field string, m *Matrix, l, i *int) (*int16, *int16, error) {
 // e trattamento li decide poi il risk manager.
 func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RiskInput) (*RiskView, error) {
 	admin := actor.Has(PermAdmin)
-	if !admin && !actor.Has(rbac.ElementWrite) {
+	if !canReportRisk(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if !admin && (deref(in.OwnerID) != "" || in.ResidualLikelihood != nil || in.ResidualImpact != nil || in.Treatment != nil ||

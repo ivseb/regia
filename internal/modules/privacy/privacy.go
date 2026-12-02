@@ -112,7 +112,9 @@ func checkLen(field, s string, max int) error {
 
 // dataKinds dice quali tipi di dati dichiara la classificazione di un'applicazione (campo «Dati»
 // del catalogo, scelta guidata dalla verifica di usabilità G32): personali (anche particolari e
-// giudiziari), credenziali, finanziari. Un testo libero di prima si legge per parole chiave.
+// giudiziari, e dalla quinta ondata finanziari e credenziali, salvo l'indicazione «aziendali»:
+// architecture.HasPersonalData), credenziali, finanziari. Un testo libero di prima si legge per
+// parole chiave.
 func dataKinds(class string) (personal, credentials, financial bool) {
 	kinds, _ := architecture.ParseDataKinds(class)
 	return architecture.HasPersonalData(kinds), slices.Contains(kinds, architecture.DataCredentials), slices.Contains(kinds, architecture.DataFinancial)

@@ -31,8 +31,8 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canWork(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if actor, err = workActor(ctx, tx, actor, sp.ID); err != nil {
+		return nil, err
 	}
 	kinds, err := workItemTypes(ctx, tx, true)
 	if err != nil {
@@ -86,25 +86,26 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 // workItem carica un elemento di lavoro (epic, story, task, bug) verificando che l'attore
-// possa lavorarci.
-func (s *Service) workItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types ...string) (*engine.Element, error) {
+// possa lavorarci. Restituisce anche l'attore con cui fare l'operazione (workActor).
+func (s *Service) workItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types ...string) (*engine.Element, engine.Actor, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
-		return nil, err
+		return nil, actor, err
 	}
 	if len(types) == 0 {
 		types = []string{anyWork}
 	}
 	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, types); err != nil {
-		return nil, err
+		return nil, actor, err
 	} else if !ok {
 		names := expandTypes(ctx, tx, types)
-		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": names}, "operazione possibile solo su %s", names)
+		return nil, actor, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": names}, "operazione possibile solo su %s", names)
 	}
-	if ok, err := canWork(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	wa, err := workActor(ctx, tx, actor, el.SpaceID)
+	if err != nil {
+		return nil, actor, err
 	}
-	return el, nil
+	return el, wa, nil
 }
 
 // assignable: gli elementi a cui si può dare un responsabile persona. Oltre al lavoro dei team, le richieste
@@ -118,7 +119,7 @@ func (s *Service) Assignable(ctx context.Context, tx pgx.Tx, el *engine.Element)
 
 // SetAssignee cambia l'assegnatario (vuoto = nessuno). Version 0 = nessun controllo.
 func (s *Service) SetAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, memberID string, version int) (*engine.Element, error) {
-	el, err := s.workItem(ctx, tx, actor, ref, assignable...)
+	el, actor, err := s.workItem(ctx, tx, actor, ref, assignable...)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +177,7 @@ func (s *Service) setParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // PlanInSprint pianifica l'elemento in uno sprint dello stesso spazio (vuoto = backlog) e,
 // se indicati, lo mette tra after e before.
 func (s *Service) PlanInSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, sprint, after, before string) (*engine.Element, error) {
-	el, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
 	if err != nil {
 		return nil, err
 	}
