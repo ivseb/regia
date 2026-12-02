@@ -173,6 +173,8 @@ type Certification struct {
 	Path        string        `json:"path"` // indirizzo stabile della pagina, da mettere nella change
 	// EvidenceMapped: c'è almeno un controllo GRC mappato sulla sorgente «certification».
 	EvidenceMapped bool `json:"evidence_mapped"`
+	// CanLinkRequest: chi guarda può collegare il change a una richiesta (G22, change_link.go).
+	CanLinkRequest bool `json:"can_link_request"`
 }
 
 func canCertify(a engine.Actor) bool { return CanConfigure(a) || a.Has(PermWrite) }
@@ -425,6 +427,13 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if out.EvidenceMapped, err = s.certMapped(ctx, tx); err != nil {
+		return nil, err
+	}
+	cur, err := changeRequestID(ctx, tx, ch.ID)
+	if err != nil {
+		return nil, err
+	}
+	if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, cur); err != nil {
 		return nil, err
 	}
 	if version != "" {

@@ -69,6 +69,8 @@ type ReleaseDetail struct {
 	Hidden int `json:"hidden"`
 	// Commits: commit legati a un elemento nella finestra (anche quelli degli elementi nascosti).
 	Commits int `json:"commits"`
+	// CanLinkRequest: chi guarda può collegare il change del rilascio a una richiesta (G22).
+	CanLinkRequest bool `json:"can_link_request"`
 }
 
 const maxReleaseItems = 500
@@ -89,6 +91,11 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, engine.ErrNotFound
 	}
 	out := &ReleaseDetail{Release: rels[0], Items: []ReleaseItem{}}
+	if ch := out.Release.Change; ch != nil {
+		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, deref(ch.RequestID)); err != nil {
+			return nil, err
+		}
+	}
 	items, w, total, err := s.releaseItems(ctx, tx, actor, id)
 	if err != nil {
 		return nil, err

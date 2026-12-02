@@ -209,13 +209,22 @@ type ChangeInput struct {
 	Title   *string `json:"title"`
 }
 
+// UpdateChange modifica un change. L'id può essere anche il numero del change o un suo alias. Il numero e il titolo li cambia solo
+// l'amministratore; la richiesta anche chi lavora sulla richiesta (G22): demand manager, PM o PMO
+// di quella già collegata e di quella nuova.
 func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ChangeInput) (*ChangeRef, error) {
-	if !CanConfigure(actor) {
+	admin := CanConfigure(actor)
+	if !admin && (in.Number != nil || in.Title != nil || in.Request == nil || !actor.Has(PermRead)) {
 		return nil, engine.ErrForbidden
 	}
 	if err := lock(ctx, tx, "dso/change"); err != nil {
 		return nil, err
 	}
+	found, err := findChangeID(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	id = found
 	var number string
 	var aliases []string
 	if err := tx.QueryRow(ctx, "select number, aliases from changes where id::text = $1 for update", id).Scan(&number, &aliases); err != nil {
@@ -259,6 +268,24 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				return nil, engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
 			}
 			req = rid
+		}
+		if !admin {
+			cur, err := changeRequestID(ctx, tx, id)
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range []string{cur, req} {
+				if r == "" || (r == cur && r == req) {
+					continue
+				}
+				ok, err := managesRequest(ctx, tx, actor, r)
+				if err != nil {
+					return nil, err
+				}
+				if !ok {
+					return nil, engine.ErrForbidden
+				}
+			}
 		}
 		var src any = "manual"
 		if req == "" {

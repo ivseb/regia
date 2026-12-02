@@ -6,6 +6,7 @@
 import { ProposteInAttesa } from "./QuattroOcchi";
 import { AzioneLink } from "./AzioniPronteLink";
 import { EntitySelect, Select } from "../select";
+import { FrameworkSelect, RequirementSelect } from "./RequirementPicker";
 import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -1347,22 +1348,26 @@ function RuleCard({
         </label>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{tr("governance.compliance.normativa")}</span>
-          <input className="field font-mono" value={rule.framework ?? ""} disabled={!canEdit} onChange={(e) => onChange({ framework: e.target.value })} /* i18n-ok: chiave della normativa */ placeholder="dora" />
+          <FrameworkSelect
+            value={rule.framework ?? ""}
+            disabled={!canEdit}
+            noneLabel="—"
+            onChange={(v) => onChange({ framework: v, refs: v === rule.framework ? rule.refs : [] })}
+            aria-label={tr("governance.compliance.normativa")}
+            data-testid="regola-normativa"
+          />
         </label>
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("governance.compliance.riferimenti_vuoto_tutti_i_requisiti")}</span>
-          <input
-            className="field font-mono"
-            value={(rule.refs ?? []).join(", ")}
+          <span className="label text-muted">{tr("selettori.regola.riferimenti")}</span>
+          <RequirementSelect
+            framework={rule.framework ?? ""}
+            multiple
+            value={rule.refs ?? []}
             disabled={!canEdit}
-            onChange={(e) =>
-              onChange({
-                refs: e.target.value
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              })
-            }
+            onChange={(refs) => onChange({ refs })}
+            placeholder={rule.framework ? tr("selettori.regola.tutti") : tr("selettori.req.primaNormativa")}
+            aria-label={tr("selettori.regola.riferimenti")}
+            data-testid="regola-riferimenti"
           />
         </label>
         <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0 md:col-span-3">

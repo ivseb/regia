@@ -13,6 +13,8 @@ import { testingApi, type CycleBrief, type CycleInput } from "../../testingApi";
 import { CountsBar, OutcomeTag, TestNav } from "./ui";
 
 export type CyclesSearch = { stato?: string; q?: string };
+/** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
+type Known = { change_known?: boolean };
 
 export function CyclesPage({ search }: { search: CyclesSearch }) {
   const t = useT();
@@ -158,12 +160,21 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
     description: cycle?.description ?? "",
   });
   const set = (k: keyof CycleInput, v: string) => setF((x) => ({ ...x, [k]: v }));
+  // Il numero di change che Regia non conosce (G30): un refuso stacca i test da certificazione e gate.
+  // Dopo il salvataggio il dialogo resta aperto con l'avviso, finché non si corregge o si conferma.
+  const [unknown, setUnknown] = useState<{ id: string; number: string } | null>(
+    cycle && (cycle as Known).change_known === false ? { id: cycle.id, number: cycle.change_number } : null,
+  );
+  const done = (id: string) => {
+    onClose();
+    if (!cycle) void nav({ to: "/test/cicli/$id", params: { id } });
+  };
   const m = useMutation({
-    mutationFn: () => (cycle ? testingApi.updateCycle(cycle.id, f) : testingApi.createCycle(f)),
+    mutationFn: () => (cycle || unknown ? testingApi.updateCycle(cycle?.id ?? unknown!.id, f) : testingApi.createCycle(f)),
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["testing"] });
-      onClose();
-      if (!cycle) void nav({ to: "/test/cicli/$id", params: { id: c.id } });
+      if ((c as Known).change_known === false) setUnknown({ id: c.id, number: c.change_number });
+      else done(c.id);
     },
   });
   const field = (k: keyof CycleInput, label: string, extra: Record<string, unknown> = {}) => (
@@ -197,8 +208,17 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
           {field("version", t("testing.cycle.version"), { maxLength: 200 })}
           {field("environment", t("testing.cycle.environment"), { maxLength: 120 })}
         </div>
-        {field("change_number", t("testing.cycle.change"), { maxLength: 120, placeholder: "CHG0045120" })}
+        {/* i18n-ok: classi CSS, non testo */}
+        {field("change_number", t("testing.cycle.change"), { maxLength: 120, placeholder: "CHG0045120", className: "field font-mono uppercase" })}
         <span className="-mt-2 text-[12px] text-muted">{t("testing.cycle.changeHint")}</span>
+        {unknown && unknown.number === (f.change_number ?? "").trim().toUpperCase() && (
+          <div role="alert" className="-mt-1 flex flex-col gap-1.5 border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="change-sconosciuto">
+            <span className="text-[13px]">{t("selettori.ciclo.sconosciuto", { number: unknown.number })}</span>
+            <button type="button" className="btn self-start" onClick={() => done(unknown.id)}>
+              {t("selettori.ciclo.vaBene")}
+            </button>
+          </div>
+        )}
         <div className="grid gap-3 md:grid-cols-2">
           {field("starts_on", t("testing.cycle.startsOn"), { type: "date" })}
           {field("ends_on", t("testing.cycle.endsOn"), { type: "date" })}

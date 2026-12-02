@@ -761,7 +761,18 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
           if (ref.trim()) add.mutate(ref.trim());
         }}
       >
-        <input className="field max-w-48 font-mono text-[12.5px]" placeholder="DEM-12" aria-label={t("lavoro.governance.addKeyAria")} value={ref} onChange={(e) => setRef(e.target.value)} />
+        {/* Il punto per nome (G30): richieste e progetti, senza digitare la chiave. */}
+        <EntitySelect
+          kind="element"
+          types={["business_request", "project"]}
+          memory="punto-seduta"
+          className="field max-w-sm"
+          placeholder={t("selettori.seduta.cerca")}
+          aria-label={t("selettori.seduta.punto")}
+          value={ref}
+          onChange={setRef}
+          data-testid="punto-seduta"
+        />
         <button className="btn" disabled={add.isPending || !ref.trim()}>
           {t("lavoro.governance.addItem")}
         </button>

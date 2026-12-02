@@ -15,6 +15,7 @@ import type { CheckResult } from "../devsecopsApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { Select } from "../select";
+import { ChangeRequestLink } from "./ChangeRequestLink";
 import { crumbs } from "../crumbs";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -101,15 +102,20 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
   const v = c.version;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="m-0 min-w-0 break-words">
-        {req ? (
-          <>
-            <Link to="/e/$key" params={{ key: req.key }} className="font-mono">{t("rilasci.certificazione.richiesta", { key: req.key })}</Link> {req.title}
-          </>
-        ) : (
-          <span className="text-muted">{t("rilasci.certificazione.senzaRichiesta")}</span>
-        )}
-      </p>
+      {/* Dal vivo, chi lavora sulla richiesta collega il change qui (G22). */}
+      {!print && !v && c.can_link_request ? (
+        <ChangeRequestLink number={c.change.number} request={req} canLink emptyText={t("rilasci.certificazione.senzaRichiesta")} />
+      ) : (
+        <p className="m-0 min-w-0 break-words">
+          {req ? (
+            <>
+              <Link to="/e/$key" params={{ key: req.key }} className="font-mono">{t("rilasci.certificazione.richiesta", { key: req.key })}</Link> {req.title}
+            </>
+          ) : (
+            <span className="text-muted">{t("rilasci.certificazione.senzaRichiesta")}</span>
+          )}
+        </p>
+      )}
       <p className={`m-0 min-w-0 break-words ${print ? "" : "text-[13px]"} text-muted`}>
         {statusText(t, c)}
         {v && (

@@ -271,19 +271,20 @@ function AcceptForm({ refKey, onDone }: { refKey: string; onDone: () => void }) 
   );
 }
 
-function LinkPicker({ placeholder, onPick, busy }: { placeholder: string; onPick: (ref: string) => void; busy?: boolean }) {
+/** Collegamento per nome (G30): cerca fra gli elementi dei tipi ammessi, niente chiavi da digitare. */
+function LinkPicker({ placeholder, types, onPick, busy, testId }: { placeholder: string; types: string[]; onPick: (ref: string) => void; busy?: boolean; testId?: string }) {
   const [v, setV] = useState("");
   return (
     <form
       className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (v.trim()) onPick(v.trim());
+        if (v) onPick(v);
         setV("");
       }}
     >
-      <input className="field max-w-xs font-mono" aria-label={placeholder} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value.toUpperCase())} />
-      <button className="btn" disabled={busy || !v.trim()}>{tr("governance.riskdetail.collega")}</button>
+      <EntitySelect kind="element" types={types} className="field max-w-sm" aria-label={placeholder} placeholder={placeholder} value={v} onChange={setV} data-testid={testId} />
+      <button className="btn" disabled={busy || !v}>{tr("governance.riskdetail.collega")}</button>
     </form>
   );
 }
@@ -296,7 +297,7 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
     <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.collegamenti_del_rischio")}>
       <SectionTitle>{tr("governance.riskdetail.esposti_al_rischio")}</SectionTitle>
       <RefList items={r.targets} empty={tr("governance.riskdetail.nessuna_applicazione_asset_o_fornitore")} onRemove={r.can.edit ? (x) => unlink.mutate(x.key) : undefined} busy={unlink.isPending} />
-      {r.can.edit && <LinkPicker placeholder={tr("governance.riskdetail.chiave_es_arc_3_o")} onPick={(k) => link.mutate(k)} busy={link.isPending} />}
+      {r.can.edit && <LinkPicker placeholder={tr("selettori.rischio.esposti")} types={["application", "logical_asset", "ict_provider", "control"]} onPick={(k) => link.mutate(k)} busy={link.isPending} testId="collega-esposto" />}
       <RiskControlsPanel refKey={refKey} onUnlink={r.can.edit ? (k) => unlink.mutate(k) : undefined} busy={unlink.isPending} />
       <ErrorNote error={link.error ?? unlink.error} />
     </section>
@@ -764,7 +765,7 @@ function Impacted({ x, refKey }: { x: IncidentView; refKey: string }) {
           <RefList items={x.risks} empty="" onRemove={x.can.manage ? (r) => unlink.mutate(r.key) : undefined} />
         </>
       )}
-      {x.can.manage && <LinkPicker placeholder={tr("governance.riskdetail.applicazione_asset_o_rischio")} onPick={(k) => link.mutate(k)} busy={link.isPending} />}
+      {x.can.manage && <LinkPicker placeholder={tr("selettori.rischio.impattati")} types={["application", "logical_asset", "risk"]} onPick={(k) => link.mutate(k)} busy={link.isPending} testId="collega-impattato" />}
       <ErrorNote error={link.error ?? unlink.error} />
     </section>
   );

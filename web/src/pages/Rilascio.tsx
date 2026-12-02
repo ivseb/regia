@@ -14,6 +14,7 @@ import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { Markdown } from "../markdown";
 import { useT } from "../i18n/react";
 import { crumbs } from "../crumbs";
+import { ChangeRequestLink } from "./ChangeRequestLink";
 
 const GROUPS = NOTE_GROUPS;
 
@@ -90,8 +91,8 @@ function ReleaseBody({ d }: { d: ReleaseDetail }) {
           <p className="m-0 text-[13px]">
             {/* Quando il numero della change è la chiave della richiesta (change legata per chiave),
                 si mostra una volta sola, come link alla richiesta. */}
-            {r.change.request_key !== r.change.number && <span className="font-mono">{r.change.number}</span>}
-            {r.change.request_key && (
+            {(d.can_link_request || r.change.request_key !== r.change.number) && <span className="font-mono">{r.change.number}</span>}
+            {r.change.request_key && !d.can_link_request && (
               <>
                 {r.change.request_key !== r.change.number && " · "}
                 <Link to="/e/$key" params={{ key: r.change.request_key }}>
@@ -104,6 +105,15 @@ function ReleaseBody({ d }: { d: ReleaseDetail }) {
               {t("rilasci.certificazione")}
             </Link>
           </p>
+        )}
+        {/* Chi lavora sulla richiesta collega qui il change del rilascio (G22). */}
+        {r.change && d.can_link_request && (
+          <ChangeRequestLink
+            number={r.change.number}
+            request={r.change.request_key ? { key: r.change.request_key, title: r.change.request_title ?? "" } : null}
+            canLink
+            className="text-[13px]"
+          />
         )}
         <p className="m-0 text-[13px] text-muted" data-testid="finestra-rilascio">
           {w.from

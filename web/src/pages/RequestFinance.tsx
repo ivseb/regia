@@ -39,19 +39,36 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
     { label: t("budget.reqfin.committed"), value: money(d.committed_cents, cur), note: t("budget.reqfin.committedNote") },
   ];
   const empty = d.approved_cents == null && d.pending_cents == null && !d.actual_cents && !d.committed_cents;
+  const draft = d.budgets.some((b) => b.status === "draft");
+  const open = d.budgets.some((b) => b.status === "submitted");
   return (
     <section className="flex flex-col gap-3" aria-label={t("budget.reqfin.title")}>
       <SectionTitle
         aside={
           d.can_see_details ? (
-            <Link to="/finanza" search={{ tab: "costi", richiesta: key }} className="text-[12px] text-accent underline">
-              {t("budget.reqfin.detail")}
-            </Link>
+            <span className="flex flex-wrap gap-x-3">
+              {/* «Dettaglio» porta al budget della richiesta (G18); i costi restano a un clic. */}
+              <Link to="/finanza" search={{ richiesta: key }} className="text-[12px] text-accent underline">
+                {t("budget.reqfin.detail")}
+              </Link>
+              <Link to="/finanza" search={{ tab: "costi", richiesta: key }} className="text-[12px] text-accent underline">
+                {t("selettori.budget.costi")}
+              </Link>
+            </span>
           ) : undefined
         }
       >
         {t("budget.reqfin.title")}
       </SectionTitle>
+      {/* Percorso guidato (G18): dalla richiesta al modulo del budget già compilato con richiesta ed esercizio. */}
+      {d.can_edit && d.can_see_details && !open && (d.approved_cents == null || draft) && (
+        <p className="m-0 flex flex-wrap items-center gap-3" data-rimedio="budget">
+          <Link to="/finanza" search={{ richiesta: key }} className="btn btn-primary no-underline" data-testid="prepara-budget">
+            {draft ? t("selettori.budget.completa") : t("selettori.budget.prepara")}
+          </Link>
+          <span className="text-[12.5px] text-muted">{draft ? t("selettori.budget.completaAiuto") : t("selettori.budget.preparaAiuto")}</span>
+        </p>
+      )}
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
         {numbers.map((n) => (
           <div key={n.label} className="flex flex-col gap-0.5 border-l-2 border-hair pl-2.5">

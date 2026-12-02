@@ -1,14 +1,16 @@
 import { EntitySelect, Select } from "../select";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ApiError,
+  api,
   financeApi,
   type Budget,
   type BudgetKind,
   type CostFilter,
   type FinOverview,
+  type FinOverviewBudget,
   type ImportMapping,
   type ImportRun,
   type ImportTarget,
@@ -28,6 +30,7 @@ import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, kindLabel, methodLabel,
 import { crumbs } from "../crumbs";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
+import { COST_TYPES, ElementPick } from "./budget/ElementPick";
 
 // Pagina Finanza (demand.md §9-10, schermate D08 e D09): esercizi, budget e trasferimenti;
 // voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
@@ -146,6 +149,17 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   }, [current, fyID]);
   const fy = ov.fiscal_years.find((f) => f.id === fyID);
   const [selected, setSelected] = useState<string | null>(null);
+  // Percorso guidato dalla richiesta (G18): con «?richiesta=» si apre l'esercizio giusto (quello del
+  // budget già avviato, o del periodo di competenza della richiesta) e la bozza aperta o il modulo nuovo.
+  const guide = useBudgetGuide(ov, richiesta);
+  const guided = useRef("");
+  useEffect(() => {
+    // Una volta per richiesta: dopo, l'esercizio e la riga scelti a mano restano.
+    if (!guide || guided.current === richiesta) return;
+    guided.current = richiesta ?? "";
+    if (guide.fiscalYearId) setFY(guide.fiscalYearId);
+    setSelected(guide.openBudgetId);
+  }, [guide, richiesta]);
   const budgets = useQuery({
     queryKey: ["finance", "budgets", fyID, richiesta ?? ""],
     queryFn: () => financeApi.budgets({ fiscal_year: fyID, element: richiesta }),
@@ -256,7 +270,16 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             ))}
           </Table>
           {selected && <BudgetDetail id={selected} ov={ov} onClose={() => setSelected(null)} onSelect={setSelected} />}
-          {ov.can_write && <NewBudget ov={ov} fyID={fy.id} richiesta={richiesta} onCreated={setSelected} />}
+          {ov.can_write && (
+            <NewBudget
+              key={`${fy.id}-${richiesta ?? ""}`}
+              ov={ov}
+              fyID={fy.id}
+              richiesta={richiesta}
+              startOpen={!!guide && !guide.openBudgetId && guide.fiscalYearId === fy.id && !guide.hasBudgetIn.includes(fy.id)}
+              onCreated={setSelected}
+            />
+          )}
         </section>
       )}
       {fy && <Transfers ov={ov} fyID={fy.id} budgets={budgets.data?.items ?? []} />}
@@ -500,7 +523,34 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
   );
 }
 
-function NewBudget({ ov, fyID, richiesta, onCreated }: { ov: FinOverview; fyID: string; richiesta?: string; onCreated: (id: string) => void }) {
+/** Da dove parte il percorso guidato di una richiesta: esercizio, bozza già aperta, esercizi con un budget. */
+type BudgetGuide = { fiscalYearId: string | undefined; openBudgetId: string | null; hasBudgetIn: string[] };
+
+function useBudgetGuide(ov: FinOverview, richiesta?: string): BudgetGuide | null {
+  const mine = useQuery({
+    queryKey: ["finance", "budgets", "element", richiesta ?? ""],
+    queryFn: () => financeApi.budgets({ element: richiesta, all: true }),
+    enabled: !!richiesta,
+  });
+  const el = useQuery({ queryKey: ["element", richiesta ?? ""], queryFn: () => api.element(richiesta!), enabled: !!richiesta, retry: false });
+  return useMemo(() => {
+    if (!richiesta || !mine.data || el.isPending) return null;
+    const items = mine.data.items;
+    const open = items.find((b) => b.status === "draft" || b.status === "submitted");
+    const periodId = el.data?.demand?.budget_period_id;
+    const periodFY = periodId ? (ov as FinOverviewBudget).periods?.find((p) => p.id === periodId)?.fiscal_year_id : undefined;
+    const usable = (id?: string) => (id && ov.fiscal_years.some((f) => f.id === id && f.status !== "closed") ? id : undefined);
+    const today_ = today();
+    const current = ov.fiscal_years.find((f) => f.start_date <= today_ && f.end_date >= today_ && f.status !== "closed")?.id;
+    return {
+      fiscalYearId: open?.fiscal_year_id ?? usable(periodFY) ?? usable(items[0]?.fiscal_year_id) ?? current,
+      openBudgetId: open?.id ?? null,
+      hasBudgetIn: [...new Set(items.map((b) => b.fiscal_year_id))],
+    };
+  }, [richiesta, mine.data, el.isPending, el.data, ov]);
+}
+
+function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverview; fyID: string; richiesta?: string; startOpen?: boolean; onCreated: (id: string) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [element, setElement] = useState(richiesta ?? "");
@@ -508,8 +558,28 @@ function NewBudget({ ov, fyID, richiesta, onCreated }: { ov: FinOverview; fyID: 
   const [allocId, setAllocId] = useState("");
   const invalidate = useInvalidate();
   const pers = ov.categories.find((c) => c.code === "PERS")?.id ?? ov.categories[0]?.id ?? "";
+  const start = () => {
+    setOpen(true);
+    setLines([{ cost_category_id: pers, funding_source_id: "", period: "", amount: "", note: "" }]);
+  };
+  useEffect(() => {
+    if (startOpen) start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startOpen]);
+  // «Crea e invia» (G18): la bozza nasce e va subito in approvazione, un passo invece di due.
   const create = useMutation({
-    mutationFn: () => financeApi.createBudget({ element: element.trim(), fiscal_year_id: fyID, kind: "requested", lines: lines.map(fromEdit), allocation_id: allocId || null }),
+    mutationFn: async (send: boolean) => {
+      const b = await financeApi.createBudget({ element, fiscal_year_id: fyID, kind: "requested", lines: lines.map(fromEdit), allocation_id: allocId || null });
+      if (!send) return b;
+      try {
+        return await financeApi.submitBudget(b.id);
+      } catch (e) {
+        // La bozza c'è: si apre il dettaglio con l'errore dell'invio, senza crearne un'altra.
+        invalidate();
+        onCreated(b.id);
+        throw e;
+      }
+    },
     onSuccess: (b) => {
       invalidate();
       setOpen(false);
@@ -520,35 +590,34 @@ function NewBudget({ ov, fyID, richiesta, onCreated }: { ov: FinOverview; fyID: 
   });
   if (!open)
     return (
-      <button
-        className="btn self-start"
-        onClick={() => {
-          setOpen(true);
-          setLines([{ cost_category_id: pers, funding_source_id: "", period: "", amount: "", note: "" }]);
-        }}
-      >
+      <button className="btn self-start" onClick={start}>
         {t("budget.fin.newBudget")}
       </button>
     );
+  const fy = ov.fiscal_years.find((f) => f.id === fyID);
   return (
-    <form className="flex flex-col gap-3 border-t-2 border-rule pt-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+    <form className="flex flex-col gap-3 border-t-2 border-rule pt-3" data-testid="nuovo-budget" onSubmit={(e) => { e.preventDefault(); create.mutate(false); }}>
       <h3 className="label m-0">{t("budget.fin.nuovoBudgetProposto")}</h3>
-      <Field label={t("budget.fin.richiestaOProgettoChiave")}>
-        <input className="field max-w-60 font-mono" required value={element} onChange={(e) => { setElement(e.target.value.toUpperCase()); setAllocId(""); }} />
+      {richiesta && <p className="m-0 text-[12.5px] text-muted">{t("selettori.budget.guida", { fy: fy?.name ?? "" })}</p>}
+      <Field label={t("selettori.budget.elemento")}>
+        <ElementPick className="field max-w-md" required value={element} onChange={(v) => { setElement(v); setAllocId(""); }} aria-label={t("selettori.budget.elemento")} data-testid="budget-elemento" />
       </Field>
       <BudgetSource
         cur={ov.settings.base_currency}
         canWrite
         kind="requested"
         lines={sourceLines(lines)}
-        element={/^[A-Z][A-Z0-9_]*-\d+$/.test(element.trim()) ? element.trim() : ""}
+        element={element}
         fiscalYear={fyID}
         value={allocId}
         onChange={setAllocId}
       />
       <LinesEditor ov={ov} lines={lines} setLines={setLines} />
-      <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={create.isPending}>{t("budget.fin.creaLaBozza")}</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary" disabled={create.isPending || !element || lines.length === 0} onClick={() => create.mutate(true)}>
+          {t("selettori.budget.creaEInvia")}
+        </button>
+        <button className="btn" disabled={create.isPending || !element}>{t("budget.fin.creaLaBozza")}</button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>{t("budget.fin.annulla")}</button>
       </div>
       <ErrorNote error={create.error} />
@@ -690,7 +759,7 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         onSubmit={(e) => { e.preventDefault(); setFilter(draft); }}
         aria-label={t("budget.fin.filtri")}
       >
-        <Field label={t("budget.fin.richiesta")}><input className="field font-mono" placeholder="DEM-12" value={draft.element ?? ""} onChange={(e) => set("element", e.target.value.toUpperCase())} /></Field>
+        <Field label={t("budget.fin.richiesta")}><ElementPick types={COST_TYPES} noneLabel="—" value={draft.element ?? ""} onChange={(v) => set("element", v)} aria-label={t("budget.fin.richiesta")} /></Field>
         <Field label={t("budget.fin.categoria")}>
           <Select className="field" value={draft.category ?? ""} onChange={(e) => set("category", e.target.value)}>
             <option value="">{t("budget.fin.tutte")}</option>
@@ -814,7 +883,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   return (
     <form className="grid gap-3 border-t-2 border-rule pt-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
       <h3 className="label m-0 sm:col-span-2 lg:col-span-4">{t("budget.fin.nuovaVoceDiCosto")}</h3>
-      <Field label={t("budget.fin.richiesta")}><input className="field font-mono" required value={f.element} onChange={(e) => setF({ ...f, element: e.target.value.toUpperCase() })} /></Field>
+      <Field label={t("budget.fin.richiesta")}><ElementPick types={COST_TYPES} required value={f.element} onChange={(v) => setF({ ...f, element: v })} aria-label={t("budget.fin.richiesta")} /></Field>
       <Field label={t("budget.fin.categoria")}>
         <Select className="field" value={f.cost_category_id} onChange={(e) => setF({ ...f, cost_category_id: e.target.value })}>
           {ov.categories.filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -1342,7 +1411,7 @@ function WorkLogForm({ richiesta }: { richiesta?: string }) {
   });
   return (
     <form className="grid gap-3 border-t border-hair pt-3 sm:grid-cols-3 lg:grid-cols-[8rem_minmax(0,1fr)_9rem_5rem_8rem_auto_auto] lg:items-end" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <Field label={t("budget.fin.richiesta")}><input className="field font-mono" required value={f.element} onChange={(e) => setF({ ...f, element: e.target.value.toUpperCase() })} /></Field>
+      <Field label={t("budget.fin.richiesta")}><ElementPick types={COST_TYPES} required value={f.element} onChange={(v) => setF({ ...f, element: v })} aria-label={t("budget.fin.richiesta")} /></Field>
       <Field label={t("budget.fin.persona")}>
         <EntitySelect kind="member" noneLabel={t("budget.fin.me")} className="field" value={f.member_id} onChange={(v) => setF({ ...f, member_id: v })} />
       </Field>
@@ -1399,7 +1468,7 @@ function EVTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         </Table>
         {ov.can_write && (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); on.mutate(); }}>
-            <Field label={t("budget.fin.attivaSuUnaRichiesta")}><input className="field w-40 font-mono" placeholder="DEM-12" required value={activate} onChange={(e) => setActivate(e.target.value.toUpperCase())} /></Field>
+            <Field label={t("budget.fin.attivaSuUnaRichiesta")}><ElementPick className="field w-72" required value={activate} onChange={setActivate} aria-label={t("budget.fin.attivaSuUnaRichiesta")} /></Field>
             <button className="btn" disabled={on.isPending}>{t("budget.fin.attiva")}</button>
             <ErrorNote error={on.error} />
           </form>

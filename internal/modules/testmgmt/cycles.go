@@ -191,6 +191,21 @@ type CycleView struct {
 		Edit    bool `json:"edit"`
 		Execute bool `json:"execute"`
 	} `json:"can"`
+	// ChangeKnown: esiste un change con quel numero (o alias). Un refuso stacca i test dalla
+	// certificazione e dal gate: l'interfaccia lo avvisa (G30). Assente senza numero.
+	ChangeKnown *bool `json:"change_known,omitempty"`
+}
+
+// changeKnown dice se il numero è quello di un change noto (dalla pipeline o messo a mano).
+func changeKnown(ctx context.Context, tx pgx.Tx, number string) (*bool, error) {
+	if number == "" {
+		return nil, nil
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from changes where number = upper($1) or upper($1) = any(aliases))`, number).Scan(&ok); err != nil {
+		return nil, err
+	}
+	return &ok, nil
 }
 
 func (s *Service) cycleRow(ctx context.Context, tx pgx.Tx, id string) (*CycleView, error) {
@@ -218,6 +233,9 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	}
 	v, err := s.cycleRow(ctx, tx, id)
 	if err != nil {
+		return nil, err
+	}
+	if v.ChangeKnown, err = changeKnown(ctx, tx, v.ChangeNumber); err != nil {
 		return nil, err
 	}
 	v.Items, v.Defects = []CycleItem{}, []DefectBrief{}
