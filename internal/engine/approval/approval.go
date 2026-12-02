@@ -514,6 +514,8 @@ type StepView struct {
 	ReassignedBy   *string    `json:"reassigned_by"`   // nome di chi l'ha riassegnato
 	ReassignedAt   *time.Time `json:"reassigned_at"`
 	ReassignReason *string    `json:"reassign_reason"`
+	// OnBehalfOf: nome di chi l'attore sostituisce, se può decidere il passo solo per sostituzione.
+	OnBehalfOf *string `json:"on_behalf_of,omitempty"`
 }
 
 type RequestView struct {
@@ -581,11 +583,16 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 			for j := range steps {
 				if steps[j].Decision == "pending" && steps[j].Ordinal == active {
-					ok, _, err := mayDecide(ctx, tx, steps[j].ID, actor.MemberID)
+					ok, from, err := mayDecide(ctx, tx, steps[j].ID, actor.MemberID)
 					if err != nil {
 						return nil, err
 					}
 					steps[j].CanDecide = ok && !selfRequested[reqs[i].ID]
+					if steps[j].CanDecide {
+						if steps[j].OnBehalfOf, err = delegatorName(ctx, tx, from); err != nil {
+							return nil, err
+						}
+					}
 				}
 			}
 		}
@@ -611,6 +618,8 @@ type InboxItem struct {
 	ApprovalSubject string  `json:"approval_subject"`
 	TimesheetMember *string `json:"timesheet_member"`
 	TimesheetWeek   *string `json:"timesheet_week"`
+	// OnBehalfOf: nome di chi l'attore sostituisce, se il passo arriva solo per sostituzione (sostituti.go).
+	OnBehalfOf *string `json:"on_behalf_of" db:"-"`
 }
 
 // Inbox: passi attivi che l'attore può decidere, direttamente o per delega.
@@ -653,6 +662,9 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[InboxItem])
 	if out == nil {
 		out = []InboxItem{}
+	}
+	if err == nil {
+		err = markOnBehalf(ctx, tx, actor, out)
 	}
 	return out, err
 }

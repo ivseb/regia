@@ -18,6 +18,8 @@ const MfaSection = lazy(() => import("./Mfa").then((m) => ({ default: m.MfaSecti
 // App collegate con OAuth al server MCP (AppCollegate.tsx).
 const ConnectedApps = lazy(() => import("./AppCollegate").then((m) => ({ default: m.ConnectedApps })));
 const LanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.LanguageSection })));
+// «Quando sei assente»: sostituti per assenza (Sostituti.tsx).
+const SostitutiSection = lazy(() => import("./Sostituti").then((m) => ({ default: m.SostitutiSection })));
 const TenantLanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })));
 
 // Profilo: dati dell'account, metodo di accesso e token API personali (piano, passo 15).
@@ -100,6 +102,11 @@ export function Profile() {
             </dl>
           )}
         </section>
+        {me.data?.active_tenant && me.data.active_tenant.member_type !== "requester" && (
+          <Suspense fallback={null}>
+            <SostitutiSection />
+          </Suspense>
+        )}
         {me.data?.active_tenant && (
           <section className="flex flex-col gap-2" data-testid="profilo-wiki">
             <SectionTitle>{t("ai.wiki.title")}</SectionTitle>

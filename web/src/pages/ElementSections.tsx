@@ -276,6 +276,7 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
       {!mode && <ReassignStep step={step} onDone={onDone} />}
       {step.can_decide && (
         <div data-decision className="flex flex-col gap-2 pl-4 md:pl-7">
+          {step.on_behalf_of && <p className="m-0 text-[12.5px] font-semibold text-flag">{t("sostituti.decide.onBehalf", { name: step.on_behalf_of })}</p>}
           {!mode ? (
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => decide.mutate("approved")}>{t("lavoro.elementsections.approve")}</button>

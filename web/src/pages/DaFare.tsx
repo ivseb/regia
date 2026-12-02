@@ -241,6 +241,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
+        {d.on_behalf_of && <Chip tone="flag">{t("sostituti.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
         {d.amount_cents != null && <Chip>{t("dafare.decision.amount", { amount: euro(d.amount_cents) })}</Chip>}
         {d.score != null && <Chip>{t("dafare.decision.score", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</Chip>}
         {d.position != null && <Chip>{t("dafare.decision.position", { pos: d.position, total: d.rank_total })}</Chip>}
