@@ -2,6 +2,42 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 3 dicembre 2026: secondo giro di correzioni di usabilità
+
+**Quello che scrivi non si perde.** I moduli tengono quello che hai scritto quando cambi scheda: dati della domanda, nuovo budget, contratto e SAL del fornitore, scadenza del progetto, BIA, test di continuità. Se esci dalla pagina con modifiche non salvate, Regia te lo chiede prima. Le risposte dei questionari si salvano anche se esci subito.
+
+**Niente doppioni, niente salti.**
+- Un doppio clic su «Crea» non crea più due elementi.
+- Il menu a tendina segue il pulsante anche quando la pagina si sposta.
+- I filtri di rischi e incidenti restano quando torni indietro.
+- Dopo un'eliminazione torni all'elenco da cui eri partito.
+
+**Foglio ore.** Puoi scrivere «2 ore» o «1 ora e mezza». Un testo che non si capisce resta nella cella con l'errore, invece di sparire.
+
+**Richiesta ferma per il budget.**
+- Compare in «Da fare» con il motivo e il rimedio.
+- Chi non apre la Finanza usa **Chiedi il budget alla finanza**, e chi prepara i budget lo trova in «Da fare».
+- La vista breve distingue il budget approvato da quello in preparazione.
+
+**Approvazioni.**
+- La stessa persona non decide più due passi della stessa approvazione, né quella che ha chiesto. Nelle organizzazioni con una sola persona attiva questa regola non si applica.
+- Da «Da fare», «Avvia l'esecuzione» chiede la stessa conferma della scheda.
+- Le condizioni si danno una per una, con responsabile e scadenza.
+- «Compila il campo» porta dritto al campo da compilare.
+- Il ruolo «Finanza e PMO» si chiama «Finanza».
+
+**Vulnerabilità, sprint, controlli.**
+- Le vulnerabilità critiche le chiude solo chi fa sicurezza: l'architetto configura le regole, ma non chiude.
+- Il referente del team riempie e annulla i suoi sprint.
+- Due esclusioni di perimetro di un controllo non si cancellano a vicenda, e chi approva legge nomi e motivi invece dei codici.
+
+**Dati e documenti.**
+- I dati finanziari e le credenziali contano come dati personali, a meno di indicare «solo dati aziendali».
+- I modelli comuni dei documenti si aprono dalle Impostazioni.
+- Requisiti, controlli e riferimenti normativi si scelgono da un elenco, invece di scrivere i codici.
+- Il registro di audit è scritto in parole.
+- «Sicurezza operativa» può segnalare rischi e incidenti, anche dal cruscotto.
+
 ## 2 dicembre 2026: vista breve di richiesta e progetto, e ultime rifiniture (correzioni di usabilità)
 
 **Vista breve.** Chi non pianifica, come lo sponsor, il richiedente o chi passa solo a dare un'occhiata, apre richieste e progetti nella **vista breve**. La vista mostra come va, cosa tocca a te, i numeri e chi è coinvolto. In testata si passa a **Mostra tutto**, e la scelta resta. Le schede hanno nomi più chiari («Dati, stima e budget», «Valutazioni dei team»). La panoramica del progetto parla a parole, con il «?» su baseline e SAL.
