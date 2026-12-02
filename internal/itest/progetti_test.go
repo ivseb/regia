@@ -90,6 +90,7 @@ func TestProjects(t *testing.T) {
 		t.Fatalf("progetto prima dell'approvazione: %v", got)
 	}
 	admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/project", nil, http.StatusUnprocessableEntity)
+	budgetApprovato(t, br["id"].(string)) // si chiede l'approvazione con il budget approvato (N2)
 	for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 		admin.do("POST", "/api/v1/elements/"+br["id"].(string)+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}
@@ -307,6 +308,7 @@ func TestProjects(t *testing.T) {
 	admin.do("PUT", "/api/v1/projects/settings", map[string]any{"auto_from_request": false}, http.StatusOK)
 	br2 := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta di prima", "sponsor_id": sponsor.member, "estimate_high_cents": 1000000}, http.StatusCreated)
 	admin.do("POST", "/api/v1/demand/requests/"+br2["key"].(string)+"/impacts", map[string]any{"application_id": apps["BE"], "estimate_effort_days": 3}, http.StatusCreated)
+	budgetApprovato(t, br2["id"].(string)) // si chiede l'approvazione con il budget approvato (N2)
 	for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 		admin.do("POST", "/api/v1/elements/"+br2["id"].(string)+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}

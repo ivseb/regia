@@ -105,8 +105,12 @@ export function Describe({ n }: { n: Notification }) {
     case "role":
       return R(p.group ? "role.group" : "role.user", { role: str(p.role_name).toLowerCase() });
     case "phase":
+      if (p.withdrawn) return R("phase.withdrawn", { from: str(p.from), to: str(p.to), comment: str(p.comment) });
+      if (p.comment) return R("phase.comment", { from: str(p.from), to: str(p.to), comment: str(p.comment) });
       return R("phase", { from: str(p.from), to: str(p.to) });
     case "approval":
+      if (ev === "withdrawn" || ev === "reminder" || ev === "overdue" || ev === "escalation")
+        return R(`approval.${ev}`, { stage: str(p.stage), reason: str(p.reason), due: str(p.due), waiting: str(p.waiting) });
       return R("approval", { stage: str(p.stage) });
     case "referent":
       return R("referent");

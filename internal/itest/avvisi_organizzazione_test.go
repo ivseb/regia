@@ -252,6 +252,7 @@ func TestAvvisiOrganizzazione(t *testing.T) {
 	// Evento «si apre un'approvazione»: la richiesta arriva in Approvazione.
 	resp.do("POST", rules, body("demand_standard", "approval_opened", "Approvazione", map[string]any{"message": "Serve il PMO"}), http.StatusCreated)
 	adm.do("PATCH", "/api/v1/demand/requests/"+newID, map[string]any{"estimate_low_cents": 8_000_000, "estimate_high_cents": 12_000_000, "estimate_effort_days": 140}, http.StatusNoContent)
+	budgetApprovato(t, newID) // si chiede l'approvazione con il budget approvato (N2)
 	for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 		adm.do("POST", "/api/v1/elements/"+newID+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}

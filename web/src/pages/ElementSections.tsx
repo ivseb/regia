@@ -3,15 +3,19 @@
 // della domanda e dell'applicazione, persone, approvazioni, storia.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ElementDetail, type Step, type TransitionView } from "../api";
+import { api, type ElementDetail, type GateResult, type Step, type TransitionView } from "../api";
 import { primaryFirst } from "../transitions";
-import { useMe } from "../shell";
-import { Criticality, ErrorNote, SectionTitle, ago, date, euro, euroRange } from "../ui";
+import { Criticality, ErrorNote, SectionTitle, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { ReassignStep, ReassignedNote } from "./RiassegnaPasso";
+import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
+import type { ApprovalRequestMore } from "../approvazioniApi";
+import { RemedyButton, type Remedy } from "./Rimedio";
+import { DatiDomanda } from "./DatiDomanda";
+import { BudgetInDecisione } from "./BudgetInDecisione";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -20,7 +24,11 @@ const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
 export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
   const tr = useT();
   const [pending, setPending] = useState<TransitionView | null>(null);
+  // Controlli di conferma non superati (gate «warn», es. budget non approvato all'avvio): si chiede prima.
+  const [confirming, setConfirming] = useState<TransitionView | null>(null);
   const [comment, setComment] = useState("");
+  const warningsOf = (tv: TransitionView) => (tv.gates as (GateResult & { warning?: boolean; remedy?: Remedy | null })[]).filter((g) => g.warning);
+  const start = (tv: TransitionView) => (tv.comment_required ? setPending(tv) : run.mutate(tv));
   const run = useMutation({
     mutationFn: (t: TransitionView) => api.transition(detail.element.id, t.to, comment),
     onSuccess: () => {
@@ -47,7 +55,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               disabled={run.isPending || blocked}
               aria-describedby={blocked ? gateId(t.to) : undefined}
               title={blocked ? t.blocked.join("; ") : undefined}
-              onClick={() => (t.comment_required ? setPending(t) : run.mutate(t))}
+              onClick={() => (warningsOf(t).length > 0 ? setConfirming(t) : start(t))}
             >
               {t.label}
             </button>
@@ -55,15 +63,56 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
         })}
       </div>
       {detail.transitions.some((t) => t.blocked.length > 0) && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
           {detail.transitions
             .filter((t) => t.blocked.length > 0)
-            .map((t) => (
-              <li key={t.to} id={gateId(t.to)} className="text-muted">
-                <span className="font-semibold text-fg">{t.label}</span>: {t.blocked.join("; ")}
+            .map((t) => {
+              // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
+              const failed = (t.gates as (GateResult & { remedy?: Remedy | null })[]).filter((g) => !g.passed && g.message);
+              return (
+                <li key={t.to} id={gateId(t.to)} className="text-muted">
+                  <span className="font-semibold text-fg">{t.label}</span>:{" "}
+                  {failed.length === 0
+                    ? t.blocked.join("; ")
+                    : failed.map((g, i) => (
+                        <span key={g.key + i} className="inline">
+                          {i > 0 && "; "}
+                          {g.message}{" "}
+                          <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={detail.element.key || detail.element.id} />
+                        </span>
+                      ))}
+                </li>
+              );
+            })}
+        </ul>
+      )}
+      {confirming && (
+        <div role="alertdialog" aria-labelledby="conferma-passaggio" className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-passaggio">
+          <p id="conferma-passaggio" className="m-0 font-semibold">{tr("budgetCheck.confirmTitle", { step: confirming.label })}</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+            {warningsOf(confirming).map((g) => (
+              <li key={g.key}>
+                {g.message}{" "}
+                <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={detail.element.key || detail.element.id} />
               </li>
             ))}
-        </ul>
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              disabled={run.isPending}
+              onClick={() => {
+                const tv = confirming;
+                setConfirming(null);
+                start(tv);
+              }}
+            >
+              {tr("budgetCheck.confirmGo")}
+            </button>
+            <button type="button" className="btn touch-44" onClick={() => setConfirming(null)}>{tr("budgetCheck.confirmBack")}</button>
+          </div>
+        </div>
       )}
       {pending && (
         <form
@@ -114,70 +163,8 @@ export function ApplicationFacts({ app }: { app: NonNullable<ElementDetail["appl
   );
 }
 
-export function DemandFacts({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
-  const t = useT();
-  const d = detail.demand;
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
-  // Il server verifica comunque: qui si evita di offrire un'azione che verrebbe rifiutata.
-  const canEdit = perms.includes("*") || perms.includes("element.write");
-  const [editing, setEditing] = useState(false);
-  const [low, setLow] = useState("");
-  const [high, setHigh] = useState("");
-  const [days, setDays] = useState("");
-  const save = useMutation({
-    mutationFn: () =>
-      api.updateDemand(detail.element.id, {
-        estimate_low_cents: low ? Math.round(Number(low) * 100_000) : undefined,
-        estimate_high_cents: high ? Math.round(Number(high) * 100_000) : undefined,
-        estimate_effort_days: days ? Number(days) : undefined,
-      }),
-    onSuccess: () => {
-      setEditing(false);
-      onDone();
-    },
-  });
-  if (!d) return null;
-  const rows: [string, string][] = [
-    [t("lavoro.elementsections.requestingUnit"), d.requesting_unit ?? "—"],
-    [t("lavoro.elementsections.driver"), d.driver ? driverName(d.driver) : "—"],
-    [t("lavoro.elementsections.desiredDate"), date(d.desired_date)],
-    [t("lavoro.elementsections.estimate"), euroRange(d.estimate_low_cents, d.estimate_high_cents)],
-    [t("lavoro.elementsections.effort"), d.estimate_effort_days != null ? t("lavoro.elementsections.personDays", { count: d.estimate_effort_days }) : "—"],
-  ];
-  return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle aside={canEdit && !editing && <button className="text-[12px] text-accent underline" onClick={() => setEditing(true)}>{t("lavoro.elementsections.updateEstimate")}</button>}>
-        {t("lavoro.elementsections.demandData")}
-      </SectionTitle>
-      <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
-            <dd className="m-0 border-b border-hair py-1.5 font-medium tabular">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {editing && (
-        <form
-          className="grid grid-cols-3 gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.minK")}</span><input className="field tabular" inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.maxK")}</span><input className="field tabular" inputMode="decimal" value={high} onChange={(e) => setHigh(e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.personDaysLabel")}</span><input className="field tabular" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} /></label>
-          <div className="col-span-3 flex gap-2">
-            <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementsections.save")}</button>
-            <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementsections.cancel")}</button>
-          </div>
-          <div className="col-span-3"><ErrorNote error={save.error} /></div>
-        </form>
-      )}
-    </section>
-  );
-}
+/** «Dati della domanda»: tutti modificabili dopo la creazione (DatiDomanda.tsx, G5 e G7). */
+export const DemandFacts = DatiDomanda;
 
 export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean }) {
   const t = useT();
@@ -222,14 +209,28 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   return (
     <section ref={ref} className="flex flex-col gap-2">
       <SectionTitle>{t("lavoro.elementsections.approvals")}</SectionTitle>
-      {detail.approvals.map((r) => (
+      {(detail.approvals as ApprovalRequestMore[]).map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5">
           <div className="text-[12px] text-muted">
             {t("lavoro.elementsections.stage", { stage: r.stage })} · {euro(r.amount_cents)} · {decisionName(r.status)}
+            {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
             <StepRow key={st.id} step={st} onDone={onDone} />
           ))}
+          {r.subject === "budget" && r.steps[0] && (
+            <div className="pl-4 md:pl-7">
+              <BudgetInDecisione stepId={r.steps[0].id} />
+            </div>
+          )}
+          {r.status === "pending" && (r.can_withdraw || r.can_remind || r.due_at) && (
+            <div className="flex flex-col gap-2 pl-4 md:pl-7">
+              <RemindApproval request={r} onDone={onDone} />
+              {r.can_withdraw && (
+                <WithdrawApproval requestId={r.id} kind={r.subject === "budget" ? "budget" : r.subject === "budget_transfer" ? "transfer" : "stage"} onDone={onDone} />
+              )}
+            </div>
+          )}
         </div>
       ))}
     </section>
@@ -384,6 +385,7 @@ export function describe(
     case "created":
       return hn(`created.${s(added?.type)}`) ?? h("created.element");
     case "state":
+      if (added?.withdrawn) return t("ritiro.stateWithdrawn", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       if (added?.corrected) return h("stateCorrected", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       return added?.comment
         ? h("stateComment", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added.comment) })
@@ -393,6 +395,12 @@ export function describe(
     case "stakeholder":
       return h("stakeholder", { role: field ? roleName(field) : "" });
     case "approval":
+      if (field === "withdrawn")
+        return added?.to
+          ? t("ritiro.historyBack", { stage: s(added?.stage ?? ""), to: s(added.to), reason: s(added?.reason ?? "") })
+          : t("ritiro.history", { stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
+      if (field === "reminded") return t("sollecito.history", { stage: s(added?.stage ?? "") });
+      if (field === "overdue") return t("sollecito.historyOverdue", { stage: s(added?.stage ?? "") });
       if (field === "reassigned") return h("approvalReassigned", { from: s(added?.from ?? "?"), to: s(added?.to ?? "?"), reason: s(added?.reason ?? "") });
       return field === "requested"
         ? h("approvalRequested")
@@ -400,6 +408,9 @@ export function describe(
           ? h("approvalDecidedComment", { decision: decisionName(s(added?.decision)), comment: s(added.comment) })
           : h("approvalDecided", { decision: decisionName(s(added?.decision)) });
     case "field":
+      if (field === "estimate_over")
+        return t("datiDomanda.historyOver", { estimate: euro(Number(added?.estimate_cents) || 0), excess: euro(Number(added?.excess_cents) || 0), reason: s(added?.reason ?? "") });
+      if (field === "demand" && added?.reason) return t("datiDomanda.history", { reason: s(added.reason) });
       return field === "demand"
         ? h("field.demand")
         : field === "impact"

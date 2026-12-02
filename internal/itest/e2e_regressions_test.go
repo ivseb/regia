@@ -82,6 +82,7 @@ func TestE2ERegressions(t *testing.T) {
 	}
 	man.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": 2_000_000, "estimate_high_cents": 3_000_000}, http.StatusNoContent)
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
+	budgetApprovato(t, id) // il budget approvato serve per l'approvazione (N2): qui si prova l'altro blocco
 
 	blocked := func() []any {
 		for _, tr := range man.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["transitions"].([]any) {

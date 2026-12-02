@@ -34,6 +34,7 @@ import (
 
 func (s *Server) schedaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/summary", inTenant(s.requestSummary))
+	s.schedaBudgetRoutes(mux)
 	mux.HandleFunc("GET /api/v1/architecture/applications/{ref}/360", inTenant(s.application360))
 }
 
@@ -63,6 +64,9 @@ type SummaryAction struct {
 	Tab string `json:"tab,omitempty"`
 	// Mine: l'azione tocca a chi guarda.
 	Mine bool `json:"mine,omitempty"`
+	// Step: il passaggio che il blocco ferma («Chiedi l'approvazione»); Remedy: dove si rimedia (G4).
+	Step   string         `json:"step,omitempty"`
+	Remedy *engine.Remedy `json:"remedy,omitempty"`
 }
 
 type sumDecision struct {
@@ -74,6 +78,11 @@ type sumDecision struct {
 	StepsAll  int      `json:"steps_all"`
 	CanDecide bool     `json:"can_decide"`
 	Inline    bool     `json:"inline"`
+	// Stima, importo già approvato e budget affiancati (G5; scheda_budget.go).
+	EstimateCents *int64 `json:"estimate_cents"`
+	ApprovedCents *int64 `json:"approved_cents"`
+	BudgetCents   *int64 `json:"budget_cents"`
+	BudgetState   string `json:"budget_state"`
 }
 
 type sumScore struct {
@@ -174,6 +183,9 @@ type requestSummaryOut struct {
 	Impacts      int              `json:"impacts"`
 	DaysInStage  *int             `json:"days_in_stage"`
 	Missing      []SummaryAction  `json:"missing"`
+	// Budget e controllo del budget nel processo (scheda_budget.go).
+	Budget      *sumBudget          `json:"budget"`
+	BudgetCheck *engine.BudgetCheck `json:"budget_check"`
 }
 
 func (s *Server) requestSummary(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -209,9 +221,11 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 	out.DaysInStage = &days
 
 	// Decisione in attesa.
-	if apr, err := s.approvals.ForElement(ctx, tx, actor, el.ID); err != nil {
+	apr, err := s.approvals.ForElement(ctx, tx, actor, el.ID)
+	if err != nil {
 		return nil, err
-	} else {
+	}
+	{
 		for _, ar := range apr {
 			if ar.Status != "pending" {
 				continue
@@ -238,6 +252,11 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 	dv, err := s.demand.View(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
+	}
+	if dv != nil {
+		if err := s.summaryBudget(ctx, tx, actor, el, out, apr, dv.EstimateHighCents, closed); err != nil {
+			return nil, err
+		}
 	}
 
 	// Graduatoria, linea di taglio, budget e stanziamento dell'area: le stesse funzioni della pagina Graduatoria.
@@ -371,8 +390,20 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 			if !t.Forward {
 				continue
 			}
-			for _, b := range t.Blocked {
-				out.Missing = append(out.Missing, SummaryAction{Kind: "blocked", Detail: b, Who: t.Label})
+			for _, g := range t.Gates {
+				if g.Passed {
+					continue
+				}
+				a := SummaryAction{Kind: "blocked", Detail: g.Message, Step: t.Label, Remedy: g.Remedy}
+				switch {
+				case g.Remedy != nil && g.Remedy.Kind == "tab":
+					a.Tab = g.Remedy.Target
+				case g.Remedy != nil && (g.Remedy.Kind == "field" || g.Remedy.Kind == "estimate"):
+					a.Tab = "dettagli"
+				case g.Remedy == nil && (g.Key == "campi" || g.Key == "campi_esito"):
+					a.Tab = "dettagli"
+				}
+				out.Missing = append(out.Missing, a)
 			}
 			break
 		}

@@ -14,6 +14,9 @@ export type SummaryAction = {
   who?: string;
   tab?: string;
   mine?: boolean;
+  /** Il passaggio che il blocco ferma e dove si rimedia (internal/engine/rimedio.go). */
+  step?: string;
+  remedy?: { kind: string; target?: string; label?: string } | null;
 };
 
 export type SumDecision = {
@@ -25,7 +28,18 @@ export type SumDecision = {
   steps_all: number;
   can_decide: boolean;
   inline: boolean;
+  /** Stima, importo già approvato e budget affiancati (G5). */
+  estimate_cents?: number | null;
+  approved_cents?: number | null;
+  budget_cents?: number | null;
+  budget_state?: string;
 };
+
+/** Stato del budget della richiesta (internal/api/scheda_budget.go). */
+export type SumBudget = { approved: boolean; state: string; element?: string; total_cents: number | null; warning: boolean };
+
+/** Il controllo «serve il budget approvato» nel processo, per chi lo amministra (engine/controllo_budget.go). */
+export type BudgetCheck = { process_key: string; process_name: string; steps: string[]; mode: "off" | "soft" | "strict"; draft: boolean };
 
 export type SumRankArea = {
   unit_id: string;
@@ -92,6 +106,8 @@ export type RequestSummary = {
   impacts: number;
   days_in_stage: number | null;
   missing: SummaryAction[];
+  budget?: SumBudget | null;
+  budget_check?: BudgetCheck | null;
 };
 
 export type App360Node = { key: string; code: string | null; name: string; criticality: string | null; via: string };
@@ -153,4 +169,5 @@ export type App360 = {
 export const schedaApi = {
   request: (ref: string) => call<RequestSummary>("GET", `/elements/${q(ref)}/summary`),
   application: (ref: string) => call<App360>("GET", `/architecture/applications/${q(ref)}/360`),
+  setBudgetCheck: (ref: string, mode: BudgetCheck["mode"]) => call<BudgetCheck>("POST", `/elements/${q(ref)}/budget-check`, { mode }),
 };

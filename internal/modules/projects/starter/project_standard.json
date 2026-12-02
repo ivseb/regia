@@ -16,8 +16,11 @@
       {"name": "Annullato", "category": "cancelled", "color": "#6B7280", "off_path": true}
     ],
     "initial": "In pianificazione",
+    "gates": [
+      {"key": "budget_avvio", "name": "Budget approvato all'avvio", "condition": "budget_approvato: >0", "message": "il budget non è approvato: confermi l'avvio dell'esecuzione?", "remedy": {"kind": "budget"}, "warn": true}
+    ],
     "transitions": [
-      {"from": ["In pianificazione"], "to": "In esecuzione", "label": "Avvia l'esecuzione"},
+      {"from": ["In pianificazione"], "to": "In esecuzione", "label": "Avvia l'esecuzione", "gates": ["budget_avvio"]},
       {"from": ["In esecuzione"], "to": "In chiusura", "label": "Passa alla chiusura"},
       {"from": ["In chiusura"], "to": "Chiuso", "label": "Chiudi il progetto"},
       {"from": ["In chiusura"], "to": "In esecuzione", "label": "Riapri l'esecuzione"},

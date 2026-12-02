@@ -127,6 +127,12 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 	if payload == nil {
 		payload = map[string]any{}
 	}
+	if n.Kind == KindPhase {
+		var err error
+		if payload, err = withPhaseComment(ctx, tx, n.ElementID, payload); err != nil {
+			return nil, err
+		}
+	}
 	rows, err := tx.Query(ctx, `
 		with cand as (
 			select unnest($2::uuid[]) as member_id

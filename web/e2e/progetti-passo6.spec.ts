@@ -5,6 +5,7 @@
 // altri test non si sovrappongano.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 type Item = { id: string; key: string; title: string };
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -22,6 +23,7 @@ test("la richiesta confluita nel progetto mostra l'ultimo status report del prog
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2031-05-31" } });
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL!, "sponsor");

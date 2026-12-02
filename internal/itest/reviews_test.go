@@ -431,6 +431,7 @@ func TestReviews(t *testing.T) {
 	if chk["result"] != true {
 		t.Fatalf("fatti della richiesta: %v", chk["facts"])
 	}
+	budgetApprovato(t, brID) // si chiede l'approvazione con il budget approvato (N2)
 	move(man, brID, "Approvazione", http.StatusOK)
 
 	// --- Versioni del modello: le pubblicate sono immutabili, le valutazioni restano sulla loro.

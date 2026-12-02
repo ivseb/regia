@@ -31,6 +31,7 @@ import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
 import { ChiSeiPerRegia } from "./DaFareRuolo";
 import { proposalTitle } from "./QuattroOcchi";
+import { BudgetInDecisione } from "./BudgetInDecisione";
 import type { Proposal } from "../quattroOcchiModel";
 
 const SECTION_ID = {
@@ -279,6 +280,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
         {d.reviews_mandatory_open > 0 && <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>}
         {d.requirements_to_accept > 0 && <Chip tone="flag">{t("dafare.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>}
       </div>
+      {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente (G6). */}
+      {d.approval_subject === "budget" && <BudgetInDecisione stepId={d.step_id} />}
       {d.inline_decision ? (
         <>
           <div role="group" aria-label={t("dafare.decision.group", { key: d.element_key })} className="flex flex-wrap gap-2">

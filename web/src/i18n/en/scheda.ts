@@ -19,7 +19,7 @@ export default {
   "scheda.action.req_open": { one: "{count} requirement to implement", other: "{count} requirements to implement" },
   "scheda.action.req_verify": { one: "{count} requirement to verify", other: "{count} requirements to verify" },
   "scheda.action.risk_over": "Risk over the threshold: {detail}",
-  "scheda.action.blocked": "For “{who}”: {detail}",
+  "scheda.action.blocked": "For “{step}”: {detail}",
 
   // What's missing (application)
   "scheda.action.no_owner": "No team or owner assigned",

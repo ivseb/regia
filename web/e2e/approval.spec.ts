@@ -2,6 +2,7 @@
 // trova nell'inbox e la approva: la richiesta passa alla pianificazione.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, uniq } from "./fixtures";
+import { budgetApprovato } from "./budget";
 
 test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
@@ -13,6 +14,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   await advance(dm.req, id, "Triage", "Valutazione");
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
   await advance(dm.req, id, "Prioritizzazione");
+  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
 
   // Regressione: senza la data di go-live (obbligatoria da Pianificazione) l'approvazione
   // non si chiede. Prima si apriva e lo sponsor riceveva un errore che non poteva risolvere.

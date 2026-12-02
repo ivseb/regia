@@ -1,0 +1,107 @@
+package engine
+
+import (
+	"strings"
+)
+
+// Rimedio dei controlli bloccanti (verifica di usabilità, G4).
+//
+// Un avviso come «serve uno sponsor prima di chiedere l'approvazione» diceva cosa manca ma non dove si
+// rimedia. Ogni controllo di un passaggio (gate) ora porta il suo rimedio: chi scrive il processo lo può
+// dichiarare (Gate.Remedy), altrimenti il motore lo ricava dalla condizione o dal controllo. L'interfaccia
+// lo mostra come un pulsante accanto all'avviso.
+//
+// I tipi di rimedio:
+//   - field: un campo della richiesta (Target = chiave del campo), si compila nella scheda Dettagli;
+//   - estimate: «Aggiorna la stima» nei dati della domanda;
+//   - roles: Persone e ruoli (Target = chiave del ruolo da assegnare);
+//   - tab: una scheda della richiesta (Target = analisi, valutazioni, requisiti, dettagli…);
+//   - budget: il budget della richiesta nella finanza;
+//   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»).
+
+// Remedy dice dove si rimedia a un controllo non superato.
+type Remedy struct {
+	Kind   string `json:"kind"`
+	Target string `json:"target,omitempty"`
+	// Label: testo del pulsante scritto da chi ha configurato il processo (vuoto = quello predefinito).
+	Label string `json:"label,omitempty"`
+}
+
+var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true}
+
+// remedyFacts: fatti noti e dove si rimedia.
+var remedyFacts = map[string]Remedy{
+	"stima_min":          {Kind: "estimate"},
+	"stima_max":          {Kind: "estimate"},
+	"importo":            {Kind: "estimate"},
+	"giornate":           {Kind: "estimate"},
+	"impatti":            {Kind: "tab", Target: "analisi"},
+	"impatti_da_stimare": {Kind: "tab", Target: "analisi"},
+	"budget_approvato":   {Kind: "budget"},
+	"budget_stato":       {Kind: "budget"},
+	"punteggio":          {Kind: "tab", Target: "valutazioni"},
+	"driver":             {Kind: "estimate"},
+	"obbligatoria":       {Kind: "estimate"},
+	"scadenza_normativa": {Kind: "estimate"},
+	"data_desiderata":    {Kind: "estimate"},
+}
+
+// remedyChecks: i controlli scritti nel codice dei moduli.
+var remedyChecks = map[string]Remedy{
+	"estimate": {Kind: "estimate"},
+	"sponsor":  {Kind: "roles", Target: "sponsor"},
+}
+
+// valid dice se il rimedio dichiarato in un processo è utilizzabile.
+func (r *Remedy) valid() bool {
+	if r == nil || !remedyKinds[r.Kind] {
+		return false
+	}
+	if r.Kind == "link" && !strings.HasPrefix(r.Target, "/") {
+		return false // solo indirizzi interni: un processo non manda le persone fuori
+	}
+	return len(r.Label) <= 80 && len(r.Target) <= 200
+}
+
+// gateRemedy restituisce il rimedio del controllo: quello dichiarato, o quello ricavato.
+func gateRemedy(g Gate) *Remedy {
+	if g.Remedy != nil && g.Remedy.valid() {
+		r := *g.Remedy
+		return &r
+	}
+	if r, ok := remedyChecks[g.Check]; ok && g.Condition == "" {
+		return &r
+	}
+	return remedyFromCondition(g.Condition)
+}
+
+// remedyFromCondition guarda il primo fatto della condizione («ruolo.sponsor: presente»,
+// «-impatti_da_stimare: >0», «stima_max: presente», «canale: presente»…).
+func remedyFromCondition(cond string) *Remedy {
+	cond = strings.TrimSpace(cond)
+	if cond == "" {
+		return nil
+	}
+	head, _, ok := strings.Cut(cond, ":")
+	if !ok {
+		return nil
+	}
+	fact := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(head), "-!"))
+	fact = strings.ToLower(fact)
+	switch {
+	case strings.HasPrefix(fact, "ruolo."):
+		return &Remedy{Kind: "roles", Target: strings.TrimPrefix(fact, "ruolo.")}
+	case strings.HasPrefix(fact, "requisiti"):
+		return &Remedy{Kind: "tab", Target: "requisiti"}
+	case strings.HasPrefix(fact, "valutazion"):
+		return &Remedy{Kind: "tab", Target: "valutazioni"}
+	}
+	if r, ok := remedyFacts[fact]; ok {
+		return &r
+	}
+	if fact == "" || strings.ContainsAny(fact, " ()") {
+		return nil
+	}
+	// Un altro fatto è di solito un campo personalizzato della richiesta.
+	return &Remedy{Kind: "field", Target: fact}
+}

@@ -1,0 +1,110 @@
+package demand
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/platform/audit"
+)
+
+// Modifica dei dati della domanda dopo la creazione (verifica di usabilità, G5 e G7).
+//
+//   - G7: tutti i dati si cambiano dopo la creazione, non solo la stima (motivazione, obbligo normativo,
+//     scadenza normativa, data desiderata) e le date si svuotano. Un «obbligo» sbagliato resterebbe per
+//     sempre in testa alla graduatoria: chi lo cambia scrive perché.
+//   - G5: una richiesta già approvata ha un importo approvato. Chi ne cambia la stima scrive perché; se
+//     la stima massima supera l'approvato la storia e il registro lo dicono («supera l'approvato di X:
+//     serve una nuova approvazione») e la Sintesi lo mostra a chi decide.
+
+// changeCheck è ciò che la modifica cambia rispetto a ora.
+type changeCheck struct {
+	approved  *int64 // importo dell'ultima approvazione della richiesta (nil = mai approvata)
+	high      *int64 // stima massima di adesso
+	estimate  bool   // la stima cambia
+	mandatory bool   // l'obbligo normativo cambia
+}
+
+// ApprovedAmount è l'importo dell'ultima approvazione di fase della richiesta (nil se mai approvata).
+func ApprovedAmount(ctx context.Context, tx pgx.Tx, elementID string) (*int64, error) {
+	var amount *int64
+	err := tx.QueryRow(ctx, `select amount_cents from approval_requests
+		where element_id = $1 and subject = 'stage_gate' and status in ('approved', 'approved_with_conditions')
+		order by closed_at desc nulls last limit 1`, elementID).Scan(&amount)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return amount, err
+}
+
+func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, d *Data) (changeCheck, error) {
+	var c changeCheck
+	var low *int64
+	var mandatory bool
+	if err := tx.QueryRow(ctx, `select estimate_low_cents, estimate_high_cents, is_mandatory from ext_demand where element_id = $1`, elementID).
+		Scan(&low, &c.high, &mandatory); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return c, err
+	}
+	differs := func(next *int64, cur *int64) bool { return next != nil && (cur == nil || *next != *cur) }
+	c.estimate = differs(d.EstimateHighCents, c.high) || differs(d.EstimateLowCents, low)
+	c.mandatory = d.IsMandatory != nil && *d.IsMandatory != mandatory
+	var err error
+	if c.approved, err = ApprovedAmount(ctx, tx, elementID); err != nil {
+		return c, err
+	}
+	reason := ""
+	if d.Reason != nil {
+		reason = strings.TrimSpace(*d.Reason)
+		d.Reason = &reason
+	}
+	if reason == "" {
+		d.Reason = nil
+		if c.mandatory {
+			return c, engine.InvalidCode("validation.demand.reason_mandatory", "reason",
+				"scrivi perché cambia l'obbligo normativo: sposta la richiesta in graduatoria e resta nella storia")
+		}
+		if c.estimate && c.approved != nil {
+			return c, engine.InvalidParams("validation.demand.reason_after_approval", "reason", map[string]any{"approved_cents": *c.approved},
+				"la richiesta è già approvata per %s: scrivi perché cambia la stima", euros(*c.approved))
+		}
+	}
+	return c, nil
+}
+
+// recordOver scrive nella storia e nel registro che la stima supera l'importo approvato.
+func (s *Service) recordOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, c changeCheck, d Data) error {
+	if c.approved == nil || d.EstimateHighCents == nil || *d.EstimateHighCents <= *c.approved {
+		return nil
+	}
+	if c.high != nil && *c.high > *c.approved && *d.EstimateHighCents <= *c.high {
+		return nil // era già oltre e non sale: niente di nuovo da dire
+	}
+	excess := *d.EstimateHighCents - *c.approved
+	reason := ""
+	if d.Reason != nil {
+		reason = *d.Reason
+	}
+	payload := map[string]any{"approved_cents": *c.approved, "estimate_cents": *d.EstimateHighCents, "excess_cents": excess, "reason": reason}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "estimate_over", payload, nil); err != nil {
+		return err
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "demand.estimate_over_approved", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+}
+
+// euros formatta centesimi come importo in euro per i messaggi (120.000 €).
+func euros(c int64) string {
+	units := fmt.Sprint(c / 100)
+	var b strings.Builder
+	for i, r := range units {
+		if i > 0 && (len(units)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteRune(r)
+	}
+	return b.String() + " €"
+}

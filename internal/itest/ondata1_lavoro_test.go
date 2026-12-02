@@ -28,6 +28,7 @@ func TestOrganoDecisioneInLinea(t *testing.T) {
 		"estimate_low_cents": 300 * 80_000, "estimate_high_cents": 300 * 100_000}, http.StatusCreated)
 	id, key := r["id"].(string), r["key"].(string)
 	dmU.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
 	for _, to := range []string{"Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 		dmU.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}

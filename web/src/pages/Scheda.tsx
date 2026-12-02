@@ -13,6 +13,8 @@ import { Criticality, ErrorNote, Loading, SectionTitle, ago, date, euro, euroRan
 import { lookup, tr } from "../i18n/core";
 import { useT } from "../i18n/react";
 import { fmtNumber } from "../i18n/format";
+import { RemedyButton, announceRemedy, remedyLabel, remedyTab } from "./Rimedio";
+import { BudgetCheckBlock, DecisionNumbers } from "./SchedaBudget";
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
 export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
@@ -47,7 +49,28 @@ function Stat({ label, value, tone, children }: { label: string; value: ReactNod
 }
 
 function actionText(a: SummaryAction): string {
-  return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "" }) ?? a.kind;
+  return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "", step: a.step ?? a.who ?? "", amount: euro(a.count ?? 0) }) ?? a.kind;
+}
+
+/** Il pulsante di un blocco: porta dove si rimedia (G4), nella scheda giusta o fuori (budget, ruoli). */
+function RemedyOpen({ a, elementKey, onTab }: { a: SummaryAction; elementKey: string; onTab: (t: SummaryTab) => void }) {
+  const t = useT();
+  const r = a.remedy;
+  if (!r) return <ToTab tab={a.tab} onTab={onTab} />;
+  const tab = remedyTab(r);
+  if (!tab) return <RemedyButton remedy={r} elementKey={elementKey} className="btn" />;
+  return (
+    <button
+      type="button"
+      className="btn"
+      onClick={() => {
+        onTab(tab as SummaryTab);
+        announceRemedy(r);
+      }}
+    >
+      {remedyLabel(r, t)}
+    </button>
+  );
 }
 
 /** Elenco di cosa manca: ogni riga dice che cosa, a chi tocca e porta dove si risolve. */
@@ -139,6 +162,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
               {t("scheda.req.decisionProgress", { done: decision.steps_done + 1, all: decision.steps_all })}
             </span>
             {decision.waiting.length > 0 && <span className="text-[12.5px] text-muted">{t("scheda.req.decisionWaiting", { who: decision.waiting.join(", ") })}</span>}
+            <DecisionNumbers d={decision} />
           </span>
           <button type="button" className={`btn touch-44 ${decision.can_decide ? "btn-primary" : ""}`} onClick={() => onTab("approvazioni")}>
             {decision.can_decide ? t("scheda.req.decide") : t("scheda.req.openDecision")}
@@ -146,12 +170,19 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
         </section>
       )}
 
+      {s.budget?.warning && (
+        <p role="note" className="m-0 max-w-3xl border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="budget-non-approvato">
+          <span className="font-semibold">{t("budgetCheck.warning")}</span>{" "}
+          <span className="text-[12.5px]">{t(`budgetCheck.warningState.${s.budget.state === "bozza" || s.budget.state === "inviato" ? s.budget.state : "nessuno"}`)}</span>
+        </p>
+      )}
+
       <Block title={t("scheda.req.missing")}>
         <Actions
           items={s.missing.filter((a) => a.kind !== "decision")}
           empty={t("scheda.req.missingNone")}
           label={t("scheda.req.missing")}
-          open={(a) => <ToTab tab={a.tab} onTab={onTab} />}
+          open={(a) => (a.remedy ? <RemedyOpen a={a} elementKey={detail.element.key || detail.element.id} onTab={onTab} /> : <ToTab tab={a.tab} onTab={onTab} />)}
         />
       </Block>
 
@@ -282,6 +313,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           </Block>
         )}
       </div>
+      {s.budget_check && <BudgetCheckBlock check={s.budget_check} refKey={detail.element.key || detail.element.id} />}
     </div>
   );
 }

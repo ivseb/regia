@@ -5,7 +5,7 @@
 import type { Source } from "../types";
 
 export default {
-  "errors.validation.approval.body_not_configured": "L'organo di governance «{body}» non è configurato.",
+  "errors.validation.approval.body_not_configured": "Nessun organo «{body}» configurato: crealo in Governance, oppure cambia chi approva in «Chi approva».",
   "errors.validation.approval.engine_unavailable": "Il motore delle approvazioni non è disponibile.",
   "errors.validation.approval.no_approver": "Nessun approvatore per «{label}».",
   "errors.validation.approval.no_approvers_for_case": "La politica «{policy}» non prevede approvatori per questo caso.",

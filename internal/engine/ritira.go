@@ -1,0 +1,63 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/notify"
+)
+
+// «Ritira la richiesta di approvazione» (verifica di usabilità, B1): chi ha chiesto l'approvazione per
+// errore, o il demand manager e il PMO, la ritirano con una motivazione. Il motore delle approvazioni
+// chiude la richiesta come annullata (approval.Service.Withdraw); qui la richiesta torna alla fase da cui
+// era entrata nella fase di approvazione. Come «Correggi la fase» non è un passaggio del processo: non
+// scattano le regole di ingresso, perché la richiesta riprende da dove era, non vi «entra» di nuovo.
+
+// StepBack riporta l'elemento dalla fase phase a quella da cui vi era arrivato l'ultima volta, e
+// restituisce il nome della fase di arrivo. Se l'elemento non è più in phase, o la storia non dice da
+// dove arrivava, non cambia nulla e restituisce "".
+func (s *Service) StepBack(ctx context.Context, tx pgx.Tx, actor Actor, elementID, phase, reason string) (string, error) {
+	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if el.ProcessVersionID == nil || el.StateID == nil || !strings.EqualFold(el.State, phase) {
+		return "", nil
+	}
+	var prev string
+	err = tx.QueryRow(ctx, `select coalesce(a.removed->>'name', '') from activities a
+		where a.element_id = $1 and a.kind = 'state' and lower(a.added->>'name') = lower($2)
+		order by a.created_at desc limit 1`, el.ID, el.State).Scan(&prev)
+	if errors.Is(err, pgx.ErrNoRows) || prev == "" || strings.EqualFold(prev, el.State) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	fl, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return "", err
+	}
+	target, ok := findState(fl.states, prev)
+	if !ok || target.Category == "done" || target.Category == "cancelled" {
+		return "", nil
+	}
+	if err := writeState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
+		return "", err
+	}
+	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "state", "state",
+		map[string]any{"name": target.Name, "comment": reason, "withdrawn": true}, map[string]any{"name": el.State}); err != nil {
+		return "", err
+	}
+	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
+		Followers: true, Payload: map[string]any{"from": el.State, "to": target.Name, "comment": reason, "withdrawn": true}}); err != nil {
+		return "", err
+	}
+	return target.Name, nil
+}

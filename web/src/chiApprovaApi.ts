@@ -10,7 +10,8 @@ export type Approver = { role?: string; body?: string; member?: string };
 export type Step = { approvers: Approver[] };
 export type Rule = { when: When; steps: Step[] };
 export type Outcomes = { approve: string; reject: string; defer: string };
-export type Rules = { outcomes: Outcomes; rules: Rule[] };
+/** due_days: giorni lavorativi per decidere, 0 o assente = nessuna scadenza (approval/solleciti.go). */
+export type Rules = { outcomes: Outcomes; rules: Rule[]; due_days?: number };
 
 export type Area =
   | "process"
@@ -54,7 +55,7 @@ export type PolicyDetail = PolicySummary & {
   phases: string[];
 };
 
-export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none";
+export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none" | "due_days_changed" | "role_missing_open";
 export type PolicyChange = { code: ChangeCode; params?: Record<string, unknown> };
 export type PolicyPreview = { changes: PolicyChange[]; open_requests: number; version: number };
 

@@ -303,6 +303,16 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   const b = n.budget;
   return (
     <section aria-label={t("progetti.overview.signal")} className="flex flex-col gap-5">
+      {/* Budget non approvato (verifica di usabilità, N2): l'avviso si vede prima dei numeri. */}
+      {(!b || b.approved_cents == null) && (
+        <p role="note" className="m-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="budget-non-approvato">
+          <span className="font-semibold">{t("budgetCheck.warning")}</span>
+          <span className="text-[12.5px]">{b?.pending_cents ? t("budgetCheck.warningState.inviato") : t("budgetCheck.project")}</span>
+          <Link to="/finanza" search={{ tab: "budget", richiesta: refKey }} className="text-[12.5px] font-semibold text-accent underline">
+            {t("rimedio.budget")}
+          </Link>
+        </p>
+      )}
       <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" data-testid="semaforo">
         <span className="label text-muted">{t("progetti.overview.signal")}</span>
         <span className="flex items-center gap-2 text-[18px] font-semibold">
