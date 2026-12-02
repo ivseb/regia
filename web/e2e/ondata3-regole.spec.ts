@@ -74,8 +74,12 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
     await expect(frase).toBeVisible();
     await expect(frase.getByLabel("Tipo di valutazione")).toContainText("Parere compliance e DORA");
     await expect(page.getByTestId("regola-frase-elenco").last()).toContainText("allora apri la valutazione «Parere compliance e DORA»");
+    // Il processo di prova nasce dallo standard, che ha già una regola con il parere: si aspetta che le
+    // regole con il parere crescano di una (la regola nuova salvata), non che il parere compaia.
+    const conParere = async () => ((await bozzaOCorrente(page, key)).rules ?? []).filter((r: unknown) => JSON.stringify(r).includes("parere_compliance")).length;
+    const prima = await conParere();
     await page.getByRole("button", { name: "Salva bozza" }).click();
-    await expect.poll(async () => JSON.stringify((await bozzaOCorrente(page, key)).rules)).toContain("parere_compliance");
+    await expect.poll(conParere, { message: "la regola nuova deve essere nella bozza prima di pubblicare" }).toBe(prima + 1);
     await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "aggiungi una regola" });
 
     // La regola scatta: la richiesta entra in Valutazione e il parere (che lo standard apre solo per le
