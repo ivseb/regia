@@ -10,6 +10,7 @@ import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, SectionTitle, date, euro } from "../../ui";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, useClaimName, useConflictText } from "./shared";
+import { AddPhase, GateLine, PhaseMenu } from "./PhaseControls";
 import { useMe } from "../../shell";
 import { reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
@@ -27,7 +28,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
-  const { numbers: n, phases } = q.data;
+  const { numbers: n } = q.data;
   const conflicts = n.conflicts ?? [];
   const empty = n.work_packages === 0 && n.milestones === 0;
   return (
@@ -189,27 +190,63 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
         </>
       )}
       <Block title={t("progetti.overview.phases")}>
-        {phases.length === 0 ? (
-          <None text={t("progetti.overview.phasesNone")} />
-        ) : (
-          <ul className="m-0 list-none p-0">
-            {phases.map((p) => (
-              <li key={p.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
-                <span className="font-semibold">{p.name}</span>
-                <span className="tabular col-start-2 row-start-1 text-right text-[12.5px] text-muted md:col-start-3">
-                  {p.start && p.end ? `${date(p.start)} – ${date(p.end)}` : t("progetti.common.none")}
-                </span>
-                <div className="col-span-2 flex items-center gap-3 md:col-span-1 md:col-start-2 md:row-start-1">
-                  <ProgressBar percent={p.progress} />
-                  <span className="tabular w-10 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
-                </div>
-                {p.gate_enabled && <span className="col-span-2 text-[12.5px] text-muted md:col-span-3">{t(`progetti.common.gate.${p.gate_status}`)}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <OverviewPhases data={q.data} refKey={refKey} />
       </Block>
     </div>
+  );
+}
+
+/** Blocco «Fasi»: date, avanzamento e cancello di ogni fase; chi pianifica ha il menu di ogni fase e «+ Fase». */
+function OverviewPhases({ data, refKey }: { data: Overview; refKey: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const phases = [...data.phases].sort((a, b) => a.ordinal - b.ordinal);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+    } catch (e) {
+      setErr(e);
+    } finally {
+      await qc.invalidateQueries({ queryKey: projectKeys.overview(refKey) });
+      qc.invalidateQueries({ queryKey: projectKeys.plan(refKey) });
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {phases.length === 0 ? (
+        <None text={t("progetti.overview.phasesNone")} />
+      ) : (
+        <ul className="m-0 list-none p-0">
+          {phases.map((p) => (
+            <li key={p.id} aria-label={p.name} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
+              <span className="font-semibold">{p.name}</span>
+              <span className="tabular col-start-2 row-start-1 text-right text-[12.5px] text-muted md:col-start-3">
+                {p.start && p.end ? `${date(p.start)} – ${date(p.end)}` : t("progetti.common.none")}
+              </span>
+              <div className="col-span-2 flex items-center gap-3 md:col-span-1 md:col-start-2 md:row-start-1">
+                <ProgressBar percent={p.progress} />
+                <span className="tabular w-10 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
+              </div>
+              {(p.gate_enabled || data.can_edit) && (
+                <div className="col-span-2 flex flex-wrap items-start gap-x-4 gap-y-2 md:col-span-3">
+                  <span className="min-w-0 flex-1 basis-64">
+                    <GateLine phase={p} canEdit={data.can_edit} run={run} busy={busy} />
+                  </span>
+                  {data.can_edit && <PhaseMenu phase={p} phases={phases} run={run} busy={busy} />}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorNote error={err} />
+      {data.can_edit && <AddPhase refKey={refKey} run={run} busy={busy} />}
+    </>
   );
 }
 

@@ -9,11 +9,11 @@ import { api } from "../api";
 import { defaultsOf, payloadOf } from "../fields";
 import { Markdown } from "../markdown";
 import { catalogApi, type EntryView } from "../portalCatalogApi";
-import { reportApi, type MyRequest, type Portal, type PortalDraft } from "../reportApi";
+import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalRequest } from "../reportApi";
 import { useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
-import { CatalogIcon, EMPTY, FirstStep, ReviewStep, StepBody, entryFacts, formOf, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ReviewStep, SponsorField, StepBody, entryFacts, formOf, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
@@ -289,14 +289,17 @@ export function PortalNew({ type, draftId }: { type?: string; draftId?: string }
   return <Wizard key={draft?.id ?? entry.key} entry={entry} portal={portal.data} draft={draft} resumed={!asked && !!draft} />;
 }
 
-function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: Portal; draft?: PortalDraft; resumed?: boolean }) {
+/** La richiesta in bozza da modificare: chiave, versione e cosa fare dopo il salvataggio (o l'annullamento). */
+type EditTarget = { key: string; version: number; onDone: (saved: boolean) => void };
+
+function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; portal: Portal; draft?: Pick<PortalDraft, "title" | "data"> & Partial<PortalDraft>; resumed?: boolean; edit?: EditTarget }) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const stepTitle = useStepTitle();
   const init = useMemo(() => formOf(draft), [draft]);
   // L'unità della persona (appartenenza alle unità organizzative) è già scelta; la bozza vince se l'ha cambiata.
-  const fromProfile = !init.f.requesting_unit_id && !!portal.my_unit && portal.units.some((u) => u.key === portal.my_unit);
+  const fromProfile = !edit && !init.f.requesting_unit_id && !!portal.my_unit && portal.units.some((u) => u.key === portal.my_unit);
   const [f, setF] = useState<Form>(fromProfile ? { ...init.f, requesting_unit_id: portal.my_unit } : init.f ?? EMPTY);
   const [custom, setCustom] = useState<Record<string, unknown>>(() => ({ ...defaultsOf(entry.fields), ...init.custom }));
   const [id, setId] = useState<string | null>(draft?.id ?? null);
@@ -307,7 +310,7 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
     { key: "invio", label: t("lavoro.portal.stepReview") },
   ];
   const [step, setStep] = useState(Math.min(draft?.step ?? 0, steps.length - 1));
-  const [saved, setSaved] = useState<string | null>(draft ? draft.updated_at : null);
+  const [saved, setSaved] = useState<string | null>(draft?.updated_at ?? null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [step]);
 
@@ -319,6 +322,10 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
     if (std.has("is_mandatory")) data.is_mandatory = f.is_mandatory;
     if (std.has("regulatory_deadline") && f.is_mandatory && f.regulatory_deadline) data.regulatory_deadline = f.regulatory_deadline;
     if (std.has("desired_date") && f.desired_date) data.desired_date = f.desired_date;
+    if (entry.sponsor === "requester" && f.sponsor_id) {
+      data.sponsor_id = f.sponsor_id;
+      data.sponsor_name = f.sponsor_name;
+    }
     return { entry: entry.key, type: entry.type, title: f.title, data, step: s };
   };
   const save = useMutation({
@@ -328,6 +335,10 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
       setSaved(d.updated_at);
       qc.invalidateQueries({ queryKey: ["portal"] });
     },
+  });
+  const update = useMutation({
+    mutationFn: () => reportApi.updatePortalRequest(edit!.key, { title: f.title, data: body(step).data, version: edit!.version }),
+    onSuccess: () => edit!.onDone(true),
   });
   const send = useMutation({
     mutationFn: async () => {
@@ -341,7 +352,7 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
     },
   });
   const go = (s: number) => {
-    save.mutate(s);
+    if (!edit) save.mutate(s);
     setStep(s);
   };
   const cur = steps[step].key;
@@ -352,9 +363,15 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
 
   return (
     <>
-      <PortalHeader path={`${t("lavoro.portal.path")} / ${entry.label.toLowerCase()}`} title={entry.label}>
-        {entry.description && <p className="m-0 max-w-2xl text-muted">{entry.description}</p>}
-      </PortalHeader>
+      {edit ? (
+        <PortalHeader path={`${t("lavoro.portal.path")} / ${edit.key}`} title={t("portale.ritorno.editTitle")}>
+          <p className="m-0 max-w-2xl text-muted">{t("portale.ritorno.editIntro")}</p>
+        </PortalHeader>
+      ) : (
+        <PortalHeader path={`${t("lavoro.portal.path")} / ${entry.label.toLowerCase()}`} title={entry.label}>
+          {entry.description && <p className="m-0 max-w-2xl text-muted">{entry.description}</p>}
+        </PortalHeader>
+      )}
       <div className="flex max-w-3xl flex-col gap-6 px-4 pb-12 md:px-7">
         <ol className="m-0 flex list-none gap-1 p-0" aria-label={t("lavoro.portal.steps")}>
           {steps.map((s, i) => (
@@ -371,7 +388,7 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
           onSubmit={(e) => {
             e.preventDefault();
             if (cur === "invio") {
-              if (!anyIncomplete) send.mutate();
+              if (!anyIncomplete) (edit ? update : send).mutate();
             } else if (canNext) go(step + 1);
           }}
         >
@@ -379,18 +396,23 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
             {steps[step].label}
           </h2>
           {resumed && <p role="status" className="m-0 border-l-2 border-accent pl-3 text-[13px] text-muted">{t("dafare.portal.resume")}</p>}
-          {cur === "cosa" && <FirstStep entry={entry} f={f} set={set} extra={<SimilarBox text={f.title} />} />}
+          {cur === "cosa" && <FirstStep entry={entry} f={f} set={set} extra={edit ? undefined : <SimilarBox text={f.title} />} />}
+          {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}
           {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} />}
           {cur === "invio" && anyIncomplete && <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">{t("lavoro.catalogo.missing")}</p>}
-          <ErrorNote error={send.error ?? save.error} />
+          <ErrorNote error={send.error ?? update.error ?? save.error} />
           <div className="flex flex-wrap items-center gap-2 border-t border-hair pt-4">
             {step > 0 && (
               <button type="button" className="btn" onClick={() => go(step - 1)}>
                 {t("lavoro.portal.back")}
               </button>
             )}
-            {cur === "invio" ? (
+            {cur === "invio" && edit ? (
+              <button className="btn btn-primary" disabled={update.isPending || !f.title.trim() || anyIncomplete}>
+                {update.isPending ? t("lavoro.portal.saving") : t("portale.ritorno.saveEdit")}
+              </button>
+            ) : cur === "invio" ? (
               <button className="btn btn-primary" disabled={send.isPending || !f.title.trim() || anyIncomplete}>
                 {send.isPending ? t("lavoro.portal.sending") : t("lavoro.portal.send")}
               </button>
@@ -399,14 +421,22 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
                 {t("lavoro.portal.next")}
               </button>
             )}
-            <button type="button" className="btn" disabled={save.isPending} onClick={() => save.mutate(step)}>
-              {t("lavoro.portal.saveLater")}
-            </button>
-            <span className="text-[12px] text-muted" aria-live="polite">
-              {save.isPending ? t("lavoro.portal.saving") : saved ? t("lavoro.portal.draftSaved", { when: ago(saved) }) : t("lavoro.portal.autoSave")}
-            </span>
+            {edit ? (
+              <button type="button" className="btn" onClick={() => edit.onDone(false)}>
+                {t("portale.ritorno.cancelEdit")}
+              </button>
+            ) : (
+              <>
+                <button type="button" className="btn" disabled={save.isPending} onClick={() => save.mutate(step)}>
+                  {t("lavoro.portal.saveLater")}
+                </button>
+                <span className="text-[12px] text-muted" aria-live="polite">
+                  {save.isPending ? t("lavoro.portal.saving") : saved ? t("lavoro.portal.draftSaved", { when: ago(saved) }) : t("lavoro.portal.autoSave")}
+                </span>
+              </>
+            )}
           </div>
-          <Link to="/portale" className="touch-44 self-start text-[12px] text-muted underline">{t("lavoro.portal.backToPortal")}</Link>
+          {!edit && <Link to="/portale" className="touch-44 self-start text-[12px] text-muted underline">{t("lavoro.portal.backToPortal")}</Link>}
         </form>
       </div>
     </>
@@ -417,11 +447,30 @@ function Wizard({ entry, portal, draft, resumed }: { entry: EntryView; portal: P
 // ---------------------------------------------------------------------
 // La richiesta vista dal richiedente
 
+/** «Perché è tornata da te» (o la motivazione dell'esito): il commento dell'ultimo passaggio di fase. */
+function ReturnedBox({ note }: { note: NonNullable<PortalRequest["returned"]> }) {
+  const t = useT();
+  const title = note.kind === "back" ? t("portale.ritorno.whyBack") : t("portale.ritorno.whyOutcome", { phase: note.to });
+  return (
+    <section aria-label={title} className="flex flex-col gap-2 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4">
+      <h2 className="m-0 text-[17px] font-bold">{title}</h2>
+      <blockquote className="m-0 text-[15px] leading-relaxed whitespace-pre-line">{note.comment}</blockquote>
+      <span className="text-[12.5px] text-muted">
+        {note.by ? t("portale.ritorno.byWhen", { name: note.by, when: date(note.at), from: note.from }) : t("portale.ritorno.when", { when: date(note.at), from: note.from })}
+      </span>
+      {note.kind === "back" && <span className="text-[13px]">{t("portale.ritorno.whatNow")}</span>}
+    </section>
+  );
+}
+
 export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSent?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const req = useQuery({ queryKey: ["portal-request", refKey], queryFn: () => reportApi.portalRequest(refKey) });
   const [comment, setComment] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: !!req.data?.edit });
   const act = useMutation({
     mutationFn: ({ to, comment }: { to: string; comment?: string }) => api.transition(req.data!.id, to, comment),
     onSuccess: () => {
@@ -434,6 +483,29 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   if (!req.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   const r = req.data;
   const needsComment = r.actions.some((a) => a.comment_required);
+  const editEntry = r.edit && portal.data?.entries.find((e) => e.key === r.edit!.entry);
+  if (editing && r.edit && portal.data && editEntry) {
+    return (
+      <Wizard
+        entry={editEntry}
+        portal={portal.data}
+        draft={{ title: r.edit.title, data: { ...r.edit.data, ...(r.edit.sponsor_name ? { sponsor_name: r.edit.sponsor_name } : {}) } }}
+        edit={{
+          key: r.key,
+          version: r.edit.version,
+          onDone: (saved) => {
+            setEditing(false);
+            if (saved) {
+              setEdited(true);
+              qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
+              qc.invalidateQueries({ queryKey: ["portal"] });
+            }
+            window.scrollTo(0, 0);
+          },
+        }}
+      />
+    );
+  }
   return (
     <article className="flex flex-col" aria-label={`${r.key} ${r.title}`}>
       <PortalHeader path={`${t("lavoro.portal.path")} / ${r.key}`} title={r.title}>
@@ -442,9 +514,15 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
             {t("lavoro.portal.justSent")}
           </p>
         )}
+        {edited && (
+          <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]">
+            {t("portale.ritorno.edited")}
+          </p>
+        )}
       </PortalHeader>
       <div className="grid max-w-5xl grid-cols-1 gap-8 px-4 pb-12 md:px-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-7">
+          {r.returned && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
             <SectionTitle>{t("lavoro.portal.status")}</SectionTitle>
             <p className="m-0 text-[18px] leading-snug">
@@ -474,6 +552,14 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                 <br />
                 {r.next_step}
               </p>
+            )}
+            {r.edit && (
+              <div className="flex flex-col gap-1.5">
+                <button type="button" className="btn btn-primary self-start" disabled={!editEntry} onClick={() => setEditing(true)}>
+                  {t("portale.ritorno.edit")}
+                </button>
+                <span className="text-[12.5px] text-muted">{t("portale.ritorno.editHint")}</span>
+              </div>
             )}
             {r.actions.length > 0 && (
               <div className="flex flex-col gap-2">
@@ -514,6 +600,12 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
         <aside className="flex flex-col gap-6" aria-label={t("lavoro.portal.summary")}>
           <section className="flex flex-col gap-2">
             <SectionTitle>{t("lavoro.portal.followers")}</SectionTitle>
+            {r.sponsor_note && (
+              <p className="m-0 text-[12.5px] text-muted" data-testid="sponsor-note">
+                {r.sponsor_note}
+                {r.edit && editEntry?.sponsor === "requester" && ` ${t("portale.ritorno.sponsorYou")}`}
+              </p>
+            )}
             {r.followed_by.length === 0 ? (
               <p className="m-0 text-[12.5px] text-muted">{t("lavoro.portal.noFollowers")}</p>
             ) : (

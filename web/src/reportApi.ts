@@ -250,6 +250,12 @@ export type PortalRequest = {
   followed_by: { role: string; name: string }[];
   data: { label: string; value: string }[];
   actions: { to: string; label: string; comment_required: boolean; blocked?: string }[];
+  /** L'ultimo passaggio di fase con il commento di chi l'ha fatto (back: tornata in bozza; outcome: respinta, sospesa…). */
+  returned?: { kind: "back" | "outcome"; from: string; to: string; by: string; at: string; comment: string };
+  /** In bozza: la richiesta nel formato del modulo del portale, da modificare. */
+  edit?: { entry: string; title: string; data: Record<string, unknown>; version: number; sponsor_name?: string };
+  /** Manca lo sponsor: chi lo indicherà. */
+  sponsor_note?: string;
   created_at: string;
   updated_at: string;
 };
@@ -313,6 +319,10 @@ export const reportApi = {
     id ? call<PortalDraft>("PUT", `/portal/drafts/${id}`, d) : call<PortalDraft>("POST", "/portal/drafts", d),
   deleteDraft: (id: string) => call<void>("DELETE", `/portal/drafts/${id}`),
   submitDraft: (id: string) => call<Element>("POST", `/portal/drafts/${id}/submit`),
+  /** Salva le modifiche del richiedente alla sua richiesta in bozza (il modulo del portale già compilato). */
+  updatePortalRequest: (ref: string, d: { title: string; data: Record<string, unknown>; version: number }) => call<Element>("PUT", `/portal/requests/${q(ref)}`, d),
+  /** Persone che possono fare da sponsor, cercate per nome. */
+  portalPeople: (text: string) => call<{ items: { key: string; name: string }[] }>("GET", `/portal/people?q=${encodeURIComponent(text)}`),
   portalSettings: () => call<PortalSettings>("GET", "/portal/settings"),
   savePortalSettings: (s: Partial<Pick<PortalSettings, "welcome" | "types" | "phase_texts">>) => call<PortalSettings>("PUT", "/portal/settings", s),
 };

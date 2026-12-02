@@ -1,7 +1,9 @@
 // Il modulo di una voce del catalogo del portale: i passi con i loro campi, le stesse parti per il wizard del
 // richiedente (Portal.tsx) e per l'anteprima dal vivo dell'editor (PortalCatalogConfig.tsx).
 import { Select } from "../select";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { reportApi } from "../reportApi";
 import { CustomFieldsForm, formFacts, isEmpty, visibleIn } from "../fields";
 import { compiled, evalCondition, type Facts } from "../condition";
 import type { EntryView, NamedKey, StepField, StepView } from "../portalCatalogApi";
@@ -17,11 +19,14 @@ export type Form = {
   is_mandatory: boolean;
   regulatory_deadline: string;
   desired_date: string;
+  /** Sponsor scelto dal richiedente (voce con lo sponsor indicato dal richiedente) e il suo nome. */
+  sponsor_id: string;
+  sponsor_name: string;
 };
 
-export const EMPTY: Form = { title: "", description: "", requesting_unit_id: "", driver: "", is_mandatory: false, regulatory_deadline: "", desired_date: "" };
+export const EMPTY: Form = { title: "", description: "", requesting_unit_id: "", driver: "", is_mandatory: false, regulatory_deadline: "", desired_date: "", sponsor_id: "", sponsor_name: "" };
 
-export function formOf(d?: PortalDraft): { f: Form; custom: Record<string, unknown> } {
+export function formOf(d?: Pick<PortalDraft, "title" | "data">): { f: Form; custom: Record<string, unknown> } {
   if (!d) return { f: EMPTY, custom: {} };
   const s = (k: string) => (typeof d.data[k] === "string" ? (d.data[k] as string) : "");
   return {
@@ -34,6 +39,8 @@ export function formOf(d?: PortalDraft): { f: Form; custom: Record<string, unkno
       is_mandatory: d.data.is_mandatory === true,
       regulatory_deadline: s("regulatory_deadline"),
       desired_date: s("desired_date"),
+      sponsor_id: s("sponsor_id"),
+      sponsor_name: s("sponsor_name"),
     },
     custom: (d.data.fields as Record<string, unknown>) ?? {},
   };
@@ -197,6 +204,7 @@ export function ReviewStep({ entry, f, custom, units }: { entry: EntryView; f: F
     ...(has("requesting_unit_id") ? [[t("lavoro.portal.sumUnit"), unitName ?? "—"] as [string, string]] : []),
     ...(has("driver") ? [[t("lavoro.portal.sumReason"), f.driver ? DRIVERS[f.driver] : "—"] as [string, string]] : []),
     ...(has("desired_date") ? [[t("lavoro.portal.sumBy"), f.desired_date ? date(f.desired_date) : "—"] as [string, string]] : []),
+    ...(entry.sponsor === "requester" ? [[t("portale.ritorno.sponsor"), f.sponsor_name || t("portale.ritorno.sponsorLater")] as [string, string]] : []),
     ...(has("is_mandatory") && f.is_mandatory
       ? [[t("lavoro.portal.sumMandatory"), f.regulatory_deadline ? t("lavoro.portal.yesDeadline", { date: date(f.regulatory_deadline) }) : t("lavoro.portal.yes")] as [string, string]]
       : []),
@@ -219,6 +227,58 @@ export function ReviewStep({ entry, f, custom, units }: { entry: EntryView; f: F
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * Lo sponsor nel modulo (verifica di usabilità G17). Se la voce lo chiede al richiedente, si cerca per nome e si
+ * sceglie (facoltativo: senza, lo indica il demand manager); altrimenti una riga dice chi lo indicherà.
+ */
+export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; setF: (f: Form) => void }) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const [typed, setTyped] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => setTyped(text.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [text]);
+  const found = useQuery({ queryKey: ["portal", "people", typed], queryFn: () => reportApi.portalPeople(typed), enabled: entry.sponsor === "requester" && typed.length >= 2 });
+  if (entry.sponsor !== "requester") {
+    return entry.sponsor_text ? <p className="m-0 border-l-2 border-hair pl-3 text-[13px] text-muted">{entry.sponsor_text}</p> : null;
+  }
+  if (f.sponsor_id) {
+    return (
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t("portale.ritorno.sponsor")}>
+        <span className="label">{t("portale.ritorno.sponsor")}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">{f.sponsor_name || t("portale.ritorno.sponsorChosen")}</span>
+          <button type="button" className="btn py-1" onClick={() => setF({ ...f, sponsor_id: "", sponsor_name: "" })}>
+            {t("portale.ritorno.sponsorChange")}
+          </button>
+        </span>
+        <span className="text-[12.5px] text-muted">{t("portale.ritorno.sponsorHint")}</span>
+      </div>
+    );
+  }
+  const items = typed.length >= 2 ? (found.data?.items ?? []) : [];
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Field label={t("portale.ritorno.sponsor")} hint={t("portale.ritorno.sponsorHint")}>
+        <input type="search" className="field max-w-md" placeholder={t("portale.ritorno.sponsorSearch")} value={text} onChange={(e) => setText(e.target.value)} />
+      </Field>
+      {items.length > 0 && (
+        <ul className="m-0 flex max-w-md list-none flex-col border border-hair p-0" aria-label={t("portale.ritorno.sponsorResults")}>
+          {items.map((p) => (
+            <li key={p.key} className="border-b border-hair last:border-b-0">
+              <button type="button" className="touch-44 w-full px-3 py-2 text-left hover:bg-sel/60" onClick={() => setF({ ...f, sponsor_id: p.key, sponsor_name: p.name })}>
+                {p.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {typed.length >= 2 && found.data && items.length === 0 && <span role="status" className="text-[12.5px] text-muted">{t("portale.ritorno.sponsorNone", { text: typed })}</span>}
+    </div>
   );
 }
 

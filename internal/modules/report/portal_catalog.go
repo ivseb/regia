@@ -58,6 +58,15 @@ type EntryForm struct {
 	DescLabel  string     `json:"desc_label,omitempty"`
 	Steps      []FormStep `json:"steps"`
 	Routes     []Route    `json:"routes"`
+	// Sponsor: chi è lo sponsor delle richieste della voce (verifica di usabilità G17).
+	Sponsor SponsorRule `json:"sponsor"`
+}
+
+// SponsorRule dice chi indica lo sponsor: il richiedente nel modulo (requester), il responsabile
+// dell'unità richiedente (unit_manager), una persona fissa (member) o, vuoto, il demand manager dopo.
+type SponsorRule struct {
+	Mode     string `json:"mode,omitempty"`
+	MemberID string `json:"member_id,omitempty"`
 }
 
 type Entry struct {
@@ -266,11 +275,16 @@ type EntryView struct {
 	DescLabel   string             `json:"desc_label,omitempty"`
 	Steps       []StepView         `json:"steps"`
 	Fields      []engine.FieldView `json:"fields"`
+	// Sponsor: «requester» se il modulo chiede al richiedente chi è lo sponsor; SponsorText dice, negli
+	// altri casi, chi lo indicherà.
+	Sponsor     string `json:"sponsor,omitempty"`
+	SponsorText string `json:"sponsor_text,omitempty"`
 }
 
 func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm) (*EntryView, error) {
 	v := &EntryView{Key: e.Key, Label: e.Label, Description: e.Description, Category: e.Category, Icon: e.Icon, Type: e.Type,
-		Intro: f.Intro, TitleLabel: f.TitleLabel, DescLabel: f.DescLabel, Steps: []StepView{}, Fields: []engine.FieldView{}}
+		Intro: f.Intro, TitleLabel: f.TitleLabel, DescLabel: f.DescLabel, Steps: []StepView{}, Fields: []engine.FieldView{},
+		Sponsor: f.Sponsor.Mode, SponsorText: sponsorText(f.Sponsor.Mode)}
 	views, err := s.eng.TypeFields(ctx, tx, e.Type)
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
@@ -944,6 +958,22 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 			}
 		}
 	}
+	switch in.Sponsor.Mode {
+	case "", "requester", "unit_manager":
+		in.Sponsor.MemberID = ""
+	case "member":
+		ok := false
+		if uuidOK(in.Sponsor.MemberID) {
+			if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1 and status = 'active' and member_type = 'standard')`, in.Sponsor.MemberID).Scan(&ok); err != nil {
+				return in, err
+			}
+		}
+		if !ok {
+			return in, formLimit("validation.portal.sponsor_member", nil, "scegli la persona che fa da sponsor")
+		}
+	default:
+		return in, formLimit("validation.portal.sponsor_mode", nil, "scelta dello sponsor non valida")
+	}
 	if len(in.Routes) > maxRoutes {
 		return in, formLimit("validation.portal.route_too_many", map[string]any{"max": maxRoutes}, "al massimo %d regole", maxRoutes)
 	}
@@ -1040,4 +1070,121 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	return key, audit.Append(ctx, tx, audit.Event{Action: "portal.support", EntityType: "element", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+}
+
+// ---------------------------------------------------------------------------
+// Sponsor delle richieste del portale (verifica di usabilità G17)
+
+// sponsorText dice al richiedente chi indicherà lo sponsor quando il modulo non glielo chiede.
+func sponsorText(mode string) string {
+	switch mode {
+	case "unit_manager":
+		return "Lo sponsor sarà il responsabile dell'unità richiedente."
+	case "member":
+		return "Lo sponsor è già stabilito per questo tipo di richiesta."
+	case "requester":
+		return ""
+	}
+	return "Lo sponsor lo indicherà il demand manager durante la valutazione."
+}
+
+// activeMember: il membro esiste, è attivo e non è solo del portale (può fare lo sponsor).
+func activeMember(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	if !uuidOK(id) {
+		return false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1 and status = 'active' and member_type = 'standard')`, id).Scan(&ok)
+	return ok, err
+}
+
+// applySponsor applica la regola dello sponsor della voce. La scelta del richiedente sostituisce quella di
+// prima (anche quando modifica la richiesta tornata in bozza); le altre regole valgono solo se manca lo sponsor.
+func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rule SponsorRule, data map[string]any) error {
+	var has bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id = $1 and r.key = 'sponsor')`, el.ID).Scan(&has); err != nil {
+		return err
+	}
+	member, replace := "", false
+	switch rule.Mode {
+	case "requester":
+		id, _ := data["sponsor_id"].(string)
+		if id = strings.TrimSpace(id); id == "" {
+			return nil
+		}
+		ok, err := activeMember(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidCode("validation.portal.sponsor_member", "sponsor_id", "scegli la persona che fa da sponsor")
+		}
+		member, replace = id, true
+	case "unit_manager":
+		if has {
+			return nil
+		}
+		unit, _ := data["requesting_unit_id"].(string)
+		if !uuidOK(unit) {
+			if err := tx.QueryRow(ctx, `select coalesce(requesting_unit_id::text, '') from ext_demand where element_id = $1`, el.ID).Scan(&unit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
+		if !uuidOK(unit) {
+			return nil
+		}
+		var mgr *string
+		if err := tx.QueryRow(ctx, `select u.manager_id::text from org_units u join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id and m.status = 'active'
+			where u.id = $1`, unit).Scan(&mgr); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if mgr == nil {
+			return nil
+		}
+		member = *mgr
+	case "member":
+		if has {
+			return nil
+		}
+		ok, err := activeMember(ctx, tx, rule.MemberID)
+		if err != nil || !ok {
+			return err
+		}
+		member = rule.MemberID
+	default:
+		return nil
+	}
+	if err := engine.SetStakeholder(ctx, tx, actor, el.ID, "sponsor", member, "", replace); err != nil {
+		return err
+	}
+	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "rule", "portal_sponsor",
+		map[string]any{"rule": "Sponsor dal portale", "action": "assign_role", "note": rule.Mode}, nil)
+}
+
+// PortalPeople cerca per nome le persone che possono fare da sponsor (al massimo 20), per il modulo del portale.
+func (s *Service) PortalPeople(ctx context.Context, tx pgx.Tx, actor engine.Actor, text string) ([]NamedField, error) {
+	if !canPortal(actor) {
+		return nil, engine.ErrForbidden
+	}
+	text = strings.TrimSpace(text)
+	out := []NamedField{}
+	if len([]rune(text)) < 2 {
+		return out, nil
+	}
+	if len(text) > 100 {
+		text = text[:100]
+	}
+	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
+	rows, err := tx.Query(ctx, `select id::text, display_name from members
+		where status = 'active' and member_type = 'standard' and display_name ilike $1
+		order by display_name limit 20`, like)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (NamedField, error) {
+		var n NamedField
+		err := r.Scan(&n.Key, &n.Name)
+		return n, err
+	})
 }

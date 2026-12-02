@@ -19,14 +19,20 @@ export type EntryView = {
   desc_label?: string;
   steps: StepView[];
   fields: FieldView[];
+  /** «requester»: il modulo chiede al richiedente chi è lo sponsor. */
+  sponsor?: SponsorMode;
+  /** Negli altri casi: chi indicherà lo sponsor, in parole. */
+  sponsor_text?: string;
 };
+export type SponsorMode = "" | "requester" | "unit_manager" | "member";
+export type SponsorRule = { mode?: SponsorMode; member_id?: string };
 
 /** Il modulo come si modifica: le parti vuote seguono il campo del tipo. */
 export type FormField = { key: string; std?: boolean; label?: string; help?: string; required?: boolean; visible_when?: string };
 export type FormStep = { preset?: "context" | "details" | ""; title?: string; intro?: string; fields: FormField[] };
 export type Priority = "low" | "medium" | "high";
 export type Route = { when?: string; role?: string; team_id?: string; group_id?: string; priority?: Priority | ""; label?: string };
-export type EntryForm = { intro?: string; title_label?: string; desc_label?: string; steps: FormStep[]; routes: Route[] };
+export type EntryForm = { intro?: string; title_label?: string; desc_label?: string; steps: FormStep[]; routes: Route[]; sponsor?: SponsorRule };
 export type Entry = {
   id: string;
   key: string;
