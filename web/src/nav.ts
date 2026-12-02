@@ -18,7 +18,11 @@ export type NavSection = { label: string; module: UiModule; icon?: IconKey; item
 
 /** Numeri accanto alle voci (code di lavoro dell'utente). */
 export type NavCounts = {
-  /** «Da fare»: tutto ciò che chiede un'azione (decisioni, valutazioni, verifiche, impatti, tempo, menzioni). */
+  /**
+   * «Da fare»: tutto ciò che chiede un'azione (decisioni, valutazioni, verifiche, impatti, tempo, menzioni, e
+   * dalla verifica di usabilità G1 richieste da far avanzare, progetti, test, sicurezza, scadenze normative,
+   * auditor, controlli e prese visione): il totale di /todo/count.
+   */
   todo?: number;
   todoMore?: boolean;
   /** Attività: avvisi non letti. */
@@ -87,6 +91,13 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     // Revisione degli accessi (G35): il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
     // permesso vero e proprio: l'amministratore ("*") la trova già nell'indice della Configurazione.
     ...(perms.includes("access.review") ? [{ to: "/configurazione/revisioni-accessi", label: tr("accessi.title"), match: "/configurazione/revisioni-accessi" }] : []),
+    // Continuità operativa (verifica di usabilità, F21): per chi ne è responsabile sta anche qui, accanto a
+    // rischi e conformità, non solo come nona scheda di Architettura. Conta il permesso vero e proprio, come
+    // per la revisione degli accessi: l'amministratore ("*") la trova nella scheda e in ⌘K, e il suo menu
+    // resta corto. Con il modulo spento la voce sparisce (pathVisible).
+    ...(["continuity.write", "continuity.approve", "continuity.admin"].some((p) => perms.includes(p))
+      ? [{ to: "/architettura/continuita", label: tr("continuita.tab"), match: "/architettura/continuita" }]
+      : []),
   ];
   const devsecops: NavItem[] = readEl
     ? [
@@ -126,6 +137,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     ...(has("tenant.admin", "finance.write") ? [{ to: "/configurazione/organizzazione", label: tr("budget.nav.org") }] : []),
     // Calendari: giorni lavorativi, chiusure, santo patrono; anche per il responsabile dell'area Organizzazione.
     ...(has("tenant.admin", "finance.write") || managesAny(me, "organization") ? [{ to: "/configurazione/calendari", label: tr("calendari.nav") }] : []),
+    // Continuità: categorie d'impatto, orizzonti e tipi di test (F21; come nell'indice della Configurazione).
+    ...(has("continuity.admin", "tenant.admin") ? [{ to: "/configurazione/continuita", label: tr("continuita.config.title") }] : []),
     // Progetti: modello predefinito, nascita dalla richiesta, ruoli del progetto (tenant.admin).
     ...(isAdmin ? [{ to: "/configurazione/progetti", label: tr("shell.nav.projectsCfg") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).

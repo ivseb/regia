@@ -4,7 +4,7 @@
 // il telefono (375 px): ogni riga è una carta e i pulsanti sono da 44 px. I numeri delle righe vengono
 // dalle stesse fonti delle altre pagine (graduatoria, valutazioni, requisiti): nessun calcolo qui.
 import { useStateName } from "../stateLabels";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
@@ -25,6 +25,8 @@ import {
   type TodoWeek,
 } from "../dafareApi";
 import { Describe } from "./Notifications";
+import { Card, Chip, Section, SECTION_ID, useRefreshTodo } from "./DaFareParti";
+import { MORE_SECTIONS, MoreSections } from "./DaFareSezioni";
 import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, weekLabel } from "../tempoApi";
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
@@ -34,24 +36,7 @@ import { proposalTitle } from "./QuattroOcchi";
 import { BudgetInDecisione } from "./BudgetInDecisione";
 import type { Proposal } from "../quattroOcchiModel";
 
-const SECTION_ID = {
-  decisions: "da-fare-decisioni",
-  reviews: "da-fare-valutazioni",
-  verify: "da-fare-verifiche",
-  impacts: "da-fare-impatti",
-  time: "da-fare-tempo",
-  mentions: "da-fare-menzioni",
-  config: "da-fare-configurazione",
-  today: "da-fare-oggi",
-} as const;
 
-/** Dopo un'azione si ricaricano la pagina, i numeri del menu e le code collegate. */
-function useRefreshTodo() {
-  const qc = useQueryClient();
-  return () => {
-    for (const k of [["todo"], ["inbox"], ["reviews"], ["requirements"], ["tempo"], ["notifications"], ["work"]]) qc.invalidateQueries({ queryKey: k });
-  };
-}
 
 export function DaFare() {
   const t = useT();
@@ -87,10 +72,13 @@ export function DaFare() {
             {total === 0 && <EmptyDone data={data} />}
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             <Decisions items={data.decisions} onDone={setMsg} />
+            <MoreSections data={data} only={["requests", "deadlines"]} onDone={setMsg} />
             <Reviews items={data.reviews} />
             <Verifications items={data.verifications} />
             <Impacts items={data.impacts} />
+            <MoreSections data={data} only={["projects"]} onDone={setMsg} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
+            <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings"]} onDone={setMsg} />
             <Mentions data={data} />
             <ConfigChanges items={data.config_proposals} />
             <AccessTodo />
@@ -133,6 +121,25 @@ function openAssigned(items: MyItem[]): MyItem[] {
 // ---------------------------------------------------------------------
 // Struttura
 
+/** L'ordine delle sezioni nella pagina, per la barra dei salti. */
+const ORDER: string[] = [
+  SECTION_ID.decisions,
+  SECTION_ID.requests,
+  SECTION_ID.deadlines,
+  SECTION_ID.reviews,
+  SECTION_ID.verify,
+  SECTION_ID.impacts,
+  SECTION_ID.projects,
+  SECTION_ID.time,
+  SECTION_ID.tests,
+  SECTION_ID.security,
+  SECTION_ID.audit,
+  SECTION_ID.checks,
+  SECTION_ID.readings,
+  SECTION_ID.mentions,
+  SECTION_ID.config,
+];
+
 function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   const t = useT();
   const c = data.counts;
@@ -144,7 +151,11 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     { id: SECTION_ID.time, label: t("dafare.sec.time"), n: c.time + c.reports, m: "work" as UiModule },
     { id: SECTION_ID.mentions, label: t("dafare.sec.mentions"), n: c.mentions, m: "demand" as UiModule },
     { id: SECTION_ID.config, label: t("configurazione.quattroOcchi.todo.title"), n: c.config_changes, m: "platform" as UiModule },
-  ].filter((x) => x.n > 0);
+    // Le sezioni della verifica di usabilità (G1), nell'ordine della pagina.
+    ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(x.title), n: c[x.key] ?? 0, m: x.module })),
+  ]
+    .filter((x) => x.n > 0)
+    .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   if (hasToday) items.push({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0, m: "work" as UiModule });
   return (
     <nav aria-label={t("dafare.jump")} className="flex flex-wrap gap-2">
@@ -158,33 +169,6 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   );
 }
 
-function Section({ id, title, count, hint, module, children }: { id: string; title: string; count: number; hint?: string; module?: UiModule; children: ReactNode }) {
-  if (count === 0) return null;
-  return (
-    <section id={id} aria-labelledby={`${id}-t`} className="flex scroll-mt-16 flex-col gap-2">
-      <h2 id={`${id}-t`} className="m-0 flex items-baseline gap-2 border-b-2 border-rule pb-1.5 text-[17px] font-bold">
-        {module && <ModuleChip module={module} size="sm" className="self-center" />}
-        {title}
-        <span className="font-mono text-[12px] font-normal text-muted tabular">{count}</span>
-      </h2>
-      {hint && <p className="m-0 text-[12.5px] text-muted">{hint}</p>}
-      <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
-    </section>
-  );
-}
-
-function Card({ children, label, className = "" }: { children: ReactNode; label?: string; className?: string }) {
-  return (
-    <li aria-label={label} className={`flex flex-col gap-2.5 border-b border-hair py-3.5 ${className}`}>
-      {children}
-    </li>
-  );
-}
-
-function Chip({ children, tone = "" }: { children: ReactNode; tone?: "" | "flag" | "danger" | "ok" }) {
-  const cls = tone === "flag" ? "border-flag text-flag" : tone === "danger" ? "border-danger text-danger" : tone === "ok" ? "border-ok text-ok" : "border-hair text-muted";
-  return <span className={`inline-flex items-center border px-1.5 py-px text-[12px] tabular ${cls}`}>{children}</span>;
-}
 
 function EmptyDone({ data }: { data: Todo }) {
   const t = useT();

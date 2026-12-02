@@ -969,19 +969,45 @@ func supplierCancelled(ctx context.Context, tx pgx.Tx, el *engine.Element) error
 	return err
 }
 
-// notifyPM avvisa i PM del progetto (SAL dichiarato, deliverable consegnato).
+// notifyPM avvisa i PM del progetto (SAL dichiarato, deliverable consegnato). Se il progetto non ha
+// un PM l'avviso va al PMO del progetto (verifica di usabilità, G23): altrimenti non lo saprebbe nessuno.
 func (s *Service) notifyPM(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, elementID, event string, payload map[string]any) error {
-	rows, err := tx.Query(ctx, `select sh.member_id::text from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-		where sh.element_id = $1 and sh.member_id is not null`, projectID)
+	holders := func(role string) (members, groups []string, err error) {
+		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from stakeholders sh
+			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+			where sh.element_id = $1`, projectID, role)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var m, g *string
+			if err := rows.Scan(&m, &g); err != nil {
+				return nil, nil, err
+			}
+			if m != nil {
+				members = append(members, *m)
+			}
+			if g != nil {
+				groups = append(groups, *g)
+			}
+		}
+		return members, groups, rows.Err()
+	}
+	members, groups, err := holders("project_manager")
 	if err != nil {
 		return err
 	}
-	pms, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(pms) == 0 {
-		return err
+	if len(members) == 0 && len(groups) == 0 {
+		if members, groups, err = holders("pmo"); err != nil {
+			return err
+		}
+		payload["no_pm"] = true
+	}
+	if len(members) == 0 && len(groups) == 0 {
+		return nil
 	}
 	payload["event"] = event
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: elementID, ActorID: actor.MemberID, Members: pms, Payload: payload})
+	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: elementID, ActorID: actor.MemberID, Members: members, Groups: groups, Payload: payload})
 	return err
 }

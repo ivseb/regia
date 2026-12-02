@@ -1,0 +1,190 @@
+package engine
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Richieste da far avanzare («Da fare», verifica di usabilità G1): le fasi del processo in cui la
+// prossima mossa è di una persona e non arriva da sola. Il tipo della fase dice quale mossa:
+//
+//	take      la richiesta è stata inviata e aspetta chi la prenda in carico («Prendi in carico»)
+//	approval  il passaggio successivo apre l'approvazione: va chiesta quando i controlli sono superati
+//	start     l'approvazione è arrivata: si avvia l'esecuzione
+//	resubmit  la richiesta è tornata alla fase iniziale e il richiedente deve correggerla e rinviarla
+//
+// I nomi delle fasi non contano: la mossa si riconosce dalla forma del processo (approvazioni, passaggi
+// di sistema, fase iniziale). L'unica eccezione è «Prendi in carico», riconosciuto dall'etichetta come in
+// work/presa_in_carico.go.
+
+const (
+	AdvanceTake     = "take"
+	AdvanceApproval = "approval"
+	AdvanceStart    = "start"
+	AdvanceResubmit = "resubmit"
+)
+
+// AdvanceStep è un passaggio in avanti che l'attore può fare, con i ruoli che lo permettono.
+type AdvanceStep struct {
+	TransitionView
+	Roles    []string `json:"-"`
+	Approval bool     `json:"-"`
+	Take     bool     `json:"-"`
+}
+
+// isTake: il passaggio con cui si prende in carico la richiesta inviata.
+func isTake(t Transition) bool {
+	if strings.EqualFold(strings.TrimSpace(t.Label), "Prendi in carico") {
+		return true
+	}
+	return strings.EqualFold(t.To, "Triage") && len(t.From) == 1 && strings.EqualFold(t.From[0], "Inviata")
+}
+
+// advancePhases: fase (in minuscolo) → tipo di mossa.
+func advancePhases(w *Workflow, states []State) map[string]string {
+	out := map[string]string{}
+	set := func(phase, kind string) {
+		k := strings.ToLower(phase)
+		if phase != "" && phase != "*" && out[k] == "" {
+			out[k] = kind
+		}
+	}
+	initial := w.Initial
+	if initial == "" && len(states) > 0 {
+		initial = states[0].Name
+	}
+	set(initial, AdvanceResubmit)
+	approvalPhases := map[string]bool{}
+	for _, t := range w.Transitions {
+		if t.System {
+			continue
+		}
+		if t.Approval != "" {
+			approvalPhases[strings.ToLower(t.To)] = true
+			for _, f := range t.From {
+				set(f, AdvanceApproval)
+			}
+		}
+		if isTake(t) {
+			for _, f := range t.From {
+				set(f, AdvanceTake)
+			}
+		}
+	}
+	// Dopo l'approvazione: la fase in cui il motore porta la richiesta approvata (passaggio di sistema
+	// in avanti, verso una fase non conclusa) aspetta che qualcuno avvii il lavoro.
+	for _, t := range w.Transitions {
+		if !t.System {
+			continue
+		}
+		for _, f := range t.From {
+			if !approvalPhases[strings.ToLower(f)] {
+				continue
+			}
+			from, ok := findState(states, f)
+			to, ok2 := findState(states, t.To)
+			if !ok || !ok2 || to.Category == "done" || to.Category == "cancelled" || to.OffPath {
+				continue
+			}
+			if movesForward(states, from, t.To) {
+				set(t.To, AdvanceStart)
+			}
+		}
+	}
+	return out
+}
+
+// AdvancePhasesOf restituisce le fasi da far avanzare del processo di un tipo (versione indicata o
+// quella in vigore): fase in minuscolo → tipo di mossa.
+func (s *Service) AdvancePhasesOf(ctx context.Context, tx pgx.Tx, typeID string, versionID *string) (map[string]string, error) {
+	t, err := loadTypeByID(ctx, tx, typeID)
+	if err != nil {
+		return nil, err
+	}
+	w, states := t.Workflow, t.States
+	if versionID != nil && *versionID != "" && (t.Process == nil || t.Process.VersionID != *versionID) {
+		if w, err = loadVersion(ctx, tx, *versionID); err != nil {
+			return nil, err
+		}
+		states = phaseStates(w, t.options)
+	}
+	return advancePhases(w, states), nil
+}
+
+// AdvanceKind è il tipo di mossa della fase attuale dell'elemento ("" = nessuna).
+func (s *Service) AdvanceKind(ctx context.Context, tx pgx.Tx, el *Element) (string, error) {
+	fl, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return "", err
+	}
+	from, ok := findStateByID(fl.states, deref(el.StateID))
+	if !ok {
+		return "", nil
+	}
+	return advancePhases(fl.w, fl.states)[strings.ToLower(from.Name)], nil
+}
+
+// ForwardSteps elenca i passaggi in avanti che l'attore può fare (con i suoi ruoli, senza forzature
+// dell'amministratore), esclusi quelli che chiudono o annullano l'elemento.
+func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]AdvanceStep, error) {
+	fl, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	from, ok := findStateByID(fl.states, deref(el.StateID))
+	if !ok {
+		return nil, nil
+	}
+	views, err := s.Available(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	var out []AdvanceStep
+	for _, v := range views {
+		if !v.Forward {
+			continue
+		}
+		if target, ok := findState(fl.states, v.To); ok && (target.Category == "done" || target.Category == "cancelled") {
+			continue
+		}
+		st := AdvanceStep{TransitionView: v}
+		for _, t := range fl.w.Transitions {
+			if !t.System && strings.EqualFold(t.To, v.To) && t.startsFrom(from) {
+				st.Roles, st.Approval, st.Take = t.Roles, t.Approval != "", isTake(t)
+				break
+			}
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
+// NextStep è la mossa «da fare» dell'attore sull'elemento: nil se la fase non ne chiede una o se
+// l'attore non la può fare. La richiesta di approvazione compare solo quando i controlli sono superati.
+func (s *Service) NextStep(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (string, *AdvanceStep, error) {
+	kind, err := s.AdvanceKind(ctx, tx, el)
+	if err != nil || kind == "" {
+		return "", nil, err
+	}
+	steps, err := s.ForwardSteps(ctx, tx, actor, el)
+	if err != nil {
+		return "", nil, err
+	}
+	for i := range steps {
+		st := &steps[i]
+		switch kind {
+		case AdvanceTake:
+			if !st.Take {
+				continue
+			}
+		case AdvanceApproval:
+			if !st.Approval || len(st.Blocked) > 0 {
+				continue
+			}
+		}
+		return kind, st, nil
+	}
+	return "", nil, nil
+}
