@@ -11,6 +11,7 @@ login() { curl -s -c $T/$1 -H 'Content-Type: application/json' -d "{\"email\":\"
 call() { local who=$1 m=$2 p=$3 body=${4:-} o=$T/.risposta c; if [ -n "$body" ]; then c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m -H 'Content-Type: application/json' -d "$body" "$B$p"); else c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m "$B$p"); fi; [ "$c" -lt 400 ] 2>/dev/null || echo "ATTENZIONE: $m $p ha risposto HTTP $c: $(head -c 300 $o)" >&2; cat $o; }
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 login admin
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if 'tenants' in d else 1)" $T/admin.me 2>/dev/null || { echo "Accesso di admin@demo.test non riuscito su $B: controlla REGIA_DEV_PASSWORD (va scritta la password vera, non «…»). Risposta: $(head -c 200 $T/admin.me)" >&2; exit 1; }
 TEN=$(py "next(t['tenant_id'] for t in d['tenants'] if t['slug']=='$S')" < $T/admin.me)
 call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$TEN\"}" > /dev/null
 ME=$(call admin GET /api/v1/me | py 'd["active_tenant"]["member_id"]')

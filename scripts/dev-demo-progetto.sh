@@ -11,9 +11,11 @@ login() { curl -s -c $T/$1 -H 'Content-Type: application/json' -d "{\"email\":\"
 call() { local who=$1 m=$2 p=$3 body=${4:-} o=$T/.risposta c; if [ -n "$body" ]; then c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m -H 'Content-Type: application/json' -d "$body" "$B$p"); else c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m "$B$p"); fi; [ "$c" -lt 400 ] 2>/dev/null || echo "ATTENZIONE: $m $p ha risposto HTTP $c: $(head -c 300 $o)" >&2; cat $o; }
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 for u in admin dm sponsor pmo; do login $u; done
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if 'tenants' in d else 1)" $T/admin.me 2>/dev/null || { echo "Accesso di admin@demo.test non riuscito su $B: controlla REGIA_DEV_PASSWORD (va scritta la password vera, non «…»). Risposta: $(head -c 200 $T/admin.me)" >&2; exit 1; }
 DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T/admin.me)
-call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null
-me() { py 'd["active_tenant"]["member_id"]' < $T/$1.me; }
+# L'accesso apre l'ultima organizzazione usata (admin può venire da «classica» o «banca»): ognuno passa
+# a «demo» e l'identificativo di membro si legge dopo, in quella organizzazione.
+me() { call $1 POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null; call $1 GET /api/v1/me | py 'd["active_tenant"]["member_id"]'; }
 ADMIN=$(me admin); SPONSOR=$(me sponsor); DM=$(me dm); PMO=$(me pmo)
 B2B=$(call dm GET "/api/v1/elements?q=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("tipo: business_request portale clienti B2B"))')" | py 'd["items"][0]["key"]')
 BODY=$(call admin GET /api/v1/governance/bodies | py 'next(b["id"] for b in d["items"] if b["kind"]=="investment_committee")')
