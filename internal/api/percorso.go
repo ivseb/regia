@@ -31,6 +31,18 @@ func (s *Server) percorsoRichiestaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/percorso", inTenant(s.percorso))
 	// «Riprendi»: chi amministra i processi abilita, dalla richiesta, il ritorno da una fase di annullamento.
 	mux.HandleFunc("POST /api/v1/elements/{ref}/resume/enable", inTenant(s.enableResume))
+	// «Correggi la fase»: chi amministra i processi riporta la richiesta in una fase già attraversata.
+	mux.HandleFunc("POST /api/v1/elements/{ref}/correct-phase", inTenant(s.correctPhase))
+}
+
+func (s *Server) correctPhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in engine.CorrectPhaseInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.Element, error) {
+		return s.eng.CorrectPhase(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
+	})
 }
 
 func (s *Server) enableResume(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -155,6 +167,9 @@ type percorsoOut struct {
 	VersionNotice *engine.VersionNotice `json:"version_notice"`
 	// ResumeOffer: la richiesta è ritirata (o annullata) e il processo non permette di riprenderla (null = niente da offrire).
 	ResumeOffer *engine.ResumeOffer `json:"resume_offer"`
+	// PhaseCorrection: chi guarda amministra i processi e la richiesta, in una fase finale o fuori
+	// percorso, può tornare in una fase già attraversata (null = niente da correggere).
+	PhaseCorrection *engine.PhaseCorrection `json:"phase_correction"`
 }
 
 func (s *Server) percorso(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -207,6 +222,9 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 		}
 		if o, err := s.eng.ResumeOfferOf(ctx, tx, actor, el); err == nil {
 			out.ResumeOffer = o
+		}
+		if c, err := s.eng.PhaseCorrectionOf(ctx, tx, actor, el); err == nil {
+			out.PhaseCorrection = c
 		}
 	}
 

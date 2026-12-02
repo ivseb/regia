@@ -40,6 +40,14 @@ export type PcResumeOffer = {
   can_enable: boolean;
 };
 
+/** «Correggi la fase»: per chi amministra i processi, la richiesta torna in una fase già attraversata. */
+export type PcPhaseCorrection = {
+  phase: string;
+  targets: string[];
+  open_approvals: number;
+  requester: string;
+};
+
 export type Percorso = {
   key: string;
   type: "business_request" | "impact";
@@ -60,9 +68,11 @@ export type Percorso = {
   guides: PcGuide[];
   version_notice: PcVersionNotice | null;
   resume_offer: PcResumeOffer | null;
+  phase_correction: PcPhaseCorrection | null;
 };
 
 export const percorsoApi = {
   get: (ref: string) => call<Percorso>("GET", `/elements/${q(ref)}/percorso`),
+  correctPhase: (ref: string, to: string, reason: string) => call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),
   enableResume: (ref: string) => call<{ version: number; moved: number }>("POST", `/elements/${q(ref)}/resume/enable`),
 };

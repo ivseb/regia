@@ -126,10 +126,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if len(failed) > 0 {
 		return nil, invalid("gate", "%s", strings.Join(failed, "; "))
 	}
-	resolved := target.Category == "done" || target.Category == "cancelled"
-	if _, err := tx.Exec(ctx, `update elements set state_id = $2, version = version + 1, updated_by = $3,
-		resolved_at = case when $4 then coalesce(resolved_at, now()) else null end
-		where id = $1`, el.ID, target.ID, nullable(actor.MemberID), resolved); err != nil {
+	if err := writeState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
 		return nil, err
 	}
 	actorID := actor.MemberID
@@ -180,6 +177,16 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		return s.Get(ctx, tx, SystemReader, el.ID)
 	}
 	return s.Get(ctx, tx, Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, el.ID)
+}
+
+// writeState scrive la fase dell'elemento: la data di chiusura si fissa entrando in una fase finale
+// (se non c'è già) e si azzera uscendone. È l'unica scrittura dello stato, per i passaggi e per le correzioni.
+func writeState(ctx context.Context, tx pgx.Tx, elementID string, target State, memberID string) error {
+	resolved := target.Category == "done" || target.Category == "cancelled"
+	_, err := tx.Exec(ctx, `update elements set state_id = $2, version = version + 1, updated_by = $3,
+		resolved_at = case when $4 then coalesce(resolved_at, now()) else null end
+		where id = $1`, elementID, target.ID, nullable(memberID), resolved)
+	return err
 }
 
 // mayRun dice se l'attore può eseguire la transizione. Con ruoli indicati serve uno

@@ -380,6 +380,7 @@ export function describe(
     case "created":
       return hn(`created.${s(added?.type)}`) ?? h("created.element");
     case "state":
+      if (added?.corrected) return h("stateCorrected", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       return added?.comment
         ? h("stateComment", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added.comment) })
         : h("state", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?") });

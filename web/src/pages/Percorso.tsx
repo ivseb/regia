@@ -14,6 +14,7 @@ import { percorsoApi, type PcNext, type PcTodo, type PcTrigger, type Percorso as
 import { useNarrow } from "./timeline";
 import type { TabKey } from "./ElementPage";
 import { PercorsoGuide, ResumeOffer, VersionNotice } from "./PercorsoVersioni";
+import { CorreggiFase } from "./CorreggiFase";
 import { InProduzione } from "./InProduzione";
 
 type Name = (name: string, labels?: Record<string, string> | null) => string;
@@ -72,6 +73,7 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
 
       <VersionNotice p={p} />
       <ResumeOffer p={p} />
+      <CorreggiFase p={p} />
       <Now p={p} onTab={onTab} />
       <PercorsoGuide p={p} phaseName={nm(p.current)} />
 

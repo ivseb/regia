@@ -49,6 +49,7 @@ const ACTIONS: Record<string, string> = {
   get "element.create"() { return tr("configurazione.audit.action.element.create"); },
   get "element.update"() { return tr("configurazione.audit.action.element.update"); },
   get "element.transition"() { return tr("configurazione.audit.action.element.transition"); },
+  get "element.correct_phase"() { return tr("configurazione.audit.action.element.correct_phase"); },
   get "approval.decision"() { return tr("configurazione.audit.action.approval.decision"); },
 };
 
