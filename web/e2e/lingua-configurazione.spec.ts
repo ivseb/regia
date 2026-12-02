@@ -8,7 +8,8 @@ import { call, login } from "./fixtures";
 test.use({ locale: "en-US" });
 
 // Parole dell'interfaccia (non dei dati) che in inglese non devono comparire.
-const ITALIANO = /\b(Salva|Elimina|Archivia|Aggiungi|Cerca|Chiudi|Descrizione|Facoltativo|Facoltativa|Obbligatorio|Obbligatoria|Scegli|Duplica|Importa|Esporta|Nessuno|Nessun|Persone|Ruoli sugli oggetti|Sicurezza|Avanzato|Anteprima|Crea il|Modifica|Passaggi|Regole|Proprietà|Gruppi)\b/;
+// «Sicurezza operativa» è il nome di un ruolo, cioè un dato dell'organizzazione (in italiano nella demo).
+const ITALIANO = /\b(Salva|Elimina|Archivia|Aggiungi|Cerca|Chiudi|Descrizione|Facoltativo|Facoltativa|Obbligatorio|Obbligatoria|Scegli|Duplica|Importa|Esporta|Nessuno|Nessun|Persone|Ruoli sugli oggetti|Sicurezza(?! operativa)|Avanzato|Anteprima|Crea il|Modifica|Passaggi|Regole|Proprietà|Gruppi)\b/;
 
 async function paginaInInglese(page: Page, path: string, titolo: string | RegExp) {
   await login(page, "admin");

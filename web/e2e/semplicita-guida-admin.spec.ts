@@ -32,7 +32,7 @@ test("percorso guidato: sei tappe con stato calcolato, ognuna porta alla pagina 
 
   await page.goto("/configurazione/percorso");
   await page.getByTestId("percorso-tappa-team").getByRole("link", { name: /^(Vai|Rivedi)/ }).first().click();
-  await expect(page).toHaveURL(/\/architettura/);
+  await expect(page).toHaveURL(/\/tempo\/team/); // i team si gestiscono in un posto solo: Tempo → Team
 });
 
 test("percorso su organizzazione attiva: segnala le incoerenze con il collegamento per sistemarle", async ({ page }) => {
