@@ -1110,13 +1110,21 @@ function ProcessPublishFlow({ proc }: { proc: ProcessInfo }) {
   });
   const loadPreview = async (o: FlowOptions): Promise<FlowPreview> => {
     const r = await api.previewPublish(proc.key, body(o));
+    const changed = new Set((r.exits_changed ?? []).map((p) => p.toLowerCase()));
     return {
       immediate: r.immediate,
       effectiveFrom: r.effective_from,
       inForce: r.in_force ? `v${r.in_force}` : "",
       withdrawn: r.withdrawn ? `v${r.withdrawn}` : "",
       rule: r.plan.rule,
-      groups: r.plan.groups.map((g) => ({ from: `v${g.from_version}`, phase: g.phase, count: g.count, mode: g.mode, missing: g.missing })),
+      groups: r.plan.groups.map((g) => ({
+        from: `v${g.from_version}`,
+        phase: g.phase,
+        count: g.count,
+        mode: g.mode,
+        missing: g.missing,
+        note: changed.has(g.phase.toLowerCase()) ? tr("configurazione.sposta.anteprimaNota") : undefined,
+      })),
       counts: { auto: r.plan.auto, stay: r.plan.stay, manual: r.plan.manual },
       errors: (r.problems ?? []).filter((p) => p.level === "error").length,
     };

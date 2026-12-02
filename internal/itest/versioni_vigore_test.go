@@ -153,10 +153,14 @@ func TestVersioniUnit(t *testing.T) {
 		t.Fatal("modo non valido accettato")
 	}
 	w := &engine.Workflow{Phases: []engine.Phase{{Name: "Bozza", Category: "todo"}, {Name: "Esecuzione", Category: "in_progress"}, {Name: "Sospesa", Category: "todo", OffPath: true}}}
-	dr := engine.DefaultTransitionRule(w)
+	dr := engine.DefaultTransitionRule(w, nil)
 	if dr.Phases["Bozza"] != engine.ModeAuto || dr.Phases["Esecuzione"] != engine.ModeStay || dr.Phases["Sospesa"] != engine.ModeStay {
 		t.Fatalf("regola predefinita: %v", dr)
 	}
+	if dr = engine.DefaultTransitionRule(w, w); dr.Phases["Bozza"] != engine.ModeAuto || dr.Phases["Esecuzione"] != engine.ModeStay {
+		t.Fatalf("bozza identica: %v", dr)
+	}
+	testRegolaUsciteCambiate(t)
 	now := time.Now()
 	past, future := now.Add(-time.Hour), now.Add(time.Hour)
 	for _, c := range []struct {

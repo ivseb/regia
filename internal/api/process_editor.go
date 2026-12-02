@@ -50,14 +50,20 @@ func (s *Server) checkDefinition(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	var out []engine.Problem
+	var moving []engine.PhaseMove
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
 		out, err = s.eng.CheckDefinition(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Definition)
+		if err != nil {
+			return err
+		}
+		// Richieste ferme nelle fasi di cui la bozza cambia le uscite: alla pubblicazione passano alla versione nuova.
+		moving, err = s.eng.MovesOnPublish(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Definition)
 		return err
 	})
 	if err != nil {
 		s.engineError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"problems": out})
+	writeJSON(w, http.StatusOK, map[string]any{"problems": out, "moving": moving})
 }

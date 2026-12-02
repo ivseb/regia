@@ -15,7 +15,15 @@ import { useT } from "./i18n/react";
 /** Regola di transizione: modo (auto | resta | manuale) per fase, più il predefinito. */
 export type FlowRule = { default?: string; phases?: Record<string, string> };
 /** Un gruppo di elementi già avviati: stessa versione di partenza, stessa fase. */
-export type FlowGroup = { from: string; phase: string; count: number; mode: string; missing?: boolean };
+export type FlowGroup = {
+  from: string;
+  phase: string;
+  count: number;
+  mode: string;
+  missing?: boolean;
+  /** Perché la proposta per la fase è quella (es. «Cambiano i passaggi in uscita da questa fase»). */
+  note?: string;
+};
 export type FlowPreview = {
   immediate: boolean;
   effectiveFrom: string;
@@ -189,6 +197,7 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
                                 ))}
                               </Select>
                               {g.missing && <span className="ml-2 text-[12px] text-flag">{t("configurazione.versioni.missingPhase")}</span>}
+                              {g.note && <span className="mt-0.5 block text-[12px] text-muted">{g.note}</span>}
                             </td>
                           </tr>
                         ))}

@@ -24,7 +24,7 @@ import (
 //   - La regola di transizione dice, per fase, che cosa accade alle richieste già avviate:
 //     auto (passano alla versione nuova), resta (restano sulla vecchia), manuale (le sposta
 //     l'amministratore con la migrazione esistente). Predefinita: le fasi iniziali (categoria
-//     «da fare») passano da sole, le altre restano.
+//     «da fare») e quelle di cui la bozza cambia i passaggi in uscita passano da sole, le altre restano.
 //   - L'entrata in vigore la applica ActivateDue: dal lavoratore periodico (RunVersioni) e, in modo
 //     pigro e idempotente, all'avvio di una richiesta. La migrazione è quella esistente (moveGroups).
 //
@@ -84,9 +84,16 @@ func (r TransitionRule) Check() error {
 	return nil
 }
 
-// DefaultTransitionRule è la regola predefinita: le fasi iniziali (categoria «da fare», sul percorso
-// principale) della versione in vigore passano alla nuova in automatico, le altre restano dove sono.
-func DefaultTransitionRule(prev *Workflow) TransitionRule {
+// DefaultTransitionRule è la regola predefinita, dalla versione in vigore (prev) alla bozza (next):
+//   - le fasi iniziali (categoria «da fare», sul percorso principale) passano alla versione nuova;
+//   - passano anche le fasi, presenti in entrambe le versioni, di cui la bozza cambia i passaggi in
+//     uscita (ChangedExits): chi è fermo lì vede subito i passaggi nuovi (es. «Riprendi» da Ritirata);
+//   - le altre restano dove sono.
+//
+// Il modo vale per nome di fase, quindi anche per le richieste ferme su versioni più vecchie. Una fase
+// che la bozza non ha più non diventa «auto» per le uscite; se è iniziale resta «auto» come prima e
+// l'anteprima la segna «manuale» (Missing). Con next nil contano solo le fasi iniziali.
+func DefaultTransitionRule(prev, next *Workflow) TransitionRule {
 	r := TransitionRule{Default: ModeStay, Phases: map[string]string{}}
 	if prev == nil {
 		return r
@@ -98,7 +105,71 @@ func DefaultTransitionRule(prev *Workflow) TransitionRule {
 			r.Phases[p.Name] = ModeStay
 		}
 	}
+	for _, name := range ChangedExits(prev, next) {
+		r.Phases[name] = ModeAuto
+	}
 	return r
+}
+
+// ChangedExits elenca le fasi presenti in entrambe le versioni (con il nome che hanno in prev) i cui
+// passaggi in uscita cambiano da prev a next. Un passaggio esce dalla fase se la cita in From, o se
+// parte da «*» e la fase non è terminale (come nel motore); non conta quello che torna nella fase.
+//
+// Conta ciò che decide chi può uscire, a quali condizioni e dove si arriva: destinazione, ruoli,
+// passaggio di sistema, condizione (when), controlli (chiave più condizione e controllo del codice di
+// ciascuno), requisiti, approvazione e commento obbligatorio. Non contano l'etichetta del passaggio né
+// il nome o il messaggio di un controllo: cambiano le parole, non il percorso, e da soli non bastano a
+// spostare richieste. Il confronto non dipende dall'ordine dei passaggi, dei ruoli o dei controlli, né
+// dalle maiuscole dei nomi di fase.
+func ChangedExits(prev, next *Workflow) []string {
+	if prev == nil || next == nil {
+		return nil
+	}
+	var out []string
+	for _, p := range prev.Phases {
+		i := slices.IndexFunc(next.Phases, func(n Phase) bool { return strings.EqualFold(n.Name, p.Name) })
+		if i < 0 {
+			continue
+		}
+		if !slices.Equal(exitSignatures(prev, p), exitSignatures(next, next.Phases[i])) {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
+// exitSignatures descrive i passaggi in uscita dalla fase come testi ordinati, confrontabili tra versioni.
+func exitSignatures(w *Workflow, p Phase) []string {
+	from := State{Name: p.Name, Category: p.Category}
+	sorted := func(in []string) []string {
+		c := make([]string, len(in))
+		for i, v := range in {
+			c[i] = strings.TrimSpace(v)
+		}
+		slices.Sort(c)
+		return c
+	}
+	var out []string
+	for _, t := range w.Transitions {
+		if !t.startsFrom(from) {
+			continue
+		}
+		gates := make([]string, 0, len(t.Gates))
+		for _, k := range t.Gates {
+			g := k
+			if j := slices.IndexFunc(w.Gates, func(x Gate) bool { return x.Key == k }); j >= 0 {
+				g += "=" + strings.TrimSpace(w.Gates[j].Condition) + "|" + w.Gates[j].Check
+			}
+			gates = append(gates, g)
+		}
+		sig, _ := json.Marshal([]any{
+			strings.ToLower(strings.TrimSpace(t.To)), sorted(t.Roles), t.System, strings.TrimSpace(t.When),
+			sorted(gates), sorted(t.Requires), t.Approval, t.CommentRequired,
+		})
+		out = append(out, string(sig))
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Lifecycle ricava lo stato di una versione dalla colonna di stato e dalle date.
@@ -188,6 +259,75 @@ type PublishPreview struct {
 	Withdrawn     int            `json:"withdrawn"` // versione programmata che questa sostituirebbe (0 = nessuna)
 	Plan          TransitionPlan `json:"plan"`
 	Problems      []Problem      `json:"problems"`
+	// ExitsChanged: fasi di cui la bozza cambia i passaggi in uscita rispetto alla versione in vigore
+	// (ChangedExits); la regola predefinita le fa passare alla versione nuova.
+	ExitsChanged []string `json:"exits_changed"`
+}
+
+// PhaseMove dice quante richieste ferme in una fase (su versioni già pubblicate) passerebbero alla
+// versione nuova perché la bozza ne cambia i passaggi in uscita.
+type PhaseMove struct {
+	Phase string `json:"phase"`
+	Count int    `json:"count"`
+}
+
+// MovesOnPublish calcola, per la definizione in modifica, le fasi con le uscite cambiate rispetto alla
+// versione in vigore e quante richieste vi sono ferme su qualunque versione pubblicata (in vigore o
+// precedente). Serve all'editor per avvisare prima di pubblicare; una definizione illeggibile non ne ha.
+func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte) ([]PhaseMove, error) {
+	if err := requireProcessAdmin(actor); err != nil {
+		return nil, err
+	}
+	id, _, err := resolveProcess(ctx, tx, ref)
+	if err != nil {
+		return nil, err
+	}
+	out := []PhaseMove{}
+	next, err := DecodeDefinition(raw)
+	if err != nil {
+		return out, nil
+	}
+	var curID string
+	err = tx.QueryRow(ctx, "select id from process_versions where process_id = $1 and status = 'published'", id).Scan(&curID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	prev, err := loadVersion(ctx, tx, curID)
+	if err != nil {
+		return nil, err
+	}
+	changed := ChangedExits(prev, next)
+	if len(changed) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `
+		select coalesce(o.name, ''), count(*)
+		from elements e
+		join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		where v.process_id = $1 and v.status in ('published', 'superseded') and e.deleted_at is null
+		group by 1`, id)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	var name string
+	var n int
+	if _, err := pgx.ForEachRow(rows, []any{&name, &n}, func() error {
+		counts[strings.ToLower(name)] += n
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	for _, p := range changed {
+		if c := counts[strings.ToLower(p)]; c > 0 {
+			out = append(out, PhaseMove{Phase: p, Count: c})
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excludeVersionID string, toNumber int, target *Workflow, rule TransitionRule) (*TransitionPlan, error) {
@@ -357,6 +497,16 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	var curID *string
 	_ = tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", id).Scan(&curID, &out.InForce)
 	_ = tx.QueryRow(ctx, "select number from process_versions where process_id = $1 and status = 'scheduled'", id).Scan(&out.Withdrawn)
+	var prev *Workflow
+	if curID != nil {
+		if prev, err = loadVersion(ctx, tx, *curID); err != nil {
+			return nil, err
+		}
+	}
+	out.ExitsChanged = ChangedExits(prev, w)
+	if out.ExitsChanged == nil {
+		out.ExitsChanged = []string{}
+	}
 	var rule TransitionRule
 	if in.Transition != nil {
 		rule = *in.Transition
@@ -364,13 +514,7 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 			return nil, err
 		}
 	} else {
-		var prev *Workflow
-		if curID != nil {
-			if prev, err = loadVersion(ctx, tx, *curID); err != nil {
-				return nil, err
-			}
-		}
-		rule = DefaultTransitionRule(prev)
+		rule = DefaultTransitionRule(prev, w)
 	}
 	plan, err := s.transitionPlan(ctx, tx, id, vid, number, w, rule)
 	if err != nil {

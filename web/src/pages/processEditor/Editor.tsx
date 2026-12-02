@@ -7,6 +7,7 @@ import {
   processEditorApi,
   type ActionSchema,
   type Definition,
+  type PhaseMove,
   type Problem,
   type ProcessInfo,
   type ProcessMeta,
@@ -163,7 +164,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   };
 
   // Validazione dal vivo: gli stessi controlli della pubblicazione, senza salvare.
-  const [check, setCheck] = useState<{ for: Definition; problems: Problem[] } | null>(null);
+  const [check, setCheck] = useState<{ for: Definition; problems: Problem[]; moving: PhaseMove[] } | null>(null);
   const [checkError, setCheckError] = useState<unknown>(null);
   useEffect(() => {
     const snapshot = def;
@@ -171,7 +172,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       processEditorApi
         .check(proc.key, clean(snapshot))
         .then((r) => {
-          if (defRef.current === snapshot) setCheck({ for: snapshot, problems: r.problems });
+          if (defRef.current === snapshot) setCheck({ for: snapshot, problems: r.problems, moving: r.moving ?? [] });
           setCheckError(null);
         })
         .catch(setCheckError);
@@ -403,6 +404,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
         }}
         onSelect={setSel}
         onAddTransition={(from) => addTransition(from)}
+        moving={check?.moving.find((m) => eq(m.phase, def.phases[selPhase].name))?.count ?? 0}
       />
     ) : selTr >= 0 ? (
       <TransitionPanel
@@ -775,6 +777,7 @@ function PhasePanel({
   onRename,
   onSelect,
   onAddTransition,
+  moving,
 }: {
   def: Definition;
   index: number;
@@ -783,6 +786,8 @@ function PhasePanel({
   onRename: (from: string, to: string) => void;
   onSelect: (s: Selection) => void;
   onAddTransition: (from: string) => void;
+  /** Richieste ferme in questa fase su versioni pubblicate che, con le uscite cambiate, passeranno alla versione nuova. */
+  moving: number;
 }) {
   const t = useT();
   const p = def.phases[index];
@@ -939,6 +944,11 @@ function PhasePanel({
         <button className="self-start text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onAddTransition(p.name)}>
           {t("configurazione.processEditor.nuovoPassaggioDaQuesta")}
         </button>
+        {moving > 0 && (
+          <p role="note" data-testid="sposta-avviso" className="m-0 mt-1 max-w-prose text-[12.5px] text-flag">
+            {t("configurazione.sposta.editorAvviso", { count: moving, phase: p.name })}
+          </p>
+        )}
       </div>
       </Collapse>
       <ProblemNotes problems={problems} />

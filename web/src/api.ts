@@ -344,7 +344,11 @@ export type PublishPreview = {
   withdrawn: number;
   plan: { to_version: number; rule: TransitionRule; groups: TransitionGroup[]; total: number; auto: number; stay: number; manual: number };
   problems: Problem[];
+  /** Fasi di cui la bozza cambia i passaggi in uscita: la regola predefinita le fa passare alla versione nuova. */
+  exits_changed?: string[];
 };
+/** Richieste ferme in una fase di cui la bozza cambia le uscite: alla pubblicazione passano alla versione nuova. */
+export type PhaseMove = { phase: string; count: number };
 export type PublishOptions = { notes?: string; effective_from?: string; effective_to?: string; transition?: TransitionRule | null };
 export type Guide = { id: string; phase: string | null; kind: "document" | "link" | "knowledge"; title: string; target: string; position: number };
 export type GuideInput = { phase: string | null; kind: Guide["kind"]; title: string; target: string };
@@ -1747,7 +1751,8 @@ export const processEditorApi = {
     return call<{ items: AutomationRun[]; more: boolean }>("GET", `/automation/runs${tail ? `?${tail}` : ""}`);
   },
   catalog: () => call<ProcessCatalog>("GET", "/process-catalog"),
-  check: (ref: string, definition: Definition) => call<{ problems: Problem[] }>("POST", `/processes/${q(ref)}/check`, { definition }),
+  check: (ref: string, definition: Definition) =>
+    call<{ problems: Problem[]; moving?: PhaseMove[] }>("POST", `/processes/${q(ref)}/check`, { definition }),
   create: (p: NewProcess) => call<ProcessInfo>("POST", "/processes", p),
 };
 
