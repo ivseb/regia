@@ -90,7 +90,7 @@ export default {
   "tastiera.filter.ofType": "“{type}” fields",
   "tastiera.filter.otherTypes": "From other types",
   "tastiera.field.deadline": "Regulatory deadline",
-  "tastiera.field.desired": "Desired date",
+  "tastiera.field.desired": "Desired go-live date",
   "tastiera.field.mandatory": "Regulatory obligation",
   "tastiera.field.rag": "Status light",
   "tastiera.field.nextReport": "Next status report",

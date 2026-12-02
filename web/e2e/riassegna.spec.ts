@@ -15,7 +15,7 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();

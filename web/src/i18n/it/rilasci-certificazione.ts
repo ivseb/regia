@@ -88,7 +88,8 @@ export default {
 
   // Test
   "rilasci.certificazione.test.totali": "Eseguiti {executed} · superati {passed} · falliti {failed} · bloccati {blocked} · non eseguiti {not_run}",
-  "rilasci.certificazione.test.vuoto": "Nessun esito di test. I numeri arrivano dai controlli della pipeline e, più avanti, dagli strumenti di test.",
+  "rilasci.certificazione.test.vuoto": "Nessun ciclo di test collegato a questo change: collega un ciclo dai cicli di test indicando il numero del change. Gli esiti della pipeline compaiono da soli.",
+  "rilasci.certificazione.test.vaiCicli": "Vai ai cicli di test",
   "rilasci.certificazione.test.origine.pipeline": "pipeline",
   "rilasci.certificazione.test.origine.alm": "ALM",
   "rilasci.certificazione.test.origine.native": "test management",

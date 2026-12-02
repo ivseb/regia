@@ -42,7 +42,10 @@ test("richiesta: Responsabile con «Seguo io», un ruolo aggiunto, cambiato e to
   // Lo sponsor vede il ruolo ma non lo cambia (sola lettura e sponsor di sé stesso).
   await page.context().clearCookies();
   await login(page, "sponsor");
+  // Lo sponsor (lettore) apre la vista breve: il ruolo è in «Chi è coinvolto»; l'editor sta nella vista completa.
   await page.goto(`/e/${key}`);
+  await expect(page.getByTestId("vista-breve").getByRole("region", { name: "Chi è coinvolto" })).toContainText("Marta Ferri");
+  await page.goto(`/e/${key}?scheda=attivita`);
   await expect(page.getByTestId("persone-e-ruoli")).toContainText("Marta Ferri");
   await expect(page.getByTestId("persone-e-ruoli").getByRole("button", { name: "Cambia: Sponsor" })).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 // «Dati della domanda» di una richiesta (verifica di usabilità, G5 e G7): si leggono e si cambiano tutti dopo
-// la creazione (motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
+// la creazione (unità richiedente, motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
 // svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
 // l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
 import { SectionTitle, date, euro, euroRange } from "../ui";
-import { Select } from "../select";
+import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import { driverName } from "./ElementSections";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
@@ -18,6 +18,7 @@ const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"]
 
 /** I dati che si mandano (demand.Data); "" svuota driver e date. */
 type DemandPatch = {
+  requesting_unit_id?: string;
   driver?: string;
   is_mandatory?: boolean;
   regulatory_deadline?: string;
@@ -51,10 +52,11 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const canEdit = perms.includes("*") || perms.includes("element.write");
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLElement>(null);
-  const [f, setF] = useState({ driver: "", mandatory: false, deadline: "", desired: "", low: "", high: "", days: "", reason: "" });
+  const [f, setF] = useState({ unit: "", driver: "", mandatory: false, deadline: "", desired: "", low: "", high: "", days: "", reason: "" });
   const open = () => {
     if (!d) return;
     setF({
+      unit: d.requesting_unit_id ?? "",
       driver: d.driver ?? "",
       mandatory: d.is_mandatory,
       deadline: day(d.regulatory_deadline),
@@ -88,6 +90,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const save = useMutation({
     mutationFn: () => {
       const p: DemandPatch = {};
+      if (f.unit !== (d?.requesting_unit_id ?? "")) p.requesting_unit_id = f.unit;
       if (f.driver !== (d?.driver ?? "")) p.driver = f.driver;
       if (f.mandatory !== d?.is_mandatory) p.is_mandatory = f.mandatory;
       if (f.deadline !== day(d?.regulatory_deadline)) p.regulatory_deadline = f.deadline;
@@ -160,6 +163,20 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
             save.mutate();
           }}
         >
+          {/* L'unità richiedente si cambia qui, insieme agli altri dati (F11): bloccata come loro dalla fase. */}
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("lavoro.elementsections.requestingUnit")}</span>
+            <EntitySelect
+              kind="unit"
+              className="field"
+              aria-label={t("lavoro.elementsections.requestingUnit")}
+              disabled={!!locks.unita}
+              value={f.unit}
+              onChange={(v) => setF({ ...f, unit: v })}
+              noneLabel="—"
+              hints={d.requesting_unit_id && d.requesting_unit ? { [d.requesting_unit_id]: d.requesting_unit } : undefined}
+            />
+          </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("lavoro.elementsections.driver")}</span>
             <Select className="field" value={f.driver} disabled={!!locks.driver} onChange={set("driver")}>

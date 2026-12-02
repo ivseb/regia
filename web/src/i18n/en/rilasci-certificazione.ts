@@ -81,7 +81,8 @@ export default {
   "rilasci.certificazione.elementi.nascosti": { one: "{count} item not visible", other: "{count} items not visible" },
 
   "rilasci.certificazione.test.totali": "Executed {executed} · passed {passed} · failed {failed} · blocked {blocked} · not run {not_run}",
-  "rilasci.certificazione.test.vuoto": "No test results. The numbers come from the pipeline checks and, later on, from the test tools.",
+  "rilasci.certificazione.test.vuoto": "No test cycle is linked to this change: link a cycle from the test cycles by entering the change number. Pipeline results show up on their own.",
+  "rilasci.certificazione.test.vaiCicli": "Go to the test cycles",
   "rilasci.certificazione.test.origine.pipeline": "pipeline",
   "rilasci.certificazione.test.origine.alm": "ALM",
   "rilasci.certificazione.test.origine.native": "test management",

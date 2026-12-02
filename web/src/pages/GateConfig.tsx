@@ -33,7 +33,7 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { ReasonList, ResultBadge } from "./GatePanel";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
-import { tr } from "../i18n/core";
+import { lookup, tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { BozzaBar, useBozza } from "../casa/Bozza";
 import { ChiApprova } from "./chiApprova/ChiApprova";
@@ -327,10 +327,27 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
   );
 }
 
+/**
+ * I parametri di una regola a parole (verifica di usabilità, F8): «età massima dell'analisi: 30 giorni»
+ * al posto di {"max_age_days":30}. Una chiave senza testo resta col suo nome.
+ */
+function paramsText(params: Record<string, unknown> | undefined): string {
+  const value = (v: unknown): string => {
+    if (typeof v === "boolean") return v ? tr("configurazione.gate.param.yes") : tr("configurazione.gate.param.no");
+    if (Array.isArray(v)) return v.length === 0 ? tr("configurazione.gate.param.none") : v.every((x) => typeof x !== "object") ? v.join(", ") : tr("configurazione.gate.param.count", { count: v.length });
+    if (v == null || v === "") return tr("configurazione.gate.param.none");
+    if (typeof v === "object") return tr("configurazione.gate.param.count", { count: Object.keys(v).length });
+    return lookup(`configurazione.gate.param.v.${String(v)}`) ?? String(v);
+  };
+  return Object.entries(params ?? {})
+    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${value(v)}`)
+    .join("; ");
+}
+
 /** «Cosa cambia» nelle regole di un ambiente: modalità, override e una riga per regola. */
 function gateChanges(before: GatePolicy, after: GatePolicy, isNew: boolean): Change[] {
   const mode = (m: GatePolicy["mode"]) => MODES.find((x) => x.key === m)?.name ?? m;
-  const rule = (r: GateRule) => `${r.enabled ? mode(r.level === "block" ? "block" : "warn").toLowerCase() : tr("casa.gate.ruleOff")}${Object.keys(r.params ?? {}).length ? ` · ${JSON.stringify(r.params)}` : ""}`;
+  const rule = (r: GateRule) => `${r.enabled ? mode(r.level === "block" ? "block" : "warn").toLowerCase() : tr("casa.gate.ruleOff")}${paramsText(r.params) ? ` · ${paramsText(r.params)}` : ""}`;
   const out: Change[] = [];
   if (isNew) out.push({ label: tr("casa.gate.newEnvironment"), before: tr("casa.bozza.absent"), after: mode(after.mode) });
   out.push(

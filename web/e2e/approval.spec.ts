@@ -16,15 +16,15 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
 
-  // Regressione: senza la data di go-live (obbligatoria da Pianificazione) l'approvazione
+  // Regressione: senza il piano di rilascio (obbligatorio da Pianificazione) l'approvazione
   // non si chiede. Prima si apriva e lo sponsor riceveva un errore che non poteva risolvere.
   await login(page, "dm");
   await page.goto(`/e/${key}`);
   const ask = page.getByRole("button", { name: "Chiedi l'approvazione" });
   await expect(ask).toBeDisabled();
-  await expect(ask).toHaveAccessibleDescription(/l'approvazione porta a «Pianificazione»: prima compila Data go-live richiesta/);
+  await expect(ask).toHaveAccessibleDescription(/l'approvazione porta a «Pianificazione»: prima compila Piano di rilascio/);
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
   await dm.req.dispose();
   await page.reload();
   await expect(ask).toBeEnabled();

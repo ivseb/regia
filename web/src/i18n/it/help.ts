@@ -24,6 +24,8 @@ export default {
   "help.term.change": "Il change è la modifica alla produzione autorizzata, con il suo numero (per esempio in ServiceNow). Raccoglie i rilasci che la realizzano.",
   "help.term.rilascio": "Un rilascio è una versione di un servizio arrivata in produzione, con le story e i bug che contiene.",
   "help.term.certificazione": "La certificazione è il documento con le prove di un change: cosa è stato rilasciato, i test, i controlli di sicurezza e il gate.",
+  "help.term.baseline": "La baseline è il piano approvato, fissato a una certa data: da lì si misura quanto le date e i costi si spostano.",
+  "help.term.sal": "Un SAL (stato di avanzamento lavori) è la dichiarazione del fornitore di quanto ha fatto: chi decide sul progetto lo accetta o lo respinge, e da lì si paga.",
 
   "help.more": "Come si collegano le cose (documentazione)",
   "help.name.richiesta": "Richiesta",
@@ -44,4 +46,6 @@ export default {
   "help.name.change": "Change",
   "help.name.rilascio": "Rilascio",
   "help.name.certificazione": "Certificazione",
+  "help.name.baseline": "Baseline",
+  "help.name.sal": "SAL",
 } satisfies Source;

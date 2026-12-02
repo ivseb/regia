@@ -13,7 +13,7 @@ import { CustomFields, useCanWrite, useSaveField } from "../fields";
 import { Markdown } from "../markdown";
 import { ConfidentialLabel } from "../riservatezza";
 import { ConfidentialSide } from "./Riservatezza";
-import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading } from "../ui";
+import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading, mainPath } from "../ui";
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
@@ -48,6 +48,10 @@ import { useTypeNames } from "../typesApi";
 import { FaseChip } from "../faseChip";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
+// Vista breve della richiesta e del progetto per chi non pianifica (verifica di usabilità, G15).
+import { BRIEF_TYPES, BriefSwitch, useBriefPref } from "./VistaBreveScelta";
+const RequestBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.RequestBrief })));
+const ProjectBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.ProjectBrief })));
 
 type T = ReturnType<typeof useT>;
 
@@ -124,10 +128,26 @@ const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 
 type Tab = { key: TabKey; label: string; count?: number };
 
-/** Schede presenti per tipo di elemento. */
-function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false): Tab[] {
+/**
+ * La richiesta ha già raggiunto la fase indicata del percorso principale? Vero anche se il processo non ha
+ * quella fase o se la richiesta è fuori percorso (sospesa, respinta): lì non si nasconde nulla.
+ */
+function reached(d: ElementDetail, phase: string): boolean {
+  const path = mainPath(d.phases);
+  const target = path.findIndex((p) => p.name === phase);
+  const at = path.findIndex((p) => p.name === d.element.state);
+  return target < 0 || at < 0 || at >= target;
+}
+
+/**
+ * Schede presenti per tipo di elemento. Nella richiesta (G15) Requisiti compare dalla Valutazione, Piano e
+ * Gate di rilascio dalla Pianificazione; la scheda chiesta dal link (only) resta sempre.
+ */
+function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
+  const req = ty === "business_request";
+  const show = (k: TabKey, phase: string) => !req || k === only || reached(d, phase);
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
   if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("scheda.tab") });
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
@@ -136,7 +156,10 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (PLAN_ITEM_TYPES.includes(ty)) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
   tabs.push({ key: "attivita", label: t("lavoro.elementpage.tabActivity") });
   if (ty === "business_request" || d.impact || d.application || ty === "review" || ty === "requirement" || ty === "exception")
-    tabs.push({ key: "dettagli", label: ty === "requirement" ? t("lavoro.elementpage.tabVerification") : t("lavoro.elementpage.tabDetails") });
+    tabs.push({
+      key: "dettagli",
+      label: ty === "requirement" ? t("lavoro.elementpage.tabVerification") : req ? t("lavoro.elementpage.tabRequestData") : t("lavoro.elementpage.tabDetails"),
+    });
   if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "dettagli")) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
   // Conformità (piano, passo 20): controlli ed evidenze hanno la loro scheda di dettaglio.
   if (ty === "control" || ty === "evidence") tabs.push({ key: "dettagli", label: ty === "control" ? t("lavoro.elementpage.tabCompliance") : t("lavoro.elementpage.tabEvidence") });
@@ -148,14 +171,14 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
-  if (ty === "business_request" || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
-  if (ty === "business_request" || ty === "project") tabs.push({ key: "piano", label: t("lavoro.elementpage.tabPlan") });
+  if ((ty === "business_request" && show("requisiti", "Valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  if ((ty === "business_request" && show("piano", "Pianificazione")) || ty === "project") tabs.push({ key: "piano", label: t("lavoro.elementpage.tabPlan") });
   if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project") tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabProduction") });
   if (ty === "application") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabServices") });
-  if (ty === "application" || ty === "business_request") tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
+  if (ty === "application" || (ty === "business_request" && show("gate", "Pianificazione"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   if (ty === "business_request" || d.approvals.length > 0) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
@@ -183,13 +206,16 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   return has("sintesi") ? "sintesi" : "attivita";
 }
 
-export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabKey; onTab: (t: TabKey) => void }) {
+export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabKey; onTab: (t?: TabKey) => void }) {
   const t = useT();
   const tn = useTypeNames();
   const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
   const d = detail.data;
   const narrow = useNarrow();
   const me = useMe();
+  const [briefPref, setBriefPref] = useBriefPref(me.data?.active_tenant?.permissions ?? []);
+  // «Vista breve» scelta qui: vale anche quando una decisione aspetta la persona.
+  const [askedBrief, setAskedBrief] = useState(false);
   useEffect(() => {
     if (d) document.title = `${d.element.key} ${d.element.title} · Regia`;
     return () => {
@@ -199,11 +225,37 @@ export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabK
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   if (!d) return <div className="px-4 py-6 md:px-7"><ErrorNote error={detail.error} /></div>;
   if (d.element.type === "page" && d.element.key) return <Navigate to="/documenti/$key" params={{ key: d.element.key }} replace />;
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"));
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab);
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
+  // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
+  // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
+  const hasBrief = BRIEF_TYPES.includes(d.element.type);
+  const brief = hasBrief && !tab && briefPref && (askedBrief || !awaitsMyDecision(d));
+  const setBrief = (b: boolean) => {
+    setBriefPref(b);
+    setAskedBrief(b);
+    if (b) onTab(undefined);
+  };
+  const briefSwitch = hasBrief ? <BriefSwitch brief={brief} onChange={setBrief} /> : null;
+  if (brief) {
+    return (
+      <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
+        <Header detail={d} active={active} onTab={onTab} brief switcher={briefSwitch} />
+        <div className="flex min-w-0 flex-col gap-5 border-t border-rule px-4 py-5 md:px-7">
+          <Suspense fallback={<Loading className="text-muted" />}>
+            {d.element.type === "project" ? (
+              <ProjectBrief detail={d} onTab={onTab} onFull={() => setBrief(false)} />
+            ) : (
+              <RequestBrief detail={d} onTab={onTab} onFull={() => setBrief(false)} />
+            )}
+          </Suspense>
+        </div>
+      </article>
+    );
+  }
   return (
     <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
-      <Header detail={d} active={active} onTab={onTab} />
+      <Header detail={d} active={active} onTab={onTab} switcher={briefSwitch} />
       {d.element.type === "incident" && <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("dettagli")} />}
       <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-rule lg:grid-cols-[minmax(0,1fr)_340px]">
         <aside
@@ -261,12 +313,13 @@ const TERM_OF_TYPE: Partial<Record<string, TermKey>> = {
   story: "story",
 };
 
-function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabKey; onTab: (t: TabKey) => void }) {
+function Header({ detail, active, onTab, brief = false, switcher }: { detail: ElementDetail; active: TabKey; onTab: (t: TabKey) => void; brief?: boolean; switcher?: ReactNode }) {
   const t = useT();
   const tn = useTypeNames();
   const el = detail.element;
   const key = el.key || el.id;
   const refresh = useRefreshElement(key);
+  const narrow = useNarrow();
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
   const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide));
   // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
@@ -311,7 +364,8 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
         </span>
         {TERM_OF_TYPE[el.type] && <TermHint k={TERM_OF_TYPE[el.type]!} />}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {switcher}
           <FollowButton refKey={key} />
           <MoreMenu
             detail={detail}
@@ -326,7 +380,8 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
           {detail.demand.regulatory_deadline ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) }) : t("lavoro.elementpage.mandatory")}
         </span>
       )}
-      {waiting && (
+      {/* Nella vista breve la decisione è in «Cosa tocca a te». */}
+      {waiting && !brief && (
         <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2">
           <span className="flex min-w-0 flex-col">
             <span className="font-semibold">{t("lavoro.elementpage.awaitingDecision")}</span>
@@ -344,7 +399,11 @@ function Header({ detail, active, onTab }: { detail: ElementDetail; active: TabK
       )}
       {(detail.phases ?? []).length > 0 && (
         <div className="flex max-w-3xl flex-col gap-1.5">
-          <StageGate states={detail.phases} current={el.state} size="lg" names />
+          {/* Richiesta e impatto hanno le fasi nel Percorso, sotto: qui solo la fase attuale (G15). La barra resta
+              dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
+          {(brief || narrow || active === "approvazioni" || (el.type !== "business_request" && el.type !== "impact")) && (
+            <StageGate states={detail.phases} current={el.state} size="lg" names />
+          )}
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
             <span>
               {t("lavoro.elementpage.currentStage")} <FaseChip states={detail.phases} current={el.state} bare />

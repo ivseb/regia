@@ -41,6 +41,7 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/finance/categories", fr(s.saveCategory))
 	mux.HandleFunc("PATCH /api/v1/finance/categories/{id}", fr(s.saveCategory))
 	mux.HandleFunc("POST /api/v1/finance/funding-sources", fr(s.createFundingSource))
+	mux.HandleFunc("PATCH /api/v1/finance/funding-sources/{id}", fr(s.updateFundingSource))
 	mux.HandleFunc("GET /api/v1/finance/exchange-rates", fr(s.listExchangeRates))
 	mux.HandleFunc("PUT /api/v1/finance/exchange-rates", fr(s.setExchangeRate))
 
@@ -253,6 +254,17 @@ func (s *Server) createFundingSource(w http.ResponseWriter, r *http.Request, p *
 	}
 	financeJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*finance.FundingSource, error) {
 		return s.fin.CreateFundingSource(r.Context(), tx, actorOf(r, p), in.Name, in.Code)
+	})
+}
+
+// updateFundingSource rinomina o disattiva una fonte di finanziamento (F13).
+func (s *Server) updateFundingSource(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in finance.FundingSourcePatch
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.FundingSource, error) {
+		return s.fin.UpdateFundingSource(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

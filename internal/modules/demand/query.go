@@ -13,7 +13,7 @@ func registerQueryFields(eng *engine.Service) {
 	})
 	eng.QueryField(engine.QueryField{
 		Key: "desired", Names: []string{"desiderata", "data_desiderata", "desired"},
-		Label: "Data desiderata dal richiedente",
+		Label: "Data desiderata di go-live",
 		Kind:  "date", DateOnly: true, Types: []string{TypeKey},
 		Source: `select element_id, desired_date as v from ext_demand where desired_date is not null`,
 	})

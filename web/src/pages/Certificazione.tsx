@@ -442,11 +442,24 @@ const EXTRA: Record<"planned" | "blocked" | "not_run", Key> = {
   not_run: "rilasci.certificazione.test.nonEseguiti",
 };
 
+/** Nessun esito (F1): dice cosa manca, un ciclo collegato al change, e dove si collega. */
+function NoTests() {
+  const t = useT();
+  return (
+    <Empty>
+      {t("rilasci.certificazione.test.vuoto")}{" "}
+      <Link to="/test/cicli" className="text-accent underline print:hidden">
+        {t("rilasci.certificazione.test.vaiCicli")}
+      </Link>
+    </Empty>
+  );
+}
+
 function TestsSection({ c }: { c: Certification }) {
   const t = useT();
   const tot = testTotals(c.test_totals, (n) => fmtNumber(n));
   const defects = c.defects?.open ? c.defects : null;
-  if (c.tests.length === 0 && !defects) return <Empty>{t("rilasci.certificazione.test.vuoto")}</Empty>;
+  if (c.tests.length === 0 && !defects) return <NoTests />;
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {tot && (
@@ -456,7 +469,7 @@ function TestsSection({ c }: { c: Certification }) {
           {tot.skipped && <> · {t("rilasci.certificazione.test.saltati", { n: tot.skipped })}</>}
         </p>
       )}
-      {c.tests.length === 0 && <Empty>{t("rilasci.certificazione.test.vuoto")}</Empty>}
+      {c.tests.length === 0 && <NoTests />}
       <ul className={listCls}>
         {c.tests.map((r, i) => {
           const nums = runNumbers(r);

@@ -10,6 +10,7 @@ import {
   type BudgetKind,
   type CostFilter,
   type FinOverview,
+  type FundingSource,
   type FinOverviewBudget,
   type ImportMapping,
   type ImportRun,
@@ -99,9 +100,9 @@ function Th({ children, right, hide }: { children?: ReactNode; right?: boolean; 
   );
 }
 
-function Td({ children, right, mono, hide, className }: { children?: ReactNode; right?: boolean; mono?: boolean; hide?: string; className?: string }) {
+function Td({ children, right, mono, hide, className, colSpan }: { children?: ReactNode; right?: boolean; mono?: boolean; hide?: string; className?: string; colSpan?: number }) {
   return (
-    <td className={`px-2 py-1.5 align-top first:pl-0 ${right ? "text-right" : ""} ${mono ? "font-mono" : ""} ${hide ?? ""} ${className ?? ""}`}>{children}</td>
+    <td colSpan={colSpan} className={`px-2 py-1.5 align-top first:pl-0 ${right ? "text-right" : ""} ${mono ? "font-mono" : ""} ${hide ?? ""} ${className ?? ""}`}>{children}</td>
   );
 }
 
@@ -388,8 +389,8 @@ function LinesEditor({ ov, lines, setLines }: { ov: FinOverview; lines: EditLine
           <Field label={t("budget.fin.fonte")}>
             <Select className="field" value={l.funding_source_id} onChange={(e) => set(i, { funding_source_id: e.target.value })}>
               <option value="">—</option>
-              {ov.funding_sources.map((f) => (
-                <option key={f.id} value={f.id}>{f.name}</option>
+              {ov.funding_sources.filter((f) => f.active || f.id === l.funding_source_id).map((f) => (
+                <option key={f.id} value={f.id}>{f.active ? f.name : t("budget.fin.fonteSpenta", { name: f.name })}</option>
               ))}
             </Select>
           </Field>
@@ -1568,6 +1569,53 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
 // Struttura: categorie, fonti, cambi, impostazioni
 // ---------------------------------------------------------------------
 
+/** Una fonte di finanziamento: nome e codice, con «Rinomina» e «Disattiva»/«Riattiva» per chi scrive (F13). */
+function FundingSourceRow({ f, canWrite }: { f: FundingSource; canWrite: boolean }) {
+  const t = useT();
+  const invalidate = useInvalidate();
+  const [edit, setEdit] = useState<{ name: string; code: string } | null>(null);
+  const save = useMutation({
+    mutationFn: (p: { name?: string; code?: string; active?: boolean }) => financeApi.updateFundingSource(f.id, p),
+    onSuccess: () => {
+      setEdit(null);
+      invalidate();
+    },
+  });
+  if (edit)
+    return (
+      <tr className="border-b border-hair">
+        <Td colSpan={3}>
+          <form className="flex flex-wrap items-end gap-2" aria-label={t("budget.fin.rinominaFonte", { name: f.name })} onSubmit={(e) => { e.preventDefault(); save.mutate({ name: edit.name, code: edit.code }); }}>
+            <Field label={t("budget.fin.nome")}><input className="field w-64" required autoFocus value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            <Field label={t("budget.fin.codice")}><input className="field w-28 font-mono" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
+            <button className="btn btn-primary" disabled={save.isPending}>{t("budget.fin.salva")}</button>
+            <button type="button" className="btn" onClick={() => setEdit(null)}>{t("budget.fin.annulla")}</button>
+            <ErrorNote error={save.error} />
+          </form>
+        </Td>
+      </tr>
+    );
+  return (
+    <tr className={`border-b border-hair ${f.active ? "" : "text-muted"}`}>
+      <Td>{f.name}{!f.active && <span className="ml-2 text-[12px]">{t("budget.fin.spenta")}</span>}</Td>
+      <Td mono>{f.code ?? "—"}</Td>
+      <Td right>
+        {canWrite && (
+          <span className="inline-flex gap-3">
+            <button className="text-[12px] text-muted underline hover:text-fg" aria-label={t("budget.fin.rinominaFonte", { name: f.name })} onClick={() => { save.reset(); setEdit({ name: f.name, code: f.code ?? "" }); }}>
+              {t("budget.fin.rinomina")}
+            </button>
+            <button className="text-[12px] text-muted underline hover:text-fg" disabled={save.isPending} onClick={() => save.mutate({ active: !f.active })}>
+              {f.active ? t("budget.fin.disattiva") : t("budget.fin.reactivate")}
+            </button>
+          </span>
+        )}
+        {!edit && save.error ? <ErrorNote error={save.error} /> : null}
+      </Td>
+    </tr>
+  );
+}
+
 function StructureTab({ ov }: { ov: FinOverview }) {
   const t = useT();
   const invalidate = useInvalidate();
@@ -1653,7 +1701,10 @@ function StructureTab({ ov }: { ov: FinOverview }) {
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>{t("budget.fin.fontiDiFinanziamento")}</SectionTitle>
-        <p className="m-0">{ov.funding_sources.map((f) => f.name).join(" · ") || "—"}</p>
+        {/* F13: ogni fonte si rinomina e si disattiva; quella spenta resta sulle righe che la usano. */}
+        <Table head={<><Th>{t("budget.fin.nome")}</Th><Th>{t("budget.fin.codice")}</Th><Th /></>} empty={ov.funding_sources.length === 0 ? t("budget.fin.nessunaFonte") : undefined}>
+          {ov.funding_sources.map((f) => <FundingSourceRow key={f.id} f={f} canWrite={w} />)}
+        </Table>
         {w && (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); addFs.mutate(); }}>
             <Field label={t("budget.fin.nuovaFonte")}><input className="field w-64" required value={fs} onChange={(e) => setFs(e.target.value)} /></Field>

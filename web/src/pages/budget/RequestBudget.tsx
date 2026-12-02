@@ -1,10 +1,10 @@
-// Nella scheda della richiesta: unità richiedente e periodo di competenza, con lo stanziamento da cui la richiesta
+// Nella scheda della richiesta: unità richiedente (si legge; si cambia nei dati della domanda) e periodo di competenza, con lo stanziamento da cui la richiesta
 // attingerebbe, proposto dall'unità (replica/budget.md §6).
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, budgetApi, orgApi, type ElementDetail } from "../../api";
 import { useT } from "../../i18n/react";
-import { EntitySelect, OptionSelect } from "../../select";
+import { OptionSelect } from "../../select";
 import { useMe } from "../../shell";
 import { ErrorNote } from "../../ui";
 import { useRefreshElement } from "../ElementSections";
@@ -21,7 +21,7 @@ export function RequestBudget({ detail }: { detail: ElementDetail }) {
   const periods = useQuery({ queryKey: ["budget", "periods"], queryFn: () => budgetApi.periods(), retry: false });
   const [err, setErr] = useState<unknown>(null);
   const save = useMutation({
-    mutationFn: (p: { requesting_unit_id?: string; budget_period_id?: string }) => api.updateDemand(detail.element.id, p),
+    mutationFn: (p: { budget_period_id?: string }) => api.updateDemand(detail.element.id, p),
     onSuccess: () => { setErr(null); refresh(); },
     onError: setErr,
   });
@@ -42,12 +42,10 @@ export function RequestBudget({ detail }: { detail: ElementDetail }) {
     <section className="flex flex-col gap-2" aria-label={t("budget.request.title")}>
       <h4 className="label m-0 text-muted">{t("budget.request.title")}</h4>
       <div className="grid gap-3 sm:grid-cols-2">
+        {/* L'unità si cambia nei «Dati della domanda», con i blocchi per fase (F11): qui si legge. */}
         <Field label={t("budget.request.unit")}>
-          {canEdit ? (
-            <EntitySelect kind="unit" value={unit} onChange={(v) => save.mutate({ requesting_unit_id: v })} noneLabel={t("budget.request.none")} hints={d.requesting_unit_id && d.requesting_unit ? { [d.requesting_unit_id]: d.requesting_unit } : undefined} />
-          ) : (
-            <span>{d.requesting_unit ?? "—"}</span>
-          )}
+          <span>{d.requesting_unit ?? "—"}</span>
+          {canEdit && <span className="text-[12px] text-muted">{t("budget.request.unitWhere")}</span>}
         </Field>
         <Field label={t("budget.request.period")}>
           {canEdit ? (

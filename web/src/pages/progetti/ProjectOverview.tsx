@@ -18,6 +18,7 @@ import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { kindLabel, statusLabel } from "../finance-ui";
 import { ProjectFrame } from "./Coerenza";
+import { TermHint, type TermKey } from "../../help";
 
 // «Attinge da» (docs/sviluppo/budget-collegamento.md) per chi vede la finanza: lo stesso componente della richiesta.
 const BudgetSourceList = lazy(() => import("../budget/RequestBudgetSource").then((m) => ({ default: m.RequestBudgetSource })));
@@ -63,7 +64,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                     <li key={`${b.item.id}-${b.waits_on.id}`} className="flex flex-col border-b border-hair py-1 md:flex-row md:flex-wrap md:items-center md:gap-x-2">
                       <ItemLink itemKey={b.item.key} title={b.item.title} />
                       <span className="text-muted">
-                        {b.reason === "waiting" ? t("progetti.overview.waiting") : t("progetti.overview.violated")} <span className="font-mono text-[11.5px]">({t(`progetti.common.dep.${b.dep_kind}`)})</span>
+                        {/* A parole (G15): il tipo di dipendenza (fine→inizio…) resta nel piano. */}
+                        {b.reason === "waiting" ? t("progetti.overview.waiting") : t("progetti.overview.violated")}
                       </span>
                       <ItemLink itemKey={b.waits_on.key} title={b.waits_on.title} />
                     </li>
@@ -136,7 +138,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               )}
             </Block>
             {/* G23: SAL e deliverable in attesa con il collegamento al work package e la decisione qui. */}
-            <Block title={t("progetti.fornitori.pending.title")}>
+            <Block title={t("progetti.fornitori.pending.title")} term="sal">
               <WaitingList refKey={refKey} fallback={<None text={t("progetti.fornitori.pending.none")} />} />
             </Block>
             <Block title={t("progetti.overview.risks")}>
@@ -351,7 +353,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
             <span className="text-muted">{t("progetti.overview.noNextMilestone")}</span>
           )}
         </Stat>
-        <Stat label={t("progetti.overview.baseline")}>
+        <Stat label={t("progetti.overview.baseline")} term="baseline">
           {n.baseline_end ? (
             <>
               {n.variance_days != null && (
@@ -407,19 +409,22 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   );
 }
 
-function Stat({ label, children }: { label: string; children: ReactNode }) {
+function Stat({ label, term, children }: { label: string; term?: TermKey; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <dt className="label text-muted">{label}</dt>
+      <dt className="label flex items-center gap-1 text-muted">
+        {label}
+        {term && <TermHint k={term} />}
+      </dt>
       <dd className="m-0 flex flex-col gap-1">{children}</dd>
     </div>
   );
 }
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+function Block({ title, term, children }: { title: string; term?: TermKey; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
-      <SectionTitle>{title}</SectionTitle>
+      <SectionTitle aside={term ? <TermHint k={term} /> : undefined}>{title}</SectionTitle>
       {children}
     </section>
   );

@@ -901,7 +901,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 			return err
 		}
 		if in.Type == "business_request" {
-			fields = append(fields, triageField{key: "driver", name: "Driver (tipo di richiesta)", options: driverOptions})
+			fields = append(fields, triageField{key: "driver", name: "Motivazione principale (driver)", options: driverOptions})
 		}
 		for _, f := range tf {
 			if f.Archived || (f.DataType != "enum") || len(f.Options) == 0 {

@@ -36,9 +36,9 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
 
   await next.click();
   await expect(page.getByText("Fase attuale: Prioritizzazione")).toBeVisible();
-  // La data di go-live serve dopo l'approvazione (campo obbligatorio di Pianificazione).
+  // Il piano di rilascio serve dopo l'approvazione (campo obbligatorio di Pianificazione).
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { data_golive: "2027-05-31" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
   await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
   await page.reload();
   await page.getByRole("button", { name: "Chiedi l'approvazione" }).click();

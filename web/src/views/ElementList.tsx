@@ -27,6 +27,7 @@ export function validateListSearch(s: Record<string, unknown>): ListSearch {
 }
 
 const NO_GROUP = "nessuno";
+const QUERY_OPEN = "regia.liste.query";
 const MAX_GROUPED = 1000;
 
 type Layout = { cols: string[]; widths: Record<string, number> };
@@ -114,6 +115,23 @@ export function ElementList({
   const onLayout = (cols: string[], widths: Record<string, number>) => {
     setEdit({ key: viewKey, cols, widths });
     storeLayout(storageKey, { cols, widths });
+  };
+
+  // Barra della query aperta: la scelta di chi la usa resta nel browser (F12).
+  const [queryOpen, setQueryOpenState] = useState(() => {
+    try {
+      return localStorage.getItem(QUERY_OPEN) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setQueryOpen = (on: boolean) => {
+    try {
+      localStorage.setItem(QUERY_OPEN, on ? "1" : "0");
+    } catch {
+      // senza archivio locale vale finché la pagina resta aperta
+    }
+    setQueryOpenState(on);
   };
 
   const settings: ViewSettings = { cols: layout.cols, widths: layout.widths, ...(group ? { group } : {}) };
@@ -220,18 +238,38 @@ export function ElementList({
         onCopyLink={copyLink}
       />
       <div className="mt-2" />
-      {/* Barra della query con evidenziazione e autocompletamento; i chip sotto sono la stessa query. */}
-      <QueryBar
-        value={draft}
-        onChange={setDraft}
-        onSubmit={run}
-        submitted={{ query, error: list.error }}
-        aside={
-          <span className="flex items-center border-l border-hair px-3.5 font-mono text-[11.5px] text-muted tabular" aria-label={t("altro.views.resultsLabel")}>
-            {count}
-          </span>
-        }
-      />
+      {/* Barra della query con evidenziazione e autocompletamento; i chip sotto sono la stessa query.
+          Chiusa per chi non la usa (verifica di usabilità, F12): si filtra con i chip, e la barra si apre
+          a richiesta (la scelta resta), con una query nell'indirizzo o con un errore da correggere. */}
+      {queryOpen || search.q !== undefined || !!list.error ? (
+        <>
+          <QueryBar
+            value={draft}
+            onChange={setDraft}
+            onSubmit={run}
+            submitted={{ query, error: list.error }}
+            aside={
+              <span className="flex items-center border-l border-hair px-3.5 font-mono text-[11.5px] text-muted tabular" aria-label={t("altro.views.resultsLabel")}>
+                {count}
+              </span>
+            }
+          />
+          {queryOpen && (
+            <p className="m-0 px-4 md:px-7">
+              <button type="button" className="text-[12px] text-muted underline hover:text-fg" aria-expanded="true" onClick={() => setQueryOpen(false)}>
+                {t("altro.views.queryHide")}
+              </button>
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-3 px-4 text-[12.5px] md:px-7">
+          <span className="text-muted tabular">{t("altro.views.resultsText", { count })}</span>
+          <button type="button" className="text-accent underline" aria-expanded="false" onClick={() => setQueryOpen(true)}>
+            {t("altro.views.queryShow")}
+          </button>
+        </p>
+      )}
       <FilterChips query={query} fields={fields.data?.items ?? []} onQuery={(q) => update({ q })} typeKey={config.typeKey} />
       <div role="tablist" aria-label={t("altro.views.viewTabs")} className="mt-2 flex gap-6 border-b border-hair px-4 pt-2 md:px-7">
         {modes.length > 1 &&

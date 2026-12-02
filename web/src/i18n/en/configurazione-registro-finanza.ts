@@ -6,6 +6,7 @@ export default {
   "configurazione.audit.action.finance.portfolio_sync": "Portfolio synced with finance",
   "configurazione.audit.action.exchange_rate.set": "Exchange rate set",
   "configurazione.audit.action.funding_source.create": "Funding source created",
+  "configurazione.audit.action.funding_source.update": "Funding source changed",
   "configurazione.audit.action.rate.delete": "Rate deleted",
   "configurazione.audit.action.rate.create": "Rate created",
   "configurazione.audit.action.rate.update": "Rate changed",

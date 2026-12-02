@@ -1,0 +1,356 @@
+// Vista breve della richiesta e del progetto (verifica di usabilità, G15): per chi non pianifica (sponsor,
+// richiedente, legale, chi passa a dare un'occhiata) una pagina sola con quattro cose: come va e dove siamo,
+// cosa tocca a te, i numeri chiave, chi è coinvolto. Il resto resta nelle schede di dettaglio («Mostra tutto»).
+// Si carica solo quando serve; l'interruttore e la preferenza stanno in VistaBreveScelta.tsx.
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import type { ElementDetail, Stakeholder } from "../api";
+import { schedaApi, type RequestSummary, type SummaryAction } from "../schedaApi";
+import { projectsApi, projectKeys, type Overview } from "../projectsApi";
+import { dafareApi } from "../dafareApi";
+import { reportsOf, RAG_LABEL, type RAG } from "../reportApi";
+import { ErrorNote, Loading, SectionTitle, date, euro, euroRange } from "../ui";
+import { useT } from "../i18n/react";
+import { RagMark } from "./StatusReports";
+import { SignalMark } from "./progetti/shared";
+import { RemedyOpen, actionText } from "./Scheda";
+import { FaseChip } from "../faseChip";
+import type { TabKey } from "./ElementPage";
+
+// ---------------------------------------------------------------------
+// Pezzi comuni
+
+function Part({ title, id, children }: { title: string; id: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
+      <SectionTitle>
+        <span id={id}>{title}</span>
+      </SectionTitle>
+      {children}
+    </section>
+  );
+}
+
+function Num({ label, value, tone, sub }: { label: string; value: ReactNode; tone?: "flag" | "danger" | "ok"; sub?: ReactNode }) {
+  const cls = tone === "ok" ? "text-ok" : tone === "flag" ? "text-flag" : tone === "danger" ? "text-danger" : "";
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="label text-muted">{label}</dt>
+      <dd className={`m-0 text-[20px] leading-tight font-bold tabular ${cls}`}>{value}</dd>
+      {sub && <dd className="m-0 text-[12.5px] text-muted">{sub}</dd>}
+    </div>
+  );
+}
+
+/** Una cosa da fare: che cosa, perché e il pulsante che porta dove si fa. */
+function Todo({ text, sub, action }: { text: ReactNode; sub?: ReactNode; action?: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-hair py-2">
+      <span aria-hidden="true" className="size-2 bg-accent" />
+      <span className="flex min-w-0 flex-col">
+        <span className="font-semibold break-words">{text}</span>
+        {sub && <span className="text-[12.5px] text-muted">{sub}</span>}
+      </span>
+      {action ?? <span />}
+    </li>
+  );
+}
+
+function NothingForYou({ next }: { next?: string }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-0.5" role="status">
+      <p className="m-0 flex items-center gap-2">
+        <span aria-hidden="true" className="text-ok">✓</span>
+        {t("vistaBreve.nothing")}
+      </p>
+      {next && <p className="m-0 text-[12.5px] text-muted">{next}</p>}
+    </div>
+  );
+}
+
+/** Chi è coinvolto: i ruoli con le persone (o i gruppi), nell'ordine in cui arrivano. */
+function People({ people }: { people: Stakeholder[] }) {
+  const t = useT();
+  const byRole = new Map<string, string[]>();
+  for (const s of people) byRole.set(s.role_name || s.role, [...(byRole.get(s.role_name || s.role) ?? []), s.name]);
+  if (byRole.size === 0) return <p className="m-0 text-muted">{t("vistaBreve.nobody")}</p>;
+  return (
+    <dl className="m-0 grid grid-cols-[minmax(120px,30%)_minmax(0,1fr)] text-[13.5px]">
+      {[...byRole.entries()].map(([role, names]) => (
+        <div key={role} className="contents">
+          <dt className="border-b border-hair py-1.5 text-muted">{role}</dt>
+          <dd className="m-0 border-b border-hair py-1.5 break-words">{names.join(", ")}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Le prime righe della descrizione, senza la formattazione. */
+function excerpt(text: string, max = 280): string {
+  const plain = text.replace(/[#*_`>[\]]/g, "").replace(/\(https?:[^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  return plain.length > max ? plain.slice(0, max).replace(/\s\S*$/, "") + "…" : plain;
+}
+
+function About({ detail }: { detail: ElementDetail }) {
+  const t = useT();
+  const body = detail.element.body_text?.trim();
+  if (!body) return null;
+  return (
+    <Part title={t("vistaBreve.about")} id="breve-cosa">
+      <p className="m-0 max-w-3xl leading-relaxed">{excerpt(body)}</p>
+    </Part>
+  );
+}
+
+function Where({ detail, extra }: { detail: ElementDetail; extra?: ReactNode }) {
+  const t = useT();
+  if ((detail.phases ?? []).length === 0) return null;
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="text-muted">{t("vistaBreve.phase")}</span>
+      <FaseChip states={detail.phases} current={detail.element.state} bare />
+      {extra}
+    </p>
+  );
+}
+
+/** La decisione che aspetta proprio te, dalla richiesta di approvazione in corso. */
+function MyDecision({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKey) => void }) {
+  const t = useT();
+  const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide));
+  if (!waiting) return null;
+  return (
+    <Todo
+      text={t("vistaBreve.decide", { stage: waiting.stage })}
+      sub={waiting.amount_cents != null ? t("vistaBreve.decideAmount", { amount: euro(waiting.amount_cents) }) : undefined}
+      action={
+        <button type="button" className="btn btn-primary touch-44" onClick={() => onTab("approvazioni")}>
+          {t("vistaBreve.goDecide")}
+        </button>
+      }
+    />
+  );
+}
+
+/** Pulsante in fondo: la vista completa. */
+function ShowAll({ onFull }: { onFull: () => void }) {
+  const t = useT();
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hair pt-3 text-[12.5px] text-muted">
+      <button type="button" className="btn" onClick={onFull}>
+        {t("vistaBreve.showAll")}
+      </button>
+      {t("vistaBreve.showAllHint")}
+    </p>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Richiesta
+
+export function RequestBrief({ detail, onTab, onFull }: { detail: ElementDetail; onTab: (t: TabKey) => void; onFull: () => void }) {
+  const key = detail.element.key || detail.element.id;
+  const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => schedaApi.request(key) });
+  if (q.isPending) return <Loading className="text-muted" />;
+  if (!q.data) return <ErrorNote error={q.error} />;
+  return <RequestBriefBody detail={detail} s={q.data} onTab={onTab} onFull={onFull} />;
+}
+
+const requestReports = reportsOf("request");
+const projectReports = reportsOf("project");
+
+/** L'ultimo status report inviato: il semaforo e il suo motivo. */
+function LastReport({ refKey, kind }: { refKey: string; kind: "request" | "project" }) {
+  const t = useT();
+  const api = kind === "project" ? projectReports : requestReports;
+  const q = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => api.list(refKey), retry: false });
+  const last = (q.data?.items ?? []).find((r) => r.status === "submitted");
+  if (!last) return q.data ? <p className="m-0 text-[12.5px] text-muted">{t("vistaBreve.noReport")}</p> : null;
+  return (
+    <div className="flex flex-col gap-0.5" data-testid="breve-report">
+      <span className="flex items-center gap-2 font-semibold">
+        <RagMark value={last.overall as RAG} size={12} />
+        {t("vistaBreve.report", { rag: RAG_LABEL[last.overall as RAG], date: date(last.period_end) })}
+      </span>
+      {last.sections.summary && <span className="max-w-3xl text-[13px]">{excerpt(last.sections.summary, 240)}</span>}
+    </div>
+  );
+}
+
+function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail; s: RequestSummary; onTab: (t: TabKey) => void; onFull: () => void }) {
+  const t = useT();
+  const d = detail.demand;
+  const key = detail.element.key || detail.element.id;
+  const mine = s.missing.filter((a) => a.mine && a.kind !== "decision");
+  const decision = detail.approvals.some((r) => r.status === "pending" && r.steps.some((x) => x.can_decide));
+  const others = s.missing.filter((a) => !a.mine && a.kind !== "decision");
+  const next = others[0];
+  const deadline = d?.regulatory_deadline ?? d?.desired_date ?? null;
+  const budget = s.budget;
+  return (
+    <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
+      <Part title={t("vistaBreve.how")} id="breve-come">
+        <Where detail={detail} extra={s.days_in_stage != null ? <span className="text-[12.5px] text-muted">{t("vistaBreve.since", { count: s.days_in_stage })}</span> : undefined} />
+        {s.decision && !decision && (
+          <p className="m-0 text-[13px]">
+            {t("vistaBreve.decisionOpen", { stage: s.decision.stage })}
+            {s.decision.waiting.length > 0 && <span className="text-muted"> · {t("vistaBreve.waitingOn", { who: s.decision.waiting.join(", ") })}</span>}
+          </p>
+        )}
+        <LastReport refKey={key} kind="request" />
+      </Part>
+
+      <Part title={t("vistaBreve.mine")} id="breve-mio">
+        {mine.length === 0 && !decision ? (
+          <NothingForYou next={next ? `${actionText(next)}${next.who ? ` · ${t("scheda.who", { who: next.who })}` : ""}` : undefined} />
+        ) : (
+          <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
+            <MyDecision detail={detail} onTab={onTab} />
+            {mine.map((a: SummaryAction, i) => (
+              <Todo key={`${a.kind}-${i}`} text={actionText(a)} action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />} />
+            ))}
+          </ul>
+        )}
+      </Part>
+
+      <Part title={t("vistaBreve.numbers")} id="breve-numeri">
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <Num
+            label={t("vistaBreve.estimate")}
+            value={d && (d.estimate_low_cents != null || d.estimate_high_cents != null) ? euroRange(d.estimate_low_cents, d.estimate_high_cents) : t("vistaBreve.none")}
+            tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined}
+          />
+          <Num
+            label={t("vistaBreve.budget")}
+            value={budget?.total_cents != null ? euro(budget.total_cents) : t("vistaBreve.none")}
+            tone={budget && !budget.approved ? "flag" : undefined}
+            sub={budget ? (budget.approved ? t("vistaBreve.budgetApproved") : t("vistaBreve.budgetNotApproved")) : undefined}
+          />
+          <Num
+            label={t("vistaBreve.deadline")}
+            value={deadline ? date(deadline) : t("vistaBreve.none")}
+            tone={d?.regulatory_deadline ? "flag" : undefined}
+            sub={d?.regulatory_deadline ? t("vistaBreve.deadlineMandatory") : d?.desired_date ? t("vistaBreve.deadlineDesired") : undefined}
+          />
+          <Num
+            label={t("vistaBreve.rank")}
+            value={s.rank?.in_ranking ? t("vistaBreve.rankOf", { position: s.rank.position, total: s.rank.total }) : t("vistaBreve.none")}
+            sub={s.rank?.in_ranking && s.rank.funded != null ? (s.rank.funded ? t("vistaBreve.funded") : t("vistaBreve.unfunded")) : undefined}
+          />
+        </dl>
+      </Part>
+
+      <Part title={t("vistaBreve.people")} id="breve-persone">
+        <People people={detail.stakeholders} />
+      </Part>
+
+      <About detail={detail} />
+      <ShowAll onFull={onFull} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Progetto
+
+export function ProjectBrief({ detail, onTab, onFull }: { detail: ElementDetail; onTab: (t: TabKey) => void; onFull: () => void }) {
+  const key = detail.element.key || detail.element.id;
+  const q = useQuery({ queryKey: projectKeys.overview(key), queryFn: () => projectsApi.overview(key) });
+  if (q.error) return <ErrorNote error={q.error} />;
+  if (!q.data) return <Loading className="text-muted" />;
+  return <ProjectBriefBody detail={detail} o={q.data} onTab={onTab} onFull={onFull} />;
+}
+
+function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail; o: Overview; onTab: (t: TabKey) => void; onFull: () => void }) {
+  const t = useT();
+  const key = detail.element.key || detail.element.id;
+  const n = o.numbers;
+  const waiting = useQuery({ queryKey: ["project-waiting", key], queryFn: () => dafareApi.supplierWaiting(key), retry: false });
+  const toDecide = (waiting.data?.items ?? []).filter((x) => x.can_decide).length;
+  const decision = detail.approvals.some((r) => r.status === "pending" && r.steps.some((x) => x.can_decide));
+  const b = n.budget;
+  const target = o.project.target;
+  return (
+    <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
+      <Part title={t("vistaBreve.how")} id="breve-come">
+        <Where detail={detail} />
+        <div className="flex flex-col gap-1" data-testid="breve-semaforo">
+          <span className="flex items-center gap-2 text-[17px] font-semibold">
+            <SignalMark value={n.signal} size={13} />
+            {t(`progetti.common.signal.${n.signal}`)}
+          </span>
+          {n.reasons.length === 0 ? (
+            <span className="text-[13px] text-muted">{t("progetti.overview.noReasons")}</span>
+          ) : (
+            <ul className="m-0 list-none p-0 text-[13px]">
+              {n.reasons.map((r) => (
+                <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <LastReport refKey={key} kind="project" />
+      </Part>
+
+      <Part title={t("vistaBreve.mine")} id="breve-mio">
+        {!decision && toDecide === 0 ? (
+          <NothingForYou />
+        ) : (
+          <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
+            <MyDecision detail={detail} onTab={onTab} />
+            {toDecide > 0 && (
+              <Todo
+                text={t("vistaBreve.claims", { count: toDecide })}
+                action={
+                  <button type="button" className="btn touch-44" onClick={() => onTab("panoramica")}>
+                    {t("vistaBreve.open")}
+                  </button>
+                }
+              />
+            )}
+          </ul>
+        )}
+      </Part>
+
+      <Part title={t("vistaBreve.numbers")} id="breve-numeri">
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <Num label={t("vistaBreve.progress")} value={`${Math.round(n.progress)}%`} sub={t("progetti.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })} />
+          <Num
+            label={t("vistaBreve.end")}
+            value={n.end ? date(n.end) : t("vistaBreve.none")}
+            tone={n.margin_days != null && n.margin_days < 0 ? "danger" : undefined}
+            sub={
+              target
+                ? n.margin_days != null && n.margin_days < 0
+                  ? t("vistaBreve.lateOn", { date: date(target), count: Math.abs(n.margin_days) })
+                  : t("vistaBreve.deadlineOn", { date: date(target) })
+                : undefined
+            }
+          />
+          <Num
+            label={t("vistaBreve.spent")}
+            value={b ? euro(b.spent_cents) : t("vistaBreve.none")}
+            tone={b?.consumption_pct != null && b.consumption_pct > 100 ? "danger" : b && b.approved_cents == null ? "flag" : undefined}
+            sub={b ? (b.approved_cents != null ? t("vistaBreve.ofApproved", { amount: euro(b.approved_cents) }) : t("vistaBreve.budgetNotApproved")) : undefined}
+          />
+          <Num
+            label={t("vistaBreve.nextMilestone")}
+            value={n.next_milestone ? date(n.next_milestone.date) : t("vistaBreve.none")}
+            tone={n.next_milestone && n.next_milestone.days_late > 0 ? "danger" : undefined}
+            sub={n.next_milestone ? <Link to="/e/$key" params={{ key: n.next_milestone.key }} className="text-accent">{n.next_milestone.title}</Link> : undefined}
+          />
+        </dl>
+      </Part>
+
+      <Part title={t("vistaBreve.people")} id="breve-persone">
+        <People people={detail.stakeholders} />
+      </Part>
+
+      <About detail={detail} />
+      <ShowAll onFull={onFull} />
+    </div>
+  );
+}
