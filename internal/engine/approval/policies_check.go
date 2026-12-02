@@ -113,10 +113,20 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 				"soglia %d, passo %d: il ruolo %q non esiste", rule, step, a.Role)
 		}
 	case a.Body != "":
-		err = tx.QueryRow(ctx, "select exists (select 1 from governance_bodies where kind = $1 and not archived)", a.Body).Scan(&ok)
-		if err == nil && !ok {
-			return engine.InvalidParams("validation.chi_approva.body_unknown", "rules", map[string]any{"rule": rule, "step": step, "body": a.Body},
-				"soglia %d, passo %d: nessun organo attivo di tipo %q", rule, step, a.Body)
+		// Un organo preciso o un tipo; un tipo con più organi è ambiguo (G9, organi.go).
+		var n int
+		n, err = bodiesOf(ctx, tx, a.Body)
+		if err == nil && n == 0 && bodyByID(a.Body) {
+			return engine.InvalidParams("validation.chi_approva.body_gone", "rules", map[string]any{"rule": rule, "step": step},
+				"soglia %d, passo %d: l'organo scelto è archiviato o non c'è più", rule, step)
+		}
+		if err == nil && n == 0 {
+			return engine.InvalidParams("validation.chi_approva.body_unknown", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body)},
+				"soglia %d, passo %d: nessun organo attivo %q", rule, step, bodyKindName(a.Body))
+		}
+		if err == nil && n > 1 {
+			return engine.InvalidParams("validation.chi_approva.body_ambiguous", "rules", map[string]any{"rule": rule, "step": step, "body": bodyKindName(a.Body), "count": n},
+				"soglia %d, passo %d: ci sono %d organi «%s», scegli quale decide", rule, step, n, bodyKindName(a.Body))
 		}
 	default:
 		err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)

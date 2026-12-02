@@ -379,6 +379,8 @@ func (s *Server) Handler() http.Handler {
 	s.avvisiOrgRoutes(mux)
 	// Editor dei ruoli nella scheda (verifica di usabilità, N1): persone e gruppi per ruolo.
 	s.stakeholderRoutes(mux)
+	// Comitati (verifica di usabilità, terza ondata): correzioni delle decisioni e condizioni (comitati.go).
+	s.comitatiRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
 	mux.HandleFunc("GET /api/v1/elements", inTenant(s.search))

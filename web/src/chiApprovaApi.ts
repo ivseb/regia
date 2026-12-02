@@ -4,7 +4,7 @@ import { call } from "./api";
 
 /** Condizione di una soglia. Importi in centesimi; il rischio è un punteggio. */
 export type When = { amount_lte?: number; amount_gt?: number; driver?: string; risk_lte?: number; risk_gt?: number };
-/** Un approvatore: ruolo sull'oggetto, tipo di organo di governance o persona precisa. */
+/** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo) o persona precisa. */
 export type Approver = { role?: string; body?: string; member?: string };
 /** Gli approvatori di un passo decidono insieme; i passi vanno uno dopo l'altro. */
 export type Step = { approvers: Approver[] };
@@ -50,8 +50,10 @@ export type PolicySummary = {
 
 export type PolicyDetail = PolicySummary & {
   rules: Rules;
-  /** "role:<chiave>", "body:<tipo>", "member:<id>" → nome. */
+  /** "role:<chiave>", "body:<id dell'organo o tipo>", "member:<id>" → nome. */
   names: Record<string, string>;
+  /** "body:<tipo>" → gli organi di quel tipo quando sono più d'uno: va scelto quello preciso (G9). */
+  ambiguous?: Record<string, Choice[]>;
   phases: string[];
 };
 

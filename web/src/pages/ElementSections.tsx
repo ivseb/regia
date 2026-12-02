@@ -16,6 +16,7 @@ import type { ApprovalRequestMore } from "../approvazioniApi";
 import { RemedyButton, type Remedy } from "./Rimedio";
 import { DatiDomanda } from "./DatiDomanda";
 import { BudgetInDecisione } from "./BudgetInDecisione";
+import { CondizioniRichiesta } from "./comitati/CondizioniRichiesta";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -195,6 +196,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
           {r.steps.map((st) => (
             <StepRow key={st.id} step={st} onDone={onDone} />
           ))}
+          {r.steps.some((st) => st.decision === "approved_with_conditions") && <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />}
           {r.subject === "budget" && r.steps[0] && (
             <div className="pl-4 md:pl-7">
               <BudgetInDecisione stepId={r.steps[0].id} />
@@ -273,6 +275,7 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
               <label className="flex flex-col gap-1">
                 <span className="label">{mode === "approved_with_conditions" ? t("lavoro.elementsections.conditions") : t("lavoro.elementsections.reason")}</span>
                 <textarea className="field min-h-16" required value={text} onChange={(e) => setText(e.target.value)} />
+                {mode === "approved_with_conditions" && <span className="text-[12px] text-muted">{t("comitati.condizioni.unaPerRiga")}</span>}
               </label>
               <div className="flex gap-2">
                 <button className={`btn touch-44 ${mode === "rejected" ? "btn-danger" : "btn-primary"}`} disabled={decide.isPending}>
@@ -381,6 +384,10 @@ export function describe(
       if (field === "reminded") return t("sollecito.history", { stage: s(added?.stage ?? "") });
       if (field === "overdue") return t("sollecito.historyOverdue", { stage: s(added?.stage ?? "") });
       if (field === "reassigned") return h("approvalReassigned", { from: s(added?.from ?? "?"), to: s(added?.to ?? "?"), reason: s(added?.reason ?? "") });
+      // Comitati (G11, G12): decisione riaperta per correggerla, condizioni soddisfatte o riaperte.
+      if (field === "reopened") return t("comitati.storia.riaperta", { decision: decisionName(s(added?.decision ?? "")), stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
+      if (field === "condition_met") return t("comitati.storia.condizioneSoddisfatta", { condition: s(added?.condition ?? "") });
+      if (field === "condition_reopened") return t("comitati.storia.condizioneRiaperta", { condition: s(added?.condition ?? "") });
       return field === "requested"
         ? h("approvalRequested")
         : added?.comment
@@ -455,6 +462,13 @@ export function describe(
       const day = when(added?.scheduled_at);
       if (field === "agenda") return h("meetingAgenda", { body: s(added?.body), when: day });
       if (field === "minutes") return h("meetingMinutes", { body: s(added?.body), when: day });
+      // Comitati (G10, G11): seduta spostata o annullata, decisione corretta o rettificata.
+      if (field === "moved") return t("comitati.storia.sedutaSpostata", { body: s(added?.body), when: day });
+      if (field === "cancelled") return t("comitati.storia.sedutaAnnullata", { body: s(added?.body), when: day, reason: s(added?.reason ?? "") });
+      if (field === "corrected" || field === "rectified") {
+        const to = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
+        return t(field === "corrected" ? "comitati.storia.decisioneCorretta" : "comitati.storia.decisioneRettificata", { body: s(added?.body), when: day, outcome: to, reason: s(added?.reason ?? "") });
+      }
       const outcome = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
       return h("meetingDecision", { body: s(added?.body), when: day, outcome }) + (added?.conditions ? h("meetingConditions", { conditions: s(added.conditions) }) : "");
     }

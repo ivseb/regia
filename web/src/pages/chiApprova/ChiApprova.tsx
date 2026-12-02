@@ -210,6 +210,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         {creating && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.daCreare")}</p>}
       </div>
       {p && p.open_requests > 0 && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.aperteOra", { count: p.open_requests })}</p>}
+      <OrganiAmbigui rules={edit ? draft.rules : saved.rules} ambiguous={p?.ambiguous ?? {}} />
       <ThresholdTable
         rules={edit ? draft.rules : saved.rules}
         edit={edit}
@@ -219,6 +220,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         names={names}
         roles={choices.data?.roles ?? []}
         bodies={choices.data?.bodies ?? []}
+        ambiguous={p?.ambiguous ?? {}}
         onChange={setRules}
       />
       {p?.has_outcomes && (
@@ -315,11 +317,13 @@ type TableProps = {
   names: Record<string, string>;
   roles: Choice[];
   bodies: Choice[];
+  /** "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9). */
+  ambiguous: Record<string, Choice[]>;
   onChange: (r: Rule[]) => void;
 };
 
 /** La tabella delle soglie: «Quando» e «Chi approva, in ordine». Sul telefono le righe vanno a capo. */
-function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bodies, onChange }: TableProps) {
+function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bodies, ambiguous, onChange }: TableProps) {
   const t = useT();
   const set = (i: number, r: Rule) => onChange(rules.map((x, j) => (j === i ? r : x)));
   const thresholds = fmt.kind === "amount" || fmt.kind === "risk";
@@ -354,6 +358,7 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bo
                     names={names}
                     roles={roles}
                     bodies={bodies}
+                    ambiguous={ambiguous}
                     label={label}
                     onChange={(steps) => set(i, { ...r, steps })}
                   />
@@ -430,12 +435,13 @@ type StepsProps = {
   names: Record<string, string>;
   roles: Choice[];
   bodies: Choice[];
+  ambiguous: Record<string, Choice[]>;
   label: string;
   onChange: (s: Step[]) => void;
 };
 
 /** I passi in sequenza come etichette («Sponsor → PMO → Comitato investimenti»); in modifica, un selettore per approvatore. */
-function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, label, onChange }: StepsProps) {
+function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, ambiguous, label, onChange }: StepsProps) {
   const t = useT();
   if (!edit) {
     if (steps.length === 0) return <span className="text-muted">{t("chi.approva.nessunaApprovazione")}</span>;
@@ -445,6 +451,7 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, labe
           <li key={i} className="inline-flex items-center gap-1.5">
             {i > 0 && <span aria-hidden="true" className="text-muted">→</span>}
             <span className="inline-flex border border-rule bg-sel px-2 py-0.5 text-fg">{s.approvers.map(nameOf).join(t("chi.approva.e"))}</span>
+            {s.approvers.some((a) => ambiguous[approverKey(a)]) && <span className="text-[12px] font-semibold text-flag">{t("comitati.organi.ambiguoBreve")}</span>}
           </li>
         ))}
       </ol>
@@ -473,6 +480,7 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, labe
                 names={names}
                 roles={roles}
                 bodies={bodies}
+                ambiguous={ambiguous}
                 onChange={(v) => setStep(i, s.approvers.map((x, j) => (j === k ? v : x)))}
               />
               <button
@@ -501,7 +509,23 @@ function StepsCell({ steps, edit, needsSteps, nameOf, names, roles, bodies, labe
 }
 
 /** Un solo selettore per ruoli e organi (per nome); «Una persona precisa…» apre la ricerca delle persone. */
-function ApproverPicker({ value, n, names, roles, bodies, onChange }: { value: Approver; n: number; names: Record<string, string>; roles: Choice[]; bodies: Choice[]; onChange: (a: Approver) => void }) {
+function ApproverPicker({
+  value,
+  n,
+  names,
+  roles,
+  bodies,
+  ambiguous,
+  onChange,
+}: {
+  value: Approver;
+  n: number;
+  names: Record<string, string>;
+  roles: Choice[];
+  bodies: Choice[];
+  ambiguous: Record<string, Choice[]>;
+  onChange: (a: Approver) => void;
+}) {
   const t = useT();
   const key = approverKey(value);
   const options: Opt[] = [
@@ -522,6 +546,9 @@ function ApproverPicker({ value, n, names, roles, bodies, onChange }: { value: A
         value={picked}
         onChange={(v) => onChange(v.startsWith("role:") ? { role: v.slice(5) } : v.startsWith("body:") ? { body: v.slice(5) } : { member: "" })}
       />
+      {ambiguous[key] && (
+        <span className="basis-full text-[12px] font-semibold text-flag">{t("comitati.organi.ambiguo", { names: ambiguous[key].map((b) => b.name).join(", ") })}</span>
+      )}
       {value.member !== undefined && (
         <EntitySelect
           kind="member"
@@ -701,5 +728,19 @@ function Advanced({ rules, fmt, onChange }: { rules: Rule[]; fmt: Fmt; onChange:
         );
       })}
     </details>
+  );
+}
+
+/** Il tipo di organo con più organi (G9): oggi decide il primo per nome; va scelto quello preciso. */
+function OrganiAmbigui({ rules, ambiguous }: { rules: Rule[]; ambiguous: Record<string, Choice[]> }) {
+  const t = useT();
+  const keys = new Set<string>();
+  for (const r of rules) for (const st of r.steps) for (const a of st.approvers) if (ambiguous[approverKey(a)]) keys.add(approverKey(a));
+  if (keys.size === 0) return null;
+  const names = [...keys].map((k) => ambiguous[k].map((b) => b.name).join(t("comitati.organi.o"))).join("; ");
+  return (
+    <p className="m-0 max-w-3xl border-l-2 border-flag pl-2.5 text-[13px]" role="note" data-testid="chi-approva-ambiguo">
+      {t("comitati.organi.ambiguoAvviso", { names })}
+    </p>
   );
 }

@@ -95,6 +95,8 @@ type Item struct {
 	Conditions    *string    `json:"conditions"`
 	DecidedBy     *string    `json:"decided_by"`
 	DecidedAt     *time.Time `json:"decided_at"`
+	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (G11, correzioni.go).
+	Corrections []Correction `json:"corrections" db:"-"`
 }
 
 // Proposal è una richiesta che attende una decisione dell'organo e non è ancora in calendario.
@@ -154,8 +156,15 @@ type Meeting struct {
 	CanManage         bool       `json:"can_manage"`  // presidente, segretario o governo del portafoglio
 	CanDecide         bool       `json:"can_decide"`  // presidente o segretario
 	CanApprove        bool       `json:"can_approve"` // presidente: approva il verbale
-	quorumSetting     *int
-	localTime         time.Time
+	// CanCorrect: chi guarda può correggere una decisione (G11): presidente o segretario a seduta
+	// svolta, il solo presidente con una rettifica dopo il verbale.
+	CanCorrect bool `json:"can_correct"`
+	// Annullamento (G10): perché, chi e quando.
+	CancelReason  *string    `json:"cancel_reason"`
+	CancelledAt   *time.Time `json:"cancelled_at"`
+	CancelledBy   *string    `json:"cancelled_by"`
+	quorumSetting *int
+	localTime     time.Time
 }
 
 // head legge la seduta con l'organo e i ruoli dell'attore.
@@ -168,11 +177,13 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	}
 	q := `select m.id, b.id, b.name, b.kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
 		       b.chair_id, c.display_name, b.secretary_id, sec.display_name, m.minutes_text, m.minutes_approved_at, ma.display_name,
-		       m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome'))
+		       m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')),
+		       m.cancel_reason, m.cancelled_at, cb.display_name
 		from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 		left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 		left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
 		left join members ma on ma.tenant_id = m.tenant_id and ma.id = m.minutes_approved_by
+		left join members cb on cb.tenant_id = m.tenant_id and cb.id = m.cancelled_by
 		where m.id = $1`
 	if lock {
 		q += " for update of m"
@@ -180,7 +191,7 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	m := &Meeting{}
 	err := tx.QueryRow(ctx, q, id).Scan(&m.ID, &m.BodyID, &m.Body, &m.BodyKind, &m.Title, &m.ScheduledAt, &m.Location, &m.Link, &m.Status,
 		&m.ConvenedAt, &m.HeldAt, &m.ChairID, &m.Chair, &m.SecretaryID, &m.Secretary, &m.Minutes, &m.MinutesApprovedAt, &m.MinutesApprovedBy,
-		&m.MinutesHash, &m.quorumSetting, &m.localTime)
+		&m.MinutesHash, &m.quorumSetting, &m.localTime, &m.CancelReason, &m.CancelledAt, &m.CancelledBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -191,6 +202,7 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	m.CanDecide = officer
 	m.CanManage = officer || actor.Has(rbac.PortfolioAdmin)
 	m.CanApprove = m.ChairID != nil && *m.ChairID == actor.MemberID
+	m.CanCorrect = (m.Status == Held && m.CanDecide) || (m.Status == Minuted && m.CanApprove)
 	return m, nil
 }
 
@@ -233,6 +245,9 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 	}
 	if m.Items == nil {
 		m.Items = []Item{}
+	}
+	if err := fillCorrections(ctx, tx, m); err != nil {
+		return err
 	}
 	m.Proposals = []Proposal{}
 	if m.Status != Minuted && m.Status != Cancelled {
@@ -399,8 +414,16 @@ func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 		id, at, in.Title, in.Location, in.Link); err != nil {
 		return nil, err
 	}
+	// Una seduta spostata: l'ordine del giorno e le presenze restano (G10); la storia delle richieste lo dice.
+	moved := !at.Equal(m.ScheduledAt)
+	if moved {
+		if err := s.agendaMoved(ctx, tx, actor, m, at); err != nil {
+			return nil, err
+		}
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.update", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"scheduled_at": at}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{
+			"scheduled_at": at, "scheduled_before": m.ScheduledAt, "location": in.Location, "location_before": m.Location, "moved": moved}}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -412,8 +435,9 @@ var transitions = map[string][]string{
 	Convened: {Held, Cancelled},
 }
 
-// SetStatus convoca, segna come svolta o annulla la seduta.
-func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, to string) (*Meeting, error) {
+// SetStatus convoca, segna come svolta o annulla la seduta. Per annullarla serve la motivazione
+// (G10): resta nella seduta, nella storia delle richieste all'ordine del giorno e nell'audit.
+func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, to, reason string) (*Meeting, error) {
 	m, err := s.head(ctx, tx, actor, id, true)
 	if err != nil {
 		return nil, err
@@ -427,6 +451,15 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !slices.Contains(transitions[m.Status], to) {
 		return nil, engine.InvalidValue("status", "passaggio non ammesso: da %s a %s", StatusNames[m.Status], or(StatusNames[to], to))
 	}
+	reason = strings.TrimSpace(reason)
+	if to == Cancelled {
+		if reason == "" {
+			return nil, engine.Required("reason", "scrivi perché annulli la seduta: lo leggono i partecipanti")
+		}
+		if len([]rune(reason)) > 2000 {
+			return nil, engine.TooLong("reason", 2000, "motivazione troppo lunga")
+		}
+	}
 	if m.Status == Planned && (to == Convened || to == Held) {
 		// I membri effettivi si ricalcolano alla convocazione: i gruppi possono essere cambiati
 		// dopo la creazione della seduta. Le presenze già segnate restano.
@@ -436,11 +469,24 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if _, err := tx.Exec(ctx, `update meetings set status = $2,
 		convened_at = case when $2 = 'convened' then now() else convened_at end,
-		held_at = case when $2 = 'held' then now() else held_at end where id = $1`, id, to); err != nil {
+		held_at = case when $2 = 'held' then now() else held_at end,
+		cancel_reason = case when $2 = 'cancelled' then $3 else cancel_reason end,
+		cancelled_at = case when $2 = 'cancelled' then now() else cancelled_at end,
+		cancelled_by = case when $2 = 'cancelled' then $4::uuid else cancelled_by end
+		where id = $1`, id, to, nullable(reason), nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
+	if to == Cancelled {
+		if err := s.agendaCancelled(ctx, tx, actor, m, reason); err != nil {
+			return nil, err
+		}
+	}
+	payload := map[string]any{"from": m.Status, "to": to}
+	if to == Cancelled {
+		payload["reason"] = reason
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.status", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"from": m.Status, "to": to}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -583,6 +629,9 @@ type DecisionInput struct {
 	Decision   string `json:"decision"` // approved | approved_with_conditions | rejected | deferred | informational
 	Note       string `json:"note"`
 	Conditions string `json:"conditions"`
+	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12). Senza, ogni riga
+	// di Conditions diventa una voce.
+	ConditionItems []approval.ConditionInput `json:"condition_items"`
 }
 
 // Decide registra la decisione su un punto dell'ordine del giorno. Se la richiesta ha un
@@ -600,19 +649,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if m.Status != Held {
 		return nil, engine.InvalidParams("validation.governance.decisions_after", "status", map[string]any{"status": StatusNames[m.Status]}, "le decisioni si registrano a seduta svolta (ora è %s)", StatusNames[m.Status])
 	}
-	if _, ok := Outcomes[in.Decision]; !ok {
-		return nil, engine.InvalidValue("decision", "decisione non valida")
-	}
-	in.Note, in.Conditions = strings.TrimSpace(in.Note), strings.TrimSpace(in.Conditions)
-	switch in.Decision {
-	case "approved_with_conditions":
-		if in.Conditions == "" {
-			return nil, engine.Required("conditions", "indica le condizioni dell'approvazione")
-		}
-	case "rejected", "deferred":
-		if in.Note == "" {
-			return nil, engine.InvalidCode("validation.reason_required", "note", "serve una motivazione")
-		}
+	if err := in.check(); err != nil {
+		return nil, err
 	}
 	if err := s.fill(ctx, tx, m); err != nil {
 		return nil, err
@@ -646,7 +684,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	}
 	if stepID != nil && in.Decision != "informational" {
 		if err := s.approvals.Decide(ctx, tx, actor, *stepID, approval.DecideInput{
-			Decision: in.Decision, Comment: in.Note, Conditions: in.Conditions, MeetingID: id,
+			Decision: in.Decision, Comment: in.Note, Conditions: in.Conditions, ConditionItems: in.ConditionItems, MeetingID: id,
 		}); err != nil {
 			return nil, err
 		}

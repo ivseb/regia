@@ -170,7 +170,7 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   // Il totale è la somma di tutte le sezioni (anche quelle aggiunte con la verifica di usabilità, G1).
   expect(c.total).toBe(
     c.decisions + c.reviews + c.verifications + c.impacts + c.time + c.reports + c.mentions + c.config_changes +
-      c.requests + c.projects + c.tests + c.security + c.deadlines + c.audit + c.checks + c.readings,
+      c.requests + c.projects + c.tests + c.security + c.deadlines + c.audit + c.checks + c.readings + (c.conditions ?? 0),
   );
   expect(notes.unread).toBeGreaterThan(c.mentions);
   await me.req.dispose();

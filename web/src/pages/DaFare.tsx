@@ -27,6 +27,7 @@ import {
 import { Describe } from "./Notifications";
 import { Card, Chip, Section, SECTION_ID, useRefreshTodo } from "./DaFareParti";
 import { MORE_SECTIONS, MoreSections } from "./DaFareSezioni";
+import { CONDITIONS_ID, DaFareCondizioni } from "./DaFareCondizioni";
 import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, weekLabel } from "../tempoApi";
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
@@ -73,6 +74,7 @@ export function DaFare() {
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             <Decisions items={data.decisions} onDone={setMsg} />
             <MoreSections data={data} only={["requests", "deadlines"]} onDone={setMsg} />
+            <DaFareCondizioni items={data.conditions ?? []} />
             <Reviews items={data.reviews} />
             <Verifications items={data.verifications} />
             <Impacts items={data.impacts} />
@@ -126,6 +128,7 @@ const ORDER: string[] = [
   SECTION_ID.decisions,
   SECTION_ID.requests,
   SECTION_ID.deadlines,
+  CONDITIONS_ID,
   SECTION_ID.reviews,
   SECTION_ID.verify,
   SECTION_ID.impacts,
@@ -153,6 +156,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     { id: SECTION_ID.config, label: t("configurazione.quattroOcchi.todo.title"), n: c.config_changes, m: "platform" as UiModule },
     // Le sezioni della verifica di usabilità (G1), nell'ordine della pagina.
     ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(x.title), n: c[x.key] ?? 0, m: x.module })),
+    { id: CONDITIONS_ID, label: t("comitati.dafare.titolo"), n: c.conditions ?? 0, m: "demand" as UiModule },
   ]
     .filter((x) => x.n > 0)
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
