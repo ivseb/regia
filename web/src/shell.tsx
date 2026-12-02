@@ -621,7 +621,7 @@ export function PageHeader({ path, title, actions }: { path: string; title: stri
         <h1 className="m-0 text-[34px] leading-[1.05] font-bold tracking-[-0.025em]">{title}</h1>
         <span className="mt-2 block h-1 w-14 bg-mc" aria-hidden="true" />
       </div>
-      {actions && <div className="ml-auto flex gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex min-w-0 flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }
