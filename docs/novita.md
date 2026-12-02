@@ -2,6 +2,25 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 dicembre 2026: campi bloccati dopo una fase, collegamenti per nome, GRC e persone (correzioni di usabilità, quarta ondata)
+
+**Campi bloccati dopo una fase.** Per ogni campo si sceglie fino a quale fase resta modificabile, dalla pagina dei campi o dalla scheda del processo. Dopo quella fase il campo diventa di sola lettura, con un lucchetto e il motivo. Per cambiarlo si riporta l'elemento indietro con **Correggi la fase**, anche se si è amministratori.
+- **Richieste:** dopo l'invio il richiedente può modificare solo quando la richiesta gli viene rimandata. Dall'Approvazione in poi sono bloccati stima, obbligo normativo, scadenza normativa, driver e unità richiedente.
+- **Progetti:** dopo la baseline, date e stime cambiano solo con una change request.
+- **Organizzazioni esistenti:** i blocchi arrivano come proposta a chi configura il processo, che la mette in vigore o la scarta.
+
+**Collegamenti scelti per nome, non per codice.** Requisiti e raccolte dei controlli, perimetro e pagina delle evidenze (l'allegato si carica nello stesso modulo), regole di applicabilità, elementi esposti a un rischio o impattati da un incidente, punti all'ordine del giorno di una seduta. Il ciclo di test avvisa se il numero di change non corrisponde a un change noto.
+
+**Change e budget dalla richiesta.** Demand manager, PM e PMO collegano il change alla richiesta dalla certificazione o dal rilascio. **Prepara il budget** apre il modulo già compilato con la richiesta e l'esercizio giusti, e **Crea e invia in approvazione** fa bozza e invio in un solo passo.
+
+**GRC, documenti e persone.**
+- Un controllo si dichiara **non applicabile** a un singolo perimetro, con la motivazione.
+- Prima di sospendere una persona, Regia mostra cosa resterebbe senza responsabile e permette di passare le consegne nello stesso passo.
+- Di un requisito si cambiano categoria, criterio di verifica e chi verifica.
+- Gli spazi documentali si archiviano. Nei modelli di pagina si impostano la revisione periodica e l'archiviazione.
+- Anche chi crea elementi può segnalare un rischio. Gli elementi senza storia si eliminano e i team si archiviano.
+- Ci sono nuove aree delegabili: conformità, rischi, continuità e documenti.
+
 ## 2 dicembre 2026: progetti, ore, vulnerabilità e comitati (correzioni di usabilità, terza ondata)
 
 **Chi pianifica un progetto.**
