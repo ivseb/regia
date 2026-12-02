@@ -125,3 +125,30 @@ test("un'applicazione senza storia si elimina dalla scheda; un team si archivia 
   await expect(page.getByRole("region", { name: team })).toBeVisible();
   await req.dispose();
 });
+
+test("un controllo si dichiara non applicabile a un perimetro, con la motivazione, e si riapplica", async ({ page, playwright, baseURL }) => {
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  await req.post("/api/v1/grc/starters/dora", { data: { enable: true } });
+  const ctl = await call<{ id: string; key: string }>(req, "POST", "/api/v1/grc/controls", {
+    title: uniq("Backup cifrati"), text: "I backup sono cifrati.", requirements: [{ ref: "dora:Art. 9" }],
+  });
+  const me = await call<{ active_tenant: { member_id: string } }>(req, "GET", "/api/v1/me");
+  await call(req, "PATCH", `/api/v1/grc/controls/${ctl.key}`, { owner_id: me.active_tenant.member_id });
+  await call(req, "POST", `/api/v1/elements/${ctl.id}/transitions`, { to: "In esercizio" });
+
+  await login(page, "admin");
+  await page.goto(`/e/${ctl.key}`);
+  await page.getByRole("tab", { name: "Conformità" }).or(page.getByRole("link", { name: "Conformità", exact: true })).first().click();
+  const riga = page.getByTestId("perimetro").first();
+  await expect(riga).toBeVisible();
+  const n = await page.getByTestId("perimetro").count();
+  await riga.getByRole("button", { name: "Non si applica qui" }).click();
+  await page.getByLabel(/Perché il controllo non si applica/).fill("Perimetro gestito dal fornitore, cifratura da contratto");
+  await page.getByRole("button", { name: "Escludi questo perimetro" }).click();
+  await expect(page.getByTestId("perimetro")).toHaveCount(n - 1);
+  const esclusi = page.getByTestId("perimetri-esclusi");
+  await expect(esclusi).toContainText("Perimetro gestito dal fornitore");
+  await esclusi.getByRole("button", { name: "Si applica di nuovo" }).click();
+  await expect(page.getByTestId("perimetro")).toHaveCount(n);
+  await req.dispose();
+});

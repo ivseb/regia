@@ -20,6 +20,7 @@ import {
 import { CoverageBar, CoverageMark, EvidenceLink, EvidenceMark, FrameworkTag, scopeLabel, useGrcPerms } from "./grc-ui";
 import { ProposalBox } from "./ControlLiving";
 import { AuditBox } from "./AuditPanels";
+import { ControlScopes } from "./ControlScopes";
 import { tr } from "../i18n/core";
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
@@ -58,7 +59,7 @@ export function ControlSection({ refKey }: { refKey: string }) {
       <ProposalBox refKey={refKey} />
       <AuditBox refKey={refKey} />
       <MappedRequirements c={c} refKey={refKey} />
-      <Needs c={c} />
+      <ControlScopes c={c} refKey={refKey} />
       <EvidenceList c={c} refKey={refKey} />
     </div>
   );
@@ -294,7 +295,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
   );
 }
 
-function Needs({ c }: { c: ControlView }) {
+export function Needs({ c }: { c: ControlView }) {
   if (!c.operational) return <p className="m-0 text-[13px] text-muted">{tr("governance.compliancesections.il_controllo_copre_i_requisiti", { phase: c.phase })}</p>;
   return (
     <section className="flex flex-col gap-2">
