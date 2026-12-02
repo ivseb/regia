@@ -10,7 +10,7 @@ B=${1:-http://127.0.0.1:8080}; PW=${REGIA_DEV_PASSWORD:-'prova-locale-2026!'}; T
 login() { curl -s -c $T/$1 -H 'Content-Type: application/json' -d "{\"email\":\"$1@demo.test\",\"password\":\"$PW\"}" $B/api/v1/auth/login > $T/$1.me; }
 call() { local who=$1 m=$2 p=$3 body=${4:-} o=$T/.risposta c; if [ -n "$body" ]; then c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m -H 'Content-Type: application/json' -d "$body" "$B$p"); else c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m "$B$p"); fi; [ "$c" -lt 400 ] 2>/dev/null || echo "ATTENZIONE: $m $p ha risposto HTTP $c: $(head -c 300 $o)" >&2; cat $o; }
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
-for u in admin dm sponsor pmo; do login $u; done
+for u in admin dm sponsor pmo lead richiedente; do login $u; done
 python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if 'tenants' in d else 1)" $T/admin.me 2>/dev/null || { echo "Accesso di admin@demo.test non riuscito su $B: controlla REGIA_DEV_PASSWORD (va scritta la password vera, non «…»). Risposta: $(head -c 200 $T/admin.me)" >&2; exit 1; }
 DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T/admin.me)
 # L'accesso apre l'ultima organizzazione usata (admin può venire da «classica» o «banca»): ognuno passa
@@ -46,6 +46,9 @@ call admin POST /api/v1/governance/meetings/$M/minutes/approve > /dev/null
 # dei progetti «dalla richiesta approvata»); se l'impostazione è spenta lo si crea qui.
 PRJ=$(call dm GET /api/v1/demand/requests/$B2B/project | py '(d.get("project") or {}).get("key") or ""')
 [ -n "$PRJ" ] || PRJ=$(call dm POST /api/v1/demand/requests/$B2B/project '{}' | py 'd["project"]["key"]')
+# Il progetto nato dall'approvazione eredita sponsor e PMO; PM e referente di business li assegna il demand manager.
+call dm PUT /api/v1/elements/$PRJ/stakeholders/project_manager "{\"member_id\":\"$(me lead)\",\"replace\":true}" > /dev/null
+call dm PUT /api/v1/elements/$PRJ/stakeholders/business_owner "{\"member_id\":\"$(me richiedente)\",\"replace\":true}" > /dev/null
 WP=$(call dm GET /api/v1/projects/$PRJ/plan | python3 -c "
 import json,sys
 def wp(x):
