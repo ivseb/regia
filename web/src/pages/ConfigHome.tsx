@@ -6,6 +6,7 @@ import { PageHeader } from "../shell";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/indice";
+import { cosaFare } from "../casa/domande";
 
 export function ConfigHome() {
   const t = useT();
@@ -15,6 +16,7 @@ export function ConfigHome() {
   const [q, setQ] = useState("");
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
   const shown = useMemo(() => searchEntries(all, q), [all, q]);
+  const domande = useMemo(() => cosaFare(me.data), [me.data, t]);
   return (
     <>
       <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} />
@@ -32,6 +34,24 @@ export function ConfigHome() {
             <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
           </Link>
         </div>
+        {domande.length > 0 && (
+          <section className="flex flex-col md:max-w-3xl" aria-labelledby="cosa-fare" data-testid="cosa-fare">
+            <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
+              <h2 id="cosa-fare" className="m-0 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
+              <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
+            </div>
+            <ul className="m-0 list-none p-0">
+              {domande.map((d) => (
+                <li key={d.id} className="border-b border-hair" data-testid={`domanda-${d.id}`}>
+                  <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
+                    <span className="font-semibold">{d.text}</span>
+                    {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <label className="flex max-w-xl flex-col gap-1">
           <span className="label">{t("casa.indice.search")}</span>
           <input type="search" className="field" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
@@ -54,9 +74,20 @@ export function ConfigHome() {
                       to={e.to}
                       search={e.search as never}
                       className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent"
-                      aria-label={t("casa.indice.open", { name: e.title })}
+                      aria-label={e.readOnly ? t("casa.indice.openReadOnly", { name: e.title }) : t("casa.indice.open", { name: e.title })}
                     >
-                      <span className="font-semibold">{e.title}</span>
+                      {/* Sola lettura: un'etichetta di testo accanto al titolo, e la voce resta nel suo
+                          obiettivo. Raccoglierle in fondo («Puoi solo consultare») le toglierebbe dal
+                          posto in cui la persona le cerca, e chi legge soltanto (auditor, PMO) le
+                          troverebbe quasi tutte in quel gruppo, che diventerebbe un secondo indice. */}
+                      <span className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="font-semibold">{e.title}</span>
+                        {e.readOnly && (
+                          <span className="border border-rule px-1.5 text-[11.5px] font-semibold text-muted" data-testid={`sola-lettura-${e.id}`}>
+                            {t("casa.indice.readOnly")}
+                          </span>
+                        )}
+                      </span>
                       <span className="text-[12.5px] text-muted">{e.description}</span>
                     </Link>
                   </li>

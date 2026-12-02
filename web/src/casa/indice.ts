@@ -17,12 +17,20 @@ type Def = {
   search?: Record<string, string>;
   /** Basta uno di questi permessi; vuoto = per tutti. Gli stessi della barra laterale. */
   perms?: string[];
+  /**
+   * Permessi per modificare (basta uno), quando sono diversi da quelli per vedere: chi vede la voce
+   * ma non li ha la trova marcata «sola lettura». Sono quelli che l'API chiede per scrivere
+   * (requireAdmin, requireWrite, CanConfigure… in internal/modules). Assente = chi vede modifica.
+   */
+  editPerms?: string[];
+  /** Sinonimi per la ricerca («chi approva», «obbligatorio», «legale»…), separati da spazi o virgole. */
+  keywords?: Key;
 };
 
 const DEFS: Def[] = [
-  { id: "people", goal: "people", to: "/configurazione/persone", perms: ["tenant.admin"] },
+  { id: "people", goal: "people", to: "/configurazione/persone", perms: ["tenant.admin"], keywords: "casa.indice.e.people.k" },
   { id: "audit", goal: "people", to: "/configurazione/audit", perms: ["tenant.admin", "audit.read"] },
-  { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "tenant.admin"] },
+  { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "tenant.admin"], editPerms: ["access.review"] },
   { id: "org", goal: "organization", to: "/configurazione/organizzazione", perms: ["tenant.admin", "finance.write"] },
   { id: "modules", goal: "organization", to: "/configurazione/moduli", perms: ["tenant.admin"] },
   { id: "avvio", goal: "organization", to: "/configurazione/avvio", perms: ["tenant.admin"] },
@@ -30,32 +38,32 @@ const DEFS: Def[] = [
   { id: "mappaProcessi", goal: "processes", to: "/mappa-processi" },
   { id: "coinvolgi", goal: "processes", to: "/configurazione/coinvolgi", perms: ["tenant.admin", "process.admin"] },
   { id: "prova", goal: "organization", to: "/configurazione/prova", perms: ["tenant.admin"] },
-  { id: "spaces", goal: "organization", to: "/documenti", perms: ["element.read"] },
+  { id: "spaces", goal: "organization", to: "/documenti", perms: ["element.read"], editPerms: ["element.write", "tenant.admin"] },
   { id: "types", goal: "types", to: "/configurazione/tipi", perms: ["tenant.admin"] },
-  { id: "fields", goal: "types", to: "/configurazione/campi", perms: ["fields.admin", "tenant.admin"] },
-  { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"] },
-  { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"] },
-  { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"] },
+  { id: "fields", goal: "types", to: "/configurazione/campi", perms: ["fields.admin", "tenant.admin"], keywords: "casa.indice.e.fields.k" },
+  { id: "processes", goal: "processes", to: "/processi", perms: ["process.admin"], keywords: "casa.indice.e.processes.k" },
+  { id: "automations", goal: "processes", to: "/configurazione/automazioni", perms: ["process.admin"], keywords: "casa.indice.e.automations.k" },
+  { id: "reviews", goal: "processes", to: "/configurazione/valutazioni", perms: ["process.admin"], keywords: "casa.indice.e.reviews.k" },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },
   { id: "progress", goal: "processes", to: "/configurazione/avanzamento", perms: ["portfolio.admin", "tenant.admin"] },
   { id: "portal", goal: "processes", to: "/configurazione/portale", perms: ["portfolio.admin", "tenant.admin"] },
-  { id: "bodies", goal: "governance", to: "/governance", perms: ["element.read"] },
-  { id: "scorecard", goal: "governance", to: "/graduatoria", search: { vista: "scorecard" }, perms: ["element.read"] },
-  { id: "finStructure", goal: "finance", to: "/finanza", search: { tab: "struttura" }, perms: ["finance.read"] },
-  { id: "rates", goal: "finance", to: "/finanza", search: { tab: "tariffe" }, perms: ["finance.read"] },
-  { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"] },
+  { id: "bodies", goal: "governance", to: "/governance", perms: ["element.read"], editPerms: ["portfolio.admin"], keywords: "casa.indice.e.bodies.k" },
+  { id: "scorecard", goal: "governance", to: "/graduatoria", search: { vista: "scorecard" }, perms: ["element.read"], editPerms: ["portfolio.admin"], keywords: "casa.indice.e.scorecard.k" },
+  { id: "finStructure", goal: "finance", to: "/finanza", search: { tab: "struttura" }, perms: ["finance.read"], editPerms: ["finance.write"] },
+  { id: "rates", goal: "finance", to: "/finanza", search: { tab: "tariffe" }, perms: ["finance.read"], editPerms: ["finance.write"] },
+  { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
   { id: "dsoSettings", goal: "devsecops", to: "/configurazione/devsecops", perms: ["architecture.write", "tenant.admin"] },
-  { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["architecture.write", "tenant.admin"] },
-  { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["architecture.write", "tenant.admin"] },
+  { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["architecture.write", "tenant.admin"], keywords: "casa.indice.e.gate.k" },
+  { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["architecture.write", "tenant.admin"], keywords: "casa.indice.e.vulns.k" },
   { id: "policy", goal: "devsecops", to: "/configurazione/devsecops/politica", perms: ["architecture.write", "tenant.admin"] },
-  { id: "dora", goal: "devsecops", to: "/devsecops/metriche", perms: ["element.read"] },
-  { id: "rules", goal: "compliance", to: "/conformita", search: { tab: "regole" }, perms: ["grc.read", "grc.admin"] },
-  { id: "catalogs", goal: "compliance", to: "/conformita", search: { tab: "cataloghi" }, perms: ["grc.read", "grc.admin"] },
+  { id: "dora", goal: "devsecops", to: "/devsecops/metriche", perms: ["element.read"], editPerms: ["architecture.write", "tenant.admin"] },
+  { id: "rules", goal: "compliance", to: "/conformita", search: { tab: "regole" }, perms: ["grc.read", "grc.admin"], editPerms: ["grc.admin"], keywords: "casa.indice.e.rules.k" },
+  { id: "catalogs", goal: "compliance", to: "/conformita", search: { tab: "cataloghi" }, perms: ["grc.read", "grc.admin"], editPerms: ["grc.admin"] },
   { id: "requirements", goal: "compliance", to: "/configurazione/requisiti", perms: ["process.admin"] },
-  { id: "risks", goal: "compliance", to: "/rischi", search: { tab: "configurazione" }, perms: ["element.read"] },
+  { id: "risks", goal: "compliance", to: "/rischi", search: { tab: "configurazione" }, perms: ["element.read"], editPerms: ["risk.admin", "incident.manage"] },
   { id: "continuity", goal: "compliance", to: "/configurazione/continuita", perms: ["continuity.admin", "tenant.admin"] },
   { id: "testing", goal: "devsecops", to: "/configurazione/test", perms: ["testing.admin", "tenant.admin"] },
-  { id: "webhooks", goal: "integrations", to: "/configurazione/webhook", perms: ["tenant.admin"] },
+  { id: "webhooks", goal: "integrations", to: "/configurazione/webhook", perms: ["tenant.admin"], keywords: "casa.indice.e.webhooks.k" },
   { id: "github", goal: "integrations", to: "/configurazione/integrazioni/github", perms: ["tenant.admin"] },
   { id: "gitlab", goal: "integrations", to: "/configurazione/integrazioni/gitlab", perms: ["tenant.admin"] },
   { id: "gitea", goal: "integrations", to: "/configurazione/integrazioni/gitea", perms: ["tenant.admin"] },
@@ -78,7 +86,17 @@ export type ConfigEntry = {
   description: string;
   to: string;
   search?: Record<string, string>;
+  /** Sinonimi cercati da `searchEntries` (stringa vuota se la voce non ne ha). */
+  keywords: string;
+  /** La persona vede la pagina ma non può modificarla (le mancano gli `editPerms`). */
+  readOnly: boolean;
 };
+
+/** Ha almeno uno dei permessi (vuoto = per tutti; «*» li concede tutti). Serve anche alle domande. */
+export function hasAnyPerm(me: Me | undefined | null, ps?: string[]): boolean {
+  const perms = me?.active_tenant?.permissions ?? [];
+  return !ps || ps.length === 0 || perms.includes("*") || ps.some((p) => perms.includes(p));
+}
 
 export const goalTitle = (g: GoalKey): string => tr(`casa.indice.goal.${g}` as Key);
 export const goalDescription = (g: GoalKey): string => tr(`casa.indice.goal.${g}.d` as Key);
@@ -88,9 +106,7 @@ export const goalDescription = (g: GoalKey): string => tr(`casa.indice.goal.${g}
  * corrente e nell'ordine dell'indice. È anche l'elenco per la palette ⌘K.
  */
 export function configEntries(me: Me | undefined | null): ConfigEntry[] {
-  const perms = me?.active_tenant?.permissions ?? [];
-  const has = (ps?: string[]) => !ps || ps.length === 0 || perms.includes("*") || ps.some((p) => perms.includes(p));
-  return DEFS.filter((d) => has(d.perms) && pathVisible(me, d.to)).map((d) => ({
+  return DEFS.filter((d) => hasAnyPerm(me, d.perms) && pathVisible(me, d.to)).map((d) => ({
     id: d.id,
     goal: d.goal,
     goalTitle: goalTitle(d.goal),
@@ -98,17 +114,22 @@ export function configEntries(me: Me | undefined | null): ConfigEntry[] {
     description: tr(`casa.indice.e.${d.id}.d` as Key),
     to: d.to,
     search: d.search,
+    keywords: d.keywords ? tr(d.keywords) : "",
+    readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms),
   }));
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Voci che corrispondono a tutte le parole cercate (accenti e maiuscole ignorati) in titolo, descrizione e obiettivo. */
+/**
+ * Voci che corrispondono a tutte le parole cercate (accenti e maiuscole ignorati) in titolo,
+ * descrizione, obiettivo e sinonimi.
+ */
 export function searchEntries(entries: ConfigEntry[], query: string): ConfigEntry[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return entries;
   return entries.filter((e) => {
-    const hay = norm(`${e.title} ${e.description} ${e.goalTitle}`);
+    const hay = norm(`${e.title} ${e.description} ${e.goalTitle} ${e.keywords}`);
     return words.every((w) => hay.includes(w));
   });
 }
