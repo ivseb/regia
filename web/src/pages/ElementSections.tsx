@@ -11,6 +11,7 @@ import { useT } from "../i18n/react";
 import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
 import { loc } from "../i18n/format";
+import { ReassignStep, ReassignedNote } from "./RiassegnaPasso";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -271,6 +272,8 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
       {(step.comment || step.conditions) && (
         <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted">{step.conditions ? t("lavoro.elementsections.conditionsText", { text: step.conditions }) : step.comment}</p>
       )}
+      <ReassignedNote step={step} />
+      {!mode && <ReassignStep step={step} onDone={onDone} />}
       {step.can_decide && (
         <div data-decision className="flex flex-col gap-2 pl-4 md:pl-7">
           {!mode ? (
@@ -387,6 +390,7 @@ export function describe(
     case "stakeholder":
       return h("stakeholder", { role: field ? roleName(field) : "" });
     case "approval":
+      if (field === "reassigned") return h("approvalReassigned", { from: s(added?.from ?? "?"), to: s(added?.to ?? "?"), reason: s(added?.reason ?? "") });
       return field === "requested"
         ? h("approvalRequested")
         : added?.comment

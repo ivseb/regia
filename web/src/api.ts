@@ -116,6 +116,12 @@ export type Step = {
   can_decide: boolean;
   // Per un organo vale la sua impostazione «si può decidere in linea»; negli altri casi è vero.
   inline_decision: boolean;
+  // Riassegnazione di un passo fermo (riassegnaApi.ts): chi guarda amministra l'iter e il passo è aperto.
+  can_reassign?: boolean;
+  reassigned_from?: string | null;
+  reassigned_by?: string | null;
+  reassigned_at?: string | null;
+  reassign_reason?: string | null;
 };
 export type ApprovalRequest = { id: string; stage: string; status: string; amount_cents: number | null; requested_at: string; steps: Step[] };
 

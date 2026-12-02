@@ -51,6 +51,7 @@ const ACTIONS: Record<string, string> = {
   get "element.transition"() { return tr("configurazione.audit.action.element.transition"); },
   get "element.correct_phase"() { return tr("configurazione.audit.action.element.correct_phase"); },
   get "approval.decision"() { return tr("configurazione.audit.action.approval.decision"); },
+  get "approval.step.reassign"() { return tr("configurazione.audit.action.approval.step.reassign"); },
 };
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
