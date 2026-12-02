@@ -98,6 +98,10 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.ExpiryNoticeDays < 0 || in.ExpiryNoticeDays > 120 {
 		return nil, engine.OutOfRange("expiry_notice_days", 0, 120, "preavviso tra 0 e 120 giorni")
 	}
+	prev, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	raw, _ := json.Marshal(in.RiskLevels)
 	if _, err := tx.Exec(ctx, `insert into requirement_settings (tenant_id, risk_levels, max_exception_days, expiry_notice_days, updated_by)
 		values (app_tenant(), $1, $2, $3, $4)
@@ -107,7 +111,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "requirement_settings.update", "requirement_settings", "", map[string]any{
-		"levels": len(in.RiskLevels), "max_days": in.MaxExceptionDays, "notice_days": in.ExpiryNoticeDays}); err != nil {
+		"levels": len(in.RiskLevels), "max_days": in.MaxExceptionDays, "notice_days": in.ExpiryNoticeDays, "before": prev}); err != nil {
 		return nil, err
 	}
 	return loadSettings(ctx, tx)

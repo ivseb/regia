@@ -7,7 +7,7 @@
 // «Opzioni avanzate», chiuso.
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type Rule, type Rules, type Step } from "../../chiApprovaApi";
+import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step } from "../../chiApprovaApi";
 import { lookup } from "../../i18n/core";
 import { fmtCurrency, fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
@@ -15,6 +15,7 @@ import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { useBozza } from "../../casa/Bozza";
 import { UltimeModifiche } from "../../casa/UltimeModifiche";
+import { esitoRipristino, EsitoRipristino, type Esito } from "../../casa/ripristino";
 import { parseSteps, stepsText } from "../riskConfig/model";
 import {
   addThreshold,
@@ -111,6 +112,9 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const saved: Rules = useMemo(() => (p ? { outcomes: { ...p.rules.outcomes }, rules: copyRules(p.rules.rules) } : emptyRules()), [p]);
   const { draft, setDraft, dirty, discard } = useBozza<Rules>(saved, id ? `chi-approva.${id}.v${p?.version ?? 0}` : `chi-approva.nuova.${stage}`);
   const [published, setPublished] = useState(false);
+  // «Torna a questa versione»: la versione da cui è partita la modifica in corso.
+  const [restoredFrom, setRestoredFrom] = useState<number | null>(null);
+  const [esito, setEsito] = useState<Esito | null>(null);
   const canEdit = creating ? !!canCreate : !!p?.can_edit;
   // Si legge come tabella di etichette; «Modifica» apre i selettori (una bozza aperta li tiene aperti).
   const [editing, setEditing] = useState(false);
@@ -135,8 +139,11 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
     retry: false,
   });
   const save = useMutation({
-    mutationFn: () => (creating ? chiApprovaApi.create(stage!, clean) : chiApprovaApi.save(id!, p!.version, clean)),
+    mutationFn: () => (creating ? chiApprovaApi.create(stage!, clean) : chiApprovaApi.save(id!, p!.version, clean, restoredFrom ?? undefined)),
     onSuccess: (d) => {
+      // Un solo punto che legge l'esito del salvataggio di un ripristino (casa/ripristino.tsx).
+      setEsito(restoredFrom !== null ? esitoRipristino(d, t("chi.approva.pubblicato")) : null);
+      setRestoredFrom(null);
       qc.setQueryData(["chi-approva", "policy", d.id], d);
       void qc.invalidateQueries({ queryKey: ["chi-approva", "list"] });
       void qc.invalidateQueries({ queryKey: ["chi-approva", "history", d.id] });
@@ -204,16 +211,35 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
             discard();
             save.reset();
             setEditing(false);
+            setRestoredFrom(null);
           }}
         />
       )}
-      {p && <History id={p.id} />}
+      {edit && restoredFrom !== null && (
+        <p role="status" className="m-0 text-[12.5px] text-muted" data-testid="chi-approva-ripristino">
+          {t("configurazione.torna.politica.caricata", { n: restoredFrom })}
+        </p>
+      )}
+      {p && (
+        <History
+          id={p.id}
+          canRestore={canEdit}
+          onRestore={(v) => {
+            setDraft({ outcomes: { ...v.rules.outcomes }, rules: copyRules(v.rules.rules) });
+            setRestoredFrom(v.version);
+            setPublished(false);
+            setEditing(true);
+          }}
+        />
+      )}
       {p && canEdit && <UltimeModifiche area="approvals" kind="approval_policy" objectKey={p.id} />}
-      {!edit && published && (
+      {!edit && published && (esito ? (
+        <EsitoRipristino esito={esito} />
+      ) : (
         <p role="status" className="m-0 text-[12.5px] text-ok">
           {t("chi.approva.pubblicato")}
         </p>
-      )}
+      ))}
       {edit && <Advanced rules={draft.rules} fmt={fmt} onChange={setRules} />}
     </section>
   );
@@ -568,7 +594,7 @@ function ChangesBar({ dirty, incomplete, changes, loading, previewError, error, 
 }
 
 /** Lo storico delle versioni: chi e quando. Si legge all'apertura. */
-function History({ id }: { id: string }) {
+function History({ id, canRestore, onRestore }: { id: string; canRestore?: boolean; onRestore?: (v: PolicyVersion) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const h = useQuery({ queryKey: ["chi-approva", "history", id], queryFn: () => chiApprovaApi.history(id), enabled: open });
@@ -586,6 +612,11 @@ function History({ id }: { id: string }) {
               {v.current && <span className="text-ok">{t("chi.approva.inVigore")}</span>}
               <span className="text-muted">{v.at ? t("chi.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) }) : t("chi.approva.iniziale")}</span>
               {v.replaced_at && <span className="text-muted">{t("chi.approva.sostituitaDa", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}</span>}
+              {canRestore && !v.current && onRestore && (
+                <button type="button" className="inline-flex min-h-11 items-center text-accent underline md:min-h-0" onClick={() => onRestore(v)} data-testid={`chi-approva-torna-v${v.version}`}>
+                  {t("configurazione.torna.politica.button")}
+                </button>
+              )}
             </li>
           ))}
         </ol>

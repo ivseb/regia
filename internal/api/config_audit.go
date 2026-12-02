@@ -55,6 +55,8 @@ type configAuditItem struct {
 	auditEntry
 	Area      string  `json:"area"`
 	ActorName *string `json:"actor_name"`
+	// Restorable: l'evento ha il «prima» completo e chi legge può rimettere quei valori («Ripristina questi valori»).
+	Restorable bool `json:"restorable"`
 }
 
 // configAuditAllowed decide se l'attore legge le modifiche di quell'area o oggetto.
@@ -166,8 +168,12 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			return nil, err
 		}
 		items := make([]configAuditItem, 0, len(entries))
+		restorable := map[int64]bool{}
+		for _, seq := range s.restorableSeqs(ctx, tx, actorOf(r, p), entries) {
+			restorable[seq] = true
+		}
 		for _, e := range entries {
-			it := configAuditItem{auditEntry: e, Area: audit.AreaOf(e.Action, e.EntityType)}
+			it := configAuditItem{auditEntry: e, Area: audit.AreaOf(e.Action, e.EntityType), Restorable: restorable[e.Seq]}
 			if e.ActorMemberID != nil {
 				if n, ok := names[*e.ActorMemberID]; ok {
 					it.ActorName = &n

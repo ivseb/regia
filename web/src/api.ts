@@ -490,6 +490,8 @@ export const api = {
   updateProcess: (ref: string, p: { name?: string; description?: string; priority?: number; applies_when?: string; archived?: boolean }) =>
     call<ProcessInfo>("PATCH", `/processes/${q(ref)}`, p),
   saveDraft: (ref: string, definition: unknown, notes: string) => call<ProcessInfo>("PUT", `/processes/${q(ref)}/draft`, { definition, notes }),
+  /** «Riporta la vN in bozza»: copia la versione nella bozza (replace: sostituisce una bozza già aperta). */
+  restoreVersion: (ref: string, n: number, replace: boolean) => call<ProcessInfo>("POST", `/processes/${q(ref)}/versions/${n}/restore`, { replace }),
   discardDraft: (ref: string) => call<void>("DELETE", `/processes/${q(ref)}/draft`),
   publish: (ref: string, notes: string) => call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, { notes }),
   publishWith: (ref: string, o: PublishOptions) => call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, o),

@@ -177,13 +177,17 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.DuplicateMin < 2 || in.DuplicateMin > 50 {
 		return nil, engine.OutOfRange("duplicate_min", 2, 50, "soglia dei duplicati tra 2 e 50 applicazioni")
 	}
+	prev, err := settings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `insert into ea_settings (tenant_id, node_types, eol_warning_days, duplicate_min, updated_at)
 		values (app_tenant(), $1, $2, $3, now())
 		on conflict (tenant_id) do update set node_types = excluded.node_types, eol_warning_days = excluded.eol_warning_days,
 			duplicate_min = excluded.duplicate_min, updated_at = now()`, in.NodeTypes, in.EOLWarningDays, in.DuplicateMin); err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "architecture.settings.update", "ea_settings", "", map[string]any{"node_types": in.NodeTypes}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "architecture.settings.update", "ea_settings", "", map[string]any{"node_types": in.NodeTypes, "before": prev}); err != nil {
 		return nil, err
 	}
 	return s.Settings(ctx, tx, actor)

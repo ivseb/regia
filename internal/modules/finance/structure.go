@@ -62,6 +62,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return st, err
 	}
+	prev := st // il «prima» completo va nell'audit (docs/sviluppo/torna-versione.md)
 	if in.LaborCategoryID != nil {
 		if err := exists(ctx, tx, "cost_categories", *in.LaborCategoryID, "labor_category_id"); err != nil {
 			return st, err
@@ -100,7 +101,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "finance.settings", EntityType: "finance_settings", ActorAccountID: actor.AccountID,
 		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"labor_category_id": st.LaborCategoryID,
-			"portfolio_fiscal_year_id": st.PortfolioFiscalYearID, "portfolio_basis": st.PortfolioBasis, "alert_thresholds": st.AlertThresholds}}); err != nil {
+			"portfolio_fiscal_year_id": st.PortfolioFiscalYearID, "portfolio_basis": st.PortfolioBasis, "alert_thresholds": st.AlertThresholds, "before": prev}}); err != nil {
 		return st, err
 	}
 	if st.PortfolioFiscalYearID != nil {

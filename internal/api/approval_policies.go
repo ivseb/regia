@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine/approval"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -96,12 +97,19 @@ func (s *Server) saveApprovalPolicy(w http.ResponseWriter, r *http.Request, p *a
 	var in struct {
 		Version int             `json:"version"`
 		Rules   approval.Policy `json:"rules"`
+		// RestoredFromVersion: «Torna a questa versione» (docs/sviluppo/torna-versione.md); finisce
+		// nell'audit di questo salvataggio, che è quello di sempre.
+		RestoredFromVersion int `json:"restored_from_version"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	ctx := r.Context()
+	if in.RestoredFromVersion > 0 {
+		ctx = audit.WithExtra(ctx, "restored_from_version", in.RestoredFromVersion)
+	}
 	policyJSON(s, w, r, p, false, func(tx pgx.Tx) (*approval.PolicyDetail, error) {
-		return s.approvals.SavePolicy(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Version, in.Rules)
+		return s.approvals.SavePolicy(ctx, tx, actorOf(r, p), r.PathValue("id"), in.Version, in.Rules)
 	})
 }
 

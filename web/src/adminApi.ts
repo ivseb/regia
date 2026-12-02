@@ -95,10 +95,15 @@ export type AuditItem = {
   entity_id: string | null;
   payload: Record<string, unknown>;
 };
-export type AuditPage = { items: AuditItem[]; next_before?: number; actors: Record<string, string> };
+/** `restorable`: i numeri degli eventi che chi legge può ripristinare («Ripristina questi valori»). */
+export type AuditPage = { items: AuditItem[]; next_before?: number; actors: Record<string, string>; restorable?: number[] };
 export type AuditFilter = { action?: string; entity_type?: string; entity_id?: string; actor?: string; from?: string; to?: string; area?: string };
 /** Un evento del riquadro «Ultime modifiche qui» (GET /config-audit): con il nome di chi e l'area. */
-export type ConfigAuditItem = AuditItem & { area: string; actor_name: string | null };
+export type ConfigAuditItem = AuditItem & { area: string; actor_name: string | null; restorable: boolean };
+/** Un valore che cambia nel ripristino: il campo (percorso con i punti), com'è ora e com'è dopo. */
+export type RestoreChange = { field: string; from: string; to: string };
+/** Anteprima e esito di «Ripristina questi valori» (POST /config-audit/{seq}/restore). */
+export type RestoreResult = { seq: number; action: string; at: string; area: string; changes: RestoreChange[]; newer: number; restored: boolean };
 export type ConfigAuditPage = { items: ConfigAuditItem[]; can_audit: boolean };
 export type ChainStatus = { entries: number; broken_seq: number | null; last_seq: number | null; last_hash: string | null; intact: boolean };
 
@@ -153,6 +158,10 @@ export const adminApi = {
     }
     return call<ConfigAuditPage>("GET", `/config-audit?${p.toString()}`);
   },
+  /** Anteprima del ripristino: che cosa cambierebbe e quante modifiche sono venute dopo quell'evento. */
+  restorePreview: (seq: number) => call<RestoreResult>("POST", `/config-audit/${seq}/restore?dry=1`),
+  /** Riscrive i valori di prima di quell'evento con la funzione di salvataggio di sempre. */
+  restore: (seq: number) => call<RestoreResult>("POST", `/config-audit/${seq}/restore`),
   verifyAudit: () => call<ChainStatus>("GET", "/audit/verify"),
 };
 

@@ -13,6 +13,8 @@ import { dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
+import { RipristinaValori } from "../casa/ripristino";
+import { restoredNote } from "../casa/UltimeModifiche";
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
   { v: "", get label() { return tr("configurazione.audit.group.all"); } },
@@ -45,6 +47,8 @@ export function AuditLog() {
   const verify = useMutation({ mutationFn: adminApi.verifyAudit });
   const actors: Record<string, string> = Object.assign({}, ...(page.data?.pages ?? []).map((p) => p.actors ?? {}));
   const items = (page.data?.pages ?? []).flatMap((p) => p.items);
+  // Gli eventi che chi legge può ripristinare («Ripristina questi valori»).
+  const restorable = new Set((page.data?.pages ?? []).flatMap((p) => p.restorable ?? []));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -148,6 +152,7 @@ export function AuditLog() {
             <AuditRow
               key={it.seq}
               it={it}
+              restorable={restorable.has(it.seq)}
               actor={it.actor_member_id ? actors[it.actor_member_id] : undefined}
               onEntity={() => {
                 const f = { ...filter, entity_type: it.entity_type, entity_id: it.entity_id ?? undefined };
@@ -170,7 +175,7 @@ export function AuditLog() {
   );
 }
 
-function AuditRow({ it, actor, onEntity }: { it: AuditItem; actor?: string; onEntity: () => void }) {
+function AuditRow({ it, actor, onEntity, restorable }: { it: AuditItem; actor?: string; onEntity: () => void; restorable?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const payload = Object.keys(it.payload ?? {}).length > 0;
@@ -182,6 +187,7 @@ function AuditRow({ it, actor, onEntity }: { it: AuditItem; actor?: string; onEn
       <span className="min-w-0">
         <span className="font-medium">{actionLabel(it.action)}</span>{" "}
         <span className="font-mono text-[11.5px] text-muted">{it.action}</span>
+        {restoredNote(it.payload, t) && <span className="block text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>}
         {it.entity_id && (
           <button type="button" className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent" title={t("configurazione.audit.mostraSoloQuestaEntita")} onClick={onEntity}>
             {it.entity_type} {it.entity_id}
@@ -195,6 +201,7 @@ function AuditRow({ it, actor, onEntity }: { it: AuditItem; actor?: string; onEn
             {open && <pre className="m-0 mt-1 overflow-x-auto border-l-2 border-hair pl-3 font-mono text-[11.5px] whitespace-pre-wrap break-all">{JSON.stringify(it.payload, null, 2)}</pre>}
           </>
         )}
+        {restorable && <span className="mt-1 block"><RipristinaValori seq={it.seq} /></span>}
       </span>
       <span className="text-[12.5px] sm:text-right">{actor ?? (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.audit.system"))}</span>
     </li>

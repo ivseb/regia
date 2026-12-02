@@ -368,6 +368,7 @@ func (s *Server) Handler() http.Handler {
 	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
 	s.configOwnerRoutes(mux)
 	s.configAuditRoutes(mux)
+	s.configRestoreRoutes(mux)
 	s.calendarRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
@@ -396,6 +397,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/processes/{ref}", pa(s.getProcess))
 	mux.HandleFunc("PATCH /api/v1/processes/{ref}", pa(s.updateProcess))
 	mux.HandleFunc("GET /api/v1/processes/{ref}/versions/{number}", pa(s.getProcessVersion))
+	mux.HandleFunc("POST /api/v1/processes/{ref}/versions/{number}/restore", pa(s.restoreProcessVersion))
 	mux.HandleFunc("GET /api/v1/processes/{ref}/export", pa(s.exportProcess))
 	mux.HandleFunc("PUT /api/v1/processes/{ref}/draft", pa(s.saveDraft))
 	mux.HandleFunc("DELETE /api/v1/processes/{ref}/draft", pa(s.discardDraft))
@@ -793,6 +795,7 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	var items []auditEntry
 	var actors map[string]string
+	var restorable []int64
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var rows pgx.Rows
 		var err error
@@ -810,8 +813,11 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[auditEntry]); err != nil {
 			return err
 		}
-		actors, err = auditActors(r.Context(), tx, items)
-		return err
+		if actors, err = auditActors(r.Context(), tx, items); err != nil {
+			return err
+		}
+		restorable = s.restorableSeqs(r.Context(), tx, actorOf(r, p), items)
+		return nil
 	})
 	if err != nil {
 		s.internal(w, r, err)
@@ -820,7 +826,8 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	if items == nil {
 		items = []auditEntry{}
 	}
-	resp := map[string]any{"items": items, "actors": actors}
+	// restorable: gli eventi che chi legge può ripristinare («Ripristina questi valori»).
+	resp := map[string]any{"items": items, "actors": actors, "restorable": restorable}
 	if len(items) == limit {
 		resp["next_before"] = items[len(items)-1].Seq
 	}

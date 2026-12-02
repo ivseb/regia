@@ -235,6 +235,14 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
+	// Il «prima» completo va nell'audit: «Ripristina questi valori» (docs/sviluppo/torna-versione.md).
+	var before *Matrix
+	if id != "" {
+		if before, err = matrixByID(ctx, tx, id); err != nil {
+			return nil, err
+		}
+		before.ID = ""
+	}
 	l, _ := json.Marshal(m.Likelihood)
 	im, _ := json.Marshal(m.Impact)
 	b, _ := json.Marshal(m.Bands)
@@ -250,8 +258,12 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "risk_matrix.save", "risk_matrix", id, map[string]any{"key": m.Key,
-		"likelihood": len(m.Likelihood), "impact": len(m.Impact), "bands": len(m.Bands), "appetite": m.Appetite}); err != nil {
+	pl := map[string]any{"key": m.Key,
+		"likelihood": len(m.Likelihood), "impact": len(m.Impact), "bands": len(m.Bands), "appetite": m.Appetite}
+	if before != nil {
+		pl["before"] = before
+	}
+	if err := audited(ctx, tx, actor, "risk_matrix.save", "risk_matrix", id, pl); err != nil {
 		return nil, err
 	}
 	return matrixByID(ctx, tx, id)
@@ -313,6 +325,10 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.NotificationWarningHours < 0 || in.NotificationWarningHours > 168 {
 		return nil, engine.OutOfRange("notification_warning_hours", 0, 168, "preavviso delle notifiche tra 0 e 168 ore")
 	}
+	prev, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	raw, _ := json.Marshal(cols)
 	if _, err := tx.Exec(ctx, `insert into risk_settings (tenant_id, register_columns, contract_notice_days, review_notice_days, notification_warning_hours, updated_by)
 		values (app_tenant(), $1, $2, $3, $4, $5)
@@ -323,7 +339,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "risk_settings.update", "risk_settings", "", map[string]any{"columns": len(cols),
-		"contract_notice_days": in.ContractNoticeDays, "review_notice_days": in.ReviewNoticeDays}); err != nil {
+		"contract_notice_days": in.ContractNoticeDays, "review_notice_days": in.ReviewNoticeDays, "before": prev}); err != nil {
 		return nil, err
 	}
 	return loadSettings(ctx, tx)
@@ -799,4 +815,9 @@ func (s *Service) GetConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	}
 	return &Config{Matrices: ms, Settings: st, Policy: pol, Schemes: scs, Columns: ColumnCatalog(), Tones: tones,
 		CanEdit: actor.Has(PermAdmin), CanEditScheme: canConfigureSchemes(actor)}, nil
+}
+
+// CurrentSettings: le impostazioni in vigore, per il ripristino dal registro (config_restore.go).
+func (s *Service) CurrentSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
+	return loadSettings(ctx, tx)
 }

@@ -171,6 +171,10 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, engine.InvalidValue("process_types", "tipo di elemento %q non valido", t)
 		}
 	}
+	prev, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `insert into grc_settings (tenant_id, expiry_notice_days, default_validity_days, process_types, updated_by)
 		values (app_tenant(), $1, $2, $3, $4)
 		on conflict (tenant_id) do update set expiry_notice_days = excluded.expiry_notice_days,
@@ -180,7 +184,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.settings.update", "grc_settings", "", map[string]any{
-		"expiry_notice_days": in.ExpiryNoticeDays, "default_validity_days": in.DefaultValidityDays}); err != nil {
+		"expiry_notice_days": in.ExpiryNoticeDays, "default_validity_days": in.DefaultValidityDays, "before": prev}); err != nil {
 		return nil, err
 	}
 	return loadSettings(ctx, tx)
@@ -214,3 +218,8 @@ func validityDays(freq string, st *Settings) int {
 var effectivenessNames = map[string]string{"not_assessed": "non valutata", "effective": "efficace", "partial": "parziale", "ineffective": "inefficace"}
 var controlKinds = map[string]string{"preventive": "preventivo", "detective": "di rilevazione", "corrective": "correttivo"}
 var automations = map[string]string{"manual": "manuale", "semi": "semiautomatico", "automatic": "automatico"}
+
+// CurrentSettings: le impostazioni in vigore, per il ripristino dal registro (config_restore.go).
+func (s *Service) CurrentSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
+	return loadSettings(ctx, tx)
+}
