@@ -21,6 +21,7 @@ import { Trans } from "../i18n/Trans";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
+import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, type SourceLine } from "./budget/BudgetSource";
 import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, kindLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { crumbs } from "../crumbs";
@@ -1514,6 +1515,12 @@ function StructureTab({ ov }: { ov: FinOverview }) {
   return (
     <>
       <BudgetSettingsForm canWrite={w} currency={ov.settings.base_currency} />
+      <section className="flex min-w-0 flex-col gap-3" aria-label={t("chi.approva.tab")} data-testid="chi-approva-budget">
+        <SectionTitle>{t("chi.approva.tab")}</SectionTitle>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.budget")}</p>
+        <ChiApprova stage="@budget" />
+        <ChiApprova stage="@budget_transfer" />
+      </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>{t("budget.fin.impostazioni")}</SectionTitle>
         <form className="grid gap-3 sm:grid-cols-4 sm:items-end" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(); }}>

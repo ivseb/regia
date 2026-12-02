@@ -14,9 +14,8 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { useTypeFacts } from "../casaApi";
 import type { FactInfo } from "../api";
 import { phrase } from "../casa/gruppi";
-import { StepsAdvanced, StepsEditor } from "./riskConfig/Politica";
+import { ChiApprova } from "./chiApprova/ChiApprova";
 import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Scadenze";
-import { cleanSteps, type Step } from "./riskConfig/model";
 
 const TONES: Record<Tone, string> = {
   get ok() { return tr("configurazione.risk.tone.ok"); },
@@ -356,52 +355,11 @@ function SettingsEditor({ c }: { c: Config }) {
 function PolicyEditor({ c }: { c: Config }) {
   const t = useT();
   const saved = useSaved();
-  const [rows, setRows] = useState<{ op: string; n: string; steps: Step[] }[]>(() =>
-    c.policy.rules.map((r) => ({ op: r.when.risk_gt != null ? "gt" : "lte", n: String(r.when.risk_gt ?? r.when.risk_lte ?? ""), steps: r.steps.map((x) => ({ approvers: x.approvers.map((a) => ({ ...a })) })) })),
-  );
-  const save = useMutation({
-    mutationFn: () =>
-      riskApi.savePolicy(rows.map((r) => ({ when: r.n === "" ? {} : r.op === "gt" ? { risk_gt: Number(r.n) } : { risk_lte: Number(r.n) }, steps: cleanSteps(r.steps) }))),
-    onSuccess: saved,
-  });
-  const set = (i: number, p: Partial<(typeof rows)[number]>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
     <section className="flex flex-col gap-3" aria-label={t("configurazione.risk.politicaDiAccettazione")}>
       <SectionTitle>{t("configurazione.risk.accettazioneDelRischioResiduo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">
-        {t("configurazione.risk.vinceLaPrimaRegola")}
-      </p>
-      {rows.map((r, i) => (
-        <div key={i} className="flex min-w-0 flex-col gap-2 border-b border-hair pb-3" data-testid="regola-accettazione">
-          <div className="flex flex-wrap items-center gap-2 text-[13px]">
-            <span className="label">{t("configurazione.rischi.seIlRischio")}</span>
-            <Select className="field w-28" aria-label={t("configurazione.risk.soglia")} disabled={!c.can_edit} value={r.op} onChange={(e) => set(i, { op: e.target.value })}>
-              <option value="lte">{t("configurazione.risk.finoA")}</option>
-              <option value="gt">{t("configurazione.risk.above")}</option>
-            </Select>
-            <input className="field w-20" aria-label={t("configurazione.common.punteggio")} inputMode="numeric" disabled={!c.can_edit} value={r.n} onChange={(e) => set(i, { n: e.target.value })} />
-            <span className="text-[12.5px] text-muted">{r.n === "" ? t("configurazione.rischi.altrimenti") : t("configurazione.rischi.approvaIn")}</span>
-            {c.can_edit && rows.length > 1 && (
-              <button type="button" className="touch-44 ml-auto inline-flex items-center text-[12px] text-muted underline hover:text-danger" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                {t("configurazione.common.togli2")}
-              </button>
-            )}
-          </div>
-          <StepsEditor steps={r.steps} disabled={!c.can_edit} onChange={(steps) => set(i, { steps })} />
-          <StepsAdvanced steps={r.steps} disabled={!c.can_edit} onChange={(steps) => set(i, { steps })} />
-        </div>
-      ))}
-      {c.can_edit && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn" onClick={() => setRows([...rows, { op: "gt", n: "", steps: [{ approvers: [{ role: "risk_owner" }] }] }])}>
-            {t("configurazione.common.aggiungiUnaRegola")}
-          </button>
-          <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-            {t("configurazione.common.salvaLaPolitica")}
-          </button>
-        </div>
-      )}
-      <ErrorNote error={save.error} />
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("chi.approva.nota.rischi")}</p>
+      <ChiApprova stage="@risk_acceptance" canCreate={c.can_edit} onSaved={saved} />
     </section>
   );
 }

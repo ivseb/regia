@@ -49,7 +49,7 @@ const DEFS: Def[] = [
   { id: "portal", goal: "processes", to: "/configurazione/portale", perms: ["portfolio.admin", "tenant.admin"] },
   { id: "bodies", goal: "governance", to: "/governance", perms: ["element.read"], editPerms: ["portfolio.admin"], keywords: "casa.indice.e.bodies.k" },
   { id: "scorecard", goal: "governance", to: "/graduatoria", search: { vista: "scorecard" }, perms: ["element.read"], editPerms: ["portfolio.admin"], keywords: "casa.indice.e.scorecard.k" },
-  { id: "finStructure", goal: "finance", to: "/finanza", search: { tab: "struttura" }, perms: ["finance.read"], editPerms: ["finance.write"] },
+  { id: "finStructure", goal: "finance", to: "/finanza", search: { tab: "struttura" }, perms: ["finance.read"], editPerms: ["finance.write"], keywords: "casa.indice.e.finStructure.k" },
   { id: "rates", goal: "finance", to: "/finanza", search: { tab: "tariffe" }, perms: ["finance.read"], editPerms: ["finance.write"] },
   { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
   { id: "dsoSettings", goal: "devsecops", to: "/configurazione/devsecops", perms: ["architecture.write", "tenant.admin"] },

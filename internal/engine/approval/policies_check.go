@@ -1,0 +1,217 @@
+package approval
+
+// Validazione di «Chi approva»: approvatori esistenti, soglie del tipo giusto e in ordine,
+// almeno un passo dove serve, esiti che sono fasi del processo. I messaggi sono per chi non è
+// tecnico: il client li traduce dal code (web/src/i18n/*/errors-chi-approva.ts).
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+const (
+	maxPolicyRules = 20
+	maxPolicySteps = 10
+	maxApprovers   = 10
+)
+
+// checkPolicy valida le regole per la politica descritta da sum. phases sono le fasi dei
+// processi del tipo (vuote se il tipo non ha processi o la politica vale per tutti i tipi).
+func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []string, p *Policy) error {
+	if len(p.Rules) == 0 || len(p.Rules) > maxPolicyRules {
+		return engine.InvalidParams("validation.chi_approva.rules_count", "rules", map[string]any{"max": maxPolicyRules},
+			"servono da 1 a %d soglie", maxPolicyRules)
+	}
+	if sum.Thresholds == ThresholdNone && (len(p.Rules) > 1 || !p.Rules[0].When.empty()) {
+		return engine.InvalidCode("validation.chi_approva.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
+	}
+	for i, r := range p.Rules {
+		n := i + 1
+		w := r.When
+		amount := w.AmountLTE != nil || w.AmountGT != nil || w.Driver != ""
+		risk := w.RiskLTE != nil || w.RiskGT != nil
+		switch {
+		case sum.Thresholds == ThresholdRisk && amount:
+			return engine.InvalidParams("validation.chi_approva.threshold_kind", "rules", map[string]any{"rule": n, "kind": ThresholdRisk},
+				"soglia %d: qui le soglie sono sul livello di rischio, non sull'importo", n)
+		case sum.Thresholds == ThresholdAmount && risk:
+			return engine.InvalidParams("validation.chi_approva.threshold_kind", "rules", map[string]any{"rule": n, "kind": ThresholdAmount},
+				"soglia %d: qui le soglie sono sull'importo, non sul rischio", n)
+		}
+		if (w.AmountLTE != nil && w.AmountGT != nil && *w.AmountLTE <= *w.AmountGT) ||
+			(w.RiskLTE != nil && w.RiskGT != nil && *w.RiskLTE <= *w.RiskGT) ||
+			(w.AmountLTE != nil && *w.AmountLTE < 0) || (w.AmountGT != nil && *w.AmountGT < 0) {
+			return engine.InvalidParams("validation.chi_approva.threshold_empty", "rules", map[string]any{"rule": n},
+				"soglia %d: nessun valore la soddisfa", n)
+		}
+		if sum.NeedsSteps && len(r.Steps) == 0 {
+			return engine.InvalidParams("validation.chi_approva.no_steps", "rules", map[string]any{"rule": n},
+				"soglia %d: serve almeno un passo di approvazione", n)
+		}
+		if len(r.Steps) > maxPolicySteps {
+			return engine.InvalidParams("validation.chi_approva.too_many_steps", "rules", map[string]any{"rule": n, "max": maxPolicySteps},
+				"soglia %d: al massimo %d passi", n, maxPolicySteps)
+		}
+		for j, st := range r.Steps {
+			if len(st.Approvers) == 0 || len(st.Approvers) > maxApprovers {
+				return engine.InvalidParams("validation.chi_approva.step_empty", "rules", map[string]any{"rule": n, "step": j + 1, "max": maxApprovers},
+					"soglia %d, passo %d: da 1 a %d approvatori", n, j+1, maxApprovers)
+			}
+			for _, a := range st.Approvers {
+				if err := checkApprover(ctx, tx, n, j+1, a); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if err := checkOrder(sum, p.Rules); err != nil {
+		return err
+	}
+	if !sum.HasOutcomes || len(phases) == 0 {
+		return nil
+	}
+	for _, o := range []struct{ k, v string }{{"approve", p.Outcomes.Approve}, {"reject", p.Outcomes.Reject}, {"defer", p.Outcomes.Defer}} {
+		if o.v == "" {
+			continue
+		}
+		if _, ok := hasPhase(phases, o.v); !ok {
+			return engine.InvalidParams("validation.chi_approva.outcome_phase", "outcomes", map[string]any{"outcome": o.k, "phase": o.v},
+				"la fase %q non esiste nel processo", o.v)
+		}
+	}
+	return nil
+}
+
+func (w When) empty() bool {
+	return w.AmountLTE == nil && w.AmountGT == nil && w.Driver == "" && w.RiskLTE == nil && w.RiskGT == nil
+}
+
+// checkApprover: una sola scelta (ruolo, organo o persona) e che esista.
+func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) error {
+	a.Role, a.Body, a.Member = strings.TrimSpace(a.Role), strings.TrimSpace(a.Body), strings.TrimSpace(a.Member)
+	n := 0
+	for _, v := range []string{a.Role, a.Body, a.Member} {
+		if v != "" {
+			n++
+		}
+	}
+	if n != 1 {
+		return engine.InvalidParams("validation.chi_approva.approver_choice", "rules", map[string]any{"rule": rule, "step": step},
+			"soglia %d, passo %d: ogni approvatore è un ruolo, un organo o una persona", rule, step)
+	}
+	var ok bool
+	var err error
+	switch {
+	case a.Role != "":
+		err = tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", a.Role).Scan(&ok)
+		if err == nil && !ok {
+			return engine.InvalidParams("validation.chi_approva.role_unknown", "rules", map[string]any{"rule": rule, "step": step, "role": a.Role},
+				"soglia %d, passo %d: il ruolo %q non esiste", rule, step, a.Role)
+		}
+	case a.Body != "":
+		err = tx.QueryRow(ctx, "select exists (select 1 from governance_bodies where kind = $1 and not archived)", a.Body).Scan(&ok)
+		if err == nil && !ok {
+			return engine.InvalidParams("validation.chi_approva.body_unknown", "rules", map[string]any{"rule": rule, "step": step, "body": a.Body},
+				"soglia %d, passo %d: nessun organo attivo di tipo %q", rule, step, a.Body)
+		}
+	default:
+		err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)
+		if err == nil && !ok {
+			return engine.InvalidParams("validation.chi_approva.member_unknown", "rules", map[string]any{"rule": rule, "step": step},
+				"soglia %d, passo %d: la persona non c'è o non è attiva", rule, step)
+		}
+	}
+	return err
+}
+
+// bounds: l'intervallo (lo, hi] della soglia sulla dimensione della politica; nil = illimitato.
+func bounds(w When, kind string) (lo, hi *int64) {
+	if kind == ThresholdRisk {
+		if w.RiskGT != nil {
+			v := int64(*w.RiskGT)
+			lo = &v
+		}
+		if w.RiskLTE != nil {
+			v := int64(*w.RiskLTE)
+			hi = &v
+		}
+		return lo, hi
+	}
+	return w.AmountGT, w.AmountLTE
+}
+
+func inside(v int64, lo, hi *int64) bool {
+	return (lo == nil || v > *lo) && (hi == nil || v <= *hi)
+}
+
+// checkOrder: vince la prima soglia vera, quindi una soglia già coperta da quelle prima non
+// scatta mai (soglie non in ordine), e alla fine ogni valore deve avere la sua soglia. Le soglie
+// con il driver valgono solo per una parte delle richieste: non coprono e non si controllano.
+// Per i processi l'importo può mancare (richiesta senza stima): serve una soglia senza limiti.
+func checkOrder(sum *PolicySummary, rules []Rule) error {
+	kind := sum.Thresholds
+	if kind != ThresholdAmount && kind != ThresholdRisk {
+		return nil
+	}
+	// I valori in cui l'appartenenza a una soglia può cambiare: i confini e uno dopo l'ultimo.
+	points := []int64{}
+	for _, r := range rules {
+		lo, hi := bounds(r.When, kind)
+		for _, b := range []*int64{lo, hi} {
+			if b != nil {
+				points = append(points, *b, *b+1)
+			}
+		}
+	}
+	if len(points) == 0 {
+		points = append(points, 0)
+	}
+	type span struct{ lo, hi *int64 }
+	var seen []span
+	covered := func(v int64) bool {
+		for _, s := range seen {
+			if inside(v, s.lo, s.hi) {
+				return true
+			}
+		}
+		return false
+	}
+	unbounded := false
+	for i, r := range rules {
+		if r.When.Driver != "" {
+			continue
+		}
+		lo, hi := bounds(r.When, kind)
+		reach := false
+		for _, v := range points {
+			if inside(v, lo, hi) && !covered(v) {
+				reach = true
+				break
+			}
+		}
+		// Il valore mancante (importo non stimato) lo prende solo una soglia senza limiti.
+		if lo == nil && hi == nil && !unbounded {
+			reach, unbounded = true, true
+		}
+		if !reach {
+			return engine.InvalidParams("validation.chi_approva.threshold_order", "rules", map[string]any{"rule": i + 1},
+				"soglia %d: non scatta mai, perché le soglie prima coprono già i suoi valori (mettile in ordine crescente)", i+1)
+		}
+		seen = append(seen, span{lo, hi})
+	}
+	for _, v := range points {
+		if !covered(v) {
+			return engine.InvalidCode("validation.chi_approva.uncovered", "rules",
+				"alcuni valori non hanno una soglia: l'ultima deve valere per tutto il resto («Oltre»)")
+		}
+	}
+	if sum.Area == AreaProcess && !unbounded {
+		return engine.InvalidCode("validation.chi_approva.uncovered", "rules",
+			"alcuni valori non hanno una soglia: l'ultima deve valere per tutto il resto («Oltre»)")
+	}
+	return nil
+}

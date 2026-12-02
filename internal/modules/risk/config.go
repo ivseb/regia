@@ -441,6 +441,10 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	raw, _ := json.Marshal(map[string]any{"rules": rules})
+	// Storico di «Chi approva»: la versione in vigore resta per le richieste già aperte.
+	if err := approval.RecordStageVersion(ctx, tx, actor.MemberID, PolicyAcceptance); err != nil {
+		return nil, err
+	}
 	tag, err := tx.Exec(ctx, `update approval_policies set rules = $2 where stage = $1 and active`, PolicyAcceptance, raw)
 	if err != nil {
 		return nil, err

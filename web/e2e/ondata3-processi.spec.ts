@@ -125,15 +125,17 @@ test("mappa dei processi: miniatura, versione e stato di migrazione", async ({ p
 test("accettazione del rischio e scadenze degli incidenti a righe e menu", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/rischi?tab=configurazione");
-  const regole = page.getByTestId("regola-accettazione");
+  // «Chi approva»: passi e approvatori sono menu, il testo grezzo sta in «Opzioni avanzate» chiuso.
+  const politica = page.getByTestId("chi-approva-politica").first();
+  const regole = politica.getByTestId("chi-approva-soglia");
   await expect(regole.first()).toBeVisible();
-  // Passi e approvatori sono menu, il testo grezzo sta in «Avanzato» chiuso.
-  await expect(regole.first().getByTestId("passi-accettazione").getByRole("combobox").first()).toBeVisible();
-  const avanzato = regole.first().locator("details");
+  await politica.getByRole("button", { name: "Modifica" }).click();
+  await expect(regole.first().getByRole("combobox").first()).toBeVisible();
+  const avanzato = politica.getByTestId("chi-approva-avanzate");
   await expect(avanzato).not.toHaveAttribute("open", "");
-  await expect(avanzato.getByLabel("Passi")).toBeHidden();
+  await expect(avanzato.getByRole("textbox").first()).toBeHidden();
   await avanzato.locator("summary").click();
-  await expect(avanzato.getByLabel("Passi")).toBeVisible();
+  await expect(avanzato.getByRole("textbox").first()).toBeVisible();
 
   // Scadenze: una linea del tempo e, in modifica, righe con quantità, unità e punto di partenza.
   const linea = page.getByTestId("linea-del-tempo").first();
@@ -165,7 +167,7 @@ test.describe("telefono", () => {
     }
     await expectNoHorizontalScroll(page);
     await page.goto("/rischi?tab=configurazione");
-    await expect(page.getByTestId("regola-accettazione").first()).toBeVisible();
+    await expect(page.getByTestId("chi-approva-soglia").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 });

@@ -16,7 +16,7 @@ import {
 import { ErrorNote, SectionTitle } from "../../ui";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { AddStep } from "./AddStep";
 import { Diagram, type Selection } from "./Diagram";
 import {
@@ -990,6 +990,8 @@ function TransitionPanel({
   const set = (fn: (x: Definition["transitions"][number]) => void, key: string) => change((d) => fn(d.transitions[index]), `t${index}.${key}`);
   const toggle = (list: string[] | undefined, v: string, on: boolean) => (on ? [...(list ?? []), v] : (list ?? []).filter((x) => x !== v));
   const policy = meta.policies.find((p) => eq(p.stage, t.to) && (!p.type || p.type === meta.type.key));
+  // Chi approva si sceglie nella scheda «Chi approva» del processo: qui il link.
+  const procKey = (useParams({ strict: false }) as { key?: string }).key;
   const missing = policy
     ? Object.entries(policy.outcomes).filter(
         ([, to]) => to && !def.transitions.some((x) => x.system && eq(x.to, to) && x.from.some((f) => eq(f, t.to))),
@@ -1155,14 +1157,22 @@ function TransitionPanel({
               <input className="field py-1.5" value={t.approval} onChange={(e) => set((x) => (x.approval = e.target.value), "approval.subject")} />
             </Field>
             {policy ? (
-              <p className="m-0 text-[12.5px]">
-                {tr("configurazione.processEditor.policyApplies", { name: policy.name,
-                  outcomes:
-                    Object.keys(policy.outcomes).length > 0
-                      ? `: ${Object.entries(policy.outcomes)
-                          .map(([k, v]) => `${outcomeName(k)} → ${v}`)
-                          .join(", ")}`
-                      : "" })}
+              <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+                <span>
+                  {tr("configurazione.processEditor.policyApplies", { name: policy.name,
+                    outcomes:
+                      Object.keys(policy.outcomes).length > 0
+                        ? `: ${Object.entries(policy.outcomes)
+                            .filter(([, v]) => v)
+                            .map(([k, v]) => `${outcomeName(k)} → ${v}`)
+                            .join(", ")}`
+                        : "" })}
+                </span>
+                {procKey && (
+                  <Link to="/processi/$key" params={{ key: procKey }} search={{ vista: "chi-approva", politica: policy.id }} className="touch-44 inline-flex items-center font-semibold text-accent" data-testid="apri-chi-approva">
+                    {tr("chi.approva.apri")}
+                  </Link>
+                )}
               </p>
             ) : (
               <p className="m-0 text-[12.5px] text-danger">{tr("configurazione.processEditor.noApprovalPolicy", { to: t.to })}</p>

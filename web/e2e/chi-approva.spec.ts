@@ -1,0 +1,119 @@
+// «Chi approva» (configurazione delegata, seconda ondata): la vista unica degli iter di
+// approvazione. Chi gestisce il budget lo modifica con l'anteprima in frasi e lo storico; il
+// processo ha la scheda «Chi approva» (con il link dall'editor); chi non ha il permesso d'area la
+// vede in sola lettura; sul telefono la tabella va a capo senza scorrimento orizzontale.
+import { test, expect } from "@playwright/test";
+import { call, expectNoHorizontalScroll, login, scegli } from "./fixtures";
+
+test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo storico", async ({ page }) => {
+  await login(page, "finanza");
+  await page.goto("/finanza?tab=struttura");
+  const budget = page.getByRole("region", { name: "Budget", exact: true });
+  await expect(budget.getByTestId("chi-approva-gestisce")).toContainText("Lo gestisce: Finanza e PMO");
+  const soglie = budget.getByTestId("chi-approva-soglia");
+  await expect(soglie.first()).toContainText("Fino a");
+  await expect(soglie.last()).toContainText("Oltre");
+  // Nomi leggibili, mai chiavi.
+  await expect(budget).toContainText("Comitato investimenti");
+  await expect(budget).not.toContainText("investment_committee");
+  const prima = await soglie.count();
+  // Si legge come tabella; «Modifica» apre i selettori.
+  await expect(budget.getByRole("button", { name: "Aggiungi una soglia" })).toHaveCount(0);
+
+  await budget.getByRole("button", { name: "Modifica" }).click();
+  await budget.getByRole("button", { name: "Aggiungi una soglia" }).click();
+  await expect(soglie).toHaveCount(prima + 1);
+  const cambia = budget.getByTestId("chi-approva-cambia");
+  await expect(cambia).toContainText("Cosa cambia se pubblichi");
+  await expect(cambia.getByRole("listitem").first()).toContainText(/Nuova soglia «Fino a/);
+  // La sintassi testuale sta solo in «Opzioni avanzate», chiuso.
+  const avanzate = budget.getByTestId("chi-approva-avanzate");
+  await expect(avanzate).not.toHaveAttribute("open", "");
+  await cambia.getByRole("button", { name: "Pubblica" }).click();
+  await expect(budget.getByRole("status").filter({ hasText: "Pubblicato" })).toBeVisible();
+  await expect(soglie).toHaveCount(prima + 1);
+
+  // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita.
+  const storico = budget.getByTestId("chi-approva-storico");
+  await storico.locator("summary").click();
+  await expect(storico).toContainText("in vigore");
+  await expect(storico).toContainText("sostituita da Giulia Bassi");
+
+  // Si torna come prima: la soglia aggiunta si toglie e si pubblica.
+  await budget.getByRole("button", { name: "Modifica" }).click();
+  await soglie.nth(prima - 1).getByRole("button", { name: /^Togli «/ }).click();
+  await expect(soglie).toHaveCount(prima);
+  await expect(cambia.getByRole("listitem").first()).toContainText("Non c'è più la soglia");
+  await cambia.getByRole("button", { name: "Pubblica" }).click();
+  await expect(budget.getByRole("status").filter({ hasText: "Pubblicato" })).toBeVisible();
+});
+
+test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e scarta", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/processi/demand_standard");
+  await page.getByRole("tab", { name: "Chi approva" }).click();
+  const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  await expect(politica).toBeVisible();
+  await expect(politica.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in");
+  const oltre = politica.getByTestId("chi-approva-soglia").last();
+  await expect(oltre).toContainText("Oltre");
+  await expect(oltre.getByRole("list")).toContainText(/Sponsor.*→.*PMO.*→.*Comitato investimenti/);
+  // Un approvatore in più all'ultimo passo, poi si scarta.
+  await politica.getByRole("button", { name: "Modifica" }).click();
+  await oltre.getByRole("button", { name: "Aggiungi chi approva dopo" }).click();
+  const scelte = oltre.getByRole("combobox", { name: /^Chi approva al passo/ });
+  await scegli(scelte.last(), "Finanza");
+  const cambia = politica.getByTestId("chi-approva-cambia");
+  await expect(cambia.getByRole("listitem").first()).toContainText(/«Oltre .*»: prima Sponsor → PMO → Comitato investimenti, ora .*→ Finanza/);
+  await cambia.getByRole("button", { name: "Scarta le modifiche" }).click();
+  await expect(cambia).toHaveCount(0);
+  await expect(politica.getByRole("button", { name: "Modifica" })).toBeVisible();
+
+  // Il link dell'editor (?vista=chi-approva&politica=<id>) apre questa scheda.
+  await page.goto("/processi/demand_standard?vista=chi-approva");
+  await expect(page.getByRole("tab", { name: "Chi approva" })).toHaveAttribute("aria-selected", "true");
+  await expect(politica).toBeVisible();
+});
+
+test("chi non gestisce l'area vede chi approva in sola lettura", async ({ page }) => {
+  await login(page, "dm");
+  await page.goto("/rischi?tab=configurazione");
+  const politica = page.getByTestId("chi-approva-politica").first();
+  await expect(politica).toBeVisible();
+  await expect(politica.getByTestId("chi-approva-gestisce")).toContainText("Sola lettura");
+  await expect(politica.getByRole("button", { name: "Aggiungi una soglia" })).toHaveCount(0);
+  await expect(politica.getByRole("button", { name: "Pubblica" })).toHaveCount(0);
+});
+
+test("documenti controllati e deroghe ai gate: la stessa vista nelle loro pagine", async ({ page }) => {
+  await login(page, "admin");
+  const spaces = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/kb/spaces");
+  await page.goto(`/documenti/spazi/${spaces.items[0].key}/impostazioni`);
+  const doc = page.getByTestId("chi-approva-politica").filter({ hasText: "Documenti controllati" });
+  await expect(doc.getByTestId("chi-approva-soglia")).toHaveCount(1);
+  await expect(doc.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in «Approvata»");
+  await page.goto("/configurazione/gate");
+  const gate = page.getByTestId("chi-approva-politica").filter({ hasText: "Deroghe ai gate di rilascio" });
+  await expect(gate).toBeVisible();
+  // Nessuna soglia qui: «Sempre», senza «Aggiungi una soglia» anche in modifica.
+  await expect(gate.getByTestId("chi-approva-soglia").first()).toContainText("Sempre");
+  await gate.getByRole("button", { name: "Modifica" }).click();
+  await expect(gate.getByRole("button", { name: "Aggiungi una soglia" })).toHaveCount(0);
+});
+
+test.describe("telefono", () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+  test("375 px: le soglie vanno a capo, nessuno scorrimento orizzontale", async ({ page }) => {
+    await login(page, "finanza");
+    await page.goto("/finanza?tab=struttura");
+    const budget = page.getByRole("region", { name: "Budget", exact: true });
+    await expect(budget.getByTestId("chi-approva-soglia").first()).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await budget.getByRole("button", { name: "Modifica" }).click();
+    await expectNoHorizontalScroll(page);
+    const aggiungi = budget.getByRole("button", { name: "Aggiungi una soglia" });
+    const r = await aggiungi.boundingBox();
+    expect(r?.height ?? 0, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);
+  });
+});

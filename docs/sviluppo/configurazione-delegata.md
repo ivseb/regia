@@ -28,6 +28,10 @@ Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team 
 
 `web/src/casa/domande.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/indice.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/indice.test.ts` e `web/e2e/configurazione-cosa-fare.spec.ts`.
 
+## «Chi approva» (seconda ondata)
+
+Vedi [Chi approva](chi-approva.md): una vista unica per gli iter di approvazione, modificabili da chi amministra l'area, con versioni, anteprima e approvazioni aperte che restano con le regole di prima.
+
 ## Linguaggio (R5)
 
 Nei testi di configurazione il gate di processo è «controllo» (il gate di rilascio DevSecOps resta «gate»), l'override è «deroga», la migrazione è «sposta le richieste alla versione nuova»; i JSON stanno sotto «Opzioni avanzate», chiuso. I termini sono in `web/src/i18n/GLOSSARIO.md`.

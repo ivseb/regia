@@ -1,7 +1,7 @@
 // Configurazione → Gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5):
 // regole per ambiente con anteprima «cosa succederebbe ora», chi approva gli override e la
 // mappatura dei controlli della pipeline sui controlli GRC (evidenze automatiche).
-import { EntitySelect, Select } from "../select";
+import { Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +19,6 @@ import {
   type DefectsSeverity,
   type ChangeServiceNow,
   type EvidenceMapItem,
-  type GateApprover,
   type GateConfig,
   type GatePolicy,
   type GateRule,
@@ -35,6 +34,7 @@ import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { BozzaBar, useBozza } from "../casa/Bozza";
+import { ChiApprova } from "./chiApprova/ChiApprova";
 import { diffFields, diffList, type Change } from "../casa/differenze";
 
 const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
@@ -749,68 +749,11 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
 function Approvers({ cfg }: { cfg: GateConfig }) {
   const t = useT();
   const qc = useQueryClient();
-  const [rows, setRows] = useState<GateApprover[]>(cfg.approvers);
-  const dirty = JSON.stringify(rows.map(({ member, role }) => ({ member, role }))) !== JSON.stringify(cfg.approvers.map(({ member, role }) => ({ member, role })));
-  const save = useMutation({
-    mutationFn: () => gateApi.saveApprovers(rows.filter((r) => r.member || r.role).map(({ member, role }) => ({ member, role }))),
-    onSuccess: (r) => {
-      setRows(r.approvers);
-      void qc.invalidateQueries({ queryKey: ["gate-config"] });
-    },
-  });
-  const edit = cfg.can_edit;
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("configurazione.gate.chiApprovaGliOverride")}>
       <SectionTitle>{t("configurazione.gate.chiApprovaGliOverride")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {t("configurazione.gate.unOverridePassaDa")}
-      </p>
-      <ol className="m-0 flex list-none flex-col gap-2 p-0">
-        {rows.map((r, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-2">
-            <span className="w-14 text-[12.5px] text-muted">{t("configurazione.gate.step", { n: i + 1 })}</span>
-            <Select
-              className="field w-auto py-1"
-              aria-label={t("configurazione.gate.approverTypeOfStep", { n: i + 1 })}
-              disabled={!edit}
-              value={r.role !== undefined ? "role" : "member"}
-              onChange={(e) => setRows(rows.map((x, j) => (j === i ? (e.target.value === "role" ? { role: cfg.roles[0]?.key ?? "" } : { member: "" }) : x)))}
-            >
-              <option value="member">{t("configurazione.gate.unaPersona")}</option>
-              <option value="role">{t("configurazione.gate.unRuoloSullApplicazione")}</option>
-            </Select>
-            {r.role !== undefined ? (
-              <Select className="field w-auto min-w-0 py-1" aria-label={t("configurazione.common.ruolo")} disabled={!edit} value={r.role} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { role: e.target.value } : x)))}>
-                {cfg.roles.map((ro) => (
-                  <option key={ro.key} value={ro.key}>
-                    {ro.name}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <EntitySelect kind="member" className="field w-auto min-w-0 py-1" aria-label={t("configurazione.common.persona")} disabled={!edit} noneLabel={t("configurazione.common.scegli")} filter={(o) => o.detail !== "richiedente"} value={r.member ?? ""} onChange={(v) => setRows(rows.map((x, j) => (j === i ? { member: v } : x)))} />
-            )}
-            {edit && (
-              <button className="text-[12px] text-muted underline" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                {t("configurazione.common.togli2")}
-              </button>
-            )}
-          </li>
-        ))}
-        {rows.length === 0 && <li className="text-muted">{t("configurazione.gate.nessunApprovatoreGliOverride")}</li>}
-      </ol>
-      {edit && (
-        <span className="flex flex-wrap items-center gap-2">
-          <button className="btn" onClick={() => setRows([...rows, { member: "" }])}>
-            {t("configurazione.common.aggiungiUnPasso")}
-          </button>
-          <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-            {t("configurazione.gate.salvaGliApprovatori")}
-          </button>
-          {save.isSuccess && !dirty && <span className="text-[12.5px] text-ok">{t("configurazione.common.salvato")}</span>}
-        </span>
-      )}
-      <ErrorNote error={save.error} />
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.gate")}</p>
+      <ChiApprova stage="@gate_override" canCreate={cfg.can_edit} onSaved={() => void qc.invalidateQueries({ queryKey: ["gate-config"] })} />
     </section>
   );
 }
