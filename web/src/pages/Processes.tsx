@@ -23,6 +23,8 @@ import { ProcessGuides } from "./ProcessGuides";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { AvvisiProcesso } from "./AvvisiOrg";
+import { RiportaVersione } from "./RiportaVersione";
+import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/ripristino";
 
 // Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
@@ -535,6 +537,8 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
   const t = useT();
   const p = useQuery({ queryKey: ["process", processKey], queryFn: () => api.process(processKey) });
   const [shown, setShown] = useState<number | null>(null);
+  // Dopo «Riporta la vN in bozza» l'editor riparte dalla bozza nuova.
+  const [editorGen, setEditorGen] = useState(0);
   // «Chi approva» si apre anche dal link dell'editor (?vista=chi-approva&politica=<id>).
   const search = useSearch({ strict: false }) as { vista?: string; politica?: string };
   const [view, setView] = useState<View>(search.vista === "chi-approva" ? "who" : "editor");
@@ -561,7 +565,11 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
       <div className="flex flex-col gap-8 px-4 md:px-7 pb-10">
         {proc.description && <p className="m-0 max-w-3xl text-muted">{proc.description}</p>}
         <Settings proc={proc} />
-        <Versions proc={proc} selected={selected} onSelect={setShown} />
+        <Versions proc={proc} selected={selected} onSelect={setShown} onRestored={() => {
+          // L'editor, se è aperto, si rimonta dalla bozza nuova senza riscriverla con i suoi cambiamenti non salvati.
+          if (view === "editor") evitaSalvataggioEditor(proc.key);
+          setEditorGen((g) => g + 1);
+        }} />
         <ProcessPublishFlow proc={proc} />
         <ProcessGuides proc={proc} />
         <section className="flex flex-col gap-5">
@@ -580,7 +588,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
           </div>
           {view === "editor" && (
             <Suspense fallback={<p className="m-0 text-muted">{t("configurazione.processes.caricamentoDellEditor")}</p>}>
-              <ProcessEditor key={proc.key} proc={proc} />
+              <ProcessEditor key={`${proc.key}.${editorGen}`} proc={proc} />
             </Suspense>
           )}
           {view === "who" && (
@@ -712,9 +720,13 @@ function Settings({ proc }: { proc: ProcessInfo }) {
   );
 }
 
-function Versions({ proc, selected, onSelect }: { proc: ProcessInfo; selected: number; onSelect: (n: number) => void }) {
+function Versions({ proc, selected, onSelect, onRestored }: { proc: ProcessInfo; selected: number; onSelect: (n: number) => void; onRestored: () => void }) {
   const t = useT();
   const qc = useQueryClient();
+  // «Riporta la vN in bozza»: la versione scelta, finché il pannello è aperto.
+  const [restoring, setRestoring] = useState<number | null>(null);
+  const [esito, setEsito] = useState<Esito | null>(null);
+  const canRestore = proc.can_edit !== false;
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("configurazione.common.versioni")}</SectionTitle>
@@ -749,11 +761,35 @@ function Versions({ proc, selected, onSelect }: { proc: ProcessInfo; selected: n
                   />
                 </td>
                 <td className="py-2 pl-3 text-right font-mono text-[12px] whitespace-nowrap">{t("configurazione.admin.itemCount", { count: v.elements })}</td>
+                <td className="py-2 pl-3 text-right whitespace-nowrap">
+                  {canRestore && v.status === "superseded" && (
+                    <button type="button" className="text-[12.5px] text-accent hover:underline" aria-expanded={restoring === v.number} onClick={() => {
+                      setEsito(null);
+                      setRestoring(restoring === v.number ? null : v.number);
+                    }} data-testid={`riporta-v${v.number}`}>
+                      {t("configurazione.torna.processo.button", { version: v.number })}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {esito && <EsitoRipristino esito={esito} />}
+      {restoring !== null && (
+        <RiportaVersione
+          key={restoring}
+          proc={proc}
+          number={restoring}
+          onClose={() => setRestoring(null)}
+          onRestored={(e) => {
+            setRestoring(null);
+            setEsito(e);
+            onRestored();
+          }}
+        />
+      )}
     </section>
   );
 }

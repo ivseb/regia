@@ -32,6 +32,17 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 	if payload == nil {
 		payload = map[string]any{}
 	}
+	if extra := Extra(ctx); len(extra) > 0 {
+		// Ripristino: l'evento dice da quale evento (o versione) è partito.
+		p := make(map[string]any, len(payload)+len(extra))
+		for k, v := range payload {
+			p[k] = v
+		}
+		for k, v := range extra {
+			p[k] = v
+		}
+		payload = p
+	}
 	if id := APIToken(ctx); id != "" {
 		// Richiesta fatta con un token API: l'evento dice quale (copia, la mappa è del chiamante).
 		p := make(map[string]any, len(payload)+1)
@@ -98,4 +109,26 @@ func OAuthGrant(ctx context.Context) string {
 func APIToken(ctx context.Context) string {
 	id, _ := ctx.Value(ctxKey{}).(string)
 	return id
+}
+
+type extraKey struct{}
+
+// WithExtra aggiunge una voce al payload di ogni evento scritto in quel contesto. Serve ai
+// ripristini («Torna a questa versione»): la funzione di salvataggio di sempre scrive il suo
+// evento normale e questo porta in più `restored_from_seq` o `restored_from_version`, senza che
+// la funzione sappia di essere chiamata da un ripristino.
+func WithExtra(ctx context.Context, key string, value any) context.Context {
+	old := Extra(ctx)
+	m := make(map[string]any, len(old)+1)
+	for k, v := range old {
+		m[k] = v
+	}
+	m[key] = value
+	return context.WithValue(ctx, extraKey{}, m)
+}
+
+// Extra sono le voci aggiunte con WithExtra.
+func Extra(ctx context.Context) map[string]any {
+	m, _ := ctx.Value(extraKey{}).(map[string]any)
+	return m
 }

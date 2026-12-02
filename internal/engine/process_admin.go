@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
 
@@ -900,4 +901,57 @@ func (s *Service) moveGroups(ctx context.Context, tx pgx.Tx, actor Actor, proces
 		}
 	}
 	return nil
+}
+
+// RestoreVersionToDraft riporta la definizione di una versione precedente nella bozza («Riporta
+// la vN in bozza»). Non pubblica: la bozza si rivede e si pubblica come sempre (PublishWith),
+// quindi regole, date di vigore e gli eventuali controlli di chi approva valgono come per ogni
+// altra modifica. La bozza si scrive con SaveDraft (nota «Riportata la versione N»). Se c'è già
+// una bozza aperta, la sostituisce solo con replace=true: altrimenti rifiuta.
+// Audit: process.version_restore con la versione di origine.
+func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int, replace bool) (*ProcessInfo, error) {
+	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+		return nil, err
+	}
+	id, _, err := resolveProcess(ctx, tx, ref)
+	if err != nil {
+		return nil, err
+	}
+	var status string
+	if err := tx.QueryRow(ctx, "select status from process_versions where process_id = $1 and number = $2", id, number).Scan(&status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if status == "draft" {
+		return nil, invalid("number", "la versione %d è già la bozza", number)
+	}
+	var draftNumber int
+	hasDraft := true
+	if err := tx.QueryRow(ctx, "select number from process_versions where process_id = $1 and status = 'draft'", id).Scan(&draftNumber); err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		hasDraft = false
+	}
+	if hasDraft && !replace {
+		return nil, invalid("draft", "c'è già una bozza aperta (v%d): riportare la versione %d la sostituisce", draftNumber, number)
+	}
+	w, err := s.VersionDefinition(ctx, tx, actor, ref, number)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(w)
+	if err != nil {
+		return nil, err
+	}
+	info, err := s.SaveDraft(audit.WithExtra(ctx, "restored_from_version", number), tx, actor, ref, raw, fmt.Sprintf("Riportata la versione %d", number))
+	if err != nil {
+		return nil, err
+	}
+	if err := auditProcess(ctx, tx, actor, "process.version_restore", id, map[string]any{"from_version": number, "replaced_draft": hasDraft}); err != nil {
+		return nil, err
+	}
+	return info, nil
 }

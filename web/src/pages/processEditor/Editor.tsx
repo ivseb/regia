@@ -18,6 +18,7 @@ import { ErrorNote, SectionTitle } from "../../ui";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { haDaSaltareSalvataggio } from "../../casa/ripristino";
 import { AddStep } from "./AddStep";
 import { Diagram, type Selection } from "./Diagram";
 import {
@@ -209,6 +210,9 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   // Uscendo dall'editor con modifiche non salvate: si salvano comunque nella bozza.
   useEffect(
     () => () => {
+      // Dopo «Riporta la vN in bozza» l'editor si rimonta: i suoi cambiamenti non salvati non devono
+      // riscrivere la bozza appena riportata.
+      if (haDaSaltareSalvataggio(proc.key)) return;
       if (dirtyRef.current) {
         api.saveDraft(proc.key, clean(defRef.current), notesRef.current).then((p) => {
           qc.setQueryData(["process", proc.key], p);

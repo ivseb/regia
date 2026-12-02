@@ -599,7 +599,7 @@ function Versions({
                   </button>
                   {canEdit && v.status !== "draft" && (
                     <button type="button" className="text-accent hover:underline" disabled={restore.isPending} onClick={() => confirm(t("configurazione.qEditor.confirmRestore", { version: v.version })) && restore.mutate(v.version)}>
-                      {t("configurazione.qEditor.riprendiNellaBozza")}
+                      {t("configurazione.qEditor.riprendiNellaBozza", { version: v.version })}
                     </button>
                   )}
                 </div>

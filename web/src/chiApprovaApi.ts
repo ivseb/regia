@@ -80,7 +80,9 @@ export const chiApprovaApi = {
   get: (id: string) => call<PolicyDetail>("GET", `/approval-policies/${id}`),
   history: (id: string) => call<{ items: PolicyVersion[] }>("GET", `/approval-policies/${id}/history`),
   preview: (id: string, rules: Rules) => call<PolicyPreview>("POST", `/approval-policies/${id}/preview`, { rules }),
-  save: (id: string, version: number, rules: Rules) => call<PolicyDetail>("PUT", `/approval-policies/${id}`, { version, rules }),
+  /** `restoredFrom`: la versione da cui si è partiti con «Torna a questa versione» (finisce nell'audit). */
+  save: (id: string, version: number, rules: Rules, restoredFrom?: number) =>
+    call<PolicyDetail>("PUT", `/approval-policies/${id}`, { version, rules, ...(restoredFrom ? { restored_from_version: restoredFrom } : {}) }),
   create: (stage: string, rules: Rules) => call<PolicyDetail>("POST", "/approval-policies", { stage, rules }),
   approvers: () => call<{ roles: Choice[]; bodies: Choice[] }>("GET", "/approval-policies/approvers"),
 };

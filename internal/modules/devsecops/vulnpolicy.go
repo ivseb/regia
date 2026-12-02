@@ -221,6 +221,10 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := in.validate(ctx, tx); err != nil {
 		return VulnPolicy{}, 0, err
 	}
+	prev, err := loadVulnPolicy(ctx, tx)
+	if err != nil {
+		return VulnPolicy{}, 0, err
+	}
 	rawM, _ := json.Marshal(in.Matrix)
 	rawE, _ := json.Marshal(in.Escalation)
 	if _, err := tx.Exec(ctx, `insert into vuln_policy (tenant_id, matrix, dora_percent, exposed_percent, exposure_field, exposure_values, soon_days,
@@ -247,7 +251,9 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return pol, 0, err
 	}
 	return pol, n, auditEvent(ctx, tx, actor, "devsecops.vuln_policy", "vuln_policy", "", map[string]any{"recomputed": n,
-		"dora_percent": pol.DoraPercent, "exposed_percent": pol.ExposedPercent, "steps": len(pol.Escalation)})
+		"dora_percent": pol.DoraPercent, "exposed_percent": pol.ExposedPercent, "steps": len(pol.Escalation),
+		// Il «prima» completo: «Ripristina questi valori» (docs/sviluppo/torna-versione.md).
+		"before": prev})
 }
 
 // dueCalc è la tabella dei giorni di SLA per ogni vulnerabilità da correggere. Parametri:

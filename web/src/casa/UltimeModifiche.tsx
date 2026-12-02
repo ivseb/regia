@@ -11,6 +11,7 @@ import { adminApi, type ConfigAuditItem } from "../adminApi";
 import { actionLabel } from "../auditLabels";
 import { dateTime } from "../pages/adminUi";
 import { useT } from "../i18n/react";
+import { RipristinaValori } from "./ripristino";
 
 export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = true, className = "" }: {
   area: string;
@@ -78,6 +79,7 @@ function Riga({ it }: { it: ConfigAuditItem }) {
   return (
     <li className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-2 last:border-b-0">
       <span className="min-w-0 [overflow-wrap:anywhere] font-medium">{actionLabel(it.action)}</span>
+      {restoredNote(it.payload, t) && <span className="text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>}
       <span className="text-[12.5px] text-muted">
         {it.actor_name ?? (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.recenti.system"))}
         {" · "}
@@ -94,6 +96,16 @@ function Riga({ it }: { it: ConfigAuditItem }) {
       {open && (
         <pre className="m-0 mt-1 whitespace-pre-wrap break-all border-l-2 border-hair pl-3 font-mono text-[11.5px]">{JSON.stringify(it.payload, null, 2)}</pre>
       )}
+      {it.restorable && <RipristinaValori seq={it.seq} />}
     </li>
   );
+}
+
+/** «Ripristino della modifica n. 12» / «Riportata la versione 3», se l'evento nasce da un ripristino. */
+export function restoredNote(payload: Record<string, unknown> | undefined, t: ReturnType<typeof useT>): string | null {
+  const seq = payload?.restored_from_seq;
+  if (typeof seq === "number") return t("configurazione.ripristino.daRipristino", { seq });
+  const n = payload?.restored_from_version;
+  if (typeof n === "number") return t("configurazione.ripristino.daVersione", { n });
+  return null;
 }
