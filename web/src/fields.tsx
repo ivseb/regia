@@ -1,7 +1,7 @@
 // Campi personalizzati nell'interfaccia d'uso: valore in lettura, controllo adatto al tipo
 // (data, scelta con colori, persona con ricerca, multipli come chip), modifica sul posto,
 // pannello per sezioni nel dettaglio e campi del form di creazione.
-import { useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ElementDetail } from "./api";
@@ -418,14 +418,63 @@ function useWritePermission(detail: ElementDetail): boolean {
   return detail.element.reporter_id === me?.member_id && detail.element.state_category === "todo";
 }
 
+/** Perché la scheda è in sola lettura: chiusa, oppure una richiesta con l'approvazione in attesa (si ritira prima). */
+export type ReadOnlyReason = "closed" | "approval";
+
+/** Il motivo, senza guardare i permessi della persona (serve ai pannelli e al server-side dell'interfaccia). */
+export function readOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
+  if (isClosedElement(detail)) return "closed";
+  if (detail.element.type === "business_request" && detail.approvals.some((r) => r.status === "pending")) return "approval";
+  return null;
+}
+
+/** Il permesso di scrivere, con l'elemento aperto: vale per ruoli, lavoro e simili, che in approvazione restano liberi. */
 export function useCanWrite(detail: ElementDetail): boolean {
   return useWritePermission(detail) && !isClosedElement(detail);
 }
 
-/** Vero per chi potrebbe modificare ma l'elemento è chiuso: la scheda lo dice una volta sola, in testata. */
-export function useClosedReadOnly(detail: ElementDetail): boolean {
-  return useWritePermission(detail) && isClosedElement(detail);
+/** Il permesso di modificare i dati (titolo, descrizione, campi, dati della domanda, valutazione): non in sola lettura. */
+export function useCanEditData(detail: ElementDetail): boolean {
+  return useWritePermission(detail) && readOnlyReason(detail) === null;
 }
+
+/** Per chi potrebbe modificare: perché non può (chiuso o in approvazione). La scheda lo dice una volta sola, in testata. */
+export function useReadOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
+  const may = useWritePermission(detail);
+  return may ? readOnlyReason(detail) : null;
+}
+
+/** La sola lettura della scheda aperta, per i pannelli dei moduli: scritta dalla pagina, letta da chi disegna i comandi. */
+const ReadOnlyContext = createContext<ReadOnlyReason | null>(null);
+export const ReadOnlyProvider = ReadOnlyContext.Provider;
+export function useReadOnly(): ReadOnlyReason | null {
+  return useContext(ReadOnlyContext);
+}
+
+/** Toglie i permessi di modifica (can, can_*) a una vista di un modulo quando la scheda è in sola lettura. */
+export function useReadOnlyGate<T>(view: T): T {
+  const ro = useReadOnly();
+  if (!ro || !view || typeof view !== "object") return view;
+  const out: Record<string, unknown> = { ...(view as Record<string, unknown>) };
+  const can = out.can;
+  if (can && typeof can === "object") out.can = Object.fromEntries(Object.keys(can).map((k) => [k, false]));
+  for (const k of Object.keys(out)) if (k.startsWith("can_") && typeof out[k] === "boolean") out[k] = false;
+  return out as T;
+}
+
+/** Lo stesso «Modifica» in alto a destra di ogni riquadro (stessa etichetta, posizione e stile). Sparisce in sola lettura. */
+export function EditLink({ onClick, label, on = true }: { onClick: () => void; label?: string; on?: boolean }) {
+  const ro = useReadOnly();
+  if (!on || ro) return null;
+  return (
+    <button type="button" className="text-[12px] text-accent underline" onClick={onClick}>
+      {label ?? tr("accordatura2.a.edit")}
+    </button>
+  );
+}
+
+/** Il segno dei campi che si cambiano con un clic: sottolineatura tratteggiata al passaggio e al fuoco. */
+export const CLICK_TO_EDIT = "underline-offset-4 hover:underline hover:decoration-dashed focus-visible:underline focus-visible:decoration-dashed";
 
 /** Salva un campo dell'elemento e aggiorna le viste. */
 export function useSaveField(detail: ElementDetail) {
@@ -475,7 +524,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     return editable ? (
       <button
         type="button"
-        className="-mx-1 flex min-h-7 w-[calc(100%+0.5rem)] items-center px-1 text-left hover:bg-sel/60"
+        className={`-mx-1 flex min-h-7 w-[calc(100%+0.5rem)] items-center px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
         title={tr("altro.fields.edit")}
         onClick={open}
       >
@@ -547,7 +596,7 @@ export function groupBySection(fields: FieldView[]): [string, FieldView[]][] {
 
 /** Campi personalizzati dell'elemento, raggruppati per sezione, con la modifica sul posto. */
 export function CustomFields({ detail, only, emptyNote = true }: { detail: ElementDetail; only?: number; emptyNote?: boolean }) {
-  const canEdit = useCanWrite(detail);
+  const canEdit = useCanEditData(detail);
   let fields = (detail.custom_fields ?? []).filter((f) => f.visible);
   if (only != null) fields = fields.filter((f) => !isEmpty(f.value) || f.required_now).slice(0, only);
   if (fields.length === 0) {

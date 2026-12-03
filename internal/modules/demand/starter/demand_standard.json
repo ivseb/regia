@@ -150,7 +150,7 @@
           "Triage"
         ],
         "to": "Bozza",
-        "label": "Rimanda al richiedente",
+        "label": "Rimanda indietro",
         "roles": [
           "demand_manager"
         ],

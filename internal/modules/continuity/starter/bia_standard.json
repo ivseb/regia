@@ -19,7 +19,7 @@
     ],
     "transitions": [
       {"from": ["Bozza"], "to": "In revisione", "label": "Invia in revisione", "gates": ["completa"]},
-      {"from": ["In revisione"], "to": "Bozza", "label": "Rimanda in bozza", "comment_required": true},
+      {"from": ["In revisione"], "to": "Bozza", "label": "Rimanda indietro", "comment_required": true},
       {"from": ["In revisione"], "to": "Approvata", "label": "Approva", "system": true, "gates": ["completa"]},
       {"from": ["Approvata"], "to": "Bozza", "label": "Aggiorna la BIA"},
       {"from": ["Bozza", "In revisione", "Approvata"], "to": "Archiviata", "label": "Archivia", "comment_required": true},

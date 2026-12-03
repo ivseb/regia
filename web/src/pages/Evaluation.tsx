@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { portfolioApi, type Criterion, type ElementDetail, type ScorecardDefinition, type Vote } from "../api";
 import { ErrorNote, SectionTitle, ago } from "../ui";
+import { EditLink, readOnlyReason } from "../fields";
 import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
 import { Trans } from "../i18n/Trans";
@@ -88,6 +89,8 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
   const data = ev.data;
   // Si legge il punteggio con la definizione della sua versione (può essere precedente).
   const shownDef = data.current_definition ?? def;
+  // In approvazione (o a elemento chiuso) il punteggio è in sola lettura.
+  const canScore = data.can_score && readOnlyReason(detail) === null;
 
   function start() {
     // Si parte dal punteggio corrente (se è della stessa versione) o dai valori proposti.
@@ -106,11 +109,7 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
     <section className="flex flex-col gap-2" aria-label={t("lavoro.evaluation.title")}>
       <SectionTitle
         aside={
-          data.can_score && !editing ? (
-            <button className="text-[12px] text-accent underline" onClick={start}>
-              {data.current ? t("lavoro.evaluation.reevaluate") : t("lavoro.evaluation.evaluate")}
-            </button>
-          ) : undefined
+          <EditLink on={canScore && !editing} onClick={start} label={data.current ? undefined : t("lavoro.evaluation.evaluate")} />
         }
       >
         <ModuleChip module="arch" size="sm" className="mr-1.5 align-middle" />
@@ -126,7 +125,7 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
       {data.stale && data.current && !editing && (
         <p className="m-0 text-[12.5px] text-muted">
           <Trans
-            k={data.can_score ? "lavoro.evaluation.staleCan" : "lavoro.evaluation.stale"}
+            k={canScore ? "lavoro.evaluation.staleCan" : "lavoro.evaluation.stale"}
             slots={{
               old: <span className="font-mono">v{data.current.version}</span>,
               current: <span className="font-mono">v{data.scorecard!.version}</span>,
@@ -166,7 +165,7 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
         </ul>
       )}
 
-      {editing && (
+      {editing && canScore && (
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {

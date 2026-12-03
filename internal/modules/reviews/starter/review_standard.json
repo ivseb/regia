@@ -30,7 +30,7 @@
       {"from": ["Da compilare", "In compilazione"], "to": "Inviata al team", "label": "Invia al team", "roles": ["review_owner"], "gates": ["questionario_completo"]},
       {"from": ["Inviata al team"], "to": "In esame", "label": "Prendi in carico", "roles": ["reviewer", "review_lead"]},
       {"from": ["In esame"], "to": "Chiarimenti", "label": "Chiedi chiarimenti", "roles": ["reviewer", "review_lead"], "comment_required": true},
-      {"from": ["Chiarimenti"], "to": "In esame", "label": "Rimanda al team", "roles": ["review_owner", "review_compiler"], "gates": ["questionario_completo"]},
+      {"from": ["Chiarimenti"], "to": "In esame", "label": "Rimanda indietro", "roles": ["review_owner", "review_compiler"], "gates": ["questionario_completo"]},
       {"from": ["In esame"], "to": "Conclusa", "system": true},
       {"from": ["Da compilare", "In compilazione", "Inviata al team", "In esame", "Chiarimenti"], "to": "Annullata", "label": "Annulla: non necessaria", "roles": ["review_lead"], "comment_required": true}
     ],

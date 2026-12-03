@@ -341,7 +341,7 @@ func (s *Service) bulkApply(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	case BulkField:
 		key := strings.TrimSpace(c.Field)
 		before := el.Fields[key]
-		fresh, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{key: c.Raw}})
+		fresh, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{key: c.Raw}, Manual: true})
 		if err != nil {
 			return nil, "", err
 		}

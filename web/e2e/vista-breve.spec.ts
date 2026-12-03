@@ -106,7 +106,7 @@ test("Progetti: il titolo apre il progetto", async ({ page }) => {
 test("l'unità richiedente si cambia nei dati della domanda, non nel budget", async ({ page }) => {
   await login(page, "dm");
   await page.goto("/e/DEM-4?scheda=dettagli");
-  await page.getByRole("button", { name: "Modifica i dati" }).click();
+  await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form.getByLabel("Unità richiedente")).toBeVisible();
   const budget = page.getByRole("region", { name: "Budget di competenza" });

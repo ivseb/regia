@@ -22,6 +22,21 @@ type Gate = GateResult & { warning?: boolean; remedy?: Remedy | null };
 const warningsOf = (tv: Passaggio) => (tv.gates as Gate[]).filter((g) => g.warning);
 const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 0;
 
+/** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
+function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
+  if (t.forward !== false) return null;
+  const target = detail.phases?.find((p) => p.name === t.to);
+  const phase = nm(t.to);
+  if (t.back) return tr("accordatura2.a.back.resume", { phase });
+  if (t.confirm === "reject") return tr("accordatura2.a.back.reject");
+  if (target?.category === "cancelled") return tr("accordatura2.a.back.close");
+  if (target?.category === "done") return null;
+  const cur = detail.element.state_category;
+  if (cur === "done" || cur === "cancelled") return null;
+  if (target?.off_path) return tr("accordatura2.a.back.pause", { phase });
+  return tr("accordatura2.a.back.phase", { phase });
+}
+
 export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
   const tr = useT();
   const stateName = useStateName();
@@ -44,7 +59,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {(primaryFirst(list) as Passaggio[]).map((t, i) => {
           const blocked = t.blocked.length > 0;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
@@ -52,9 +67,10 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           const primary = i === 0 && !blocked && t.forward !== false;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
           const quiet = t.forward === false;
+          const line = backLine(t, detail, nm, tr);
           return (
+            <span key={t.to} className={line ? "flex max-w-[17rem] flex-col gap-1" : "contents"}>
             <button
-              key={t.to}
               className={`btn touch-44 ${primary ? "btn-primary" : quiet ? "btn-quiet" : ""}`}
               disabled={run.isPending || blocked}
               aria-describedby={blocked ? gateId(t.to) : undefined}
@@ -65,6 +81,8 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               {t.label}
               {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
             </button>
+            {line && <span className="text-[12px] text-muted" data-testid="passaggio-spiega">{line}</span>}
+            </span>
           );
         })}
       </div>

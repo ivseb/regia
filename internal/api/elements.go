@@ -209,18 +209,9 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.P
 	var el *engine.Element
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		actor := actorOf(r, p)
-		// Un elemento chiuso (fatto o annullato) non si modifica da qui: prima lo si riapre. Il controllo sta solo
-		// in questa rotta (la modifica a mano dalla scheda): import, regole automatiche e moduli passano dal motore.
-		cur, err := s.eng.Get(r.Context(), tx, actor, r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		if cur.StateCategory == "done" || cur.StateCategory == "cancelled" {
-			return engine.InvalidParams("validation.element.closed", "state", map[string]any{"key": cur.Key},
-				"%s è chiuso: per modificarlo riaprilo", cur.Key)
-		}
+		var err error
 		el, err = s.eng.Update(r.Context(), tx, actor, r.PathValue("id"),
-			engine.UpdateInput{Version: in.Version, Title: in.Title, BodyText: in.BodyText, Fields: in.Fields})
+			engine.UpdateInput{Version: in.Version, Title: in.Title, BodyText: in.BodyText, Fields: in.Fields, Manual: true})
 		return err
 	})
 	if err != nil {
@@ -303,6 +294,10 @@ func (s *Server) updateRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		// Chiusa o in approvazione la richiesta non si modifica (ritirare l'approvazione, riaprire).
+		if err := s.eng.CheckEditableByID(r.Context(), tx, actorOf(r, p), r.PathValue("id")); err != nil {
+			return err
+		}
 		return s.demand.UpdateData(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 	if err != nil {
