@@ -28,7 +28,8 @@ $M member add --data "$DATA" --tenant demo --email richiedente@demo.test --name 
 $M member add --data "$DATA" --tenant demo --email dm@demo.test          --name "Sara Villa"  --roles editor --groups "Demand management" || true
 $M member add --data "$DATA" --tenant demo --email sponsor@demo.test     --name "Marta Ferri" --roles viewer || true
 $M member add --data "$DATA" --tenant demo --email pmo@demo.test         --name "Davide Costa" --roles editor,portfolio_manager --groups PMO || true
-$M member add --data "$DATA" --tenant demo --email lead@demo.test        --name "Paolo Riva"  --roles viewer || true
+# Il team lead (e PM di PRJ-1) lavora sulla board: crea story e commenta i suoi epic, quindi «editor».
+$M member add --data "$DATA" --tenant demo --email lead@demo.test       --name "Paolo Riva"  --roles editor || true
 $M member add --data "$DATA" --tenant demo --email arch@demo.test        --name "Elena Conti" --roles architect || true
 $M member add --data "$DATA" --tenant demo --email finanza@demo.test     --name "Giulia Bassi" --roles editor,finance || true
 # Sviluppatori dei team Web e Integrazioni (work management, piano passo 18).

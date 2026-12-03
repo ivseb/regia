@@ -148,7 +148,7 @@ test("sul telefono: fumetto in basso, nessuno scorrimento laterale, nessuna viol
   await tour(page).getByRole("button", { name: "Avanti" }).click();
   await tour(page).getByRole("button", { name: "Avanti" }).click();
   await expectStep(page, 3, /Gli impatti/);
-  await expect(page.getByRole("tab", { name: /Piano/ })).toBeInViewport();
+  await expect(page.getByRole("tab", { name: /Impatti nel tempo/ })).toBeInViewport();
   await expectNoHorizontalScroll(page);
   expect(await axeSerious(page), "violazioni axe sul passo degli impatti").toEqual([]);
   await tour(page).getByRole("button", { name: "Esci" }).click();

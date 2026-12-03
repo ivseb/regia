@@ -358,6 +358,7 @@ func (s *Server) Handler() http.Handler {
 	s.provaRoutes(mux)
 	s.schedaRoutes(mux)
 	s.percorsoRichiestaRoutes(mux)
+	s.estimatesAwaitedRoutes(mux) // stime attese dai team, con il sollecito (stime_attese.go)
 	s.guideRoutes(mux)
 	s.projectRoutes(mux)
 	s.aiRoutes(mux)

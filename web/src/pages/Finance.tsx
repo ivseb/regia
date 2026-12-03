@@ -23,7 +23,7 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ErrorNote, SectionTitle, date, useBozzaModulo, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, type SourceLine } from "./budget/BudgetSource";
@@ -463,12 +463,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
       )}
       {d.status === "submitted" && (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-[13px] text-muted">
-            <Trans
-              k="budget.fin.inApproval"
-              slots={{ link: <Link to="/approvazioni" className="text-accent underline">{t("budget.fin.leMieApprovazioni")}</Link> }}
-            />
-          </p>
+          <BudgetDecider elementKey={d.element_key} requestId={d.approval_request_id} />
           {ov.can_write && d.approval_request_id && <WithdrawApproval requestId={d.approval_request_id} kind="budget" onDone={invalidate} />}
         </div>
       )}
@@ -524,6 +519,36 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
   );
 }
 
+/**
+ * Chi decide il budget inviato: «In approvazione: decide Marta Ferri (Sponsor).» dai passi aperti della sua
+ * richiesta di approvazione. Il passo si legge «Sponsor · Marta Ferri» (ruolo e persone) o con il solo nome;
+ * senza passi leggibili resta la frase generale con «Le mie approvazioni».
+ */
+function BudgetDecider({ elementKey, requestId }: { elementKey: string; requestId: string | null }) {
+  const t = useT();
+  const el = useQuery({ queryKey: ["element", elementKey], queryFn: () => api.element(elementKey), enabled: !!requestId, retry: false });
+  const req = el.data?.approvals.find((a) => a.id === requestId);
+  const who = (req?.steps ?? [])
+    .filter((s) => s.decision === "pending" || s.decision === "")
+    .map((s) => {
+      const [role, names] = s.approver.split(" · ");
+      return names ? t("ondata2.c.budget.approverRole", { name: names, role }) : s.approver;
+    });
+  if (who.length === 0) {
+    return (
+      <p className="m-0 text-[13px] text-muted">
+        <Trans k="budget.fin.inApproval" slots={{ link: <Link to="/approvazioni" className="text-accent underline">{t("budget.fin.leMieApprovazioni")}</Link> }} />
+      </p>
+    );
+  }
+  return (
+    <p className="m-0 flex flex-col gap-0.5 text-[13px]" data-testid="budget-chi-decide">
+      <span className="font-semibold">{t("ondata2.c.budget.decides", { who: who.join(", ") })}</span>
+      <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.decidesHint")}</span>
+    </p>
+  );
+}
+
 /** Da dove parte il percorso guidato di una richiesta: esercizio, bozza già aperta, esercizi con un budget. */
 type BudgetGuide = { fiscalYearId: string | undefined; openBudgetId: string | null; hasBudgetIn: string[] };
 
@@ -575,6 +600,17 @@ function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverv
     if (startOpen) start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startOpen]);
+  // La stima della richiesta: si mostra e diventa la prima riga (la stima massima), una volta per richiesta.
+  const el = useQuery({ queryKey: ["element", element], queryFn: () => api.element(element), enabled: open && !!element, retry: false });
+  const dm = el.data?.demand;
+  const estimate = dm?.estimate_high_cents ?? dm?.estimate_low_cents ?? null;
+  const prefilled = useRef("");
+  useEffect(() => {
+    if (!open || estimate == null || prefilled.current === element) return;
+    prefilled.current = element;
+    if (lines.length === 1 && lines[0].amount.trim() === "") setLines([{ ...lines[0], amount: centsToInput(estimate) }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, estimate, element]);
   // «Crea e invia» (G18): la bozza nasce e va subito in approvazione, un passo invece di due.
   const create = useInvioUnico({
     mutationFn: async (send: boolean) => {
@@ -610,6 +646,18 @@ function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverv
       <Field label={t("selettori.budget.elemento")}>
         <ElementPick className="field max-w-md" required value={element} onChange={(v) => { setElement(v); setAllocId(""); }} aria-label={t("selettori.budget.elemento")} data-testid="budget-elemento" />
       </Field>
+      {dm && (
+        <p className="m-0 flex flex-col gap-0.5 border-l-2 border-accent pl-3 text-[13px]" data-testid="budget-stima">
+          {estimate != null ? (
+            <>
+              <span className="font-semibold">{t("ondata2.c.budget.estimate", { range: euroRange(dm.estimate_low_cents, dm.estimate_high_cents) })}</span>
+              <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.estimateUsed")}</span>
+            </>
+          ) : (
+            <span className="text-muted">{t("ondata2.c.budget.noEstimate")}</span>
+          )}
+        </p>
+      )}
       <BudgetSource
         cur={ov.settings.base_currency}
         canWrite

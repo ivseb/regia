@@ -558,7 +558,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
         </button>
         <UploadButtons label={t("configurazione.collab.allega")} onFiles={(f) => setFiles((fs) => [...fs, ...f])} />
         <span className="hidden text-[12px] text-muted md:inline">
-          {t("configurazione.collab.grassettoCorsivoCodiceLink")}
+          {t("ondata2.c.comments.helpSend")}
         </span>
       </div>
       <ErrorNote error={send.error} />

@@ -18,7 +18,9 @@ import (
 //   - roles: Persone e ruoli (Target = chiave del ruolo da assegnare);
 //   - tab: una scheda della richiesta (Target = analisi, valutazioni, requisiti, dettagli…);
 //   - budget: il budget della richiesta nella finanza (chi non la apre lo chiede a chi lo prepara);
-//   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»).
+//   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»);
+//   - impacts: le stime attese dai team sugli impatti (chi deve stimare, con «Sollecita»): l'analisi
+//     è la scheda della richiesta dove spesso si è già, rimandarci non diceva a chi tocca.
 
 // Remedy dice dove si rimedia a un controllo non superato.
 type Remedy struct {
@@ -28,7 +30,7 @@ type Remedy struct {
 	Label string `json:"label,omitempty"`
 }
 
-var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true}
+var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true, "impacts": true}
 
 // remedyFacts: fatti noti e dove si rimedia.
 var remedyFacts = map[string]Remedy{
@@ -37,7 +39,7 @@ var remedyFacts = map[string]Remedy{
 	"importo":            {Kind: "estimate"},
 	"giornate":           {Kind: "estimate"},
 	"impatti":            {Kind: "tab", Target: "analisi"},
-	"impatti_da_stimare": {Kind: "tab", Target: "analisi"},
+	"impatti_da_stimare": {Kind: "impacts"},
 	"budget_approvato":   {Kind: "budget"},
 	"budget_stato":       {Kind: "budget"},
 	"punteggio":          {Kind: "tab", Target: "valutazioni"},

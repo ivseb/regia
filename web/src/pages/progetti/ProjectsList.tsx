@@ -24,7 +24,8 @@ export function ProjectsPage() {
   const tn = useTypeNames();
   // I programmi sono facoltativi: le schede compaiono se sono accesi nella configurazione o se ne esiste uno.
   // Passo 6: la scheda «Semafori» (mappa del portafoglio) c'è sempre.
-  const [tab, setTab] = useState<"progetti" | "programmi" | "semafori">("progetti");
+  // «Stato dei progetti» dalla graduatoria apre /progetti#semafori.
+  const [tab, setTab] = useState<"progetti" | "programmi" | "semafori">(() => (window.location.hash === "#semafori" ? "semafori" : "progetti"));
   const settings = useQuery({ queryKey: ["project-settings-default"], queryFn: () => projectsApi.settings(), retry: false });
   const programs = useQuery({ queryKey: [...projectKeys.programs, true], queryFn: () => projectsApi.programs(true), retry: false });
   const withPrograms = !!settings.data?.programs_enabled || (programs.data?.items.length ?? 0) > 0;

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { api } from "../api";
 import { ErrorNote, SectionTitle } from "../ui";
 import { Term } from "../help";
 import { lookup } from "../i18n/core";
@@ -16,6 +17,8 @@ import type { TabKey } from "./ElementPage";
 import { PercorsoGuide, ResumeOffer, VersionNotice } from "./PercorsoVersioni";
 import { CorreggiFase } from "./CorreggiFase";
 import { InProduzione } from "./InProduzione";
+import { describeCondition } from "./processEditor/model";
+import { announceRemedy } from "./Rimedio";
 
 type Name = (name: string, labels?: Record<string, string> | null) => string;
 
@@ -78,7 +81,7 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
       <PercorsoGuide p={p} phaseName={nm(p.current)} />
 
       <div className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2">
-        <Involved p={p} />
+        <Involved p={p} onTab={onTab} />
         <Work p={p} />
         <Next p={p} nm={nm} />
       </div>
@@ -194,7 +197,7 @@ function Chip({ children, tone }: { children: string; tone?: "flag" | "muted" })
   return <span className={`border px-1 py-px text-[11px] ${tone === "flag" ? "border-flag text-flag" : "border-hair text-muted"}`}>{children}</span>;
 }
 
-function Involved({ p }: { p: PercorsoData }) {
+function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
   const t = useT();
   const open = p.reviews.filter((r) => r.open).length;
   return (
@@ -244,7 +247,10 @@ function Involved({ p }: { p: PercorsoData }) {
           <Term k="impatto">{t("percorso.richiesta.involved.impacts")}</Term>
         </span>
         {p.impacts.length === 0 ? (
-          <span className="text-[12.5px] text-muted">{t("percorso.richiesta.involved.impactsNone")}</span>
+          <>
+            <span className="text-[12.5px] text-muted">{t("percorso.richiesta.involved.impactsNone")}</span>
+            {p.type === "business_request" && !p.closed && <AddImpact refKey={p.key} onTab={onTab} />}
+          </>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {p.impacts.map((im) => (
@@ -263,6 +269,31 @@ function Involved({ p }: { p: PercorsoData }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * «Coinvolgi un team» dalla sintesi: apre la scheda Analisi con il modulo del nuovo impatto già aperto
+ * (Analysis.tsx raccoglie il rimedio «add_impact»). Solo per chi può fare l'analisi.
+ */
+function AddImpact({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
+  const t = useT();
+  const an = useQuery({ queryKey: ["analysis", refKey], queryFn: () => api.analysis(refKey), retry: false });
+  if (!an.data?.can_edit) return null;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        className="btn touch-44"
+        onClick={() => {
+          onTab("analisi");
+          announceRemedy({ kind: "add_impact" });
+        }}
+      >
+        {t("ondata2.c.impacts.add")}
+      </button>
+      <span className="text-[12px] text-muted">{t("ondata2.c.impacts.addHint")}</span>
+    </span>
   );
 }
 
@@ -352,7 +383,7 @@ function Next({ p, nm }: { p: PercorsoData; nm: Name }) {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
           {fwd.map((n) => (
-            <NextStep key={n.to} n={n} nm={nm} rules={p.triggers.filter((r) => r.phase.toLowerCase() === n.to.toLowerCase())} />
+            <NextStep key={n.to} n={n} nm={nm} names={p.fact_names ?? {}} rules={p.triggers.filter((r) => r.phase.toLowerCase() === n.to.toLowerCase())} />
           ))}
         </ul>
       )}
@@ -361,7 +392,7 @@ function Next({ p, nm }: { p: PercorsoData; nm: Name }) {
   );
 }
 
-function NextStep({ n, nm, rules }: { n: PcNext; nm: Name; rules: PcTrigger[] }) {
+function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigger[]; names: Record<string, string> }) {
   const t = useT();
   const waits = n.waiting.map((w) =>
     w.kind === "reviews"
@@ -404,14 +435,28 @@ function NextStep({ n, nm, rules }: { n: PcNext; nm: Name; rules: PcTrigger[] })
                 {r.when && (
                   <span className="text-muted">
                     {" "}
-                    ({t("percorso.richiesta.rule.when", { when: r.when })}
+                    ({t("percorso.richiesta.rule.when", { when: describeCondition(r.when, names) })}
                     {r.when_met != null && <>, {t(r.when_met ? "percorso.richiesta.rule.whenYes" : "percorso.richiesta.rule.whenNo")}</>})
                   </span>
                 )}
-                {r.action_when && <span className="text-muted"> ({t("percorso.richiesta.rule.perImpact", { when: r.action_when })})</span>}
+                {r.action_when && <span className="text-muted"> ({t("percorso.richiesta.rule.perImpact", { when: describeCondition(r.action_when, names) })})</span>}
               </li>
             ))}
           </ul>
+        )}
+        {/* I codici dei dati, per chi configura i processi: chiusi, sotto le frasi. */}
+        {rules.some((r) => r.when || r.action_when) && (
+          <details className="text-[12px] text-muted" data-testid="regole-per-esperti">
+            <summary className="cursor-pointer">{t("ondata2.c.rules.expert")}</summary>
+            <span className="mt-1 block">{t("ondata2.c.rules.expertHint")}</span>
+            <ul className="m-0 mt-1 list-none p-0 font-mono text-[11.5px]">
+              {rules
+                .filter((r) => r.when || r.action_when)
+                .map((r, i) => (
+                  <li key={i}>{t("ondata2.c.rules.expertLine", { rule: r.rule || r.kind, when: [r.when, r.action_when].filter(Boolean).join(" · ") })}</li>
+                ))}
+            </ul>
+          </details>
         )}
       </div>
     </li>

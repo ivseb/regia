@@ -6,6 +6,7 @@ import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
 import { Trans } from "../i18n/Trans";
 import { fmtNumber } from "../i18n/format";
+import { describeCondition, humanFact } from "./processEditor/model";
 
 // Valutazione della richiesta con la scorecard del portafoglio (demand.md §6): un voto e
 // una nota per criterio, punteggio pesato da 0 a 100. Votano solo i ruoli configurati
@@ -45,6 +46,16 @@ export function ScoreBar({ value, stale, wide, dim }: { value: number | null; st
       <span className={`w-9 text-right font-mono text-[12.5px] tabular ${stale ? "text-muted" : "font-semibold"}`}>{fmtScore(value)}</span>
     </span>
   );
+}
+
+/**
+ * Il motivo di un voto proposto in parole: una condizione («importo: <50k») o il nome di un dato
+ * («importo», quando il voto viene dal valore del dato). I nomi dei dati arrivano dal server.
+ */
+export function reasonText(reason: string, names: Record<string, string>): string {
+  if (reason.includes(":")) return describeCondition(reason, names);
+  const k = reason.trim().toLowerCase();
+  return names[k] ?? humanFact(k);
 }
 
 function weightShare(def: ScorecardDefinition, c: Criterion): number {
@@ -198,7 +209,11 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
               <span className="text-[12px]">
                 {c.scale.find((l) => l.value === values[c.key]?.value)?.label ?? <span className="text-muted">{t("lavoro.evaluation.chooseLevel")}</span>}
                 {data.proposals[c.key] && (
-                  <span className="text-muted"> {t("lavoro.evaluation.proposed", { value: data.proposals[c.key].value, reason: data.proposals[c.key].reason })}</span>
+                  // Il motivo a parole («Importo per le soglie minore di 50k»); la condizione com'è scritta nel suggerimento.
+                  <span className="text-muted" title={data.proposals[c.key].reason}>
+                    {" "}
+                    {t("ondata2.c.eval.proposed", { value: data.proposals[c.key].value, reason: reasonText(data.proposals[c.key].reason, data.fact_names ?? {}) })}
+                  </span>
                 )}
               </span>
               <input

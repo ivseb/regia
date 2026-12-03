@@ -72,10 +72,10 @@ test("richiesta appena inviata: Requisiti, Piano e Gate di rilascio non ci sono 
   const key = (await first.textContent())!.trim();
   await page.goto(`/e/${key}`);
   await expect(page.getByRole("tab", { name: "Dati, stima e budget" })).toBeVisible();
-  for (const name of ["Requisiti", "Piano", "Gate di rilascio"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
+  for (const name of ["Requisiti", "Impatti nel tempo", "Gate di rilascio"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
   // Chiesta dal link, la scheda c'è.
   await page.goto(`/e/${key}?scheda=piano`);
-  await expect(page.getByRole("tab", { name: "Piano", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Impatti nel tempo", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
 test("Richieste: niente barra della query per chi non la usa; il tipo nei filtri ha il suo nome", async ({ page }) => {

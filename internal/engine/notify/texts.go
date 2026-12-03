@@ -44,6 +44,7 @@ func init() {
 		"notify.phase":                   {It: "{key} è passata da {from} a {to}", En: "{key} moved from {from} to {to}"},
 		"notify.approval":                {It: "Approvazione in attesa della tua decisione: {key} (fase {stage})", En: "Approval waiting for your decision: {key} (phase {stage})"},
 		"notify.referent":                {It: "Sei referente del team sull'impatto {key}", En: "You are the team lead on impact {key}"},
+		"notify.referent.estimate_nudge": {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
 
 		// Valutazioni
 		"notify.review.opened":        {It: "Nuova valutazione per il team {team}: {key}", En: "New review for the {team} team: {key}"},

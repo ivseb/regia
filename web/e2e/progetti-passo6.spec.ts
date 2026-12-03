@@ -177,7 +177,7 @@ test("il work package del fornitore si collega a un contratto del registro ICT e
   await login(page, "admin");
   await page.goto(`/e/${wp.key}?scheda=dettagli`);
   const reg = page.getByTestId("contratto-registro");
-  await scegli(reg.getByRole("combobox", { name: "Contratto dal registro ICT" }), new RegExp(ref));
+  await scegli(reg.getByRole("combobox", { name: "Contratto", exact: true }), new RegExp(ref));
   await reg.getByRole("button", { name: "Collega" }).click();
   const linked = page.getByTestId("contratto-collegato");
   await expect(linked).toContainText(ref);

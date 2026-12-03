@@ -9,8 +9,9 @@
 //
 // Il budget si prepara nella finanza: chi la apre (finance.read) ci va; chi non la apre chiede il budget
 // a chi lo prepara («Chiedi il budget alla finanza», internal/api/dafare_budget.go).
-import { useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { call } from "../api";
 import { lookup } from "../i18n/core";
 import { useT } from "../i18n/react";
@@ -98,6 +99,8 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
   if (!r) return null;
   // Il budget: chi non apre la finanza lo chiede a chi lo prepara.
   if (r.kind === "budget" && !finance) return <AskBudget elementKey={elementKey} className={className} />;
+  // Le stime degli impatti: chi deve darle, con il sollecito (l'analisi è la scheda dove spesso si è già).
+  if (r.kind === "impacts") return <EstimatesAwaited elementKey={elementKey} />;
   const go = () => {
     if (r.kind === "budget") {
       void navigate({ to: "/finanza", search: { tab: "budget", richiesta: elementKey } });
@@ -116,6 +119,65 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
     <button type="button" className={className ?? "text-[12.5px] font-semibold text-accent underline"} onClick={go}>
       {remedyLabel(r, t)}
     </button>
+  );
+}
+
+type AwaitedEstimate = { key: string; application: string; team: string; who: string; nudged: boolean; can_nudge: boolean };
+
+/**
+ * «Stima di Modulo pagamenti attesa dal team Payments (Davide Costa)» con «Sollecita», per ogni impatto
+ * ancora da stimare (internal/api/stime_attese.go): il referente riceve un avviso, una volta al giorno.
+ */
+export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
+  const t = useT();
+  const path = `/elements/${encodeURIComponent(elementKey)}/estimates-awaited`;
+  const q = useQuery({ queryKey: ["element", elementKey, "stime-attese"], queryFn: () => call<{ items: AwaitedEstimate[] }>("GET", path), retry: false });
+  const [sent, setSent] = useState<Record<string, "sent" | "already">>({});
+  const nudge = useMutation({
+    mutationFn: (key: string) => call<{ sent: number; already: boolean }>("POST", `${path}/${encodeURIComponent(key)}/nudge`),
+    onSuccess: (r, key) => setSent((s) => ({ ...s, [key]: r.already ? "already" : "sent" })),
+  });
+  if (!q.data) return null;
+  const items = q.data.items;
+  if (items.length === 0) return <span className="text-[12.5px] text-muted">{t("ondata2.c.estimates.none")}</span>;
+  return (
+    <span className="mt-1 flex flex-col gap-1.5 text-[12.5px] text-fg" data-testid="stime-attese">
+      {items.map((it) => {
+        const done = sent[it.key] ?? (it.nudged ? "already" : undefined);
+        return (
+          <span key={it.key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0">
+              <Link to="/e/$key" params={{ key: it.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+                {it.key}
+              </Link>{" "}
+              {!it.team
+                ? t("ondata2.c.estimates.noTeam", { application: it.application })
+                : it.who
+                  ? t("ondata2.c.estimates.waitWho", { application: it.application, team: it.team, who: it.who })
+                  : t("ondata2.c.estimates.waitTeam", { application: it.application, team: it.team })}
+            </span>
+            {it.can_nudge && !done && (
+              <button
+                type="button"
+                className="btn touch-44 py-1 text-[12.5px]"
+                aria-label={t("ondata2.c.estimates.nudgeAria", { application: it.application, who: it.who })}
+                disabled={nudge.isPending}
+                onClick={() => nudge.mutate(it.key)}
+              >
+                {t("ondata2.c.estimates.nudge")}
+              </button>
+            )}
+            {done && (
+              <span role="status" className="text-muted">
+                {done === "sent" ? t("ondata2.c.estimates.sent", { who: it.who }) : t("ondata2.c.estimates.already")}
+              </span>
+            )}
+          </span>
+        );
+      })}
+      <span className="text-muted">{t("ondata2.c.estimates.where")}</span>
+      <ErrorNote error={nudge.error} />
+    </span>
   );
 }
 

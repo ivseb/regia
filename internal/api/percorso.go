@@ -196,7 +196,10 @@ type percorsoOut struct {
 	Delivery     *pcDelivery  `json:"delivery"`
 	Next         []pcNext     `json:"next"`
 	Triggers     []pcTrigger  `json:"triggers"`
-	Todo         []pcTodo     `json:"todo"`
+	// FactNames: i nomi leggibili dei fatti citati dalle condizioni delle regole (chiave → nome), per
+	// mostrarle a parole; i codici restano nelle regole, per chi li vuole leggere.
+	FactNames map[string]string `json:"fact_names"`
+	Todo      []pcTodo          `json:"todo"`
 	// Guide: i riferimenti allegati al processo (phase null) e alla fase attuale, per chi lavora sulla richiesta.
 	Guides []engine.Guide `json:"guides"`
 	// VersionNotice: la richiesta è su una versione del processo sostituita da una più nuova (null = in vigore).
@@ -367,6 +370,25 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 		out.Next = nextSteps(def, states, cur, avail, out.Reviews, out.Approvals)
 		out.Triggers = triggersFor(def, out.Next, facts)
 		s.nameTriggers(ctx, tx, out.Triggers)
+	}
+	out.FactNames = map[string]string{}
+	if len(out.Triggers) > 0 {
+		// Le condizioni della regola sono sui fatti della richiesta, quelle delle azioni sui fatti degli impatti.
+		if names, err := s.eng.FactNames(ctx, tx, el.TypeKey, "impact"); err == nil {
+			for _, tr := range out.Triggers {
+				for _, src := range []string{tr.When, tr.ActionIf} {
+					c, err := engine.ParseCondition(src)
+					if err != nil {
+						continue
+					}
+					for _, k := range c.Keys() {
+						if n, ok := names[k]; ok {
+							out.FactNames[k] = n
+						}
+					}
+				}
+			}
+		}
 	}
 	for _, t := range buildTodo(el.Key, el.TypeKey, out) {
 		if t.Kind == "nothing" && len(out.Todo) > 0 {

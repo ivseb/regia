@@ -1,5 +1,5 @@
 import { EntitySelect, Select } from "../select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail, type Impact } from "../api";
@@ -7,6 +7,7 @@ import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useInvioUnico } fro
 import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
 import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
+import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -21,6 +22,15 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   const assets = useQuery({ queryKey: ["assets"], queryFn: api.assets, enabled: citing });
   const [appId, setAppId] = useState("");
   const [kind, setKind] = useState("change");
+  // «Coinvolgi un team» dalla sintesi (Percorso.tsx): la scheda si apre con il modulo del nuovo impatto.
+  useEffect(() => {
+    if (takeRemedy("add_impact")) setAdding(true);
+    const on = (e: Event) => {
+      if ((e as RemedyEvent).detail?.kind === "add_impact") setAdding(true);
+    };
+    window.addEventListener(REMEDY_EVENT, on);
+    return () => window.removeEventListener(REMEDY_EVENT, on);
+  }, []);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["analysis", key] });
     qc.invalidateQueries({ queryKey: ["activity"] });
@@ -63,7 +73,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
           className="flex items-center justify-between border border-rule px-3 py-2 text-fg no-underline hover:border-accent hover:text-accent"
         >
           <span>
-            <span className="font-semibold">{t("lavoro.analysis.planGantt")}</span>{" "}
+            <span className="font-semibold">{t("ondata2.c.plan.analysisLink")}</span>{" "}
             <span className="text-[12.5px] text-muted">
               {t("lavoro.analysis.planHint", { n: a.impacts.filter((i) => i.state_category !== "cancelled").length })}
             </span>
@@ -173,19 +183,27 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         ) : (
           <form
             className="flex flex-wrap items-end gap-2"
+            data-rimedio="add_impact"
             onSubmit={(e) => {
               e.preventDefault();
               createImpact.mutate(appId);
             }}
           >
-            <EntitySelect kind="application" aria-label={t("lavoro.analysis.colApplication")} className="field min-w-0 flex-[1_1_200px]" required noneLabel={t("lavoro.analysis.applicationNone")} filter={(o) => !impacted.has(o.value)} value={appId} onChange={setAppId} />
-            <Select aria-label={t("lavoro.analysis.interventionType")} className="field w-44" value={kind} onChange={(e) => setKind(e.target.value)}>
-              {Object.entries(CHANGE_KINDS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
+            {/* Etichette visibili sopra i due selettori: chi arriva da «Coinvolgi un team» sa cosa scegliere. */}
+            <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
+              <span className="label">{t("ondata2.c.analysis.application")}</span>
+              <EntitySelect kind="application" aria-label={t("ondata2.c.analysis.application")} className="field min-w-0" required noneLabel={t("lavoro.analysis.applicationNone")} filter={(o) => !impacted.has(o.value)} value={appId} onChange={setAppId} />
+            </label>
+            <label className="flex w-44 flex-col gap-1">
+              <span className="label">{t("ondata2.c.analysis.changeKind")}</span>
+              <Select aria-label={t("ondata2.c.analysis.changeKind")} className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+                {Object.entries(CHANGE_KINDS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            </label>
             <button className="btn btn-primary" disabled={createImpact.isPending}>{t("lavoro.analysis.openImpact")}</button>
             <button type="button" className="btn" onClick={() => setAdding(false)}>{t("lavoro.analysis.cancel")}</button>
           </form>

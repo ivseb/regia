@@ -123,7 +123,9 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
               <Entity kind="application" label={t("progetti.voci.application")} id={item.application_id} name={item.application} canEdit={canEdit} busy={busy} onPick={(v) => patch({ application_id: v })} />
             </Row>
             <Row label={t("progetti.voci.supplier")}>
-              <Entity kind="supplier" label={t("progetti.voci.supplier")} id={item.supplier_id} name={item.supplier} canEdit={canEdit} busy={busy} onPick={(v) => patch({ supplier_id: v })} />
+              <span className="block" data-rimedio="supplier">
+                <Entity kind="supplier" label={t("progetti.voci.supplier")} id={item.supplier_id} name={item.supplier} canEdit={canEdit} busy={busy} onPick={(v) => patch({ supplier_id: v })} />
+              </span>
             </Row>
           </>
         )}
