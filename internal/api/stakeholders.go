@@ -298,7 +298,7 @@ func confHolderOK(ctx context.Context, tx pgx.Tx, elementID, memberID, groupID s
 	}
 	if !ok {
 		return engine.InvalidCode("validation.stakeholder_confidential", "member_id",
-			"la richiesta è riservata e chi hai scelto non la vede: aggiungilo prima a «Chi la vede»")
+			"la richiesta ha l'accesso ristretto e chi hai scelto non la vede: aggiungilo prima in «Chi la vede»")
 	}
 	return nil
 }
