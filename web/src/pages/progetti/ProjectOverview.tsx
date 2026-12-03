@@ -1,6 +1,6 @@
 // «Panoramica» del PM (replica/progetti.md §3 e §6): semaforo con i motivi, avanzamento, prossima milestone,
 // baseline, budget e margine; sotto, ciò che chiede attenzione. Tutti i numeri li calcola il server.
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
@@ -31,6 +31,11 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   // Stessa richiesta (e stessa cache) dell'elenco «In attesa di accettazione»: serve a sapere se il riquadro è vuoto.
   const waiting = useQuery({ queryKey: ["project-waiting", refKey], queryFn: () => dafareApi.supplierWaiting(refKey) });
+  // Dopo l'ultima decisione l'elenco si svuota, ma il riquadro resta: dentro c'è la conferma («SAL-1: accettato.»).
+  const [hadWaiting, setHadWaiting] = useState(false);
+  useEffect(() => {
+    if ((waiting.data?.items.length ?? 0) > 0) setHadWaiting(true);
+  }, [waiting.data]);
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const { numbers: n } = q.data;
@@ -43,7 +48,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     blocked: n.blocked.length === 0 && n.external_late.length === 0,
     changes: noChanges,
     conflicts: conflicts.length === 0,
-    waiting: !!waiting.data && waiting.data.items.length === 0,
+    waiting: !!waiting.data && waiting.data.items.length === 0 && !hadWaiting,
     risks: n.risks.length === 0,
     roles: n.missing_roles.length === 0,
     byMode: n.by_mode.length === 0,

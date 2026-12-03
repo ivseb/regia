@@ -1,5 +1,7 @@
 # Percorso guidato e mappa dei processi
 
+> **Dall'accordatura (dicembre 2026):** il percorso guidato non è più una pagina a sé. I suoi passi sono confluiti in «Inizia da qui» (10 passi, un solo conteggio); `/configurazione/percorso` reindirizza alla guida e `PercorsoGuidato.tsx` non esiste più. Le incoerenze del percorso compaiono sotto il passo che le riguarda. La mappa dei processi resta com'è. Quanto segue sul percorso descrive il calcolo lato server, ancora usato dalla guida.
+
 Ondata «semplicità»: un amministratore nuovo deve capire a colpo d'occhio cosa configurare e come funzionano i processi, senza perdere profondità. Estende [Inizia da qui](primo-avvio.md), non lo duplica.
 
 ## Percorso guidato (`/configurazione/percorso`, tenant.admin)

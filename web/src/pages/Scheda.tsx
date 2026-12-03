@@ -238,7 +238,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           </Stat>
         </dl>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-0 text-[12.5px]">
-          {rank?.in_ranking && <Link to="/graduatoria" className={link}>{t("scheda.req.openRanking")}</Link>}
+          {rank?.in_ranking && <Link to="/cabina" className={link}>{t("scheda.req.openRanking")}</Link>}
           {s.days_in_stage != null && <span className="text-muted">{t("scheda.req.stageDays", { count: s.days_in_stage })}</span>}
         </div>
         {rank?.in_ranking && (
@@ -253,7 +253,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
                 </span>
                 {area.fits_residual != null && <span className={`text-[12.5px] ${area.fits_residual ? "text-ok" : "text-flag"}`}>{area.fits_residual ? t("scheda.req.areaFits") : t("scheda.req.areaNoFit")}</span>}
                 <span className="flex flex-wrap gap-x-5">
-                  <Link to="/graduatoria" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>{t("scheda.req.openRanking")}</Link>
+                  <Link to="/cabina" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>{t("scheda.req.openRanking")}</Link>
                   <Link to="/budget" search={{ periodo: area.period_id }} className={link}>{t("scheda.req.openBudget")}</Link>
                 </span>
               </>
