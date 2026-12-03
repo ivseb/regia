@@ -197,7 +197,7 @@ func scopeControls(ctx context.Context, tx pgx.Tx, id, framework string) ([]stri
 }
 
 func scopeApps(ctx context.Context, tx pgx.Tx, id string) ([]Brief, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title from grc_audit_scope g
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from grc_audit_scope g
 		join elements e on e.tenant_id = g.tenant_id and e.id = g.element_id join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where g.engagement_id = $1 and g.kind = 'application' order by e.title`, id)
 	if err != nil {
@@ -311,7 +311,7 @@ func (s *Service) EngagementDetail(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, coalesce(m.display_name, ''), x.effectiveness,
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(m.display_name, ''), x.effectiveness,
 		coalesce(r.conclusion, ''),
 		(select count(*) from grc_audit_samples sa where sa.engagement_id = $1 and sa.control_element_id = e.id),
 		(select count(*) from grc_audit_sample_items si join grc_audit_samples sa on sa.tenant_id = si.tenant_id and sa.id = si.sample_id
@@ -534,7 +534,7 @@ func (s *Service) DrawSample(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 func (s *Service) sampleView(ctx context.Context, tx pgx.Tx, sid string) (*Sample, error) {
 	sm := &Sample{}
 	var from, to time.Time
-	err := tx.QueryRow(ctx, `select sa.id::text, sa.engagement_id::text, c.id::text, sp.key || '-' || c.number, c.title, sa.seed, sa.size, sa.population,
+	err := tx.QueryRow(ctx, `select sa.id::text, sa.engagement_id::text, c.id::text, c.ref, c.title, sa.seed, sa.size, sa.population,
 		coalesce(m.display_name, ''), sa.drawn_at, g.period_from, g.period_to
 		from grc_audit_samples sa join grc_audit_engagements g on g.tenant_id = sa.tenant_id and g.id = sa.engagement_id
 		join elements c on c.tenant_id = sa.tenant_id and c.id = sa.control_element_id
@@ -548,7 +548,7 @@ func (s *Service) sampleView(ctx context.Context, tx pgx.Tx, sid string) (*Sampl
 		return nil, err
 	}
 	sm.PeriodFrom, sm.PeriodTo = from.Format(time.DateOnly), to.Format(time.DateOnly)
-	rows, err := tx.Query(ctx, `select si.position, e.id::text, sp.key || '-' || e.number, e.title, ev.kind, ev.status, ev.valid_from::date, ev.valid_until::date,
+	rows, err := tx.Query(ctx, `select si.position, e.id::text, e.ref, e.title, ev.kind, ev.status, ev.valid_from::date, ev.valid_until::date,
 		coalesce(ev.url, ''), si.outcome, si.note, coalesce(m.display_name, ''), si.assessed_at
 		from grc_audit_sample_items si join elements e on e.tenant_id = si.tenant_id and e.id = si.evidence_element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -718,7 +718,7 @@ func (s *Service) WriteEngagementPack(ctx context.Context, tx pgx.Tx, actor engi
 	extra["richieste.csv"] = []byte(b.String())
 	b.Reset()
 	b.WriteString(bom + "controllo;gravità;rilievo;stato;piano d'azione;scadenza del piano;nota di chiusura\n")
-	fr, err := tx.Query(ctx, `select sp.key || '-' || c.number, f.severity, f.title, f.status, f.action_plan, coalesce(f.action_due::text, ''), f.closure_note
+	fr, err := tx.Query(ctx, `select c.ref, f.severity, f.title, f.status, f.action_plan, coalesce(f.action_due::text, ''), f.closure_note
 		from grc_audit_findings f join elements c on c.tenant_id = f.tenant_id and c.id = f.control_element_id
 		join spaces sp on sp.tenant_id = c.tenant_id and sp.id = c.space_id where f.engagement_id = $1 order by f.opened_at`, id)
 	if err != nil {

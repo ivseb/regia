@@ -181,7 +181,7 @@ const grcMapControlTask = GRCMapMarker + `. Ricevi un controllo con i requisiti 
 - che cosa manca ancora per dimostrare il controllo (tipo di prova, periodo, perimetro), legato a un requisito coperto quando c'entra; al massimo 5 voci, ognuna in una frase.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"evidenze":[{"evidenza":"GRC-12","copertura":"parziale","motivo":"…"}],"mancano":[{"testo":"…","requisito":"dora:Art. 12"}]}`
+{"evidenze":[{"evidenza":"EVI-12","copertura":"parziale","motivo":"…"}],"mancano":[{"testo":"…","requisito":"dora:Art. 12"}]}`
 
 // controlReqs legge i requisiti coperti dai controlli (riferimento e titolo).
 func controlReqs(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]string, map[string][]string, error) {

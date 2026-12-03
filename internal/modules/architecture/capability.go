@@ -73,7 +73,7 @@ func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, 
 			select c.id, t.level + 1, t.path || c.title, t.sort || (lpad(c.position::text, 6, '0') || lower(c.title))
 			from caps c join tree t on c.parent_id = t.id where t.level < 20
 		)
-		select e.id, s.key || '-' || e.number, e.title, e.body_text, c.code, case when tree.level = 1 then null else e.parent_id end,
+		select e.id, e.ref, e.title, e.body_text, c.code, case when tree.level = 1 then null else e.parent_id end,
 		       tree.level, tree.path, c.criticality, c.position, coalesce(o.name, ''), coalesce(o.category, ''), c.owner_unit_id, u.name
 		from tree
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = tree.id
@@ -102,7 +102,7 @@ func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, 
 		idx[c.ID], ids[i] = i, c.ID
 	}
 	arows, err := tx.Query(ctx, `
-		select r.target_id, e.id, s.key || '-' || e.number, e.title, t.key, a.code, a.criticality, coalesce(a.supports_critical_function, false),
+		select r.target_id, e.id, e.ref, e.title, t.key, a.code, a.criticality, coalesce(a.supports_critical_function, false),
 		       a.time_rating, tm.name, coalesce(o.category, '') = 'done'
 		from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'capability'

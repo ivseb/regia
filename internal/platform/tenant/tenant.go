@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -146,6 +147,10 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 				return fmt.Errorf("configurazione iniziale: %w", err)
 			}
 		}
+		// I tipi secondari standard ricevono il prefisso fisso della chiave (engine/chiavi.go).
+		if err := engine.EnsureRefPrefixes(ctx, tx, ""); err != nil {
+			return err
+		}
 		if err := Localize(ctx, tx, lang); err != nil {
 			return fmt.Errorf("lingua dei dati di partenza: %w", err)
 		}
@@ -261,6 +266,9 @@ func Provision(ctx context.Context, d *db.DB, slug string, ps []Provisioner) err
 			if err := p(ctx, tx, adminID); err != nil {
 				return err
 			}
+		}
+		if err := engine.EnsureRefPrefixes(ctx, tx, ""); err != nil {
+			return err
 		}
 		// Un tenant in inglese: i tipi, i campi e i processi aggiunti ora ricevono i nomi inglesi.
 		return Localize(ctx, tx, lang)

@@ -787,7 +787,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 			where a.body_id in (select bm.body_id from governance_body_members bm where bm.voting and bm.member_id in (select member_id from who)
 				union select bg.body_id from governance_body_groups bg where bg.voting and bg.group_id in (select member_groups(w.member_id) from who w))
 		)
-		select st.id, coalesce(e.id::text, ''), coalesce(sp.key || '-' || e.number, ''), coalesce(e.title, tm.display_name, ''), rq.stage, rq.amount_cents, rq.requested_at,
+		select st.id, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, ''), rq.stage, rq.amount_cents, rq.requested_at,
 		       coalesce((select b.inline_decision from governance_bodies b where b.tenant_id = st.tenant_id and b.id = st.approver_body_id), true),
 		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD')
 		from mine

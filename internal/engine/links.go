@@ -26,7 +26,7 @@ type Links struct {
 	Relations []LinkedElement `json:"relations"`
 }
 
-const linkedColumns = `e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')`
+const linkedColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')`
 const linkedFrom = `
 	from elements e
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

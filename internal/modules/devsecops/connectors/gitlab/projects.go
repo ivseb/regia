@@ -24,8 +24,8 @@ type Project = ghconn.Repository
 const selectProject = `
 	select r.id, r.external_id, r.full_name, r.name, r.default_branch, r.html_url, r.description, r.archived, r.private,
 	  r.missing_since is not null, r.mapping_status,
-	  a.id, sa.key || '-' || a.number, a.title, coalesce(xa.code, ''),
-	  g.id, sg.key || '-' || g.number, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
+	  a.id, a.ref, a.title, coalesce(xa.code, ''),
+	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
 	  r.service_name, r.last_synced_at, r.last_error, r.confirmed_at, r.cursors
 	from connector_repositories r
 	left join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
@@ -105,7 +105,7 @@ func (s *Service) Projects(ctx context.Context, tenantID, integrationID string) 
 
 func loadApps(ctx context.Context, tx pgx.Tx) ([]ghconn.App, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, s.key || '-' || e.number, e.title, coalesce(a.code, '')
+		select e.id, e.ref, e.title, coalesce(a.code, '')
 		from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

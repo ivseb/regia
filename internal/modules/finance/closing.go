@@ -244,7 +244,7 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 			if t.OrgUnitID != nil {
 				_ = tx.QueryRow(ctx, "select name from org_units where id::text = $1", *t.OrgUnitID).Scan(&l.Label)
 			} else {
-				_ = tx.QueryRow(ctx, `select coalesce(sp.key || '-' || e.number, '') || ' ' || e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+				_ = tx.QueryRow(ctx, `select coalesce(e.ref, '') || ' ' || e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 					where e.id::text = $1`, *t.ElementID).Scan(&l.Label)
 			}
 			if l.Label == "" {
@@ -997,11 +997,11 @@ type AllocTransfer struct {
 }
 
 const transferSelect = `select t.id, t.period_id, t.from_allocation_id, t.to_allocation_id,
-	(select coalesce(u.name, nullif(coalesce(sp.key || '-' || e.number, '') || ' ' || coalesce(e.title, ''), ' '), a.name) from budget_allocations a
+	(select coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), a.name) from budget_allocations a
 	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	   where a.id = t.from_allocation_id),
-	(select coalesce(u.name, nullif(coalesce(sp.key || '-' || e.number, '') || ' ' || coalesce(e.title, ''), ' '), a.name) from budget_allocations a
+	(select coalesce(u.name, nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' '), a.name) from budget_allocations a
 	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	   where a.id = t.to_allocation_id),

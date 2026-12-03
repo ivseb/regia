@@ -67,7 +67,7 @@ const selectRelease = `
 	select r.id::text, r.service_id::text, sv.name, sv.application_element_id::text, ap.title, en.name, en.is_production, r.version,
 	       r.commit, r.image, r.digest, r.released_at, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url,
 	       r.change_number, r.cves_at_release, r.checks,
-	       c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, rs.key || '-' || re.number, re.title, ro.name, c.request_source,
+	       c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source,
 	       rcv.display_name, r.received_at
 	from releases r
 	left join members rcv on rcv.tenant_id = r.tenant_id and rcv.id = r.received_by
@@ -211,10 +211,10 @@ type Panel struct {
 
 // elementRef risolve una chiave (ARC-3) o un id in elemento con il tipo.
 func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ string, err error) {
-	err = tx.QueryRow(ctx, `select e.id::text, s.key || '-' || e.number, e.title, t.key from elements e
+	err = tx.QueryRow(ctx, `select e.id::text, e.ref, e.title, t.key from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = $1 or (e.number is not null and s.key || '-' || e.number = upper($1)))`, strings.TrimSpace(ref)).
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = $1 or (e.number is not null and e.id = element_ref_id($1)))`, strings.TrimSpace(ref)).
 		Scan(&id, &key, &title, &typ)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = engine.ErrNotFound
@@ -223,7 +223,7 @@ func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ
 }
 
 func appsOf(ctx context.Context, tx pgx.Tx, ids []string) ([]AppRef, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, a.code, a.criticality, a.supports_critical_function, t.name
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code, a.criticality, a.supports_critical_function, t.name
 		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
@@ -336,7 +336,7 @@ func envsOf(ctx context.Context, tx pgx.Tx, svcIDs []string) ([]EnvView, error) 
 // serviceRows carica i servizi con lo stato di oggi, gli ambienti, le CVE e i runtime.
 func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st Settings, args ...any) ([]ServiceRow, error) {
 	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.url, s.application_element_id::text,
-		sp.key || '-' || e.number, e.title, s.first_seen_at is not null, s.first_seen_at, s.last_seen_at,
+		e.ref, e.title, s.first_seen_at is not null, s.first_seen_at, s.last_seen_at,
 		(select count(*) from releases r where r.service_id = s.id)
 		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -595,7 +595,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, err
 	}
 	// Asset → applicazioni.
-	arows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title,
+	arows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title,
 		coalesce(array_agg(r.target_id::text) filter (where r.target_id is not null), '{}'),
 		coalesce(bool_or(a.supports_critical_function), false)
 		from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
@@ -739,7 +739,7 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 			order by r.service_id, r.scanner, r.scanned_at desc
 		)
 		select distinct on (f.id) f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.first_seen,
-		       sv.id::text, sv.name, rep.v, sv.application_element_id::text, sp.key || '-' || ae.number, ae.title, a.criticality,
+		       sv.id::text, sv.name, rep.v, sv.application_element_id::text, ae.ref, ae.title, a.criticality,
 		       coalesce(a.supports_critical_function, false)
 		from rep join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
 		join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.severity = 'critical' and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+`

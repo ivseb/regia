@@ -55,7 +55,7 @@ func appByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	err := tx.QueryRow(ctx, `select e.id::text from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null and (lower(a.code) = lower($1) or s.key || '-' || e.number = upper($1) or e.id::text = $1)
+		where e.deleted_at is null and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
 		order by (lower(a.code) = lower($1)) desc nulls last limit 1`, ref).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
@@ -334,7 +334,7 @@ func matchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string
 	err := tx.QueryRow(ctx, `select e.id::text from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where e.deleted_at is null and e.number is not null and s.key || '-' || e.number = any($1) limit 1`, numbers).Scan(&id)
+		where e.deleted_at is null and e.number is not null and e.id in (select element_ref_id(x) from unnest($1::text[]) x) limit 1`, numbers).Scan(&id)
 	if err == nil {
 		return id, "key", nil
 	}
@@ -561,7 +561,7 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if existing != "" && oldHash == hash {
 		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s in %s: già ricevuto, nessuna modifica", ref.Name, version, rc.Environment)
-		_ = tx.QueryRow(ctx, `select coalesce(c.number, ''), coalesce(s.key || '-' || e.number, '') from releases r
+		_ = tx.QueryRow(ctx, `select coalesce(c.number, ''), coalesce(e.ref, '') from releases r
 			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
 			left join elements e on e.tenant_id = c.tenant_id and e.id = c.request_element_id
 			left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where r.id = $1`, existing).Scan(&rc.Change, &rc.Request)
@@ -638,7 +638,7 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if changeID != "" {
-		_ = tx.QueryRow(ctx, `select c.number, coalesce(s.key || '-' || e.number, '') from changes c
+		_ = tx.QueryRow(ctx, `select c.number, coalesce(e.ref, '') from changes c
 			left join elements e on e.tenant_id = c.tenant_id and e.id = c.request_element_id
 			left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where c.id = $1`, changeID).Scan(&rc.Change, &rc.Request)
 		if requestID != "" {

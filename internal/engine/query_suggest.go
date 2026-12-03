@@ -438,7 +438,7 @@ func (s *Service) suggestValues(ctx context.Context, tx pgx.Tx, actor Actor, f *
 		case qkElement:
 			var rs [][2]string
 			if rs, err = rowsOf(`select k, title from (
-					select s.key || '-' || e.number as k, e.title from elements e
+					select e.ref as k, e.title from elements e
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 					join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 					where (cardinality($3::text[]) = 0 or t.key = any($3)) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
@@ -474,7 +474,7 @@ func (s *Service) suggestValues(ctx context.Context, tx pgx.Tx, actor Actor, f *
 			// Tra gli elementi del tipo aggiornati di recente (lettura limitata anche con 1M elementi).
 			var rs [][2]string
 			if rs, err = rowsOf(`select k, title from (
-					select s.key || '-' || e.number as k, e.title from elements e
+					select e.ref as k, e.title from elements e
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 					where e.type_id = (select id from element_types where key = $1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 					order by e.updated_at desc limit 500) x

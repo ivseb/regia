@@ -195,7 +195,7 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 	}
 	c := &CertChange{}
 	var reqKey, reqTitle, reqState *string
-	err := tx.QueryRow(ctx, `select c.id::text, c.number, c.aliases, c.title, rs.key || '-' || re.number, re.title, ro.name
+	err := tx.QueryRow(ctx, `select c.id::text, c.number, c.aliases, c.title, re.ref, re.title, ro.name
 		from changes c
 		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
@@ -423,7 +423,7 @@ func testRunOf(origin string, r ReleaseView, c contract.CheckResult) TestRun {
 }
 
 func (s *Service) certVersions(ctx context.Context, tx pgx.Tx, changeID string) ([]CertVersion, error) {
-	rows, err := tx.Query(ctx, `select c.version, c.generated_at, m.display_name, c.sha256, es.key || '-' || ee.number
+	rows, err := tx.Query(ctx, `select c.version, c.generated_at, m.display_name, c.sha256, ee.ref
 		from release_certifications c
 		left join members m on m.tenant_id = c.tenant_id and m.id = c.generated_by
 		left join elements ee on ee.tenant_id = c.tenant_id and ee.id = c.evidence_id and ee.deleted_at is null and (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id))
@@ -592,6 +592,6 @@ func (s *Service) certEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	_, err = tx.Exec(ctx, `update release_certifications set evidence_id = (
 			select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where sp.key || '-' || e.number = $2) where id = $1`, id, res.Key)
+			where e.id = element_ref_id($2)) where id = $1`, id, res.Key)
 	return err
 }

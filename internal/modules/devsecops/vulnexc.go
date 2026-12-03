@@ -75,8 +75,8 @@ type ExceptionView struct {
 }
 
 const selectVulnExc = `
-	select x.id::text, 'EV-' || x.number, x.application_id::text, s.key || '-' || e.number, e.title, x.reason, x.compensating, x.until,
-	       x.status, x.risk_score, rs.key || '-' || re.number, re.title,
+	select x.id::text, 'EV-' || x.number, x.application_id::text, e.ref, e.title, x.reason, x.compensating, x.until,
+	       x.status, x.risk_score, re.ref, re.title,
 	       (select count(*) from vuln_exception_findings l where l.exception_id = x.id),
 	       coalesce((select (array_agg(f.severity order by case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc))[1]
 	                 from vuln_exception_findings l join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.exception_id = x.id), ''),

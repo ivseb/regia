@@ -129,7 +129,7 @@ func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Co
 	}
 	args = append(args, curDate, curID, f.Limit+1)
 	rows, err := tx.Query(ctx, `
-		select c.id, c.element_id, coalesce(s.key || '-' || e.number, ''), e.title, c.cost_category_id, cc.name, cc.nature, u.name,
+		select c.id, c.element_id, coalesce(e.ref, ''), e.title, c.cost_category_id, cc.name, cc.nature, u.name,
 		       c.source, c.source_ref, c.entry_date, c.kind, c.amount_cents, c.currency, c.amount_base_cents, c.fx_rate::float8,
 		       c.capitalizable, c.description, c.supplier, m.display_name, round(w.minutes / 60.0, 2)::float8, r.hourly_cents,
 		       c.import_run_id, c.created_at
@@ -548,7 +548,7 @@ func (s *Service) WorkLogs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		to = &d
 	}
 	rows, err := tx.Query(ctx, `
-		select w.id, w.element_id, coalesce(s.key || '-' || e.number, ''), w.member_id, m.display_name, w.work_date,
+		select w.id, w.element_id, coalesce(e.ref, ''), w.member_id, m.display_name, w.work_date,
 		       round(w.minutes / 60.0, 2)::float8, w.role_key, w.capitalizable, w.text, c.amount_base_cents,
 		       case when r.member_id is not null then 'member' when r.id is not null then 'role' end, r.hourly_cents, r.currency, c.fx_rate::float8
 		from work_logs w

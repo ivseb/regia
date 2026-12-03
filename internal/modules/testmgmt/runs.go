@@ -81,7 +81,7 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	var caseID, caseKey, caseTitle, setID *string
 	var cyc CycleRef
 	var completed *time.Time
-	err := tx.QueryRow(ctx, `select r.id, r.origin, r.status, r.completed_at, r.test_case_id::text, sc.key || '-' || c.number, coalesce(c.title, r.name),
+	err := tx.QueryRow(ctx, `select r.id, r.origin, r.status, r.completed_at, r.test_case_id::text, c.ref, coalesce(c.title, r.name),
 			r.case_version, coalesce(x.preconditions, ''), r.item_id::text, coalesce(m.display_name, r.tester, ''), r.started_at, r.executed_at,
 			r.duration_seconds, r.notes, r.url, r.links, s.id::text, coalesce(s.name, ''), coalesce(s.release, ''), coalesce(s.environment, r.environment), coalesce(s.change_number, ''),
 			coalesce(a.title, '')
@@ -115,7 +115,7 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		v.Cycle = &cyc
 	}
 	v.InProgress = v.Origin == "native" && completed == nil
-	rows, err := tx.Query(ctx, `select rs.position, rs.action, rs.expected, rs.data, rs.status, rs.actual, rs.bug_id::text, sp.key || '-' || b.number, b.title, rs.executed_at
+	rows, err := tx.Query(ctx, `select rs.position, rs.action, rs.expected, rs.data, rs.status, rs.actual, rs.bug_id::text, b.ref, b.title, rs.executed_at
 		from test_run_steps rs
 		left join elements b on b.tenant_id = rs.tenant_id and b.id = rs.bug_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
 		left join spaces sp on sp.tenant_id = b.tenant_id and sp.id = b.space_id

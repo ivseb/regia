@@ -525,7 +525,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 // e che aspettano una stima o una decisione del team. Con full anche passaggi disponibili e capacità.
 func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, full bool) ([]todoImpact, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id::text, sp.key || '-' || e.number, e.title, coalesce(o.name, ''), rs.key || '-' || r.number, r.title, ap.title,
+		select e.id::text, e.ref, e.title, coalesce(o.name, ''), r.ref, r.title, ap.title,
 		       x.change_kind, x.team_id::text, t.name, x.estimate_effort_days::float8,
 		       to_char(e.start_at, 'YYYY-MM-DD'), to_char(e.due_at, 'YYYY-MM-DD')
 		from ext_impact x
@@ -738,7 +738,7 @@ func dueReports(ctx context.Context, tx pgx.Tx, memberID string) ([]todoReport, 
 	}
 	today := time.Now().UTC().Format(time.DateOnly)
 	rows, err := tx.Query(ctx, `
-		select e.id::text, s.key || '-' || e.number, e.title, to_char(sc.next_due, 'YYYY-MM-DD'),
+		select e.id::text, e.ref, e.title, to_char(sc.next_due, 'YYYY-MM-DD'),
 		       exists (select 1 from status_reports sr where sr.element_id = e.id and sr.status = 'draft')
 		from status_report_schedules sc
 		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null

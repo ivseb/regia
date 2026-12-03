@@ -78,7 +78,7 @@ func (s *Service) Breaches(ctx context.Context, tx pgx.Tx, actor engine.Actor, a
 }
 
 func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string) ([]Breach, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(sp.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		x.is_major, x.detected_at, x.resolved_at, mk.personal, coalesce(mk.note, ''), mk.notified_at, coalesce(mk.not_required, false),
 		coalesce(mk.not_required_reason, '')
 		from ext_incident x
@@ -118,7 +118,7 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 		idx[b.ID], ids[i] = i, b.ID
 	}
 	// Applicazioni colpite.
-	ar, err := tx.Query(ctx, `select r.source_id::text, e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(a.data_classification, '')
+	ar, err := tx.Query(ctx, `select r.source_id::text, e.id::text, coalesce(e.ref, ''), e.title, coalesce(a.data_classification, '')
 		from relations r
 		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id

@@ -43,7 +43,7 @@ func resolveApp(ctx context.Context, tx pgx.Tx, ref string) (*App, error) {
 	if ref == "" {
 		return nil, invalid("validation.access.application", "application", "applicazione inesistente")
 	}
-	q := `select e.id, s.key || '-' || e.number, e.title, coalesce(a.code, '')
+	q := `select e.id, e.ref, e.title, coalesce(a.code, '')
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -54,7 +54,7 @@ func resolveApp(ctx context.Context, tx pgx.Tx, ref string) (*App, error) {
 	case validID(ref):
 		row = tx.QueryRow(ctx, q+`e.id = $1::uuid`, ref)
 	case ok && isDigits(n) && k != "":
-		row = tx.QueryRow(ctx, q+`s.key = $1 and e.number = $2::bigint`, k, n)
+		row = tx.QueryRow(ctx, q+`e.id = element_ref_id($1)`, k+"-"+n)
 	default:
 		row = tx.QueryRow(ctx, q+`lower(a.code) = lower($1) limit 1`, ref)
 	}

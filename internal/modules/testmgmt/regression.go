@@ -282,7 +282,7 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 	for id := range cands {
 		ids = append(ids, id)
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title from elements e
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $3
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -336,7 +336,7 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 	}
 
 	// 5. Bug aperti verificati dal caso.
-	brows, err := tx.Query(ctx, `select r.source_id::text, b.id::text, sp.key || '-' || b.number, b.title from relations r
+	brows, err := tx.Query(ctx, `select r.source_id::text, b.id::text, b.ref, b.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 		join elements b on b.tenant_id = r.tenant_id and b.id = r.target_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
 		join element_types t on t.tenant_id = b.tenant_id and t.id = b.type_id and t.key = 'bug'
@@ -423,7 +423,7 @@ func verifiers(ctx context.Context, tx pgx.Tx, targets string, ids []string) (ma
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select r.source_id::text, e.id::text, sp.key || '-' || e.number, e.title from relations r
+	rows, err := tx.Query(ctx, `select r.source_id::text, e.id::text, e.ref, e.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.target_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -490,7 +490,7 @@ func (s *Service) OpenRegression(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !engine.IsUUID(cycleID) {
 		return nil, engine.NotFound("cycle", "", "ciclo inesistente")
 	}
-	rows, err := tx.Query(ctx, `select p.id::text, p.case_id::text, coalesce(sp.key || '-' || e.number, ''), coalesce(e.title, ''), p.score, p.reasons, p.ai, p.ai_reason, p.status, p.created_at
+	rows, err := tx.Query(ctx, `select p.id::text, p.case_id::text, coalesce(e.ref, ''), coalesce(e.title, ''), p.score, p.reasons, p.ai, p.ai_reason, p.status, p.created_at
 		from test_regression_proposals p
 		left join elements e on e.tenant_id = p.tenant_id and e.id = p.case_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id

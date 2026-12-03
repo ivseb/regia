@@ -397,7 +397,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 	// Per applicazione: scadute con la politica proposta e con quella attuale.
 	args := in.dueArgs("", s.now())
 	rows, err := tx.Query(ctx, dueCalc+`
-		select s.key || '-' || e.number, e.title, count(*) filter (where d.due_at < $8)
+		select e.ref, e.title, count(*) filter (where d.due_at < $8)
 		from due d join findings f on f.id = d.id
 		join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -416,7 +416,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 	for i := range out.Apps {
 		err := tx.QueryRow(ctx, `select count(*) from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where f.stage in `+openStages+` and f.due_at < $2 and s.key || '-' || e.number = $1`, out.Apps[i].Key, s.now()).Scan(&out.Apps[i].Now)
+			where f.stage in `+openStages+` and f.due_at < $2 and e.id = element_ref_id($1)`, out.Apps[i].Key, s.now()).Scan(&out.Apps[i].Now)
 		if err != nil {
 			return nil, err
 		}

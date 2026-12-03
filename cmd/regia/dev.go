@@ -20,6 +20,7 @@ import (
 //	regia dev fake-servicenow un finto ServiceNow (incidenti, change, CMDB) con dati inventati
 //	regia dev fake-alm        un finto ALM/Quality Center (test set, esecuzioni, difetti) con dati inventati
 //	regia dev fake-sonar      un finto SonarQube (progetti, quality gate, metriche) con dati inventati
+//	regia dev chiavi-precedenti gli elementi di alcuni tipi come nati prima della numerazione per tipo
 func cmdDev(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "fake-gitlab" { // un finto GitLab: dev_gitlab.go
 		return cmdDevGitLab(ctx, args[1:])
@@ -33,12 +34,16 @@ func cmdDev(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "fake-servicenow" { // un finto ServiceNow: dev_servicenow.go
 		return cmdDevServiceNow(ctx, args[1:])
 	}
+	if len(args) > 0 && args[0] == "chiavi-precedenti" { // chiavi di prima della numerazione per tipo: dev_chiavi.go
+		return cmdDevChiaviPrecedenti(ctx, args[1:])
+	}
 	if len(args) == 0 || args[0] != "fake-github" {
 		return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
 			"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
 			"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
 			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]\n" +
-			"     regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]")
+			"     regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]\n" +
+			"     regia dev chiavi-precedenti [--data cartella] [--slug demo] [--types work_package,impact]")
 	}
 	fs := flag.NewFlagSet("dev fake-github", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8122", "indirizzo di ascolto")

@@ -320,7 +320,7 @@ func (s *Service) MyConditions(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return []ConditionTodo{}, nil
 	}
 	rows, err := tx.Query(ctx, `select c.id, c.text, to_char(c.due_date, 'YYYY-MM-DD'), coalesce(c.due_date < current_date, false),
-		sp.key || '-' || e.number, e.title, rq.stage, d.display_name
+		e.ref, e.title, rq.stage, d.display_name
 		from approval_conditions c
 		join approval_requests rq on rq.tenant_id = c.tenant_id and rq.id = c.request_id
 		join approval_steps st on st.tenant_id = c.tenant_id and st.id = c.step_id

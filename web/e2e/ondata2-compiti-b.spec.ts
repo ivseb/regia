@@ -84,10 +84,10 @@ test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavor
   const app = page.getByTestId("dipendenze-architettura");
   const lavoro = page.getByTestId("dipendenze-lavoro");
   await expect(app.getByRole("link", { name: /Backend API clienti/ }).first()).toBeVisible();
-  await expect(app.getByText("PRJ-3")).toHaveCount(0);
+  await expect(app.getByText("WP-2")).toHaveCount(0);
   await expect(lavoro).toContainText("non sono applicazioni");
-  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "PRJ-3" }).first()).toContainText(/di PRJ-1 · PRJ-3/);
-  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "DEM-9" }).first()).toContainText(/di DEM-3 · DEM-9/);
+  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "WP-2" }).first()).toContainText(/di PRJ-1 · WP-2/);
+  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "IMP-2" }).first()).toContainText(/di DEM-3 · IMP-2/);
 });
 
 test("continuità: la scheda dell'applicazione mostra le capability con la BIA, e «Avvia la BIA» la crea con il titolare", async ({ page, playwright, baseURL }) => {
@@ -112,7 +112,7 @@ test("continuità: la scheda dell'applicazione mostra le capability con la BIA, 
   const riga = page.getByRole("tabpanel", { name: "Sintesi" }).getByTestId("continuita-capability").getByRole("listitem").filter({ hasText: capName });
   await expect(riga).toContainText("Nessuna BIA");
   await riga.getByRole("button", { name: /^Avvia la BIA di / }).click();
-  await expect(page).toHaveURL(/\/e\/ARC-\d+$/);
+  await expect(page).toHaveURL(/\/e\/BIA-\d+$/);
   await expect(page.getByTestId("bia-titolare")).toHaveText("Admin Demo");
 });
 

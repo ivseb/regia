@@ -223,7 +223,7 @@ func (s *Service) Meeting(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 
 func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 	rows, err := tx.Query(ctx, `
-		select i.ordinal, e.id, coalesce(sp.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+		select i.ordinal, e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(d.is_mandatory, false), coalesce(
 		         (select rq.amount_cents from approval_requests rq where rq.tenant_id = e.tenant_id and rq.element_id = e.id
 		            order by rq.requested_at desc limit 1), d.estimate_high_cents),
@@ -291,7 +291,7 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 // ancora all'ordine del giorno di questa seduta né in attesa in un'altra seduta aperta.
 func proposals(ctx context.Context, tx pgx.Tx, bodyID, meetingID string) ([]Proposal, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, coalesce(sp.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), coalesce(d.is_mandatory, false),
+		select e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(d.is_mandatory, false),
 		       rq.amount_cents, d.score, rq.requested_at
 		from approval_step_assignees a
 		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'

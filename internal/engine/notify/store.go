@@ -49,7 +49,7 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 		beforeAt, beforeID = &t, &id
 	}
 	rows, err := tx.Query(ctx, `
-		select n.id, n.kind, n.payload, n.element_id, coalesce(s.key || '-' || e.number, ''), coalesce(e.title, ''),
+		select n.id, n.kind, n.payload, n.element_id, coalesce(e.ref, ''), coalesce(e.title, ''),
 		       coalesce(t.key, ''), coalesce(a.display_name, ''), n.read_at, n.created_at
 		from notifications n
 		left join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id

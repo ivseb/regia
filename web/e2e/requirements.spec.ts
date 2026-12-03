@@ -66,9 +66,9 @@ test("requisito: deroga chiesta dall'interfaccia e approvata", async ({ page, pl
   await page.getByLabel("Misure compensative").fill("Allarme sul SIEM dopo cinque tentativi falliti.");
   await page.getByRole("button", { name: "Chiedi l'approvazione" }).click();
   const deroghe = page.getByRole("region", { name: "Deroghe" });
-  const ex = deroghe.getByRole("link", { name: /DEM-\d+/ }).first();
+  const ex = deroghe.getByRole("link", { name: /DER-\d+/ }).first();
   await expect(ex).toBeVisible();
-  const exKey = (await ex.innerText()).match(/DEM-\d+/)![0];
+  const exKey = (await ex.innerText()).match(/DER-\d+/)![0];
 
   // Approva chi prevede la politica (team Sicurezza), mai chi la chiede.
   const sec = await apiAs(playwright, baseURL!, "sicurezza");

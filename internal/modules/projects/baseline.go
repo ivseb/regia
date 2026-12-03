@@ -329,7 +329,7 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var crID, crKey, crTitle *string
 	err := tx.QueryRow(ctx, `select b.id::text, b.number, b.note, b.start_date::timestamptz, b.end_date::timestamptz,
 		to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), m.display_name, b.currency, b.approved_cents, b.forecast_cents,
-		b.change_request_id::text, cs.key || '-' || c.number, c.title
+		b.change_request_id::text, c.ref, c.title
 		from plan_baselines b
 		left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
 		left join elements c on (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.tenant_id = b.tenant_id and c.id = b.change_request_id

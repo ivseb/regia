@@ -213,7 +213,7 @@ func TestRilasciElementi(t *testing.T) {
 		var n int
 		if err := d.Owner.QueryRow(ctx, `select count(*) from activities a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where a.tenant_id = $1 and sp.key || '-' || e.number = $2 and a.kind = 'commit' and a.field_key = $3`, ten.TenantID, key, field).Scan(&n); err != nil {
+			where a.tenant_id = $1 and e.ref = $2 and a.kind = 'commit' and a.field_key = $3`, ten.TenantID, key, field).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -269,7 +269,7 @@ func TestRilasciElementi(t *testing.T) {
 	var comment string
 	if err := d.Owner.QueryRow(ctx, `select a.added->>'comment' from activities a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where a.tenant_id = $1 and sp.key || '-' || e.number = $2 and a.kind = 'state' order by a.created_at desc limit 1`, ten.TenantID, s3).Scan(&comment); err != nil {
+		where a.tenant_id = $1 and e.ref = $2 and a.kind = 'state' order by a.created_at desc limit 1`, ten.TenantID, s3).Scan(&comment); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(comment, "hhhhhhh") || !strings.Contains(comment, "resolves "+s3) {

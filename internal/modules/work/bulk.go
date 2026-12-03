@@ -786,7 +786,7 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if requests {
 		where += " and false" // le richieste non stanno negli sprint
 	}
-	srows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, coalesce(o.name, '')
+	srows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, '')
 		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

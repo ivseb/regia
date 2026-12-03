@@ -150,7 +150,7 @@ func TestCondizioniAllAvvioDelProgetto(t *testing.T) {
 	}
 	if pk == "" {
 		var err error
-		err = needDB(t).Owner.QueryRow(context.Background(), `select s.key || '-' || p.number from project_requests pr
+		err = needDB(t).Owner.QueryRow(context.Background(), `select p.ref from project_requests pr
 			join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
 			where pr.tenant_id = $1 and pr.request_id::text = $2`, e.ten.TenantID, id).Scan(&pk)
 		if err != nil {

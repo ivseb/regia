@@ -129,7 +129,7 @@ func (s *Service) deliveryFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+	rows, err := tx.Query(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 	if err != nil {
 		return err
@@ -270,7 +270,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	var effort *float64
 	var cost *int64
 	err := tx.QueryRow(ctx, `
-		select e.title, rs.key || '-' || r.number, r.title, ap.title, x.technical_note, x.team_id, t.name, t.lead_id,
+		select e.title, r.ref, r.title, ap.title, x.technical_note, x.team_id, t.name, t.lead_id,
 		       x.estimate_effort_days::float8, x.estimate_cost_cents
 		from ext_impact x
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
@@ -357,7 +357,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var app, teamID, team, lead, impactID *string
 	var effort *float64
 	err := tx.QueryRow(ctx, `
-		select e.title, ps.key || '-' || p.number, p.title, x.delivery_mode, ap.title, x.team_id, t.name, t.lead_id,
+		select e.title, p.ref, p.title, x.delivery_mode, ap.title, x.team_id, t.name, t.lead_id,
 		       x.estimate_effort_days::float8, x.impact_id
 		from ext_work_package x
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
@@ -546,7 +546,7 @@ func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		out.Kind = "item"
 		var sp Ref
-		err := tx.QueryRow(ctx, `select ss.key || '-' || e.number, e.title, coalesce(o.name, '') from relations r
+		err := tx.QueryRow(ctx, `select e.ref, e.title, coalesce(o.name, '') from relations r
 			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 			join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.target_id
 			join spaces ss on ss.tenant_id = e.tenant_id and ss.id = e.space_id
@@ -570,8 +570,8 @@ func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error)
 		return []EpicView{}, nil
 	}
 	rows, err := tx.Query(ctx, `
-		select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''), s.key, t.name,
-		       ps.key || '-' || p.number, ap.title, m.display_name
+		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), s.key, t.name,
+		       p.ref, ap.title, m.display_name
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

@@ -54,8 +54,8 @@ type svcRow struct {
 
 const selectService = `
 	select r.id, r.external_id, r.name, r.description, r.html_url, r.missing_since is not null, r.mapping_status,
-	  a.id, sa.key || '-' || a.number, a.title, coalesce(xa.code, ''),
-	  g.id, sg.key || '-' || g.number, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
+	  a.id, a.ref, a.title, coalesce(xa.code, ''),
+	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
 	  (select count(*) from servicenow_incidents x where x.repository_id = r.id),
 	  (select count(*) from servicenow_changes x where x.repository_id = r.id),
 	  r.last_synced_at, r.last_error, r.confirmed_at, r.cursors
@@ -119,7 +119,7 @@ func (s *Service) Services(ctx context.Context, tenantID, integrationID string) 
 
 func loadApps(ctx context.Context, tx pgx.Tx) ([]ghconn.App, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, s.key || '-' || e.number, e.title, coalesce(a.code, '')
+		select e.id, e.ref, e.title, coalesce(a.code, '')
 		from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

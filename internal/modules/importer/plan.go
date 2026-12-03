@@ -401,6 +401,9 @@ func (p *plan) resolveSpace(ctx context.Context, tx pgx.Tx) error {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		if engine.ReservedSpaceKey(key) {
+			return engine.InvalidParams("validation.space_key_reserved", "space", map[string]any{"key": key}, "la chiave %s è riservata alle chiavi di un tipo di elemento", key)
+		}
 		var teamUsed bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from teams where lower(name) = lower($1))`, strings.TrimSpace(p.m.Space.TeamName)).Scan(&teamUsed); err != nil {
 			return err

@@ -219,7 +219,7 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 	}
 	v := &BIAView{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory, Config: *cfg, Versions: []BIAVersion{}, Applications: []BIAApp{}}
 	var raw []byte
-	err = tx.QueryRow(ctx, `select x.capability_id::text, s.key || '-' || c.number, c.title, x.impacts, x.critical, x.critical_reason,
+	err = tx.QueryRow(ctx, `select x.capability_id::text, c.ref, c.title, x.impacts, x.critical, x.critical_reason,
 			x.mtpd_minutes, x.rto_minutes, x.rpo_minutes, x.notes, x.settings_version
 		from ext_bia x join elements c on c.tenant_id = x.tenant_id and c.id = x.capability_id
 		join spaces s on s.tenant_id = c.tenant_id and s.id = c.space_id where x.element_id = $1`, el.ID).
@@ -296,7 +296,7 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.InvalidCode("validation.continuity.not_capability", "capability", "la BIA si fa su una capability")
 	}
 	var existing string
-	err = tx.QueryRow(ctx, `select s.key || '-' || e.number from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+	err = tx.QueryRow(ctx, `select e.ref from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where x.capability_id = $1 and coalesce(o.category, '') <> 'cancelled' limit 1`, c.ID).Scan(&existing)

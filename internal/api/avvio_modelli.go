@@ -94,7 +94,7 @@ type provisionFn = func(ctx context.Context, tx pgx.Tx, adminMemberID string) er
 func avvioProvisioners() []provisionFn {
 	return []provisionFn{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
 		work.Provision, projects.Provision, requirements.Provision, risk.Provision, grc.Provision, knowledge.Provision,
-		continuity.Provision, testmgmt.Provision, calendar.Provision}
+		continuity.Provision, testmgmt.Provision, calendar.Provision, engine.EnsureRefPrefixes}
 }
 
 func (b avvioBody) name(lang string) string {

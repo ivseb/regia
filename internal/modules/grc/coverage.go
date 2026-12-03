@@ -212,7 +212,7 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 	}
 
 	// Controlli (anche in bozza o dismessi: il dettaglio li mostra; la copertura no).
-	rows, err = tx.Query(ctx, `select e.id, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err = tx.Query(ctx, `select e.id, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		coalesce(x.owner_id::text, ''), coalesce(mb.display_name, ''), x.frequency, x.effectiveness, x.control_kind, x.automation,
 		x.assessed_at, x.collectors
 		from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
@@ -258,7 +258,7 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 	rows, err = tx.Query(ctx, `select coalesce(a.requirement_id, a.control_element_id), a.scope_kind,
 		coalesce(a.target_element_id, a.target_org_unit_id)::text, a.status, coalesce(a.rule_key, ''), coalesce(a.justification, ''),
 		coalesce(mb.display_name, ''), a.decided_at,
-		coalesce(se.key || '-' || e.number, ou.code, ''), coalesce(e.title, ou.name, '')
+		coalesce(e.ref, ou.code, ''), coalesce(e.title, ou.name, '')
 		from applicability a
 		left join members mb on mb.tenant_id = a.tenant_id and mb.id = a.decided_by
 		left join elements e on e.tenant_id = a.tenant_id and e.id = a.target_element_id
@@ -317,10 +317,10 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 // loadEvidence legge le evidenze dei controlli e le verifiche dei requisiti di progetto che
 // valgono come evidenze.
 func (s *Service) loadEvidence(ctx context.Context, tx pgx.Tx, m *model) error {
-	rows, err := tx.Query(ctx, `select g.control_element_id, e.id, s.key || '-' || e.number, e.title, x.kind, coalesce(x.collector, ''), x.status,
+	rows, err := tx.Query(ctx, `select g.control_element_id, e.id, e.ref, e.title, x.kind, coalesce(x.collector, ''), x.status,
 		x.scope_kind, coalesce(x.target_element_id, x.target_org_unit_id)::text, x.valid_from, x.valid_until,
 		coalesce(mb.display_name, ''), x.validated_at, coalesce(x.signature, ''),
-		coalesce(st.key || '-' || te.number, ou.code, ''), coalesce(te.title, ou.name, '')
+		coalesce(te.ref, ou.code, ''), coalesce(te.title, ou.name, '')
 		from grc_evidence_controls g
 		join ext_evidence x on x.tenant_id = g.tenant_id and x.element_id = g.evidence_element_id
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
@@ -369,8 +369,8 @@ func (s *Service) loadEvidence(ctx context.Context, tx pgx.Tx, m *model) error {
 		  cross join lateral jsonb_array_elements_text(coalesce(it -> 'regulatory', '[]'::jsonb)) r(v)
 		  where x.origin = 'catalog' and it ->> 'key' = x.catalog_item_key and strpos(r.v, ':') > 0
 		)
-		select links.fk, links.ref, v.id, s.key || '-' || e.number, e.title, imp.application_id::text,
-		  coalesce(sa.key || '-' || ae.number, ''), coalesce(ae.title, ''), v.verified_at, coalesce(mb.display_name, ''), v.signature
+		select links.fk, links.ref, v.id, e.ref, e.title, imp.application_id::text,
+		  coalesce(ae.ref, ''), coalesce(ae.title, ''), v.verified_at, coalesce(mb.display_name, ''), v.signature
 		from links
 		join elements e on e.id = links.rid and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

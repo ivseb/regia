@@ -64,5 +64,12 @@ bash "$(dirname "$0")/dev-demo-vulnerabilita.sh" "$B"
 # Il Portale B2B approvato dal comitato diventa un progetto: dopo gli altri, che lo vogliono in attesa.
 bash "$(dirname "$0")/dev-demo-progetto.sh" "$B"
 bash "$(dirname "$0")/dev-demo-novita.sh" "$B"
+# Chiavi di prima (migrazione 0230): i work package e gli impatti della demo come nati prima della
+# numerazione per tipo, con la chiave dello spazio fra gli alias (WP-2 era PRJ-3). Serve la cartella
+# dati (DATA, come per dev-seed.sh); senza, si salta.
+if [ -n "${DATA:-}" ]; then
+  "${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia}" dev chiavi-precedenti --data "$DATA" --slug demo --types work_package,impact \
+    || echo "ATTENZIONE: chiavi di prima non simulate" >&2
+fi
 rm -rf $T
 echo "Richieste di esempio create."

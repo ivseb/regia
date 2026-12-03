@@ -62,7 +62,7 @@ func Qualities(ctx context.Context, tx pgx.Tx, f QualityFilter) ([]Quality, erro
 		select r.id, q.project_key, r.name, q.branch, q.gate_status, q.conditions, q.bugs, q.vulnerabilities, q.hotspots, q.code_smells,
 		  q.coverage::float8, q.duplications::float8, coalesce(q.reliability_rating, ''), coalesce(q.security_rating, ''),
 		  coalesce(q.maintainability_rating, ''), coalesce(q.security_review_rating, ''), q.lines_of_code, q.analysis_at, q.read_at, q.url,
-		  i.name, a.id, sa.key || '-' || a.number, a.title, coalesce(xa.code, '')
+		  i.name, a.id, a.ref, a.title, coalesce(xa.code, '')
 		from code_quality q
 		join connector_repositories r on r.tenant_id = q.tenant_id and r.id = q.repository_id and r.mapping_status = 'confirmed'
 		join integrations i on i.tenant_id = q.tenant_id and i.id = q.integration_id and i.active

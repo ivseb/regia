@@ -88,8 +88,8 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	out := &LinkResult{Already: existed}
-	if err := tx.QueryRow(ctx, `select (select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1),
-		(select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $2)`,
+	if err := tx.QueryRow(ctx, `select (select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1),
+		(select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $2)`,
 		evID, ctrlID).Scan(&out.EvidenceKey, &out.ControlKey); err != nil {
 		return nil, err
 	}

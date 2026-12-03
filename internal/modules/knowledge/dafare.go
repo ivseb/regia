@@ -38,7 +38,7 @@ func (s *Service) ToDoOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		return out, nil
 	}
 	rows, err := tx.Query(ctx, `
-		select s.key || '-' || e.number, e.title, s.key, c.name, c.version, c.due_date::text, coalesce(c.due_date < current_date, false)
+		select e.ref, e.title, s.key, c.name, c.version, c.due_date::text, coalesce(c.due_date < current_date, false)
 		from kb_read_campaigns c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -53,7 +53,7 @@ func (s *Service) ToDoOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, `
-		select s.key || '-' || e.number, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.ref, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(k.controlled, false), e.updated_at, coalesce(m.display_name, '')
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

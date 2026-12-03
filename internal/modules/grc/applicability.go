@@ -197,7 +197,7 @@ type ruleRow struct {
 func (s *Service) loadRules(ctx context.Context, tx pgx.Tx) ([]*ruleRow, error) {
 	rows, err := tx.Query(ctx, `select r.id, r.key, r.name, r.description, coalesce(r.framework_key, ''), r.refs, r.control_ids::text[],
 		r.scope_kind, r.condition, r.active,
-		coalesce((select array_agg(coalesce(s.key || '-' || e.number, e.id::text) order by e.number)
+		coalesce((select array_agg(coalesce(e.ref, e.id::text) order by e.number)
 		  from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = any(r.control_ids)), '{}')
 		from grc_applicability_rules r order by r.ordinal, r.key`)
 	if err != nil {

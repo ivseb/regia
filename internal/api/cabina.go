@@ -472,7 +472,7 @@ func (s *Server) generateVerbale(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		title := fmt.Sprintf("Verbale — %s — %s", m.Title, m.ScheduledAt.Format("02/01/2006"))
 		out := &verbaleOut{Title: title, Space: space.Key}
-		err = tx.QueryRow(ctx, `select sp.key || '-' || e.number from elements e
+		err = tx.QueryRow(ctx, `select e.ref from elements e
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $3
 			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and sp.key = $1 and e.title = $2 limit 1`, space.Key, title, knowledge.TypePage).Scan(&out.Key)

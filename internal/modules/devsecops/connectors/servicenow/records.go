@@ -137,8 +137,8 @@ type IncidentFilter struct {
 
 const selectIncident = `
 	select x.id, x.integration_id, x.sys_id, x.number, x.priority, x.state, x.opened_at, x.resolved_at, x.short_description, x.url,
-	  coalesce(r.name, ''), a.id, sa.key || '-' || a.number, a.title, x.dora_status, coalesce(i.config->>'dora_mode', 'confirm'),
-	  ri.id, sri.key || '-' || ri.number, ri.title, x.updated_at
+	  coalesce(r.name, ''), a.id, a.ref, a.title, x.dora_status, coalesce(i.config->>'dora_mode', 'confirm'),
+	  ri.id, ri.ref, ri.title, x.updated_at
 	from servicenow_incidents x
 	join integrations i on i.tenant_id = x.tenant_id and i.id = x.integration_id
 	left join connector_repositories r on r.tenant_id = x.tenant_id and r.id = x.repository_id
@@ -333,8 +333,8 @@ type ChangeFilter struct {
 
 const selectChange = `
 	select x.id, x.integration_id, x.sys_id, x.number, x.state, x.approval, x.type, x.planned_start, x.planned_end, x.actual_start, x.actual_end,
-	  x.short_description, x.url, coalesce(r.name, ''), a.id, sa.key || '-' || a.number, a.title,
-	  c.number, re.id, sre.key || '-' || re.number, re.title, x.updated_at
+	  x.short_description, x.url, coalesce(r.name, ''), a.id, a.ref, a.title,
+	  c.number, re.id, re.ref, re.title, x.updated_at
 	from servicenow_changes x
 	left join connector_repositories r on r.tenant_id = x.tenant_id and r.id = x.repository_id
 	left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_element_id and a.deleted_at is null

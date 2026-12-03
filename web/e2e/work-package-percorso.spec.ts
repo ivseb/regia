@@ -1,4 +1,4 @@
-// Dal progetto al lavoro del team (verifica di Ivan su PRJ-3): la scheda «Work package» spiega il
+// Dal progetto al lavoro del team (verifica di Ivan su PRJ-3, oggi WP-2): la scheda «Work package» spiega il
 // percorso, aggiunge un work package e dice il prossimo passo di ognuno; dall'epic si aggiungono le story.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "./fixtures";

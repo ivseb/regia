@@ -32,11 +32,11 @@ type MyItem struct {
 // Il raggruppamento per fase lo fa l'interfaccia, nell'ordine delle categorie.
 func (s *Service) MyWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]MyItem, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id::text, s.key || '-' || e.number, e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''), s.key,
+		select e.id::text, e.ref, e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''), s.key,
 		       po.name, po.color,
 		       case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end,
 		       to_char(e.due_at at time zone 'UTC', 'YYYY-MM-DD'),
-		       (select ss.key || '-' || sp.number from relations r
+		       (select sp.ref from relations r
 		          join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 		          join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = r.tenant_id and sp.id = r.target_id
 		          join spaces ss on ss.tenant_id = sp.tenant_id and ss.id = sp.space_id

@@ -65,7 +65,7 @@ func (s *Service) Unlink(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	tag, err := tx.Exec(ctx, `delete from relations r using relation_types rt, elements e, spaces sp
 		where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2 and r.source_id = $1
 		  and e.tenant_id = r.tenant_id and e.id = r.target_id and sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		  and (e.id::text = $3 or sp.key || '-' || e.number = upper($3))`, el.ID, RelDocuments, strings.TrimSpace(target))
+		  and (e.id::text = $3 or e.id = element_ref_id($3))`, el.ID, RelDocuments, strings.TrimSpace(target))
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (s *Service) Documents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			union all
 			select page_id, 'ref' from kb_refs where target_id = $1
 		)
-		select distinct on (e.id) s.key || '-' || e.number, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
+		select distinct on (e.id) e.ref, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(k.controlled, false), k.approved_version, src.via, e.updated_at
 		from src
 		join elements e on e.id = src.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
@@ -166,7 +166,9 @@ func (s *Service) Refs(ctx context.Context, tx pgx.Tx, actor engine.Actor, keys 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, RefInfo{Key: el.Key, Title: el.Title, Type: el.TypeKey, TypeName: el.TypeName, State: el.State, StateCategory: el.StateCategory})
+		// Key è la chiave citata nel testo, anche una di prima della numerazione per tipo (alias):
+		// il client la abbina al testo, il link porta comunque all'elemento.
+		out = append(out, RefInfo{Key: k, Title: el.Title, Type: el.TypeKey, TypeName: el.TypeName, State: el.State, StateCategory: el.StateCategory})
 	}
 	return out, nil
 }

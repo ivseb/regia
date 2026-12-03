@@ -329,12 +329,12 @@ type Relation struct {
 
 const selectRelation = `
 	select r.id, rt.key, rt.outward_name, coalesce(rt.ea_category, ''),
-	       se.id, coalesce(ss.key || '-' || se.number, ''), se.title, st.key, coalesce(sa.code, sc.code),
-	       te.id, coalesce(ts.key || '-' || te.number, ''), te.title, tt.key, coalesce(ta.code, tc.code),
-	       (select ps.key || '-' || p.number from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
+	       se.id, coalesce(se.ref, ''), se.title, st.key, coalesce(sa.code, sc.code),
+	       te.id, coalesce(te.ref, ''), te.title, tt.key, coalesce(ta.code, tc.code),
+	       (select p.ref from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 	         where p.tenant_id = se.tenant_id and p.id = se.parent_id and p.deleted_at is null
 	           and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))),
-	       (select ps.key || '-' || p.number from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
+	       (select p.ref from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 	         where p.tenant_id = te.tenant_id and p.id = te.parent_id and p.deleted_at is null
 	           and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))),
 	       r.attrs, r.created_at

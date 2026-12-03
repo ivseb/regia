@@ -65,7 +65,7 @@ type Line struct {
 }
 
 const budgetSelect = `
-	select b.id, b.element_id, coalesce(s.key || '-' || e.number, ''), e.title, b.fiscal_year_id, f.name, b.kind, b.version, b.status,
+	select b.id, b.element_id, coalesce(e.ref, ''), e.title, b.fiscal_year_id, f.name, b.kind, b.version, b.status,
 	       b.note, b.decision_note, b.based_on_id,
 	       coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0),
 	       coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)
@@ -644,7 +644,7 @@ type Transfer struct {
 
 func (s *Service) Transfers(ctx context.Context, tx pgx.Tx, fyID string) ([]Transfer, error) {
 	rows, err := tx.Query(ctx, `
-		select t.id, t.from_line_id, t.to_line_id, coalesce(fs.key || '-' || fe.number, ''), coalesce(ts.key || '-' || te.number, ''),
+		select t.id, t.from_line_id, t.to_line_id, coalesce(fe.ref, ''), coalesce(te.ref, ''),
 		       fc.name, tc.name, fy.name, t.amount_cents, t.reason, t.status, t.approval_request_id, cm.display_name, t.created_at,
 		       dm.display_name, t.decided_at, t.decision_note
 		from budget_transfers t

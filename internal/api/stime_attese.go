@@ -65,7 +65,7 @@ func (s *Server) awaitedEstimates(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, coalesce(ap.title, ''), coalesce(t.name, ''),
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, coalesce(ap.title, ''), coalesce(t.name, ''),
 			coalesce(ref.id::text, tl.id::text, ''), coalesce(ref.display_name, tl.display_name, ''),
 			exists (select 1 from notifications n where n.element_id = e.id and n.kind = $2 and n.payload->>'event' = $3
 				and n.created_at > now() - make_interval(secs => $4))

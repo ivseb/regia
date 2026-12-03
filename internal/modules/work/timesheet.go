@@ -413,7 +413,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	// Le righe: elementi con ore in settimana.
 	rows, err := tx.Query(ctx, `
-		select e.id::text, sp.key || '-' || e.number, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
 		       (w.work_date - $2::date), w.minutes, e.assignee_id is not distinct from $1::uuid, e.parent_id::text,
 		       case when jsonb_typeof(e.fields->'`+FieldEstimate+`') = 'number' then (e.fields->>'`+FieldEstimate+`')::float8::bigint end,
 		       coalesce((select sum(minutes) from work_logs x where x.element_id = e.id), 0)
@@ -452,7 +452,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	// Il lavoro assegnato a me, ancora aperto, che non è già in griglia.
 	arows, err := tx.Query(ctx, `
-		select e.id::text, sp.key || '-' || e.number, e.title, t.key, coalesce(o.name, '')
+		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, '')
 		from elements e
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.module = 'work' and t.key <> 'sprint'
@@ -483,7 +483,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	// Ciò su cui ho lavorato la settimana scorsa.
 	prow, err := tx.Query(ctx, `
-		select e.id::text, sp.key || '-' || e.number, e.title, t.key, coalesce(o.name, ''), p.minutes
+		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), p.minutes
 		from (select element_id, sum(minutes)::int as minutes from work_logs
 		      where member_id = $1 and work_date between $2::date - 7 and $2::date - 1 group by element_id) p
 		join elements e on e.tenant_id = app_tenant() and e.id = p.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

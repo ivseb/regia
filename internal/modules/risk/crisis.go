@@ -286,7 +286,7 @@ func (s *Service) crisisTimeline(ctx context.Context, tx pgx.Tx, iv *IncidentVie
 		ids = append(ids, a.Ref.ID)
 	}
 	if len(ids) > 0 {
-		rows, err := tx.Query(ctx, `select r.released_at, e.title, coalesce(s.key || '-' || e.number, ''), r.version, en.name
+		rows, err := tx.Query(ctx, `select r.released_at, e.title, coalesce(e.ref, ''), r.version, en.name
 			from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			join elements e on e.tenant_id = sv.tenant_id and e.id = sv.application_element_id
@@ -310,7 +310,7 @@ func (s *Service) crisisTimeline(ctx context.Context, tx pgx.Tx, iv *IncidentVie
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
-		rows, err = tx.Query(ctx, `select f.first_seen, coalesce(f.cve, f.rule_ref, ''), f.severity, e.title, coalesce(s.key || '-' || e.number, '')
+		rows, err = tx.Query(ctx, `select f.first_seen, coalesce(f.cve, f.rule_ref, ''), f.severity, e.title, coalesce(e.ref, '')
 			from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where f.application_element_id = any($1::uuid[]) and f.severity in ('critical', 'high')

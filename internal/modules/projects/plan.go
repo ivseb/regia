@@ -251,11 +251,11 @@ const itemsSQL = `
 		union all
 		select m.element_id, 'milestone', m.phase_id, m.work_package_id, null, null, null, null, null, null, null, m.contractual, null
 		from ext_milestone m where m.project_id = $1)
-	select i.id::text, sp.key || '-' || e.number, e.title, i.kind, i.phase_id::text, i.parent_id::text,
+	select i.id::text, e.ref, e.title, i.kind, i.phase_id::text, i.parent_id::text,
 	       coalesce(o.name, ''), coalesce(o.category, ''), e.start_at, e.due_at, i.mode, i.team_id::text, t.name,
 	       i.application_id::text, ap.title, i.supplier_id::text, su.title, e.assignee_id::text, mb.display_name,
 	       i.eff::float8, i.weight::float8, i.contractual, i.pct::float8,
-	       i.impact_id::text, case when im.id is not null then ims.key || '-' || im.number end, im.title,
+	       i.impact_id::text, case when im.id is not null then im.ref end, im.title,
 	       (select pp.percent::float8 from ext_plan_progress pp where pp.element_id = i.id order by pp.created_at desc limit 1),
 	       coalesce((select jsonb_agg(jsonb_build_object('id', rel.target_id::text, 'kind', coalesce(rel.attrs->>'kind', 'fs'),
 	                   'lag', coalesce((rel.attrs->>'lag')::int, 0)) order by rel.created_at)
@@ -290,7 +290,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	var tolDays *int
 	var tolBudget *float64
 	var deadline *time.Time
-	err = tx.QueryRow(ctx, `select x.template, x.program_id::text, ps.key || '-' || pg.number, pg.title,
+	err = tx.QueryRow(ctx, `select x.template, x.program_id::text, pg.ref, pg.title,
 		x.tolerance_days, x.tolerance_budget_pct::float8, x.deadline::timestamptz from ext_project x
 		left join elements pg on pg.tenant_id = x.tenant_id and pg.id = x.program_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
 		left join spaces ps on ps.tenant_id = pg.tenant_id and ps.id = pg.space_id
@@ -311,7 +311,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	if programID != nil && programKey != nil {
 		h.Program = &Ref{ID: *programID, Key: *programKey, Title: deref(programTitle)}
 	}
-	rows, err := tx.Query(ctx, `select r.id::text, s.key || '-' || r.number, r.title, coalesce(o.name, '')
+	rows, err := tx.Query(ctx, `select r.id::text, r.ref, r.title, coalesce(o.name, '')
 		from project_requests pr
 		join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 		join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
@@ -408,7 +408,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 			return nil, err
 		}
 		it.epicProgress = &pr
-		rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title from elements e
+		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 		if err != nil {
 			return nil, err

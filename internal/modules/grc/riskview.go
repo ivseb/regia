@@ -99,7 +99,7 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			out.Controls = append(out.Controls, rc)
 		}
 	}
-	rows, err = tx.Query(ctx, `select sp.key || '-' || e.number, e.title from relations r
+	rows, err = tx.Query(ctx, `select e.ref, e.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'materializes'
 		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -114,7 +114,7 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select distinct f.cve, f.severity, sp.key || '-' || ae.number, x.number, x.status
+	rows, err = tx.Query(ctx, `select distinct f.cve, f.severity, ae.ref, x.number, x.status
 		from vuln_exceptions x join vuln_exception_findings vf on vf.tenant_id = x.tenant_id and vf.exception_id = x.id
 		join findings f on f.tenant_id = vf.tenant_id and f.id = vf.finding_id
 		join elements ae on ae.tenant_id = x.tenant_id and ae.id = x.application_id

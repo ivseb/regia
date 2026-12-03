@@ -27,7 +27,7 @@ test("nuovo caso, passi salvati in una versione nuova, copertura sulla story", a
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel("Titolo").fill(title);
   await dlg.getByRole("button", { name: "Crea e scrivi i passi" }).click();
-  await expect(page).toHaveURL(/\/e\/WEB-\d+/);
+  await expect(page).toHaveURL(/\/e\/TC-\d+/);
   const key = page.url().split("/e/")[1].split(/[?#]/)[0];
   const steps = page.getByRole("form", { name: "Passi" });
   await expect(steps).toBeVisible();

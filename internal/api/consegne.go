@@ -82,12 +82,12 @@ func (s *Server) adminHandover(w http.ResponseWriter, r *http.Request, p *auth.P
 
 // handoverQueries: una query per tipo; $1 è la persona. Colonne: id, key, title, detail.
 var handoverQueries = map[string]string{
-	hoControl: `select x.element_id::text, sp.key || '-' || e.number, e.title, ''
+	hoControl: `select x.element_id::text, e.ref, e.title, ''
 		from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where x.owner_id = $1 and e.deleted_at is null order by sp.key, e.number`,
 	// Passi in attesa di lei: per nome, o in un insieme di cui è rimasta l'unica.
-	hoApproval: `select st.id::text, coalesce(sp.key || '-' || e.number, ''), coalesce(e.title, rq.subject), st.ordinal::text
+	hoApproval: `select st.id::text, coalesce(e.ref, ''), coalesce(e.title, rq.subject), st.ordinal::text
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
@@ -121,7 +121,7 @@ func loadHandover(ctx context.Context, tx pgx.Tx, memberID string) (*Handover, e
 		return nil, err
 	}
 	// Ruoli sugli elementi aperti (non chiusi, non eliminati, non bozze).
-	rows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, et.name, r.key, r.name,
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, et.name, r.key, r.name,
 		(select count(*) from stakeholders x where x.tenant_id = s.tenant_id and x.element_id = s.element_id and x.role_id = s.role_id
 		   and x.member_id is distinct from s.member_id)::int
 		from stakeholders s

@@ -344,8 +344,7 @@ func TestGRCConformita(t *testing.T) {
 	}
 	// La firma rende visibile una modifica successiva.
 	if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "update elements set title = 'Verbale modificato' where id = (select id from elements where number = $1 and space_id = (select id from spaces where key = 'GRC'))",
-			mustNumber(evKey))
+		_, err := tx.Exec(ctx, "update elements set title = 'Verbale modificato' where ref = $1", evKey)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -610,15 +609,6 @@ func stripRuleViews(items []any) []any {
 		out = append(out, m)
 	}
 	return out
-}
-
-func mustNumber(key string) int {
-	_, n, _ := strings.Cut(key, "-")
-	v := 0
-	for _, c := range n {
-		v = v*10 + int(c-'0')
-	}
-	return v
 }
 
 func keysOf(m map[string]string) []string {

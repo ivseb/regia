@@ -293,7 +293,7 @@ func (s *Service) releaseItems(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if w.From != nil {
 		from = *w.From
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(sp.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
 			x.n, exists (select 1 from element_commits l where l.element_id = x.element_id and l.service_id = $1 and l.committed_at > $3)
 		from (select c.element_id, count(*)::int as n, max(c.committed_at) as last_at from element_commits c
 			where c.service_id = $1 and ($2::timestamptz is null or c.committed_at > $2) and c.committed_at <= $3
@@ -463,7 +463,7 @@ func (s *Service) ProductionOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			select c.id, d.depth + 1 from elements c join d on c.parent_id = d.id
 			where c.tenant_id = app_tenant() and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and d.depth < 5
 		)
-		select e.id::text, coalesce(sp.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')
+		select e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')
 		from d join elements e on e.tenant_id = app_tenant() and e.id = d.id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id

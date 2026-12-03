@@ -201,7 +201,7 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 		with v as (
 			select element_id id from ext_work_package where project_id = $1
 			union all select element_id from ext_milestone where project_id = $1)
-		select '- ' || sp.key || '-' || e.number || ' ' || e.title || ': ' || coalesce(o.name, '')
+		select '- ' || e.ref || ' ' || e.title || ': ' || coalesce(o.name, '')
 		from v join elements e on e.tenant_id = app_tenant() and e.id = v.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -225,7 +225,7 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 		with v as (
 			select element_id id from ext_work_package where project_id = $1
 			union all select element_id from ext_milestone where project_id = $1)
-		select '- ' || sp.key || '-' || e.number || ' ' || e.title
+		select '- ' || e.ref || ' ' || e.title
 		       || case when e.start_at > $2 and e.start_at is distinct from e.due_at then ': inizio il ' || to_char(e.start_at, 'DD/MM/YYYY')
 		               else ': fine prevista il ' || to_char(e.due_at, 'DD/MM/YYYY') end
 		from v join elements e on e.tenant_id = app_tenant() and e.id = v.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

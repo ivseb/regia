@@ -153,7 +153,7 @@ type doraData struct {
 func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) (*doraData, error) {
 	d := &doraData{apps: map[string]*appInfo{}, appNames: map[string]string{}}
 	// Applicazioni: team owner e asset che le compongono.
-	rows, err := tx.Query(ctx, `select a.element_id::text, coalesce(a.owner_team_id::text, ''), s.key || '-' || e.number || ' ' || e.title
+	rows, err := tx.Query(ctx, `select a.element_id::text, coalesce(a.owner_team_id::text, ''), e.ref || ' ' || e.title
 		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id`)
 	if err != nil {
@@ -240,7 +240,7 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 	// Deploy dei connettori e dei rilasci per la stessa versione: si conta una volta.
 	d.deploys = dedupeDeploys(d.deploys)
 	// Incidenti collegati ad applicazioni o asset.
-	rows, err = tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, i.detected_at, i.resolved_at,
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, i.detected_at, i.resolved_at,
 		coalesce(array_agg(r.target_id::text) filter (where tt.key = '`+architecture.AppType+`'), '{}'),
 		coalesce(array_agg(r.target_id::text) filter (where tt.key = '`+architecture.AssetType+`'), '{}')
 		from ext_incident i

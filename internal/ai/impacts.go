@@ -758,7 +758,7 @@ func (s *Service) OpenImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ImpactProposal, error) {
-	rows, err := tx.Query(ctx, `select p.id::text, p.application_id::text, s.key || '-' || e.number, e.title, a.code, t.name,
+	rows, err := tx.Query(ctx, `select p.id::text, p.application_id::text, e.ref, e.title, a.code, t.name,
 			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.impact_id::text, coalesce(p.error, ''), p.created_at
 		from impact_ai_proposals p
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = p.tenant_id and e.id = p.application_id
@@ -932,7 +932,7 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 		if err != nil {
 			row := ImpactsBacktestRow{Request: id, Error: errCode(err)}
 			_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, id).Scan(&row.Request, &row.Title)
+				return tx.QueryRow(ctx, `select e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, id).Scan(&row.Request, &row.Title)
 			})
 			out.Rows = append(out.Rows, row)
 			out.WithErrors++

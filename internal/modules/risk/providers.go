@@ -296,7 +296,7 @@ type Provider struct {
 }
 
 const selectProvider = `
-	select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), p.legal_name, p.lei, p.country, p.provider_type, p.is_intragroup, p.substitutability
+	select e.id::text, e.ref, e.title, coalesce(o.name, ''), p.legal_name, p.lei, p.country, p.provider_type, p.is_intragroup, p.substitutability
 	from ext_ict_provider p
 	join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -430,7 +430,7 @@ type Subcontractor struct {
 }
 
 const selectContract = `
-	select c.id::text, c.provider_element_id::text, s.key || '-' || e.number, e.title, c.reference, c.service_type, c.services, c.functions,
+	select c.id::text, c.provider_element_id::text, e.ref, e.title, c.reference, c.service_type, c.services, c.functions,
 	       c.supports_critical_function, c.criticality, c.start_date, c.end_date, c.notice_days, c.annual_cost_cents, c.currency::text,
 	       c.data_locations, c.processing_locations, c.subcontractors, c.exit_strategy, c.exit_tested_on, c.governing_law, c.auto_renewal,
 	       c.rto_minutes, c.rpo_minutes

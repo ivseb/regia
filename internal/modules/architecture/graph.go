@@ -72,7 +72,7 @@ type NamedKey struct {
 const relHierarchy = "_parent"
 
 const selectNodes = `
-	select e.id, coalesce(s.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
+	select e.id, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
 	       coalesce(a.code, c.code), coalesce(a.criticality, c.criticality), coalesce(a.supports_critical_function, false), a.time_rating,
 	       a.owner_team_id, tm.name, case when t.key = 'capability' then e.parent_id end,
 	       (select to_char(min(coalesce(tc.end_of_support, tc.end_of_life)), 'YYYY-MM-DD') from application_technologies at

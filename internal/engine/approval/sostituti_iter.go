@@ -23,7 +23,7 @@ const sharedIterLimit = 5
 // sharedIters elenca le approvazioni in corso in cui fromID e toID decidono passi diversi.
 func sharedIters(ctx context.Context, tx pgx.Tx, fromID, toID string) ([]string, error) {
 	cand := func(step string) string { return strings.ReplaceAll(candidatesSQL, "$1", step) }
-	rows, err := tx.Query(ctx, `select distinct coalesce(sp.key || '-' || e.number, rq.stage)
+	rows, err := tx.Query(ctx, `select distinct coalesce(e.ref, rq.stage)
 		from approval_requests rq
 		join approval_steps s1 on s1.tenant_id = rq.tenant_id and s1.request_id = rq.id and s1.decision = 'pending'
 		join approval_steps s2 on s2.tenant_id = rq.tenant_id and s2.request_id = rq.id and s2.decision = 'pending' and s2.id <> s1.id

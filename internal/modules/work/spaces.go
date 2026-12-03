@@ -50,7 +50,7 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 		join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
 		left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
 		left join lateral (
-			select ss.key || '-' || e.number as key, e.title from elements e
+			select e.ref as key, e.title from elements e
 			join spaces ss on ss.tenant_id = e.tenant_id and ss.id = e.space_id
 			join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = 'sprint'
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
@@ -153,9 +153,12 @@ func freeKey(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 		if i > 1 {
 			cand = key + strconv.Itoa(i)
 		}
-		var used bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", cand).Scan(&used); err != nil {
-			return "", err
+		// I prefissi fissi dei tipi (WP, TC, CR...) non sono chiavi di spazio (engine/chiavi.go).
+		used := engine.ReservedSpaceKey(cand)
+		if !used {
+			if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", cand).Scan(&used); err != nil {
+				return "", err
+			}
 		}
 		if !used {
 			return cand, nil
@@ -221,6 +224,8 @@ func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Spac
 		}
 	} else if !spaceKeyRe.MatchString(key) {
 		return "", engine.TooLong("key", 20, "chiave non valida: lettere maiuscole e cifre, inizia con una lettera, al massimo 20 caratteri")
+	} else if engine.ReservedSpaceKey(key) {
+		return "", engine.InvalidParams("validation.space_key_reserved", "key", map[string]any{"key": key}, "la chiave %s è riservata alle chiavi di un tipo di elemento", key)
 	} else {
 		var used bool
 		if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", key).Scan(&used); err != nil {

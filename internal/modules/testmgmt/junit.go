@@ -254,7 +254,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, r := range results {
 		keys = append(keys, r.Key)
 	}
-	rows, err := tx.Query(ctx, `select x.automation_key, e.id, sp.key || '-' || e.number, e.title from ext_test_case x
+	rows, err := tx.Query(ctx, `select x.automation_key, e.id, e.ref, e.title from ext_test_case x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where x.application_id = $1 and x.automation_key = any($2)`, app.ID, keys)

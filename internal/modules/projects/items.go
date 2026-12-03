@@ -225,7 +225,7 @@ func resolveID(ctx context.Context, tx pgx.Tx, ref string) string {
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `select e.id::text from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where upper(s.key || '-' || e.number) = upper($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, ref).Scan(&id); err != nil {
+		where e.id = element_ref_id($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, ref).Scan(&id); err != nil {
 		return ref
 	}
 	return id

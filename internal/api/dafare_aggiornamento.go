@@ -21,7 +21,7 @@ func (s *Server) todoUpdateAsks(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `
-		select distinct on (e.id) e.id::text, sp.key || '-' || e.number, e.title, coalesce(a.display_name, ''),
+		select distinct on (e.id) e.id::text, e.ref, e.title, coalesce(a.display_name, ''),
 		       coalesce(n.payload->>'quote', ''), n.created_at
 		from notifications n
 		join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id and e.deleted_at is null and e.resolved_at is null

@@ -236,7 +236,7 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	// Allegati delle evidenze.
 	skipped := 0
 	if files != nil && len(manual) > 0 {
-		rows, err := tx.Query(ctx, `select s.key || '-' || e.number, a.name, encode(a.sha256, 'hex'), a.size_bytes
+		rows, err := tx.Query(ctx, `select e.ref, a.name, encode(a.sha256, 'hex'), a.size_bytes
 			from attachments a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where a.element_id = any($1) and a.removed_at is null order by e.number, a.created_at`, manual)

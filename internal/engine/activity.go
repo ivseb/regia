@@ -122,7 +122,7 @@ func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, items []
 			return "", err
 		}
 		var v string
-		err := tx.QueryRow(ctx, `select coalesce(s.key || '-' || e.number, '') || ' ' || e.title from elements e
+		err := tx.QueryRow(ctx, `select coalesce(e.ref, '') || ' ' || e.title from elements e
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, id).Scan(&v)
 		if err == pgx.ErrNoRows {
 			return "", nil

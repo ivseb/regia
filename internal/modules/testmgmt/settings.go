@@ -59,7 +59,7 @@ func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select a.application_id, coalesce(sa.key || '-' || e.number, ''), e.title, a.source, a.updated_at
+	rows, err := tx.Query(ctx, `select a.application_id, coalesce(e.ref, ''), e.title, a.source, a.updated_at
 		from testing_app_source a join elements e on e.tenant_id = a.tenant_id and e.id = a.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sa on sa.tenant_id = e.tenant_id and sa.id = e.space_id order by e.title`)
 	if err != nil {

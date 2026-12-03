@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -53,7 +52,7 @@ type Element struct {
 // elementColumns ed elementFrom compongono selectElement; la ricerca vi aggiunge la
 // colonna del valore di ordinamento (query_plan.go).
 const elementColumns = `
-	e.id, coalesce(s.key || '-' || e.number, ''), s.id, s.key, t.id, t.key, t.name, e.number,
+	e.id, coalesce(e.ref, ''), s.id, s.key, t.id, t.key, t.name, e.number,
 	       e.title, e.body_text, e.state_id, coalesce(o.name, ''), coalesce(o.category, ''),
 	       e.assignee_id, e.reporter_id, e.parent_id, e.fields, e.version, e.created_at, e.updated_at, e.resolved_at, e.process_version_id, e.start_at, e.due_at,
 	       e.confidential_root_id is not null`
@@ -96,9 +95,9 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 // visibili solo al proprietario; gli elementi cancellati non si vedono.
 func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*Element, error) {
 	var row pgx.Row
-	if m := keyRe.FindStringSubmatch(strings.ToUpper(ref)); m != nil {
-		n, _ := strconv.ParseInt(m[2], 10, 64)
-		row = tx.QueryRow(ctx, selectElement+` where s.key = $1 and e.number = $2 and e.deleted_at is null`, m[1], n)
+	if keyRe.MatchString(strings.ToUpper(ref)) {
+		// Chiave di oggi o alias (una chiave di prima della rinumerazione, chiavi.go).
+		row = tx.QueryRow(ctx, selectElement+` where e.id = element_ref_id($1) and e.deleted_at is null`, ref)
 	} else if uuidRe.MatchString(strings.ToLower(ref)) {
 		// Senza membro (i job di sistema, es. le scadenze delle deroghe) non si vedono bozze.
 		member := actor.MemberID
@@ -208,6 +207,11 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	// (lo stesso ordine di chi ha già scritto un evento nella transazione): senza, due creazioni
 	// concorrenti possono andare in deadlock (una tiene la riga e aspetta l'audit, l'altra il contrario).
 	if err := audit.LockChain(ctx, tx); err != nil {
+		return nil, err
+	}
+	// La chiave la assegna il database (elements.ref); un tipo standard riceve qui il suo prefisso
+	// se non l'ha ancora (chiavi.go).
+	if err := ensureTypeRefPrefix(ctx, tx, t); err != nil {
 		return nil, err
 	}
 	var spaceID string

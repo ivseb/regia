@@ -139,8 +139,8 @@ func (s *Service) Test(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	var evKey *string
 	var subjType string
 	err = tx.QueryRow(ctx, `select x.test_type, x.planned_on, x.executed_on, x.outcome, x.rto_measured_minutes, x.rpo_measured_minutes, x.notes, x.findings,
-			x.evidence_note, x.subject_id::text, ss.key || '-' || se.number, se.title, st.key,
-			(select es.key || '-' || ev.number from elements ev join spaces es on es.tenant_id = ev.tenant_id and es.id = ev.space_id where ev.id = x.evidence_id)
+			x.evidence_note, x.subject_id::text, se.ref, se.title, st.key,
+			(select ev.ref from elements ev join spaces es on es.tenant_id = ev.tenant_id and es.id = ev.space_id where ev.id = x.evidence_id)
 		from ext_resilience_test x join elements se on se.tenant_id = x.tenant_id and se.id = x.subject_id
 		join element_types st on st.tenant_id = se.tenant_id and st.id = se.type_id
 		join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where x.element_id = $1`, el.ID).
@@ -422,7 +422,7 @@ func (s *Service) testTransition(ctx context.Context, tx pgx.Tx, ev engine.Trans
 	var evidence *string
 	var subjKey, subjType, title, typ string
 	var rto, rpo *int
-	err := tx.QueryRow(ctx, `select x.outcome, x.executed_on, x.evidence_id::text, ss.key || '-' || se.number, st.key, e.title, x.test_type,
+	err := tx.QueryRow(ctx, `select x.outcome, x.executed_on, x.evidence_id::text, se.ref, st.key, e.title, x.test_type,
 			x.rto_measured_minutes, x.rpo_measured_minutes
 		from ext_resilience_test x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		join elements se on se.tenant_id = x.tenant_id and se.id = x.subject_id
@@ -474,7 +474,7 @@ func (s *Service) testTransition(ctx context.Context, tx pgx.Tx, ev engine.Trans
 				return err
 			}
 			if _, err := tx.Exec(ctx, `update ext_resilience_test set evidence_id = (select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-				where s.key || '-' || e.number = $2), evidence_note = '' where element_id = $1`, el.ID, res.Key); err != nil {
+				where e.id = element_ref_id($2)), evidence_note = '' where element_id = $1`, el.ID, res.Key); err != nil {
 				return err
 			}
 		}

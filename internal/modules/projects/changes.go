@@ -547,7 +547,7 @@ func (s *Service) ChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) ([]ChangeRequest, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		x.status, x.origin, x.reason, b.number, nb.number, x.new_baseline_id::text, x.approval_request_id::text, x.blocked_code, x.blocked_params,
 		x.deviations, x.budget_pct::float8, x.tolerance_days, x.tolerance_budget_pct::float8,
 		to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), m.display_name,
@@ -593,7 +593,7 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	r := s.reader(actor)
 	keys := map[string][2]string{}
 	if len(out) > 0 {
-		rows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title from elements e
+		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id in (select (d->>'id')::uuid from ext_change_request x, jsonb_array_elements(x.deviations) d where x.project_id = $1)`, proj.ID)
 		if err != nil {

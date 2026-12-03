@@ -61,8 +61,8 @@ const incomingSQL = `
 		from ext_plan_activity a
 		join ext_work_package w on w.tenant_id = a.tenant_id and w.element_id = a.work_package_id
 		join tm on tm.id = w.team_id)
-	select i.id::text, sp.key || '-' || e.number, e.title, i.kind, p.id::text, pp.key || '-' || p.number, p.title, ph.name,
-	       i.wp_id::text, wps.key || '-' || wp.number, wp.title, i.mode, i.team,
+	select i.id::text, e.ref, e.title, i.kind, p.id::text, p.ref, p.title, ph.name,
+	       i.wp_id::text, wp.ref, wp.title, i.mode, i.team,
 	       coalesce(o.name, ''), coalesce(o.category, ''), e.start_at, e.due_at, i.eff::float8
 	from items i
 	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -162,7 +162,7 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				return nil, err
 			}
 			if len(ids) > 0 {
-				rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title from elements e
+				rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
 					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
 				if err != nil {
 					return nil, err

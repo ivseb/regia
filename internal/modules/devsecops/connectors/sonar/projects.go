@@ -37,8 +37,8 @@ type Project struct {
 
 const selectProject = `
 	select r.id, r.external_id, r.name, r.missing_since is not null, r.mapping_status,
-	  a.id, sa.key || '-' || a.number, a.title, coalesce(xa.code, ''),
-	  g.id, sg.key || '-' || g.number, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
+	  a.id, a.ref, a.title, coalesce(xa.code, ''),
+	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
 	  q.gate_status, q.analysis_at, r.last_synced_at, r.last_error, r.confirmed_at
 	from connector_repositories r
 	left join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
@@ -212,13 +212,13 @@ type codeRef struct {
 // un'applicazione: i nomi con cui la chiave di un progetto Sonar si abbina.
 func codeRefs(ctx context.Context, tx pgx.Tx) ([]codeRef, error) {
 	rows, err := tx.Query(ctx, `
-		select lower(sv.name), 'servizio', e.id, s.key || '-' || e.number, e.title, coalesce(a.code, '')
+		select lower(sv.name), 'servizio', e.id, e.ref, e.title, coalesce(a.code, '')
 		from services sv
 		join elements e on e.tenant_id = sv.tenant_id and e.id = sv.application_element_id and e.deleted_at is null
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		union all
-		select lower(x.n), 'repository', e.id, s.key || '-' || e.number, e.title, coalesce(a.code, '')
+		select lower(x.n), 'repository', e.id, e.ref, e.title, coalesce(a.code, '')
 		from connector_repositories r
 		join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.kind in ('github', 'gitlab', 'gitea')
 		cross join lateral (values (r.name), (r.full_name), (replace(r.full_name, '/', '_'))) as x(n)
@@ -260,7 +260,7 @@ func match(key, name string, refs []codeRef, apps []ghconn.App) *ghconn.Suggesti
 
 func loadApps(ctx context.Context, tx pgx.Tx) ([]ghconn.App, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, s.key || '-' || e.number, e.title, coalesce(a.code, '')
+		select e.id, e.ref, e.title, coalesce(a.code, '')
 		from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

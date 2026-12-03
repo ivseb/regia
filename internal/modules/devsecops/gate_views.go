@@ -380,7 +380,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				in.Request = el.Key
 			} else {
 				var reqKey, version string
-				err := tx.QueryRow(ctx, `select coalesce(sp.key || '-' || r.number, ''), coalesce(d.version, '') from gate_decisions d
+				err := tx.QueryRow(ctx, `select coalesce(r.ref, ''), coalesce(d.version, '') from gate_decisions d
 					left join elements r on r.tenant_id = d.tenant_id and r.id = d.request_element_id
 					left join spaces sp on sp.tenant_id = r.tenant_id and sp.id = r.space_id
 					where d.application_element_id = $1 and d.environment = $2 order by d.created_at desc limit 1`, appID, e.Name).Scan(&reqKey, &version)

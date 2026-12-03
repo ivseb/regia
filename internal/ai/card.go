@@ -858,7 +858,7 @@ const triageTask = `Compito: la persona sta creando un elemento nuovo (fra <dati
 Se non sei sicuro, lascia l'elenco vuoto.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"duplicati":[{"elemento":"DEM-3","motivo":"…"}],"campi":[{"campo":"chiave","valore":"valore ammesso","motivo":"…"}],"collegamenti":[{"elemento":"APP-3","motivo":"…"}]}`
+{"duplicati":[{"elemento":"DEM-3","motivo":"…"}],"campi":[{"campo":"chiave","valore":"valore ammesso","motivo":"…"}],"collegamenti":[{"elemento":"AST-3","motivo":"…"}]}`
 
 // Triage analizza un elemento in creazione: duplicati probabili e classificazione proposta
 // (funzione «classificazione», livello rapido). Prima la ricerca testuale già esistente, poi il

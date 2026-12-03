@@ -19,7 +19,7 @@ func budgetApprovato(t *testing.T, ref string) {
 	ctx := context.Background()
 	var tenantID, elementID string
 	if err := d.Owner.QueryRow(ctx, `select e.tenant_id::text, e.id::text from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.id::text = $1 or s.key || '-' || e.number = $1 limit 1`, ref).Scan(&tenantID, &elementID); err != nil {
+		where e.id::text = $1 or e.ref = $1 limit 1`, ref).Scan(&tenantID, &elementID); err != nil {
 		t.Fatalf("budget di prova: richiesta %s non trovata: %v", ref, err)
 	}
 	if err := d.InTenant(ctx, tenantID, db.TenantOpts{Finance: true}, func(tx pgx.Tx) error {

@@ -56,7 +56,7 @@ func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engi
 	if app.TypeKey != "application" {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select w.element_id::text, ws.key || '-' || we.number, we.title, w.project_id::text, ps.key || '-' || pe.number, pe.title,
+	rows, err := tx.Query(ctx, `select w.element_id::text, we.ref, we.title, w.project_id::text, pe.ref, pe.title,
 		coalesce(wo.name, ''), coalesce(wo.category, ''), coalesce(po.category, ''), ph.name, w.delivery_mode, t.name, we.start_at, we.due_at
 		from ext_work_package w
 		join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))

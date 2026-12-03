@@ -327,7 +327,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		         (select pr.request_id from project_requests pr where pr.project_id = x.project_id order by pr.created_at, pr.request_id limit 1))::text,
 		       coalesce(x.impact_id, (select w.impact_id from ext_work_package w join ext_impact i on i.tenant_id = w.tenant_id and i.element_id = w.impact_id
 		         where w.element_id = x.work_package_id))::text,
-		       x.team_id::text, s.key || '-' || e.number
+		       x.team_id::text, e.ref
 		from ext_review x join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1`, reviewID).
 		Scan(&requestIDp, &impactID, &teamID, &reviewKey); err != nil {
