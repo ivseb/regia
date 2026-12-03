@@ -2,6 +2,29 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 3 dicembre 2026: meno fastidi
+
+**Schede e richieste.**
+- Il menu dei ruoli propone solo quelli che servono per quel tipo di elemento, senza doppioni.
+- Il motivo di un blocco si legge una volta sola, in testata.
+- Chi ha chiesto un'approvazione vede che può sollecitarla o ritirarla.
+- I campi bloccati sono riconoscibili e stanno in fondo al modulo, con il lucchetto e il motivo.
+- Nell'elenco delle richieste la colonna si chiama «Responsabile», come nella scheda.
+- «Riservatezza» ora si chiama «Accesso ristretto», per non confonderla con la classificazione.
+
+**Portale.** Le richieste tornate al richiedente sono in evidenza («Tornate da te»). Il motivo del rinvio resta in vista mentre le correggi, e **Salva e invia** le rimanda in un clic.
+
+**Telefono.** Quando arrivi su una richiesta per decidere, il titolo resta in vista. Nelle schede il pulsante «+ Crea» non copre più i pulsanti della decisione.
+
+**Progetti e test.**
+- «Avvia» su un'attività dietro un cancello chiuso è bloccato prima del clic e porta a **Chiedi l'approvazione del cancello**.
+- Nel piano il cancello si legge «da chiedere».
+- Con un fornitore, l'avanzamento passa solo dai SAL.
+- I modelli di progetto dicono quali fasi creano davvero.
+- Il ciclo di test dice quale ruolo serve e chi lo concede.
+
+**Errori.** I messaggi non mostrano più il nome tecnico del campo.
+
 ## 3 dicembre 2026: secondo giro di correzioni di usabilità
 
 **Quello che scrivi non si perde.** I moduli tengono quello che hai scritto quando cambi scheda: dati della domanda, nuovo budget, contratto e SAL del fornitore, scadenza del progetto, BIA, test di continuità. Se esci dalla pagina con modifiche non salvate, Regia te lo chiede prima. Le risposte dei questionari si salvano anche se esci subito.
