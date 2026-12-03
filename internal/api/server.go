@@ -863,13 +863,26 @@ func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	// Il client ha chiuso la connessione (pagina cambiata, richiesta annullata): niente
-	// da rispondere e niente da segnalare come errore.
-	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
-		s.log.Debug("richiesta annullata dal client", "request_id", requestID(r.Context()), "percorso", r.URL.Path)
+	// da segnalare come errore interno. L'errore che arriva fin qui non è sempre
+	// context.Canceled: il driver può restituire, per esempio, «failed to deallocate cached
+	// statement(s): conn closed». Conta il contesto della richiesta, non il testo dell'errore.
+	if requestAbandoned(r, err) {
+		s.log.Debug("richiesta annullata dal client", "errore", err, "request_id", requestID(r.Context()), "percorso", r.URL.Path)
+		w.WriteHeader(statusClientClosedRequest)
 		return
 	}
 	s.log.Error("errore interno", "errore", err, "request_id", requestID(r.Context()), "percorso", r.URL.Path)
 	writeProblem(w, r, http.StatusInternalServerError, "internal", "errore interno")
+}
+
+// statusClientClosedRequest è il codice (non standard, nato con nginx) di una richiesta
+// che il client ha abbandonato prima della risposta: non è un 5xx, quindi non conta come
+// errore del server nei registri e nei cruscotti.
+const statusClientClosedRequest = 499
+
+// requestAbandoned dice se la richiesta è fallita perché il client l'ha abbandonata.
+func requestAbandoned(r *http.Request, err error) bool {
+	return r.Context().Err() != nil || errors.Is(err, context.Canceled)
 }
 
 // sourceLink è l'indirizzo del codice in esecuzione: il commit sul repository quando è noto

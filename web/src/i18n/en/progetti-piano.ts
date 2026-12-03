@@ -11,7 +11,8 @@ export default {
   "progetti.piano.noDates": "no dates",
   "progetti.piano.range": "from {from} to {to}",
   "progetti.piano.gate": "gate: {status}",
-  "progetti.piano.gateStatus.open": "open",
+  // gate_status «open»: il cancello è chiuso e l'approvazione non è ancora stata chiesta.
+  "progetti.piano.gateStatus.open": "to be requested",
   "progetti.piano.gateStatus.pending": "awaiting approval",
   "progetti.piano.gateStatus.approved": "approved",
   "progetti.piano.gateStatus.rejected": "rejected",

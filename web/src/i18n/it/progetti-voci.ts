@@ -37,6 +37,8 @@ export default {
   "progetti.voci.declared.note": "Nota",
   "progetti.voci.declared.notePlaceholder": "Che cosa è cambiato",
   "progetti.voci.declared.record": "Registra l'avanzamento",
+  // Con un fornitore l'avanzamento viene dai SAL: il modulo a mano non c'è (PlanItemPanel).
+  "progetti.voci.declared.viaClaims": "Con il fornitore l'avanzamento sale dai {names} e dai deliverable accettati: per aggiornarlo usa «Dichiara un {name}» nel pannello Fornitore qui sopra.",
   "progetti.voci.history.title": "Storico dell'avanzamento",
   "progetti.voci.history.empty": "Nessuna registrazione.",
   "progetti.voci.history.date": "Data",

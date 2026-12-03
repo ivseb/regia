@@ -61,6 +61,7 @@ export function CyclePage({ id }: { id: string }) {
         {d && (
           <>
             <CycleFacts d={d} />
+            <AccessNote d={d} />
             {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <section className="flex flex-col gap-2" aria-label={t("testing.cycle.items")}>
               <SectionTitle
@@ -135,6 +136,28 @@ export function CyclePage({ id }: { id: string }) {
       {editing && d && <CycleDialog cycle={d} onClose={() => setEditing(false)} />}
       {planning && d && <PlanDialog cycle={d} onClose={() => setPlanning(false)} />}
     </div>
+  );
+}
+
+/** Per chi apre il ciclo senza azioni: quale ruolo serve per eseguire o modificare e chi lo concede
+ *  (gli amministratori, come il riquadro di sola lettura degli sprint). */
+function AccessNote({ d }: { d: CycleView }) {
+  const t = useT();
+  if (d.origin !== "native") return null; // i cicli importati non si eseguono né si modificano qui
+  // Un ciclo chiuso non si esegue per nessuno: lì manca solo, eventualmente, il permesso di modifica.
+  const noRun = d.status === "open" && !d.can.execute;
+  const noEdit = !d.can.edit;
+  if (!noRun && !noEdit) return null;
+  const both = noRun && noEdit;
+  const who = (d.access_from ?? []).join(", ");
+  const what = both ? t("testing.cycle.access.both") : noRun ? t("testing.cycle.access.execute") : t("testing.cycle.access.edit");
+  const from = who
+    ? t(both ? "testing.cycle.access.fromBoth" : "testing.cycle.access.from", { who })
+    : t(both ? "testing.cycle.access.fromNobodyBoth" : "testing.cycle.access.fromNobody");
+  return (
+    <p role="note" className="m-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px]" data-testid="ciclo-ruoli">
+      {what} {from}
+    </p>
   );
 }
 

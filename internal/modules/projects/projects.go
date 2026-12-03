@@ -119,6 +119,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.OnTransition(s.afterTransition)
 	// Condizioni dell'approvazione ancora aperte all'avvio dell'esecuzione (condizioni_avvio.go).
 	eng.OnTransitionWarning(s.conditionsWarning)
+	// Cancello di una fase precedente ancora da approvare: il passaggio è bloccato prima del clic (cancello_avvio.go).
+	eng.OnTransitionWarning(s.gateBlocks)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
 		if err != nil {
@@ -394,29 +396,13 @@ func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 }
 
 // checkGate: una voce di una fase non parte finché un cancello acceso di una fase precedente
-// non è approvato (decisione 2: cancello facoltativo, per fase).
+// non è approvato (decisione 2: cancello facoltativo, per fase). Per le persone il passaggio è
+// già bloccato prima (gateBlocks, cancello_avvio.go); qui restano le regole dei processi.
 func checkGate(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
-	var blocking *string
-	err := tx.QueryRow(ctx, `
-		with mine as (
-			select coalesce(w.phase_id, aw.phase_id, m.phase_id) phase_id
-			from elements e
-			left join ext_work_package w on w.tenant_id = e.tenant_id and w.element_id = e.id
-			left join ext_plan_activity a on a.tenant_id = e.tenant_id and a.element_id = e.id
-			left join ext_work_package aw on aw.tenant_id = a.tenant_id and aw.element_id = a.work_package_id
-			left join ext_milestone m on m.tenant_id = e.tenant_id and m.element_id = e.id
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1)
-		select prev.name from mine
-		join plan_phases ph on ph.id = mine.phase_id
-		join plan_phases prev on prev.tenant_id = ph.tenant_id and prev.project_id = ph.project_id and prev.ordinal < ph.ordinal
-		where prev.gate_enabled and prev.gate_status <> 'approved'
-		order by prev.ordinal limit 1`, el.ID).Scan(&blocking)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+	g, err := closedGateOf(ctx, tx, el.ID)
+	if err != nil || g == nil {
 		return err
 	}
-	return engine.InvalidParams("validation.projects.gate_closed", "state", map[string]any{"phase": *blocking},
-		"la fase «%s» ha un cancello da approvare prima di andare avanti", *blocking)
+	return engine.InvalidParams("validation.projects.gate_closed", "state", map[string]any{"phase": g.Phase},
+		"la fase «%s» ha un cancello da approvare prima di andare avanti", g.Phase)
 }

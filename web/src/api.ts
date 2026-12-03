@@ -3,6 +3,7 @@ import type { QDefinition, QEvaluation } from "./condition";
 import type { FieldView } from "./fieldsApi";
 import type { Confidentiality } from "./riservatezzaApi";
 import { errorText } from "./i18n/core";
+import { withoutField } from "./errorDetail";
 
 export type Membership = { tenant_id: string; slug: string; name: string; member_id: string; member_type: string;
   /** Stato dell'organizzazione: solo «active» si può usare; «suspended» la sospende il superamministratore. */
@@ -426,7 +427,8 @@ export class ApiError extends Error {
     public params?: Record<string, string | number>,
   ) {
     // Fuori dall'italiano il messaggio è la traduzione del code; il detail del server resta come riserva.
-    super(errorText(code, message, params));
+    // Il nome tecnico del campo davanti al detail («state: …») non si mostra: resta in `field`.
+    super(errorText(code, withoutField(message, field), params));
   }
 }
 
