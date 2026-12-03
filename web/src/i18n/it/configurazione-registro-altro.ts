@@ -86,6 +86,7 @@ export default {
   "configurazione.audit.action.status_report.acknowledge": "Rapporto di stato preso in carico",
   "configurazione.audit.action.status_report.schedule": "Invio del rapporto di stato programmato",
   "configurazione.audit.action.status_report.delete": "Rapporto di stato eliminato",
+  "configurazione.audit.action.status_report.ask_update": "Aggiornamento del rapporto di stato chiesto al PM",
   "configurazione.audit.action.sprint.carry_over": "Lavori riportati allo sprint successivo",
   "configurazione.audit.action.testing.setup": "Test impostati",
   "configurazione.audit.action.testing.settings.update": "Impostazioni dei test modificate",

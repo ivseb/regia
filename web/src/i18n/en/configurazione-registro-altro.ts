@@ -84,6 +84,7 @@ export default {
   "configurazione.audit.action.status_report.acknowledge": "Status report acknowledged",
   "configurazione.audit.action.status_report.schedule": "Status report scheduled",
   "configurazione.audit.action.status_report.delete": "Status report deleted",
+  "configurazione.audit.action.status_report.ask_update": "Status report update requested from the PM",
   "configurazione.audit.action.sprint.carry_over": "Work carried over to the next sprint",
   "configurazione.audit.action.testing.setup": "Testing set up",
   "configurazione.audit.action.testing.settings.update": "Testing settings changed",
