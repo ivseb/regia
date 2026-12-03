@@ -81,7 +81,6 @@ export default {
 
   // Conflitti con altri progetti.
   "progetti.fornitori.conflict.title": "Conflitti con altri progetti",
-  "progetti.fornitori.conflict.none": "Nessun conflitto con altri progetti.",
   "progetti.fornitori.conflict.until": "Anche il progetto {key} «{title}» modifica {application} fino al {date}",
   "progetti.fornitori.conflict.open": "Anche il progetto {key} «{title}» modifica {application} nello stesso periodo",
   "progetti.fornitori.conflict.restrictedUntil": "Anche un altro progetto modifica {application} fino al {date}",
@@ -93,7 +92,6 @@ export default {
 
   // SAL da accettare.
   "progetti.fornitori.pending.title": "In attesa di accettazione",
-  "progetti.fornitori.pending.none": "Nessuno in attesa di accettazione.",
   "progetti.fornitori.pending.count": "{name} da accettare: {count}",
   "progetti.fornitori.pending.markTitle": "{name} da accettare: {count}",
   "progetti.fornitori.pending.column": "Da accettare",

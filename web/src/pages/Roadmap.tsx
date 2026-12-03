@@ -61,7 +61,7 @@ export function Roadmap() {
           {t("lavoro.roadmap.tabList")}
         </Link>
         <Link to="/cabina" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
-          {t("lavoro.cabina.tab")}
+          {t("shell.menu.portfolio")}
         </Link>
         <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">
           {t("lavoro.roadmap.tabRoadmap")}
@@ -182,7 +182,7 @@ export function RoadmapChart({ items, zoom, cutAfter, error }: { items: RequestW
             <div className="relative flex">
               <div className="sticky left-0 z-20 shrink-0 border-r border-hair bg-bg" style={{ width: label }}>
                 {items.map((r, i) => (
-                  <div key={r.id} className={`relative flex flex-col justify-center border-b border-hair/60 px-3 ${cutAfter != null && i >= cutAfter ? "opacity-60" : ""}`} style={{ height: ROW }}>
+                  <div key={r.id} className={`relative flex flex-col justify-center border-b border-hair/60 px-3 ${cutAfter != null && i >= cutAfter ? "bg-hair/25" : ""}`} style={{ height: ROW }}>
                     {cutAfter != null && i === cutAfter && <span className="absolute -top-px left-0 z-30 bg-accent px-1 font-mono text-[10px] leading-[14px] font-semibold text-accent-fg">{t("lavoro.cabina.cutLabel")}</span>}
                     <Link to="/richieste/$key/piano" params={{ key: r.key }} title={r.title} className={`font-medium text-fg no-underline hover:underline ${narrow ? "line-clamp-2 text-[11.5px] leading-[1.15]" : "truncate text-[12.5px]"}`}>
                       {r.title}
@@ -211,7 +211,7 @@ export function RoadmapChart({ items, zoom, cutAfter, error }: { items: RequestW
                   const desired = r.desired_date ? cal.parse(r.desired_date) : null;
                   const late = deadline !== null && sp !== null && sp.e > deadline;
                   return (
-                    <div key={r.id} className={`absolute left-0 border-b border-hair/60 ${cutAfter != null && i >= cutAfter ? "opacity-45" : ""}`} style={{ top, height: ROW, width: days * px }}>
+                    <div key={r.id} className="absolute left-0 border-b border-hair/60" style={{ top, height: ROW, width: days * px }}>
                       {deadline !== null && (
                         <div
                           title={t("lavoro.roadmap.deadline", { date: cal.shortYear(deadline) })}
@@ -240,7 +240,7 @@ export function RoadmapChart({ items, zoom, cutAfter, error }: { items: RequestW
                           onKeyDown={(e) => {
                             if (e.key === "Enter") nav({ to: "/richieste/$key/piano", params: { key: r.key } });
                           }}
-                          className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""}`}
+                          className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""} ${cutAfter != null && i >= cutAfter ? "opacity-45" : ""}`}
                           style={{
                             left: xOf(sp.s),
                             width: Math.max((cal.diffDays(sp.s, sp.e) + 1) * px, 8),

@@ -1109,6 +1109,8 @@ export type Budget = {
   pending_transfers: boolean;
   /** Nodo dell'albero dei budget da cui attinge (null = nessuno). */
   allocation_id?: string | null;
+  /** Il nodo è stato proposto dall'unità richiedente, non scelto a mano. */
+  allocation_auto?: boolean;
 };
 export type LineInput = {
   cost_category_id: string;
@@ -2104,8 +2106,24 @@ export type ElementAllocation = {
   /** Totale del budget indicato nel periodo del nodo (0 senza budget). */
   mine_cents: number;
   linked: boolean;
+  /** «element»: il nodo del progetto; «unit»: il nodo di un'unità (proposto dall'unità richiedente). */
+  kind: "element" | "unit";
+  /** Nome dell'unità, per i nodi di unità. */
+  label: string;
+  /** Quanto del nodo è già dato ai nodi sotto (non resta ai budget diretti). */
+  distributed_cents: number;
+  /** È il nodo che si propone: l'unità richiedente, o la prima sopra di lei che ne ha uno. */
+  proposed: boolean;
 };
-export type ElementAllocations = { items: ElementAllocation[]; linked_id: string | null; linked_hidden: boolean };
+export type ElementAllocations = {
+  items: ElementAllocation[];
+  linked_id: string | null;
+  linked_hidden: boolean;
+  /** Perché non c'è un nodo proposto: la richiesta non ha unità, nessun nodo adatto, o il nodo non ha abbastanza residuo. */
+  auto_reason: "" | "no_unit" | "no_node" | "no_room";
+  /** Il nodo collegato è stato proposto dall'unità richiedente. */
+  auto: boolean;
+};
 
 export const orgApi = {
   units: (f: { q?: string; limit?: number; archived?: boolean } = {}) =>

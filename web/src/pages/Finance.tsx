@@ -26,7 +26,7 @@ import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
-import { BudgetSource, type SourceLine } from "./budget/BudgetSource";
+import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
 import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
@@ -216,14 +216,14 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         {fy && (
           <p className="m-0 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
             {feeds
-              ? t("budget.fin.feeds", { basis: ov.settings.portfolio_basis === "residual" ? t("budget.fin.basis.residual") : t("budget.fin.basis.envelope") })
-              : t("budget.fin.manualBudget")}
+              ? t("accordatura2.b.fin.feeds", { basis: ov.settings.portfolio_basis === "residual" ? t("budget.fin.basis.residual") : t("budget.fin.basis.envelope") })
+              : t("accordatura2.b.fin.manualBudget")}
             {ov.can_write && (
               <button className="text-accent underline" onClick={() => link.mutate()} disabled={link.isPending}>
-                {feeds ? t("budget.fin.unlink") : t("budget.fin.useForRanking")}
+                {feeds ? t("budget.fin.unlink") : t("accordatura2.b.fin.useForPortfolio")}
               </button>
             )}
-            <Link to="/graduatoria" className="text-accent underline">{t("budget.fin.graduatoria")}</Link>
+            <Link to="/cabina" className="text-accent underline">{t("shell.menu.portfolio")}</Link>
           </p>
         )}
         <ErrorNote error={link.error} />
@@ -613,7 +613,7 @@ function NewBudget({ ov, fyID, richiesta, startOpen, onCreated }: { ov: FinOverv
   // «Crea e invia» (G18): la bozza nasce e va subito in approvazione, un passo invece di due.
   const create = useInvioUnico({
     mutationFn: async (send: boolean) => {
-      const b = await financeApi.createBudget({ element, fiscal_year_id: fyID, kind: "requested", lines: lines.map(fromEdit), allocation_id: allocId || null });
+      const b = await financeApi.createBudget({ element, fiscal_year_id: fyID, kind: "requested", lines: lines.map(fromEdit), allocation_id: allocId === "" ? null : allocId === NO_NODE ? "" : allocId });
       if (!send) return b;
       try {
         return await financeApi.submitBudget(b.id);
@@ -1714,7 +1714,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               {ov.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-          <Field label={t("budget.fin.budgetDellaGraduatoria")}>
+          <Field label={t("accordatura2.b.fin.portfolioBudget")}>
             <Select className="field" disabled={!w} value={basis} onChange={(e) => setBasis(e.target.value as "envelope" | "residual")}>
               <option value="residual">{t("budget.fin.residualBasis")}</option>
               <option value="envelope">{t("budget.fin.plafondDellEsercizio")}</option>

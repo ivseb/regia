@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { call, type Budget } from "../api";
 import { ErrorNote, Loading, euro } from "../ui";
 import { useT } from "../i18n/react";
+import { versionLabel } from "./finance-ui";
 
 type BudgetReview = {
   budget: Budget;
@@ -29,7 +30,7 @@ export function BudgetInDecisione({ stepId }: { stepId: string }) {
       {open && q.data && (
         <div className="flex flex-col gap-2 text-[13px]">
           <table className="w-full border-collapse">
-            <caption className="sr-only">{t("budgetDecisione.caption", { version: q.data.budget.version })}</caption>
+            <caption className="sr-only">{t("budgetDecisione.caption", { version: versionLabel(q.data.budget.version, q.data.budget.kind) })}</caption>
             <thead>
               <tr className="text-left text-[12px] text-muted">
                 <th className="border-b border-hair py-1 font-normal">{t("budgetDecisione.category")}</th>
@@ -55,7 +56,7 @@ export function BudgetInDecisione({ stepId }: { stepId: string }) {
           {q.data.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">
-                {t("budgetDecisione.vsPrevious", { version: q.data.previous.version, before: euro(q.data.previous.total_cents), after: euro(q.data.budget.total_cents) })}
+                {t("budgetDecisione.vsPrevious", { version: versionLabel(q.data.previous.version, q.data.previous.kind), before: euro(q.data.previous.total_cents), after: euro(q.data.budget.total_cents) })}
               </span>
               {q.data.changes.length === 0 ? (
                 <span className="text-muted">{t("budgetDecisione.noChanges")}</span>

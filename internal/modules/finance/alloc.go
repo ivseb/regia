@@ -572,7 +572,7 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 			}
 			n.ForecastCents = max(fc, n.CommittedCents)
 		} else {
-			n.SpentCents, n.OrdersCents, n.CommittedCents, n.ForecastCents = kidsSpent, kidsOrders, kidsCommitted, kidsForecast
+			n.SpentCents, n.OrdersCents, n.CommittedCents, n.ForecastCents = kidsSpent, kidsOrders, kidsCommitted+n.ownBudget, kidsForecast+max(n.ownForecast, n.ownBudget)
 		}
 		n.ResidualCents = n.AllocatedCents - n.CommittedCents
 	}
@@ -1303,6 +1303,12 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		if err != nil {
 			return err
 		}
+		// Un nodo di unità ripartisce parte dei soldi ai figli: ai budget diretti resta la riserva.
+		distributed, err := s.distributed(ctx, tx, allocID)
+		if err != nil {
+			return err
+		}
+		allocated -= distributed
 		var others, mine int64
 		if err := tx.QueryRow(ctx, `select
 			coalesce((select sum(`+effLine+`) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
@@ -1329,6 +1335,58 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 	})
 }
 
+// isOverAllocation: l'errore dice che il budget supera lo stanziamento del nodo.
+func isOverAllocation(err error) bool {
+	var ve *engine.ValidationError
+	return errors.As(err, &ve) && ve.Code == "validation.finance.budget_exceeds_allocation"
+}
+
+// distributed: quanto del nodo è già ripartito ai suoi figli.
+func (s *Service) distributed(ctx context.Context, tx pgx.Tx, id string) (int64, error) {
+	var v int64
+	err := tx.QueryRow(ctx, `select coalesce(sum(m.amount_cents), 0) from budget_movements m
+		join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id where c.parent_id::text = $1`, id).Scan(&v)
+	return v, err
+}
+
+// allocationProposal: il nodo che un budget nuovo propone, o il perché non ce n'è.
+type allocationProposal struct {
+	AllocationID string
+	Label        string
+	Reason       string // no_unit | no_node
+}
+
+// proposeAllocation cerca il nodo da cui un budget di richiesta attingerebbe: il nodo dell'unità richiedente nell'esercizio
+// (primo periodo non chiuso) o, se non c'è, quello della prima unità sopra di lei che ne ha uno. La lettura è completa
+// (la finanza decide il collegamento); non sposta nulla e non controlla se il budget ci sta (lo fa l'invio).
+func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, fyID string) (*allocationProposal, error) {
+	p := &allocationProposal{}
+	err := withFinance(ctx, tx, func() error {
+		var unit *string
+		if err := tx.QueryRow(ctx, "select requesting_unit_id::text from ext_demand where element_id::text = $1", elementID).Scan(&unit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if unit == nil {
+			p.Reason = "no_unit"
+			return nil
+		}
+		err := tx.QueryRow(ctx, `with recursive chain(id, parent_id, depth) as (
+				select o.id, o.parent_id, 0 from org_units o where o.id::text = $1
+				union all select o.id, o.parent_id, c.depth + 1 from org_units o join chain c on o.id = c.parent_id)
+			select a.id::text, u.name
+			from chain c join org_units u on u.id = c.id
+			join budget_allocations a on a.org_unit_id = c.id and a.kind = 'unit' and not a.archived
+			join budget_periods bp on bp.tenant_id = a.tenant_id and bp.id = a.period_id and bp.fiscal_year_id::text = $2 and bp.status <> 'closed'
+			order by c.depth, bp.start_date limit 1`, *unit, fyID).Scan(&p.AllocationID, &p.Label)
+		if errors.Is(err, pgx.ErrNoRows) {
+			p.Reason = "no_node"
+			return nil
+		}
+		return err
+	})
+	return p, err
+}
+
 // SetBudgetAllocation collega un budget di progetto a uno stanziamento (o lo scollega).
 func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.Actor, budgetID string, allocID *string) error {
 	if err := requireWrite(a); err != nil {
@@ -1345,7 +1403,7 @@ func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.A
 		return engine.InvalidCode("validation.finance.version_superseded", "status", "la versione è stata sostituita")
 	}
 	if allocID == nil || *allocID == "" {
-		if _, err := tx.Exec(ctx, "update budgets set allocation_id = null where id::text = $1", budgetID); err != nil {
+		if _, err := tx.Exec(ctx, "update budgets set allocation_id = null, allocation_auto = false, allocation_declined = true where id::text = $1", budgetID); err != nil {
 			return err
 		}
 		return s.aud(ctx, tx, a, "budget.allocation.unlink", "budget", budgetID, nil)
@@ -1358,7 +1416,7 @@ func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.A
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update budgets set allocation_id = $2 where id::text = $1", budgetID, *allocID); err != nil {
+	if _, err := tx.Exec(ctx, "update budgets set allocation_id = $2, allocation_auto = false where id::text = $1", budgetID, *allocID); err != nil {
 		return err
 	}
 	return s.aud(ctx, tx, a, "budget.allocation.link", "budget", budgetID, map[string]any{"allocation_id": *allocID})
@@ -1368,11 +1426,12 @@ func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.A
 func (s *Service) checkAllocationLink(ctx context.Context, tx pgx.Tx, allocID, elementID, fyID string) error {
 	var ok bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-		where a.id::text = $1 and a.kind = 'element' and a.element_id::text = $2 and p.fiscal_year_id::text = $3)`, allocID, elementID, fyID).Scan(&ok); err != nil {
+		where a.id::text = $1 and p.fiscal_year_id::text = $3
+		  and ((a.kind = 'element' and a.element_id::text = $2) or (a.kind = 'unit' and not a.archived)))`, allocID, elementID, fyID).Scan(&ok); err != nil {
 		return err
 	}
 	if !ok {
-		return engine.InvalidCode("validation.finance.allocation_wrong_node", "allocation_id", "lo stanziamento deve essere un nodo dell'elemento del budget, in un periodo dello stesso esercizio")
+		return engine.InvalidCode("validation.finance.allocation_wrong_node", "allocation_id", "lo stanziamento deve essere il nodo dell'elemento del budget o di un'unità, in un periodo dello stesso esercizio")
 	}
 	return nil
 }
@@ -1397,6 +1456,13 @@ type ElementAllocation struct {
 	// Mine: il totale del budget indicato nel periodo del nodo (0 senza budget); Linked: il budget è già collegato qui.
 	Mine   int64 `json:"mine_cents"`
 	Linked bool  `json:"linked"`
+	// Kind: «element» (il nodo del progetto) o «unit» (il nodo di un'unità, proposto dall'unità richiedente); Label è il nome
+	// dell'unità. Distributed: quanto del nodo è già ripartito ai figli (non resta ai budget diretti).
+	Kind        string `json:"kind"`
+	Label       string `json:"label"`
+	Distributed int64  `json:"distributed_cents"`
+	// Proposed: è il nodo che il sistema propone (l'unità richiedente, o la prima sopra di lei con un nodo).
+	Proposed bool `json:"proposed"`
 }
 
 // ElementAllocationsResult: le opzioni di collegamento di un elemento; LinkedHidden dice che il budget è collegato
@@ -1405,6 +1471,11 @@ type ElementAllocationsResult struct {
 	Items        []ElementAllocation `json:"items"`
 	LinkedID     *string             `json:"linked_id"`
 	LinkedHidden bool                `json:"linked_hidden"`
+	// AutoReason: perché non c'è un nodo proposto: no_unit (la richiesta non ha un'unità richiedente), no_node (né
+	// l'unità né quelle sopra hanno un nodo nell'esercizio), no_room (il nodo proposto non ha abbastanza residuo).
+	AutoReason string `json:"auto_reason"`
+	// Auto: il nodo collegato è stato proposto dall'unità richiedente.
+	Auto bool `json:"auto"`
 }
 
 // ElementAllocationQuery: Element è l'id o la chiave (SPAZIO-N); FiscalYear restringe ai periodi dell'esercizio;
@@ -1438,7 +1509,11 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	if elementID == "" {
 		return res, nil
 	}
-	rows, err := tx.Query(ctx, `select a.id::text, p.id::text, p.name, coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
+	rows, err := tx.Query(ctx, `with recursive chain(id, parent_id, depth) as (
+			select o.id, o.parent_id, 0 from org_units o
+			 where o.id = (select d.requesting_unit_id from ext_demand d where d.element_id::text = $1)
+			union all select o.id, o.parent_id, c.depth + 1 from org_units o join chain c on o.id = c.parent_id)
+		select a.id::text, p.id::text, p.name, coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
 			f.name, f.id::text, p.status, p.start_date, p.end_date,
 			coalesce((select sum(`+effLine+`) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 			          where b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast' and b.id::text <> $3
@@ -1446,23 +1521,39 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 			            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0),
 			coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id::text = $3
 			          and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0),
-			a.id::text = $4
+			a.id::text = $4, a.kind, coalesce(u.name, ''),
+			coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
+			          where c.parent_id = a.id), 0),
+			coalesce((select c.depth from chain c where c.id = a.org_unit_id), -1)
 		from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 		join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
-		where a.element_id::text = $1 and ($2 = '' or f.id::text = $2) and (a.id::text = $4 or (not a.archived and p.status <> 'closed'))
-		order by p.start_date`, elementID, q.FiscalYear, q.BudgetID, deref(linked))
+		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
+		where (a.element_id::text = $1 or (a.kind = 'unit' and a.org_unit_id in (select id from chain)))
+		  and ($2 = '' or f.id::text = $2) and (a.id::text = $4 or (not a.archived and p.status <> 'closed'))
+		order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 0), p.start_date`, elementID, q.FiscalYear, q.BudgetID, deref(linked))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	bestDepth := -1
 	for rows.Next() {
 		var o ElementAllocation
 		var ps, pe time.Time
-		if err := rows.Scan(&o.ID, &o.PeriodID, &o.Period, &o.Allocated, &o.FiscalYear, &o.FiscalYearI, &o.PeriodStatus, &ps, &pe, &o.Others, &o.Mine, &o.Linked); err != nil {
+		var depth int
+		if err := rows.Scan(&o.ID, &o.PeriodID, &o.Period, &o.Allocated, &o.FiscalYear, &o.FiscalYearI, &o.PeriodStatus, &ps, &pe, &o.Others, &o.Mine, &o.Linked,
+			&o.Kind, &o.Label, &o.Distributed, &depth); err != nil {
 			return nil, err
 		}
 		o.StartDate, o.EndDate = ps.Format("2006-01-02"), pe.Format("2006-01-02")
-		o.Available = o.Allocated - o.Others
+		o.Available = o.Allocated - o.Distributed - o.Others
+		// Il nodo proposto: quello dell'unità più vicina alla richiesta (a parità, il primo periodo non chiuso).
+		if o.Kind == "unit" && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
+			bestDepth = depth
+			for i := range res.Items {
+				res.Items[i].Proposed = false
+			}
+			o.Proposed = true
+		}
 		res.Items = append(res.Items, o)
 	}
 	if err := rows.Err(); err != nil {
@@ -1475,6 +1566,32 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 			return nil, err
 		}
 		res.Items[i].Path = path
+	}
+	// Perché non c'è un nodo proposto (solo per un budget non ancora collegato).
+	if res.LinkedID == nil {
+		var proposed *ElementAllocation
+		for i := range res.Items {
+			if res.Items[i].Proposed {
+				proposed = &res.Items[i]
+			}
+		}
+		var unit *string
+		if err := tx.QueryRow(ctx, "select requesting_unit_id::text from ext_demand where element_id::text = $1", elementID).Scan(&unit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		switch {
+		case unit == nil:
+			res.AutoReason = "no_unit"
+		case proposed == nil:
+			res.AutoReason = "no_node"
+		case q.BudgetID != "" && proposed.Mine > proposed.Available:
+			res.AutoReason = "no_room"
+		}
+	}
+	if q.BudgetID != "" {
+		if err := tx.QueryRow(ctx, "select allocation_auto from budgets where id::text = $1", q.BudgetID).Scan(&res.Auto); err != nil {
+			return nil, err
+		}
 	}
 	if linked != nil {
 		res.LinkedHidden = true

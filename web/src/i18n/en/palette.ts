@@ -38,7 +38,6 @@ export default {
   "palette.hints": "↑ ↓ to choose · Enter to run · Esc to close",
   "palette.page.dashboard": "Dashboard",
   "palette.page.roadmap": "Roadmap",
-  "palette.page.ranking": "Ranking",
   "palette.page.governance": "Governance",
   "palette.page.approvals": "My approvals",
   "palette.page.reviews": "My reviews",
@@ -86,5 +85,4 @@ export default {
   "palette.page.people": "People and access",
   "palette.page.webhook": "Webhook",
   "palette.page.audit": "Audit log",
-  "palette.page.cabina": "Portfolio cockpit",
 } satisfies Translation<typeof it>;

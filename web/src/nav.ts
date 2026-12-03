@@ -77,8 +77,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/richieste", label: names.plural("business_request", tr("shell.nav.requests")) },
     { to: "/cruscotto", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
-    { to: "/graduatoria", label: tr("shell.nav.ranking") },
-    { to: "/cabina", label: tr("shell.nav.cabina") },
+    { to: "/cabina", label: tr("shell.menu.portfolio") },
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
     // «Comitati», non come terza scheda del Portafoglio (verifica per compiti).
     me?.active_tenant?.committees
@@ -266,7 +265,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 
 /** Pagine che escono dal menu: si raggiungono dalle testate delle pagine e da ⌘K. */
 const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo"]);
-const PORTFOLIO = ["/graduatoria", "/cabina", "/governance"];
+const PORTFOLIO = ["/cabina", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
