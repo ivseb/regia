@@ -51,27 +51,34 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
   const fkey = fname.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/fields", { key: fkey, name: fname, data_type: "string" });
   await call(page.request, "PUT", `/api/v1/fields/${fkey}/types/business_request`, {});
+  // Il campo nuovo vale per tutte le richieste della demo condivisa: alla fine si toglie, anche se il test
+  // fallisce, altrimenti cambia i moduli del portale degli altri test che girano in parallelo.
+  try {
 
-  await page.goto(`/processi/${key}`);
-  await page.getByTestId("azione-campo").click();
-  await expect(page).toHaveURL(/\/configurazione\/azioni\/campo\?oggetto=/);
-  // L'oggetto è già scelto; la pagina sta in colonna.
-  await expect.poll(async () => valoreScelto(page.getByLabel("Quale processo"))).toBe(key);
-  await expectNoHorizontalScroll(page);
-  await expect(page.getByRole("button", { name: "Avanti" })).toBeDisabled();
+    await page.goto(`/processi/${key}`);
+    await page.getByTestId("azione-campo").click();
+    await expect(page).toHaveURL(/\/configurazione\/azioni\/campo\?oggetto=/);
+    // L'oggetto è già scelto; la pagina sta in colonna.
+    await expect.poll(async () => valoreScelto(page.getByLabel("Quale processo"))).toBe(key);
+    await expectNoHorizontalScroll(page);
+    await expect(page.getByRole("button", { name: "Avanti" })).toBeDisabled();
 
-  await scegli(page.getByLabel("Per entrare in quale fase"), "Triage");
-  await scegli(page.getByLabel("Quale campo"), fname);
-  await page.getByRole("button", { name: "Avanti" }).click();
-  await expect(page.getByTestId("azione-frasi")).toContainText(`bisognerà compilare il campo «${fname}»`);
-  await expectNoHorizontalScroll(page);
+    await scegli(page.getByLabel("Per entrare in quale fase"), "Triage");
+    await scegli(page.getByLabel("Quale campo"), fname);
+    await page.getByRole("button", { name: "Avanti" }).click();
+    await expect(page.getByTestId("azione-frasi")).toContainText(`bisognerà compilare il campo «${fname}»`);
+    await expectNoHorizontalScroll(page);
 
-  await page.getByRole("button", { name: "Conferma e applica" }).click();
-  await expect(page.getByRole("heading", { name: "Fatto" })).toBeVisible();
-  const dopo = await call(page.request, "GET", `/api/v1/processes/${key}`);
-  const gate = (dopo.current.gates as { key: string; condition: string }[]).find((g) => g.key.startsWith("richiesto_"));
-  expect(gate?.condition).toBe(`${fkey}: presente`);
-  await expectNoHorizontalScroll(page);
+    await page.getByRole("button", { name: "Conferma e applica" }).click();
+    await expect(page.getByRole("heading", { name: "Fatto" })).toBeVisible();
+    const dopo = await call(page.request, "GET", `/api/v1/processes/${key}`);
+    const gate = (dopo.current.gates as { key: string; condition: string }[]).find((g) => g.key.startsWith("richiesto_"));
+    expect(gate?.condition).toBe(`${fkey}: presente`);
+    await expectNoHorizontalScroll(page);
+  } finally {
+    await page.request.delete(`/api/v1/fields/${fkey}/types/business_request`);
+    await page.request.patch(`/api/v1/processes/${key}`, { data: { archived: true } });
+  }
 });
 
 test("le azioni non compaiono a chi non può farle", async ({ page }) => {
