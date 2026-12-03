@@ -268,7 +268,7 @@ export const eaApi = {
 
   diagrams: () => call<{ items: Diagram[] }>("GET", `${B}/diagrams`),
   diagram: (id: string) => call<DiagramView>("GET", `${B}/diagrams/${q(id)}`),
-  generateC4: (root_id: string, level: C4Level) => call<DiagramView>("POST", `${B}/diagrams/c4`, { root_id, level }),
+  generateC4: (root_id: string, level: C4Level, name?: string) => call<DiagramView>("POST", `${B}/diagrams/c4`, { root_id, level, name }),
   createDiagram: (d: DiagramInput) => call<DiagramView>("POST", `${B}/diagrams`, d),
   updateDiagram: (id: string, d: DiagramInput) => call<DiagramView>("PUT", `${B}/diagrams/${q(id)}`, d),
   deleteDiagram: (id: string) => call<void>("DELETE", `${B}/diagrams/${q(id)}`),

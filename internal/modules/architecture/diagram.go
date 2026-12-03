@@ -158,6 +158,15 @@ func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return v, nil
 }
 
+func isC4Kind(k string) bool {
+	return k == C4Context || k == C4Container || k == C4Component
+}
+
+// errC4Generate: i diagrammi C4 si calcolano dal modello (POST /diagrams/c4), non si disegnano a mano.
+func errC4Generate() error {
+	return engine.InvalidCode("validation.architecture.c4_generate", "kind", "i diagrammi C4 si generano da un'applicazione o da un asset logico (POST /api/v1/architecture/diagrams/c4 con root_id e level)")
+}
+
 type DiagramInput struct {
 	Name        *string        `json:"name"`
 	Kind        *string        `json:"kind"`
@@ -284,6 +293,9 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := in.validate(); err != nil {
 		return nil, err
 	}
+	if isC4Kind(*in.Kind) && in.Layout.C4 == nil {
+		return nil, errC4Generate()
+	}
 	if err := checkNodes(ctx, tx, in.Layout); err != nil {
 		return nil, err
 	}
@@ -314,7 +326,8 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	var version int
-	err := tx.QueryRow(ctx, `select version from diagrams where id = $1 for update`, id).Scan(&version)
+	var kind string
+	err := tx.QueryRow(ctx, `select version, kind from diagrams where id = $1 for update`, id).Scan(&version, &kind)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -323,6 +336,10 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if in.Version != version {
 		return nil, engine.ErrConflict
+	}
+	// Un diagramma libero non diventa C4 cambiando il tipo: il C4 si genera dall'elemento.
+	if in.Kind != nil && *in.Kind != kind && isC4Kind(*in.Kind) {
+		return nil, errC4Generate()
 	}
 	var layout any
 	if in.Layout != nil {

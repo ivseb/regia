@@ -14,6 +14,7 @@ export default {
   "errors.validation.architecture.c4_hidden_too_many": "Troppi nodi nascosti.",
   "errors.validation.architecture.c4_level_invalid": "Questo livello non vale per {type}.",
   "errors.validation.architecture.c4_root_invalid": "L'elemento non è un'applicazione o un asset logico del grafo.",
+  "errors.validation.architecture.c4_generate": "I diagrammi C4 si generano da un'applicazione o da un asset logico: scegli l'elemento invece di disegnarlo a mano.",
   "errors.validation.architecture.capability_cycle": "Una capability non può stare dentro sé stessa o una sua sotto-capability.",
   "errors.validation.architecture.capability_depth": "Troppi livelli: al massimo {max}.",
   "errors.validation.architecture.capability_parent": "Padre non valido: {detail}",

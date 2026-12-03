@@ -9,7 +9,7 @@ import { ApiError } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
 import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../../ui";
-import { canWriteEA, eaApi, type DiagramLayout, type DiagramNote, type DiagramView, type EdgeType, type GraphNode } from "../../eaApi";
+import { canWriteEA, eaApi, type C4Level, type DiagramLayout, type DiagramNote, type DiagramView, type EdgeType, type GraphNode } from "../../eaApi";
 import { forceLayout, short, type Pos } from "./graphModel";
 import { COLOR_MODES, LEGENDS, NODE_R, edgeDash, exportPNG, exportSVG, fileName, nodeFill, shapePath, useViewport, type ColorMode } from "./canvas";
 import { EaPage } from "./tabs";
@@ -41,17 +41,42 @@ const KINDS = {
   },
 } as Record<string, string>;
 
+// I tipi C4 non si disegnano a mano: Regia li calcola da un elemento (c4.go). Per ciascun
+// livello, i tipi di elemento da cui si parte.
+const C4_LEVEL: Record<string, C4Level> = { c4_context: "context", c4_container: "container", c4_component: "component" };
+const C4_ROOTS: Record<C4Level, string[]> = {
+  context: ["application", "logical_asset"],
+  container: ["application"],
+  component: ["logical_asset"],
+};
+
+// Tipi tra cui scegliere nell'editor di un diagramma libero: niente C4, salvo che il
+// diagramma lo abbia già (diagrammi creati prima che il C4 si generasse).
+function freeKinds(current: string) {
+  return Object.entries(KINDS).filter(([k]) => !C4_LEVEL[k] || k === current);
+}
+
 export function DiagramsPage() {
   const t = useT();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = canWriteEA(perms);
   const nav = useNavigate();
+  const qc = useQueryClient();
   const list = useQuery({ queryKey: ["ea", "diagrams"], queryFn: eaApi.diagrams });
   const [name, setName] = useState("");
   const [kind, setKind] = useState("dependency");
+  const [root, setRoot] = useState("");
+  const [rootError, setRootError] = useState(false);
+  const level = C4_LEVEL[kind];
+  const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite && !!level });
+  const roots = level ? (graph.data?.nodes ?? []).filter((n) => C4_ROOTS[level].includes(n.type)) : [];
   const create = useInvioUnico({
-    mutationFn: () => eaApi.createDiagram({ name, kind, layout: { nodes: [], notes: [] } }),
-    onSuccess: (d) => nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } }),
+    mutationFn: (rootId: string | null) =>
+      rootId && level ? eaApi.generateC4(rootId, level, name.trim() || undefined) : eaApi.createDiagram({ name, kind, layout: { nodes: [], notes: [] } }),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
+      nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+    },
   });
   return (
     <EaPage active="diagrammi" title={t("altro.ea.diag.title")}>
@@ -61,16 +86,36 @@ export function DiagramsPage() {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate();
+            if (!level) {
+              create.mutate(null);
+              return;
+            }
+            const q = root.trim().toLowerCase();
+            const n = roots.find((x) => x.name.toLowerCase() === q || x.key.toLowerCase() === q || x.code?.toLowerCase() === q);
+            setRootError(!n);
+            if (n) create.mutate(n.id);
           }}
         >
           <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
             <span className="label">{t("altro.ea.diag.new")}</span>
-            <input className="field" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("altro.ea.diag.newPlaceholder")} />
+            <input
+              className="field"
+              required={!level}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={level ? t("altro.ea.diag.c4NamePlaceholder") : t("altro.ea.diag.newPlaceholder")}
+            />
           </label>
           <label className="flex w-52 flex-col gap-1">
             <span className="label">{t("altro.ea.diag.kind")}</span>
-            <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <Select
+              className="field"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setRootError(false);
+              }}
+            >
               {Object.entries(KINDS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -78,10 +123,41 @@ export function DiagramsPage() {
               ))}
             </Select>
           </label>
+          {level && (
+            <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
+              <span className="label">{level === "component" ? t("altro.ea.diag.c4RootAsset") : level === "container" ? t("altro.ea.diag.c4RootApp") : t("altro.ea.diag.c4Root")}</span>
+              <input
+                className="field"
+                required
+                list="ea-diag-radici"
+                value={root}
+                aria-invalid={rootError || undefined}
+                aria-describedby={rootError ? "ea-diag-radice-errore" : undefined}
+                onChange={(e) => {
+                  setRoot(e.target.value);
+                  setRootError(false);
+                }}
+                placeholder={t("altro.ea.diag.c4RootPlaceholder")}
+              />
+              <datalist id="ea-diag-radici">
+                {roots.slice(0, 3000).map((n) => (
+                  <option key={n.id} value={n.name}>
+                    {n.key}
+                  </option>
+                ))}
+              </datalist>
+            </label>
+          )}
           <button className="btn btn-primary" disabled={create.isPending}>
-            {t("altro.ea.diag.create")}
+            {level ? t("altro.ea.diag.c4Generate") : t("altro.ea.diag.create")}
           </button>
           <div className="basis-full">
+            {level && !rootError && <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("altro.ea.diag.c4Hint")}</p>}
+            {rootError && (
+              <p id="ea-diag-radice-errore" className="m-0 text-[12.5px] text-danger">
+                {level === "component" ? t("altro.ea.diag.c4RootMissingAsset") : level === "container" ? t("altro.ea.diag.c4RootMissingApp") : t("altro.ea.diag.c4RootMissing")}
+              </p>
+            )}
             <ErrorNote error={create.error} />
           </div>
         </form>
@@ -446,7 +522,7 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
                   setDirty(true);
                 }}
               >
-                {Object.entries(KINDS).map(([k, v]) => (
+                {freeKinds(diagram.kind).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
                   </option>

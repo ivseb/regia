@@ -243,6 +243,14 @@ func TestDiagrammiC4(t *testing.T) {
 	if n := len(eaList(hid["c4"].(map[string]any)["nodes"])); n != len(eaList(c4["nodes"]))+1 {
 		t.Fatalf("nodo nascosto ancora presente: %d", n)
 	}
+
+	// Un C4 non si disegna a mano: né creandolo vuoto né cambiando il tipo di un diagramma libero.
+	arch.do("POST", base+"/diagrams", map[string]any{"name": "C4 a mano", "kind": "c4_context"}, http.StatusUnprocessableEntity)
+	free := arch.do("POST", base+"/diagrams", map[string]any{"name": "Libero", "kind": "free"}, http.StatusCreated)
+	arch.do("PUT", base+"/diagrams/"+free["id"].(string), map[string]any{"kind": "c4_container", "version": free["version"]}, http.StatusUnprocessableEntity)
+	arch.do("PUT", base+"/diagrams/"+free["id"].(string), map[string]any{"kind": "dependency", "version": free["version"]}, http.StatusOK)
+	// Il C4 generato si salva ancora con il suo tipo.
+	arch.do("PUT", base+"/diagrams/"+ctx1["id"].(string), map[string]any{"kind": "c4_context", "version": hid["version"]}, http.StatusOK)
 }
 
 // Costo del calcolo dei permessi (caricamento del principal a ogni richiesta): la query

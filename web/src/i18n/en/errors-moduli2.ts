@@ -14,6 +14,7 @@ export default {
   "errors.validation.architecture.c4_hidden_too_many": "Too many hidden nodes.",
   "errors.validation.architecture.c4_level_invalid": "This level doesn't apply to {type}.",
   "errors.validation.architecture.c4_root_invalid": "The item is not an application or a logical asset of the graph.",
+  "errors.validation.architecture.c4_generate": "C4 diagrams are generated from an application or a logical asset: pick the item instead of drawing it by hand.",
   "errors.validation.architecture.capability_cycle": "A capability can't sit inside itself or one of its sub-capabilities.",
   "errors.validation.architecture.capability_depth": "Too many levels: at most {max}.",
   "errors.validation.architecture.capability_parent": "Invalid parent: {detail}",
