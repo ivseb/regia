@@ -9,7 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
 import { fieldsApi, type LinkedElement } from "../fieldsApi";
-import { CustomFields, useCanWrite, useSaveField } from "../fields";
+import { CustomFields, useCanWrite, useClosedReadOnly, useSaveField } from "../fields";
+import { hasDataElsewhere } from "./CampiAltrove";
 import { Markdown } from "../markdown";
 import { ConfidentialLabel } from "../riservatezza";
 import { ConfidentialSide } from "./Riservatezza";
@@ -197,7 +198,9 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   const has = (k: TabKey) => tabs.some((t) => t.key === k);
   if (window.location.hash === "#commenti") return "attivita";
   if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
-  if ((d.element.type === "incident" || d.element.type === "control" || d.element.type === "bia" || d.element.type === "resilience_test" || d.element.type === "test_case") && has("dettagli")) return "dettagli";
+  // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
+  // la sostanza sta lì, non nei commenti.
+  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case") && has("dettagli")) return "dettagli";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (d.element.type === "business_request" && mine.size > 0 && [...mine].every((r) => r === "requester" || r === "business_owner") && has("stato")) return "stato";
   if (mine.has("compliance") && has("gate")) return "gate";
@@ -280,9 +283,10 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
               <WorkDoneNow detail={d} />
             </Suspense>
           )}
-          <CardAssistantGate detail={d} onTab={onTab} />
-          {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. */}
+          {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. Altrimenti la
+              descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. */}
           {active !== "sintesi" && <Description detail={d} />}
+          <CardAssistantGate detail={d} onTab={onTab} />
           {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
           {d.element.type === "epic" && d.element.key && (
             <Suspense fallback={null}>
@@ -334,6 +338,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const key = el.key || el.id;
   const refresh = useRefreshElement(key);
   const narrow = useNarrow();
+  const closedReadOnly = useClosedReadOnly(detail);
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
   const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide));
   // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
@@ -394,6 +399,11 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
         </span>
       </div>
       <Title detail={detail} />
+      {closedReadOnly && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="chiuso-sola-lettura">
+          {t("accordatura.a.closed")}
+        </p>
+      )}
       {detail.element.confidential && <ConfidentialLabel />}
       {detail.demand?.is_mandatory && (
         <span className="self-start border border-flag px-1.5 py-px text-[12px] font-semibold text-flag">

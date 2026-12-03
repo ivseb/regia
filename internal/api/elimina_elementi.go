@@ -15,7 +15,7 @@ import (
 // Eliminare gli elementi di catalogo rimasti (verifica di usabilità, F20): applicazioni, asset
 // logici, rischi, controlli e fornitori ICT creati per errore o doppi dopo un import.
 //
-// Si elimina solo ciò che non ha storia: niente commenti, allegati, approvazioni, ore, elementi
+// Si elimina solo ciò che non ha storia: ancora nella fase iniziale, senza collegamenti, commenti, allegati, approvazioni, ore, elementi
 // figli, evidenze (per un controllo) o rilasci in produzione (per un'applicazione). Chi ha storia
 // si chiude con il suo processo, così resta tracciato. L'eliminazione è logica (deleted_at, come
 // per i lavori): l'elemento sparisce dagli elenchi e dalle ricerche, il registro di audit dice chi
@@ -83,6 +83,18 @@ func (s *Server) checkDeletion(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := tx.QueryRow(ctx, `select count(*) from relations where source_id = $1 or target_id = $1`, el.ID).Scan(&c.Relations); err != nil {
 		return nil, err
+	}
+	// Un collegamento è già un uso (un fornitore che serve un'applicazione, un rischio sull'asset).
+	if c.Relations > 0 {
+		c.Blockers = append(c.Blockers, DeletionBlocker{Code: "relations", Count: c.Relations})
+	}
+	// Fuori dalla fase iniziale (in lavorazione, chiuso) l'elemento ha già un percorso: non è un errore di inserimento.
+	initial, err := s.eng.InInitialPhase(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	if !initial {
+		c.Blockers = append(c.Blockers, DeletionBlocker{Code: "phase", Count: 1})
 	}
 	c.CanDelete = c.Allowed && len(c.Blockers) == 0
 	return c, nil

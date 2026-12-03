@@ -261,6 +261,22 @@ func TestUsabilita4B(t *testing.T) {
 			t.Fatal("l'applicazione eliminata non compare nel catalogo")
 		}
 	}
+	// --- Accordatura A: l'eliminazione si offre solo nella fase iniziale; un elemento chiuso non si modifica da qui.
+	rkKey := rk["key"].(string)
+	if ch := admin.do("GET", "/api/v1/elements/"+rkKey+"/deletion", nil, http.StatusOK); ch["can_delete"] != true {
+		t.Fatalf("un rischio appena segnalato si elimina: %v", ch)
+	}
+	rkID := obj(admin.do("GET", "/api/v1/elements/"+rkKey, nil, http.StatusOK)["element"])["id"].(string)
+	admin.do("POST", "/api/v1/elements/"+rkID+"/transitions", map[string]any{"to": "Chiuso", "comment": "L'applicazione è dismessa"}, http.StatusOK)
+	if ch := admin.do("GET", "/api/v1/elements/"+rkKey+"/deletion", nil, http.StatusOK); ch["can_delete"] != false ||
+		obj(list(ch["blockers"])[0])["code"] != "phase" {
+		t.Fatalf("un rischio fuori dalla fase iniziale non si elimina: %v", ch)
+	}
+	closed := admin.do("GET", "/api/v1/elements/"+rkKey, nil, http.StatusOK)
+	cv := obj(closed["element"])
+	if got := admin.do("PATCH", "/api/v1/elements/"+cv["id"].(string), map[string]any{"version": cv["version"], "title": "Da riaprire"}, http.StatusUnprocessableEntity); got["code"] != "validation.element.closed" {
+		t.Fatalf("un elemento chiuso non si modifica: %v", got)
+	}
 	tm := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Team doppio"}, http.StatusCreated)
 	tmID := tm["id"].(string)
 	u["dm"].do("POST", "/api/v1/teams/"+tmID+"/archive", map[string]any{"archived": true}, http.StatusForbidden)

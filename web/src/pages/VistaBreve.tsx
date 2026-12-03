@@ -9,6 +9,10 @@ import type { ElementDetail, Stakeholder } from "../api";
 import { schedaApi, type RequestSummary, type SummaryAction } from "../schedaApi";
 import { projectsApi, projectKeys, type Overview } from "../projectsApi";
 import { dafareApi } from "../dafareApi";
+import { percorsoApi, type PcTodo, type Percorso } from "../percorsoApi";
+import { primaryFirst } from "../transitions";
+import { lookup } from "../i18n/core";
+import { useStateName } from "../stateLabels";
 import { reportsOf, RAG_LABEL, type RAG } from "../reportApi";
 import { ErrorNote, Loading, SectionTitle, date, euro, euroRange } from "../ui";
 import { useT } from "../i18n/react";
@@ -68,6 +72,64 @@ function NothingForYou({ next }: { next?: string }) {
       </p>
       {next && <p className="m-0 text-[12.5px] text-muted">{next}</p>}
     </div>
+  );
+}
+
+/** Porta ai pulsanti dei passaggi, in testata: lì si fa ciò che la riga «Tocca a te» annuncia. */
+function GoToButtons() {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="btn btn-primary touch-44"
+      onClick={() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        (document.querySelector<HTMLElement>("header button.btn-primary") ?? document.querySelector<HTMLElement>("header button:not([aria-pressed])"))?.focus({ preventScroll: true });
+      }}
+    >
+      {t("accordatura.a.goTop")}
+    </button>
+  );
+}
+
+const NOT_AN_ACTION = ["decide", "nudge_approval", "nothing"];
+
+/**
+ * Le cose «che toccano a te» secondo il Percorso (stessa fonte di «Cosa faccio adesso»): far avanzare la
+ * richiesta, compilare o esaminare un parere. La decisione ha la sua riga (MyDecision) e sollecitare
+ * un'approvazione non è un obbligo.
+ */
+function PercorsoTodos({ p, onTab }: { p: Percorso; onTab: (t: TabKey) => void }) {
+  const t = useT();
+  const stateName = useStateName();
+  const mine = p.todo.filter((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
+  const text = (d: PcTodo): string => {
+    if (d.kind === "advance") return t("accordatura.a.canAdvance", { phase: stateName(d.detail ?? "", p.phases.find((x) => x.name === d.detail)?.labels) });
+    if (d.kind === "unblock") return t("accordatura.a.canUnblock");
+    return lookup(`percorso.richiesta.todo.${d.kind}`, { detail: d.detail ?? "", who: d.who ?? "", key: d.key ?? "", count: d.count ?? 0 }) ?? "";
+  };
+  return (
+    <>
+      {mine.map((d, i) => (
+        <Todo
+          key={`${d.kind}-${d.key ?? ""}-${i}`}
+          text={text(d)}
+          action={
+            d.kind === "advance" || d.kind === "unblock" ? (
+              <GoToButtons />
+            ) : d.link?.startsWith("/valutazioni/") && d.key ? (
+              <Link to="/valutazioni/$key" params={{ key: d.key }} className="btn touch-44 no-underline">
+                {lookup(`percorso.richiesta.act.${d.kind}`) ?? ""}
+              </Link>
+            ) : d.tab ? (
+              <button type="button" className="btn touch-44" onClick={() => onTab(d.tab as TabKey)}>
+                {lookup(`percorso.richiesta.act.${d.kind}`) ?? ""}
+              </button>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
   );
 }
 
@@ -155,9 +217,12 @@ function ShowAll({ onFull }: { onFull: () => void }) {
 export function RequestBrief({ detail, onTab, onFull }: { detail: ElementDetail; onTab: (t: TabKey) => void; onFull: () => void }) {
   const key = detail.element.key || detail.element.id;
   const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => schedaApi.request(key) });
-  if (q.isPending) return <Loading className="text-muted" />;
+  // Lo stesso Percorso del pannello «Cosa faccio adesso» (stessa chiave: una richiesta sola): se non arriva, la vista
+  // breve resta com'era, solo senza i passaggi.
+  const pc = useQuery({ queryKey: ["element", key, "percorso"], queryFn: () => percorsoApi.get(key), retry: false });
+  if (q.isPending || pc.isPending) return <Loading className="text-muted" />;
   if (!q.data) return <ErrorNote error={q.error} />;
-  return <RequestBriefBody detail={detail} s={q.data} onTab={onTab} onFull={onFull} />;
+  return <RequestBriefBody detail={detail} s={q.data} pc={pc.data} onTab={onTab} onFull={onFull} />;
 }
 
 const requestReports = reportsOf("request");
@@ -181,7 +246,7 @@ function LastReport({ refKey, kind }: { refKey: string; kind: "request" | "proje
   );
 }
 
-function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail; s: RequestSummary; onTab: (t: TabKey) => void; onFull: () => void }) {
+function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDetail; s: RequestSummary; pc?: Percorso; onTab: (t: TabKey) => void; onFull: () => void }) {
   const t = useT();
   const d = detail.demand;
   const key = detail.element.key || detail.element.id;
@@ -190,6 +255,7 @@ function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail;
   // Un passaggio bloccato si legge in cima, sotto i pulsanti, con il rimedio: qui solo il rimando (è dell'attore).
   const { rest: others, blocked } = withoutBlocked(s.missing.filter((a) => !a.mine && a.kind !== "decision"));
   const next = others[0];
+  const hasPercorsoTodo = !!pc?.todo.some((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
   const deadline = d?.regulatory_deadline ?? d?.desired_date ?? null;
   const budget = s.budget;
   return (
@@ -206,11 +272,12 @@ function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail;
       </Part>
 
       <Part title={t("vistaBreve.mine")} id="breve-mio">
-        {mine.length === 0 && !decision && !blocked ? (
+        {mine.length === 0 && !decision && !blocked && !hasPercorsoTodo ? (
           <NothingForYou next={next ? `${actionText(next)}${next.who ? ` · ${t("scheda.who", { who: next.who })}` : ""}` : undefined} />
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
             <MyDecision detail={detail} onTab={onTab} />
+            {pc && <PercorsoTodos p={pc} onTab={onTab} />}
             {mine.map((a: SummaryAction, i) => (
               <Todo key={`${a.kind}-${i}`} text={actionText(a)} action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />} />
             ))}
@@ -291,6 +358,10 @@ function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail;
   const decision = detail.approvals.some((r) => r.status === "pending" && r.steps.some((x) => x.can_decide));
   const b = n.budget;
   const target = o.project.target;
+  // Il passaggio principale che la persona può fare (lo stesso in testata) e ciò che non torna nel progetto.
+  const step = primaryFirst(detail.transitions)[0];
+  const canStep = !!step && step.forward !== false && step.blocked.length === 0;
+  const coherence = n.coherence ?? [];
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
       <Part title={t("vistaBreve.how")} id="breve-come">
@@ -314,11 +385,19 @@ function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail;
       </Part>
 
       <Part title={t("vistaBreve.mine")} id="breve-mio">
-        {!decision && toDecide === 0 ? (
+        {!decision && toDecide === 0 && !canStep && coherence.length === 0 ? (
           <NothingForYou />
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
             <MyDecision detail={detail} onTab={onTab} />
+            {canStep && <Todo text={t("accordatura.a.canDo", { step: step!.label })} action={<GoToButtons />} />}
+            {coherence.map((c) => (
+              <Todo
+                key={c.code + (c.ref?.id ?? "")}
+                text={t(`progetti.coerenza.${c.code}`, { count: c.count, key: c.ref?.key ?? "", state: c.state ?? "", date: c.date ? date(c.date) : "" })}
+                sub={c.ref ? <Link to="/e/$key" params={{ key: c.ref.key }} className="text-accent">{c.ref.title}</Link> : undefined}
+              />
+            ))}
             {toDecide > 0 && (
               <Todo
                 text={t("vistaBreve.claims", { count: toDecide })}
