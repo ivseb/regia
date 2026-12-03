@@ -116,7 +116,13 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		if warnings, err = s.transitionWarnings(ctx, tx, el, step); err != nil {
 			return nil, err
 		}
-		if comment == "" && warningsNeedReason(warnings) {
+		// I blocchi dei moduli fermano il passaggio come un controllo non superato.
+		var blocks []TransitionWarning
+		warnings, blocks = splitBlocks(warnings)
+		for _, b := range blocks {
+			failed = append(failed, b.Message)
+		}
+		if len(blocks) == 0 && comment == "" && warningsNeedReason(warnings) {
 			return nil, InvalidParams("validation.transition_warning_reason", "comment", map[string]any{"warnings": warningMessages(warnings)},
 				"per procedere scrivi perché: %s", strings.Join(warningMessages(warnings), "; "))
 		}
@@ -301,7 +307,11 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 				return nil, err
 			}
 			v.Gates = append(v.Gates, warningGates(ws)...)
-			v.CommentRequired = v.CommentRequired || warningsNeedReason(ws)
+			warns, blocks := splitBlocks(ws)
+			for _, b := range blocks {
+				v.Blocked = append(v.Blocked, b.Message)
+			}
+			v.CommentRequired = v.CommentRequired || warningsNeedReason(warns)
 		}
 		for _, g := range gates {
 			if !g.Passed {

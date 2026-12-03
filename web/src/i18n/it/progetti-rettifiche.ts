@@ -13,7 +13,7 @@ export default {
   "progetti.rettifiche.revoke.claimHelp": "Il SAL torna respinto: non conta più per l'avanzamento né per gli importi, e il fornitore ne dichiara uno nuovo con i numeri giusti. Il contatto del fornitore riceve un avviso.",
   "progetti.rettifiche.revoke.deliverableHelp": "Il deliverable torna da consegnare e il fornitore lo consegna di nuovo. Il contatto del fornitore riceve un avviso.",
 
-  "progetti.rettifiche.contact.noSupplier": "Il contatto è la persona del fornitore che dichiara i SAL e consegna i deliverable. Il fornitore del work package si sceglie nella scheda della voce.",
+  "progetti.rettifiche.contact.noSupplier": "Il contatto è la persona del fornitore che dichiara i SAL e consegna i deliverable. Scegli il fornitore qui sopra.",
   "progetti.rettifiche.contact.invitedNote": "{name} è invitata e non ha ancora accettato: il ruolo sul work package lo trova quando entra.",
   "progetti.rettifiche.contact.invite": "Invita il contatto del fornitore",
   "progetti.rettifiche.contact.inviteHelp": "Se la persona non è ancora in Regia, la inviti da qui: entra con il solo ruolo di contatto su questo work package e non vede il resto dell'organizzazione. Gli amministratori ricevono un avviso.",

@@ -14,7 +14,7 @@ export default {
   "progetti.rettifiche.revoke.claimHelp": "The progress claim goes back to rejected: it no longer counts for progress or amounts, and the supplier submits a new one with the right figures. The supplier contact is notified.",
   "progetti.rettifiche.revoke.deliverableHelp": "The deliverable goes back to be delivered and the supplier delivers it again. The supplier contact is notified.",
 
-  "progetti.rettifiche.contact.noSupplier": "The contact is the supplier's person who submits progress claims and delivers deliverables. The work package's supplier is chosen on the item page.",
+  "progetti.rettifiche.contact.noSupplier": "The contact is the supplier's person who submits progress claims and delivers deliverables. Choose the supplier above.",
   "progetti.rettifiche.contact.invitedNote": "{name} has been invited and hasn't accepted yet: they will find the role on the work package when they sign in.",
   "progetti.rettifiche.contact.invite": "Invite the supplier contact",
   "progetti.rettifiche.contact.inviteHelp": "If the person isn't in Regia yet, invite them from here: they join with only the contact role on this work package and don't see the rest of the organization. Administrators are notified.",

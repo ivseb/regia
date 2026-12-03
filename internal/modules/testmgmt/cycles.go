@@ -191,6 +191,9 @@ type CycleView struct {
 		Edit    bool `json:"edit"`
 		Execute bool `json:"execute"`
 	} `json:"can"`
+	// AccessFrom: chi concede i ruoli dei test (gli amministratori, come per il riquadro di sola
+	// lettura degli sprint), per chi apre il ciclo senza poterlo eseguire o modificare. Vuoto altrimenti.
+	AccessFrom []string `json:"access_from"`
 	// ChangeKnown: esiste un change con quel numero (o alias). Un refuso stacca i test dalla
 	// certificazione e dal gate: l'interfaccia lo avvisa (G30). Assente senza numero.
 	ChangeKnown *bool `json:"change_known,omitempty"`
@@ -322,7 +325,33 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	native := v.Origin == "native"
 	v.Can.Edit = native && actor.Has(PermWrite)
 	v.Can.Execute = native && v.Status == CycleOpen && actor.Has(PermExecute)
+	v.AccessFrom = []string{}
+	if native && (!actor.Has(PermWrite) || !actor.Has(PermExecute)) {
+		if v.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+			return nil, err
+		}
+	}
 	return v, nil
+}
+
+// grantersOf: chi può concedere i ruoli dei test (amministratori dell'organizzazione attivi,
+// escluso chi chiede), al massimo tre, per dire a chi chiedere il ruolo.
+func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+		select m.display_name from members m
+		where m.status = 'active' and m.member_type = 'standard' and m.id is distinct from nullif($1, '')::uuid and exists (
+		  select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+		  where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
+		    and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+		order by m.display_name limit 3`, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if out == nil {
+		out = []string{}
+	}
+	return out, err
 }
 
 const severityOrder = `case d.severity when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end`

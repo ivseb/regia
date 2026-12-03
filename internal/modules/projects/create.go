@@ -24,7 +24,9 @@ type phaseTpl struct {
 }
 
 // templatePhases: fasi di partenza per modello (progetti.md §8: cancelli spenti nel modello
-// agile e misto, accesi nel modello a cascata).
+// agile e misto, accesi nel modello a cascata). Il modello crea solo le fasi: i testi che lo
+// descrivono (progetti.new.hint.* in web/src/i18n/{it,en}/progetti-pm.ts) le elencano tutte,
+// quindi cambiando le fasi qui vanno aggiornati anche loro.
 var templatePhases = map[string][]phaseTpl{
 	"agile":     {{name: "Realizzazione", build: true}, {name: "Rilascio"}},
 	"mixed":     {{name: "Analisi"}, {name: "Realizzazione", build: true}, {name: "Collaudo"}, {name: "Rilascio"}},

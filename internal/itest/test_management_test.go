@@ -242,6 +242,13 @@ func TestGestioneTestCicli(t *testing.T) {
 	if len(items) != 3 || num(cObj(v["counts"])["no_run"]) != 3 || cObj(v["can"])["execute"] != false {
 		t.Fatalf("ciclo pianificato: %s", jsonString(v))
 	}
+	// Chi non può eseguire né modificare sa chi concede i ruoli (gli amministratori); chi può, no.
+	if len(list(v["access_from"])) == 0 {
+		t.Fatalf("il ciclo deve dire chi concede i ruoli dei test: %v", v["access_from"])
+	}
+	if from := list(qa.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)["access_from"]); len(from) != 0 {
+		t.Fatalf("al responsabile dei test non serve chi concede i ruoli: %v", from)
+	}
 	item := func(key string) map[string]any {
 		for _, it := range list(viewer.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)["items"]) {
 			if cObj(it)["case_key"] == key {

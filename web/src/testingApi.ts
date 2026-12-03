@@ -167,7 +167,14 @@ export type CycleItem = {
   folder_path: string;
 };
 export type DefectBrief = { id: string; key: string; summary: string; status: string; open: boolean; severity: string; url: string; element_key: string | null };
-export type CycleView = CycleBrief & { description: string; items: CycleItem[]; defects: DefectBrief[]; can: { edit: boolean; execute: boolean } };
+export type CycleView = CycleBrief & {
+  description: string;
+  items: CycleItem[];
+  defects: DefectBrief[];
+  can: { edit: boolean; execute: boolean };
+  /** Chi concede i ruoli dei test (amministratori), per chi non può eseguire o modificare il ciclo. */
+  access_from?: string[];
+};
 export type CycleInput = Partial<{
   name: string;
   application: string;

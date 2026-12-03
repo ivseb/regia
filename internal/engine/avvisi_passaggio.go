@@ -26,6 +26,10 @@ type TransitionWarning struct {
 	Remedy  *Remedy
 	// NeedsReason: si procede solo scrivendo perché.
 	NeedsReason bool
+	// Block: non è un avviso ma un blocco. Il passaggio non si fa, come con un controllo del processo
+	// non superato: compare già bloccato prima del clic, con il motivo e il rimedio (per esempio il
+	// cancello di una fase precedente ancora da approvare).
+	Block bool
 }
 
 // TransitionStep è il passaggio su cui un modulo può avvisare.
@@ -58,13 +62,30 @@ func (s *Service) transitionWarnings(ctx context.Context, tx pgx.Tx, el *Element
 	return out, nil
 }
 
-// warningGates porta gli avvisi tra i controlli del passaggio, come controlli di conferma.
+// warningGates porta gli avvisi tra i controlli del passaggio, come controlli di conferma; i blocchi
+// come controlli non superati.
 func warningGates(ws []TransitionWarning) []GateResult {
 	out := make([]GateResult, 0, len(ws))
 	for _, w := range ws {
+		if w.Block {
+			out = append(out, GateResult{Key: w.Key, Name: w.Name, Passed: false, Message: w.Message, Remedy: w.Remedy})
+			continue
+		}
 		out = append(out, GateResult{Key: w.Key, Name: w.Name, Passed: true, Warning: true, Message: w.Message, Remedy: w.Remedy})
 	}
 	return out
+}
+
+// splitBlocks separa gli avvisi veri dai blocchi.
+func splitBlocks(ws []TransitionWarning) (warnings, blocks []TransitionWarning) {
+	for _, w := range ws {
+		if w.Block {
+			blocks = append(blocks, w)
+		} else {
+			warnings = append(warnings, w)
+		}
+	}
+	return warnings, blocks
 }
 
 // warningsNeedReason dice se almeno un avviso chiede la motivazione.

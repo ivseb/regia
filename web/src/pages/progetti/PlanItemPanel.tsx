@@ -11,7 +11,7 @@ import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { ProgressBar } from "../work-ui";
 import { useT } from "../../i18n/react";
 import { SupplierPanel } from "./SupplierPanel";
-import { useConflictText } from "./shared";
+import { useClaimName, useConflictText } from "./shared";
 import { projectKeys, projectsApi, type Dep, type DepKind, type DeliveryMode, type ItemPatch, type PlanItemView, type ProgressEntry } from "../../projectsApi";
 
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
@@ -183,7 +183,9 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
       )}
 
       {(item.kind === "plan_activity" || (wp && item.epics.length === 0 && activities.length === 0)) && (
-        <DeclaredProgress item={item} busy={busy} onRecord={(p, n) => run(() => projectsApi.recordProgress(item.id, p, n))} />
+        // Con un fornitore una sola strada per l'avanzamento: «Dichiara un SAL» nel pannello Fornitore.
+        <DeclaredProgress item={item} busy={busy} viaClaims={wp && item.delivery_mode === "supplier" && !!item.supplier_id}
+          onRecord={(p, n) => run(() => projectsApi.recordProgress(item.id, p, n))} />
       )}
 
       <Dependencies item={item} others={siblings.filter((x) => x.id !== item.id)} busy={busy} onSave={(deps) => run(() => projectsApi.setDeps(item.id, deps.map((d) => ({ ref: d.id, kind: d.kind, lag: d.lag }))))} />
@@ -263,14 +265,24 @@ function MilestoneRows({ item, busy, onDate, onContractual }: { item: PlanItemVi
   );
 }
 
-function DeclaredProgress({ item, busy, onRecord }: { item: PlanItemView; busy: boolean; onRecord: (percent: number, note: string) => void }) {
+function DeclaredProgress({ item, busy, viaClaims, onRecord }: { item: PlanItemView; busy: boolean; viaClaims: boolean; onRecord: (percent: number, note: string) => void }) {
   const t = useT();
+  const claim = useClaimName();
   const [percent, setPercent] = useState("");
   const [note, setNote] = useState("");
   const hist = useQuery({ queryKey: ["plan-item-progress", item.id], queryFn: () => projectsApi.progress(item.id) });
   const entries: ProgressEntry[] = hist.data?.items ?? [];
   const n = Number(percent);
   const valid = percent.trim() !== "" && Number.isFinite(n) && n >= 0 && n <= 100;
+  // Con il fornitore l'avanzamento viene dai SAL: niente modulo, si dice dove si dichiara; lo storico
+  // delle dichiarazioni a mano compare solo se c'è.
+  if (viaClaims)
+    return (
+      <section className="flex flex-col gap-2" aria-label={t("progetti.voci.declared.title")} data-testid="avanzamento-dai-sal">
+        <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.declared.viaClaims", { name: claim.one, names: claim.many })}</p>
+        {entries.length > 0 && <ProgressHistory entries={entries} />}
+      </section>
+    );
   return (
     <section className="flex flex-col gap-3" aria-label={t("progetti.voci.declared.title")}>
       <SectionTitle>{t("progetti.voci.declared.title")}</SectionTitle>
@@ -288,21 +300,24 @@ function DeclaredProgress({ item, busy, onRecord }: { item: PlanItemView; busy: 
         </form>
       )}
       <h4 className="label m-0 mt-1">{t("progetti.voci.history.title")}</h4>
-      {entries.length === 0 ? (
-        <p className="m-0 text-muted">{t("progetti.voci.history.empty")}</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("progetti.voci.history.title")}>
-          {entries.map((e) => (
-            <li key={e.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-b border-hair py-2 sm:grid-cols-[100px_60px_minmax(0,1fr)_160px]">
-              <span className="tabular text-muted">{date(e.date)}</span>
-              <span className="tabular font-semibold">{e.percent}%</span>
-              <span className="min-w-0 break-words">{e.note}</span>
-              <span className="col-span-3 text-[12px] text-muted sm:col-span-1">{e.member ?? ""}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {entries.length === 0 ? <p className="m-0 text-muted">{t("progetti.voci.history.empty")}</p> : <ProgressHistory entries={entries} />}
     </section>
+  );
+}
+
+function ProgressHistory({ entries }: { entries: ProgressEntry[] }) {
+  const t = useT();
+  return (
+    <ul className="m-0 flex list-none flex-col p-0" aria-label={t("progetti.voci.history.title")}>
+      {entries.map((e) => (
+        <li key={e.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-b border-hair py-2 sm:grid-cols-[100px_60px_minmax(0,1fr)_160px]">
+          <span className="tabular text-muted">{date(e.date)}</span>
+          <span className="tabular font-semibold">{e.percent}%</span>
+          <span className="min-w-0 break-words">{e.note}</span>
+          <span className="col-span-3 text-[12px] text-muted sm:col-span-1">{e.member ?? ""}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

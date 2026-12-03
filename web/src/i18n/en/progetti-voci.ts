@@ -37,6 +37,8 @@ export default {
   "progetti.voci.declared.note": "Note",
   "progetti.voci.declared.notePlaceholder": "What has changed",
   "progetti.voci.declared.record": "Record progress",
+  // Con un fornitore l'avanzamento viene dai SAL: il modulo a mano non c'è (PlanItemPanel).
+  "progetti.voci.declared.viaClaims": "With a supplier, progress comes from accepted {names} and deliverables: to update it, use “Submit a {name}” in the Supplier panel above.",
   "progetti.voci.history.title": "Progress history",
   "progetti.voci.history.empty": "No entries.",
   "progetti.voci.history.date": "Date",
