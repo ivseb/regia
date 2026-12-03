@@ -127,6 +127,9 @@ export type Relation = {
   target_name: string;
   target_type: string;
   target_code: string | null;
+  /** Chiave del padre di un oggetto di lavoro (il progetto del work package, la richiesta dell'impatto). */
+  source_parent_key?: string | null;
+  target_parent_key?: string | null;
   attrs: Record<string, unknown>;
   created_at: string;
 };

@@ -304,28 +304,39 @@ func (s *Service) UpdateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 // Relazioni
 
 type Relation struct {
-	ID         string         `json:"id"`
-	Type       string         `json:"type"`
-	TypeName   string         `json:"type_name"`
-	Category   string         `json:"category"`
-	SourceID   string         `json:"source_id"`
-	SourceKey  string         `json:"source_key"`
-	SourceName string         `json:"source_name"`
-	SourceType string         `json:"source_type"`
-	SourceCode *string        `json:"source_code"`
-	TargetID   string         `json:"target_id"`
-	TargetKey  string         `json:"target_key"`
-	TargetName string         `json:"target_name"`
-	TargetType string         `json:"target_type"`
-	TargetCode *string        `json:"target_code"`
-	Attrs      map[string]any `json:"attrs"`
-	CreatedAt  time.Time      `json:"created_at"`
+	ID         string  `json:"id"`
+	Type       string  `json:"type"`
+	TypeName   string  `json:"type_name"`
+	Category   string  `json:"category"`
+	SourceID   string  `json:"source_id"`
+	SourceKey  string  `json:"source_key"`
+	SourceName string  `json:"source_name"`
+	SourceType string  `json:"source_type"`
+	SourceCode *string `json:"source_code"`
+	TargetID   string  `json:"target_id"`
+	TargetKey  string  `json:"target_key"`
+	TargetName string  `json:"target_name"`
+	TargetType string  `json:"target_type"`
+	TargetCode *string `json:"target_code"`
+	// Chiave del padre di un'estremità che non è dell'architettura (il work package del
+	// progetto PRJ-3, l'impatto della richiesta DEM-3): così l'elenco delle dipendenze dice di
+	// quale oggetto si tratta anche quando il titolo ripete il nome di un'applicazione.
+	SourceParent *string        `json:"source_parent_key"`
+	TargetParent *string        `json:"target_parent_key"`
+	Attrs        map[string]any `json:"attrs"`
+	CreatedAt    time.Time      `json:"created_at"`
 }
 
 const selectRelation = `
 	select r.id, rt.key, rt.outward_name, coalesce(rt.ea_category, ''),
 	       se.id, coalesce(ss.key || '-' || se.number, ''), se.title, st.key, coalesce(sa.code, sc.code),
 	       te.id, coalesce(ts.key || '-' || te.number, ''), te.title, tt.key, coalesce(ta.code, tc.code),
+	       (select ps.key || '-' || p.number from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
+	         where p.tenant_id = se.tenant_id and p.id = se.parent_id and p.deleted_at is null
+	           and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))),
+	       (select ps.key || '-' || p.number from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
+	         where p.tenant_id = te.tenant_id and p.id = te.parent_id and p.deleted_at is null
+	           and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))),
 	       r.attrs, r.created_at
 	from relations r
 	join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
@@ -344,7 +355,7 @@ func scanRelations(rows pgx.Rows) ([]Relation, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Relation, error) {
 		var x Relation
 		err := r.Scan(&x.ID, &x.Type, &x.TypeName, &x.Category, &x.SourceID, &x.SourceKey, &x.SourceName, &x.SourceType, &x.SourceCode,
-			&x.TargetID, &x.TargetKey, &x.TargetName, &x.TargetType, &x.TargetCode, &x.Attrs, &x.CreatedAt)
+			&x.TargetID, &x.TargetKey, &x.TargetName, &x.TargetType, &x.TargetCode, &x.SourceParent, &x.TargetParent, &x.Attrs, &x.CreatedAt)
 		if x.Attrs == nil {
 			x.Attrs = map[string]any{}
 		}

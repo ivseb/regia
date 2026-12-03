@@ -195,16 +195,26 @@ type DepRef struct {
 
 // AppView è il blocco «Continuità» dell'applicazione.
 type AppView struct {
-	Application      Ref        `json:"application"`
-	Declared         Pair       `json:"declared"`
-	Required         ReqPair    `json:"required"`
-	CriticalDeclared bool       `json:"critical_declared"`
-	CriticalRequired bool       `json:"critical_required"`
-	Dependencies     []DepRef   `json:"dependencies"`
-	Plans            []PlanRef  `json:"plans"`
-	LastTest         *TestBrief `json:"last_test"`
-	Issues           []Issue    `json:"issues"`
-	Can              Can        `json:"can"`
+	Application      Ref     `json:"application"`
+	Declared         Pair    `json:"declared"`
+	Required         ReqPair `json:"required"`
+	CriticalDeclared bool    `json:"critical_declared"`
+	CriticalRequired bool    `json:"critical_required"`
+	// Capabilities: le capability che l'applicazione supporta direttamente, con la loro BIA
+	// (o nessuna): dalla scheda dell'applicazione si apre la BIA o la si avvia (seconda verifica
+	// per compiti, ondata B).
+	Capabilities []ServedCap `json:"capabilities"`
+	Dependencies []DepRef    `json:"dependencies"`
+	Plans        []PlanRef   `json:"plans"`
+	LastTest     *TestBrief  `json:"last_test"`
+	Issues       []Issue     `json:"issues"`
+	Can          Can         `json:"can"`
+}
+
+// ServedCap è una capability supportata dall'applicazione, con la sua BIA.
+type ServedCap struct {
+	Ref
+	BIA *BIABrief `json:"bia"`
 }
 
 // ReqPair è il richiesto con la BIA di provenienza.
@@ -230,7 +240,7 @@ func (s *Service) Application(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	out := &AppView{Application: Ref{ID: el.ID, Key: el.Key, Title: el.Title}, Dependencies: []DepRef{}, Plans: []PlanRef{}, Issues: []Issue{}, Can: can(actor)}
+	out := &AppView{Application: Ref{ID: el.ID, Key: el.Key, Title: el.Title}, Capabilities: []ServedCap{}, Dependencies: []DepRef{}, Plans: []PlanRef{}, Issues: []Issue{}, Can: can(actor)}
 	a, ok := m.apps[el.ID]
 	if !ok { // applicazione dismessa: niente da confrontare
 		return out, nil
@@ -242,6 +252,11 @@ func (s *Service) Application(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out.Required.Source = refOf(r.Source.Ref)
 	}
 	out.CriticalDeclared, out.CriticalRequired = a.Critical, r.Critical
+	for _, cid := range a.Caps {
+		if c, ok := m.caps[cid]; ok {
+			out.Capabilities = append(out.Capabilities, ServedCap{Ref: c.Ref, BIA: m.biaBrief(m.bias[cid])})
+		}
+	}
 	eff := effective(a, r)
 	slower := func(v *int) bool { return eff != nil && v != nil && *v > *eff }
 	for _, d := range m.deps[a.ID] {

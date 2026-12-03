@@ -101,7 +101,8 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
           <span className="label">{t("sostituti.form.scope")}</span>
           <span>
             <span className="font-semibold">{t("sostituti.scope.approvals.label")}</span>{" "}
-            <span className="text-muted">{t("sostituti.scope.approvals.hint")}</span>
+            {/* Nella scheda di un'altra persona la frase parla di lei, non di chi guarda. */}
+            <span className="text-muted">{other ? t("ondata2.b.sostituti.ambitoAltro", { name }) : t("sostituti.scope.approvals.hint")}</span>
           </span>
         </p>
         <label className="flex flex-col gap-1">

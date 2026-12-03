@@ -127,7 +127,8 @@ function ProfileView({ profile }: { profile: Profile }) {
       {canWrite && isApp && adding && (
         <NewDependency types={profile.relation_types.filter((t) => t.category === "dependency")} from={n.id} onDone={() => setAdding(false)} />
       )}
-      {(isApp || n.type === "capability") && <ContinuityBlock kind={isApp ? "application" : "capability"} refKey={n.key} />}
+      {/* La continuità dell'applicazione sta sotto i suoi dati (ApplicationFacts.tsx); qui quella della capability. */}
+      {n.type === "capability" && <ContinuityBlock kind="capability" refKey={n.key} />}
     </section>
   );
 }

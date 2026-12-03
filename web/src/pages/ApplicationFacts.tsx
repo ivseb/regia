@@ -5,7 +5,7 @@
 //   con l'ancora #modifica-rto, #modifica-rpo o #modifica-funzione-critica (continuityModel.ts).
 // - G32: «Dati» è una scelta guidata (DatiApplicazione.tsx).
 // - F19: i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { api, type ApplicationInput, type ElementDetail } from "../api";
@@ -20,6 +20,8 @@ import { RefList } from "./riskUi";
 import { DataKindsPicker, dataText, joinKinds } from "./DatiApplicazione";
 
 type App = NonNullable<ElementDetail["application"]>;
+
+const ContinuityBlock = lazy(() => import("./continuita/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })));
 
 // Valori suggeriti per l'hosting: sono dati salvati così come sono (la privacy e i filtri li leggono),
 // non testi dell'interfaccia, quindi non passano dal catalogo delle traduzioni.
@@ -95,6 +97,14 @@ export function ApplicationFacts({ app }: { app: App }) {
         {editing && <EditApplication app={app} full={full} focus={focus} onClose={(ok) => (setEditing(false), setSaved(ok))} />}
       </section>
       {moduleOn(me, "grc") && <ApplicationProviders app={app} />}
+      {/* «Continuità» subito sotto i dati dell'applicazione (seconda verifica per compiti, ondata B):
+          capability servite con la loro BIA, «Apri» e «Avvia la BIA». Prima stava in fondo alla
+          sezione dell'architettura. Con il modulo spento non compare. */}
+      {moduleOn(me, "continuity") && (
+        <Suspense fallback={null}>
+          <ContinuityBlock kind="application" refKey={app.key || app.id} />
+        </Suspense>
+      )}
     </>
   );
 }

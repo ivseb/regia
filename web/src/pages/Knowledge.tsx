@@ -54,13 +54,24 @@ export function KnowledgeHome() {
   const t = useT();
   const home = useQuery({ queryKey: ["kb", "home"], queryFn: kb.home });
   const [creating, setCreating] = useState(false);
+  const [newDoc, setNewDoc] = useState(false);
   const h = home.data;
+  // «Nuovo documento» con la scelta dello spazio (seconda verifica per compiti, ondata B): prima da
+  // qui si poteva solo creare uno spazio, e il documento si cercava entrando in uno spazio.
+  const writable = (h?.spaces ?? []).filter((s) => s.rights.write && !s.archived);
   return (
     <>
       <PageHeader
         path={t("knowledge.main.home.path")}
         title={t("knowledge.main.home.title")}
-        actions={h?.can_create && <button className="btn btn-primary" onClick={() => setCreating(true)}>{t("knowledge.main.home.newSpace")}</button>}
+        actions={
+          (writable.length > 0 || h?.can_create) && (
+            <>
+              {writable.length > 0 && <button className="btn btn-primary" onClick={() => setNewDoc(true)}>{t("ondata2.b.doc.nuovo")}</button>}
+              {h?.can_create && <button className={writable.length > 0 ? "btn" : "btn btn-primary"} onClick={() => setCreating(true)}>{t("knowledge.main.home.newSpace")}</button>}
+            </>
+          )
+        }
       />
       {h && <IndicatorStrip h={h} />}
       <div className="grid min-w-0 grid-cols-1 gap-8 px-4 pb-10 md:px-7 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -107,6 +118,7 @@ export function KnowledgeHome() {
         </div>
       </div>
       {creating && <NewSpaceDialog onClose={() => setCreating(false)} />}
+      {newDoc && writable.length > 0 && <NewPageDialog space={writable[0]} spaces={writable} onClose={() => setNewDoc(false)} />}
     </>
   );
 }
@@ -565,11 +577,17 @@ function SpaceShell({ spaceKey, current, children, aside }: { spaceKey: string; 
   );
 }
 
-function NewPageDialog({ space, parent, onClose }: { space: Space; parent?: string; onClose: () => void }) {
+/**
+ * Nuova pagina in uno spazio. Con `spaces` (da «Nuovo documento» della home dei documenti) lo spazio
+ * si sceglie nella finestra stessa, e con lui i modelli.
+ */
+function NewPageDialog({ space: first, spaces, parent, onClose }: { space: Space; spaces?: Space[]; parent?: string; onClose: () => void }) {
   const t = useT();
   const tn = useTypeNames();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [chosen, setChosen] = useState(first.key);
+  const space = spaces?.find((s) => s.key === chosen) ?? first;
   const templates = useQuery({ queryKey: ["kb", "templates", space.key], queryFn: () => kb.templates(space.key) });
   const [title, setTitle] = useState("");
   const [template, setTemplate] = useState("");
@@ -591,6 +609,16 @@ function NewPageDialog({ space, parent, onClose }: { space: Space; parent?: stri
           create.mutate();
         }}
       >
+        {spaces && spaces.length > 1 && (
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("ondata2.b.doc.spazio")}</span>
+            <Select className="field" value={space.key} onChange={(e) => { setChosen(e.target.value); setTemplate(""); }}>
+              {spaces.map((s) => (
+                <option key={s.key} value={s.key}>{s.name} ({s.key})</option>
+              ))}
+            </Select>
+          </label>
+        )}
         <label className="flex flex-col gap-1">
           <span className="label">{t("knowledge.main.newPage.titleField")}</span>
           <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />
@@ -1186,6 +1214,18 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
           </p>
         )}
         {p.controlled && <ControlledPanel d={d} showApproved={showApproved} onToggle={() => onSearch({ ...search, approvata: !showApproved })} />}
+        {/* Il documento controllato si sceglie da qui, non solo dal menu «Altro» (seconda verifica per compiti, ondata B). */}
+        {!p.controlled && d.rights.write && !history && (
+          <section aria-label={t("ondata2.b.doc.bozza.titolo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]" data-testid="non-controllato">
+            <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
+              <span className="label">{t("ondata2.b.doc.bozza.titolo")}</span>
+              <span className="text-muted">{t("ondata2.b.doc.bozza.testo")}</span>
+            </span>
+            <button type="button" className="btn" onClick={() => setDialog("control")}>
+              {t("ondata2.b.doc.bozza.azione")}
+            </button>
+          </section>
+        )}
         {p.controlled && !history && <ReadingsNotice pageKey={p.key} />}
         {history ? (
           <History d={d} search={search} onSearch={onSearch} />
@@ -1636,6 +1676,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
     </fieldset>
   );
   const locked = d.page.controlled && (d.page.approved_version != null || (d.page.state_category !== "" && d.page.state_category !== "todo"));
+  const missingPeople = controlled && (reviewers.length === 0 || approvers.length === 0);
   return (
     <Dialog title={t("knowledge.main.panel.label")} onClose={onClose} wide>
       <form
@@ -1667,10 +1708,12 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
             </div>
           </>
         )}
+        {/* Senza revisori e approvatori «Invia in revisione» resta bloccato: si chiedono qui. */}
+        {missingPeople && <p role="status" className="m-0 text-[12.5px] font-semibold text-flag" data-testid="controllo-servono">{t("ondata2.b.doc.control.servono")}</p>}
         <ErrorNote error={save.error} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>{t("knowledge.main.cancel")}</button>
-          <button className="btn btn-primary" disabled={save.isPending}>{t("knowledge.main.save")}</button>
+          <button className="btn btn-primary" disabled={save.isPending || missingPeople}>{t("knowledge.main.save")}</button>
         </div>
       </form>
     </Dialog>

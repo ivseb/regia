@@ -160,6 +160,7 @@ type BIAView struct {
 	State           string        `json:"state"`
 	StateCategory   string        `json:"state_category"`
 	Capability      Ref           `json:"capability"`
+	Owner           *string       `json:"owner"` // titolare: chi l'ha avviata, se non è passata ad altri
 	Impacts         Impacts       `json:"impacts"`
 	Critical        *bool         `json:"critical"`
 	CriticalReason  string        `json:"critical_reason"`
@@ -235,6 +236,11 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 	if v.Impacts == nil {
 		v.Impacts = Impacts{}
 	}
+	if el.AssigneeID != nil {
+		if err := tx.QueryRow(ctx, `select display_name from members where id = $1`, *el.AssigneeID).Scan(&v.Owner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
 	v.Proposal = propose(cfg, v.Impacts)
 	v.ConfigChanged = version > 0 && v.SettingsVersion != version
 	rows, err := tx.Query(ctx, `select bv.version, bv.approved_at, m.display_name, bv.mtpd_minutes, bv.rto_minutes, bv.rpo_minutes, bv.critical, bv.settings_version
@@ -305,8 +311,10 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	lang := i18n.Lang(ctx)
+	// Chi avvia la BIA ne è il titolare finché non la passa ad altri: senza, la BIA non
+	// compariva nel lavoro di nessuno (seconda verifica per compiti, ondata B).
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: BIAType,
-		Title: i18n.T(lang, "continuity.bia.title", i18n.P{"capability": c.Title}), DeferStart: true})
+		Title: i18n.T(lang, "continuity.bia.title", i18n.P{"capability": c.Title}), AssigneeID: actor.MemberID, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}

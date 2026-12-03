@@ -2,7 +2,7 @@
 // dichiarato contro richiesto (con la BIA da cui viene), dipendenze più lente, piani, ultimo test
 // e incoerenze dell'oggetto. Con il modulo spento (o non preparato) non compare.
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
@@ -56,6 +56,7 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
   const deps = [...d.dependencies].sort((a, b) => Number(b.slower) - Number(a.slower));
   return (
     <Frame>
+      <ServedCapabilities d={d} />
       <table className="w-auto border-collapse text-[12.5px]">
         <thead>
           <tr className="text-left text-[11.5px] text-muted">
@@ -128,6 +129,80 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
       <LastTest test={d.last_test} />
       <Issues items={d.issues} />
     </Frame>
+  );
+}
+
+/**
+ * Le capability che l'applicazione serve, con la loro BIA: stato, RTO e RPO, «Apri» e, dove manca,
+ * «Avvia la BIA» (seconda verifica per compiti, ondata B). La BIA è per capability: chi guarda la
+ * scheda dell'applicazione deve vedere da qui dove sta e come farla.
+ */
+function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
+  const t = useT();
+  const stateName = useStateName();
+  const caps = d.capabilities ?? [];
+  return (
+    <div className="flex flex-col gap-1" data-testid="continuita-capability">
+      <span className="label">{t("ondata2.b.cont.capability")}</span>
+      {caps.length === 0 && (
+        <p className="m-0 text-[12.5px]">
+          <span className="text-muted">{t("ondata2.b.cont.nessunaCapability")} </span>
+          <Link to="/architettura/capability">{t("ondata2.b.cont.collega")}</Link>
+        </p>
+      )}
+      <ul className="m-0 flex list-none flex-col p-0">
+        {caps.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1 text-[12.5px]">
+            <Link to="/e/$key" params={{ key: c.key }} className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline">
+              {c.title}
+            </Link>
+            {c.bia ? (
+              <>
+                <span>
+                  <span className="font-mono text-[11.5px] text-muted">{c.bia.key}</span> {stateName(c.bia.state)}
+                </span>
+                <span className="tabular">
+                  <span className="text-muted">{t("continuita.field.rto")} </span>
+                  <Minutes m={c.bia.rto_minutes} />
+                  <span className="ml-2 text-muted">{t("continuita.field.rpo")} </span>
+                  <Minutes m={c.bia.rpo_minutes} />
+                </span>
+                <Link to="/e/$key" params={{ key: c.bia.key }} className="text-accent">
+                  {t("ondata2.b.cont.apri")}
+                </Link>
+              </>
+            ) : (
+              <>
+                <span className="text-flag">{t("ondata2.b.cont.senzaBia")}</span>
+                {d.can.write ? <StartBia capability={c} /> : <span className="text-muted">{t("ondata2.b.cont.chiAvvia")}</span>}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** «Avvia la BIA» di una capability dalla scheda dell'applicazione: crea la BIA e la apre. */
+function StartBia({ capability }: { capability: { id: string; key: string; title: string } }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const start = useInvioUnico({
+    mutationFn: () => continuityApi.startBia(capability.key || capability.id),
+    onSuccess: (b) => {
+      void qc.invalidateQueries({ queryKey: ["continuity"] });
+      nav({ to: "/e/$key", params: { key: b.key } });
+    },
+  });
+  return (
+    <>
+      <button type="button" className="btn py-0.5 text-[12.5px]" aria-label={t("ondata2.b.cont.avviaAria", { name: capability.title })} disabled={start.isPending} onClick={() => start.mutate()}>
+        {t("ondata2.b.cont.avvia")}
+      </button>
+      <ErrorNote error={start.error} />
+    </>
   );
 }
 
