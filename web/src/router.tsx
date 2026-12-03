@@ -354,7 +354,12 @@ const vulnerabilityRoutes = [
     getParentRoute: () => rootRoute,
     path: "/devsecops/vulnerabilita",
     // q: filtro iniziale (la palette ⌘K apre la pagina sulla vulnerabilità cercata).
-    validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s.q === "string" && s.q ? { q: s.q } : {}),
+    // vista: «cve» (vista per CVE) o «eccezioni»; cve: la CVE aperta nella vista per CVE.
+    validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "eccezioni"; cve?: string } => ({
+      ...(typeof s.q === "string" && s.q ? { q: s.q } : {}),
+      ...(s.vista === "cve" || s.vista === "eccezioni" ? { vista: s.vista } : {}),
+      ...(s.vista === "cve" && typeof s.cve === "string" && s.cve ? { cve: s.cve } : {}),
+    }),
     component: VulnerabilitiesPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/vulnerabilita", component: VulnerabilityConfigPage }),

@@ -3,6 +3,7 @@
 // Modulo a parte, caricato con le sue pagine: il bundle iniziale non cresce.
 import { call } from "./api";
 import { tr } from "./i18n/core";
+import type { Fasi } from "./vulnTriage";
 
 const q = encodeURIComponent;
 
@@ -20,6 +21,7 @@ export const STAGE_NAME: Record<string, string> = {
   get resolved() { return tr("governance.vulnapi.risolta"); },
   get closed() { return tr("governance.vulnapi.chiusa_automaticamente"); },
   get false_positive() { return tr("governance.vulnapi.falso_positivo"); },
+  get not_affected() { return tr("vulnerabilita.stadio.not_affected"); },
 };
 
 export type Esc = { name: string; days: number; to: string[] };
@@ -64,6 +66,8 @@ export type Filters = {
   due?: string;
   q?: string;
   mine?: boolean;
+  /** Solo le vulnerabilità sfruttate davvero (catalogo KEV). */
+  kev?: boolean;
   sort?: string;
   limit?: number;
   offset?: number;
@@ -102,6 +106,13 @@ export type Item = {
   exception_until: string | null;
   closed_at: string | null;
   closed_reason: string | null;
+  /** Nel catalogo KEV: sfruttata davvero. */
+  kev: boolean;
+  /** Probabilità di attacco nei prossimi 30 giorni (EPSS), da 0 a 1. */
+  epss: number | null;
+  /** La dichiarazione di triage che la riguarda (VEX-n) e la sua risposta. */
+  statement: string | null;
+  statement_status: "not_affected" | "affected" | null;
 };
 
 export type VEvent = { at: string; kind: string; from: string | null; to: string | null; note: string; actor: string | null };
@@ -126,7 +137,7 @@ export type Exception = {
   decided_at: string | null;
   waiting: string[];
 };
-export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[] };
+export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi };
 
 export type KPIs = {
   open: number;
@@ -141,6 +152,14 @@ export type KPIs = {
   soon_days: number;
   critical_open: number;
   critical_prod?: number;
+  /** Da correggere e sfruttate davvero (KEV). */
+  kev_open?: number;
+  /** Da correggere senza un team owner. */
+  ownerless?: number;
+  /** Da correggere senza una dichiarazione di triage. */
+  untriaged?: number;
+  /** Dichiarate «non ci riguarda» e ancora nei report. */
+  not_affected?: number;
 };
 export type Aging = { severity: Sev; buckets: [number, number, number, number]; overdue: number; total: number };
 export type Group = {
@@ -164,6 +183,12 @@ export type Dashboard = {
   teams: Group[];
   applications: Group[];
   trend: TrendPoint[];
+  /** Applicazioni con vulnerabilità da correggere e nessun team owner. */
+  ownerless?: Group[];
+  /** Mediane per fase (ore) delle vulnerabilità chiuse negli ultimi phase_days giorni. */
+  phases?: PhaseStats;
+  phase_teams?: PhaseStats[];
+  phase_days?: number;
   filters: { teams: IDName[]; applications: IDName[] };
   can_act: boolean;
   can_configure: boolean;
@@ -171,12 +196,82 @@ export type Dashboard = {
   can_secure?: boolean;
 };
 
+export type PhaseStats = {
+  id?: string;
+  name?: string;
+  count: number;
+  triage_hours: number | null;
+  fix_hours: number | null;
+  approval_hours: number | null;
+  release_hours: number | null;
+  critical: number;
+  critical_within_48h: number;
+};
+
+// ---------------------------------------------------------------------
+// Triage (dichiarazioni VEX) e vista per CVE
+
+export type Triage = "none" | "partial" | "affected" | "not_affected";
+export type CVERow = {
+  cve: string;
+  severity: Sev | "info";
+  kev: boolean;
+  epss: number | null;
+  applications: number;
+  open: number;
+  overdue: number;
+  not_affected: number;
+  exception: number;
+  closed: number;
+  total: number;
+  due_at: string | null;
+  first_seen: string;
+  packages: string[];
+  fixed_in: string | null;
+  triage: Triage;
+  statements: number;
+};
+export type Statement = {
+  id: string;
+  number: number;
+  code: string;
+  cve: string;
+  package: string | null;
+  application_id: string | null;
+  application_key: string | null;
+  application: string | null;
+  status: "not_affected" | "affected";
+  justification: string | null;
+  note: string;
+  until: string;
+  created_by: string | null;
+  created_at: string;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revoke_note: string;
+  state: "active" | "expired" | "revoked";
+  findings: number;
+  can_revoke: boolean;
+};
+export type CVEDetail = CVERow & {
+  aliases: string[];
+  items: Item[];
+  statements: Statement[];
+  can_declare_all: boolean;
+  declarable_applications: IDName[];
+  justifications: string[];
+  max_days: number;
+};
+export type CVEFilters = Filters & { stage?: "" | "all" | "untriaged"; due?: "" | "overdue"; sort?: "" | "applications" | "age" | "epss" };
+export type StatementBody = { cve: string; package?: string; application?: string; status: string; justification?: string; note: string; until: string };
+export type StatementResult = { statement: Statement; applied: number; ended: number };
+
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
 export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
 export type ExceptionBody = { ids: string[]; reason: string; until: string; compensating?: string; risk?: string };
 
-function qs(f: Filters): string {
+function qs(f: Record<string, string | number | boolean | undefined>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) {
     if (v === undefined || v === "" || v === false) continue;
@@ -197,6 +292,11 @@ export const vulnApi = {
   revoke: (id: string, comment: string) => call<Exception>("POST", `/devsecops/vuln/exceptions/${q(id)}/revoke`, { comment }),
   risks: (text = "") => call<{ items: IDName[] }>("GET", `/devsecops/vuln/risks?q=${q(text)}`),
   config: () => call<Config>("GET", "/devsecops/vuln/config"),
+  cves: (f: CVEFilters) => call<{ items: CVERow[]; total: number }>("GET", `/devsecops/vuln/cves${qs(f)}`),
+  cve: (cve: string, f: Filters = {}) => call<CVEDetail>("GET", `/devsecops/vuln/cves/${q(cve)}${qs(f)}`),
+  statements: (cve = "", state = "") => call<{ items: Statement[] }>("GET", `/devsecops/vuln/statements${qs({ cve, state })}`),
+  createStatement: (b: StatementBody) => call<StatementResult>("POST", "/devsecops/vuln/statements", b),
+  revokeStatement: (id: string, note: string) => call<StatementResult>("POST", `/devsecops/vuln/statements/${q(id)}/revoke`, { note }),
   savePolicy: (p: Policy) => call<{ policy: Policy; recomputed: number }>("PUT", "/devsecops/vuln/config/policy", p),
   previewPolicy: (p: Policy) => call<Preview>("POST", "/devsecops/vuln/config/policy/preview", p),
   saveExceptionPolicy: (rules: Rule[]) => call<{ id: string; rules: Rule[] }>("PUT", "/devsecops/vuln/config/exception-policy", { rules }),

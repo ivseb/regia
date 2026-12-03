@@ -28,13 +28,20 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/devsecops/vuln/config/policy", inTenant(s.vulnSavePolicy))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/config/policy/preview", inTenant(s.vulnPreviewPolicy))
 	mux.HandleFunc("PUT /api/v1/devsecops/vuln/config/exception-policy", inTenant(s.vulnSaveExceptionPolicy))
+	// Triage (dichiarazioni VEX) e vista per CVE.
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves", inTenant(s.vulnCVEs))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves/{cve}", inTenant(s.vulnCVE))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/statements", inTenant(s.vulnStatements))
+	mux.HandleFunc("POST /api/v1/devsecops/vuln/statements", inTenant(s.vulnCreateStatement))
+	mux.HandleFunc("POST /api/v1/devsecops/vuln/statements/{id}/revoke", inTenant(s.vulnRevokeStatement))
 }
 
 func vulnFilter(r *http.Request, p *auth.Principal) devsecops.VulnFilter {
 	q := r.URL.Query()
 	n := func(k string) int { v, _ := strconv.Atoi(q.Get(k)); return v }
 	return devsecops.VulnFilter{Team: q.Get("team"), Application: q.Get("application"), Severity: q.Get("severity"), Stage: q.Get("stage"),
-		Due: q.Get("due"), Q: q.Get("q"), Mine: q.Get("mine") == "1", Sort: q.Get("sort"), Limit: n("limit"), Offset: n("offset")}
+		Due: q.Get("due"), Q: q.Get("q"), Mine: q.Get("mine") == "1", Sort: q.Get("sort"), Limit: n("limit"), Offset: n("offset"),
+		KEV: q.Get("kev") == "1", CVE: q.Get("cve")}
 }
 
 func (s *Server) vulnDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -149,4 +156,46 @@ func (s *Server) vulnSaveExceptionPolicy(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	s.submitJSON(w, r, p, vVulnException, "", in, http.StatusOK)
+}
+
+func (s *Server) vulnCVEs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.ListCVEs(r.Context(), tx, actorOf(r, p), vulnFilter(r, p))
+	})
+}
+
+func (s *Server) vulnCVE(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.CVEDetail(r.Context(), tx, actorOf(r, p), r.PathValue("cve"), vulnFilter(r, p))
+	})
+}
+
+func (s *Server) vulnStatements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		q := r.URL.Query()
+		items, err := s.dso.ListStatements(r.Context(), tx, actorOf(r, p), q.Get("cve"), q.Get("state"))
+		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) vulnCreateStatement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.StatementInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		return s.dso.CreateStatement(r.Context(), tx, actorOf(r, p), in)
+	})
+}
+
+func (s *Server) vulnRevokeStatement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Note string `json:"note"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.RevokeStatement(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Note)
+	})
 }

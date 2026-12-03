@@ -1,0 +1,471 @@
+package devsecops
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Vista per CVE e orologio per fase (DevSecOps, passo 2).
+//
+// Nelle ondate (una libreria usata ovunque, una CVE critica) si ragiona per CVE, non per
+// finding: quante applicazioni, quante scadute, il triage è fatto? La vista raggruppa i finding
+// per CVE; il dettaglio mostra ogni applicazione colpita e le dichiarazioni di triage.
+//
+// L'orologio per fase divide il tempo di una vulnerabilità in smistamento (dalla scoperta alla
+// prima decisione), correzione, approvazione (attese di una firma) e rilascio (da «risolta» a
+// quando sparisce dalla produzione): il confronto tra team non punisce chi aspetta la firma
+// di un altro.
+
+// CVERow è una CVE con i suoi finding.
+type CVERow struct {
+	CVE         string     `json:"cve"`
+	Severity    string     `json:"severity"`
+	KEV         bool       `json:"kev"`
+	EPSS        *float64   `json:"epss"`
+	Apps        int        `json:"applications"`
+	Open        int        `json:"open"`
+	Overdue     int        `json:"overdue"`
+	NotAffected int        `json:"not_affected"`
+	Exception   int        `json:"exception"`
+	Closed      int        `json:"closed"`
+	Total       int        `json:"total"`
+	DueAt       *time.Time `json:"due_at"`
+	FirstSeen   time.Time  `json:"first_seen"`
+	Packages    []string   `json:"packages"`
+	FixedIn     *string    `json:"fixed_in"`
+	// Triage: not_affected (tutte le aperte coperte), affected (confermata), partial, none.
+	Triage     string `json:"triage"`
+	Statements int    `json:"statements"`
+}
+
+// CVEList è una pagina della vista per CVE.
+type CVEList struct {
+	Items []CVERow `json:"items"`
+	Total int      `json:"total"`
+}
+
+const cveAgg = `f.cve as cve,
+	(array['info','low','medium','high','critical'])[max(array_position(array['info','low','medium','high','critical'], f.severity))] as severity,
+	bool_or(f.kev) as kev, round(max(f.epss)::numeric, 4)::float8 as epss,
+	count(distinct f.application_element_id) filter (where f.stage in ` + openStages + `)::int as apps,
+	count(*) filter (where f.stage in ` + openStages + `)::int as open,
+	count(*) filter (where f.stage in ` + openStages + ` and f.due_at < $1::timestamptz)::int as overdue,
+	count(*) filter (where f.stage = 'not_affected')::int as not_affected,
+	count(*) filter (where f.stage = 'exception')::int as exc,
+	count(*) filter (where f.stage in ('resolved','closed','false_positive'))::int as closed,
+	count(*)::int as total,
+	min(f.due_at) filter (where f.stage in ` + openStages + `) as due_at,
+	min(f.first_seen) as first_seen,
+	(array_agg(distinct f.package order by f.package) filter (where f.package is not null))[1:5] as packages,
+	max(f.fixed_in) as fixed_in,
+	count(*) filter (where f.stage in ` + openStages + ` and vst.status = 'affected')::int as affected,
+	(select count(*) from vuln_statements s2 where s2.cve = f.cve and s2.revoked_at is null and s2.until >= $2::date)::int as statements`
+
+func scanCVE(row pgx.Row) (CVERow, error) {
+	var c CVERow
+	var affected int
+	err := row.Scan(&c.CVE, &c.Severity, &c.KEV, &c.EPSS, &c.Apps, &c.Open, &c.Overdue, &c.NotAffected, &c.Exception, &c.Closed, &c.Total,
+		&c.DueAt, &c.FirstSeen, &c.Packages, &c.FixedIn, &affected, &c.Statements)
+	if c.Packages == nil {
+		c.Packages = []string{}
+	}
+	switch {
+	case c.Open == 0 && c.NotAffected > 0:
+		c.Triage = "not_affected"
+	case c.Open > 0 && affected == c.Open:
+		c.Triage = "affected"
+	case affected > 0 || c.NotAffected > 0:
+		c.Triage = "partial"
+	default:
+		c.Triage = "none"
+	}
+	return c, err
+}
+
+// ListCVEs raggruppa per CVE. Senza stadio (o «open») mostra le CVE con qualcosa da fare o
+// dichiarate «non ci riguarda»; «all» anche quelle chiuse. Ordine: sfruttate, scadute, gravità.
+func (s *Service) ListCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (*CVEList, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	now := s.now()
+	where, args := fl.where(3, actor.MemberID, true, now, 0)
+	having := "count(*) filter (where f.stage in " + openStages + " or f.stage = 'not_affected') > 0"
+	switch fl.Stage {
+	case "all":
+		having = "true"
+	case "untriaged":
+		having = "count(*) filter (where f.stage in " + openStages + " and vst.id is null) > 0"
+	}
+	if fl.Due == "overdue" {
+		having += " and count(*) filter (where f.stage in " + openStages + " and f.due_at < $1::timestamptz) > 0"
+	}
+	common := append([]any{now, s.today()}, args...)
+	base := " " + vulnFrom + " where $1::timestamptz is not null and $2::date is not null and " + where + " and f.cve is not null group by f.cve having " + having
+	var total int
+	if err := tx.QueryRow(ctx, "select count(*) from (select f.cve"+base+") q", common...).Scan(&total); err != nil {
+		return nil, err
+	}
+	limit := fl.Limit
+	if limit < 1 || limit > 200 {
+		limit = 50
+	}
+	order := "q.kev desc, q.overdue desc, array_position(array['info','low','medium','high','critical'], q.severity) desc, q.open desc, q.cve"
+	switch fl.Sort {
+	case "applications":
+		order = "q.apps desc, q.overdue desc, q.cve"
+	case "age":
+		order = "q.first_seen, q.cve"
+	case "epss":
+		order = "q.epss desc nulls last, q.cve"
+	}
+	rows, err := tx.Query(ctx, "select * from (select "+cveAgg+base+") q order by "+order+
+		" limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), common...)
+	if err != nil {
+		return nil, err
+	}
+	out := &CVEList{Items: []CVERow{}, Total: total}
+	for rows.Next() {
+		c, err := scanCVE(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out.Items = append(out.Items, c)
+	}
+	rows.Close()
+	return out, rows.Err()
+}
+
+// CVEDetail è una CVE: ogni finding (tutti gli stadi), le dichiarazioni di triage e dove
+// l'utente può dichiarare.
+type CVEDetail struct {
+	CVERow
+	Aliases    []string    `json:"aliases"`
+	Items      []VulnItem  `json:"items"`
+	Statements []Statement `json:"statements"`
+	// CanDeclareAll: può dichiarare per tutte le applicazioni (chi fa sicurezza).
+	CanDeclareAll bool `json:"can_declare_all"`
+	// DeclarableApps: le applicazioni colpite su cui può dichiarare.
+	DeclarableApps []IDName `json:"declarable_applications"`
+	Justifications []string `json:"justifications"`
+	MaxDays        int      `json:"max_days"`
+}
+
+// CVEDetail legge una CVE.
+func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, cve string, fl VulnFilter) (*CVEDetail, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	cve = strings.ToUpper(strings.TrimSpace(cve))
+	now := s.now()
+	fl.CVE = ""
+	where, args := fl.where(4, actor.MemberID, true, now, 0)
+	common := append([]any{now, s.today(), cve}, args...)
+	row, err := scanCVE(tx.QueryRow(ctx, "select "+cveAgg+" "+vulnFrom+" where "+where+" and f.cve = $3 group by f.cve", common...))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	d := &CVEDetail{CVERow: row, Aliases: []string{}, Items: []VulnItem{}, DeclarableApps: []IDName{}, Justifications: VEXJustifications,
+		MaxDays: MaxStatementDays, CanDeclareAll: canSecure(actor)}
+	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct a) filter (where a is not null), '{}') from findings f, unnest(f.aliases) a where f.cve = $1`, cve).
+		Scan(&d.Aliases); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where $1::timestamptz is not null and $2::date is not null and "+where+` and f.cve = $3
+		order by case when f.stage in `+openStages+` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
+		f.due_at nulls last, ae.title nulls last limit 500`, common...)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		v, err := scanVuln(rows, now)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		d.Items = append(d.Items, v)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if d.Statements, err = s.statements(ctx, tx, actor, " where st.cve = $2 or st.cve = any($3::text[]) order by st.revoked_at is not null, st.number desc",
+		s.today(), cve, d.Aliases); err != nil {
+		return nil, err
+	}
+	if canAct(actor) {
+		led, err := ledApps(ctx, tx, actor)
+		if err != nil {
+			return nil, err
+		}
+		seen := map[string]bool{}
+		for _, v := range d.Items {
+			if v.AppID == nil || seen[*v.AppID] || !(d.CanDeclareAll || slices.Contains(led, *v.AppID)) {
+				continue
+			}
+			seen[*v.AppID] = true
+			x := IDName{ID: *v.AppID}
+			if v.AppKey != nil {
+				x.Key = *v.AppKey
+			}
+			if v.App != nil {
+				x.Name = *v.App
+			}
+			d.DeclarableApps = append(d.DeclarableApps, x)
+		}
+		sort.Slice(d.DeclarableApps, func(i, j int) bool { return d.DeclarableApps[i].Name < d.DeclarableApps[j].Name })
+	}
+	return d, nil
+}
+
+// ---------------------------------------------------------------------------
+// Orologio per fase
+
+// Phases è il tempo di una vulnerabilità diviso per fase, in ore.
+type Phases struct {
+	Triage   float64 `json:"triage_hours"`
+	Fix      float64 `json:"fix_hours"`
+	Approval float64 `json:"approval_hours"`
+	Release  float64 `json:"release_hours"`
+	// Current: triage, fix, approval, exception (rischio accettato: l'orologio è fermo),
+	// release o done.
+	Current string `json:"current"`
+}
+
+// phaseCols legge, per un finding f, gli istanti da cui si ricavano le fasi.
+const phaseCols = `f.first_seen, f.stage, f.taken_at, f.closed_at,
+	(select min(e.at) from vuln_events e where e.tenant_id = f.tenant_id and e.finding_id = f.id and e.actor_id is not null),
+	(select min(e.at) from vuln_events e where e.tenant_id = f.tenant_id and e.finding_id = f.id and e.to_stage = 'resolved'),
+	(select max(e.at) from vuln_events e where e.tenant_id = f.tenant_id and e.finding_id = f.id and e.kind = 'closed_auto'),
+	coalesce((select sum(extract(epoch from (coalesce(x2.decided_at, $1::timestamptz) - x2.requested_at)))
+	  from vuln_exception_findings xf join vuln_exceptions x2 on x2.tenant_id = xf.tenant_id and x2.id = xf.exception_id
+	  where xf.tenant_id = f.tenant_id and xf.finding_id = f.id), 0)::float8,
+	exists (select 1 from vuln_exception_findings xf join vuln_exceptions x2 on x2.tenant_id = xf.tenant_id and x2.id = xf.exception_id
+	  where xf.tenant_id = f.tenant_id and xf.finding_id = f.id and x2.status = 'pending')`
+
+type phaseRaw struct {
+	firstSeen                      time.Time
+	stage                          string
+	taken, closed, human, resolved *time.Time
+	closedAuto                     *time.Time
+	approvalSecs                   float64
+	pending                        bool
+}
+
+func (p *phaseRaw) dest() []any {
+	return []any{&p.firstSeen, &p.stage, &p.taken, &p.closed, &p.human, &p.resolved, &p.closedAuto, &p.approvalSecs, &p.pending}
+}
+
+func earliest(ts ...*time.Time) *time.Time {
+	var out *time.Time
+	for _, t := range ts {
+		if t != nil && (out == nil || t.Before(*out)) {
+			out = t
+		}
+	}
+	return out
+}
+
+func hours(d time.Duration) float64 {
+	if d < 0 {
+		return 0
+	}
+	return float64(int64(d.Hours()*10+0.5)) / 10
+}
+
+// compute divide il tempo in fasi. Smistamento: dalla scoperta alla prima decisione di una
+// persona (presa in carico, assegnazione, triage, eccezione). Correzione: da lì a «risolta»
+// (o alla chiusura automatica), tolte le attese di approvazione. Rilascio: da «risolta» a quando
+// sparisce dai report della produzione.
+func (p phaseRaw) compute(now time.Time) Phases {
+	var ph Phases
+	open := slices.Contains([]string{"open", "taken", "in_progress"}, p.stage)
+	end := now
+	if !open && p.stage != "exception" && p.stage != "resolved" && p.closed != nil {
+		end = *p.closed
+		if p.stage == "closed" && p.closedAuto != nil {
+			end = *p.closedAuto
+		}
+	}
+	decided := earliest(p.taken, p.human)
+	if decided == nil && (p.stage == "not_affected" || p.stage == "false_positive") {
+		decided = p.closed
+	}
+	if decided == nil && p.stage == "closed" {
+		// Sparita da sola prima che qualcuno se ne occupasse: tutto smistamento.
+		ph.Triage = hours(end.Sub(p.firstSeen))
+		ph.Current = "done"
+		return ph
+	}
+	if decided == nil {
+		ph.Triage = hours(end.Sub(p.firstSeen))
+		ph.Current = "triage"
+		if p.pending {
+			ph.Current = "approval"
+		}
+		return ph
+	}
+	ph.Triage = hours(decided.Sub(p.firstSeen))
+	ph.Approval = hours(time.Duration(p.approvalSecs * float64(time.Second)))
+	switch p.stage {
+	case "not_affected", "false_positive":
+		ph.Current = "done"
+		return ph
+	}
+	fixEnd := end
+	if p.resolved != nil {
+		fixEnd = *p.resolved
+	}
+	ph.Fix = max(0, hours(fixEnd.Sub(*decided))-ph.Approval)
+	if p.resolved != nil {
+		relEnd := now
+		if p.stage == "closed" {
+			relEnd = end
+		}
+		ph.Release = hours(relEnd.Sub(*p.resolved))
+	}
+	switch {
+	case p.stage == "closed":
+		ph.Current = "done"
+	case p.stage == "resolved":
+		ph.Current = "release"
+	case p.stage == "exception":
+		ph.Current = "exception"
+	case p.pending:
+		ph.Current = "approval"
+	default:
+		ph.Current = "fix"
+	}
+	return ph
+}
+
+// findingPhases calcola le fasi di un finding.
+func (s *Service) findingPhases(ctx context.Context, tx pgx.Tx, id string) (Phases, error) {
+	now := s.now()
+	var p phaseRaw
+	if err := tx.QueryRow(ctx, "select "+phaseCols+" from findings f where f.id::text = $2", now, id).Scan(p.dest()...); err != nil {
+		return Phases{}, err
+	}
+	return p.compute(now), nil
+}
+
+// PhaseStats sono le mediane delle fasi (ore) delle vulnerabilità chiuse di recente.
+type PhaseStats struct {
+	ID       string   `json:"id,omitempty"`
+	Name     string   `json:"name,omitempty"`
+	Count    int      `json:"count"`
+	Triage   *float64 `json:"triage_hours"`
+	Fix      *float64 `json:"fix_hours"`
+	Approval *float64 `json:"approval_hours"` // solo tra quelle che hanno aspettato una firma
+	Release  *float64 `json:"release_hours"`
+	// Within48h: critiche chiuse entro 48 ore dalla scoperta, sul totale delle critiche chiuse.
+	Critical         int `json:"critical"`
+	CriticalWithin48 int `json:"critical_within_48h"`
+}
+
+// PhaseDays: la finestra delle mediane per fase.
+const PhaseDays = 90
+
+func medianHours(v []float64) *float64 {
+	if len(v) == 0 {
+		return nil
+	}
+	sort.Float64s(v)
+	m := v[len(v)/2]
+	if len(v)%2 == 0 {
+		m = (v[len(v)/2-1] + v[len(v)/2]) / 2
+	}
+	m = float64(int64(m*10+0.5)) / 10
+	return &m
+}
+
+// phaseStats calcola le mediane, in tutto e per team, sulle vulnerabilità risolte o chiuse
+// negli ultimi PhaseDays giorni (con i filtri del cruscotto).
+func (s *Service) phaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (PhaseStats, []PhaseStats, error) {
+	now := s.now()
+	where, args := fl.where(2, actor.MemberID, true, now, 0)
+	rows, err := tx.Query(ctx, "select "+phaseCols+`, f.team_id::text, coalesce(t.name, ''), f.severity `+vulnFrom+` where `+where+`
+		and f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days'
+		order by f.closed_at desc limit 5000`, append([]any{now}, args...)...)
+	if err != nil {
+		return PhaseStats{}, nil, err
+	}
+	type acc struct {
+		name                       string
+		tri, fix, appr, rel        []float64
+		count, critical, critical2 int
+	}
+	all := &acc{}
+	byTeam := map[string]*acc{}
+	var order []string
+	add := func(a *acc, ph Phases, sev string, total float64) {
+		a.count++
+		a.tri = append(a.tri, ph.Triage)
+		a.fix = append(a.fix, ph.Fix)
+		if ph.Approval > 0 {
+			a.appr = append(a.appr, ph.Approval)
+		}
+		if ph.Release > 0 {
+			a.rel = append(a.rel, ph.Release)
+		}
+		if sev == "critical" {
+			a.critical++
+			if total <= 48 {
+				a.critical2++
+			}
+		}
+	}
+	for rows.Next() {
+		var p phaseRaw
+		var team *string
+		var name, sev string
+		if err := rows.Scan(append(p.dest(), &team, &name, &sev)...); err != nil {
+			rows.Close()
+			return PhaseStats{}, nil, err
+		}
+		ph := p.compute(now)
+		total := ph.Triage + ph.Fix + ph.Approval + ph.Release
+		add(all, ph, sev, total)
+		key := ""
+		if team != nil {
+			key = *team
+		}
+		a, ok := byTeam[key]
+		if !ok {
+			a = &acc{name: name}
+			byTeam[key] = a
+			order = append(order, key)
+		}
+		add(a, ph, sev, total)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return PhaseStats{}, nil, err
+	}
+	stats := func(id string, a *acc) PhaseStats {
+		return PhaseStats{ID: id, Name: a.name, Count: a.count, Triage: medianHours(a.tri), Fix: medianHours(a.fix), Approval: medianHours(a.appr),
+			Release: medianHours(a.rel), Critical: a.critical, CriticalWithin48: a.critical2}
+	}
+	teams := []PhaseStats{}
+	for _, k := range order {
+		teams = append(teams, stats(k, byTeam[k]))
+	}
+	sort.SliceStable(teams, func(i, j int) bool { return teams[i].Count > teams[j].Count })
+	if len(teams) > 25 {
+		teams = teams[:25]
+	}
+	return stats("", all), teams, nil
+}

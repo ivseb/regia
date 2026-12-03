@@ -101,13 +101,19 @@ def summary(svc):
             "medium": sum(v[2] == "medium" for v in vs), "low": sum(v[2] == "low" for v in vs),
             "fixable_critical": sum(v[2] == "critical" and bool(v[3]) for v in vs), "fixable_high": sum(v[2] == "high" and bool(v[3]) for v in vs)}
 
+# Segnali di sfruttamento (come li dà grype): nel catalogo KEV e probabilità EPSS.
+intel = {"CVE-2026-42118": (True, 0.94), "CVE-2026-43390": (True, 0.71), "CVE-2026-40877": (False, 0.31), "CVE-2026-41201": (False, 0.04)}
+
 def vulns(svc, comps, extra=()):
     ver = {n: v for n, v, _ in comps}
     eco = {n: e for n, _, e in comps}
     out = []
     for vid, pkg, sev, fix, layer in list(cves.get(svc, [])) + list(extra):
-        out.append({"id": vid, "package": pkg, "version": ver.get(pkg, ""), "purl": purl(pkg, ver.get(pkg, ""), eco.get(pkg, "generic")),
-                    "fixed_in": fix, "severity": sev, "layer": layer, "url": f"https://vulnerabilita.example.test/{vid}"})
+        v = {"id": vid, "package": pkg, "version": ver.get(pkg, ""), "purl": purl(pkg, ver.get(pkg, ""), eco.get(pkg, "generic")),
+             "fixed_in": fix, "severity": sev, "layer": layer, "url": f"https://vulnerabilita.example.test/{vid}"}
+        if vid in intel:
+            v["exploited"], v["epss"] = intel[vid]
+        out.append(v)
     return out
 
 people = [("Giulia Neri", "Paolo Conti"), ("Marco Ferri", "Laura Gatti"), ("Sara Riva", "Paolo Conti"), ("Luca Moretti", "Elena Sala")]

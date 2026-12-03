@@ -4,7 +4,7 @@
 # (escalation con i gruppi Sicurezza e Risk management, esposizione da un campo delle
 # applicazioni), sceglie chi approva le eccezioni, poi lavora alcune vulnerabilità come farebbe
 # un team (in carico, in correzione, risolta, falso positivo) e chiede tre eccezioni: una
-# approvata e collegata a un rischio, due in attesa.
+# approvata e collegata a un rischio, due in attesa. Infine due dichiarazioni di triage.
 # Uso: scripts/dev-demo-vulnerabilita.sh [url]  — dopo dev-demo-devsecops.sh, dev-demo-risk.sh
 # e dev-demo-architecture.sh (lo richiama dev-demo-data.sh). Si può rilanciare.
 set -euo pipefail
@@ -116,5 +116,16 @@ if high[2:3]:
 if med[2:4]:
     ask(med[2:4], "Falsi allarmi dello scanner in attesa di una regola di esclusione condivisa.", 30)
 
-print(f"Vulnerabilità: politica salvata ({saved['recomputed']} scadenze ricalcolate), {asked} eccezioni richieste.")
+# Triage «ci riguarda?» da sicurezza: la libreria del batch non esegue il codice vulnerabile
+# (vale per tutte le applicazioni che la usano); la critica del gateway sfruttata davvero è
+# confermata. Si può rilanciare: un doppione risponde 422 e si salta.
+declared = 0
+for st in ({"cve": "CVE-2026-37755", "package": "sqlalchemy", "status": "not_affected", "justification": "vulnerable_code_not_in_execute_path",
+            "note": "Il batch usa l'ORM solo in lettura: la funzione vulnerabile non viene mai chiamata.", "until": until(120)},
+           {"cve": "CVE-2026-42118", "status": "affected",
+            "note": "Il gateway è esposto su Internet e valida i token con la funzione vulnerabile: va corretta subito.", "until": until(60)}):
+    if "_error" not in admin.call("POST", V + "/statements", st, tolerate=(422,)):
+        declared += 1
+
+print(f"Vulnerabilità: politica salvata ({saved['recomputed']} scadenze ricalcolate), {asked} eccezioni richieste, {declared} dichiarazioni di triage.")
 PY

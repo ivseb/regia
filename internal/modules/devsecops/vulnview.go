@@ -31,6 +31,9 @@ type VulnFilter struct {
 	// Scoped limita alle applicazioni Apps (il perimetro di un fornitore): vuoto = nessuna.
 	Scoped bool
 	Apps   []string
+	// KEV: solo le vulnerabilità sfruttate davvero. CVE: solo questa CVE (anche come alias).
+	KEV bool
+	CVE string
 }
 
 // where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
@@ -65,6 +68,13 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		p := arg("%" + strings.ToLower(q) + "%")
 		cond = append(cond, "(lower(f.cve) like "+p+" or lower(coalesce(f.package, '')) like "+p+" or lower(sv.name) like "+p+" or lower(coalesce(ae.title, '')) like "+p+")")
 	}
+	if fl.KEV {
+		cond = append(cond, "f.kev")
+	}
+	if c := strings.ToUpper(strings.TrimSpace(fl.CVE)); c != "" {
+		p := arg(c)
+		cond = append(cond, "(f.cve = "+p+" or "+p+" = any(f.aliases))")
+	}
 	if fl.Mine && member != "" {
 		cond = append(cond, "f.assignee_id::text = "+arg(member))
 	}
@@ -73,7 +83,7 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		case "", "open":
 			cond = append(cond, "f.stage in "+openStages)
 		case "closed":
-			cond = append(cond, "f.stage in ('resolved','closed','false_positive')")
+			cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected')")
 		case "all":
 		default:
 			cond = append(cond, "f.stage = "+arg(fl.Stage))
@@ -108,7 +118,8 @@ const vulnFrom = `
 	left join teams t on t.tenant_id = f.tenant_id and t.id = f.team_id
 	left join services sv on sv.tenant_id = f.tenant_id and sv.id = f.service_id
 	left join members am on am.tenant_id = f.tenant_id and am.id = f.assignee_id
-	left join vuln_exceptions x on x.tenant_id = f.tenant_id and x.id = f.exception_id`
+	left join vuln_exceptions x on x.tenant_id = f.tenant_id and x.id = f.exception_id
+	left join vuln_statements vst on vst.tenant_id = f.tenant_id and vst.id = f.statement_id`
 
 // VulnItem è una vulnerabilità nell'elenco.
 type VulnItem struct {
@@ -144,18 +155,25 @@ type VulnItem struct {
 	ExcUntil    *string    `json:"exception_until"`
 	ClosedAt    *time.Time `json:"closed_at"`
 	ClosedBy    *string    `json:"closed_reason"`
+	// KEV: nel catalogo delle vulnerabilità sfruttate davvero. EPSS: probabilità di sfruttamento (0-1).
+	KEV  bool     `json:"kev"`
+	EPSS *float64 `json:"epss"`
+	// Triage: la dichiarazione che la riguarda (VEX-n), «not_affected» o «affected».
+	Statement       *string `json:"statement"`
+	StatementStatus *string `json:"statement_status"`
 }
 
 const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.stage, f.first_seen, f.due_at, f.sla_days,
 	f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
-	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason`
+	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason,
+	f.kev, round(f.epss::numeric, 4)::float8, case when vst.id is null then null else 'VEX-' || vst.number end, vst.status`
 
 func scanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 	var v VulnItem
 	err := row.Scan(&v.ID, &v.CVE, &v.Severity, &v.Package, &v.Version, &v.FixedIn, &v.Layer, &v.URL, &v.Stage, &v.FirstSeen, &v.DueAt, &v.SLADays,
 		&v.ServiceID, &v.Service, &v.AppID, &v.AppKey, &v.App, &v.Criticality, &v.DORA, &v.TeamID, &v.Team, &v.TeamManual, &v.AssigneeID, &v.Assignee,
-		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy)
+		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus)
 	v.StageName = StageNames[v.Stage]
 	if v.DueAt != nil && (v.Stage == "open" || v.Stage == "taken" || v.Stage == "in_progress") {
 		d := int(v.DueAt.Sub(now).Hours() / 24)
@@ -238,6 +256,8 @@ type VulnDetail struct {
 	Events     []VulnEvent     `json:"events"`
 	Exceptions []ExceptionView `json:"exceptions"`
 	Others     []VulnItem      `json:"others"`
+	// Phases: il tempo passato in ogni fase (smistamento, correzione, approvazione, rilascio).
+	Phases Phases `json:"phases"`
 }
 
 // VulnDetail legge una vulnerabilità.
@@ -255,6 +275,9 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	d := &VulnDetail{VulnItem: v, Aliases: []string{}, Events: []VulnEvent{}, Exceptions: []ExceptionView{}, Others: []VulnItem{}}
 	if err := tx.QueryRow(ctx, "select aliases from findings where id = $1", id).Scan(&d.Aliases); err != nil {
+		return nil, err
+	}
+	if d.Phases, err = s.findingPhases(ctx, tx, id); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select e.at, e.kind, e.from_stage, e.to_stage, e.note, m.display_name
@@ -312,6 +335,14 @@ type VulnKPIs struct {
 	SoonDays     int      `json:"soon_days"`
 	CriticalOpen int      `json:"critical_open"` // tutte le critiche da correggere
 	CriticalProd int      `json:"critical_prod"` // quelle sulla versione in produzione: lo stesso numero del pannello DevSecOps
+	// KEVOpen: da correggere e sfruttate davvero (catalogo KEV).
+	KEVOpen int `json:"kev_open"`
+	// Ownerless: da correggere senza un team che se ne occupi (l'applicazione non ha un team owner).
+	Ownerless int `json:"ownerless"`
+	// Untriaged: da correggere senza una dichiarazione di triage.
+	Untriaged int `json:"untriaged"`
+	// NotAffected: dichiarate «non ci riguarda» e ancora presenti nei report.
+	NotAffected int `json:"not_affected"`
 }
 
 // AgingRow: vulnerabilità da correggere di una gravità per età.
@@ -349,12 +380,19 @@ type TrendPoint struct {
 
 // VulnDashboard è il cruscotto.
 type VulnDashboard struct {
-	KPIs   VulnKPIs     `json:"kpis"`
-	Aging  []AgingRow   `json:"aging"`
-	Teams  []GroupRow   `json:"teams"`
-	Apps   []GroupRow   `json:"applications"`
-	Trend  []TrendPoint `json:"trend"`
-	Filter struct {
+	KPIs  VulnKPIs     `json:"kpis"`
+	Aging []AgingRow   `json:"aging"`
+	Teams []GroupRow   `json:"teams"`
+	Apps  []GroupRow   `json:"applications"`
+	Trend []TrendPoint `json:"trend"`
+	// Ownerless: le applicazioni con vulnerabilità da correggere e nessun team owner (la coda di
+	// chi fa sicurezza: va trovato un padrone).
+	Ownerless []GroupRow `json:"ownerless"`
+	// Phases: mediane per fase delle vulnerabilità chiuse negli ultimi PhaseDays giorni.
+	Phases     PhaseStats   `json:"phases"`
+	PhaseTeams []PhaseStats `json:"phase_teams"`
+	PhaseDays  int          `json:"phase_days"`
+	Filter     struct {
 		Teams []IDName `json:"teams"`
 		Apps  []IDName `json:"applications"`
 	} `json:"filters"`
@@ -383,7 +421,7 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	now := s.now()
 	where, args := fl.where(3, actor.MemberID, true, now, pol.SoonDays)
-	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, CanAct: canAct(actor), CanConfigure: CanConfigure(actor), CanSecure: canSecure(actor)}
+	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, Ownerless: []GroupRow{}, PhaseTeams: []PhaseStats{}, CanAct: canAct(actor), CanConfigure: CanConfigure(actor), CanSecure: canSecure(actor)}
 	d.KPIs.SoonDays = pol.SoonDays
 	prodIDs, err := s.prodCriticalIDs(ctx, tx)
 	if err != nil {
@@ -401,9 +439,14 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		count(*) filter (where `+openish+` and f.severity = 'critical' and f.id::text = any(`+prodArg+`::text[])),
 		count(*) filter (where f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '30 days'),
 		avg(extract(epoch from (f.closed_at - f.first_seen)) / 86400) filter (where f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '90 days'),
-		avg(extract(epoch from ($1::timestamptz - f.first_seen)) / 86400) filter (where `+openish+`)
+		avg(extract(epoch from ($1::timestamptz - f.first_seen)) / 86400) filter (where `+openish+`),
+		count(*) filter (where `+openish+` and f.kev),
+		count(*) filter (where `+openish+` and f.application_element_id is not null and a.owner_team_id is null),
+		count(*) filter (where `+openish+` and f.statement_id is null),
+		count(*) filter (where f.stage = 'not_affected')
 		`+vulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
-		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays)
+		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays,
+			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected)
 	if err != nil {
 		return nil, err
 	}
@@ -506,6 +549,16 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	erows.Close()
 	for i := range d.Apps {
 		d.Apps[i].Exceptions = exc[d.Apps[i].ID]
+	}
+	// La coda senza padrone: applicazioni senza team owner con vulnerabilità da correggere.
+	if d.Ownerless, err = group(`f.application_element_id::text, ae.ref, ae.title, null::text, a.criticality, coalesce(a.supports_critical_function, false)`,
+		vulnFrom, "f.application_element_id, ae.ref, ae.title, a.criticality, a.supports_critical_function having bool_and(a.owner_team_id is null) and f.application_element_id is not null",
+		"8 desc, 7 desc, 3", 50); err != nil {
+		return nil, err
+	}
+	d.PhaseDays = PhaseDays
+	if d.Phases, d.PhaseTeams, err = s.phaseStats(ctx, tx, actor, fl); err != nil {
+		return nil, err
 	}
 
 	// Andamento delle ultime dodici settimane.

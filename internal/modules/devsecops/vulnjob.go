@@ -27,6 +27,7 @@ type VulnReport struct {
 	Notifications     int `json:"notifications"`
 	Findings          int `json:"findings"`
 	NoRecipients      int `json:"no_recipients"`
+	StatementsEnded   int `json:"statements_ended"`
 }
 
 func (r *VulnReport) add(o VulnReport) {
@@ -36,10 +37,11 @@ func (r *VulnReport) add(o VulnReport) {
 	r.Notifications += o.Notifications
 	r.Findings += o.Findings
 	r.NoRecipients += o.NoRecipients
+	r.StatementsEnded += o.StatementsEnded
 }
 
 func (r VulnReport) total() int {
-	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications
+	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded
 }
 
 // RunVulnerabilities esegue il job a intervalli finché ctx non è chiuso.
@@ -53,7 +55,7 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 			log.Warn("scadenze e escalation delle vulnerabilità", "errore", err)
 		} else if rep.total() > 0 {
 			log.Info("scadenze e escalation delle vulnerabilità", "ricalcolate", rep.Recomputed, "eccezioni_scadute", rep.ExpiredExceptions,
-				"avvisi_eccezioni", rep.ExceptionNotices, "notifiche", rep.Notifications, "vulnerabilita", rep.Findings, "senza_destinatari", rep.NoRecipients)
+				"avvisi_eccezioni", rep.ExceptionNotices, "notifiche", rep.Notifications, "vulnerabilita", rep.Findings, "senza_destinatari", rep.NoRecipients, "triage_scaduti", rep.StatementsEnded)
 		}
 	}
 	run()
@@ -73,7 +75,8 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 // resto gira sotto RLS).
 func (s *Service) CheckVulnerabilities(ctx context.Context, d *db.DB) (VulnReport, error) {
 	rows, err := d.Owner.Query(ctx, `select tenant_id::text from findings where stage in ('open','taken','in_progress','exception')
-		union select tenant_id::text from vuln_exceptions where status in ('pending','approved')`)
+		union select tenant_id::text from vuln_exceptions where status in ('pending','approved')
+		union select tenant_id::text from vuln_statements where revoked_at is null`)
 	if err != nil {
 		return VulnReport{}, err
 	}
@@ -107,6 +110,10 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 		return rep, err
 	}
 	if rep.ExpiredExceptions, rep.ExceptionNotices, err = s.ExpireExceptions(ctx, tx, pol); err != nil {
+		return rep, err
+	}
+	// Dichiarazioni di triage scadute: i finding tornano da correggere (e ne ricalcola le scadenze).
+	if _, rep.StatementsEnded, err = s.applyStatements(ctx, tx); err != nil {
 		return rep, err
 	}
 	// Un'eccezione scaduta rimette in gioco delle vulnerabilità: scadenze da ricalcolare.

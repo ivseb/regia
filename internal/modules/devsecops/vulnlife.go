@@ -21,6 +21,7 @@ import (
 //	resolved     risolta dalla persona; si chiude da sola quando sparisce dai report
 //	closed       chiusa automaticamente: non compare più nei report della versione in produzione
 //	false_positive
+//	not_affected non ci riguarda: lo dice una dichiarazione di triage (vulnvex.go), finché vale
 //
 // «status» dei finding dice se la vulnerabilità c'è ancora nei report (open/fixed) o se una
 // persona ha deciso (accepted, false_positive); la chiusura e la riapertura automatiche
@@ -29,7 +30,7 @@ import (
 // StageNames sono i nomi degli stadi per l'interfaccia e le notifiche.
 var StageNames = map[string]string{
 	"open": "aperta", "taken": "presa in carico", "in_progress": "in correzione", "exception": "eccezione",
-	"resolved": "risolta", "closed": "chiusa automaticamente", "false_positive": "falso positivo",
+	"resolved": "risolta", "closed": "chiusa automaticamente", "false_positive": "falso positivo", "not_affected": "non ci riguarda",
 }
 
 // canAct: chi lavora sulle vulnerabilità (prendere in carico, assegnare, chiedere un'eccezione,
@@ -84,6 +85,10 @@ func (s *Service) syncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID st
 		insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
 		select app_tenant(), id, $2, 'reopened_auto', from_stage, 'open', 'È ricomparsa nei report della versione in produzione' from upd`,
 		serviceID, now); err != nil {
+		return err
+	}
+	// I finding nuovi (o ricomparsi) seguono le dichiarazioni di triage già scritte.
+	if _, _, err := s.applyStatements(ctx, tx); err != nil {
 		return err
 	}
 	pol, err := loadVulnPolicy(ctx, tx)

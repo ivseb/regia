@@ -1,10 +1,12 @@
 // Vulnerabilità governate (DevSecOps, fase 2; replica/devsecops.md §3.2): cruscotto con
 // anzianità, scadute e in scadenza per team e applicazione, andamento, elenco filtrabile con
 // azioni in blocco (prendi in carico, assegna, chiedi un'eccezione) e registro delle eccezioni.
+// Passo 2: segni «sfruttata davvero» ed EPSS, triage riusabile (dichiarazioni VEX), vista per CVE
+// e orologio per fase (le parti nuove stanno in pages/vulnerabilita/).
 // I dati vengono dai report delle pipeline: Regia non esegue scansioni.
 import { Select } from "../select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   SEVERITIES,
@@ -30,47 +32,16 @@ import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portafoglio-ui";
-
-const SEV_MARK: Record<string, string> = { critical: "bg-danger", high: "bg-fg", medium: "bg-muted", low: "bg-hair", info: "bg-hair" };
-
-function day(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleDateString(loc(), { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
-}
-
-function num(n: number | null | undefined, digits = 0): string {
-  return n == null ? "—" : n.toLocaleString(loc(), { maximumFractionDigits: digits });
-}
-
-function SevBadge({ sev }: { sev: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
-      <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK[sev] ?? "bg-hair"}`} />
-      {SEV_NAME[sev] ?? sev}
-    </span>
-  );
-}
-
-/** Scadenza in parole: scaduta da N giorni (rosso), tra N giorni (arancio se vicina). */
-function Due({ it, soon }: { it: Item; soon: number }) {
-  if (it.stage === "exception") return <span className="text-muted">{tr("governance.vulnerabilities.eccezione_fino_al", { day: day(it.exception_until) })}</span>;
-  if (["resolved", "closed", "false_positive"].includes(it.stage)) return <span className="text-muted">{it.closed_at ? tr("governance.vulnerabilities.chiusa_il", { day: day(it.closed_at) }) : tr("governance.vulnerabilities.chiusa")}</span>;
-  if (it.due_at == null || it.days_left == null) return <span className="text-muted">{tr("governance.vulnerabilities.nessuno_sla")}</span>;
-  const d = it.days_left;
-  if (it.overdue) {
-    return <span className="font-semibold text-danger tabular">{tr("governance.vulnerabilities.scaduta_da_giorni", { count: -d })}</span>;
-  }
-  return (
-    <span className={`tabular ${d <= soon ? "font-semibold text-flag" : "text-muted"}`}>
-      {d === 0 ? tr("governance.vulnerabilities.scade_oggi") : tr("governance.vulnerabilities.tra_giorni", { count: d })}
-      <span className="block text-[11.5px] font-normal text-muted">{tr("governance.vulnerabilities.il", { day: day(it.due_at) })}</span>
-    </span>
-  );
-}
+import { Due, SEV_MARK, Segni, SevBadge, day, num, testoEpss } from "./vulnerabilita/parti";
+import { BarraFasi, TempoPerFase } from "./vulnerabilita/Fasi";
+import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
+import { StatementsRegistry } from "./vulnerabilita/Triage";
+import type { CVEFilters } from "../vulnApi";
 
 // ---------------------------------------------------------------------
 // Numeri in alto
 
-function Kpi({ label, value, tone, note, onClick, active, className = "", i }: { i?: number; label: string; value: ReactNode; tone?: string; note?: ReactNode; onClick?: () => void; active?: boolean; className?: string }) {
+function Kpi({ label, value, tone, note, onClick, active, className = "", i, title }: { i?: number; label: string; value: ReactNode; tone?: string; note?: ReactNode; onClick?: () => void; active?: boolean; className?: string; title?: string }) {
   const body = (
     <>
       <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
@@ -81,9 +52,9 @@ function Kpi({ label, value, tone, note, onClick, active, className = "", i }: {
   );
   const tile = "entra relative flex min-w-0 flex-col gap-1.5 border border-hair px-3.5 pb-3 pt-3 m-devsecops";
   const st = { background: "linear-gradient(color-mix(in srgb, var(--mc) 6%, var(--bg)), var(--bg))", animationDelay: `${(i ?? 0) * 60}ms` };
-  if (!onClick) return <div className={`${tile} ${className}`} style={st}>{body}</div>;
+  if (!onClick) return <div className={`${tile} ${className}`} style={st} title={title}>{body}</div>;
   return (
-    <button type="button" onClick={onClick} aria-pressed={active}
+    <button type="button" onClick={onClick} aria-pressed={active} title={title}
       style={st} className={`${tile} cursor-pointer items-start text-left text-fg ${active ? "outline outline-2 -outline-offset-2 outline-accent" : ""} ${className}`}>
       {body}
     </button>
@@ -173,10 +144,11 @@ function Count({ n, tone }: { n: number; tone?: string }) {
   return <span className={`font-mono tabular ${n > 0 ? tone ?? "" : "text-muted"}`}>{n}</span>;
 }
 
-function GroupTable({ title, rows, kind, onPick, active, narrow }: { title: string; rows: Group[]; kind: "team" | "app"; onPick: (g: Group) => void; active?: string; narrow: boolean }) {
+function GroupTable({ title, rows, kind, onPick, active, narrow, hint, intro, id }: { title: string; rows: Group[]; kind: "team" | "app"; onPick: (g: Group) => void; active?: string; narrow: boolean; hint?: string; intro?: string; id?: string }) {
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("governance.vulnerabilities.tocca_una_riga_per_filtrare")}</span>}>{title}</SectionTitle>
+    <section id={id} className="flex min-w-0 flex-col gap-2" aria-label={title}>
+      <SectionTitle aside={<span className="text-[12px] text-muted">{hint ?? tr("governance.vulnerabilities.tocca_una_riga_per_filtrare")}</span>}>{title}</SectionTitle>
+      {intro && <p className="m-0 text-[12.5px] text-muted">{intro}</p>}
       {rows.length === 0 && <p className="m-0 text-muted">{tr("governance.vulnerabilities.nessuna_vulnerabilita_da_correggere")}</p>}
       {rows.length > 0 && (
         <div className="overflow-x-auto">
@@ -240,6 +212,8 @@ const EVENT_TEXT: Record<string, string> = {
   get exception_rejected() { return tr("governance.vulnerabilities.eccezione_non_approvata"); },
   get exception_expired() { return tr("governance.vulnerabilities.eccezione_scaduta"); },
   get exception_revoked() { return tr("governance.vulnerabilities.eccezione_revocata"); },
+  get vex() { return tr("vulnerabilita.evento.vex"); },
+  get vex_ended() { return tr("vulnerabilita.evento.vex_ended"); },
 };
 
 function DetailPanel({ id }: { id: string }) {
@@ -258,6 +232,16 @@ function DetailPanel({ id }: { id: string }) {
               <span><span className="label text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>{day(x.first_seen)}</span>
               {x.sla_days != null && <span><span className="label text-muted">SLA </span>{tr("governance.vulnerabilities.sla_giorni", { count: x.sla_days })}</span>}
             </div>
+            {(x.kev || x.epss != null) && (
+              <div className="flex flex-wrap gap-x-5 gap-y-1">
+                {x.kev && <span className="font-semibold text-danger" title={tr("vulnerabilita.kev.title")}>{tr("vulnerabilita.kev.label")}</span>}
+                {x.epss != null && <span title={tr("vulnerabilita.epss.title")}><span className="label text-muted">{tr("vulnerabilita.epss.etichetta")}</span>{" "}{testoEpss(x.epss)}</span>}
+              </div>
+            )}
+            {x.statement && (
+              <span className="text-[12.5px]"><span className="label text-muted">{tr("vulnerabilita.dettaglio.triage")}</span>{" "}<span className="font-mono font-semibold">{x.statement}</span>{" · "}{x.statement_status === "not_affected" ? tr("vulnerabilita.risposta.not_affected") : tr("vulnerabilita.risposta.affected")}</span>
+            )}
+            {x.phases && <BarraFasi p={x.phases} />}
             {x.aliases.length > 0 && <span className="text-[12.5px] text-muted">{tr("governance.vulnerabilities.anche")}{" "}<span className="font-mono">{x.aliases.join(", ")}</span></span>}
             {x.application_key && (
               <Link to="/e/$key" params={{ key: x.application_key }} search={{ scheda: "produzione" }} className="self-start text-[12.5px]">{tr("governance.vulnerabilities.apri_in_produzione", { application: x.application ?? "" })}</Link>
@@ -328,6 +312,7 @@ function Row({ it, soon, selected, onSelect, canAct, narrow, open, onOpen }: { i
             <span className="font-medium">{it.package ?? "—"}</span> <span className="font-mono tabular text-muted">{it.version}</span>
             {it.fixed_in ? <span className="block text-ok">{tr("governance.vulnerabilities.correggi_con")}{" "}<span className="font-mono">{it.fixed_in}</span></span> : <span className="block text-muted">{tr("governance.devsecops.nessuna_correzione_disponibile")}</span>}
           </span>
+          <Segni kev={it.kev} epss={it.epss} statement={it.statement} statementStatus={it.statement_status} />
         </div>
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           {it.application_key ? (
@@ -600,16 +585,37 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 
 const PAGE = 50;
 
+type Vista = "vulnerabilita" | "cve" | "eccezioni";
+/** Indirizzo della pagina: q (filtro iniziale), vista (per CVE o eccezioni) e la CVE aperta. */
+type PageSearch = { q?: string; vista?: "cve" | "eccezioni"; cve?: string };
+
+const VISTE: { key: Vista; label: string }[] = [
+  { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
+  { key: "cve", get label() { return tr("vulnerabilita.vista.per_cve"); } },
+  { key: "eccezioni", get label() { return tr("governance.vulnerabilities.eccezioni"); } },
+];
+
 export function VulnerabilitiesPage() {
   const narrow = useNarrow();
-  const [view, setView] = useState<"vulnerabilita" | "eccezioni">("vulnerabilita");
+  const search = useSearch({ strict: false }) as PageSearch;
+  const navigate = useNavigate();
+  const view: Vista = search.vista ?? "vulnerabilita";
+  const openCve = search.cve ?? "";
+  // La vista e la CVE aperta stanno nell'indirizzo: si condividono e tornano con «indietro».
+  const go = (v: Vista, cve = "") =>
+    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v === "vulnerabilita" ? undefined : v, cve: v === "cve" && cve ? cve : undefined } });
+  const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : ""); };
   const [team, setTeam] = useState("");
   const [app, setApp] = useState("");
   const [sevs, setSevs] = useState<string[]>([]);
-  const initialQ = (useSearch({ strict: false }) as { q?: string }).q ?? "";
+  const initialQ = search.q ?? "";
   const [text, setText] = useState(initialQ);
   const [typed, setTyped] = useState(initialQ);
   const [mine, setMine] = useState(false);
+  const [kev, setKev] = useState(false);
+  const [cveStage, setCveStage] = useState<CVEStage>("");
+  const [cveDue, setCveDue] = useState<"" | "overdue">("");
+  const [cveSort, setCveSort] = useState<CVEFilters["sort"]>("");
   const [stage, setStage] = useState<StageTab>("open");
   const [due, setDue] = useState("");
   const [sort, setSort] = useState("");
@@ -624,21 +630,22 @@ export function VulnerabilitiesPage() {
   }, [typed]);
   const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine };
   const dash = useQuery({ queryKey: ["vuln", "dashboard", base], queryFn: () => vulnApi.dashboard(base), placeholderData: keepPreviousData });
-  const listF: Filters = { ...base, stage: stage === "closed" ? "closed" : stage, due: stage === "open" ? due : "", sort, limit };
+  const listF: Filters = { ...base, kev, stage: stage === "closed" ? "closed" : stage, due: stage === "open" ? due : "", sort, limit };
   const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData });
   const d: Dashboard | undefined = dash.data;
   const soon = d?.kpis.soon_days ?? 7;
-  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, stage, due, sort]);
-  useEffect(() => setSel([]), [team, app, sevs, text, mine, stage, due, sort]);
+  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, stage, due, sort]);
+  useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, stage, due, sort]);
   const items = list.data?.items ?? [];
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
-  const filtered = !!(team || app || sevs.length || text || mine);
+  const filtered = !!(team || app || sevs.length || text || mine || kev);
   const pickGroup = (kind: "team" | "app", g: Group) => {
     if (kind === "team") setTeam((t) => (t === (g.id || "none") ? "" : g.id || "none"));
     else setApp((a) => (a === g.id ? "" : g.id));
-    setView("vulnerabilita");
+    if (view === "eccezioni") setView("vulnerabilita");
   };
+  const toList = (s: StageTab, dd: string) => { setView("vulnerabilita"); setStage(s); setDue(dd); };
   const k = d?.kpis;
   const sevName = useMemo(() => SEVERITIES.map((s) => ({ key: s, label: SEV_NAME[s] })), []);
   return (
@@ -678,8 +685,12 @@ export function VulnerabilitiesPage() {
               <span className="label text-muted">{tr("governance.risks.cerca")}</span>
               <input className="field py-1.5" type="search" placeholder={tr("governance.vulnerabilities.cve_pacchetto_servizio")} value={typed} onChange={(e) => setTyped(e.target.value)} />
             </label>
-            <label className="flex items-end gap-2 pb-2 text-[13px]">
-              <input type="checkbox" className="size-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />{tr("governance.vulnerabilities.solo_quelle_assegnate_a_me")}</label>
+            <div className="flex flex-col justify-end gap-1.5 pb-1 text-[13px]">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="size-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />{tr("governance.vulnerabilities.solo_quelle_assegnate_a_me")}</label>
+              <label className="flex items-center gap-2" title={tr("vulnerabilita.kev.title")}>
+                <input type="checkbox" className="size-4" checked={kev} onChange={(e) => setKev(e.target.checked)} />{tr("vulnerabilita.filtro.solo_sfruttate")}</label>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr("governance.vulnerabilities.gravita")}>
             <span className="label text-muted">{tr("governance.vulnerabilities.gravita")}</span>
@@ -694,20 +705,28 @@ export function VulnerabilitiesPage() {
               );
             })}
             {filtered && (
-              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
+              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
             )}
           </div>
         </section>
 
         {k && (
           <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-5">
-            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={tr("governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })} onClick={() => { setView("vulnerabilita"); setStage("open"); setDue(""); }} active={view === "vulnerabilita" && stage === "open" && due === ""} />
+            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={tr("governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
             <Kpi i={1} className="max-md:order-first" label={tr("governance.vulnerabilities.oltre_la_scadenza_2")} value={k.overdue} tone={k.overdue > 0 ? "text-danger" : "text-muted"} note={k.no_sla > 0 ? tr("governance.vulnerabilities.senza_sla", { no_sla: k.no_sla }) : tr("governance.vulnerabilities.rispetto_allo_sla")}
-              onClick={() => { setView("vulnerabilita"); setStage("open"); setDue("overdue"); }} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
+              onClick={() => toList("open", "overdue")} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
             <Kpi i={2} label={tr("governance.vulnerabilities.in_scadenza_giorni", { soon_days: k.soon_days })} value={k.soon} tone={k.soon > 0 ? "text-flag" : "text-muted"}
-              onClick={() => { setView("vulnerabilita"); setStage("open"); setDue("soon"); }} active={view === "vulnerabilita" && stage === "open" && due === "soon"} />
+              onClick={() => toList("open", "soon")} active={view === "vulnerabilita" && stage === "open" && due === "soon"} />
             <Kpi i={3} label={tr("governance.vulnerabilities.eccezioni_in_vigore")} value={k.exceptions} note={k.exceptions_pending > 0 ? tr("governance.vulnerabilities.in_approvazione_2", { exceptions_pending: k.exceptions_pending }) : tr("governance.vulnerabilities.nessuna_in_attesa")} onClick={() => setView("eccezioni")} active={view === "eccezioni"} />
             <Kpi i={4} label={tr("governance.vulnerabilities.tempo_di_correzione")} value={k.mttr_days == null ? "—" : tr("governance.vulnerabilities.gg", { days: num(k.mttr_days, 0) })} note={tr("governance.vulnerabilities.chiuse_in_30_giorni", { resolved_30d: k.resolved_30d })} />
+            <Kpi i={5} label={tr("vulnerabilita.kpi.kev")} title={tr("vulnerabilita.kev.title")} value={k.kev_open ?? 0} tone={(k.kev_open ?? 0) > 0 ? "text-danger" : "text-muted"} note={tr("vulnerabilita.kpi.kev_nota")}
+              onClick={() => { if (kev && view === "vulnerabilita") setKev(false); else { setKev(true); toList("open", ""); } }} active={kev && view === "vulnerabilita"} />
+            <Kpi i={6} label={tr("vulnerabilita.kpi.untriaged")} value={k.untriaged ?? 0} tone={(k.untriaged ?? 0) > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.kpi.untriaged_nota")}
+              onClick={() => { setCveStage("untriaged"); setView("cve"); }} active={view === "cve" && cveStage === "untriaged"} />
+            <Kpi i={7} label={tr("vulnerabilita.kpi.ownerless")} value={k.ownerless ?? 0} tone={(k.ownerless ?? 0) > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.kpi.ownerless_nota")}
+              onClick={(d?.ownerless?.length ?? 0) > 0 ? () => document.getElementById("senza-padrone")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
+            <Kpi i={8} label={tr("vulnerabilita.kpi.not_affected")} value={k.not_affected ?? 0} tone={(k.not_affected ?? 0) > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.kpi.not_affected_nota")}
+              onClick={() => { setCveStage(""); setView("cve"); }} active={view === "cve" && cveStage === ""} />
           </section>
         )}
 
@@ -717,11 +736,16 @@ export function VulnerabilitiesPage() {
             <TrendChart points={d.trend} />
             <GroupTable title={tr("governance.vulnerabilities.per_team")} rows={d.teams} kind="team" narrow={narrow} onPick={(g) => pickGroup("team", g)} active={team} />
             <GroupTable title={tr("governance.vulnerabilities.per_applicazione")} rows={d.applications} kind="app" narrow={narrow} onPick={(g) => pickGroup("app", g)} active={app} />
+            {(d.ownerless?.length ?? 0) > 0 && (
+              <GroupTable id="senza-padrone" title={tr("vulnerabilita.padrone.titolo")} intro={tr("vulnerabilita.padrone.spiega")} hint={tr("vulnerabilita.padrone.tocca")}
+                rows={d.ownerless ?? []} kind="app" narrow={narrow} onPick={(g) => g.key && navigate({ to: "/e/$key", params: { key: g.key } })} />
+            )}
+            {d.phases && <TempoPerFase all={d.phases} teams={d.phase_teams ?? []} days={d.phase_days ?? 90} />}
           </div>
         )}
 
         <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex gap-1 border-b-2 border-rule">
-          {([["vulnerabilita", tr("governance.vulnerabilities.vulnerabilita")], ["eccezioni", tr("governance.vulnerabilities.eccezioni")]] as const).map(([key, label]) => (
+          {VISTE.map(({ key, label }) => (
             <button key={key} role="tab" aria-selected={view === key} type="button" onClick={() => setView(key)}
               className={`-mb-0.5 cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13.5px] font-semibold ${view === key ? "border-accent text-accent" : "border-transparent text-muted"}`}>
               {label}
@@ -729,7 +753,17 @@ export function VulnerabilitiesPage() {
           ))}
         </div>
 
-        {view === "eccezioni" && <ExceptionsRegistry canAct={!!d?.can_act} />}
+        {view === "eccezioni" && (
+          <div className="flex flex-col gap-8">
+            <ExceptionsRegistry canAct={!!d?.can_act} />
+            <StatementsRegistry />
+          </div>
+        )}
+
+        {view === "cve" && (
+          <PerCVE base={{ ...base, kev }} stage={cveStage} setStage={setCveStage} due={cveDue} setDue={setCveDue} sort={cveSort} setSort={setCveSort}
+            soon={soon} openCve={openCve} onOpen={(c) => go("cve", c)} />
+        )}
 
         {view === "vulnerabilita" && (
           <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.elenco_delle_vulnerabilita")}>

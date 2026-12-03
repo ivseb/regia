@@ -36,6 +36,8 @@ var osPURL = map[string]bool{"deb": true, "apk": true, "rpm": true, "alpm": true
 type vuln struct {
 	ID, Package, PURL, Version, FixedIn, Severity, Layer, URL string
 	Aliases                                                   []string
+	KEV                                                       bool
+	EPSS                                                      *float64
 	fp, componentID                                           string
 }
 
@@ -60,7 +62,11 @@ func normVuln(v contract.Vulnerability) (vuln, bool) {
 		return vuln{}, false
 	}
 	out := vuln{ID: id, Aliases: als, Package: clip(v.Package, 300), PURL: clip(v.PURL, 1000), Version: clip(v.Version, 120),
-		FixedIn: clip(v.FixedIn, 200), URL: cleanURL(v.URL)}
+		FixedIn: clip(v.FixedIn, 200), URL: cleanURL(v.URL), KEV: v.Exploited}
+	if v.EPSS != nil && *v.EPSS >= 0 && *v.EPSS <= 1 {
+		e := *v.EPSS
+		out.EPSS = &e
+	}
 	sev, ok := severities[strings.ToLower(strings.TrimSpace(v.Severity))]
 	if !ok {
 		sev = "info"
@@ -155,6 +161,10 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 			if vs[i].FixedIn == "" {
 				vs[i].FixedIn = v.FixedIn
 			}
+			vs[i].KEV = vs[i].KEV || v.KEV
+			if v.EPSS != nil && (vs[i].EPSS == nil || *v.EPSS > *vs[i].EPSS) {
+				vs[i].EPSS = v.EPSS
+			}
 			continue
 		}
 		byFP[v.fp] = len(vs)
@@ -180,23 +190,28 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 		fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls := make([]string, n), make([]string, n), make([]string, n), make([]string, n),
 			make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
 		aliases := make([]string, n)
+		kevs := make([]bool, n)
+		epss := make([]*float64, n)
 		for i, v := range vs[start:end] {
 			fps[i], ids[i], sevs[i], cves[i], comps[i] = v.fp, db.NewID(), v.Severity, v.ID, compIDs[v.PURL]
 			pkgs[i], vers[i], fixes[i], layers[i], urls[i] = v.Package, v.Version, v.FixedIn, v.Layer, v.URL
 			raw, _ := json.Marshal(v.Aliases)
 			aliases[i] = string(raw)
+			kevs[i], epss[i] = v.KEV, v.EPSS
 		}
 		rows, err := tx.Query(ctx, `insert into findings (tenant_id, id, fingerprint, source, rule_ref, cve, severity, application_element_id, component_id,
-			status, first_seen, last_seen, service_id, package, installed_version, fixed_in, layer, aliases, url)
+			status, first_seen, last_seen, service_id, package, installed_version, fixed_in, layer, aliases, url, kev, epss)
 			select app_tenant(), t.id::uuid, t.fp, $1, t.cve, t.cve, t.sev, $2::uuid, nullif(t.comp, '')::uuid, 'open', $3, $3, $4::uuid, t.pkg,
-			       nullif(t.ver, ''), nullif(t.fix, ''), t.layer, array(select jsonb_array_elements_text(t.al::jsonb)), nullif(t.url, '')
-			from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[], $13::text[], $14::text[], $15::text[])
-			  as t(fp, id, sev, cve, comp, pkg, ver, fix, layer, url, al)
+			       nullif(t.ver, ''), nullif(t.fix, ''), t.layer, array(select jsonb_array_elements_text(t.al::jsonb)), nullif(t.url, ''), t.kev, t.epss
+			from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[], $13::text[], $14::text[], $15::text[],
+			            $16::boolean[], $17::real[])
+			  as t(fp, id, sev, cve, comp, pkg, ver, fix, layer, url, al, kev, epss)
 			on conflict (tenant_id, fingerprint) do update set severity = excluded.severity, fixed_in = coalesce(excluded.fixed_in, findings.fixed_in),
 			  last_seen = greatest(findings.last_seen, excluded.last_seen), first_seen = least(findings.first_seen, excluded.first_seen),
-			  aliases = excluded.aliases, url = coalesce(excluded.url, findings.url), application_element_id = excluded.application_element_id
+			  aliases = excluded.aliases, url = coalesce(excluded.url, findings.url), application_element_id = excluded.application_element_id,
+			  kev = findings.kev or excluded.kev, epss = coalesce(excluded.epss, findings.epss)
 			returning id::text`,
-			scanner, nullable(ref.AppID), at, ref.ID, fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, aliases)
+			scanner, nullable(ref.AppID), at, ref.ID, fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, aliases, kevs, epss)
 		if err != nil {
 			return nil, err
 		}
@@ -274,7 +289,12 @@ func parseGrype(raw []byte) ([]contract.Vulnerability, error) {
 				ID         string `json:"id"`
 				Severity   string `json:"severity"`
 				DataSource string `json:"dataSource"`
-				Fix        struct {
+				// Catalogo KEV ed EPSS: li aggiunge grype dalla 0.80 (vuoti nelle versioni prima).
+				KnownExploited []json.RawMessage `json:"knownExploited"`
+				EPSS           []struct {
+					EPSS float64 `json:"epss"`
+				} `json:"epss"`
+				Fix struct {
 					Versions []string `json:"versions"`
 					State    string   `json:"state"`
 				} `json:"fix"`
@@ -299,6 +319,13 @@ func parseGrype(raw []byte) ([]contract.Vulnerability, error) {
 			Severity: m.Vulnerability.Severity, URL: m.Vulnerability.DataSource}
 		for _, rel := range m.Related {
 			v.Aliases = append(v.Aliases, rel.ID)
+		}
+		v.Exploited = len(m.Vulnerability.KnownExploited) > 0
+		for _, e := range m.Vulnerability.EPSS {
+			if v.EPSS == nil || e.EPSS > *v.EPSS {
+				x := e.EPSS
+				v.EPSS = &x
+			}
 		}
 		if m.Vulnerability.Fix.State == "fixed" && len(m.Vulnerability.Fix.Versions) > 0 {
 			v.FixedIn = strings.Join(m.Vulnerability.Fix.Versions, ", ")
