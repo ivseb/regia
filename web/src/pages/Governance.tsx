@@ -17,6 +17,7 @@ import { comitatiApi, type AgendaItemMore, type ConditionInput, type MeetingMore
 import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/SedutaAzioni";
 import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
+import { NonSposta } from "./comitati/NonSposta";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -270,7 +271,10 @@ function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void 
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [body, setBody] = useState(bodies[0]?.id ?? "");
+  // L'organo di cui la persona è segretario (o presidente), non il primo dell'elenco (verifica per compiti, ondata 2).
+  const meId = useMe().data?.active_tenant?.member_id;
+  const mine = (meId && (bodies.find((b) => b.secretary_id === meId) ?? bodies.find((b) => b.chair_id === meId))) || bodies[0];
+  const [body, setBody] = useState(mine?.id ?? "");
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
   const [location, setLocation] = useState("");
@@ -612,10 +616,13 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
   const [mode, setMode] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [conditions, setConditions] = useState<ConditionInput[]>([emptyCondition()]);
+  // Decisa qui senza un passo dell'organo: dopo il clic si ricorda che la richiesta non si è mossa.
+  const [noStepDecided, setNoStepDecided] = useState(false);
   const decide = useMutation({
     mutationFn: (decision: string) => comitatiApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : []),
     onSuccess: (data) => {
       setMode(null);
+      setNoStepDecided(!it.step_active);
       onDone(data);
     },
   });
@@ -666,15 +673,14 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
       )}
       {it.outcome && (
         <div className="flex flex-col gap-1.5 pl-9">
+          {noStepDecided && <NonSposta it={it} after />}
           <CorrezioniStoria it={it} />
           <CorreggiDecisione m={m} it={it} onDone={onDone} />
         </div>
       )}
       {canDecide && (
         <div className="flex flex-col gap-2 pl-9">
-          {!it.step_active && (
-            <span className="text-[12px] text-muted">{t("lavoro.governance.noStep")}</span>
-          )}
+          <NonSposta it={it} />
           {!mode ? (
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary py-1.5" disabled={decide.isPending || !m.quorum.reached} onClick={() => decide.mutate("approved")}>

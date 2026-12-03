@@ -1,5 +1,5 @@
 // Vista DPO (ondata 3, replica/usabilita/governo.md, C8): pages/Privacy.tsx, PrivacyRegister.tsx, privacy-ui.tsx.
-// I riferimenti normativi (GDPR) sono da verificare da una persona.
+// I riferimenti normativi rimandano al Regolamento (UE) 2016/679 (GDPR).
 import type { Source } from "../types";
 
 export default {
@@ -11,7 +11,7 @@ export default {
   "governance.privacy.tab.dpia": "DPIA",
   "governance.privacy.tab.violazioni": "Violazioni",
   "governance.privacy.tab.flussi": "Flussi di dati",
-  "governance.privacy.legalNote": "Riferimenti al GDPR (artt. 6, 30, 33 e 35): falli rileggere al DPO o all'ufficio legale prima di usarli nei documenti ufficiali.",
+  "governance.privacy.legalNote": "Riferimenti: Regolamento (UE) 2016/679 (GDPR), artt. 6, 30, 33 e 35.",
   "governance.privacy.save": "Salva",
   "governance.privacy.close": "Chiudi",
   "governance.privacy.delete": "Elimina",
@@ -51,16 +51,16 @@ export default {
   "governance.privacy.treatment.new": "Nuovo trattamento",
   "governance.privacy.treatment.csv": "Esporta il CSV",
   "governance.privacy.treatment.showArchived": "Mostra anche gli archiviati",
-  "governance.privacy.treatment.help": "Registro delle attività di trattamento (art. 30 GDPR, da verificare): finalità, base giuridica, categorie di interessati e di dati, destinatari, trasferimenti extra UE, conservazione e applicazioni che lo supportano.",
+  "governance.privacy.treatment.help": "Registro delle attività di trattamento (art. 30 GDPR): finalità, base giuridica, categorie di interessati e di dati, destinatari, trasferimenti extra UE, conservazione e applicazioni che lo supportano.",
   "governance.privacy.treatment.empty": "Nessun trattamento registrato.",
   "governance.privacy.treatment.archived": "Archiviato",
   "governance.privacy.treatment.noBasis": "Base giuridica da indicare",
   "governance.privacy.treatment.extraEu": "trasferimenti extra UE",
-  "governance.privacy.treatment.legalNote": "Basi giuridiche dell'art. 6 GDPR e criteri dell'art. 35: da verificare.",
+  "governance.privacy.treatment.legalNote": "Riferimenti: basi giuridiche all'art. 6 GDPR, criteri per la DPIA all'art. 35 GDPR.",
   "governance.privacy.f.name": "Nome del trattamento",
   "governance.privacy.f.purpose": "Finalità",
   "governance.privacy.f.basis": "Base giuridica",
-  "governance.privacy.f.basisHint": "Art. 6 GDPR (da verificare).",
+  "governance.privacy.f.basisHint": "Le basi giuridiche sono quelle dell'art. 6 GDPR.",
   "governance.privacy.f.basisNone": "Da indicare",
   "governance.privacy.f.basisNote": "Nota sulla base giuridica",
   "governance.privacy.f.subjects": "Categorie di interessati",
@@ -84,9 +84,9 @@ export default {
 
   // DPIA
   "governance.privacy.dpia.title": "DPIA · {name}",
-  "governance.privacy.dpia.help": "Valutazione d'impatto sulla protezione dei dati (art. 35 GDPR, da verificare) per i trattamenti ad alto rischio. Collega i rischi del registro rischi e le misure dei controlli.",
+  "governance.privacy.dpia.help": "Valutazione d'impatto sulla protezione dei dati (art. 35 GDPR) per i trattamenti ad alto rischio. Collega i rischi del registro rischi e le misure dei controlli.",
   "governance.privacy.dpia.empty": "Nessun trattamento richiede una DPIA. Se ne segni uno ad alto rischio, compare qui.",
-  "governance.privacy.dpia.legalNote": "Art. 35 GDPR: da verificare.",
+  "governance.privacy.dpia.legalNote": "Riferimento: art. 35 GDPR.",
   "governance.privacy.dpia.required": "DPIA necessaria",
   "governance.privacy.dpia.missing": "DPIA da avviare",
   "governance.privacy.dpia.start": "Avvia la DPIA",
@@ -121,7 +121,7 @@ export default {
 
   // Violazioni
   "governance.privacy.breach.help": "Gli incidenti che toccano dati personali. La notifica all'autorità di controllo è dovuta senza ingiustificato ritardo e, ove possibile, entro {hours} ore da quando se ne è venuti a conoscenza: qui si conta dalla rilevazione.",
-  "governance.privacy.breach.legalNote": "Art. 33 GDPR e termine di 72 ore: da verificare.",
+  "governance.privacy.breach.legalNote": "Riferimento: art. 33 GDPR, notifica all'autorità di controllo entro 72 ore dal momento in cui se ne viene a conoscenza.",
   "governance.privacy.breach.showAll": "Mostra anche gli altri incidenti",
   "governance.privacy.breach.empty": "Nessun incidente tocca dati personali. Un incidente conta se colpisce un'applicazione con dati personali, se è collegato a un trattamento o se lo segni tu.",
   "governance.privacy.breach.detected": "Rilevata il {when}",

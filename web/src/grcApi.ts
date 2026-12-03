@@ -339,7 +339,7 @@ export const grcApi = {
   updateControl: (ref: string, c: Partial<{ owner_id: string; frequency: string; kind: string; automation: string; collectors: string[] }>) =>
     call<ControlView>("PATCH", `/grc/controls/${q(ref)}`, c),
   assess: (ref: string, effectiveness: string, note: string) => call<ControlView>("POST", `/grc/controls/${q(ref)}/assessment`, { effectiveness, note }),
-  setControlRequirements: (ref: string, items: { ref: string; coverage?: string }[]) =>
+  setControlRequirements: (ref: string, items: { ref: string; coverage?: string; note?: string }[]) =>
     call<ControlView>("PUT", `/grc/controls/${q(ref)}/requirements`, { items }),
   /** Decisioni a mano sui perimetri del controllo (verifica di usabilità, G31): l'elenco intero
    *  sostituisce quello di prima. Con i quattro occhi la risposta è `{ proposed: true }`. */

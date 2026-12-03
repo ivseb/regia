@@ -1,7 +1,7 @@
 // Schede di dettaglio di rischio, incidente e fornitore ICT nella pagina dell'elemento
 // (piano, passo 20). Si caricano solo per questi tipi.
 import { EntitySelect, Select } from "../select";
-import { Suspense, lazy, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
@@ -28,6 +28,7 @@ import { loc } from "../i18n/format";
 import { fmtMinutes } from "../continuityModel";
 import { DurationInput } from "./continuita/ui";
 import { ViolazioneIncidente } from "./ViolazioneIncidente";
+import { REMEDY_EVENT, RISK_FORM_HASH, takeRemedy, type RemedyEvent } from "./Rimedio";
 
 export default function GrcDetail({ refKey, type }: { refKey: string; type: string }) {
   if (type === "risk") return <RiskDetail refKey={refKey} />;
@@ -61,7 +62,21 @@ function Edit({ on, onClick, label = tr("governance.compliancesections.modifica"
 
 function RiskDetail({ refKey }: { refKey: string }) {
   const view = useQuery({ queryKey: ["risk", "risk", refKey], queryFn: () => riskApi.risk(refKey) });
+  // «Apri “Valuta e tratta”» (rimedio dei controlli del ciclo del rischio, o il pannello Campi):
+  // arrivati qui da un'altra scheda il modulo si apre subito; già qui, all'evento.
   const [editing, setEditing] = useState<"" | "assessment" | "accept">("");
+  useEffect(() => {
+    // Dopo il disegno (un disegno scartato non consuma il rimedio annunciato). L'indirizzo con
+    // #valuta-e-tratta vale anche se la scheda arriva tardi (prima apertura, rete lenta).
+    if (takeRemedy("risk_assessment") || window.location.hash === `#${RISK_FORM_HASH}`) setEditing("assessment");
+    const on = (e: Event) => {
+      if ((e as RemedyEvent).detail?.kind !== "risk_assessment") return;
+      takeRemedy("risk_assessment");
+      setEditing("assessment");
+    };
+    window.addEventListener(REMEDY_EVENT, on);
+    return () => window.removeEventListener(REMEDY_EVENT, on);
+  }, []);
   const r = view.data;
   if (view.error) return <ErrorNote error={view.error} />;
   if (!r) return <Loading className="m-0 text-muted" />;
@@ -76,9 +91,10 @@ function RiskDetail({ refKey }: { refKey: string }) {
     );
   return (
     <>
-      <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.valutazione")}>
+      <section id={RISK_FORM_HASH} className="flex scroll-mt-24 flex-col gap-2" aria-label={tr("governance.riskdetail.valutazione")} data-rimedio="risk_assessment">
         <SectionTitle aside={<Edit on={r.can.treat && editing === ""} onClick={() => setEditing("assessment")} label={tr("governance.riskdetail.valuta_e_tratta")} />}>{tr("governance.riskdetail.valutazione_2", { name: r.matrix.name })}</SectionTitle>
-        {editing === "assessment" ? (
+        {r.can.treat && editing === "" && <NextRiskStep r={r} onOpen={() => setEditing("assessment")} />}
+        {editing === "assessment" && r.can.treat ? (
           <AssessmentForm r={r} refKey={refKey} onDone={() => setEditing("")} />
         ) : (
           <Facts>
@@ -124,6 +140,35 @@ function RiskDetail({ refKey }: { refKey: string }) {
       </section>
       <RiskLinks r={r} refKey={refKey} />
     </>
+  );
+}
+
+/**
+ * Il passo successivo del rischio (verifica per compiti, ondata 2): «Valuta» è un passaggio di fase,
+ * ma probabilità, impatto e trattamento si scrivono in «Valuta e tratta». Qui si dice cosa manca
+ * perché il ciclo vada avanti, con il pulsante che apre il modulo.
+ */
+function NextRiskStep({ r, onOpen }: { r: RiskView; onOpen: () => void }) {
+  if (r.acceptance === "pending") return null;
+  let what = "";
+  if (!r.inherent) {
+    // La valutazione inerente la scrive chi amministra i rischi (nel modulo è in sola lettura per gli altri).
+    if (!r.can.edit) return null;
+    what = tr("ondata2.a.rischio.prossimo.inerente");
+  } else if (!r.treatment) what = tr("ondata2.a.rischio.prossimo.trattamento");
+  else if (r.treatment === "accept" && !r.residual) what = tr("ondata2.a.rischio.prossimo.residuo");
+  else if (r.treatment !== "accept" && (!r.treatment_plan || !r.treatment_due)) what = tr("ondata2.a.rischio.prossimo.piano");
+  if (!what) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-l-2 border-accent pl-3 text-[13px]" data-testid="rischio-prossimo-passo">
+      <span className="flex min-w-0 flex-[1_1_18rem] flex-col">
+        <span className="label text-accent">{tr("ondata2.a.rischio.prossimo")}</span>
+        <span>{what}</span>
+      </span>
+      <button type="button" className="btn btn-primary" onClick={onOpen}>
+        {tr("governance.riskdetail.valuta_e_tratta")}
+      </button>
+    </div>
   );
 }
 

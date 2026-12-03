@@ -19,7 +19,9 @@ export type Correction = {
   at: string;
 };
 
-export type AgendaItemMore = AgendaItem & { corrections?: Correction[] };
+/** L'approvazione in corso sulla richiesta quando l'organo non ha un passo attivo (governance/passi_aperti.go). */
+export type OpenApproval = { stage: string; approvers: string[] };
+export type AgendaItemMore = AgendaItem & { corrections?: Correction[]; open_approval?: OpenApproval };
 
 export type MeetingMore = MeetingDetail & {
   items: AgendaItemMore[];

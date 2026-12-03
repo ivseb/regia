@@ -390,10 +390,24 @@ func IncidentPrivacy(ctx context.Context, tx pgx.Tx, incidentID string) (*Incide
 // dpos: i membri attivi con un ruolo d'organizzazione che dà privacy.write (non chi ha tutto per
 // amministrazione: l'avviso va a chi tiene la privacy).
 func dpos(ctx context.Context, tx pgx.Tx) (ids, names []string, err error) {
+	return membersWith(ctx, tx, rbac.PrivacyWrite)
+}
+
+// IncidentManagers: chi apre e gestisce gli incidenti (un ruolo d'organizzazione con
+// incident.manage). La Vista DPO lo nomina a chi non può aprire un incidente da sé (verifica per
+// compiti, ondata 2): una violazione dei dati si registra su un incidente.
+func IncidentManagers(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	_, names, err := membersWith(ctx, tx, rbac.IncidentManage)
+	return names, err
+}
+
+// membersWith: i membri attivi con un ruolo d'organizzazione che dà il permesso (non chi ha tutto
+// per amministrazione).
+func membersWith(ctx context.Context, tx pgx.Tx, perm string) (ids, names []string, err error) {
 	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
 		where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null and $1 = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
-		order by lower(m.display_name)`, rbac.PrivacyWrite)
+		order by lower(m.display_name)`, perm)
 	if err != nil {
 		return nil, nil, err
 	}

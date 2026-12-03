@@ -44,6 +44,7 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import type { CondCount } from "../casaApi";
 import type { FactInfo } from "../api";
 import { GrcTabs } from "./portafoglio-ui";
+import { RequirementControlActions } from "./ComplianceSections";
 
 export type ComplianceTab = "panoramica" | "normative" | "applicazioni" | "controlli" | "mappatura" | "evidenze" | "cataloghi" | "regole";
 export const COMPLIANCE_TABS: ComplianceTab[] = ["panoramica", "normative", "applicazioni", "controlli", "mappatura", "evidenze", "cataloghi", "regole"];
@@ -507,7 +508,6 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-1">
             <span className="label text-muted">{tr("governance.compliance.controlli_collegati")}</span>
-            {r.mapped_controls.length === 0 && <span className="text-muted">{tr("governance.compliance.nessuno_collegalo_dal_controllo")}</span>}
             {r.mapped_controls.map((c) => (
               <span key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
                 <Link to="/e/$key" params={{ key: c.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px]">
@@ -520,6 +520,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
                 </span>
               </span>
             ))}
+            <RequirementControlActions r={r} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="label text-muted">{tr("governance.compliance.corrispondenze_con_altre_normative")}</span>

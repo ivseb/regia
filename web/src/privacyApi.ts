@@ -165,7 +165,11 @@ export const privacyApi = {
   dpia: (treatmentId: string) => call<Dpia>("GET", `${base}/treatments/${q(treatmentId)}/dpia`),
   saveDpia: (treatmentId: string, b: DpiaInput) => call<Dpia>("PUT", `${base}/treatments/${q(treatmentId)}/dpia`, b),
   dpiaTo: (treatmentId: string, to: DpiaStatus) => call<Dpia>("POST", `${base}/treatments/${q(treatmentId)}/dpia/transition`, { to }),
-  breaches: (all = false) => call<{ items: Breach[]; hours: number }>("GET", `${base}/breaches${all ? "?all=1" : ""}`),
+  /** incident_managers: chi apre gli incidenti, da nominare a chi non può segnalare una violazione da sé. */
+  breaches: (all = false) => call<{ items: Breach[]; hours: number; incident_managers?: string[] }>("GET", `${base}/breaches${all ? "?all=1" : ""}`),
+  /** «Segnala una violazione»: apre l'incidente già segnato come violazione di dati personali (una transazione). */
+  reportBreach: (b: { title: string; description?: string; detected_at?: string; impacted?: string[]; note?: string; treatment_ids?: string[] }) =>
+    call<Breach>("POST", `${base}/breaches`, b),
   setBreach: (id: string, b: { personal: boolean; note: string; treatment_ids: string[] }) => call<Breach>("PUT", `${base}/breaches/${q(id)}`, b),
   notify: (id: string, b: { notified_at?: string; not_required?: boolean; reason?: string; clear?: boolean }) =>
     call<Breach>("POST", `${base}/breaches/${q(id)}/notification`, b),

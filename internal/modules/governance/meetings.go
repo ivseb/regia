@@ -97,6 +97,9 @@ type Item struct {
 	DecidedAt     *time.Time `json:"decided_at"`
 	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (G11, correzioni.go).
 	Corrections []Correction `json:"corrections" db:"-"`
+	// OpenApproval: senza un passo attivo dell'organo, l'approvazione in corso sulla richiesta e chi
+	// la decide (passi_aperti.go): la decisione della seduta non sposta la richiesta.
+	OpenApproval *OpenApproval `json:"open_approval,omitempty" db:"-"`
 }
 
 // Proposal è una richiesta che attende una decisione dell'organo e non è ancora in calendario.
@@ -247,6 +250,9 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 		m.Items = []Item{}
 	}
 	if err := fillCorrections(ctx, tx, m); err != nil {
+		return err
+	}
+	if err := fillOpenApprovals(ctx, tx, m); err != nil {
 		return err
 	}
 	m.Proposals = []Proposal{}
@@ -483,6 +489,14 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		cancelled_by = case when $2 = 'cancelled' then $4::uuid else cancelled_by end
 		where id = $1`, id, to, nullable(reason), nullable(actor.MemberID)); err != nil {
 		return nil, err
+	}
+	// Chi inizia la seduta c'è (verifica per compiti, ondata 2): se siede nell'organo risulta presente,
+	// senza doversi segnare a mano prima di contare il quorum.
+	if to == Held && actor.MemberID != "" {
+		if _, err := tx.Exec(ctx, `update meeting_attendance set present = true where meeting_id = $1 and member_id = $2 and not present`,
+			id, actor.MemberID); err != nil {
+			return nil, err
+		}
 	}
 	if to == Cancelled {
 		if err := s.agendaCancelled(ctx, tx, actor, m, reason); err != nil {

@@ -490,6 +490,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/privacy/treatments/{id}/dpia/transition", inTenant(s.privacyDPIATransition))
 	mux.HandleFunc("GET /api/v1/privacy/dpias", inTenant(s.privacyDPIAs))
 	mux.HandleFunc("GET /api/v1/privacy/breaches", inTenant(s.privacyBreaches))
+	mux.HandleFunc("POST /api/v1/privacy/breaches", inTenant(s.privacyReportBreach))
 	mux.HandleFunc("GET /api/v1/privacy/breaches/{id}", inTenant(s.privacyBreach))
 	mux.HandleFunc("PUT /api/v1/privacy/breaches/{id}", inTenant(s.privacySetBreach))
 	mux.HandleFunc("POST /api/v1/privacy/breaches/{id}/notification", inTenant(s.privacyNotifyBreach))

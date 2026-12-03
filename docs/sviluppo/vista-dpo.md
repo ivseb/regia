@@ -1,6 +1,6 @@
 # Vista DPO
 
-Ondata 3, `replica/usabilita/governo.md` (C8). Pagina `/privacy` (voce di menu «Privacy (DPO)») per chi ha `privacy.read` o `privacy.write`. I riferimenti al GDPR (artt. 6, 30, 33, 35) sono marcati «da verificare» nell'interfaccia: nessun testo normativo è incluso.
+Ondata 3, `replica/usabilita/governo.md` (C8). Pagina `/privacy` (voce di menu «Privacy (DPO)») per chi ha `privacy.read` o `privacy.write`. L'interfaccia cita solo gli articoli del GDPR (Reg. UE 2016/679, artt. 6, 30, 33, 35): nessun testo normativo è incluso.
 
 **Permessi e ruolo** (`internal/platform/rbac/privacy.go`): `privacy.read` (consulta) e `privacy.write` (tiene registro, DPIA, segni e notifiche). Ruolo di sistema `dpo` (con `element.read` e `comment.write`); l'amministratore li ha con `*`. Il seed di sviluppo assegna `dpo` a `dpo@demo.test`. I tenant esistenti ricevono il ruolo al prossimo provisioning.
 
@@ -12,7 +12,7 @@ Ondata 3, `replica/usabilita/governo.md` (C8). Pagina `/privacy` (voce di menu �
 - Violazione: un incidente è una violazione se il DPO l'ha segnato, se è collegato a un trattamento o se colpisce un'applicazione con dati personali (`data_classification`: personali, particolari, sanitari). La scadenza è la rilevazione più 72 ore (`BreachHours`); stati `open`, `overdue`, `notified`, `notified_late`, `not_required` (con motivo).
 - Dati dichiarati dall'applicazione (campo «Dati»): personali, credenziali, finanziari (`dataKinds`). Flussi: per trattamento, le applicazioni collegate e le dipendenze EA tra applicazioni (con i «dati scambiati» dell'arco); le applicazioni con dati personali senza trattamento attivo sono segnalate a parte.
 
-**API** (`internal/api/privacy.go`, prefisso `privacy`, spento insieme al modulo «Conformità, rischi e incidenti»): `GET privacy/home`, `GET|POST privacy/treatments`, `GET privacy/treatments.csv`, `GET|PUT|DELETE privacy/treatments/{id}`, `GET|PUT privacy/treatments/{id}/dpia`, `POST …/dpia/transition`, `GET privacy/dpias`, `GET privacy/breaches[?all=1]`, `GET|PUT privacy/breaches/{id}`, `POST privacy/breaches/{id}/notification`, `GET privacy/flows`.
+**API** (`internal/api/privacy.go`, prefisso `privacy`, spento insieme al modulo «Conformità, rischi e incidenti»): `GET privacy/home`, `GET|POST privacy/treatments`, `GET privacy/treatments.csv`, `GET|PUT|DELETE privacy/treatments/{id}`, `GET|PUT privacy/treatments/{id}/dpia`, `POST …/dpia/transition`, `GET privacy/dpias`, `GET privacy/breaches[?all=1]` (con `incident_managers`, chi apre gli incidenti), `POST privacy/breaches` («Segnala una violazione»: apre l'incidente e lo segna come violazione nella stessa transazione; servono i permessi per segnalare un incidente e `privacy.write`), `GET|PUT privacy/breaches/{id}`, `POST privacy/breaches/{id}/notification`, `GET privacy/flows`.
 
 **Interfaccia**: `web/src/pages/Privacy.tsx` (pagina, home, violazioni, flussi), `PrivacyRegister.tsx` (registro, scheda, DPIA), `privacy-ui.tsx`; testi in `i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts`, `errors-privacy.ts`. Telefono prima: una colonna, bersagli da 44 px.
 

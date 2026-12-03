@@ -15,6 +15,7 @@ import { useMe } from "./shell";
 import { EntitySelect, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
 import { BloccoErrore, LockNote } from "./pages/Blocchi";
+import { CampiAltrove, hasDataElsewhere } from "./pages/CampiAltrove";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
 export const COLOR_DOT: Record<string, string> = {
@@ -534,7 +535,13 @@ export function CustomFields({ detail, only, emptyNote = true }: { detail: Eleme
   const canEdit = useCanWrite(detail);
   let fields = (detail.custom_fields ?? []).filter((f) => f.visible);
   if (only != null) fields = fields.filter((f) => !isEmpty(f.value) || f.required_now).slice(0, only);
-  if (fields.length === 0) return emptyNote ? <p className="m-0 text-[12.5px] text-muted">{tr("altro.fields.none")}</p> : null;
+  if (fields.length === 0) {
+    if (!emptyNote) return null;
+    // Rischio, incidente, controllo, BIA…: i dati stanno in una scheda, il pannello lo dice e ci porta.
+    const ty = detail.element.type;
+    if (only == null && hasDataElsewhere(ty)) return <CampiAltrove type={ty} refKey={detail.element.key || detail.element.id} />;
+    return <p className="m-0 text-[12.5px] text-muted">{tr("altro.fields.none")}</p>;
+  }
   const groups = groupBySection(fields);
   return (
     <div className="flex flex-col gap-3">
