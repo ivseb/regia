@@ -405,11 +405,26 @@ export function FieldEditor(p: EditorProps) {
 // ---------------------------------------------------------------------
 // Modifica sul posto e pannello del dettaglio
 
-export function useCanWrite(detail: ElementDetail): boolean {
+/** Un elemento chiuso (fatto o annullato) non si modifica: prima lo si riapre. Commenti, allegati e ore restano. */
+export function isClosedElement(detail: ElementDetail): boolean {
+  return detail.element.state_category === "done" || detail.element.state_category === "cancelled";
+}
+
+/** Il permesso di scrittura, senza guardare se l'elemento è chiuso. */
+function useWritePermission(detail: ElementDetail): boolean {
   const me = useMe().data?.active_tenant;
   const perms = me?.permissions ?? [];
   if (perms.includes("*") || perms.includes("element.write")) return true;
   return detail.element.reporter_id === me?.member_id && detail.element.state_category === "todo";
+}
+
+export function useCanWrite(detail: ElementDetail): boolean {
+  return useWritePermission(detail) && !isClosedElement(detail);
+}
+
+/** Vero per chi potrebbe modificare ma l'elemento è chiuso: la scheda lo dice una volta sola, in testata. */
+export function useClosedReadOnly(detail: ElementDetail): boolean {
+  return useWritePermission(detail) && isClosedElement(detail);
 }
 
 /** Salva un campo dell'elemento e aggiorna le viste. */

@@ -163,6 +163,11 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
   const decision = s.decision;
   const stageName = (st: string) => lookup(`lavoro.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
   const missing = withoutBlocked(s.missing.filter((a) => a.kind !== "decision"));
+  // I riquadri senza niente dentro («Nessun…») si raccolgono in una riga sola in fondo.
+  const noReviews = !!s.reviews && s.reviews.items.length === 0;
+  const noReqs = !!s.requirements && s.requirements.total === 0;
+  const noRisks = s.risks.length === 0;
+  const emptyBlocks = [noReviews && t("accordatura.a.empty.reviews"), noReqs && t("accordatura.a.empty.requirements"), noRisks && t("accordatura.a.empty.risks")].filter(Boolean) as string[];
   return (
     <div className="flex min-w-0 flex-col gap-6" aria-label={t("scheda.req.label")}>
       <Suspense fallback={null}>
@@ -260,7 +265,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
       </Block>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-        {s.reviews && (
+        {s.reviews && !noReviews && (
           <Block
             title={t("scheda.req.reviews")}
             attention={s.reviews.mandatory_open > 0}
@@ -289,7 +294,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           </Block>
         )}
 
-        {s.requirements && (
+        {s.requirements && !noReqs && (
           <Block
             title={t("scheda.req.requirements")}
             attention={s.requirements.to_accept + s.requirements.open + s.requirements.to_verify > 0}
@@ -320,9 +325,11 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           </Block>
         )}
 
-        <Block title={t("scheda.req.risks")} attention={s.risks.some((r) => r.over_appetite)}>
-          <RiskList items={s.risks} empty={t("scheda.req.risksNone")} />
-        </Block>
+        {!noRisks && (
+          <Block title={t("scheda.req.risks")} attention={s.risks.some((r) => r.over_appetite)}>
+            <RiskList items={s.risks} empty={t("scheda.req.risksNone")} />
+          </Block>
+        )}
 
         {s.impacts > 0 && (
           <Block title={t("scheda.req.impactsOpen")}>
@@ -334,6 +341,11 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
         )}
       </div>
       {s.budget_check && <BudgetCheckBlock check={s.budget_check} refKey={detail.element.key || detail.element.id} />}
+      {emptyBlocks.length > 0 && (
+        <p className="m-0 border-t border-hair pt-3 text-[12.5px] text-muted" data-testid="riquadri-vuoti">
+          {t("accordatura.a.emptyLine", { what: emptyBlocks.join(", ") })}
+        </p>
+      )}
     </div>
   );
 }
