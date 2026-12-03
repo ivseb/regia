@@ -19,7 +19,7 @@ import { BaselinePanel } from "./ProjectBaseline";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";
 import { ConflictChip, PendingChip, useConflictText } from "./shared";
 import { PhaseMenu, PhasesPanel } from "./PhaseControls";
-import { H, cascadeFrom, criticalPath, envelope, itemsByPhase, proposedDuration, rowHeight, violated, type Row, type Span } from "./plan-logic";
+import { H, cascadeFrom, criticalPath, envelope, itemsByPhase, modeLock, proposedDuration, rowHeight, violated, type Row, type Span } from "./plan-logic";
 
 const LABEL = 320;
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
@@ -539,6 +539,8 @@ function LabelCell(p: LabelProps) {
     );
   }
   const mode = it.delivery_mode;
+  const lock = modeLock(it, p.plan.items);
+  const lockText = lock ? t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities") : "";
   const planned = it.state === "Da pianificare"; // i18n-ok: nome di stato del processo
   return (
     <div className="relative flex flex-col justify-center gap-1 border-b border-hair/60 px-3" style={{ height: H.wp }}>
@@ -551,8 +553,9 @@ function LabelCell(p: LabelProps) {
                 key={m}
                 role="radio"
                 aria-checked={mode === m}
-                disabled={p.busy}
-                className={`px-2 py-0.5 ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
+                disabled={p.busy || (!!lock && mode !== m)}
+                title={lock && mode !== m ? lockText : undefined}
+                className={`px-2 py-0.5 ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"} disabled:cursor-not-allowed disabled:opacity-50`}
                 onClick={() => mode !== m && p.run(() => projectsApi.updateItem(it.id, { delivery_mode: m }))}
               >
                 {t(`progetti.piano.mode.${m}`)}
@@ -562,6 +565,7 @@ function LabelCell(p: LabelProps) {
         ) : (
           mode && <span className="border border-rule px-1.5 py-0.5 text-[11px] text-muted">{t(`progetti.piano.mode.${mode}`)}</span>
         )}
+        {p.canEdit && lock && <span className="truncate text-[10.5px] text-muted" data-testid="modo-bloccato">{lockText}</span>}
         {p.canEdit && planned && (
           <button className="btn btn-quiet px-1.5 text-[11.5px]" disabled={p.busy} onClick={() => p.involve(it)}>
             {t("progetti.piano.involve")}

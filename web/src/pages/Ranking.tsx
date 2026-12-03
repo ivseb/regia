@@ -14,7 +14,6 @@ import { ScoreBar } from "./Evaluation";
 import { ScorecardConfig } from "./ScorecardConfig";
 import { Punteggio } from "../faseChip";
 import { phaseTint } from "../tinte";
-import { crumbs } from "../crumbs";
 import { PortfolioTabs } from "./portafoglio-ui";
 
 // Graduatoria del portafoglio (demand.md §6, D04): prima gli obblighi normativi, poi il
@@ -87,7 +86,7 @@ export function Ranking({ view, unit, period }: { view: "graduatoria" | "scoreca
   return (
     <>
       <PageHeader
-        path={crumbs("demand", "ranking")}
+        path={t("accordatura.b.crumb.ranking")}
         title={t("budget.rank.title")}
         actions={
           <>

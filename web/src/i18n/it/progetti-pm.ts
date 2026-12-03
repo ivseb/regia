@@ -76,7 +76,6 @@ export default {
   "progetti.tables.loadError": "La tabella non si è caricata.",
   "progetti.tables.wpEmptyTitle": "Nessun work package",
   "progetti.tables.wpHow": "Ogni work package è un pezzo del progetto affidato a un team, a una persona o a un fornitore. Aprilo, scegli chi lo realizza e coinvolgilo. Quando il team lo accetta, se è agile nasce un'epic sulla board del team e le story si creano lì; a cascata si divide in attività; con un fornitore si seguono SAL e deliverable. Sotto ogni titolo, «Prossimo passo» dice cosa manca e porta dove si fa.",
-  "progetti.tables.wpKeys": "Le chiavi PRJ-… sono della stessa serie dei progetti: ogni voce del piano (progetto, work package, attività, milestone) ha la sua, e il titolo dice di cosa si tratta.",
   "progetti.tables.wpAdd": "Aggiungi un work package",
   "progetti.tables.wpAddTitle": "Nome del work package",
   "progetti.tables.wpAddMode": "Modo di consegna",

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EVProject } from "../api";
-import { lookup } from "../i18n/core";
+import { lookup, tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { fromInput } from "./budget/budget-ui";
+import { GROUP_ALWAYS, fromInput } from "./budget/budget-ui";
 import { useT } from "../i18n/react";
 
 // Pezzi comuni di budget e costi: importi, barra consumo/budget, curva S dell'earned value.
+
 
 const fmtCache = new Map<string, Intl.NumberFormat>();
 function nf(currency: string, digits: number): Intl.NumberFormat {
@@ -13,9 +14,9 @@ function nf(currency: string, digits: number): Intl.NumberFormat {
   let f = fmtCache.get(k);
   if (!f) {
     try {
-      f = new Intl.NumberFormat(loc(), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
+      f = new Intl.NumberFormat(loc(), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: GROUP_ALWAYS });
     } catch {
-      f = new Intl.NumberFormat(loc(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      f = new Intl.NumberFormat(loc(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: GROUP_ALWAYS });
     }
     fmtCache.set(k, f);
   }
@@ -56,6 +57,12 @@ export function ratio(v: number | null | undefined): string {
 
 /** Etichette dei tipi di budget, degli stati, delle origini e dei metodi: una voce di catalogo per ciascuno. */
 export const kindLabel = (k: string) => lookup(`budget.fui.kind.${k}`) ?? k;
+/** Versione del budget, uguale ovunque: «v1», «v2 (revisione)»; il nome del tipo non si accosta allo stato. */
+export function versionLabel(version: number, kind: string): string {
+  if (kind === "revised") return tr("accordatura.b.ver.revised", { version });
+  if (kind === "forecast") return tr("accordatura.b.ver.forecast", { version });
+  return tr("accordatura.b.ver.plain", { version });
+}
 export const statusLabel = (k: string) => lookup(`budget.fui.status.${k}`) ?? k;
 export const sourceLabel = (k: string) => lookup(`budget.fui.source.${k}`) ?? k;
 export const methodLabel = (k: string) => lookup(`budget.fui.method.${k}`) ?? k;

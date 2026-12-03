@@ -145,11 +145,11 @@ test("menu e titoli: «Governance» e «Architettura» uguali nel menu e nelle p
   if (siede) {
     await expect(comitati).toHaveAttribute("aria-current", "page");
   } else {
-    await expect(page.getByRole("navigation", { name: "Portafoglio" }).getByRole("link", { name: "Governance", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Portafoglio" }).getByRole("link", { name: "Comitati", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
   }
   // Il titolo della pagina segue il nome della voce.
-  await expect(page).toHaveTitle(siede ? "Comitati · Regia" : "Governance · Regia");
+  await expect(page).toHaveTitle("Comitati · Regia");
   await page.goto("/richieste/nuova");
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
 });

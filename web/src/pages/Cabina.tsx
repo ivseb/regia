@@ -10,7 +10,6 @@ import { PageHeader } from "../shell";
 import { ErrorNote, date, euro, euroRange } from "../ui";
 import { Punteggio } from "../faseChip";
 import { phaseTint } from "../tinte";
-import { crumbs } from "../crumbs";
 import { Field, defaultPeriod, periodOptions } from "./budget/budget-ui";
 import { ScoreBar } from "./Evaluation";
 import { MovePanel, type Pending } from "./Ranking";
@@ -34,7 +33,7 @@ export function CabinaPage({ unit, period }: { unit?: string; period?: string })
   const q = useQuery({ queryKey: ["cabina", unit ?? "", period ?? ""], queryFn: () => portfolioApi.cabina(unit, period) });
   return (
     <>
-      <PageHeader path={crumbs("demand", "ranking")} title={t("lavoro.cabina.title")} />
+      <PageHeader path={t("accordatura.b.crumb.cabina")} title={t("lavoro.cabina.title")} />
       <PortfolioTabs />
       <div className="flex flex-col gap-6 px-4 py-5 md:px-7">
         <ErrorNote error={q.error} />

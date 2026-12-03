@@ -15,16 +15,19 @@ export function useCurrency(): string {
   return ov.data?.settings.base_currency ?? "EUR";
 }
 
+/** «4.000,00 €», non «4000,00 €»: l'italiano di Intl non raggruppa le migliaia con quattro cifre. */
+export const GROUP_ALWAYS = "always" as unknown as boolean;
+
 /** Importo in centesimi, intero, nella lingua corrente. */
 export function mny(cents: number | null | undefined, currency = "EUR"): string {
   if (cents == null) return "—";
-  return fmtCurrency(cents / 100, currency, { maximumFractionDigits: 0 });
+  return fmtCurrency(cents / 100, currency, { maximumFractionDigits: 0, useGrouping: GROUP_ALWAYS });
 }
 
 /** Importo preciso (con i centesimi) per le anteprime e la storia. */
 export function mnyPrecise(cents: number | null | undefined, currency = "EUR"): string {
   if (cents == null) return "—";
-  return fmtCurrency(cents / 100, currency, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmtCurrency(cents / 100, currency, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: GROUP_ALWAYS });
 }
 
 /** Differenza con il segno. */

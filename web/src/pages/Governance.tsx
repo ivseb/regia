@@ -113,7 +113,7 @@ export function Governance() {
               <li key={b.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="text-[15px] font-semibold">{b.name}</span>
-                  <span className="text-[12px] text-muted">{b.kind_name}</span>
+                  {b.kind_name.trim().toLowerCase() !== b.name.trim().toLowerCase() && <span className="text-[12px] text-muted">{b.kind_name}</span>}
                   {b.archived && <span className="text-[12px] text-muted">{t("lavoro.governance.archived")}</span>}
                   {b.pending > 0 && (
                     <span className="font-mono text-[12px] font-semibold text-accent tabular">
@@ -157,7 +157,6 @@ export function Governance() {
               </li>
             ))}
           </ul>
-          <UltimeModifiche area="governance" enabled={canNew} />
         </section>
 
         <section className="flex flex-col gap-2">
@@ -190,6 +189,8 @@ export function Governance() {
           />
         </section>
 
+        {/* Il registro viene dopo le sedute: prima ciò che sta per succedere, poi ciò che è cambiato. */}
+        <UltimeModifiche area="governance" enabled={canNew} />
       </div>
     </>
   );
@@ -872,6 +873,8 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
     );
   }
   const editable = m.can_decide && m.status === "held";
+  // Prima che la seduta inizi non ci sono presenze né decisioni: la bozza direbbe «nessuno presente, quorum non raggiunto».
+  const notStarted = m.status === "planned" || m.status === "convened";
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle aside={changedFromDraft && <span className="text-[12px] text-muted">{t("lavoro.governance.draftEdited")}</span>}>{t("lavoro.governance.minutes")}</SectionTitle>
@@ -880,9 +883,11 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
           <p className="m-0 text-[12.5px] text-muted">
             {m.status === "cancelled"
               ? t("lavoro.governance.minutesCanceled")
-              : t("lavoro.governance.minutesDraftInfo")}
+              : notStarted
+                ? t("accordatura.b.minutes.notStarted")
+                : t("lavoro.governance.minutesDraftInfo")}
           </p>
-          {m.status !== "cancelled" && <pre className="m-0 max-h-72 overflow-auto border-l-2 border-hair pl-3 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">{m.minutes_draft}</pre>}
+          {m.status !== "cancelled" && !notStarted && <pre className="m-0 max-h-72 overflow-auto border-l-2 border-hair pl-3 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">{m.minutes_draft}</pre>}
         </>
       ) : (
         <>

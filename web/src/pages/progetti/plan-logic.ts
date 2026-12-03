@@ -163,6 +163,16 @@ export function envelope(items: PlanItem[], spans: Map<string, Span>): Span | nu
   return s === Infinity ? null : { s, e };
 }
 
+/**
+ * Perché il modo di consegna di un work package non si può cambiare: l'epic è già sulla board (agile) o ci
+ * sono già attività (a cascata). Rispecchia modeChangeAllowed in internal/modules/projects/items.go.
+ */
+export function modeLock(it: Pick<PlanItem, "id" | "delivery_mode" | "epics">, items: PlanItem[]): "epic" | "activities" | null {
+  if (it.delivery_mode === "agile" && it.epics.length > 0) return "epic";
+  if (it.delivery_mode === "waterfall" && items.some((x) => x.kind === "plan_activity" && x.parent_id === it.id)) return "activities";
+  return null;
+}
+
 /** Durata proposta per una voce senza date, in giorni lavorativi. */
 export function proposedDuration(i: PlanItem): number {
   if (i.kind === "milestone") return 1;

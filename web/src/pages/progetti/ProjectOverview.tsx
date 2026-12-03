@@ -16,7 +16,7 @@ import { useMe } from "../../shell";
 import { reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
-import { kindLabel, statusLabel } from "../finance-ui";
+import { statusLabel, versionLabel } from "../finance-ui";
 import { ProjectFrame } from "./Coerenza";
 import { TermHint, type TermKey } from "../../help";
 
@@ -455,12 +455,13 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
   const finance = perms.includes("*") || perms.includes("finance.read");
   const b = data.numbers.budget;
   const list = b?.budgets ?? [];
+  const sources = [...new Set(list.map((v) => v.element_key))];
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("progetti.passo5.budget.title")} data-testid="panoramica-budget">
       <SectionTitle
         aside={
           finance ? (
-            <Link to="/finanza" search={{ richiesta: refKey }} className="text-[12px] text-accent underline">
+            <Link to="/finanza" search={{ richiesta: sources[0] ?? refKey }} className="text-[12px] text-accent underline">
               {t("progetti.passo5.budget.openFinance")}
             </Link>
           ) : undefined
@@ -493,8 +494,8 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
               {list.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1">
                   <ItemLink itemKey={v.element_key} />
-                  <span>{t("progetti.passo5.budget.version", { year: v.fiscal_year, version: v.version, kind: kindLabel(v.kind) })}</span>
-                  <span className="text-muted">{statusLabel(v.status)}</span>
+                  <span>{t("progetti.passo5.budget.version", { year: v.fiscal_year, version: versionLabel(v.version, v.kind) })}</span>
+                  <span className="text-muted">· {statusLabel(v.status)}</span>
                   <span className="tabular ml-auto">{euro(v.total_cents)}</span>
                 </li>
               ))}
@@ -504,7 +505,12 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
       )}
       {finance && (
         <Suspense fallback={null}>
-          <BudgetSourceList elementKey={refKey} />
+          {/* Il nodo da cui attinge è quello della richiesta a cui il budget appartiene. */}
+          {sources.length === 0 ? (
+            <BudgetSourceList elementKey={refKey} emptyText={t("accordatura.b.budget.emptyProject")} />
+          ) : (
+            sources.map((k) => <BudgetSourceList key={k} elementKey={k} />)
+          )}
         </Suspense>
       )}
     </section>
