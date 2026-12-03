@@ -82,8 +82,8 @@ func EnsureRefPrefixes(ctx context.Context, tx pgx.Tx, _ string) error {
 }
 
 // applyRefPrefix assegna il prefisso a un tipo (con la rinumerazione dei suoi elementi, se ne ha).
-// Un prefisso già usato come chiave di uno spazio non si assegna: il tipo resta con la chiave
-// dello spazio.
+// Uno spazio con la chiave uguale al prefisso viene rinominato (space_release_key, migrazione
+// 0230); dopo la migrazione non ce ne sono, perché quelle chiavi di spazio sono riservate.
 func applyRefPrefix(ctx context.Context, tx pgx.Tx, typeID, prefix string) error {
 	_, err := tx.Exec(ctx, `select element_type_apply_ref_prefix(app_tenant(), $1::uuid, $2)`, typeID, prefix)
 	return err

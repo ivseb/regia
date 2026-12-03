@@ -50,11 +50,52 @@ select set_config('app.import', '', true);
 
 create unique index elements_ref_uq on elements (tenant_id, ref) where ref is not null;
 
+-- space_release_key libera una chiave di spazio che è diventata un prefisso di tipo: lo spazio
+-- dell'organizzazione con quella chiave prende la prima chiave libera con un numero in coda (IMP →
+-- IMP2, IMP3 se IMP2 è occupata...) e i suoi elementi con la chiave dello spazio la seguono
+-- (IMP-3 → IMP2-3), senza toccare updated_at. Le chiavi di prima di questi elementi NON restano
+-- come alias: sono le chiavi PREFISSO-n che il tipo con quel prefisso sta per prendere (gli
+-- impatti diventano IMP-1, IMP-2...), e per decisione vincono le chiavi del tipo; un alias IMP-3
+-- di una pagina accanto alla chiave IMP-3 di un impatto sarebbe ambiguo. Un link o un testo che
+-- citava la pagina IMP-3 porta quindi all'impatto IMP-3; le relazioni e le citazioni già salvate
+-- (kb_refs) puntano all'elemento e non cambiano. Restituisce la nuova chiave, null se nessuno
+-- spazio aveva quella chiave.
+create or replace function space_release_key(p_tenant uuid, p_key text) returns text
+language plpgsql as $$
+declare
+  v_import text := current_setting('app.import', true);
+  v_space uuid;
+  v_key text;
+  v_n integer := 2;
+begin
+  select id into v_space from spaces where tenant_id = p_tenant and key = p_key;
+  if v_space is null then
+    return null;
+  end if;
+  loop
+    v_key := p_key || v_n;
+    exit when not exists (select 1 from spaces where tenant_id = p_tenant and key = v_key);
+    v_n := v_n + 1;
+  end loop;
+  update spaces set key = v_key where tenant_id = p_tenant and id = v_space;
+  perform set_config('app.import', 'on', true);
+  update elements e set ref = v_key || '-' || e.number
+  where e.tenant_id = p_tenant and e.space_id = v_space and e.number is not null
+    and e.ref = p_key || '-' || e.number;
+  delete from element_key_aliases a using elements e
+  where a.tenant_id = p_tenant and e.tenant_id = a.tenant_id and e.id = a.element_id and e.space_id = v_space
+    and a.alias ~ ('^' || p_key || '-[0-9]+$');
+  perform set_config('app.import', coalesce(v_import, ''), true);
+  return v_key;
+end $$;
+
 -- element_type_apply_ref_prefix dà il prefisso a un tipo e rinumera i suoi elementi in ordine di
 -- creazione (PREFISSO-1, -2...), con la chiave precedente fra gli alias, e imposta il contatore.
+-- Uno spazio con la chiave uguale al prefisso viene prima rinominato (space_release_key). Le chiavi
+-- PREFISSO-n diventano del tipo: un alias di quella forma di un elemento di un altro tipo si toglie.
 -- Idempotente: con lo stesso prefisso già assegnato non fa niente (0). -1 = prefisso non
--- assegnabile, perché è la chiave di uno spazio o il prefisso di un altro tipo dell'organizzazione
--- (il tipo resta con la chiave dello spazio). Altrimenti il numero di elementi rinumerati.
+-- assegnabile, perché è il prefisso di un altro tipo dell'organizzazione (il tipo resta con la
+-- chiave dello spazio). Altrimenti il numero di elementi rinumerati.
 -- La rinumerazione non è una modifica: updated_at, versione e cronologia non cambiano.
 create or replace function element_type_apply_ref_prefix(p_tenant uuid, p_type uuid, p_prefix text) returns integer
 language plpgsql as $$
@@ -65,11 +106,14 @@ begin
   if exists (select 1 from element_types where tenant_id = p_tenant and id = p_type and ref_prefix = p_prefix) then
     return 0;
   end if;
-  if exists (select 1 from spaces where tenant_id = p_tenant and key = p_prefix)
-     or exists (select 1 from element_types where tenant_id = p_tenant and ref_prefix = p_prefix and id <> p_type) then
+  if exists (select 1 from element_types where tenant_id = p_tenant and ref_prefix = p_prefix and id <> p_type) then
     return -1;
   end if;
+  perform space_release_key(p_tenant, p_prefix);
   update element_types set ref_prefix = p_prefix where tenant_id = p_tenant and id = p_type;
+  delete from element_key_aliases a using elements e
+  where a.tenant_id = p_tenant and a.alias ~ ('^' || p_prefix || '-[0-9]+$')
+    and e.tenant_id = a.tenant_id and e.id = a.element_id and e.type_id <> p_type;
   perform set_config('app.import', 'on', true);
   with ranked as (
     select e.id, e.ref, p_prefix || '-' || row_number() over (order by e.created_at, e.number, e.id) as nref
@@ -90,6 +134,16 @@ begin
   on conflict (tenant_id, type_id) do update set next_number = greatest(element_ref_counters.next_number, excluded.next_number);
   return v_n;
 end $$;
+
+-- Le chiavi di spazio uguali a un prefisso diventano libere in ogni organizzazione, anche dove il
+-- tipo con quel prefisso non c'è: da qui in poi sono riservate (engine.ReservedSpaceKey). Esempio:
+-- uno spazio «IMP» con le pagine IMP-1...IMP-8 diventa «IMP2» con IMP2-1...IMP2-8, e IMP-1...
+-- sono le chiavi degli impatti rinumerati qui sotto (le pagine non le tengono come alias).
+select space_release_key(s.tenant_id, s.key)
+from spaces s
+where s.key in ('IMP', 'REQ', 'VAL', 'DER', 'PRG', 'WP', 'ATT', 'MS', 'CR', 'DLV', 'SAL',
+                'BIA', 'CAP', 'AST', 'TRS', 'EVI', 'SPR', 'TC')
+order by s.tenant_id, s.key;
 
 -- I tipi secondari standard di ogni organizzazione esistente.
 select element_type_apply_ref_prefix(t.tenant_id, t.id, m.prefix)

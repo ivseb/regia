@@ -253,4 +253,77 @@ func TestChiaviPerTipo(t *testing.T) {
 	if res["code"] != "validation.space_key_reserved" {
 		t.Fatalf("spazio con la chiave WP: %v", res)
 	}
+
+	// --- 7. Uno spazio con la chiave di un prefisso viene rinominato e gli impatti vincono ------
+	// Come prima della migrazione: uno spazio di documentazione «IMP» con le pagine IMP-1...IMP-3
+	// e gli impatti con la chiave dello spazio delle richieste (DEM-n), tipo senza prefisso.
+	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "IMPX", "name": "Archivio importato"}, http.StatusCreated)
+	for _, title := range []string{"Pagina uno", "Pagina due", "Pagina tre"} {
+		admin.do("POST", "/api/v1/kb/spaces/IMPX/pages", map[string]any{"title": title, "body": "Testo."}, http.StatusCreated)
+	}
+	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice,nome\nFE,Frontend\nDB,Database\n"}, http.StatusOK)
+	appIDs := map[string]string{}
+	for _, a := range admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"].([]any) {
+		m := a.(map[string]any)
+		appIDs[m["code"].(string)] = m["id"].(string)
+	}
+	admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": appIDs["FE"], "estimate_effort_days": 5}, http.StatusCreated)
+	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, _ string) error {
+		for _, q := range []string{
+			`select set_config('app.import', 'on', true)`,
+			`update element_types set ref_prefix = null where key = 'impact'`,
+			`delete from element_key_aliases where element_id in (select e.id from elements e join element_types t on t.id = e.type_id where t.key = 'impact')`,
+			`delete from element_ref_counters where type_id = (select id from element_types where key = 'impact')`,
+			`update elements e set ref = s.key || '-' || e.number from spaces s, element_types t
+				where s.id = e.space_id and t.id = e.type_id and t.key = 'impact'`,
+			`update spaces set key = 'IMP' where key = 'IMPX'`,
+			`update elements e set ref = 'IMP-' || e.number from spaces s where s.id = e.space_id and s.key = 'IMP'`,
+		} {
+			if _, err := tx.Exec(ctx, q); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if el := admin.do("GET", "/api/v1/elements/IMP-2", nil, http.StatusOK)["element"].(map[string]any); el["title"] != "Pagina due" {
+		t.Fatalf("prima della rinumerazione IMP-2 è la pagina: %v", el)
+	}
+	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, _ string) error {
+		return tx.QueryRow(ctx, `select element_type_apply_ref_prefix(app_tenant(), (select id from element_types where key = 'impact'), 'IMP')`).Scan(&renumbered)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if renumbered != 2 {
+		t.Fatalf("impatti rinumerati: %d", renumbered)
+	}
+	var spaceKeys []string
+	if err := d.Owner.QueryRow(ctx, `select coalesce(array_agg(key order by key), '{}') from spaces where tenant_id = $1 and key like 'IMP%'`, ten.TenantID).Scan(&spaceKeys); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(spaceKeys, []string{"IMP2"}) {
+		t.Fatalf("spazio IMP dopo il prefisso: %v", spaceKeys)
+	}
+	for i, title := range []string{"Pagina uno", "Pagina due", "Pagina tre"} {
+		key := "IMP2-" + string(rune('1'+i))
+		if el := admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"].(map[string]any); el["title"] != title || el["type"] != "page" {
+			t.Fatalf("pagina %s: %v", key, el)
+		}
+	}
+	for _, key := range []string{"IMP-1", "IMP-2"} {
+		if el := admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"].(map[string]any); el["type"] != "impact" {
+			t.Fatalf("%s deve essere un impatto: %v", key, el)
+		}
+	}
+	// Le chiavi di prima delle pagine non restano come alias: IMP-3 non porta più alla pagina.
+	admin.do("GET", "/api/v1/elements/IMP-3", nil, http.StatusNotFound)
+	var pageAliases int
+	if err := d.Owner.QueryRow(ctx, `select count(*) from element_key_aliases a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where a.tenant_id = $1 and t.key = 'page'`, ten.TenantID).Scan(&pageAliases); err != nil || pageAliases != 0 {
+		t.Fatalf("alias delle pagine dello spazio rinominato: %d (%v)", pageAliases, err)
+	}
+	if imp3 := admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": appIDs["DB"], "estimate_effort_days": 1}, http.StatusCreated); imp3["key"] != "IMP-3" {
+		t.Fatalf("impatto dopo la rinumerazione: %v", imp3["key"])
+	}
 }
