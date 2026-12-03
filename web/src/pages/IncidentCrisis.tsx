@@ -8,7 +8,8 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { crisisApi, type CrisisApp, type CrisisView, type DraftField, type NextAction, type TimelineItem } from "../crisisApi";
-import { riskApi, EVENT_KINDS, type Notification } from "../riskApi";
+import { riskApi, EVENT_KINDS, type IncidentPrivacy, type Notification } from "../riskApi";
+import { useMe } from "../shell";
 import { ErrorNote, Loading, SectionTitle, StageGate, date, useInvioUnico } from "../ui";
 import { Countdown, dateTime, fromLocalInput } from "./riskUi";
 import { Dialog } from "./work-ui";
@@ -74,7 +75,7 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
         </p>
       </header>
 
-      <Clock notifications={waiting} onPrepare={goDraft} manage={manage} />
+      <Clock notifications={waiting} privacy={inc.privacy} onPrepare={goDraft} manage={manage} />
       <NextCard next={x.next} stale={x.stale_hours} />
 
       {manage && !closed && <ActionBar x={x} refKey={refKey} forward={d.transitions.filter((tr) => tr.forward && tr.blocked.length === 0 && !tr.comment_required)} onRecord={setRecording} onDraft={goDraft} onMove={(to) => moveTo(d.element.id, to, refresh)} />}
@@ -106,8 +107,11 @@ function moveTo(id: string, to: string, refresh: () => void) {
 // ---------------------------------------------------------------------
 // Orologio e prossima azione
 
-function Clock({ notifications, onPrepare, manage }: { notifications: Notification[]; onPrepare: () => void; manage: boolean }) {
+function Clock({ notifications, privacy, onPrepare, manage }: { notifications: Notification[]; privacy?: IncidentPrivacy | null; onPrepare: () => void; manage: boolean }) {
   const t = useT();
+  // La notifica al Garante (GDPR) conta come le altre (verifica per compiti, ondata 2): la Vista DPO
+  // e la vista di crisi dello stesso incidente dicono la stessa cosa.
+  const gdpr = privacy && (privacy.status === "open" || privacy.status === "overdue") ? privacy : null;
   const clockRow = (n: Notification, first: boolean) => (
     <div key={n.id} className={`flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 px-4 py-3 md:px-7 ${first ? "border-flag bg-sel" : "border-hair"}`}>
       <div className="flex min-w-0 flex-[1_1_14rem] flex-col gap-0.5">
@@ -130,8 +134,9 @@ function Clock({ notifications, onPrepare, manage }: { notifications: Notificati
   );
   return (
     <section id="orologio" aria-label={t("crisi.clock.title")} className="flex flex-col border-b border-hair">
+      {gdpr && <GdprRow p={gdpr} first={notifications.length === 0} />}
       {notifications.length === 0 ? (
-        <p className="m-0 border-l-4 border-rule px-4 py-3 text-[13px] text-muted md:px-7">{t("crisi.clock.none")}</p>
+        !gdpr && <p className="m-0 border-l-4 border-rule px-4 py-3 text-[13px] text-muted md:px-7">{t("crisi.clock.none")}</p>
       ) : (
         <>
           {notifications.slice(0, 1).map((n) => clockRow(n, true))}
@@ -144,6 +149,38 @@ function Clock({ notifications, onPrepare, manage }: { notifications: Notificati
         </>
       )}
     </section>
+  );
+}
+
+/** La notifica al Garante della violazione di dati personali: la invia il DPO dalla Vista DPO. */
+function GdprRow({ p, first }: { p: IncidentPrivacy; first: boolean }) {
+  const t = useT();
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const dpoView = ["*", "privacy.read", "privacy.write"].some((x) => perms.includes(x));
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 px-4 py-3 md:px-7 ${p.status === "overdue" ? "border-danger" : "border-flag"} ${first ? "bg-sel" : ""}`}
+      data-testid="crisi-gdpr"
+    >
+      <div className="flex min-w-0 flex-[1_1_14rem] flex-col gap-0.5">
+        <span className="label text-flag">{first ? t("crisi.clock.next") : "GDPR"}</span>
+        <span className="text-[14px] font-semibold">{t("ondata2.a.crisi.gdpr")}</span>
+        <span className="text-[12.5px] text-muted tabular">
+          {t("crisi.clock.due", { when: dateTime(p.deadline_at) })}
+          {" · "}
+          {p.dpos.length > 0 ? t("ondata2.a.crisi.gdprChi", { dpos: p.dpos.join(", ") }) : t("applicazione.breach.noDpo")}
+        </span>
+        {p.status === "overdue" && <span className="text-[12.5px] font-semibold text-danger">{t("ondata2.a.crisi.gdprScaduta")}</span>}
+      </div>
+      <span className={first ? "text-[20px]" : "text-[15px]"}>
+        <Countdown due={p.deadline_at} />
+      </span>
+      {dpoView && (
+        <Link to="/privacy" search={{ scheda: "violazioni" }} className="btn min-h-[44px] justify-center no-underline">
+          {t("ondata2.a.crisi.gdprApri")}
+        </Link>
+      )}
+    </div>
   );
 }
 

@@ -20,6 +20,7 @@ import { GrcTabs } from "./portafoglio-ui";
 import { CreateAssistant } from "./CreateAssistant";
 import { ServiceNowProposals } from "./ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../servicenowApi";
+import { roleKeys, ruoliApi } from "../ruoliApi";
 
 const RiskConfig = lazy(() => import("./RiskConfig"));
 const EntitiesTab = lazy(() => import("./RiskEntities"));
@@ -476,6 +477,33 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
   );
 }
 
+/**
+ * Conferma della segnalazione di un rischio: chi lo prende in carico, cioè chi ha il ruolo del
+ * comitato rischi sul rischio (la regola del processo lo assegna alla creazione) e il titolare, se c'è.
+ */
+function RiskReported({ refKey, onAgain, onClose }: { refKey: string; onAgain: () => void; onClose: () => void }) {
+  const roles = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => ruoliApi.roles(refKey), retry: false });
+  const slots = (roles.data?.roles ?? []).filter((s) => (s.key === "risk_committee" || s.key === "risk_owner") && s.holders.length > 0);
+  const who = slots.map((s) => `${s.name} (${s.holders.map((h) => h.name).join(", ")})`).join(", ");
+  return (
+    <div role="status" className="flex flex-col gap-2 border-l-2 border-ok pl-4 text-[13px]" data-testid="rischio-segnalato">
+      <p className="m-0 font-semibold">{tr("ondata2.a.segnala.fatto", { key: refKey })}</p>
+      {!roles.isPending && <p className="m-0">{who ? tr("ondata2.a.segnala.chi", { who }) : tr("ondata2.a.segnala.chiRiskManager")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Link to="/e/$key" params={{ key: refKey }} className="btn btn-primary no-underline">
+          {tr("ondata2.a.segnala.apri", { key: refKey })}
+        </Link>
+        <button type="button" className="btn" onClick={onAgain}>
+          {tr("ondata2.a.segnala.altro")}
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onClose}>
+          {tr("ondata2.a.segnala.chiudi")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -488,6 +516,8 @@ function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
   const [i, setI] = useState(0);
   const [owner, setOwner] = useState("");
   const [app, setApp] = useState("");
+  // Chiave del rischio appena segnalato da chi non lo amministra: al posto del modulo, la conferma.
+  const [reported, setReported] = useState("");
   const m = cfg.data?.matrices.find((x) => x.key === matrix) ?? cfg.data?.matrices[0];
   const create = useInvioUnico({
     mutationFn: () =>
@@ -502,10 +532,32 @@ function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
       }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["risk"] });
+      // Chi segnala (verifica per compiti, ondata 2) non valuta: resta qui con la conferma e chi lo
+      // prende in carico. Chi amministra i rischi va al modulo di valutazione del rischio nuovo.
+      if (!admin) {
+        setReported(r.key);
+        return;
+      }
       onDone();
-      navigate({ to: "/e/$key", params: { key: r.key } });
+      navigate({ to: "/e/$key", params: { key: r.key }, search: { scheda: "dettagli" } });
     },
   });
+  if (reported)
+    return (
+      <RiskReported
+        refKey={reported}
+        onAgain={() => {
+          setReported("");
+          setTitle("");
+          setDesc("");
+          setCategory("");
+          setL(0);
+          setI(0);
+          setApp("");
+        }}
+        onClose={onDone}
+      />
+    );
   return (
     <form
       className="flex flex-col gap-3 border-l-2 border-accent pl-4"

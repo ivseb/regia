@@ -18,7 +18,10 @@ import (
 //   - roles: Persone e ruoli (Target = chiave del ruolo da assegnare);
 //   - tab: una scheda della richiesta (Target = analisi, valutazioni, requisiti, dettagli…);
 //   - budget: il budget della richiesta nella finanza (chi non la apre lo chiede a chi lo prepara);
-//   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»).
+//   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»);
+//   - risk_assessment: il modulo «Valuta e tratta» del rischio, nella scheda Dettagli (probabilità e
+//     impatto, trattamento, piano e scadenza non sono campi personalizzati: «Compila il campo» non
+//     portava da nessuna parte).
 
 // Remedy dice dove si rimedia a un controllo non superato.
 type Remedy struct {
@@ -28,7 +31,7 @@ type Remedy struct {
 	Label string `json:"label,omitempty"`
 }
 
-var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true}
+var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true, "risk_assessment": true}
 
 // remedyFacts: fatti noti e dove si rimedia.
 var remedyFacts = map[string]Remedy{
@@ -45,6 +48,12 @@ var remedyFacts = map[string]Remedy{
 	"obbligatoria":       {Kind: "estimate"},
 	"scadenza_normativa": {Kind: "estimate"},
 	"data_desiderata":    {Kind: "estimate"},
+	// Ciclo del rischio (modules/risk, riskFacts): si rimedia nel modulo «Valuta e tratta».
+	"punteggio_inerente":   {Kind: "risk_assessment"},
+	"punteggio_residuo":    {Kind: "risk_assessment"},
+	"trattamento":          {Kind: "risk_assessment"},
+	"piano_trattamento":    {Kind: "risk_assessment"},
+	"scadenza_trattamento": {Kind: "risk_assessment"},
 }
 
 // remedyChecks: i controlli scritti nel codice dei moduli.

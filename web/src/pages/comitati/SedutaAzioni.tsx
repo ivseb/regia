@@ -7,6 +7,7 @@ import { ErrorNote } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
 import { comitatiApi, type MeetingMore } from "../../comitatiApi";
+import { useMe } from "../../shell";
 
 type Mode = "" | "edit" | "start" | "cancel";
 
@@ -49,6 +50,7 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
   const [location, setLocation] = useState(m.location);
   const [link, setLink] = useState(m.link);
   const [reason, setReason] = useState("");
+  const meId = useMe().data?.active_tenant?.member_id;
   const done = (d: MeetingMore) => {
     setMode("");
     setReason("");
@@ -100,13 +102,22 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
         </div>
       </form>
     );
-  if (mode === "start")
+  if (mode === "start") {
+    // Fuori data (verifica per compiti, ondata 2): la seduta di un altro giorno si inizia solo sapendolo.
+    const offDay = localInput(m.scheduled_at).slice(0, 10) !== localInput(new Date().toISOString()).slice(0, 10);
+    const sits = !!meId && m.attendance.some((a) => a.member_id === meId && !a.present);
     return (
-      <div className="flex max-w-2xl flex-col gap-2 border-l-2 border-accent pl-3" role="group" aria-label={t("comitati.seduta.inizia")}>
+      <div className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-3 ${offDay ? "border-flag" : "border-accent"}`} role="group" aria-label={t("comitati.seduta.inizia")}>
         <p className="m-0">{t("comitati.seduta.iniziaDomanda")}</p>
+        {offDay && (
+          <p className="m-0 font-semibold" data-testid="seduta-fuori-data">
+            {t("ondata2.a.seduta.fuoriData", { date: fmtDate(m.scheduled_at, { weekday: "long", day: "numeric", month: "long" }) })}
+          </p>
+        )}
+        {sits && <p className="m-0 text-[12.5px] text-muted">{t("ondata2.a.seduta.presente")}</p>}
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={start.isPending} onClick={() => start.mutate()}>
-            {t("comitati.seduta.iniziaConferma")}
+            {offDay ? t("ondata2.a.seduta.iniziaComunque") : t("comitati.seduta.iniziaConferma")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
             {t("comitati.seduta.nonOra")}
@@ -115,6 +126,7 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
         <ErrorNote error={start.error} />
       </div>
     );
+  }
   if (mode === "cancel")
     return (
       <form

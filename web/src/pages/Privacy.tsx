@@ -243,6 +243,100 @@ function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
   );
 }
 
+/**
+ * «Segnala una violazione» (verifica per compiti, ondata 2). Una violazione sta su un incidente: chi
+ * tiene la privacy e può aprire incidenti la registra da qui, con l'incidente già segnato come
+ * violazione di dati personali; chi non può aprirli legge chi li apre (l'incident manager).
+ */
+function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: string[] }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const canReport = ["*", "element.write", "incident.manage", "risk.report"].some((x) => perms.includes(x));
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [desc, setDesc] = useState("");
+  const [note, setNote] = useState("");
+  const [detected, setDetected] = useState(() => toLocalInput(new Date().toISOString()));
+  const [done, setDone] = useState<Breach | null>(null);
+  const save = useMutation({
+    mutationFn: () => privacyApi.reportBreach({ title, description: desc, detected_at: fromLocalInput(detected), note }),
+    onSuccess: (b) => {
+      void qc.invalidateQueries({ queryKey: ["privacy"] });
+      void qc.invalidateQueries({ queryKey: ["risk"] });
+      setDone(b);
+      setOpen(false);
+      setTitle("");
+      setDesc("");
+      setNote("");
+    },
+  });
+  if (!canWrite) return null;
+  if (!canReport) {
+    if (!managers) return null;
+    return (
+      <p className="m-0 border-l-2 border-accent pl-3 text-[13px]" data-testid="violazione-chi-apre">
+        {managers.length > 0 ? t("ondata2.a.violazione.chiApre", { who: managers.join(", ") }) : t("ondata2.a.violazione.chiApreNessuno")}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {done && (
+        <p role="status" className="m-0 text-[13px]">
+          {t("ondata2.a.violazione.fatto", { key: done.key })}{" "}
+          <Link to="/e/$key" params={{ key: done.key }} className="text-accent underline">
+            {done.key}
+          </Link>
+        </p>
+      )}
+      {!open ? (
+        <button type="button" className="btn btn-primary min-h-[44px] self-start" onClick={() => { setDone(null); setOpen(true); }}>
+          {t("ondata2.a.violazione.segnala")}
+        </button>
+      ) : (
+        <form
+          className="flex flex-col gap-3 border-l-2 border-accent pl-3"
+          aria-label={t("ondata2.a.violazione.segnala")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
+          <p className="m-0 text-[12.5px] text-muted">{t("ondata2.a.violazione.aiuto")}</p>
+          <div className="flex flex-wrap gap-3">
+            <label className="flex min-w-0 flex-[2_1_280px] flex-col gap-1">
+              <span className="label">{t("governance.risks.cosa_succede")}</span>
+              <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label className="flex w-56 flex-col gap-1">
+              <span className="label">{t("governance.riskdetail.rilevato_il")}</span>
+              <input className="field" type="datetime-local" required value={detected} onChange={(e) => setDetected(e.target.value)} />
+            </label>
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("ondata2.a.violazione.nota")}</span>
+            <input className="field" value={note} maxLength={2000} placeholder={t("ondata2.a.violazione.notaEsempio")} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("governance.risks.descrizione")}</span>
+            <textarea className="field min-h-16" value={desc} onChange={(e) => setDesc(e.target.value)} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary min-h-[44px]" disabled={save.isPending || !title.trim()}>
+              {t("ondata2.a.violazione.registra")}
+            </button>
+            <button type="button" className="btn min-h-[44px]" onClick={() => setOpen(false)}>
+              {t("governance.compliance.annulla")}
+            </button>
+          </div>
+          <ErrorNote error={save.error} />
+        </form>
+      )}
+    </div>
+  );
+}
+
 function BreachesTab({ canWrite }: { canWrite: boolean }) {
   const t = useT();
   const [all, setAll] = useState(false);
@@ -254,6 +348,7 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
     <div className="flex flex-col gap-4">
       <p className="m-0 text-[13px]">{t("governance.privacy.breach.help", { hours: q.data?.hours ?? 72 })}</p>
       <p className="m-0 text-[12px] text-muted">{t("governance.privacy.breach.legalNote")}</p>
+      <ReportBreach canWrite={canWrite} managers={q.data?.incident_managers} />
       <Check checked={all} onChange={setAll}>
         {t("governance.privacy.breach.showAll")}
       </Check>

@@ -13,6 +13,7 @@ import { grcApi, EFFECTIVENESS } from "../grcApi";
 import { auditApi, type EngControl, type EngagementDetail, type Severity } from "../auditApi";
 import { ControlLink, FindingList, RequestList, SampleBlock, useRefreshAudit } from "./AuditPanels";
 import { tr } from "../i18n/core";
+import { crumbs } from "../crumbs";
 import { GrcTabs } from "./portafoglio-ui";
 
 function Stat({ label, value, sub, tone, testId }: { label: string; value: string; sub?: string; tone?: "danger"; testId?: string }) {
@@ -253,7 +254,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
   const pick = (id: string) => navigate({ to: "/audit-spazio", search: { incarico: id } });
   return (
     <>
-      <PageHeader path="/audit-spazio" title={tr("governance.auditor.title")} />
+      <PageHeader path={crumbs("governance", "auditSpace")} title={tr("governance.auditor.title")} />
       <GrcTabs />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-10 md:px-7">
         {q.error && <ErrorNote error={q.error} />}

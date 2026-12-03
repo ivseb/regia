@@ -92,6 +92,8 @@ test("chi non è risk manager segnala un rischio, senza titolare né trattamento
   await page.getByLabel("Rischio", { exact: true }).fill(titolo);
   await expect(page.getByText("Titolare, rischio residuo e trattamento li decide il risk manager.")).toBeVisible();
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
+  // Verifica per compiti, ondata 2: prima la conferma con chi lo prende in carico, poi il rischio.
+  await page.getByTestId("rischio-segnalato").getByRole("link", { name: /^Apri RIS-\d+$/ }).click();
   await expect(page).toHaveURL(/\/e\//);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(titolo);
 });

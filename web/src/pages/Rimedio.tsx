@@ -19,6 +19,8 @@ import { ErrorNote } from "../ui";
 import { roleName } from "./ElementSections";
 
 export type Remedy = { kind: string; target?: string; label?: string };
+/** Ancora del modulo «Valuta e tratta» del rischio (RiskDetail): l'indirizzo lo apre anche a scheda caricata tardi. */
+export const RISK_FORM_HASH = "valuta-e-tratta";
 export type RemedyEvent = CustomEvent<Remedy>;
 export const REMEDY_EVENT = "regia:rimedio";
 
@@ -36,6 +38,8 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
       return t("rimedio.tab", { tab: (r.target && lookup(`rimedio.tabName.${r.target}`)) || r.target || "" });
     case "budget":
       return t("rimedio.budget");
+    case "risk_assessment":
+      return t("ondata2.a.rimedio.riskAssessment");
     default:
       return t("rimedio.open");
   }
@@ -45,6 +49,8 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
 export function remedyTab(r: Remedy | undefined | null, _gateKey?: string): string | undefined {
   if (r?.kind === "tab") return r.target;
   if (r?.kind === "estimate") return "dettagli";
+  // Il modulo «Valuta e tratta» del rischio sta nella scheda Dettagli (RiskDetail, data-rimedio).
+  if (r?.kind === "risk_assessment") return "dettagli";
   return undefined;
 }
 
@@ -109,7 +115,8 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
     }
     // Un campo: sulla scheda resta dov'è; da un'altra pagina (o dalla vista breve) si apre la scheda.
     const tab = r.kind === "field" ? (fieldsHere(elementKey) ? undefined : "dettagli") : remedyTab(r, gateKey);
-    if (tab) void navigate({ to: "/e/$key", params: { key: elementKey }, search: { scheda: tab as never } });
+    if (tab)
+      void navigate({ to: "/e/$key", params: { key: elementKey }, search: { scheda: tab as never }, hash: r.kind === "risk_assessment" ? RISK_FORM_HASH : undefined });
     announceRemedy(r);
   };
   return (

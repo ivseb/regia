@@ -4,7 +4,7 @@
 // normativi). Si caricano alla prima apertura della scheda.
 import { EntitySelect, OptionSelect, Select } from "../select";
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle, date, Loading } from "../ui";
 import {
@@ -16,6 +16,7 @@ import {
   grcApi,
   type ControlView,
   type EvidenceView,
+  type RequirementDetail,
 } from "../grcApi";
 import { CoverageBar, CoverageMark, EvidenceLink, EvidenceMark, FrameworkTag, scopeLabel, useGrcPerms } from "./grc-ui";
 import { ProposalBox } from "./ControlLiving";
@@ -657,5 +658,114 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
         </ul>
       )}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Requisito senza controlli (verifica per compiti, ondata 2)
+
+/**
+ * Sotto «Controlli collegati» del requisito: «Collega un controllo esistente» e «Nuovo controllo per
+ * questo requisito», con le stesse chiamate della scheda del controllo (requisiti coperti). Prima
+ * diceva solo «collegalo dal controllo», senza dire quale né portarci.
+ */
+export function RequirementControlActions({ r }: { r: RequirementDetail }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<"" | "link" | "new">("");
+  const [pick, setPick] = useState("");
+  const [title, setTitle] = useState("");
+  const full = `${r.framework.key}:${r.ref}`;
+  const controls = useQuery({ queryKey: ["grc", "controls"], queryFn: grcApi.controls, enabled: mode === "link" });
+  const mapped = new Set(r.mapped_controls.map((c) => c.id));
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["grc"] });
+  const link = useMutation({
+    // Il controllo tiene i suoi requisiti (note e copertura comprese): si aggiunge questo all'elenco.
+    mutationFn: async () => {
+      const c = await grcApi.control(pick);
+      const items = c.requirements.filter((x) => x.current).map((x) => ({ ref: x.ref, coverage: x.coverage, note: x.note }));
+      return grcApi.setControlRequirements(pick, [...items, { ref: full }]);
+    },
+    onSuccess: () => {
+      setMode("");
+      setPick("");
+      refresh();
+    },
+  });
+  const create = useMutation({
+    mutationFn: () => grcApi.createControl({ title: title.trim(), requirements: [{ ref: full }] }),
+    onSuccess: (c) => {
+      refresh();
+      void navigate({ to: "/e/$key", params: { key: c.key }, search: { scheda: "dettagli" } });
+    },
+  });
+  if (!r.assessable) return r.mapped_controls.length === 0 ? <span className="text-muted">{tr("ondata2.a.req.gruppo")}</span> : null;
+  if (!r.can_edit) return r.mapped_controls.length === 0 ? <span className="text-muted">{tr("ondata2.a.req.nessunoChi")}</span> : null;
+  return (
+    <div className="flex flex-col gap-2" data-testid="requisito-controlli">
+      {r.mapped_controls.length === 0 && <span className="text-muted">{tr("ondata2.a.req.nessuno")}</span>}
+      {mode === "" && (
+        <span className="flex flex-wrap gap-2">
+          <button type="button" className="btn" onClick={() => setMode("link")}>
+            {tr("ondata2.a.req.collega")}
+          </button>
+          <button type="button" className="btn" onClick={() => setMode("new")}>
+            {tr("ondata2.a.req.nuovo")}
+          </button>
+        </span>
+      )}
+      {mode === "link" && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          aria-label={tr("ondata2.a.req.collega")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pick) link.mutate();
+          }}
+        >
+          <label className="flex min-w-[240px] flex-1 flex-col gap-1">
+            <span className="label text-muted">{tr("ondata2.a.req.scegli")}</span>
+            <OptionSelect
+              value={pick}
+              onChange={setPick}
+              options={(controls.data?.items ?? []).filter((c) => !mapped.has(c.id)).map((c) => ({ value: c.key, label: c.title, detail: c.key }))}
+            />
+          </label>
+          <button className="btn btn-primary" disabled={!pick || link.isPending}>
+            {tr("ondata2.a.req.collegaOk")}
+          </button>
+          <button type="button" className="btn" onClick={() => setMode("")}>
+            {tr("ondata2.a.req.annulla")}
+          </button>
+          <span className="basis-full">
+            <ErrorNote error={controls.error ?? link.error} />
+          </span>
+        </form>
+      )}
+      {mode === "new" && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          aria-label={tr("ondata2.a.req.nuovo")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            create.mutate();
+          }}
+        >
+          <label className="flex min-w-[240px] flex-1 flex-col gap-1">
+            <span className="label text-muted">{tr("ondata2.a.req.nuovoTitolo")}</span>
+            <input className="field" required maxLength={300} value={title} placeholder={tr("ondata2.a.req.nuovoEsempio")} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <button className="btn btn-primary" disabled={!title.trim() || create.isPending}>
+            {tr("ondata2.a.req.crea")}
+          </button>
+          <button type="button" className="btn" onClick={() => setMode("")}>
+            {tr("ondata2.a.req.annulla")}
+          </button>
+          <span className="basis-full">
+            <ErrorNote error={create.error} />
+          </span>
+        </form>
+      )}
+    </div>
   );
 }
