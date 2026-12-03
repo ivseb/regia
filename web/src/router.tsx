@@ -313,7 +313,31 @@ const certificationRoute = createRoute({
     return <CertificationPage number={numero} version={versione} onVersion={(v) => navigate({ search: v ? { versione: v } : {} })} />;
   },
 });
+// Elenco dei rilasci (pipeline e pianificati) e «Pianifica un rilascio» (verifica per compiti).
+const ReleasesPage = lazyRouteComponent(() => import("./pages/Rilasci"), "ReleasesPage");
+const RELEASE_STATI = ["planned", "released", "production", "cancelled"];
+const releasesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/rilasci",
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string } => {
+    const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+    return {
+      change: str(s.change),
+      ambiente: str(s.ambiente),
+      stato: RELEASE_STATI.includes(s.stato as string) ? (s.stato as "planned") : undefined,
+      pianifica: s.pianifica === true || s.pianifica === "1" || s.pianifica === 1 ? true : undefined,
+      applicazione: str(s.applicazione),
+      versione: str(s.versione),
+    };
+  },
+  component: function ReleasesRoute() {
+    const search = releasesRoute.useSearch();
+    const navigate = releasesRoute.useNavigate();
+    return <ReleasesPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const devsecopsRoutes = [
+  releasesRoute,
   releaseRoute,
   certificationRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/gate", component: GateConfigPage }),

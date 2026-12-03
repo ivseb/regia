@@ -535,6 +535,12 @@ export function DevsecopsPage() {
       <DevsecopsTabs />
       <div className="flex flex-col gap-8 px-4 pb-10 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{tr("governance.devsecops.cosa_gira_in_produzione_con")}</p>
+        {/* Verifica per compiti: da qui il release manager trova l'elenco dei rilasci e «Pianifica un rilascio». */}
+        <p className="m-0 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-rule pl-3 text-[13.5px]" data-testid="vai-rilasci">
+          <span>{tr("ondata.rilasci.da_devsecops")}</span>
+          <Link to="/rilasci" className="btn py-1 no-underline">{tr("ondata.rilasci.titolo")}</Link>
+          <Link to="/rilasci" search={{ pianifica: true }} className="btn py-1 no-underline">{tr("ondata.rilasci.pianifica")}</Link>
+        </p>
         <ErrorNote error={o.error} />
         {o.isPending && <Loading className="m-0 text-muted" />}
         {d && (
@@ -650,7 +656,7 @@ function CriticalTable({ rows, narrow }: { rows: Overview["critical"]; narrow: b
 function LatestReleases({ rels, enterprise }: { rels: Release[]; enterprise: boolean }) {
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.ultimi_rilasci")}>
-      <SectionTitle>{tr("governance.devsecops.ultimi_rilasci")}</SectionTitle>
+      <SectionTitle aside={<Link to="/rilasci" className="text-[12.5px]">{tr("ondata.rilasci.tutti")}</Link>}>{tr("governance.devsecops.ultimi_rilasci")}</SectionTitle>
       {rels.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_rilascio_ricevuto_collega_una")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {rels.map((r) => (

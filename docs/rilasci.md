@@ -9,8 +9,28 @@ Funziona con i commit che citano la chiave dell'elemento (per esempio `HL-12 cor
 
 Serve al release manager, a chi governa le change, ai product owner e all'auditor.
 
+## Chi crea un rilascio e da dove
+- **Dalla pipeline:** la pipeline di rilascio dichiara il deploy con un token del ruolo «Pipeline» ([guida](devsecops-api.md)). Il rilascio compare da solo, con gli elementi citati nei commit.
+- **Dalla pagina Rilasci:** chi ha il ruolo **Release manager** pianifica il rilascio prima che arrivi. Indica la versione (o un nome), l'applicazione o lo spazio del team, il change o la richiesta, l'ambiente (di solito la produzione) e la data prevista. Con la sola richiesta, il numero del change è la chiave della richiesta.
+- **L'aggancio:** quando la pipeline dichiara la stessa versione, nello stesso ambiente e per la stessa applicazione, il rilascio si aggancia a quello pianificato. Prende il change del piano, se la pipeline non ne indica uno, e tiene gli elementi aggiunti a mano. Il gate di rilascio legge anche il change del rilascio pianificato.
+- **Annullare:** un rilascio pianificato e non ancora arrivato si annulla con un motivo. Per cambiare il change o la data, annullalo e pianificalo di nuovo.
+
+La pagina **Rilasci** (`/rilasci`, da DevSecOps) elenca i rilasci della pipeline e quelli pianificati. Si filtrano per change o richiesta, per ambiente e per stato: pianificato, rilasciato, in produzione, annullato.
+
+## Il ruolo Release manager
+È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:
+- pianificare e annullare i rilasci;
+- aggiungere e togliere a mano gli elementi di un rilascio;
+- collegare un change a una richiesta;
+- generare la certificazione.
+
+Non ha i permessi della pipeline: non dichiara rilasci, deploy o build. Lo concede l'amministratore in Configurazione → Persone. A chi non ha il ruolo, le pagine mostrano i pulsanti disattivati, con il motivo e il nome di chi può concederlo.
+
 ## La pagina del rilascio
-Si apre da DevSecOps → «Ultimi rilasci», o dal blocco «Codice» di un elemento.
+Si apre da DevSecOps → «Ultimi rilasci», dalla pagina Rilasci o dal blocco «Codice» di un elemento.
+
+- **Da dove arriva:** l'ambiente e la data, l'esecuzione della pipeline e la pull request. Indica anche di chi era il token che l'ha inviato a Regia, le approvazioni dichiarate dalla pipeline e il link al change in ServiceNow, se il connettore è attivo. Se il rilascio era stato pianificato, dice anche da chi.
+- **Elementi aggiunti a mano:** il release manager cerca l'elemento per nome e scrive perché entra nel rilascio. Accanto all'elemento resta scritto «aggiunto a mano da…», con la data e il motivo. Anche per toglierlo serve un motivo. Le due azioni finiscono nel registro di audit. Gli elementi aggiunti a mano entrano nella certificazione come quelli dei commit.
 
 ![La pagina di un rilascio: gli elementi contenuti divisi in novità e correzioni, e sotto le note di rilascio pronte da copiare](img/rilascio.webp)
 
@@ -46,6 +66,6 @@ Le sezioni si scelgono e si ordinano in Configurazione → DevSecOps → Rilasci
 - i test: quelli della pipeline, i test set di **ALM/Quality Center** e i cicli della **gestione dei test di Regia**, con i difetti aperti ([ALM](devsecops-alm.md), [gestione dei test](test-management.md)). Quali contano lo decide lo strumento dei test scelto;
 - Sonar, le vulnerabilità al momento del rilascio, la decisione del gate e le approvazioni dichiarate.
 
-**Genera la certificazione** congela i dati in una versione numerata, con impronta SHA-256 e autore. Le versioni precedenti restano consultabili. Se nel Gate di rilascio un controllo è collegato alla certificazione o ai test, la generazione crea anche l'evidenza automatica per la conformità.
+**Genera la certificazione** congela i dati in una versione numerata, con impronta SHA-256 e autore. Le versioni precedenti restano consultabili. La genera il release manager o chi configura il DevSecOps. Serve almeno un rilascio, arrivato dalla pipeline o pianificato. Se nel rilascio non ci sono elementi, o il change non ha una richiesta, Regia chiede conferma prima di generare. Se nel Gate di rilascio un controllo è collegato alla certificazione o ai test, la generazione crea anche l'evidenza automatica per la conformità.
 
 Dettagli tecnici: [sviluppo/commit-elementi.md](sviluppo/commit-elementi.md).

@@ -142,6 +142,12 @@ type DecisionView struct {
 	At          time.Time     `json:"at"`
 	CanOverride bool          `json:"can_override"`
 	Override    *OverrideView `json:"override,omitempty"`
+	// CanLinkChange e CanPlan: le azioni nella riga del motivo «Change approvato» (verifica per
+	// compiti): collegare il change a una richiesta e, senza change, pianificare il rilascio.
+	CanLinkChange bool `json:"can_link_change"`
+	CanPlan       bool `json:"can_plan"`
+	// ReleaseID: il rilascio della pipeline con questo servizio, ambiente e versione, se c'è.
+	ReleaseID string `json:"release_id,omitempty"`
 }
 
 // DecisionFilter limita l'elenco.
@@ -160,7 +166,9 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		f.Limit = 20
 	}
 	q := `select d.id::text, d.application_element_id::text, d.request_element_id::text, coalesce(sv.name, ''), d.environment, coalesce(d.version, ''),
-		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at
+		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at,
+		coalesce((select r.id::text from releases r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+			where r.service_id = d.service_id and lower(en.name) = lower(d.environment) and lower(r.version) = lower(d.version) limit 1), '')
 		from gate_decisions d left join members m on m.tenant_id = d.tenant_id and m.id = d.actor_member_id
 		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where true`
 	args := []any{}
@@ -193,7 +201,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		var r raw
 		var req *string
 		if err := rows.Scan(&r.v.ID, &r.app, &req, &r.v.Service, &r.v.Environment, &r.v.Version, &r.v.Commit, &r.v.Change, &r.v.Result,
-			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At); err != nil {
+			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At, &r.v.ReleaseID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -233,6 +241,13 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	canPlan := CanManageReleases(actor)
+	canLink := false
+	if len(list) > 0 {
+		if canLink, err = canLinkChange(ctx, tx, actor, ""); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]DecisionView, 0, len(list))
 	for _, r := range list {
 		if r.v.Application, err = ref(r.app); err != nil {
@@ -251,6 +266,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			oc := o
 			r.v.Override = &oc
 		}
+		r.v.CanPlan, r.v.CanLinkChange = canPlan, canLink
 		pol := policyFor(policies, r.v.Environment)
 		r.v.CanOverride = r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
 			(r.v.Override == nil || r.v.Override.Status == "rejected" || r.v.Override.Status == "revoked" || r.v.Override.Status == "expired")

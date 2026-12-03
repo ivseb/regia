@@ -9,6 +9,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { gateApi, type DecisionView, type GateCell, type GateOutcome, type GateReason, type GateResult, type OverrideView } from "../gateApi";
 import { ErrorNote, SectionTitle, ago, Loading } from "../ui";
 import { ProblemActions } from "./ProblemActions";
+import { ChangeRequestLink } from "./ChangeRequestLink";
+import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
@@ -54,7 +56,35 @@ function derogaTarget(kind: string, requestKey?: string): { to: string; search?:
   return null;
 }
 
-export function ReasonList({ reasons, onOverride, requestKey }: { reasons: GateReason[]; onOverride?: (r: GateReason) => void; requestKey?: string }) {
+/**
+ * L'azione che sistema il motivo «Change approvato» (verifica per compiti, tema «Rilasci»): con il
+ * change ma senza richiesta, «Collega a una richiesta» qui; senza change, «Pianifica il rilascio»
+ * con il change (il gate lo userà alla prossima domanda); e il rilascio, se la pipeline l'ha già.
+ */
+function ChangeFix({ d }: { d: DecisionView }) {
+  const t = useT();
+  return (
+    <span className="mt-1 flex flex-col gap-1" data-testid="sistema-change">
+      {d.change && !d.request && d.can_link_change && (
+        <ChangeRequestLink number={d.change} request={null} canLink emptyText={t("ondata.rilasci.gate.change_senza_richiesta", { numero: d.change })} className="text-[12.5px]" />
+      )}
+      {!d.change && d.can_plan && d.version && (
+        <Link
+          to="/rilasci"
+          search={{ pianifica: true, applicazione: d.application.id, versione: d.version, ambiente: d.environment }}
+          className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] no-underline md:min-h-0"
+        >
+          {t("ondata.rilasci.gate.pianifica")}
+        </Link>
+      )}
+      {d.release_id && (
+        <Link to="/rilasci/$id" params={{ id: d.release_id }} className="self-start text-[12.5px]">{t("ondata.rilasci.gate.apri_rilascio")}</Link>
+      )}
+    </span>
+  );
+}
+
+export function ReasonList({ reasons, onOverride, requestKey, decision }: { reasons: GateReason[]; onOverride?: (r: GateReason) => void; requestKey?: string; decision?: DecisionView }) {
   const router = useRouter();
   return (
     <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -98,6 +128,7 @@ export function ReasonList({ reasons, onOverride, requestKey }: { reasons: GateR
                   )}
                 </span>
               )}
+              {open && decision && r.kind === "change_approved" && <ChangeFix d={decision} />}
             </span>
           </li>
         );
@@ -265,15 +296,20 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ResultBadge result={d.result} overridden={d.overridden} />
         <span className="font-semibold">{d.environment}</span>
+        {/* Nome e codice insieme (verifica per compiti): «Portale clienti · APP-MOB», non solo il codice. */}
         {showApp && (
           <Link to="/e/$key" params={{ key: d.application.key }} search={{ scheda: "gate" }} className="no-underline">
-            {d.application.code || d.application.key}
+            {d.application.title}
+            <span className="font-mono text-[12px] text-muted"> · {d.application.code || d.application.key}</span>
           </Link>
         )}
         {d.version && <span className="font-mono text-[12px]">{d.version}</span>}
         {superseded && <span className="text-[12px] text-muted" title={tr("governance.gatepanel.per_lo_stesso_rilascio_c")}>{tr("governance.gatepanel.superata")}</span>}
         {d.request && (
-          <Link to="/e/$key" params={{ key: d.request.key }} className="font-mono text-[12px]">{d.request.key}</Link>
+          <Link to="/e/$key" params={{ key: d.request.key }} className="text-[12.5px] no-underline">
+            {d.request.title}
+            <span className="font-mono text-[12px] text-muted"> · {d.request.key}</span>
+          </Link>
         )}
         <span className="text-[12px] text-muted" title={when(d.at)}>
           {d.actor} · {ago(d.at)}
@@ -282,8 +318,8 @@ export function DecisionRow({ d, refKey, showApp = true, superseded = false }: {
           {open ? tr("governance.gatepanel.nascondi") : tr("governance.gatepanel.motivi")}
         </button>
       </div>
-      {!open && firstBad && <ReasonList reasons={[firstBad]} onOverride={onOverride} requestKey={d.request?.key} />}
-      {open && <ReasonList reasons={d.reasons} onOverride={onOverride} requestKey={d.request?.key} />}
+      {!open && firstBad && <ReasonList reasons={[firstBad]} onOverride={onOverride} requestKey={d.request?.key} decision={d} />}
+      {open && <ReasonList reasons={d.reasons} onOverride={onOverride} requestKey={d.request?.key} decision={d} />}
       {d.override && (
         <p className="m-0 text-[12.5px] text-muted">{tr("governance.gatepanel.override", { p: OVERRIDE_TEXT[d.override.status], reason: d.override.reason, requested_by: d.override.requested_by })}</p>
       )}

@@ -1,0 +1,732 @@
+package devsecops
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
+)
+
+// Rilasci pianificati ed elementi collegati a mano (verifica per compiti, tema «Rilasci»;
+// docs/rilasci.md, migrazione 0190).
+//
+// Un rilascio nasce dalla pipeline (POST /api/v1/devsecops/releases) oppure lo pianifica il
+// release manager dall'interfaccia, con la stessa forma: versione, servizio o applicazione (o
+// solo lo spazio), ambiente, change. Quando la pipeline dichiara la stessa versione nello stesso
+// ambiente, per lo stesso servizio o la stessa applicazione (o con lo stesso change), il rilascio
+// si aggancia a quello pianificato: gli elementi collegati a mano restano, e se la pipeline non
+// dichiara il change vale quello del piano. Anche il gate, se la pipeline non dice il change,
+// usa quello del rilascio pianificato.
+
+// CanManageReleases: il release manager (release.manage) o chi configura il DevSecOps.
+func CanManageReleases(a engine.Actor) bool {
+	return a.Has(rbac.ReleaseManage) || CanConfigure(a)
+}
+
+// grantors sono i nomi (al massimo tre) di chi può concedere un ruolo: gli amministratori
+// dell'organizzazione attivi. Servono a dire «chiedi a…» dove manca il permesso.
+func grantors(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	rows, err := tx.Query(ctx, `select distinct m.display_name from role_assignments ra
+		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = 'tenant_admin'
+		join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id and m.status = 'active' and m.member_type = 'standard'
+		order by 1 limit 3`)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if out == nil {
+		out = []string{}
+	}
+	return out, err
+}
+
+// PlanView è un rilascio pianificato.
+type PlanView struct {
+	ID             string     `json:"id"`
+	Version        string     `json:"version"`
+	ApplicationID  *string    `json:"application_id"`
+	ApplicationKey *string    `json:"application_key"`
+	Application    *string    `json:"application"`
+	SpaceKey       *string    `json:"space_key"`
+	Space          *string    `json:"space"`
+	Service        *string    `json:"service"`
+	Environment    string     `json:"environment"`
+	Production     bool       `json:"production"`
+	Change         *ChangeRef `json:"change"`
+	PlannedFor     *string    `json:"planned_for"` // AAAA-MM-GG
+	Note           string     `json:"note"`
+	Status         string     `json:"status"` // planned | released | cancelled
+	ReleaseID      *string    `json:"release_id"`
+	AttachedAt     *time.Time `json:"attached_at"`
+	CreatedBy      *string    `json:"created_by"`
+	CreatedAt      time.Time  `json:"created_at"`
+	CancelledBy    *string    `json:"cancelled_by"`
+	CancelledAt    *time.Time `json:"cancelled_at"`
+	CancelReason   *string    `json:"cancel_reason"`
+	changeID       *string
+}
+
+const selectPlan = `select p.id::text, p.version, p.application_id::text, aps.key || '-' || ap.number, ap.title, sp.key, sp.name, sv.name,
+		coalesce(p.environment, ''), coalesce(en.is_production, false), to_char(p.planned_for, 'YYYY-MM-DD'), p.note, p.status,
+		p.release_id::text, p.attached_at, cm.display_name, p.created_at, xm.display_name, p.cancelled_at, p.cancel_reason, p.change_id::text
+	from release_plans p
+	left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
+	left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
+	left join spaces sp on sp.tenant_id = p.tenant_id and sp.id = p.space_id
+	left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+	left join environments en on en.tenant_id = p.tenant_id and lower(en.name) = p.environment
+	left join members cm on cm.tenant_id = p.tenant_id and cm.id = p.created_by
+	left join members xm on xm.tenant_id = p.tenant_id and xm.id = p.cancelled_by
+	where `
+
+func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]PlanView, error) {
+	rows, err := tx.Query(ctx, selectPlan+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	plans, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PlanView, error) {
+		var p PlanView
+		err := r.Scan(&p.ID, &p.Version, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.SpaceKey, &p.Space, &p.Service,
+			&p.Environment, &p.Production, &p.PlannedFor, &p.Note, &p.Status, &p.ReleaseID, &p.AttachedAt, &p.CreatedBy, &p.CreatedAt,
+			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID)
+		p.CreatedAt = p.CreatedAt.UTC()
+		return p, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if plans == nil {
+		plans = []PlanView{}
+	}
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range plans {
+		p := &plans[i]
+		if p.ApplicationKey == nil {
+			p.ApplicationID, p.Application = nil, nil
+		}
+		p.Production = p.Production || st.isProduction(p.Environment)
+		if p.changeID != nil {
+			cs, err := s.changes(ctx, tx, "c.id::text = $1", *p.changeID)
+			if err != nil {
+				return nil, err
+			}
+			if len(cs) == 1 {
+				c := cs[0]
+				if c.Aliases == nil {
+					c.Aliases = []string{}
+				}
+				if c.RequestKey == nil {
+					c.RequestID = nil
+				}
+				p.Change = &c
+			}
+		}
+	}
+	return plans, nil
+}
+
+// ---------------------------------------------------------------------------
+// Elenco dei rilasci
+
+// ReleaseRow è una riga dell'elenco dei rilasci: un rilascio della pipeline o uno pianificato.
+type ReleaseRow struct {
+	Kind         string     `json:"kind"` // release | plan
+	ID           string     `json:"id"`
+	Version      string     `json:"version"`
+	Service      string     `json:"service"`
+	Application  string     `json:"application"`
+	AppCode      string     `json:"application_code"`
+	AppKey       string     `json:"application_key"`
+	Space        string     `json:"space"`
+	Environment  string     `json:"environment"`
+	Production   bool       `json:"production"`
+	Status       string     `json:"status"` // planned | released | production | cancelled
+	At           *time.Time `json:"at"`
+	PlannedFor   *string    `json:"planned_for"`
+	ChangeNumber *string    `json:"change_number"`
+	RequestKey   *string    `json:"request_key"`
+	RequestTitle *string    `json:"request_title"`
+	PlanID       *string    `json:"plan_id"`
+	ManualItems  int        `json:"manual_items"`
+}
+
+// ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
+// ambiente, stato (vuoto = tutti tranne gli annullati) e applicazione (chiave o codice).
+type ReleaseFilter struct {
+	Change      string
+	Environment string
+	Status      string
+	Application string
+}
+
+// ReleaseList è la risposta di GET /api/v1/devsecops/releases.
+type ReleaseList struct {
+	Items        []ReleaseRow `json:"items"`
+	Environments []string     `json:"environments"`
+	Truncated    bool         `json:"truncated"`
+	// Spaces: gli spazi di lavoro dei team, per pianificare un rilascio senza applicazione.
+	Spaces  []SpaceRef `json:"spaces"`
+	CanPlan bool       `json:"can_plan"`
+	// Grantors: chi può concedere il ruolo «Release manager», per chi non può pianificare.
+	Grantors []string `json:"grantors"`
+}
+
+const maxReleaseRows = 200
+
+// Releases elenca i rilasci della pipeline e quelli pianificati (non ancora agganciati).
+func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f ReleaseFilter) (*ReleaseList, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	switch f.Status {
+	case "", "planned", "released", "production", "cancelled":
+	default:
+		return nil, engine.InvalidValue("status", "stato sconosciuto: %s", f.Status)
+	}
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `with x as (
+			select 'release' as kind, r.id::text as id, r.version, sv.name as service, coalesce(ap.title, '') as application, coalesce(xa.code, '') as app_code,
+				coalesce(aps.key || '-' || ap.number, '') as app_key, '' as space, en.name as environment, en.is_production as production,
+				case when en.is_production then 'production' else 'released' end as status, r.released_at as at, to_char(p.planned_for, 'YYYY-MM-DD') as planned_for,
+				c.number as change_number, rs.key || '-' || re.number as request_key, re.title as request_title, p.id::text as plan_id,
+				(select count(*)::int from release_manual_items mi where mi.removed_at is null and (mi.release_id = r.id or mi.plan_id = p.id)) as manual_items,
+				r.released_at as sort_at
+			from releases r
+			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+			left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id and ap.deleted_at is null
+			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
+			left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
+			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
+			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
+			left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
+			left join release_plans p on p.tenant_id = r.tenant_id and p.release_id = r.id
+			union all
+			select 'plan', p.id::text, p.version, coalesce(sv.name, ''), coalesce(ap.title, ''), coalesce(xa.code, ''),
+				coalesce(aps.key || '-' || ap.number, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any($5::text[])),
+				p.status, null::timestamptz, to_char(p.planned_for, 'YYYY-MM-DD'),
+				c.number, rs.key || '-' || re.number, re.title, p.id::text,
+				(select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
+				coalesce(p.planned_for::timestamptz, p.created_at)
+			from release_plans p
+			left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+			left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
+			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
+			left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
+			left join spaces sp on sp.tenant_id = p.tenant_id and sp.id = p.space_id
+			left join environments en on en.tenant_id = p.tenant_id and lower(en.name) = p.environment
+			left join changes c on c.tenant_id = p.tenant_id and c.id = p.change_id
+			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
+			left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
+			where p.release_id is null
+		)
+		select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
+			change_number, request_key, request_title, plan_id, manual_items
+		from x
+		where ($1 = '' or strpos(upper(coalesce(change_number, '')), upper($1)) > 0 or upper(coalesce(request_key, '')) = upper($1))
+		  and ($2 = '' or lower(environment) = lower($2))
+		  and (($3 = '' and status <> 'cancelled') or status = $3)
+		  and ($4 = '' or upper(app_key) = upper($4) or lower(app_code) = lower($4))
+		order by (status = 'planned') desc, sort_at desc nulls last, version
+		limit $6`, strings.TrimSpace(f.Change), normEnv(f.Environment), f.Status, strings.TrimSpace(f.Application), st.ProductionEnvs, maxReleaseRows+1)
+	if err != nil {
+		return nil, err
+	}
+	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseRow, error) {
+		var x ReleaseRow
+		err := r.Scan(&x.Kind, &x.ID, &x.Version, &x.Service, &x.Application, &x.AppCode, &x.AppKey, &x.Space, &x.Environment, &x.Production,
+			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems)
+		if x.At != nil {
+			t := x.At.UTC()
+			x.At = &t
+		}
+		return x, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &ReleaseList{Items: items, Environments: []string{}, CanPlan: CanManageReleases(actor), Grantors: []string{}}
+	if out.Items == nil {
+		out.Items = []ReleaseRow{}
+	}
+	if len(out.Items) > maxReleaseRows {
+		out.Items, out.Truncated = out.Items[:maxReleaseRows], true
+	}
+	envRows, err := tx.Query(ctx, `select name from environments order by ordinal, name`)
+	if err != nil {
+		return nil, err
+	}
+	if out.Environments, err = pgx.CollectRows(envRows, pgx.RowTo[string]); err != nil {
+		return nil, err
+	}
+	for _, e := range st.ProductionEnvs {
+		found := false
+		for _, x := range out.Environments {
+			found = found || strings.EqualFold(x, e)
+		}
+		if !found {
+			out.Environments = append(out.Environments, e)
+		}
+	}
+	spRows, err := tx.Query(ctx, `select key, name from spaces where kind = 'project' and not archived order by name`)
+	if err != nil {
+		return nil, err
+	}
+	if out.Spaces, err = pgx.CollectRows(spRows, pgx.RowToStructByPos[SpaceRef]); err != nil {
+		return nil, err
+	}
+	if out.Spaces == nil {
+		out.Spaces = []SpaceRef{}
+	}
+	if !out.CanPlan {
+		if out.Grantors, err = grantors(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// SpaceRef è uno spazio di lavoro.
+type SpaceRef struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// ---------------------------------------------------------------------------
+// Pianificare
+
+// PlanInput è un rilascio da pianificare. Serve la versione (o un nome) e l'applicazione o lo
+// spazio; il servizio, l'ambiente (predefinito: il primo di produzione), il change o la richiesta
+// e la data prevista sono facoltativi. Con la sola richiesta, il numero del change è la sua chiave.
+type PlanInput struct {
+	Version     string `json:"version"`
+	Application string `json:"application"`
+	Space       string `json:"space"`
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	Change      string `json:"change"`
+	Request     string `json:"request"`
+	PlannedFor  string `json:"planned_for"`
+	Note        string `json:"note"`
+}
+
+// PlanRelease pianifica un rilascio. Se la pipeline ha già dichiarato la stessa versione, il
+// piano si aggancia subito.
+func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, in PlanInput) (*ReleaseDetail, error) {
+	if !CanManageReleases(actor) {
+		return nil, engine.ErrForbidden
+	}
+	version := clip(strings.TrimSpace(in.Version), 200)
+	if version == "" {
+		return nil, engine.Required("version", "indica la versione o il nome del rilascio")
+	}
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	appID, err := appByRef(ctx, tx, in.Application)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(in.Application) != "" && appID == "" {
+		return nil, engine.NotFound("application", "application", "applicazione inesistente: %s", in.Application)
+	}
+	var spaceID string
+	if ref := strings.TrimSpace(in.Space); ref != "" {
+		err := tx.QueryRow(ctx, `select id::text from spaces where key = upper($1) or id::text = $1 limit 1`, ref).Scan(&spaceID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.NotFound("space", "space", "spazio inesistente: %s", ref)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var svcID string
+	if name := strings.TrimSpace(in.Service); name != "" {
+		var svcApp *string
+		err := tx.QueryRow(ctx, "select id::text, application_element_id::text from services where lower(name) = lower($1)", name).Scan(&svcID, &svcApp)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.InvalidParams("validation.devsecops.service_unknown", "service", map[string]any{"service": name}, "servizio sconosciuto: %s", name)
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case svcApp != nil && appID != "" && *svcApp != appID:
+			return nil, engine.InvalidParams("validation.devsecops.service_other_app", "service", map[string]any{"service": name}, "il servizio %s è associato a un'altra applicazione", name)
+		case svcApp != nil && appID == "":
+			appID = *svcApp
+		}
+	}
+	if appID == "" && spaceID == "" {
+		return nil, engine.Required("application", "indica l'applicazione o lo spazio del rilascio")
+	}
+	env := normEnv(in.Environment)
+	if env == "" {
+		env = st.ProductionEnvs[0]
+	}
+	var plannedFor any
+	if d := strings.TrimSpace(in.PlannedFor); d != "" {
+		t, err := time.Parse(time.DateOnly, d)
+		if err != nil {
+			return nil, engine.DateInvalid("planned_for", "data prevista non valida (AAAA-MM-GG): %s", d)
+		}
+		plannedFor = t.Format(time.DateOnly)
+	}
+	note := strings.TrimSpace(in.Note)
+	if len([]rune(note)) > 2000 {
+		return nil, engine.TooLong("note", 2000, "la nota è troppo lunga (al massimo 2000 caratteri)")
+	}
+	// Change e richiesta.
+	var reqID, reqKey string
+	if ref := strings.TrimSpace(in.Request); ref != "" {
+		if reqID, err = requestByRef(ctx, tx, ref); err != nil {
+			return nil, err
+		}
+		if reqID == "" {
+			return nil, engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
+		}
+		if err := tx.QueryRow(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, reqID).Scan(&reqKey); err != nil {
+			return nil, err
+		}
+	}
+	number := normChange(strings.TrimSpace(in.Change))
+	if number == "" {
+		number = reqKey
+	}
+	var changeID string
+	if number != "" {
+		cid, linked, err := s.ensureChange(ctx, tx, actor, number, "", nil, st)
+		if err != nil {
+			return nil, err
+		}
+		changeID = cid
+		switch {
+		case reqID != "" && linked == "":
+			if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = 'manual', updated_at = now() where id = $1", changeID, reqID); err != nil {
+				return nil, err
+			}
+			if err := auditEvent(ctx, tx, actor, "devsecops.change.link", "change", changeID, map[string]any{"request": reqID, "by": "manual"}); err != nil {
+				return nil, err
+			}
+		case reqID != "" && linked != reqID:
+			return nil, engine.InvalidParams("validation.devsecops.change_other_request", "request", map[string]any{"change": number},
+				"il change %s è già collegato a un'altra richiesta", number)
+		}
+	}
+	// Un solo piano aperto per versione, ambiente e applicazione (o spazio).
+	var dup bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from release_plans where status = 'planned' and lower(version) = lower($1)
+		and coalesce(environment, '') = $2 and coalesce(application_id::text, '') = $3 and coalesce(space_id::text, '') = $4)`,
+		version, env, appID, spaceID).Scan(&dup); err != nil {
+		return nil, err
+	}
+	if dup {
+		return nil, engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": version, "environment": env},
+			"c'è già un rilascio pianificato %s in %s", version, env)
+	}
+	id := db.NewID()
+	if _, err := tx.Exec(ctx, `insert into release_plans (tenant_id, id, version, application_id, space_id, service_id, environment, change_id, planned_for, note, created_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10)`,
+		id, version, nullable(appID), nullable(spaceID), nullable(svcID), env, nullable(changeID), plannedFor, note, nullable(actor.MemberID)); err != nil {
+		return nil, err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, map[string]any{"version": version,
+		"application": appID, "space": spaceID, "service": svcID, "environment": env, "change": number, "request": reqID, "planned_for": plannedFor}); err != nil {
+		return nil, err
+	}
+	// La pipeline ha già dichiarato questa versione: il piano si aggancia subito.
+	var relID string
+	err = tx.QueryRow(ctx, `select r.id::text from releases r
+		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+		join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+		where lower(r.version) = lower($1) and lower(en.name) = $2
+		  and (r.service_id::text = $3 or ($3 = '' and $4 <> '' and sv.application_element_id::text = $4) or ($5 <> '' and r.change_id::text = $5))
+		  and not exists (select 1 from release_plans p where p.release_id = r.id)
+		order by r.released_at desc limit 1`, version, env, svcID, appID, changeID).Scan(&relID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if relID != "" {
+		if err := s.attachPlan(ctx, tx, actor, id, relID); err != nil {
+			return nil, err
+		}
+	}
+	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+// matchPlan aggancia al rilascio appena ricevuto dalla pipeline il rilascio pianificato con la
+// stessa versione e lo stesso ambiente (o senza ambiente), per lo stesso servizio, la stessa
+// applicazione o lo stesso change. Se il rilascio ha già un piano, ne riallinea solo il change.
+func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, releaseID string) error {
+	var planID string
+	err := tx.QueryRow(ctx, `select id::text from release_plans where release_id = $1`, releaseID).Scan(&planID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if planID == "" {
+		err = tx.QueryRow(ctx, `select p.id::text from releases r
+			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+			join release_plans p on p.tenant_id = r.tenant_id and p.status = 'planned' and p.release_id is null
+			 and lower(p.version) = lower(r.version) and (p.environment is null or p.environment = lower(en.name))
+			 and (p.service_id = r.service_id or (p.service_id is null and p.application_id = sv.application_element_id)
+			      or (p.change_id is not null and p.change_id = r.change_id))
+			where r.id = $1
+			order by (p.service_id = r.service_id) desc nulls last, p.created_at limit 1`, releaseID).Scan(&planID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.attachPlan(ctx, tx, actor, planID, releaseID)
+	}
+	return planChange(ctx, tx, planID, releaseID)
+}
+
+// attachPlan aggancia il piano al rilascio della pipeline.
+func (s *Service) attachPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID, releaseID string) error {
+	if _, err := tx.Exec(ctx, `update release_plans set release_id = $2, status = 'released', attached_at = now(), updated_at = now() where id = $1`,
+		planID, releaseID); err != nil {
+		return err
+	}
+	if err := planChange(ctx, tx, planID, releaseID); err != nil {
+		return err
+	}
+	return auditEvent(ctx, tx, actor, "devsecops.release_plan.attach", "release_plan", planID, map[string]any{"release": releaseID})
+}
+
+// planChange: se la pipeline non ha dichiarato il change, il rilascio prende quello del piano.
+func planChange(ctx context.Context, tx pgx.Tx, planID, releaseID string) error {
+	_, err := tx.Exec(ctx, `update releases r set change_id = p.change_id, change_number = c.number, updated_at = now()
+		from release_plans p join changes c on c.tenant_id = p.tenant_id and c.id = p.change_id
+		where p.id = $1 and r.id = $2 and r.change_id is null`, planID, releaseID)
+	return err
+}
+
+// plannedChange è il change del rilascio pianificato per l'applicazione (o uno dei servizi), la
+// versione e l'ambiente: il gate lo usa quando la pipeline non dichiara né change né richiesta.
+func plannedChange(ctx context.Context, tx pgx.Tx, appID string, svcIDs []string, version, env string) (string, error) {
+	if version == "" {
+		return "", nil
+	}
+	var number string
+	err := tx.QueryRow(ctx, `select c.number from release_plans p join changes c on c.tenant_id = p.tenant_id and c.id = p.change_id
+		where p.status = 'planned' and lower(p.version) = lower($1) and (p.environment is null or p.environment = $2)
+		  and (p.application_id::text = $3 or p.service_id::text = any($4))
+		order by p.created_at limit 1`, version, env, appID, svcIDs).Scan(&number)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return number, err
+}
+
+// CancelPlan annulla un rilascio pianificato non ancora agganciato, con il motivo.
+func (s *Service) CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) (*ReleaseDetail, error) {
+	if !CanManageReleases(actor) {
+		return nil, engine.ErrForbidden
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return nil, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
+	}
+	if !engine.IsUUID(id) {
+		return nil, engine.ErrNotFound
+	}
+	var status string
+	if err := tx.QueryRow(ctx, "select status from release_plans where id = $1 for update", id).Scan(&status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.ErrNotFound
+		}
+		return nil, err
+	}
+	if status != "planned" {
+		return nil, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
+	}
+	if _, err := tx.Exec(ctx, `update release_plans set status = 'cancelled', cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1`,
+		id, nullable(actor.MemberID), clip(reason, 1000)); err != nil {
+		return nil, err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.cancel", "release_plan", id, map[string]any{"reason": clip(reason, 1000)}); err != nil {
+		return nil, err
+	}
+	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+// ---------------------------------------------------------------------------
+// Elementi collegati a mano
+
+// ManualLink dice chi ha collegato a mano l'elemento al rilascio, quando e perché.
+type ManualLink struct {
+	ID     string    `json:"id"`
+	By     *string   `json:"by"`
+	At     time.Time `json:"at"`
+	Reason string    `json:"reason"`
+}
+
+// manualItems: gli elementi collegati a mano (non tolti) al rilascio della pipeline (e al suo
+// piano) o al rilascio pianificato.
+func manualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]ReleaseItem, error) {
+	rows, err := tx.Query(ctx, `select e.id::text, coalesce(sp.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
+			mi.id::text, m.display_name, mi.added_at, mi.reason
+		from release_manual_items mi
+		join elements e on e.tenant_id = mi.tenant_id and e.id = mi.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		left join members m on m.tenant_id = mi.tenant_id and m.id = mi.added_by
+		where mi.removed_at is null
+		  and (($1 <> '' and (mi.release_id::text = $1 or mi.plan_id in (select p.id from release_plans p where p.release_id::text = $1)))
+		       or ($2 <> '' and mi.plan_id::text = $2))
+		order by mi.added_at, e.id`, releaseID, planID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseItem, error) {
+		var it ReleaseItem
+		var m ManualLink
+		err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Type, &it.TypeName, &it.State, &it.StateCategory, &m.ID, &m.By, &m.At, &m.Reason)
+		m.At = m.At.UTC()
+		it.Manual = &m
+		it.Group = noteGroup(it.Type)
+		return it, err
+	})
+}
+
+// ItemInput collega a mano un elemento (chiave o id) con il motivo.
+type ItemInput struct {
+	Element string `json:"element"`
+	Reason  string `json:"reason"`
+}
+
+// AddReleaseItem collega a mano un elemento al rilascio (della pipeline o pianificato).
+func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, target string, in ItemInput) (*ReleaseDetail, error) {
+	if !CanManageReleases(actor) {
+		return nil, engine.ErrForbidden
+	}
+	if !engine.IsUUID(target) {
+		return nil, engine.ErrNotFound
+	}
+	reason := strings.TrimSpace(in.Reason)
+	if reason == "" {
+		return nil, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
+	}
+	if len([]rune(reason)) > 1000 {
+		return nil, engine.TooLong("reason", 1000, "il motivo è troppo lungo (al massimo 1000 caratteri)")
+	}
+	if strings.TrimSpace(in.Element) == "" {
+		return nil, engine.Required("element", "scegli l'elemento da aggiungere")
+	}
+	el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(in.Element))
+	if errors.Is(err, engine.ErrNotFound) {
+		return nil, engine.NotFound("element", "element", "elemento inesistente: %s", in.Element)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if el.Key == "" {
+		return nil, engine.NotFound("element", "element", "elemento inesistente: %s", in.Element)
+	}
+	releaseID, planID, err := itemTarget(ctx, tx, target)
+	if err != nil {
+		return nil, err
+	}
+	if err := lock(ctx, tx, "dso/items/"+releaseID+planID); err != nil {
+		return nil, err
+	}
+	var dup bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from release_manual_items mi where mi.removed_at is null and mi.element_id = $1
+		and (($2 <> '' and (mi.release_id::text = $2 or mi.plan_id in (select p.id from release_plans p where p.release_id::text = $2)))
+		     or ($3 <> '' and mi.plan_id::text = $3)))`, el.ID, releaseID, planID).Scan(&dup); err != nil {
+		return nil, err
+	}
+	if dup {
+		return nil, engine.InvalidParams("validation.devsecops.item_already_linked", "element", map[string]any{"key": el.Key},
+			"%s è già collegato a mano a questo rilascio", el.Key)
+	}
+	id := db.NewID()
+	if _, err := tx.Exec(ctx, `insert into release_manual_items (tenant_id, id, release_id, plan_id, element_id, reason, added_by)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, id, nullable(releaseID), nullable(planID), el.ID, reason, nullable(actor.MemberID)); err != nil {
+		return nil, err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.release_item.add", "release_item", id, map[string]any{"release": releaseID, "plan": planID,
+		"element": el.ID, "key": el.Key, "reason": reason}); err != nil {
+		return nil, err
+	}
+	return s.ReleaseDetailOf(ctx, tx, actor, target)
+}
+
+// itemTarget: il rilascio della pipeline o il piano a cui collegare. Un piano già agganciato
+// passa al suo rilascio; un piano annullato non riceve elementi.
+func itemTarget(ctx context.Context, tx pgx.Tx, target string) (releaseID, planID string, err error) {
+	var ok bool
+	if err = tx.QueryRow(ctx, "select exists (select 1 from releases where id = $1)", target).Scan(&ok); err != nil {
+		return
+	}
+	if ok {
+		return target, "", nil
+	}
+	var status string
+	var rel *string
+	if err = tx.QueryRow(ctx, "select status, release_id::text from release_plans where id = $1", target).Scan(&status, &rel); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = engine.ErrNotFound
+		}
+		return
+	}
+	switch {
+	case rel != nil:
+		return *rel, "", nil
+	case status == "cancelled":
+		return "", "", engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio pianificato è stato annullato")
+	}
+	return "", target, nil
+}
+
+// RemoveReleaseItem toglie un elemento collegato a mano, con il motivo. La riga resta, con chi
+// l'ha tolto e perché.
+func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) (*ReleaseDetail, error) {
+	if !CanManageReleases(actor) {
+		return nil, engine.ErrForbidden
+	}
+	if !engine.IsUUID(id) {
+		return nil, engine.ErrNotFound
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return nil, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
+	}
+	var rel, plan *string
+	var elID string
+	err := tx.QueryRow(ctx, `update release_manual_items set removed_by = $2, removed_at = now(), removed_reason = $3
+		where id = $1 and removed_at is null returning release_id::text, plan_id::text, element_id::text`, id, nullable(actor.MemberID), clip(reason, 1000)).
+		Scan(&rel, &plan, &elID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.release_item.remove", "release_item", id, map[string]any{"release": deref(rel), "plan": deref(plan),
+		"element": elID, "reason": clip(reason, 1000)}); err != nil {
+		return nil, err
+	}
+	target := deref(rel)
+	if target == "" {
+		target = deref(plan)
+	}
+	return s.ReleaseDetailOf(ctx, tx, actor, target)
+}

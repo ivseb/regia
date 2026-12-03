@@ -8,7 +8,8 @@ type Tr = (key: string, params?: Record<string, string | number>) => string;
 
 export function releaseNotesMarkdown(d: ReleaseDetail, t: Tr, day: (iso: string) => string): string {
   const r = d.release;
-  const lines = [`# ${r.service} ${r.version}`, "", t("rilasci.note.meta", { ambiente: r.environment, data: day(r.at) })];
+  const planned = d.plan && d.plan.status !== "released";
+  const lines = [`# ${r.service} ${r.version}`, "", t(planned ? "ondata.rilasci.note_pianificato" : "rilasci.note.meta", { ambiente: r.environment, data: day(r.at) })];
   if (r.change) lines.push("", t("rilasci.note.change", { change: r.change.number }));
   for (const g of NOTE_GROUPS) {
     const items = d.items.filter((i) => i.group === g);

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/contract"
 )
 
 // Rilascio → elementi e «in produzione dal…» (docs/sviluppo/commit-elementi.md).
@@ -51,6 +52,8 @@ type ReleaseItem struct {
 	// Continues: l'elemento ha commit successivi su questo servizio (il lavoro prosegue in un
 	// rilascio seguente).
 	Continues bool `json:"continues"`
+	// Manual: l'elemento è stato collegato a mano (plans.go): da chi, quando e perché.
+	Manual *ManualLink `json:"manual,omitempty"`
 }
 
 // ReleaseWindow è l'intervallo dei commit di un rilascio: (From, To].
@@ -71,11 +74,21 @@ type ReleaseDetail struct {
 	Commits int `json:"commits"`
 	// CanLinkRequest: chi guarda può collegare il change del rilascio a una richiesta (G22).
 	CanLinkRequest bool `json:"can_link_request"`
+	// Plan: il rilascio pianificato (plans.go). Con Plan.Status «planned» la pipeline non l'ha
+	// ancora dichiarato: Release porta i dati del piano e Window non conta.
+	Plan *PlanView `json:"plan"`
+	// CanManage: chi guarda può collegare e togliere gli elementi (release manager).
+	CanManage bool `json:"can_manage"`
+	// Grantors: chi può concedere il ruolo «Release manager», per chi non può gestire.
+	Grantors []string `json:"grantors"`
+	// ChangeURL: il change nello strumento esterno (oggi ServiceNow, se il connettore lo legge).
+	ChangeURL string `json:"change_url"`
 }
 
 const maxReleaseItems = 500
 
-// ReleaseDetailOf restituisce il rilascio e gli elementi che contiene.
+// ReleaseDetailOf restituisce il rilascio e gli elementi che contiene. L'id può essere anche
+// quello di un rilascio pianificato: agganciato, vale il rilascio della pipeline.
 func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*ReleaseDetail, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
@@ -87,16 +100,39 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
+	var plan *PlanView
 	if len(rels) == 0 {
-		return nil, engine.ErrNotFound
-	}
-	out := &ReleaseDetail{Release: rels[0], Items: []ReleaseItem{}}
-	if ch := out.Release.Change; ch != nil {
-		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, deref(ch.RequestID)); err != nil {
+		plans, err := s.loadPlans(ctx, tx, "p.id = $1", id)
+		if err != nil {
 			return nil, err
 		}
+		if len(plans) == 0 {
+			return nil, engine.ErrNotFound
+		}
+		plan = &plans[0]
+		if plan.ReleaseID == nil {
+			return s.planDetail(ctx, tx, actor, plan)
+		}
+		if rels, err = loadReleases(ctx, tx, "r.id = $1", *plan.ReleaseID); err != nil {
+			return nil, err
+		}
+		if len(rels) == 0 {
+			return nil, engine.ErrNotFound
+		}
+	} else {
+		plans, err := s.loadPlans(ctx, tx, "p.release_id = $1", id)
+		if err != nil {
+			return nil, err
+		}
+		if len(plans) > 0 {
+			plan = &plans[0]
+		}
 	}
-	items, w, total, err := s.releaseItems(ctx, tx, actor, id)
+	out := &ReleaseDetail{Release: rels[0], Items: []ReleaseItem{}, Plan: plan}
+	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
+	items, w, total, err := s.releaseItems(ctx, tx, actor, out.Release.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +146,96 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		out.Items = append(out.Items, it)
 	}
 	return out, nil
+}
+
+// detailCommon: permessi di chi guarda, chi concede il ruolo e il change esterno.
+func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *ReleaseDetail) error {
+	var err error
+	out.CanManage, out.Grantors = CanManageReleases(actor), []string{}
+	if !out.CanManage {
+		if out.Grantors, err = grantors(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if ch := out.Release.Change; ch != nil {
+		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, deref(ch.RequestID)); err != nil {
+			return err
+		}
+		sn, err := certServiceNow(ctx, tx, &CertChange{Number: ch.Number, Aliases: ch.Aliases})
+		if err != nil {
+			return err
+		}
+		if sn != nil {
+			out.ChangeURL = cleanURL(sn.URL)
+		}
+	}
+	return nil
+}
+
+// planDetail: il rilascio pianificato non ancora dichiarato dalla pipeline, con gli elementi
+// collegati a mano. Release porta i dati del piano (servizio o applicazione, ambiente, data).
+func (s *Service) planDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView) (*ReleaseDetail, error) {
+	name := deref(p.Service)
+	if name == "" {
+		name = deref(p.Application)
+	}
+	if name == "" {
+		name = deref(p.Space)
+	}
+	at := p.CreatedAt
+	if p.PlannedFor != nil {
+		if t, err := time.Parse(time.DateOnly, *p.PlannedFor); err == nil {
+			at = t
+		}
+	}
+	r := ReleaseView{ID: p.ID, Service: name, ApplicationID: p.ApplicationID, Application: p.Application, Environment: p.Environment,
+		Production: p.Production, Version: p.Version, At: at, Change: p.Change, Checks: []contract.CheckResult{}}
+	if p.Change != nil {
+		r.ChangeNumber = &p.Change.Number
+	}
+	out := &ReleaseDetail{Release: r, Window: ReleaseWindow{To: at}, Items: []ReleaseItem{}, Plan: p}
+	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
+	items, err := s.planItems(ctx, tx, actor, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range items {
+		if it.ID == "" {
+			out.Hidden++
+			continue
+		}
+		out.Items = append(out.Items, it)
+	}
+	return out, nil
+}
+
+// planItems: gli elementi collegati a mano al piano, con quelli che l'attore non legge lasciati
+// con ID vuoto.
+func (s *Service) planItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID string) ([]ReleaseItem, error) {
+	items, err := manualItems(ctx, tx, "", planID)
+	if err != nil {
+		return nil, err
+	}
+	return s.hideUnreadable(ctx, tx, actor, items)
+}
+
+// hideUnreadable svuota gli elementi che l'attore non legge (il chiamante li conta) e ordina:
+// prima le novità, poi le correzioni, poi il resto; dentro il gruppo l'ordine ricevuto.
+func (s *Service) hideUnreadable(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []ReleaseItem) ([]ReleaseItem, error) {
+	for i := range items {
+		ok, err := s.eng.CanRead(ctx, tx, actor, items[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			items[i] = ReleaseItem{}
+		}
+	}
+	order := map[string]int{NoteNew: 0, NoteFix: 1, NoteOther: 2}
+	sort.SliceStable(items, func(a, b int) bool { return order[items[a].Group] < order[items[b].Group] })
+	return items, nil
 }
 
 // releaseWindow calcola l'intervallo dei commit del rilascio. To è il primo deploy riuscito
@@ -192,17 +318,26 @@ func (s *Service) releaseItems(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	total := 0
 	for i := range items {
 		total += items[i].Commits
-		ok, err := s.eng.CanRead(ctx, tx, actor, items[i].ID)
-		if err != nil {
-			return nil, w, 0, err
+	}
+	// Gli elementi collegati a mano (plans.go): se c'è già dai commit si segna solo il «a mano».
+	manual, err := manualItems(ctx, tx, releaseID, "")
+	if err != nil {
+		return nil, w, 0, err
+	}
+	for _, m := range manual {
+		found := false
+		for i := range items {
+			if items[i].ID == m.ID {
+				items[i].Manual, found = m.Manual, true
+			}
 		}
-		if !ok {
-			items[i] = ReleaseItem{}
+		if !found {
+			items = append(items, m)
 		}
 	}
-	// Prima le novità, poi le correzioni, poi il resto; dentro il gruppo l'ordine della query.
-	order := map[string]int{NoteNew: 0, NoteFix: 1, NoteOther: 2}
-	sort.SliceStable(items, func(a, b int) bool { return order[items[a].Group] < order[items[b].Group] })
+	if items, err = s.hideUnreadable(ctx, tx, actor, items); err != nil {
+		return nil, w, 0, err
+	}
 	return items, w, total, nil
 }
 

@@ -3,17 +3,23 @@
 // generate, raggruppate in novità, correzioni e altro. Le note si copiano o si scaricano in
 // Markdown; con l'AI accesa (funzione Bozze) «Riscrivi per il business» propone un testo da
 // rileggere, mai salvato.
-import { useState } from "react";
+// Verifica per compiti (tema «Rilasci»): la pagina mostra anche il rilascio pianificato dal release
+// manager (stesso indirizzo, id del piano), da dove arriva il rilascio (chi l'ha portato in
+// produzione, il link all'esecuzione e al change esterno, cosa è solo dichiarato dalla pipeline) e
+// permette al release manager di aggiungere e togliere elementi a mano, con il motivo.
+import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { rilasciApi, type ReleaseDetail, type ReleaseItem } from "../rilasciApi";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { grantorNames, rilasciApi, type ReleaseDetail, type ReleaseItem } from "../rilasciApi";
 import { NOTE_GROUPS, notesFileName, releaseNotesMarkdown } from "../releaseNotes";
 import { aiApi } from "../aiApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
+import { EntitySelect } from "../select";
 import { Markdown } from "../markdown";
 import { useT } from "../i18n/react";
 import { crumbs } from "../crumbs";
+import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 
 const GROUPS = NOTE_GROUPS;
@@ -57,22 +63,178 @@ export function ReleasePage({ id }: { id: string }) {
   const t = useT();
   const q = useQuery({ queryKey: ["release", id], queryFn: () => rilasciApi.release(id), retry: false });
   const d = q.data;
+  const planned = d?.plan && d.plan.status !== "released";
+  const title = d ? `${d.release.service} ${d.release.version}` : t("rilasci.titolo");
   return (
     <>
-      <PageHeader path={crumbs("devsecops")} title={d ? `${d.release.service} ${d.release.version}` : t("rilasci.titolo")} />
+      <PageHeader path={`${crumbs("devsecops")} / ${t("ondata.rilasci.titolo")}`} title={planned ? t("ondata.rilasci.titolo_pianificato", { nome: title }) : title} />
       <div className="flex max-w-4xl flex-col gap-8 px-4 pb-10 md:px-7">
+        <Link to="/rilasci" className="self-start text-[12.5px]" data-testid="tutti-i-rilasci">{t("ondata.rilasci.tutti")}</Link>
         {q.isPending && <Loading className="m-0 text-muted" />}
         {q.error != null && <ErrorNote error={q.error} />}
-        {d && <ReleaseBody d={d} />}
+        {d && <ReleaseBody d={d} id={id} />}
       </div>
     </>
   );
 }
 
-function ReleaseBody({ d }: { d: ReleaseDetail }) {
+function ChangeLine({ d }: { d: ReleaseDetail }) {
+  const t = useT();
+  const r = d.release;
+  if (!r.change) return null;
+  return (
+    <>
+      <p className="m-0 text-[13px]">
+        {/* Quando il numero della change è la chiave della richiesta (change legata per chiave),
+            si mostra una volta sola, come link alla richiesta. */}
+        {(d.can_link_request || r.change.request_key !== r.change.number) && <span className="font-mono">{r.change.number}</span>}
+        {r.change.request_key && !d.can_link_request && (
+          <>
+            {r.change.request_key !== r.change.number && " · "}
+            <Link to="/e/$key" params={{ key: r.change.request_key }}>
+              {r.change.request_key} {r.change.request_title}
+            </Link>
+          </>
+        )}
+        {" · "}
+        <Link to="/change/$numero/certificazione" params={{ numero: r.change.number }} data-testid="link-certificazione">
+          {t("rilasci.certificazione")}
+        </Link>
+      </p>
+      {/* Chi lavora sulla richiesta (o il release manager) collega qui il change del rilascio (G22). */}
+      {d.can_link_request && (
+        <ChangeRequestLink
+          number={r.change.number}
+          request={r.change.request_key ? { key: r.change.request_key, title: r.change.request_title ?? "" } : null}
+          canLink
+          className="text-[13px]"
+        />
+      )}
+    </>
+  );
+}
+
+/** Il rilascio pianificato che la pipeline non ha ancora dichiarato (o annullato). */
+function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const p = d.plan!;
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const cancel = useMutation({
+    mutationFn: () => rilasciApi.cancelPlan(p.id, reason.trim()),
+    onSuccess: (res) => {
+      qc.setQueryData(["release", id], res);
+      void qc.invalidateQueries({ queryKey: ["releases"] });
+      setCancelling(false);
+    },
+  });
+  const where = p.application ?? p.space ?? "";
+  return (
+    <section className="flex flex-col gap-1.5" aria-label={t("rilasci.dettagli")} data-testid="rilascio-pianificato">
+      <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]">
+        <span className={p.status === "cancelled" ? "text-muted line-through" : "font-semibold text-accent"}>
+          {p.status === "cancelled" ? t("ondata.rilasci.stato.cancelled") : t("ondata.rilasci.stato.planned")}
+        </span>
+        <span className={p.production ? "font-semibold" : "text-muted"}>{p.environment}</span>
+        <span className="tabular">{p.planned_for ? t("ondata.rilasci.previsto", { data: date(p.planned_for) }) : t("ondata.rilasci.senza_data")}</span>
+        {where && <span className="text-muted">{where}</span>}
+      </p>
+      <p className="m-0 text-[13px] text-muted">
+        {p.created_by ? t("ondata.rilasci.pianificato_da", { nome: p.created_by, quando: fmtDateTime(p.created_at) }) : t("ondata.rilasci.pianificato_il", { quando: fmtDateTime(p.created_at) })}
+      </p>
+      <ChangeLine d={d} />
+      {!d.release.change && <p className="m-0 text-[13px] text-flag">{t("ondata.rilasci.senza_change")}</p>}
+      {p.status === "planned" && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("ondata.rilasci.aggancio", { versione: p.version, ambiente: p.environment })}</p>}
+      {p.status === "cancelled" && (
+        <p className="m-0 text-[13px]">
+          {t("ondata.rilasci.annullato_da", { nome: p.cancelled_by ?? "—", quando: p.cancelled_at ? fmtDateTime(p.cancelled_at) : "", motivo: p.cancel_reason ?? "" })}
+        </p>
+      )}
+      {p.status === "planned" && d.can_manage && !cancelling && (
+        <button type="button" className="self-start text-[12.5px] text-muted underline" onClick={() => setCancelling(true)}>{t("ondata.rilasci.annulla")}</button>
+      )}
+      {cancelling && (
+        <form
+          className="flex max-w-2xl flex-wrap items-end gap-2"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            cancel.mutate();
+          }}
+        >
+          <label className="flex min-w-[260px] flex-1 flex-col gap-1">
+            <span className="label">{t("ondata.rilasci.annulla_motivo")}</span>
+            <input className="field" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <button className="btn" disabled={!reason.trim() || cancel.isPending}>{t("ondata.rilasci.annulla_conferma")}</button>
+          <button type="button" className="btn" onClick={() => setCancelling(false)}>{t("selettori.annulla")}</button>
+          <div className="basis-full"><ErrorNote error={cancel.error} /></div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Da dove arriva il rilascio (difetto 5 della verifica): chi l'ha portato in produzione e con quale
+ * esecuzione, il change nello strumento esterno, e cosa è solo dichiarato dalla pipeline.
+ */
+function Provenance({ d }: { d: ReleaseDetail }) {
+  const t = useT();
+  const r = d.release;
+  const declared = r.requested_by || r.approved_by;
+  return (
+    <section className="flex max-w-3xl flex-col gap-1 border-l-2 border-rule pl-3 text-[13px]" aria-label={t("ondata.rilasci.provenienza.titolo")} data-testid="provenienza-rilascio">
+      <p className="m-0 font-semibold">{t("ondata.rilasci.provenienza.titolo")}</p>
+      <p className="m-0">
+        {t("ondata.rilasci.provenienza.pipeline", { ambiente: r.environment, data: date(r.at) })}
+        {r.received_by ? ` ${t("ondata.rilasci.provenienza.inviato_da", { nome: r.received_by })}` : ""}
+      </p>
+      {(r.release_url || r.pull_request || d.change_url) && (
+        <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
+          {r.release_url && (
+            <a href={r.release_url} target="_blank" rel="noopener noreferrer">{t("ondata.rilasci.provenienza.esecuzione")}</a>
+          )}
+          {r.pull_request && (
+            <a href={r.pull_request} target="_blank" rel="noopener noreferrer">{t("ondata.rilasci.provenienza.pull_request")}</a>
+          )}
+          {d.change_url && r.change && (
+            <a href={d.change_url} target="_blank" rel="noopener noreferrer" data-testid="change-esterno">{t("ondata.rilasci.provenienza.change_esterno", { numero: r.change.number })}</a>
+          )}
+        </p>
+      )}
+      {declared && (
+        <p className="m-0 text-muted">
+          {t("ondata.rilasci.provenienza.dichiarato", {
+            richiesto: r.requested_by ?? "—",
+            approvato: r.approved_by ?? "—",
+            quando: r.approved_at ? date(r.approved_at) : "—",
+          })}
+        </p>
+      )}
+      {!r.change && <p className="m-0 text-muted">{t("ondata.rilasci.provenienza.senza_change")}</p>}
+      {d.plan && (
+        <p className="m-0 text-muted">
+          {t("ondata.rilasci.provenienza.da_piano", { nome: d.plan.created_by ?? "—", quando: d.plan.attached_at ? fmtDateTime(d.plan.attached_at) : "" })}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   const t = useT();
   const r = d.release;
   const w = d.window;
+  if (d.plan && d.plan.status !== "released") {
+    return (
+      <>
+        <PlanBody d={d} id={id} />
+        <Items d={d} id={id} />
+        <Notes d={d} />
+      </>
+    );
+  }
   return (
     <>
       <section className="flex flex-col gap-1.5" aria-label={t("rilasci.dettagli")}>
@@ -80,60 +242,47 @@ function ReleaseBody({ d }: { d: ReleaseDetail }) {
           <span className={r.production ? "font-semibold" : "text-muted"}>{r.environment}</span>
           <span className="tabular">{date(r.at)}</span>
           {r.application && <span className="text-muted">{r.application}</span>}
-          {r.approved_by && <span className="text-muted">{t("rilasci.approvato_da", { nome: r.approved_by })}</span>}
-          {r.release_url && (
-            <a href={r.release_url} target="_blank" rel="noopener noreferrer">
-              {t("rilasci.apri_origine")}
-            </a>
-          )}
         </p>
-        {r.change && (
-          <p className="m-0 text-[13px]">
-            {/* Quando il numero della change è la chiave della richiesta (change legata per chiave),
-                si mostra una volta sola, come link alla richiesta. */}
-            {(d.can_link_request || r.change.request_key !== r.change.number) && <span className="font-mono">{r.change.number}</span>}
-            {r.change.request_key && !d.can_link_request && (
-              <>
-                {r.change.request_key !== r.change.number && " · "}
-                <Link to="/e/$key" params={{ key: r.change.request_key }}>
-                  {r.change.request_key} {r.change.request_title}
-                </Link>
-              </>
-            )}
-            {" · "}
-            <Link to="/change/$numero/certificazione" params={{ numero: r.change.number }} data-testid="link-certificazione">
-              {t("rilasci.certificazione")}
-            </Link>
-          </p>
-        )}
-        {/* Chi lavora sulla richiesta collega qui il change del rilascio (G22). */}
-        {r.change && d.can_link_request && (
-          <ChangeRequestLink
-            number={r.change.number}
-            request={r.change.request_key ? { key: r.change.request_key, title: r.change.request_title ?? "" } : null}
-            canLink
-            className="text-[13px]"
-          />
-        )}
+        <ChangeLine d={d} />
         <p className="m-0 text-[13px] text-muted" data-testid="finestra-rilascio">
           {w.from
             ? t("rilasci.finestra", { da: date(w.from), precedente: w.previous_version ?? "—", a: date(w.to) })
             : t("rilasci.finestra_prima", { a: date(w.to) })}
         </p>
       </section>
-      <Items d={d} />
+      <Provenance d={d} />
+      <Items d={d} id={id} />
       <Notes d={d} />
     </>
   );
 }
 
-function Items({ d }: { d: ReleaseDetail }) {
+function Items({ d, id }: { d: ReleaseDetail; id: string }) {
   const t = useT();
+  const [adding, setAdding] = useState(false);
+  const open = d.plan?.status !== "cancelled";
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("rilasci.elementi")} data-testid="elementi-rilascio">
-      <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{t("rilasci.conteggio", { n: d.items.length, commit: d.commits })}</span>}>
+      <SectionTitle
+        aside={
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-[12px] text-muted tabular">{t("rilasci.conteggio", { n: d.items.length, commit: d.commits })}</span>
+            {d.can_manage && open && !adding && (
+              <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setAdding(true)} data-testid="aggiungi-elementi">
+                {t("ondata.rilasci.elementi.aggiungi")}
+              </button>
+            )}
+          </span>
+        }
+      >
         {t("rilasci.elementi")}
       </SectionTitle>
+      {adding && <AddItem d={d} id={id} onClose={() => setAdding(false)} />}
+      {!d.can_manage && open && (
+        <p className="m-0 max-w-2xl text-[12.5px] text-muted">
+          {t("ondata.rilasci.elementi.senza_ruolo", { nomi: grantorNames(d.grantors, t("ondata.rilasci.ruolo.amministratore")) })}
+        </p>
+      )}
       {d.items.length === 0 && <p className="m-0 max-w-2xl text-muted">{t("rilasci.nessun_elemento")}</p>}
       {GROUPS.map((g) => {
         const items = d.items.filter((i) => i.group === g);
@@ -142,7 +291,7 @@ function Items({ d }: { d: ReleaseDetail }) {
           <div key={g} className="flex flex-col gap-1">
             <h3 className="label m-0">{t(`rilasci.gruppo.${g}`)}</h3>
             <ul className="m-0 flex list-none flex-col p-0">
-              {items.map((i) => <ItemRow key={i.id} i={i} />)}
+              {items.map((i) => <ItemRow key={i.id} i={i} id={id} canManage={!!d.can_manage} />)}
             </ul>
           </div>
         );
@@ -152,16 +301,105 @@ function Items({ d }: { d: ReleaseDetail }) {
   );
 }
 
-function ItemRow({ i }: { i: ReleaseItem }) {
+/** «Aggiungi elementi»: selettore per nome e motivo; resta aperto per aggiungerne altri. */
+function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: () => void }) {
   const t = useT();
+  const qc = useQueryClient();
+  const [element, setElement] = useState("");
+  const [reason, setReason] = useState("");
+  const [done, setDone] = useState("");
+  const add = useMutation({
+    mutationFn: () => rilasciApi.addItem(d.plan && d.plan.status === "planned" ? d.plan.id : d.release.id, element, reason.trim()),
+    onSuccess: (res) => {
+      qc.setQueryData(["release", id], res);
+      void qc.invalidateQueries({ queryKey: ["releases"] });
+      void qc.invalidateQueries({ queryKey: ["certification"] });
+      const added = res.items.find((i) => i.id === element);
+      setDone(added ? `${added.key} ${added.title}` : "");
+      setElement("");
+    },
+  });
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-2 sm:grid-cols-[90px_minmax(0,1fr)_auto]">
+    <form
+      className="flex max-w-3xl flex-col gap-2 border border-hair p-3"
+      data-testid="form-aggiungi-elemento"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        add.mutate();
+      }}
+    >
+      <p className="m-0 text-[12.5px] text-muted">{t("ondata.rilasci.elementi.aiuto")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-[260px] flex-[2_1_260px] flex-col gap-1">
+          <span className="label">{t("ondata.rilasci.elementi.elemento")}</span>
+          <EntitySelect kind="element" memory="rilascio-elemento" value={element} onChange={setElement} placeholder={t("ondata.rilasci.elementi.cerca")} />
+        </label>
+        <label className="flex min-w-[220px] flex-[2_1_220px] flex-col gap-1">
+          <span className="label">{t("ondata.rilasci.elementi.motivo")}</span>
+          <input className="field" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ondata.rilasci.elementi.motivo_esempio")} />
+        </label>
+        <button className="btn btn-primary" disabled={!element || !reason.trim() || add.isPending} data-testid="conferma-aggiungi">
+          {t("ondata.rilasci.elementi.conferma")}
+        </button>
+        <button type="button" className="btn" onClick={onClose}>{t("ondata.rilasci.elementi.chiudi")}</button>
+      </div>
+      {done && !add.isPending && <p role="status" className="m-0 text-[12.5px] text-ok">{t("ondata.rilasci.elementi.aggiunto", { elemento: done })}</p>}
+      <ErrorNote error={add.error} />
+    </form>
+  );
+}
+
+function ItemRow({ i, id, canManage }: { i: ReleaseItem; id: string; canManage: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [removing, setRemoving] = useState(false);
+  const [reason, setReason] = useState("");
+  const remove = useMutation({
+    mutationFn: () => rilasciApi.removeItem(i.manual!.id, reason.trim()),
+    onSuccess: (res) => {
+      qc.setQueryData(["release", id], res);
+      void qc.invalidateQueries({ queryKey: ["releases"] });
+      void qc.invalidateQueries({ queryKey: ["certification"] });
+    },
+  });
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-2 sm:grid-cols-[90px_minmax(0,1fr)_auto]" data-testid="voce-rilascio">
       <Link to="/e/$key" params={{ key: i.key }} className="font-mono text-[12.5px]">
         {i.key}
       </Link>
       <span className="col-span-2 min-w-0 break-words text-[13.5px] sm:col-span-1 sm:row-start-1 sm:col-start-2">
         {i.title}
         {i.continues && <span className="ml-2 text-[12px] text-muted">{t("rilasci.continua")}</span>}
+        {i.manual && (
+          <span className="block text-[12px] text-muted" data-testid="aggiunto-a-mano">
+            {t("ondata.rilasci.elementi.a_mano", { nome: i.manual.by ?? "—", data: date(i.manual.at), motivo: i.manual.reason })}
+            {canManage && !removing && (
+              <>
+                {" "}
+                <button type="button" className="text-accent underline" onClick={() => setRemoving(true)} data-testid="togli-elemento">
+                  {t("ondata.rilasci.elementi.togli")}
+                </button>
+              </>
+            )}
+          </span>
+        )}
+        {removing && (
+          <form
+            className="mt-1 flex flex-wrap items-end gap-2"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              remove.mutate();
+            }}
+          >
+            <label className="flex min-w-[220px] flex-1 flex-col gap-1">
+              <span className="label">{t("ondata.rilasci.elementi.togli_motivo")}</span>
+              <input className="field" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <button className="btn" disabled={!reason.trim() || remove.isPending}>{t("ondata.rilasci.elementi.togli_conferma")}</button>
+            <button type="button" className="btn" onClick={() => setRemoving(false)}>{t("selettori.annulla")}</button>
+            <span className="basis-full"><ErrorNote error={remove.error} /></span>
+          </form>
+        )}
       </span>
       <span className="text-right text-[12px] text-muted sm:row-start-1 sm:col-start-3">
         {i.type_name}

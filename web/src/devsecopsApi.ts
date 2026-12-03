@@ -52,6 +52,9 @@ export type Release = {
   cves_at_release: VulnSummary | null;
   checks: CheckResult[];
   checks_status: ChecksStatus;
+  /** Chi ha inviato il rilascio a Regia (il membro del token della pipeline) e quando. */
+  received_by?: string | null;
+  received_at?: string | null;
 };
 
 export type CVECounts = VulnSummary & {

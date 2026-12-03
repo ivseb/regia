@@ -322,6 +322,10 @@ func (s *Service) releaseGuard(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	return engine.InvalidParams("validation.requirements.missing", "requisiti", map[string]any{"detail": missingMessage(sum.Missing)}, "%s", missingMessage(sum.Missing))
 }
 
+// MissingMessage è il motivo leggibile dei requisiti mancanti (il gate di rilascio lo mette
+// accanto al nome della richiesta e dell'impatto).
+func MissingMessage(ms []MissingItem) string { return missingMessage(ms) }
+
 func missingMessage(ms []MissingItem) string {
 	const max = 5
 	parts := make([]string, 0, max)
@@ -593,6 +597,7 @@ func (m *Matrix) WriteCSV(w io.Writer) error {
 // GateImpact è un impatto valutato dal gate di rilascio.
 type GateImpact struct {
 	Impact     string  `json:"impact"`
+	ImpactTtl  string  `json:"impact_title"`
 	Request    string  `json:"request"`
 	RequestTtl string  `json:"request_title"`
 	Phase      string  `json:"phase"`
@@ -696,7 +701,7 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		res.Impacts = append(res.Impacts, GateImpact{Impact: imp.Key, Request: req.Key, RequestTtl: req.Title, Phase: imp.State, Summary: sum})
+		res.Impacts = append(res.Impacts, GateImpact{Impact: imp.Key, ImpactTtl: imp.Title, Request: req.Key, RequestTtl: req.Title, Phase: imp.State, Summary: sum})
 		if !sum.Ready {
 			res.Allowed = false
 			res.Reasons = append(res.Reasons, req.Key+" ("+imp.Key+"): "+missingMessage(sum.Missing))

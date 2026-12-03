@@ -46,4 +46,6 @@ $M member add --data "$DATA" --tenant demo --email incidenti@demo.test    --name
 # Conformità (piano, passo 20): compliance officer nel gruppo Compliance e auditor in sola lettura.
 $M member add --data "$DATA" --tenant demo --email conformita@demo.test   --name "Laura Greco"    --roles compliance_officer --groups Compliance || true
 $M member add --data "$DATA" --tenant demo --email revisore@demo.test     --name "Franco Bassi"   --type auditor --roles auditor || true
-echo "Accessi di sviluppo (password in questo file): admin@, richiedente@, dm@, sponsor@, pmo@, lead@, arch@, finanza@, dev@, dev2@, sicurezza@, architetture@, dpo@, compliance@, conformita@, revisore@, rischi@, rischi2@, incidenti@demo.test"
+# Rilasci: release manager (pianifica i rilasci, collega gli elementi a mano, genera la certificazione).
+$M member add --data "$DATA" --tenant demo --email rilasci@demo.test      --name "Irene Fabbri"   --roles release_manager || true
+echo "Accessi di sviluppo (password in questo file): admin@, richiedente@, dm@, sponsor@, pmo@, lead@, arch@, finanza@, dev@, dev2@, sicurezza@, architetture@, dpo@, compliance@, conformita@, revisore@, rischi@, rischi2@, incidenti@, rilasci@demo.test"

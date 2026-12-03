@@ -47,7 +47,8 @@ func managesAnyRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 // ruolo sulla richiesta già collegata; senza richiesta basta averlo su una qualsiasi, e il server
 // controlla poi anche quella scelta.
 func canLinkChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, currentRequestID string) (bool, error) {
-	if CanConfigure(actor) {
+	// Il release manager collega il change del rilascio a una richiesta (verifica per compiti).
+	if CanManageReleases(actor) {
 		return true, nil
 	}
 	if !actor.Has(PermRead) {

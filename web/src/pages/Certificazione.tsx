@@ -10,7 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import "../print.css";
 import { ApiError } from "../api";
-import { rilasciApi, type CertDefects, type CertSection, type Certification, type DefectSeverity, type ServiceNowChange, CERT_SECTIONS } from "../rilasciApi";
+import { grantorNames, rilasciApi, type CertDefects, type CertSection, type Certification, type DefectSeverity, type ServiceNowChange, CERT_SECTIONS } from "../rilasciApi";
 import type { CheckResult } from "../devsecopsApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
@@ -144,7 +144,13 @@ function Actions({ c, number, onVersion, generating, onGenerate }: {
 }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  const empty = !c.version && c.releases.length === 0;
+  const [confirming, setConfirming] = useState(false);
+  const empty = !c.version && c.releases.length === 0 && (c.plans ?? []).length === 0;
+  // Verifica per compiti: senza elementi o senza richiesta collegata si chiede conferma prima di generare.
+  const missing = [
+    ...(c.items.length === 0 ? [t("ondata.rilasci.cert.manca_elementi")] : []),
+    ...(!c.change.request ? [t("ondata.rilasci.cert.manca_richiesta")] : []),
+  ];
   const copy = () => {
     void navigator.clipboard?.writeText(window.location.origin + c.path).then(() => {
       setCopied(true);
@@ -154,9 +160,23 @@ function Actions({ c, number, onVersion, generating, onGenerate }: {
   return (
     <div className="flex flex-wrap items-end gap-2">
       {c.can_generate && (
-        <button className="btn btn-primary" disabled={generating || empty} title={empty ? t("rilasci.certificazione.senzaRilasci") : undefined} onClick={onGenerate}>
+        <button
+          className="btn btn-primary"
+          disabled={generating || empty || confirming}
+          title={empty ? t("rilasci.certificazione.senzaRilasci") : undefined}
+          onClick={() => (!c.version && missing.length > 0 ? setConfirming(true) : onGenerate())}
+        >
           {generating ? t("rilasci.certificazione.generazione") : t("rilasci.certificazione.genera")}
         </button>
+      )}
+      {/* Senza il permesso il pulsante resta, spento, con il motivo e chi concede il ruolo. */}
+      {!c.can_generate && !c.version && (
+        <span className="flex max-w-xl flex-col gap-1">
+          <button className="btn btn-primary self-start" disabled aria-describedby="genera-motivo">{t("rilasci.certificazione.genera")}</button>
+          <span id="genera-motivo" className="text-[12.5px] text-muted" data-testid="genera-motivo">
+            {t("ondata.rilasci.cert.senza_ruolo", { nomi: grantorNames(c.grantors, t("ondata.rilasci.ruolo.amministratore")) })}
+          </span>
+        </span>
       )}
       <button className="btn" onClick={() => window.print()}>{t("rilasci.certificazione.stampa")}</button>
       <button className="btn" onClick={copy}>{t("rilasci.certificazione.copiaLink")}</button>
@@ -176,6 +196,27 @@ function Actions({ c, number, onVersion, generating, onGenerate }: {
             ))}
           </Select>
         </label>
+      )}
+      {confirming && (
+        <div className="flex basis-full flex-col gap-2 border-l-2 border-flag pl-3" role="alertdialog" aria-label={t("ondata.rilasci.cert.conferma_titolo")} data-testid="conferma-certificazione">
+          <p className="m-0 font-semibold">{t("ondata.rilasci.cert.conferma_titolo")}</p>
+          <ul className="m-0 list-disc pl-5 text-[13px]">
+            {missing.map((m) => <li key={m}>{m}</li>)}
+          </ul>
+          <p className="m-0 text-[13px] text-muted">{t("ondata.rilasci.cert.conferma_testo")}</p>
+          <span className="flex flex-wrap gap-2">
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setConfirming(false);
+                onGenerate();
+              }}
+            >
+              {t("ondata.rilasci.cert.genera_comunque")}
+            </button>
+            <button className="btn" onClick={() => setConfirming(false)}>{t("selettori.annulla")}</button>
+          </span>
+        </div>
       )}
     </div>
   );
@@ -330,7 +371,8 @@ function ChangeSection({ c }: { c: Certification }) {
 
 function ReleasesSection({ c }: { c: Certification }) {
   const t = useT();
-  if (c.releases.length === 0) return <Empty>{t("rilasci.certificazione.rilasci.nessuno")}</Empty>;
+  const plans = c.plans ?? [];
+  if (c.releases.length === 0 && plans.length === 0) return <Empty>{t("rilasci.certificazione.rilasci.nessuno")}</Empty>;
   return (
     <table className="w-full table-fixed border-collapse">
       <thead>
@@ -350,6 +392,19 @@ function ReleasesSection({ c }: { c: Certification }) {
             </td>
             <td className={`py-1 pr-2 break-words ${r.production ? "font-semibold" : "text-muted"}`}>{r.environment}</td>
             <td className="py-1 tabular">{fmtDate(r.at)}</td>
+          </tr>
+        ))}
+        {/* Rilasci pianificati, non ancora dichiarati dalla pipeline. */}
+        {plans.map((p) => (
+          <tr key={p.id} className="border-b border-hair align-top">
+            <td className="py-1 pr-2 break-words">{p.service ?? p.application ?? p.space}</td>
+            <td className="py-1 pr-2 break-words">
+              <Link to="/rilasci/$id" params={{ id: p.id }} className="font-mono tabular" title={t("rilasci.certificazione.rilasci.apri")}>{p.version}</Link>
+            </td>
+            <td className={`py-1 pr-2 break-words ${p.production ? "font-semibold" : "text-muted"}`}>{p.environment}</td>
+            <td className="py-1 tabular">
+              {p.planned_for ? t("ondata.rilasci.previsto", { data: fmtDate(p.planned_for) }) : t("ondata.rilasci.stato.planned")}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -376,6 +431,7 @@ function ItemsSection({ c }: { c: Certification }) {
                 <Link to="/e/$key" params={{ key: i.key }} className="font-mono tabular">{i.key}</Link>
                 <span className="min-w-0 break-words">
                   {i.title} <span className="text-[0.9em] text-muted">· {i.type_name || i.type} · {i.state}</span>
+                  {i.manual && <span className="text-[0.9em] text-muted"> · {t("ondata.rilasci.cert.a_mano", { nome: i.manual.by ?? "—" })}</span>}
                 </span>
               </li>
             ))}
