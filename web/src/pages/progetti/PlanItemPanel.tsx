@@ -6,6 +6,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api";
 import { Select, EntitySelect } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { ProgressBar } from "../work-ui";
@@ -21,7 +22,9 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const t = useT();
   const conflictText = useConflictText();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: projectKeys.item(refKey), queryFn: () => projectsApi.item(refKey) });
+  // La fase dell'elemento nella chiave: un passaggio dalla testata («Coinvolgi il team», «Avvia») ricarica la voce.
+  const phase = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) }).data?.element.state;
+  const q = useQuery({ queryKey: [...projectKeys.item(refKey), phase], queryFn: () => projectsApi.item(refKey) });
   const item = q.data;
   const plan = useQuery({ queryKey: projectKeys.plan(item?.project.key ?? ""), queryFn: () => projectsApi.plan(item!.project.key), enabled: !!item });
   const [err, setErr] = useState<unknown>(null);
@@ -61,8 +64,29 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const activities = siblings.filter((x) => x.kind === "plan_activity" && x.parent_id === item.id);
   const wp = item.kind === "work_package";
 
+  // L'epic nasce all'accettazione (regola del processo del work package): prima non si crea a mano.
+  const accepted = item.state_category === "in_progress" || item.state_category === "done";
+  const aw = item.awaiting;
+  const who = aw ? aw.who.join(", ") : "";
   return (
     <div className="flex max-w-[1000px] flex-col gap-8">
+      {wp && aw && (
+        <p role="status" className="m-0 flex max-w-3xl flex-col gap-1 border-l-[3px] border-accent bg-sel/40 px-3 py-2" data-testid="wp-in-attesa">
+          <span className="font-semibold">
+            {who && aw.team
+              ? t("ondata.compiti.c.wp.awaitingWhoTeam", { who, team: aw.team })
+              : who
+                ? t("ondata.compiti.c.wp.awaitingWho", { who })
+                : aw.team
+                  ? t("ondata.compiti.c.wp.awaitingTeam", { team: aw.team })
+                  : t("ondata.compiti.c.wp.awaitingAnyone")}
+          </span>
+          <span className="text-[12.5px] text-muted">
+            {t("ondata.compiti.c.wp.awaitingHint", { state: item.state })}
+            {item.delivery_mode === "agile" ? ` ${t("ondata.compiti.c.wp.awaitingEpic")}` : ""}
+          </span>
+        </p>
+      )}
       <section className="flex flex-col" aria-label={t("progetti.voci.project")}>
         <Row label={t("progetti.voci.project")}>
           <Link to="/e/$key" params={{ key: item.project.key }} className="text-accent no-underline hover:underline">
@@ -159,7 +183,8 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
             <Link key={e.id} to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">{e.key} · {e.title}</Link>
           ))}
           {item.epics.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.epic.where")}</p>}
-          {canEdit && item.epics.length === 0 && (item.team_id ? (
+          {item.epics.length === 0 && !accepted && <p className="m-0 text-[12px] text-muted">{t("ondata.compiti.c.wp.epicAtAcceptance")}</p>}
+          {canEdit && accepted && item.epics.length === 0 && (item.team_id ? (
             <button className="btn self-start touch-44" disabled={busy} onClick={() => run(() => projectsApi.createEpic(item.id))}>{t("progetti.voci.epic.create")}</button>
           ) : (
             <p className="m-0 text-[12px] text-muted">{t("progetti.voci.epic.needTeam")}</p>

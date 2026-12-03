@@ -24,7 +24,7 @@ import (
 )
 
 // Catalogo del portale (ondata 3): una voce con il suo modulo a passi, la bozza di modifica che si pubblica, la
-// condizione di visibilità di un campo, l'instradamento al team, una sola bozza per voce e utente, «È questa» e
+// condizione di visibilità di un campo, l'instradamento al team, più bozze per voce e utente, «È questa» e
 // l'isolamento tra tenant.
 func TestCatalogoPortale(t *testing.T) {
 	d := needDB(t)
@@ -191,11 +191,11 @@ func TestCatalogoPortale(t *testing.T) {
 		t.Fatalf("ordine delle voci: %v", es)
 	}
 
-	// Una sola bozza per voce e utente; un'altra voce ha la sua.
+	// Due bozze della stessa voce restano due (migrazione 0200); un'altra voce ha la sua.
 	d1 := req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": key, "type": "accesso", "title": "Accesso al gestionale", "step": 1}, http.StatusCreated)
 	d2 := req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": key, "type": "accesso", "title": "Accesso al gestionale (bis)"}, http.StatusCreated)
-	if d1["id"] != d2["id"] || d1["entry"] != key {
-		t.Fatalf("due bozze per la stessa voce: %v %v", d1, d2)
+	if d1["id"] == d2["id"] || d1["entry"] != key || d2["entry"] != key {
+		t.Fatalf("la seconda bozza della voce ha sovrascritto la prima: %v %v", d1, d2)
 	}
 	d3 := req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": "business_request", "type": "business_request", "title": "Altro"}, http.StatusCreated)
 	if d3["id"] == d1["id"] {
@@ -203,7 +203,7 @@ func TestCatalogoPortale(t *testing.T) {
 	}
 	req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": key, "type": "business_request", "title": "Tipo sbagliato"}, http.StatusUnprocessableEntity)
 	var n int
-	if err := d.Owner.QueryRow(ctx, `select count(*) from portal_drafts where tenant_id = $1 and member_id = $2 and entry_key = $3`, ten.TenantID, members["req"], key).Scan(&n); err != nil || n != 1 {
+	if err := d.Owner.QueryRow(ctx, `select count(*) from portal_drafts where tenant_id = $1 and member_id = $2 and entry_key = $3`, ten.TenantID, members["req"], key).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("bozze per voce: %d %v", n, err)
 	}
 	if n := len(list(curioso.do("GET", "/api/v1/portal", nil, http.StatusOK)["drafts"])); n != 0 {
@@ -234,7 +234,7 @@ func TestCatalogoPortale(t *testing.T) {
 		where et.element_id = $1`, el["id"]).Scan(&tags); err != nil || tags != "Accessi,Priorità alta" {
 		t.Fatalf("etichette iniziali: %q %v", tags, err)
 	}
-	if n := len(list(req.do("GET", "/api/v1/portal", nil, http.StatusOK)["drafts"])); n != 1 { // resta solo quella dell'altra voce
+	if n := len(list(req.do("GET", "/api/v1/portal", nil, http.StatusOK)["drafts"])); n != 2 { // restano la seconda della voce e quella dell'altra voce
 		t.Fatalf("bozze dopo l'invio: %d", n)
 	}
 	// Con CRM il motivo non serve e, se c'è, si scarta; la regola non scatta.

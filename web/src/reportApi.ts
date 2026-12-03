@@ -148,7 +148,15 @@ export type ReportSchedule = {
 /** La richiesta è confluita in un progetto (progetti, passo 6): l'ultimo report inviato del progetto.
  * restricted: l'attore non legge il progetto (niente chiave, titolo né report). */
 export type ProjectLink = { id?: string; key?: string; title?: string; restricted?: boolean; latest: StatusReport | null; submitted: number };
-export type ReportList = { items: StatusReport[]; schedule: ReportSchedule; can_edit: boolean; project?: ProjectLink };
+export type ReportList = {
+  items: StatusReport[];
+  schedule: ReportSchedule;
+  can_edit: boolean;
+  project?: ProjectLink;
+  /** I PM (o i demand manager) a cui va «Chiedi un aggiornamento»; chi guarda può chiederlo. */
+  managers?: string[];
+  can_ask_update?: boolean;
+};
 export type Change = { field: string; label: string; from: unknown; to: unknown; trend: "better" | "worse" | "same" };
 export type Comparison = { from: StatusReport; to: StatusReport; changes: Change[] };
 export type ReportInput = Partial<Pick<StatusReport, "overall" | "schedule" | "cost" | "scope" | "risk">> & {
@@ -288,6 +296,8 @@ export function reportsOf(kind: ReportKind) {
     create: (ref: string, period_end?: string) => call<StatusReport>("POST", `${base}/${q(ref)}/status-reports`, { period_end: period_end ?? "" }),
     schedule: (ref: string, frequency: string, next_due?: string) =>
       call<ReportList>("PUT", `${base}/${q(ref)}/status-reports/schedule`, { frequency, ...(next_due !== undefined ? { next_due } : {}) }),
+    /** «Chiedi un aggiornamento a <PM>»: avviso al PM con la nota facoltativa. */
+    askUpdate: (ref: string, note: string) => call<{ to: string[] }>("POST", `${base}/${q(ref)}/status-reports/ask-update`, { note }),
     get: (id: string) => call<StatusReport>("GET", `${one}/${id}`),
     update: (id: string, input: ReportInput) => call<StatusReport>("PATCH", `${one}/${id}`, input),
     remove: (id: string) => call<void>("DELETE", `${one}/${id}`),

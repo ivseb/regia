@@ -710,6 +710,8 @@ type ItemView struct {
 	Phase     *string `json:"phase"`
 	CanEdit   bool    `json:"can_edit"`
 	CanUpdate bool    `json:"can_update"` // avanzamento e date del proprio perimetro
+	// Awaiting: il work package aspetta che il responsabile lo accetti (attesa_accettazione.go).
+	Awaiting *Awaiting `json:"awaiting,omitempty"`
 }
 
 // ItemView restituisce la voce di piano (ErrNotFound se l'elemento non è una voce di piano).
@@ -748,6 +750,9 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if out.CanUpdate, err = canUpdateItem(ctx, tx, actor, projectID, el); err != nil {
+		return nil, err
+	}
+	if out.Awaiting, err = s.awaitingOf(ctx, tx, el, &out.Item); err != nil {
 		return nil, err
 	}
 	return out, nil

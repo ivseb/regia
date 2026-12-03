@@ -26,6 +26,20 @@ export type Form = {
 
 export const EMPTY: Form = { title: "", description: "", requesting_unit_id: "", driver: "", is_mandatory: false, regulatory_deadline: "", desired_date: "", sponsor_id: "", sponsor_name: "" };
 
+/**
+ * La voce come la vede il richiedente: senza i campi obbligatori solo da una fase interna (es. «Piano di rilascio ·
+ * obbligatorio da Pianificazione»), che li compila chi lavora la richiesta. Un campo che il modulo chiede come
+ * obbligatorio resta. Un passo che resta senza campi non compare.
+ */
+export function portalEntry(entry: EntryView): EntryView {
+  const internal = new Set(entry.fields.filter((f) => !f.required && !!f.required_from).map((f) => f.key));
+  if (internal.size === 0) return entry;
+  const steps = entry.steps
+    .map((s) => ({ ...s, fields: s.fields.filter((x) => x.std || !internal.has(x.key)) }))
+    .filter((s, i) => s.fields.length > 0 || entry.steps[i].fields.length === 0);
+  return { ...entry, steps, fields: entry.fields.filter((f) => !internal.has(f.key)) };
+}
+
 export function formOf(d?: Pick<PortalDraft, "title" | "data">): { f: Form; custom: Record<string, unknown> } {
   if (!d) return { f: EMPTY, custom: {} };
   const s = (k: string) => (typeof d.data[k] === "string" ? (d.data[k] as string) : "");

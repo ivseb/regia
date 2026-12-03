@@ -312,6 +312,8 @@ export type PlanItemView = PlanItem & {
   can_edit: boolean;
   /** Il responsabile della voce aggiorna avanzamento e date del suo perimetro. */
   can_update: boolean;
+  /** Il work package aspetta che il responsabile lo accetti: chi (nomi) e di quale team. */
+  awaiting?: { who: string[]; team: string | null } | null;
 };
 
 export type Change = { id: string; key: string; start: string; end: string; cause: "moved" | "cascade" | "auto" };

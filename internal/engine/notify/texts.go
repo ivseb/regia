@@ -58,10 +58,11 @@ func init() {
 		"notify.sla":                  {It: "Scadenza di {key}", En: "Deadline of {key}"},
 
 		// Status report
-		"notify.report.due":       {It: "Status report di {key} da scrivere entro il {due}", En: "Status report of {key} to write by {due}"},
-		"notify.report.overdue":   {It: "Status report di {key} in ritardo: era atteso il {due}", En: "Status report of {key} is overdue: it was expected on {due}"},
-		"notify.report.submitted": {It: "Nuovo status report di {key} (stato {status})", En: "New status report of {key} (status {status})"},
-		"notify.report":           {It: "Status report di {key}", En: "Status report of {key}"},
+		"notify.report.due":              {It: "Status report di {key} da scrivere entro il {due}", En: "Status report of {key} to write by {due}"},
+		"notify.report.overdue":          {It: "Status report di {key} in ritardo: era atteso il {due}", En: "Status report of {key} is overdue: it was expected on {due}"},
+		"notify.report.submitted":        {It: "Nuovo status report di {key} (stato {status})", En: "New status report of {key} (status {status})"},
+		"notify.report.update_requested": {It: "{actor} chiede un aggiornamento dello status report di {key}", En: "{actor} asks for an updated status report of {key}"},
+		"notify.report":                  {It: "Status report di {key}", En: "Status report of {key}"},
 
 		// Requisiti e deroghe
 		"notify.requirement.assigned":           {It: "Nuovo requisito da realizzare: {key}", En: "New requirement to implement: {key}"},

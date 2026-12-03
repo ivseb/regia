@@ -8,7 +8,7 @@ import (
 )
 
 // Quasi vittorie dell'area lavoro (ondata 2): responsabile persona e comandi in blocco sulle richieste,
-// portale con unità del profilo, una sola bozza e richieste simili.
+// portale con unità del profilo, più bozze dello stesso tipo e richieste simili.
 func TestRichiesteResponsabileEBlocco(t *testing.T) {
 	e := newSGEnv(t, "resp")
 	dmU := e.member("demandmanager", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
@@ -99,13 +99,13 @@ func TestPortaleUnitaBozzaSimili(t *testing.T) {
 		t.Fatalf("chi non è in un'unità non ne ha una precompilata: %v", p["my_unit"])
 	}
 
-	// Una sola bozza per persona e tipo.
+	// Più bozze dello stesso tipo (migrazione 0200): la seconda non sovrascrive la prima.
 	d1 := dmU.do("POST", "/api/v1/portal/drafts", map[string]any{"type": "business_request", "title": "Prima", "step": 0}, http.StatusCreated)
 	d2 := dmU.do("POST", "/api/v1/portal/drafts", map[string]any{"type": "business_request", "title": "Seconda", "step": 2}, http.StatusCreated)
-	if d1["id"] != d2["id"] || d2["title"] != "Seconda" {
-		t.Fatalf("la seconda bozza non riprende la prima: %v %v", d1, d2)
+	if d1["id"] == d2["id"] || d2["title"] != "Seconda" {
+		t.Fatalf("la seconda bozza ha sovrascritto la prima: %v %v", d1, d2)
 	}
-	if n := len(dmU.do("GET", "/api/v1/portal", nil, http.StatusOK)["drafts"].([]any)); n != 1 {
+	if n := len(dmU.do("GET", "/api/v1/portal", nil, http.StatusOK)["drafts"].([]any)); n != 2 {
 		t.Fatalf("bozze: %d", n)
 	}
 	if o := other.do("POST", "/api/v1/portal/drafts", map[string]any{"type": "business_request", "title": "Altra"}, http.StatusCreated); o["id"] == d1["id"] {

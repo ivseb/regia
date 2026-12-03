@@ -327,7 +327,7 @@ test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla 
   await dm.req.dispose();
 });
 
-test("portale: unità precompilata dal profilo, una sola bozza e richieste simili mentre si scrive", async ({ page, playwright, baseURL }) => {
+test("portale: unità precompilata dal profilo, la bozza da riprendere e richieste simili mentre si scrive", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const units = await call(admin.req, "GET", "/api/v1/org/units");
   const root = units.items.find((u: { parent_id: string | null }) => !u.parent_id);
@@ -341,12 +341,12 @@ test("portale: unità precompilata dal profilo, una sola bozza e richieste simil
   const word = `zefiro${Date.now().toString(36)}`;
   const existing = await newRequest(who.req, uniq(`Modulo reclami ${word} clienti online`));
 
-  // Una sola bozza per tipo: due salvataggi senza id danno la stessa bozza.
+  // Due salvataggi senza id sono due bozze (la seconda non sovrascrive la prima).
   const d1 = await call(who.req, "POST", "/api/v1/portal/drafts", { type: "business_request", title: "Prima stesura", step: 0 });
   const d2 = await call(who.req, "POST", "/api/v1/portal/drafts", { type: "business_request", title: "Seconda stesura", step: 0 });
-  expect(d2.id).toBe(d1.id);
+  expect(d2.id).not.toBe(d1.id);
   const portal = await call(who.req, "GET", "/api/v1/portal");
-  expect(portal.drafts.filter((d: { type: string }) => d.type === "business_request")).toHaveLength(1);
+  expect(portal.drafts.filter((d: { id: string }) => d.id === d1.id || d.id === d2.id)).toHaveLength(2);
   // La radice (l'azienda intera) non è un'unità richiedente; quella della persona è già indicata.
   expect(portal.my_unit).toBe(unit.id);
   expect(portal.units.some((u: { key: string }) => u.key === root.id)).toBe(false);
@@ -354,8 +354,8 @@ test("portale: unità precompilata dal profilo, una sola bozza e richieste simil
   try {
     await login(page, "dev2");
     await page.goto("/portale/nuova");
-    // Riprende la bozza invece di ricominciare, e lo dice.
-    await expect(page.getByText("Hai già una bozza: ripresa da dove l'avevi lasciata.")).toBeVisible();
+    // Con le bozze aperte chiede quale riprendere (o se iniziarne una nuova).
+    await page.getByTestId("riprendi-o-nuova").getByRole("link", { name: "Riprendi «Seconda stesura»" }).click();
     const titolo = page.getByRole("textbox", { name: /In una riga, cosa ti serve/ });
     await expect(titolo).toHaveValue("Seconda stesura");
     // Richieste simili mentre si scrive.
@@ -370,6 +370,7 @@ test("portale: unità precompilata dal profilo, una sola bozza e richieste simil
     await expect(page.getByText("Unità precompilata dal tuo profilo.")).toBeVisible();
   } finally {
     await call(who.req, "DELETE", `/api/v1/portal/drafts/${d1.id}`);
+    await call(who.req, "DELETE", `/api/v1/portal/drafts/${d2.id}`);
     await who.req.dispose();
   }
 });

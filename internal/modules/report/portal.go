@@ -1224,14 +1224,8 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if len(raw) > maxDraftBytes {
 		return nil, engine.InvalidCode("validation.report.portal_draft_too_big", "data", "bozza troppo grande")
 	}
-	// Una sola bozza per persona e voce di catalogo: chi ricomincia riprende quella che ha già, non ne apre un'altra.
-	if id == "" {
-		err := tx.QueryRow(ctx, `select id::text from portal_drafts where member_id = $1 and entry_key = $2 order by updated_at desc limit 1`,
-			actor.MemberID, in.Entry).Scan(&id)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-	}
+	// Senza id nasce una bozza nuova, anche se la persona ne ha già una della stessa voce: il portale
+	// chiede prima se riprenderla (migrazione 0200).
 	if id == "" {
 		var n int
 		if err := tx.QueryRow(ctx, `select count(*) from portal_drafts where member_id = $1`, actor.MemberID).Scan(&n); err != nil {

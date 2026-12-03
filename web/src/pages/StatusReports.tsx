@@ -89,6 +89,7 @@ export function StatusReportsTab({ refKey, kind = "request" }: { refKey: string;
 
 function ReportsBody({ refKey }: { refKey: string }) {
   const t = useT();
+  const kind = useContext(KindCtx);
   const qc = useQueryClient();
   const reportApi = useReports();
   const list = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => reportApi.list(refKey) });
@@ -107,6 +108,7 @@ function ReportsBody({ refKey }: { refKey: string }) {
   return (
     <div className="flex flex-col gap-6">
       {project ? <ProjectReports link={project} /> : <ScheduleBar refKey={refKey} data={list.data} />}
+      {!project && list.data.can_ask_update && (list.data.managers?.length ?? 0) > 0 && <AskUpdate refKey={refKey} managers={list.data.managers!} />}
       {project && (sent.length > 0 || draft) && <SectionTitle>{t("progetti.passo6.request.old")}</SectionTitle>}
       {can_edit && !draft && !project && (
         <div className="flex flex-wrap items-center gap-3">
@@ -118,11 +120,66 @@ function ReportsBody({ refKey }: { refKey: string }) {
         </div>
       )}
       {draft && can_edit && <DraftEditor key={draft.id} report={draft} refKey={refKey} />}
-      {sent.length === 0 && !draft && !project && <p className="m-0 text-muted">{t("lavoro.statusreports.noneSent")}</p>}
+      {sent.length === 0 && !draft && !project && <p className="m-0 text-muted">{kind === "project" ? t("ondata.compiti.c.report.noneSentProject") : t("lavoro.statusreports.noneSent")}</p>}
       {compare && shown && <CompareView id={compare} onClose={() => setCompare(null)} />}
       {!compare && shown && shown.status === "submitted" && <ReportView report={shown} refKey={refKey} onCompare={() => setCompare(shown.id)} />}
       {sent.length > 0 && <History items={sent} current={shown?.id} onOpen={(id) => { setOpen(id); setCompare(null); }} />}
     </div>
+  );
+}
+
+/**
+ * «Chiedi un aggiornamento a <PM>» (verifica per compiti, PMO sulla scheda «Stato»): chi segue il progetto senza
+ * scriverne i report manda al PM un avviso, con una nota facoltativa, invece di scrivere il report al suo posto.
+ */
+function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] }) {
+  const t = useT();
+  const reportApi = useReports();
+  const names = managers.join(", ");
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const ask = useInvioUnico({
+    mutationFn: () => reportApi.askUpdate(refKey, note.trim()),
+    onSuccess: () => {
+      setOpen(false);
+      setNote("");
+    },
+  });
+  const label = t("ondata.compiti.c.report.ask", { names });
+  return (
+    <section className="flex flex-col gap-2" aria-label={label} data-testid="chiedi-aggiornamento">
+      {open ? (
+        <form
+          className="flex max-w-xl flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask.mutate();
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("ondata.compiti.c.report.note")}</span>
+            <textarea className="field min-h-20" maxLength={1000} value={note} placeholder={t("ondata.compiti.c.report.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <span className="flex flex-wrap gap-2">
+            <button className="btn btn-primary" disabled={ask.isPending}>
+              {ask.isPending ? t("ondata.compiti.c.report.sending") : t("ondata.compiti.c.report.send", { names })}
+            </button>
+            <button type="button" className="btn" onClick={() => setOpen(false)}>
+              {t("ondata.compiti.c.report.cancel")}
+            </button>
+          </span>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn" onClick={() => { ask.reset(); setOpen(true); }}>
+            {label}
+          </button>
+          <span className="text-[12.5px] text-muted">{t("ondata.compiti.c.report.askHint", { names })}</span>
+        </div>
+      )}
+      {ask.isSuccess && !open && <p role="status" className="m-0 text-[13px] text-ok">{t("ondata.compiti.c.report.sent", { names: ask.data.to.join(", ") || names })}</p>}
+      <ErrorNote error={ask.error} />
+    </section>
   );
 }
 

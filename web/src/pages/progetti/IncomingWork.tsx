@@ -4,6 +4,7 @@
 // il work package agile già accettato porta all'epic sulla board. Le voci che la persona non legge si contano.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { projectKeys, projectsApi, type IncomingItem } from "../../projectsApi";
 import { useT } from "../../i18n/react";
 import { useTypeNames } from "../../typesApi";
@@ -86,5 +87,32 @@ function Row({ it }: { it: IncomingItem }) {
         </span>
       )}
     </li>
+  );
+}
+
+/**
+ * In testa alla board del team (verifica per compiti, team lead): «In arrivo: 1 work package da accettare», con il
+ * link al work package (o al backlog, dove «In arrivo dai progetti» li elenca tutti). Niente se non ce ne sono.
+ */
+export function IncomingLine({ spaceKey }: { spaceKey: string }) {
+  const t = useT();
+  const tn = useTypeNames();
+  const q = useQuery({ queryKey: projectKeys.incoming(spaceKey, 52), queryFn: () => projectsApi.incoming({ space: spaceKey, weeks: 52 }), retry: false });
+  const proposed = (q.data?.items ?? []).filter((i) => i.proposed && i.kind === "work_package");
+  if (proposed.length === 0) return null;
+  const name = tn.lower("work_package", t("progetti.passo5.incoming.wp"));
+  return (
+    <p role="status" className="m-0 flex flex-wrap items-baseline gap-x-2 px-4 pt-1 text-[13px] md:px-7" data-testid="in-arrivo-board">
+      <span className="font-semibold">{t("ondata.compiti.c.board.incoming", { count: proposed.length, name })}</span>
+      {proposed.length === 1 ? (
+        <Link to="/e/$key" params={{ key: proposed[0].key }} className="text-accent underline">
+          {t("ondata.compiti.c.board.openOne", { key: proposed[0].key })}
+        </Link>
+      ) : (
+        <Link to="/delivery/backlog" search={{ spazio: spaceKey }} className="text-accent underline">
+          {t("ondata.compiti.c.board.openAll")}
+        </Link>
+      )}
+    </p>
   );
 }

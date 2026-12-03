@@ -4,7 +4,7 @@
 // - Application360: la vista unica dell'applicazione, con ciò che richiede azione in cima e un riquadro per
 //   area che porta al dettaglio.
 // Una richiesta sola per sintesi (schedaApi.ts): i numeri vengono dalle funzioni delle pagine che li mostrano.
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../api";
@@ -18,6 +18,9 @@ import { RemedyButton, announceRemedy, remedyLabel, remedyTab } from "./Rimedio"
 import { BudgetCheckBlock, DecisionNumbers } from "./SchedaBudget";
 import { CondizioniAperte } from "./comitati/CondizioniAperte";
 import { sentence, withoutBlocked } from "./blocco";
+
+// «È nato il progetto»: il modulo dei progetti si carica a parte.
+const RequestProjectBorn = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBorn })));
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
 export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
@@ -158,6 +161,9 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
   const missing = withoutBlocked(s.missing.filter((a) => a.kind !== "decision"));
   return (
     <div className="flex min-w-0 flex-col gap-6" aria-label={t("scheda.req.label")}>
+      <Suspense fallback={null}>
+        <RequestProjectBorn refKey={detail.element.key || detail.element.id} />
+      </Suspense>
       {decision && (
         <section aria-label={t("scheda.req.decision")} className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2">
           <span className="flex min-w-0 flex-1 flex-col">

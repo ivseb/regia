@@ -61,6 +61,32 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   return <p className="m-0 mb-3 text-[12.5px] text-muted">{t("progetti.request.notYet")}</p>;
 }
 
+/**
+ * In testa alla Sintesi della richiesta: «È nato il progetto PRJ-6 · Apri il progetto». Chi arriva sulla richiesta
+ * approvata (PM, PMO) trova il progetto senza cercare la scheda «Piano». Niente se il progetto non c'è.
+ */
+export function RequestProjectBorn({ refKey }: { refKey: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey), retry: false });
+  const project = q.data?.project;
+  if (!project) return null;
+  return (
+    <section
+      aria-label={t("ondata.compiti.c.request.born", { key: project.key })}
+      className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2"
+      data-testid="progetto-nato"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-semibold">{t("ondata.compiti.c.request.born", { key: project.key })}</span>
+        <span className="text-[12.5px] break-words text-muted">{project.title}</span>
+      </span>
+      <Link to="/e/$key" params={{ key: project.key }} className="btn btn-primary touch-44 no-underline">
+        {t("ondata.compiti.c.request.openProject")}
+      </Link>
+    </section>
+  );
+}
+
 /** Il PM e il referente di business del nuovo progetto. */
 function CreateForm({ refKey, pending, onCancel, onCreate }: { refKey: string; pending: boolean; onCancel: () => void; onCreate: (r: { manager_id?: string; business_owner_id?: string }) => void }) {
   const t = useT();
