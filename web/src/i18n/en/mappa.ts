@@ -7,7 +7,6 @@ export default {
   "mappa.intro": "How every published process works: the phases in a row and, hooked to each phase, the teams involved, reviews, approvals and actions. Read-only.",
   "mappa.vuota": "No published process. When there is one, you will see here how it works.",
   "mappa.configura": "Configure processes",
-  "mappa.percorso": "Guided path",
   "mappa.versione": "version {n}",
   "mappa.siApplica": "Applies when {cond}",
   "mappa.fuoriPercorso": "off the main path",

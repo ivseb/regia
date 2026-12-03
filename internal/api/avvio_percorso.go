@@ -10,10 +10,10 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Percorso guidato dell'amministratore (ondata «semplicità»): le aree da configurare in ordine sensato,
-// con lo stato calcolato dai dati veri del tenant e le incoerenze da sistemare. Estende «Inizia da qui»
-// (avvio.go) senza duplicarne i passi: quelli restano la checklist minima, questo è la vista a tappe,
-// buona sia per un'organizzazione nuova sia per una già attiva.
+// Incoerenze da sistemare, per area (ondata «semplicità»). La guida è una sola, «Inizia da qui»
+// (avvio.go): i suoi passi sono l'unico elenco e l'unico conteggio. Questo endpoint non è più una
+// seconda guida, ma dà alla guida le incoerenze trovate nei dati veri del tenant (team senza membri,
+// processi non pubblicati, spazi senza responsabile...), mostrate sotto il passo che le riguarda.
 //
 //	GET /api/v1/avvio/percorso   le tappe, con conteggi e incoerenze (tenant.admin)
 func (s *Server) percorsoRoutes(mux *http.ServeMux) {

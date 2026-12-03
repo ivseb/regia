@@ -244,6 +244,8 @@ export function Describe({ n }: { n: Notification }) {
           return R(`risk.${ev}`, { stage: str(p.stage), scheme: str(p.scheme), due: str(p.due) });
         case "privacy_breach_possible":
           return R("risk.privacy_breach_possible", { due: str(p.due) });
+        case "privacy_breach_to_assess":
+          return <Rich k="accordatura2.c.privacy.notifToAssess" slots={{ actor, key, by, quote }} />;
       }
       return R("risk.plain");
     case "timesheet": {

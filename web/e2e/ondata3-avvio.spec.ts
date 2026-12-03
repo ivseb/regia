@@ -45,12 +45,12 @@ test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno 
   await login(page, "avvio", "avvio");
   await page.goto("/richieste");
   const strip = page.getByTestId("avvio-striscia");
-  await expect(strip).toContainText(/di 8 passi fatti/);
+  await expect(strip).toContainText(/di 10 passi fatti/);
   await strip.getByRole("link", { name: "Apri" }).click();
 
   await expect(page).toHaveURL(/\/configurazione\/avvio/);
   await expect(page.getByRole("heading", { name: "Inizia da qui" })).toBeVisible();
-  await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(8);
+  await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(10);
   // Un tenant appena creato non ha ancora norme, team né prime richieste, e il sistema non chiede di spuntare niente.
   for (const k of ["norme", "team", "richiesta"]) await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "false");
   await expect(page.getByRole("checkbox")).toHaveCount(0);

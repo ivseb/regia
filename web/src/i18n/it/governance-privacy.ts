@@ -120,10 +120,10 @@ export default {
   "governance.privacy.dpia.reopen": "Riapri",
 
   // Violazioni
-  "governance.privacy.breach.help": "Gli incidenti che toccano dati personali. La notifica all'autorità di controllo è dovuta senza ingiustificato ritardo e, ove possibile, entro {hours} ore da quando se ne è venuti a conoscenza: qui si conta dalla rilevazione.",
+  "governance.privacy.breach.help": "Gli incidenti che il DPO ha segnato come violazione di dati personali. La notifica all'autorità di controllo è dovuta senza ingiustificato ritardo e, ove possibile, entro {hours} ore da quando se ne è venuti a conoscenza: qui si conta dalla rilevazione.",
   "governance.privacy.breach.legalNote": "Riferimento: art. 33 GDPR, notifica all'autorità di controllo entro 72 ore dal momento in cui se ne viene a conoscenza.",
   "governance.privacy.breach.showAll": "Mostra anche gli altri incidenti",
-  "governance.privacy.breach.empty": "Nessun incidente tocca dati personali. Un incidente conta se colpisce un'applicazione con dati personali, se è collegato a un trattamento o se lo segni tu.",
+  "governance.privacy.breach.empty": "Nessuna violazione segnata. Gli incidenti che toccano dati personali compaiono qui sotto, in «Da valutare», finché non decidi se sono una violazione.",
   "governance.privacy.breach.detected": "Rilevata il {when}",
   "governance.privacy.breach.clock": "Orologio delle 72 ore",
   "governance.privacy.breach.deadline": "Notifica entro {hours} ore",

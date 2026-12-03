@@ -25,7 +25,6 @@ export default {
   "configurazione.avvio.richiusa": "«Start here» is closed.",
   "configurazione.avvio.riapri": "Reopen",
   "configurazione.avvio.richiudiDopo": "You can close it once every step is done.",
-  "configurazione.avvio.striscia.completo": "Every step of «Start here» is done.",
   "configurazione.avvio.striscia.testo": "Start here: {done} of {total} steps done.",
   "configurazione.avvio.striscia.apri": "Open",
 

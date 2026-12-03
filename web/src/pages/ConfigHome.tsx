@@ -25,9 +25,9 @@ export function ConfigHome() {
         <p className="m-0 max-w-3xl text-muted">{t("casa.indice.intro")}</p>
         <div className="grid grid-cols-1 gap-3 md:max-w-3xl md:grid-cols-2" data-testid="config-ingressi">
           {admin && (
-            <Link to="/configurazione/percorso" className="flex min-h-11 flex-col gap-1 border-2 border-rule p-3 text-fg no-underline hover:text-accent" data-testid="ingresso-percorso">
-              <span className="text-[16px] font-bold">{t("percorso.ingresso.title")}</span>
-              <span className="text-[12.5px] text-muted">{t("percorso.ingresso.text")}</span>
+            <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border-2 border-rule p-3 text-fg no-underline hover:text-accent" data-testid="ingresso-avvio">
+              <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
+              <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
             </Link>
           )}
           <Link to="/mappa-processi" className="flex min-h-11 flex-col gap-1 border-2 border-rule p-3 text-fg no-underline hover:text-accent" data-testid="ingresso-mappa">

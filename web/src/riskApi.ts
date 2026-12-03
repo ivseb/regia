@@ -261,7 +261,7 @@ export type IncidentPrivacy = {
   applications: string[];
   deadline_at: string;
   hours_left: number;
-  status: "open" | "overdue" | "notified" | "notified_late" | "not_required";
+  status: "open" | "overdue" | "notified" | "notified_late" | "not_required" | "to_assess";
   notified_at: string | null;
   dpos: string[];
   alerted_at: string | null;

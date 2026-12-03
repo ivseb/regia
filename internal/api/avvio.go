@@ -99,12 +99,30 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	}
 	add("team", n, n > 0, false)
 
+	// Spazi di lavoro: fatto quando ce n'è almeno uno e ognuno ha un responsabile.
+	n, err = one(`select count(*) from spaces where not archived`)
+	if err != nil {
+		return nil, err
+	}
+	noLead, err := one(`select count(*) from spaces where not archived and lead_id is null`)
+	if err != nil {
+		return nil, err
+	}
+	add("spazi", n, n > 0 && noLead == 0, false)
+
 	n, err = one(`select count(*) from process_versions v join process_definitions d on d.id = v.process_id
 		join element_types t on t.id = d.type_id where t.key = 'business_request' and v.status = 'published' and v.number > 1`)
 	if err != nil {
 		return nil, err
 	}
 	add("processo", n, n > 0 || hasModel, off["demand"])
+
+	// Valutazioni e approvazioni: i tipi di valutazione e le regole di approvazione.
+	n, err = one(`select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%')`)
+	if err != nil {
+		return nil, err
+	}
+	add("valutazioni", n, n > 0 || hasModel, off["demand"])
 
 	n, err = one(`select count(*) from governance_bodies where not archived`)
 	if err != nil {
