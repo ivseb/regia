@@ -515,6 +515,9 @@ type Backlog struct {
 	// con Offset = 0) e se dopo la pagina ce ne sono altri. Gli elementi degli sprint sono sempre tutti.
 	BacklogTotal int  `json:"backlog_total,omitempty"`
 	More         bool `json:"more,omitempty"`
+	// EmptyEpics: gli epic aperti dello spazio senza story (per esempio quello appena nato da un work
+	// package accettato): gli epic non stanno negli sprint, e senza questa lista non si vedevano.
+	EmptyEpics []Ref `json:"empty_epics"`
 }
 
 // BacklogPage chiede una pagina del solo backlog (gli elementi senza sprint); Limit = 0 è la
@@ -722,5 +725,23 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	out.Priorities = b.Priorities
+	rows, err := tx.Query(ctx, `select s.key || '-' || e.number, e.title, coalesce(o.name, '')
+		from elements e
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'epic'
+		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		where e.space_id = $1 and e.deleted_at is null and e.resolved_at is null and not e.is_draft
+		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		  and not exists (select 1 from elements c where c.tenant_id = e.tenant_id and c.parent_id = e.id and c.deleted_at is null)
+		order by e.created_at desc limit 50`, sp.ID)
+	if err != nil {
+		return nil, err
+	}
+	if out.EmptyEpics, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Ref]); err != nil {
+		return nil, err
+	}
+	if out.EmptyEpics == nil {
+		out.EmptyEpics = []Ref{}
+	}
 	return out, nil
 }

@@ -126,7 +126,7 @@ export default {
   "dafare.today.submitted": "La settimana è già stata inviata.",
   "dafare.today.logged": "Registrate {time} su {key}.",
   "dafare.today.running": "In corso {time}",
-  "dafare.today.start": "Avvia",
+  "dafare.today.start": "Avvia il timer",
   "dafare.today.stop": "Ferma",
   "dafare.today.startAria": "Avvia il timer su {key}",
   "dafare.today.stopAria": "Ferma il timer su {key}",

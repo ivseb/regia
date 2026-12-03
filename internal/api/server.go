@@ -707,6 +707,8 @@ type activeTenant struct {
 	// Config: aree e oggetti di configurazione di cui la persona è responsabile (config_owners e
 	// permessi d'area). Vuoto per chi amministra, che vede tutto: serve al menu e all'indice.
 	Config []engine.ConfigMineArea `json:"config"`
+	// Committees: la persona siede in un organo (presidente, segretario o membro): il menu ha «Comitati».
+	Committees bool `json:"committees"`
 }
 
 func meView(p *auth.Principal) me {

@@ -59,6 +59,8 @@ type todoItem struct {
 	Severity string          `json:"severity,omitempty"`
 	Resume   bool            `json:"resume,omitempty"`
 	Step     *todoTransition `json:"step,omitempty"`
+	// Assignee: a chi è rivolta la richiesta dell'auditor seguita in sola lettura (audit_watch).
+	Assignee string `json:"assignee,omitempty"`
 }
 
 // hasOwn: il permesso è dato davvero, non solo per via dell'amministratore.
@@ -132,6 +134,10 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		{!off["grc"], func() ([]todoItem, error) { return s.todoAudit(ctx, tx, actor) }, &out.Audit, &c.Audit, "audit"},
 		{true, func() ([]todoItem, error) { return s.todoChecks(ctx, tx, actor, off) }, &out.Checks, &c.Checks, "checks"},
 		{!off["knowledge"], func() ([]todoItem, error) { return s.todoReadings(ctx, tx, actor) }, &out.Readings, &c.Readings, "readings"},
+		// Verifica per compiti (dafare_compiti.go): rischi, sedute, richieste dell'auditor nel perimetro.
+		{!off["grc"], func() ([]todoItem, error) { return s.todoRisks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
+		{!off["demand"], func() ([]todoItem, error) { return s.todoMeetings(ctx, tx, actor) }, &out.Meetings, &c.Meetings, "meetings"},
+		{!off["grc"], func() ([]todoItem, error) { return s.todoAuditWatch(ctx, tx, actor) }, &out.AuditWatch, &c.AuditWatch, "audit_watch"},
 	} {
 		*sec.dst = []todoItem{}
 		if !sec.on {
@@ -245,6 +251,17 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			continue
 		}
 		it := todoItem{Kind: kind, ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Step: stepOf(st)}
+		if kind == engine.AdvanceStart {
+			// Il progetto nato dalla richiesta è ancora da impostare: prima quello (dafare_compiti.go).
+			setup, err := projectToSetUp(ctx, tx, el.ID)
+			if err != nil {
+				return nil, err
+			}
+			if setup != nil {
+				it.Kind, it.Step = "project_setup", nil
+				it.Context, it.ContextKey, it.ContextID = setup.Context, setup.ContextKey, setup.ContextID
+			}
+		}
 		if kind == engine.AdvanceResubmit {
 			it.Note, it.By, it.Since = c.comment, c.by, c.at
 		} else {

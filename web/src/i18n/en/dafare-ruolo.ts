@@ -32,7 +32,7 @@ export default {
   "dafare.ruolo.finance.next": "Check the budget and costs of requests and projects.",
   "dafare.ruolo.finance.link": "Open budget and costs",
 
-  "dafare.ruolo.assurance.name": "Security and compliance",
+  "dafare.ruolo.assurance.name": "Reviewer",
   "dafare.ruolo.assurance.next": "Fill in and examine the reviews assigned to your group.",
   "dafare.ruolo.assurance.link": "Open reviews",
 

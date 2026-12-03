@@ -143,6 +143,8 @@ export type Backlog = {
   /** Solo con la paginazione: totale del backlog (senza sprint) e se dopo le voci caricate ce ne sono altre. */
   backlog_total?: number;
   more?: boolean;
+  /** Epic aperti dello spazio ancora senza story (verifica per compiti): non stanno negli sprint. */
+  empty_epics?: { key: string; title: string; state?: string }[];
 };
 
 export type Point = { day: string; value: number };

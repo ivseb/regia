@@ -2,7 +2,7 @@
 // motivo e il rimedio, e chi non apre la finanza chiede il budget a chi lo prepara, che lo trova nel suo
 // «Da fare»; «Avvia l'esecuzione» lanciato da «Da fare» chiede la stessa conferma della scheda.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, advance, call, login, newRequest, uniq } from "./fixtures";
+import { apiAs, advance, call, login, memberId, newRequest, uniq } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 type Detail = { element: { state: string; version: number }; approvals: { status: string; steps: { id: string; can_decide: boolean }[] }[] };
@@ -60,9 +60,18 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   }
   expect((await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("Pianificazione");
 
+  // Il progetto nato dalla richiesta non ha ancora project manager né piano: «Da fare» porta a impostarlo
+  // invece di proporre «Avvia l'esecuzione» (verifica per compiti).
+  const admin = deciders[2];
+  const { project } = await call<{ project: { key: string } }>(admin, "GET", `/api/v1/demand/requests/${key}/project`);
   await login(page, "pmo");
   await page.goto("/da-fare");
   const card = page.getByRole("listitem", { name: key, exact: true });
+  await expect(card.getByRole("link", { name: `Imposta il progetto ${project.key}` })).toHaveAttribute("href", `/e/${project.key}`);
+  await expect(card.getByRole("button", { name: "Avvia l'esecuzione", exact: true })).toHaveCount(0);
+  await call(admin, "PUT", `/api/v1/elements/${project.key}/stakeholders/project_manager`, { reason: "prova", member_id: await memberId(admin, "Davide Costa") });
+  await call(admin, "POST", `/api/v1/projects/${project.key}/items`, { kind: "milestone", title: uniq("Collaudo"), date: "2031-06-30" });
+  await page.reload();
   await card.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
   const conferma = card.getByTestId("conferma-passaggio");
   await expect(conferma).toContainText("il lavoro parte");

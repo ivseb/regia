@@ -1,8 +1,10 @@
 // «Da fare» completo (verifica di usabilità, G1): le sezioni con il resto del lavoro di chi guarda,
 // ognuna con il pulsante dell'azione. Richieste da far avanzare, progetti, test, sicurezza, scadenze
-// normative, richieste dell'auditor, controlli da rivedere e approvare, prese visione. I dati arrivano
-// da /todo (internal/api/dafare_sezioni.go), letti dalle stesse funzioni delle pagine; ogni sezione
-// compare solo se ha voci.
+// normative, richieste dell'auditor, controlli da rivedere e approvare, prese visione. Dalla verifica
+// per compiti anche sedute, rischi da valutare o da trattare e richieste dell'auditor del perimetro (in
+// sola lettura); la richiesta con il progetto appena nato propone «Imposta il progetto». I dati arrivano
+// da /todo (internal/api/dafare_sezioni.go e dafare_compiti.go), letti dalle stesse funzioni delle
+// pagine; ogni sezione compare solo se ha voci.
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
@@ -12,10 +14,10 @@ import { ErrorNote, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup, type Key } from "../i18n/core";
 import { fmtDate, fmtDateTime, fmtNumber, loc } from "../i18n/format";
-import type { Todo, TodoItem, TodoTransition } from "../dafareApi";
+import { dafareApi, type Todo, type TodoItem, type TodoTransition } from "../dafareApi";
 import { testingApi } from "../testingApi";
 import type { UiModule } from "../moduleIcon";
-import { Card, Chip, Section, SECTION_ID, useRefreshTodo } from "./DaFareParti";
+import { Card, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { SupplierDecide } from "./progetti/InAttesa";
 import { RemedyButton } from "./Rimedio";
 
@@ -37,16 +39,21 @@ function waitingText(t: ReturnType<typeof useT>, iso: string): string {
   return d ? t("dafare.s.waiting", { ago: d }) : t("dafare.s.waitingNow");
 }
 
-type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings";
+type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch";
 
 /** Le sezioni nuove, nell'ordine della pagina, con il colore del modulo. */
 export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; module: UiModule }[] = [
   { key: "requests", id: SECTION_ID.requests, title: "dafare.s.sec.requests", hint: "dafare.s.hint.requests", module: "demand" },
+  // Verifica per compiti: sedute degli organi e rischi da valutare o da trattare.
+  { key: "meetings", id: SECTION_ID.meetings, title: "ondata.compiti.sec.meetings", hint: "ondata.compiti.hint.meetings", module: "demand" },
+  { key: "risks", id: SECTION_ID.risks, title: "ondata.compiti.sec.risks", hint: "ondata.compiti.hint.risks", module: "grc" },
   { key: "projects", id: SECTION_ID.projects, title: "dafare.s.sec.projects", hint: "dafare.s.hint.projects", module: "work" },
   { key: "tests", id: SECTION_ID.tests, title: "dafare.s.sec.tests", hint: "dafare.s.hint.tests", module: "work" },
   { key: "security", id: SECTION_ID.security, title: "dafare.s.sec.security", hint: "dafare.s.hint.security", module: "devsecops" },
   { key: "deadlines", id: SECTION_ID.deadlines, title: "dafare.s.sec.deadlines", hint: "dafare.s.hint.deadlines", module: "grc" },
   { key: "audit", id: SECTION_ID.audit, title: "dafare.s.sec.audit", hint: "dafare.s.hint.audit", module: "grc" },
+  // In sola lettura: le richieste dell'auditor del perimetro rivolte ad altri, con le scadenze.
+  { key: "audit_watch", id: SECTION_ID.auditWatch, title: "ondata.compiti.sec.auditWatch", hint: "ondata.compiti.hint.auditWatch", module: "grc" },
   { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks", module: "grc" },
   { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings", module: "knowledge" },
 ];
@@ -54,7 +61,7 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
 /** Le sezioni che stanno in alto, subito dopo le decisioni: chiedono una mossa che sblocca altri. */
 export const TOP_SECTIONS: SectionKey[] = ["requests", "deadlines"];
 
-export function MoreSections({ data, only, onDone }: { data: Todo; only: SectionKey[]; onDone: (msg: string) => void }) {
+export function MoreSections({ data, only, onDone }: { data: Todo; only: SectionKey[]; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   return (
     <>
@@ -75,7 +82,7 @@ export function MoreSections({ data, only, onDone }: { data: Todo; only: Section
 // ---------------------------------------------------------------------
 // La voce
 
-function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: string) => void }) {
+function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   const stateName = useStateName();
   const name = it.key ?? it.title;
@@ -84,7 +91,9 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: string) => void 
       <div className="flex flex-col gap-0.5" data-testid={`dafare-${it.kind}`}>
         <span className="text-[12px] font-semibold text-muted">
           {/* Ferma per un controllo: lo dice subito, il motivo e il rimedio sono sotto. */}
-          {it.step && it.step.blocked.length > 0 ? t("dafare.s.blockedTitle", { label: it.step.label || it.step.to }) : t(`dafare.s.kind.${it.kind}` as Key)}
+          {it.step && it.step.blocked.length > 0
+            ? t("dafare.s.blockedTitle", { label: it.step.label || it.step.to })
+            : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           {it.key && it.kind !== "test" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
@@ -119,7 +128,14 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
     case "breach":
       return <Link to="/privacy" search={{ scheda: "violazioni" }} className={className}>{children}</Link>;
     case "audit":
+    case "audit_watch":
       return it.context_key ? <Link to="/e/$key" params={{ key: it.context_key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
+    case "meeting_agenda":
+    case "meeting_convene":
+    case "meeting_record":
+    case "meeting_minutes":
+    case "meeting_approve":
+      return <Link to="/governance/sedute/$id" params={{ id: it.id }} className={className}>{children}</Link>;
     case "document":
     case "reading":
       return <Link to="/documenti/$key" params={{ key: it.key ?? it.id }} className={className}>{children}</Link>;
@@ -170,6 +186,24 @@ function Context({ it }: { it: TodoItem }) {
     case "budget":
       if (it.by) parts.push(t("dafare.s.askedBy", { name: it.by }));
       break;
+    case "project_setup":
+      if (it.context) parts.push(t("ondata.compiti.setup.context", { key: it.context_key ?? "", title: it.context }));
+      break;
+    case "risk_assess":
+      if (it.by) parts.push(t("ondata.compiti.risk.reportedBy", { name: it.by }));
+      break;
+    case "meeting_agenda":
+    case "meeting_convene":
+    case "meeting_record":
+    case "meeting_minutes":
+    case "meeting_approve":
+      if (it.context && it.context !== it.title) parts.push(it.context);
+      break;
+    case "audit_watch":
+      if (it.context) parts.push(t("dafare.s.control", { key: it.context_key ?? "", title: it.context }));
+      if (it.assignee) parts.push(t("ondata.compiti.audit.to", { name: it.assignee }));
+      if (it.by) parts.push(t("dafare.s.by", { name: it.by }));
+      break;
   }
   if (it.since && it.kind !== "resubmit") parts.push(waitingText(t, it.since));
   if (parts.length === 0) return null;
@@ -182,6 +216,11 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
   const t = useT();
   const chips: ReactNode[] = [];
   const when = (d: string) => (d.includes("T") ? fmtDateTime(d, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : fmtDate(d));
+  // Le sedute: la data della seduta, non una scadenza (lo stato lo dice già il tipo della voce).
+  if (it.kind.startsWith("meeting_")) {
+    if (it.due) chips.push(<Chip key="when" tone={it.late ? "flag" : ""}>{t("ondata.compiti.meeting.when", { date: when(it.due) })}</Chip>);
+    return chips.length > 0 ? <div className="flex flex-wrap gap-1.5">{chips}</div> : null;
+  }
   if (it.state && it.kind !== "notification" && it.kind !== "vuln" && it.kind !== "vuln_team" && it.kind !== "test")
     chips.push(<Chip key="state">{t("dafare.s.state", { state: stateName(it.state) })}</Chip>);
   if (it.kind === "test" && it.state === "blocked") chips.push(<Chip key="blocked" tone="flag">{t("dafare.s.blocked")}</Chip>);
@@ -201,7 +240,7 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
 // ---------------------------------------------------------------------
 // Le azioni
 
-function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: string) => void }) {
+function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   const open = (label: Key) => (
     <Target it={it} className="btn touch-44 self-start no-underline">
@@ -258,6 +297,38 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: string) => void }
           {open("dafare.s.open")}
         </div>
       );
+    case "project_setup":
+      // Il progetto nato dalla richiesta non ha ancora PM o piano: si imposta prima di avviare il lavoro.
+      return (
+        <div className="flex flex-wrap gap-2">
+          {it.context_key && (
+            <Link to="/e/$key" params={{ key: it.context_key }} className="btn btn-primary touch-44 no-underline">
+              {t("ondata.compiti.setup.go", { key: it.context_key })}
+            </Link>
+          )}
+          {open("ondata.compiti.setup.openRequest")}
+        </div>
+      );
+    case "risk_assess":
+      return open("ondata.compiti.risk.assess");
+    case "risk_treat":
+      return open("ondata.compiti.risk.treat");
+    case "risk_treatment_late":
+      return open("ondata.compiti.risk.treatmentLate");
+    case "risk_review":
+      return open("ondata.compiti.risk.review");
+    case "meeting_agenda":
+      return open("ondata.compiti.meeting.agenda");
+    case "meeting_convene":
+      return open("ondata.compiti.meeting.convene");
+    case "meeting_record":
+      return open("ondata.compiti.meeting.record");
+    case "meeting_minutes":
+      return open("ondata.compiti.meeting.minutes");
+    case "meeting_approve":
+      return open("ondata.compiti.meeting.approve");
+    case "audit_watch":
+      return open("ondata.compiti.audit.open");
   }
 }
 
@@ -271,7 +342,7 @@ const needsConfirm = (s: TodoTransition) => !!s.confirm || warningsOf(s).length 
  * condizioni aperte) chiedono conferma con gli stessi avvisi; con il commento obbligatorio si apre il
  * campo. Bloccato, dice perché e porta dove si rimedia.
  */
-function StepAction({ it, onDone, secondary, primaryLink }: { it: TodoItem; onDone: (msg: string) => void; secondary?: ReactNode; primaryLink?: ReactNode }) {
+function StepAction({ it, onDone, secondary, primaryLink }: { it: TodoItem; onDone: (msg: DoneMsg) => void; secondary?: ReactNode; primaryLink?: ReactNode }) {
   const t = useT();
   const stateName = useStateName();
   const refresh = useRefreshTodo();
@@ -279,11 +350,19 @@ function StepAction({ it, onDone, secondary, primaryLink }: { it: TodoItem; onDo
   const [text, setText] = useState("");
   const step = it.step;
   const run = useMutation({
-    mutationFn: () => api.transition(it.id, step!.to, text.trim() || undefined),
-    onSuccess: () => {
+    mutationFn: async () => {
+      await api.transition(it.id, step!.to, text.trim() || undefined);
+      // Accettato il work package agile nasce l'epic sulla board del team: la conferma porta lì.
+      if (it.kind !== "wp") return null;
+      return (await dafareApi.bornEpics(it.id).catch(() => null))?.items[0] ?? null;
+    },
+    onSuccess: (epic) => {
       setAsking(false);
       setText("");
-      onDone(t("dafare.s.done", { key: it.key ?? it.title }));
+      // Ogni conferma porta dove si continua: l'epic appena nato, altrimenti la voce stessa.
+      if (epic) onDone({ text: t("ondata.compiti.done.epic", { key: epic.key, board: epic.board }), link: { label: t("ondata.compiti.done.addStories"), to: "/e/$key", params: { key: epic.key } } });
+      else if (it.key) onDone({ text: t("dafare.s.done", { key: it.key }), link: { label: t("ondata.compiti.done.open", { key: it.key }), to: "/e/$key", params: { key: it.key } } });
+      else onDone(t("dafare.s.done", { key: it.title }));
       refresh();
     },
   });

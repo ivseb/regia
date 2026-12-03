@@ -1,6 +1,7 @@
 // Mattoni di «Da fare» (DaFare.tsx e DaFareSezioni.tsx): sezione con titolo e numero, carta della
 // voce, etichetta, ancore della barra dei salti e ricarica dopo un'azione.
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 
@@ -21,7 +22,32 @@ export const SECTION_ID = {
   mentions: "da-fare-menzioni",
   config: "da-fare-configurazione",
   today: "da-fare-oggi",
+  // Verifica per compiti (DaFareSezioni.tsx).
+  risks: "da-fare-rischi",
+  meetings: "da-fare-sedute",
+  auditWatch: "da-fare-auditor-perimetro",
 } as const;
+
+/**
+ * La conferma dopo un'azione di «Da fare»: il testo e, quando il lavoro continua altrove, il link a
+ * dove si continua (verifica per compiti: «DEM-67: fatto.» senza link lasciava la persona senza strada).
+ */
+export type DoneMsg = string | { text: string; link?: { label: string; to: string; params?: Record<string, string> } };
+
+export function DoneNote({ msg }: { msg: DoneMsg }) {
+  if (!msg) return null;
+  if (typeof msg === "string") return <span className="ml-3 font-semibold text-ok">{msg}</span>;
+  return (
+    <span className="ml-3 inline-flex flex-wrap items-baseline gap-x-2" data-testid="dafare-fatto">
+      <span className="font-semibold text-ok">{msg.text}</span>
+      {msg.link && (
+        <Link to={msg.link.to as never} params={msg.link.params as never} className="font-semibold text-accent underline">
+          {msg.link.label}
+        </Link>
+      )}
+    </span>
+  );
+}
 
 /** Dopo un'azione si ricaricano la pagina, i numeri del menu e le code collegate. */
 export function useRefreshTodo() {

@@ -143,6 +143,7 @@ func TestAvvioDaFareConConferma(t *testing.T) {
 		}
 	}
 	u["admin"].do("PUT", "/api/v1/elements/"+id+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
+	e.setUpProject("pm", id)
 	it := e.find("pm", "requests", id)
 	st := stepOfItem(it)
 	if it == nil || it["kind"] != "start" || st["confirm"] != "start" {

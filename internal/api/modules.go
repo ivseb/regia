@@ -289,6 +289,13 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 	out.Active.Modules = on
 	out.Active.MenuProfile = s.menuProfile(ctx, p)
 	out.Active.Config = []engine.ConfigMineArea{}
+	if err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		out.Active.Committees, err = sitsInBody(ctx, tx, p.MemberID)
+		return err
+	}); err != nil {
+		s.log.Warn("organi della persona non disponibili", "errore", err, "request_id", requestID(ctx))
+	}
 	if !p.Can(rbac.TenantAdmin) {
 		err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 			mine, err := engine.ConfigOf(ctx, tx, engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions})

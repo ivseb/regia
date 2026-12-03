@@ -12,7 +12,8 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toBeVisible();
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
-  expect(await nav.locator(".nav-voce").count()).toBeLessThan(20);
+  // «Comitati» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
+  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(20);
   for (const name of ["Portafoglio", "Finanza e budget", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }

@@ -1,10 +1,12 @@
 // «Chi sei per Regia» in testa a «Da fare» (docs/sviluppo/lavoro.md): i profili della persona, letti
 // dai ruoli che ha davvero (internal/api/ruoli.go), e per ognuno il prossimo passo con il link alla
 // pagina da cui partire. Non nasconde niente: orienta. Senza profili invita alla visita guidata.
+// Dalla verifica per compiti i ruoli specialistici (rischi, conformità, DPO, auditor, architettura,
+// test, continuità, sicurezza, incidenti, documenti) e chi siede in un comitato hanno il proprio profilo.
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { dafareApi } from "../dafareApi";
+import { dafareApi, type BodyRole, type MyProfile } from "../dafareApi";
 import { useMe } from "../shell";
 import { moduleOn, type ModuleKey } from "../modules";
 import { useT } from "../i18n/react";
@@ -21,8 +23,31 @@ const PROFILES: Record<string, Profile> = {
   project_manager: { name: "dafare.ruolo.pm.name", next: "dafare.ruolo.pm.next", link: "dafare.ruolo.pm.link", to: "/progetti", module: "projects" },
   team: { name: "dafare.ruolo.team.name", next: "dafare.ruolo.team.next", link: "dafare.ruolo.team.link", to: "/delivery/board", module: "work" },
   finance: { name: "dafare.ruolo.finance.name", next: "dafare.ruolo.finance.next", link: "dafare.ruolo.finance.link", to: "/finanza", module: "demand" },
+  // Il nome e il passo dipendono dal posto nell'organo (bodyName, committeeNext).
+  committee: { name: "ondata.compiti.ruolo.committee.member", next: "ondata.compiti.ruolo.committee.next.member", link: "ondata.compiti.ruolo.committee.link", to: "/governance", module: "demand" },
+  risk: { name: "ondata.compiti.ruolo.risk.name", next: "ondata.compiti.ruolo.risk.next", link: "ondata.compiti.ruolo.risk.link", to: "/rischi", module: "grc" },
+  compliance: { name: "ondata.compiti.ruolo.compliance.name", next: "ondata.compiti.ruolo.compliance.next", link: "ondata.compiti.ruolo.compliance.link", to: "/conformita", module: "grc" },
+  dpo: { name: "ondata.compiti.ruolo.dpo.name", next: "ondata.compiti.ruolo.dpo.next", link: "ondata.compiti.ruolo.dpo.link", to: "/privacy", module: "grc" },
+  auditor: { name: "ondata.compiti.ruolo.auditor.name", next: "ondata.compiti.ruolo.auditor.next", link: "ondata.compiti.ruolo.auditor.link", to: "/audit-spazio", module: "grc" },
+  architect: { name: "ondata.compiti.ruolo.architect.name", next: "ondata.compiti.ruolo.architect.next", link: "ondata.compiti.ruolo.architect.link", to: "/architettura", module: "architecture" },
+  tester: { name: "ondata.compiti.ruolo.tester.name", next: "ondata.compiti.ruolo.tester.next", link: "ondata.compiti.ruolo.tester.link", to: "/test", module: "testing" },
+  continuity: { name: "ondata.compiti.ruolo.continuity.name", next: "ondata.compiti.ruolo.continuity.next", link: "ondata.compiti.ruolo.continuity.link", to: "/architettura/continuita", module: "continuity" },
+  security: { name: "ondata.compiti.ruolo.security.name", next: "ondata.compiti.ruolo.security.next", link: "ondata.compiti.ruolo.security.link", to: "/devsecops/vulnerabilita", module: "devsecops" },
+  incident: { name: "ondata.compiti.ruolo.incident.name", next: "ondata.compiti.ruolo.incident.next", link: "ondata.compiti.ruolo.incident.link", to: "/elenco/incidenti", module: "grc" },
+  knowledge: { name: "ondata.compiti.ruolo.knowledge.name", next: "ondata.compiti.ruolo.knowledge.next", link: "ondata.compiti.ruolo.knowledge.link", to: "/documenti", module: "knowledge" },
   assurance: { name: "dafare.ruolo.assurance.name", next: "dafare.ruolo.assurance.next", link: "dafare.ruolo.assurance.link", to: "/valutazioni", module: "demand" },
   requester: { name: "dafare.ruolo.requester.name", next: "dafare.ruolo.requester.next", link: "dafare.ruolo.requester.link", to: "/richieste/nuova", module: "demand" },
+};
+
+const BODY_NAME: Record<BodyRole["role"], Key> = {
+  chair: "ondata.compiti.ruolo.committee.chair",
+  secretary: "ondata.compiti.ruolo.committee.secretary",
+  member: "ondata.compiti.ruolo.committee.member",
+};
+const BODY_NEXT: Record<BodyRole["role"], Key> = {
+  chair: "ondata.compiti.ruolo.committee.next.chair",
+  secretary: "ondata.compiti.ruolo.committee.next.secretary",
+  member: "ondata.compiti.ruolo.committee.next.member",
 };
 
 export function ChiSeiPerRegia() {
@@ -31,9 +56,20 @@ export function ChiSeiPerRegia() {
   const id = useId();
   const q = useQuery({ queryKey: ["me", "profilo"], queryFn: dafareApi.profile, staleTime: 5 * 60_000 });
   if (!q.data) return null;
-  const list = q.data.profiles.filter((p) => PROFILES[p] && (!PROFILES[p].module || moduleOn(me, PROFILES[p].module!)));
-  const nameOf = (p: string) => (p === "team" && q.data.teams.length > 0 ? t("dafare.ruolo.team.named", { teams: q.data.teams.join(", ") }) : t(PROFILES[p].name));
-  const names = new Intl.ListFormat(getLang(), { type: "conjunction" }).format(list.map(nameOf));
+  const data: MyProfile = q.data;
+  const bodies = data.bodies ?? [];
+  const list = data.profiles.filter((p) => PROFILES[p] && (!PROFILES[p].module || moduleOn(me, PROFILES[p].module!)) && (p !== "committee" || bodies.length > 0));
+  const fmt = new Intl.ListFormat(getLang(), { type: "conjunction" });
+  // «Segretario del Comitato investimenti», più organi separati.
+  const nameOf = (p: string) =>
+    p === "team" && data.teams.length > 0
+      ? t("dafare.ruolo.team.named", { teams: data.teams.join(", ") })
+      : p === "committee"
+        ? fmt.format(bodies.map((b) => t(BODY_NAME[b.role] ?? BODY_NAME.member, { body: b.name })))
+        : t(PROFILES[p].name);
+  // Il passo è quello del posto più alto (l'elenco degli organi arriva già in quest'ordine).
+  const nextOf = (p: string) => (p === "committee" ? t(BODY_NEXT[bodies[0].role] ?? BODY_NEXT.member) : t(PROFILES[p].next));
+  const names = fmt.format(list.map(nameOf));
   return (
     <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
       <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
@@ -44,7 +80,7 @@ export function ChiSeiPerRegia() {
           {list.map((p) => (
             <li key={p} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-profile={p}>
               <span className="min-w-0">
-                <span className="font-semibold">{nameOf(p)}.</span> {t(PROFILES[p].next)}
+                <span className="font-semibold">{nameOf(p)}.</span> {nextOf(p)}
               </span>
               <Link to={PROFILES[p].to as never} className="touch-44 inline-flex items-center text-accent underline md:min-h-0">
                 {t(PROFILES[p].link)}
