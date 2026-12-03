@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../api";
+import { ApiError, api } from "../api";
 import { defaultsOf, payloadOf } from "../fields";
 import { Markdown } from "../markdown";
 import { catalogApi, type EntryView } from "../portalCatalogApi";
@@ -318,7 +318,9 @@ export function PortalNew({ type, draftId }: { type?: string; draftId?: string }
   if (!entry) return <p className="px-4 py-6 text-muted md:px-7">{t("lavoro.portal.noTypesAvailable")}</p>;
   // Una sola bozza per voce: «Inizia» riprende quella già aperta invece di aprirne un'altra.
   const draft = asked ?? (draftId ? undefined : portal.data.drafts.find((d) => d.entry === entry.key));
-  return <Wizard key={draft?.id ?? entry.key} entry={entry} portal={portal.data} draft={draft} resumed={!asked && !!draft} />;
+  // La chiave viene dall'indirizzo, non dai dati: il primo salvataggio crea la bozza e ricarica il portale, e il
+  // modulo non deve ripartire da capo (riportando indietro chi è già andato avanti, o svuotandosi).
+  return <Wizard key={draftId ?? entry.key} entry={entry} portal={portal.data} draft={draft} resumed={!asked && !!draft} />;
 }
 
 /** La richiesta in bozza da modificare: chiave, versione e cosa fare dopo il salvataggio (o l'annullamento). */
@@ -333,17 +335,19 @@ type EditTarget = {
   onDone: (saved: boolean, sent?: boolean) => void;
 };
 
-function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; portal: Portal; draft?: Pick<PortalDraft, "title" | "data"> & Partial<PortalDraft>; resumed?: boolean; edit?: EditTarget }) {
+function Wizard({ entry, portal, draft: draftNow, resumed: resumedNow, edit }: { entry: EntryView; portal: Portal; draft?: Pick<PortalDraft, "title" | "data"> & Partial<PortalDraft>; resumed?: boolean; edit?: EditTarget }) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const stepTitle = useStepTitle();
+  // La bozza di partenza: quella che arriva dopo (creata dal primo salvataggio) non cambia il modulo né l'avviso.
+  const [draft] = useState(draftNow);
+  const [resumed] = useState(resumedNow);
   const init = useMemo(() => formOf(draft), [draft]);
   // L'unità della persona (appartenenza alle unità organizzative) è già scelta; la bozza vince se l'ha cambiata.
   const fromProfile = !edit && !init.f.requesting_unit_id && !!portal.my_unit && portal.units.some((u) => u.key === portal.my_unit);
   const [f, setF] = useState<Form>(fromProfile ? { ...init.f, requesting_unit_id: portal.my_unit } : init.f ?? EMPTY);
   const [custom, setCustom] = useState<Record<string, unknown>>(() => ({ ...defaultsOf(entry.fields), ...init.custom }));
-  const [id, setId] = useState<string | null>(draft?.id ?? null);
   const std = new Set(entry.steps.flatMap((s) => s.fields.filter((x) => x.std).map((x) => x.key)));
   const steps = [
     { key: "cosa", label: t("lavoro.portal.stepWhat") },
@@ -369,10 +373,28 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
     }
     return { entry: entry.key, type: entry.type, title: f.title, data, step: s };
   };
+  // I salvataggi vanno in fila: il secondo «Avanti» non deve creare un'altra bozza mentre la prima nasce.
+  const idRef = useRef<string | null>(draft?.id ?? null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const persist = (b: ReturnType<typeof body>) => {
+    const run = queue.current.catch(() => undefined).then(async () => {
+      let d: PortalDraft;
+      try {
+        d = await reportApi.saveDraft(idRef.current, b);
+      } catch (e) {
+        // Bozza cancellata altrove (un'altra scheda): i dati sono qui, se ne apre una nuova.
+        if (!(e instanceof ApiError && e.status === 404 && idRef.current)) throw e;
+        d = await reportApi.saveDraft(null, b);
+      }
+      idRef.current = d.id;
+      return d;
+    });
+    queue.current = run;
+    return run;
+  };
   const save = useMutation({
-    mutationFn: (s: number) => reportApi.saveDraft(id, body(s)),
+    mutationFn: (s: number) => persist(body(s)),
     onSuccess: (d) => {
-      setId(d.id);
       setSaved(d.updated_at);
       qc.invalidateQueries({ queryKey: ["portal"] });
     },
@@ -395,8 +417,7 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
   });
   const send = useMutation({
     mutationFn: async () => {
-      const d = await reportApi.saveDraft(id, body(step));
-      setId(d.id);
+      const d = await persist(body(step));
       return reportApi.submitDraft(d.id);
     },
     onSuccess: (el) => {

@@ -20,8 +20,14 @@ async function prepara(playwright: Parameters<typeof apiAs>[0], baseURL: string)
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
   const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Lavoro del timesheet" });
   const dev = await apiAs(playwright, baseURL, "dev");
-  const week = pastWeek();
-  await call(dev.req, "POST", `/api/v1/work/elements/${item.key}/time`, { duration: "2h", date: week });
+  // Un altro test può aver già inviato la stessa settimana di Anna: se è bloccata se ne sceglie un'altra.
+  let week = pastWeek();
+  for (let i = 0; ; i++) {
+    const r = await dev.req.post(`/api/v1/work/elements/${item.key}/time`, { data: { duration: "2h", date: week } });
+    if (r.ok()) break;
+    expect(r.status() === 422 && i < 10, `POST tempo ${week}: ${r.status()} ${await r.text()}`).toBe(true);
+    week = pastWeek();
+  }
   await call(dev.req, "POST", "/api/v1/work/timesheet/submit", { week });
   return { admin, dev, week };
 }

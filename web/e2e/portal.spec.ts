@@ -44,3 +44,34 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await page.getByRole("link", { name: /portale richieste/ }).first().click();
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByRole("link", { name: new RegExp(`${key} ${title}`) })).toBeVisible();
 });
+
+test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e non doppiano la bozza", async ({ page }) => {
+  await login(page, "richiedente");
+  await page.goto("/portale");
+  await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("link", { name: "Inizia" }).first().click();
+  await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
+  // Se «Inizia» ha ripreso una bozza aperta da un altro test, si torna al primo passo.
+  const cosa = page.getByRole("heading", { name: "Cosa ti serve", level: 2 });
+  for (let i = 0; i < 6 && !(await cosa.isVisible()); i++) await page.getByRole("button", { name: "Indietro" }).click();
+  await expect(cosa).toBeVisible();
+  // La creazione della bozza tarda: intanto si va avanti di un altro passo.
+  await page.route("**/api/v1/portal/drafts", async (r) => {
+    if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 1500));
+    await r.continue();
+  });
+  const title = uniq("Bozza veloce");
+  await page.getByRole("textbox", { name: /In una riga, cosa ti serve/ }).fill(title);
+  const next = page.getByRole("button", { name: "Avanti" });
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
+  await next.click();
+  const avanti = page.getByRole("heading", { name: "Altri dettagli", level: 2 }).or(page.getByRole("heading", { name: "Controlla e invia", level: 2 }));
+  await expect(avanti).toBeVisible();
+  // Finito il salvataggio lento il modulo resta dov'è, con il titolo scritto.
+  await expect.poll(async () => (await call(page.request, "GET", "/api/v1/portal")).drafts.filter((d: { title: string }) => d.title === title).length, { timeout: 10_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await expect(avanti).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toHaveCount(0);
+  const mine = (await call(page.request, "GET", "/api/v1/portal")).drafts.filter((d: { title: string }) => d.title === title);
+  for (const d of mine) await page.request.delete(`/api/v1/portal/drafts/${d.id}`);
+});
