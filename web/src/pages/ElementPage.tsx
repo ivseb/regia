@@ -207,7 +207,10 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   return has("sintesi") ? "sintesi" : "attivita";
 }
 
-export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabKey; onTab: (t?: TabKey) => void }) {
+// Una chiave scritta a mano o in un link (DEM-12, WP-3; non un id né un codice di catalogo).
+const ELEMENT_KEY = /^[A-Za-z][A-Za-z0-9_]*-[1-9][0-9]*$/;
+
+export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: string; tab?: TabKey; onTab: (t?: TabKey) => void; path?: "/e/$key" | "/richieste/$key" }) {
   const t = useT();
   const tn = useTypeNames();
   const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
@@ -226,6 +229,11 @@ export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabK
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   if (!d) return <div className="px-4 py-6 md:px-7"><ErrorNote error={detail.error} /></div>;
   if (d.element.type === "page" && d.element.key) return <Navigate to="/documenti/$key" params={{ key: d.element.key }} replace />;
+  // Una chiave di prima (alias: l'elemento è stato rinumerato con il prefisso del tipo, es. PRJ-7 → WP-3):
+  // l'indirizzo passa alla chiave di oggi, senza una voce in più nella cronologia.
+  if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
+    return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
+  }
   const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab);
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
   // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
@@ -368,6 +376,12 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           )}{" "}
           / <span className="font-medium text-accent">{detail.application?.code ? <CatalogId code={detail.application.code} itemKey={el.key} /> : el.key || t("lavoro.elementpage.draft")}</span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
+          {detail.previous_keys && detail.previous_keys.length > 0 && (
+            <span data-testid="chiavi-precedenti" title={t("chiavi.precedenti.spiega")}>
+              {" · "}
+              {t("chiavi.precedenti.etichetta", { keys: detail.previous_keys.join(", ") })}
+            </span>
+          )}
         </span>
         {TERM_OF_TYPE[el.type] && <TermHint k={TERM_OF_TYPE[el.type]!} />}
         <span className="ml-auto flex flex-wrap items-center justify-end gap-2">

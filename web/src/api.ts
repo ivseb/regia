@@ -154,6 +154,8 @@ export type ElementDetail = {
   custom_fields?: FieldView[];
   /** Riservatezza della richiesta e chi la vede (riservatezzaApi.ts). */
   confidential?: Confidentiality;
+  /** Chiavi che l'elemento aveva prima della numerazione per tipo (WP-3 era PRJ-7). */
+  previous_keys?: string[];
 };
 
 // Architettura (sdlc.md §3-4): catalogo e analisi tecnica delle richieste.

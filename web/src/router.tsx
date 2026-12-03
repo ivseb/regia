@@ -405,7 +405,7 @@ const requestPageRoute = createRoute({
     const { key } = requestPageRoute.useParams();
     const { scheda } = requestPageRoute.useSearch();
     const navigate = requestPageRoute.useNavigate();
-    return <ElementPage key={key} refKey={key} tab={scheda} onTab={(t) => navigate({ search: { scheda: t }, replace: true })} />;
+    return <ElementPage key={key} refKey={key} tab={scheda} path="/richieste/$key" onTab={(t) => navigate({ search: { scheda: t }, replace: true })} />;
   },
 });
 // Configurazione → indice per obiettivo (casa unica delle impostazioni), caricato alla prima visita.
