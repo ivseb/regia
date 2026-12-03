@@ -112,7 +112,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     [lists, qc, current, search.q],
   );
 
-  const start = useMutation({ mutationFn: (s: SprintView) => workApi.startSprint(s.key), onSuccess: refresh, onError: (e) => setError(e) });
+  // L'errore dell'avvio sta accanto allo sprint a cui si riferisce, non in cima alla pagina.
+  const [startError, setStartError] = useState<{ key: string; error: unknown } | null>(null);
+  const start = useMutation({
+    mutationFn: (s: SprintView) => workApi.startSprint(s.key),
+    onMutate: () => setStartError(null),
+    onSuccess: refresh,
+    onError: (e, s) => setStartError({ key: s.key, error: e }),
+  });
 
   if (spaces.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   if (spaces.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={spaces.error} /></div>;
@@ -232,9 +239,13 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                         {t("lavoro.backlog.edit")}
                       </button>
                       {s.category === "todo" && (
-                        <button className="btn py-0.5 text-[12.5px]" disabled={start.isPending} onClick={() => start.mutate(s)}>
-                          {t("lavoro.backlog.startSprint")}
-                        </button>
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          {/* Con uno sprint già attivo nello spazio l'avvio non è possibile: il motivo sta accanto al pulsante. */}
+                          {active && <span className="text-[12px] text-muted" id={`avvio-${s.id}`}>{t("accordatura.c.backlog.avvioBloccato", { sprint: active.title })}</span>}
+                          <button className="btn py-0.5 text-[12.5px]" disabled={start.isPending || !!active} aria-describedby={active ? `avvio-${s.id}` : undefined} onClick={() => start.mutate(s)}>
+                            {t("lavoro.backlog.startSprint")}
+                          </button>
+                        </span>
                       )}
                       {s.category === "in_progress" && (
                         <button className="btn py-0.5 text-[12.5px]" onClick={() => setClosing(s)}>
@@ -242,13 +253,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                         </button>
                       )}
                       {(s.category === "todo" || s.category === "in_progress") && (
-                        <button className="text-[12px] text-accent underline" onClick={() => setCancelling(s)}>
+                        <button className="ml-4 border-l border-hair pl-4 text-[12px] text-danger underline" onClick={() => setCancelling(s)}>
                           {t("lavoro.backlog.cancelSprint")}
                         </button>
                       )}
                     </span>
                   )}
                 </div>
+                {startError?.key === s.key && <ErrorNote error={startError.error} />}
                 {s.goal && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.goal", { goal: s.goal })}</p>}
                 <ItemList list={s.id} items={lists.get(s.id) ?? []} d={d} drop={drop} dnd={dnd} narrow={narrow} destinations={destinations} onMove={moveTo} />
                 {d.can_work && s.category !== "done" && <QuickAdd spaceKey={current} sprint={s.key} target={s.title} footer types={d.create_types} />}

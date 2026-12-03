@@ -144,6 +144,8 @@ export function Login() {
               <button className={`btn justify-center py-2.5 ${ssoOn ? "" : "btn-primary"}`} disabled={login.isPending}>
                 {login.isPending ? t("auth.login.submitting") : ssoOn ? t("auth.login.withPassword") : t("auth.login.submit")}
               </button>
+              {/* Il recupero non c'è: l'amministratore manda da Persone e accessi il link per scegliere una nuova password. */}
+              <p className="m-0 text-[12.5px] text-muted">{t("accordatura.c.login.dimenticata")}</p>
             </>
           )}
         </form>

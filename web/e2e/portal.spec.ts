@@ -35,6 +35,8 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await expect(controlla).toBeVisible();
   await expect(page.getByText(title)).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
+  // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
+  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
 
   // Conferma: chiave assegnata, fase "Inviata" e la richiesta è tra "Le mie richieste".
   await expect(page).toHaveURL(/\/portale\/richieste\/DEM-\d+/);

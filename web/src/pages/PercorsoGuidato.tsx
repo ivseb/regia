@@ -120,7 +120,11 @@ function Progress({ p }: { p: Percorso }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-semibold tabular" data-testid="percorso-progress">{t("percorso.progress", { done: p.done, total: p.total })}</span>
+        <span className="font-semibold tabular" data-testid="percorso-progress">
+          {t("percorso.progress", { done: p.done, total: p.total })}
+          {/* Le tappe facoltative o non necessarie sono elencate ma non stanno nel conto: lo si dice. */}
+          {p.tappe.length > p.total && <span className="font-normal text-muted"> · {t("accordatura.c.percorso.fuoriConto", { count: p.tappe.length - p.total })}</span>}
+        </span>
         <div className="h-2 min-w-32 flex-1 bg-sel" aria-hidden="true">
           <div className="h-2 bg-ok" style={{ width: `${p.total ? (p.done / p.total) * 100 : 0}%` }} />
         </div>

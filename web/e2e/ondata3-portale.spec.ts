@@ -95,6 +95,8 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   await next.click();
   await expect(page.getByRole("heading", { name: "Controlla e invia", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
+  // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
+  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
   await expect(page).toHaveURL(/\/portale\/richieste\/[A-Z]+-\d+/);
   const key = /[A-Z]+-\d+$/.exec(new URL(page.url()).pathname)![0];
 

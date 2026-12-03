@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"time"
@@ -49,6 +50,11 @@ type todoDecision struct {
 	ReviewsOpen          int      `json:"reviews_open"`
 	ReviewsMandatoryOpen int      `json:"reviews_mandatory_open"`
 	RequirementsToAccept int      `json:"requirements_to_accept"`
+	// Dove va l'elemento a seconda dell'esito (fasi d'arrivo della regola con cui si è aperta la richiesta; vuoto se
+	// l'esito non sposta la fase): l'interfaccia lo dice sotto la motivazione.
+	ToApprove string `json:"to_approve,omitempty"`
+	ToReject  string `json:"to_reject,omitempty"`
+	ToDefer   string `json:"to_defer,omitempty"`
 }
 
 type todoReview struct {
@@ -404,9 +410,14 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	for i, it := range items {
 		stepIDs[i] = it.StepID
 	}
-	type meta struct{ subject, typ, body string }
+	type meta struct {
+		subject, typ, body string
+		rules              []byte
+	}
 	metas := map[string]meta{}
-	rows, err := tx.Query(ctx, `select st.id::text, rq.subject, t.key, coalesce(b.name, '')
+	rows, err := tx.Query(ctx, `select st.id::text, rq.subject, t.key, coalesce(b.name, ''),
+		coalesce((select v.rules from approval_policy_versions v where v.tenant_id = rq.tenant_id and v.policy_id = rq.policy_id and v.version = rq.policy_version),
+		         (select p.rules from approval_policies p where p.id = rq.policy_id))
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = rq.tenant_id and e.id = rq.element_id
@@ -419,7 +430,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	for rows.Next() {
 		var id string
 		var m meta
-		if err := rows.Scan(&id, &m.subject, &m.typ, &m.body); err != nil {
+		if err := rows.Scan(&id, &m.subject, &m.typ, &m.body, &m.rules); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -502,6 +513,12 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	for _, it := range items {
 		m := metas[it.StepID]
 		d := todoDecision{InboxItem: it, Subject: m.subject, Type: m.typ, Body: m.body, IsRequest: m.typ == "business_request"}
+		if m.subject == "stage_gate" && len(m.rules) > 0 {
+			var pol approval.Policy
+			if json.Unmarshal(m.rules, &pol) == nil {
+				d.ToApprove, d.ToReject, d.ToDefer = pol.Outcomes.Approve, pol.Outcomes.Reject, pol.Outcomes.Defer
+			}
+		}
 		if gp := gap[it.ElementID]; gp != nil {
 			d.ReviewsOpen, d.ReviewsMandatoryOpen, d.RequirementsToAccept = gp.open, gp.mandatory, gp.reqs
 		}

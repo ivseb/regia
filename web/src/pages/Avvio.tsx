@@ -8,7 +8,9 @@ import { ApiError } from "../api";
 import { avvioApi, MODEL_KEYS, type ModelParams, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type ItemKind, type ModelKey, type StepKey } from "../avvioApi";
 import { diffList, type Change } from "../casa/differenze";
 import type { Definition } from "../api";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { languageApi } from "../languageApi";
+import { LANGUAGES } from "../i18n/languages";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
@@ -67,6 +69,16 @@ function Steps() {
     mutationFn: (close: boolean) => (close ? avvioApi.close() : avvioApi.reopen()),
     onSuccess: (data) => qc.setQueryData(["avvio"], data),
   });
+  // «Va bene l'italiano»: conferma la lingua attuale come lingua dell'organizzazione, senza passare dal profilo.
+  const me = useMe().data;
+  const current = me?.language?.effective;
+  const confirmLang = useMutation({
+    mutationFn: () => languageApi.setTenant(current!),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["avvio"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
   if (state.isPending) return <Loading />;
   if (!state.data) return <ErrorNote error={state.error} />;
   const s = state.data;
@@ -101,9 +113,16 @@ function Steps() {
                   {st.not_needed ? t("configurazione.avvio.nonServe") : t(`configurazione.avvio.step.${st.key}.${st.done ? "done" : "todo"}` as Key, { count: Math.max(0, st.count) })}
                 </span>
               </div>
-              <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: t(`configurazione.avvio.step.${st.key}.title` as Key) })}>
-                {st.done ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
-              </Link>
+              <span className="flex flex-wrap gap-2">
+                {st.key === "organizzazione" && !st.done && current && (
+                  <button className="btn btn-primary" disabled={confirmLang.isPending} onClick={() => confirmLang.mutate()}>
+                    {t("accordatura.c.avvio.vaBene", { lingua: LANGUAGES.find((l) => l.key === current)?.name ?? current })}
+                  </button>
+                )}
+                <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: t(`configurazione.avvio.step.${st.key}.title` as Key) })}>
+                  {st.done ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
+                </Link>
+              </span>
             </li>
           );
         })}
@@ -130,7 +149,7 @@ function Steps() {
         )}
         {!complete && <span className="text-[12.5px] text-muted">{t("configurazione.avvio.richiudiDopo")}</span>}
       </div>
-      <ErrorNote error={toggle.error} />
+      <ErrorNote error={toggle.error ?? confirmLang.error} />
     </div>
   );
 }

@@ -21,7 +21,7 @@ export function AccessTodo() {
         {t("accessi.todo.title")}
         <span className="font-mono text-[12px] font-normal text-muted tabular">{items.length}</span>
       </h2>
-      <p className="m-0 text-[12.5px] text-muted">{t("accessi.todo.hint")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("accessi.todo.hint")} {t("accordatura.c.dafare.accessiAParte")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {[...campaigns.entries()].map(([n, c]) => (
           <li key={n} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-3">
