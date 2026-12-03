@@ -25,6 +25,7 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/status-reports/prefill", inTenant(s.prefillStatusReport))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/status-reports", inTenant(s.createStatusReport))
 	mux.HandleFunc("PUT /api/v1/demand/requests/{ref}/status-reports/schedule", inTenant(s.statusReportSchedule))
+	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/status-reports/ask-update", inTenant(s.askStatusUpdate))
 	mux.HandleFunc("GET /api/v1/status-reports/{id}", inTenant(s.getStatusReport))
 	mux.HandleFunc("PATCH /api/v1/status-reports/{id}", inTenant(s.updateStatusReport))
 	mux.HandleFunc("DELETE /api/v1/status-reports/{id}", inTenant(s.deleteStatusReport))
@@ -65,6 +66,19 @@ func (s *Server) listStatusReports(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) prefillStatusReport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.Prefill, error) {
 		return s.report.Preview(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("period_end"))
+	})
+}
+
+// askStatusUpdate: «Chiedi un aggiornamento a <PM>» (avviso al PM, con la nota facoltativa).
+func (s *Server) askStatusUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Note string `json:"note"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*report.AskUpdateResult, error) {
+		return s.report.AskUpdate(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Note)
 	})
 }
 

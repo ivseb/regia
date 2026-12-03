@@ -13,7 +13,7 @@ import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalRe
 import { useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
-import { CatalogIcon, EMPTY, FirstStep, ReviewStep, SponsorField, StepBody, entryFacts, formOf, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ReviewStep, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
@@ -314,13 +314,58 @@ export function PortalNew({ type, draftId }: { type?: string; draftId?: string }
   if (portal.error) return <div className="p-6"><ErrorNote error={portal.error} /></div>;
   if (!portal.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   const asked = portal.data.drafts.find((d) => d.id === draftId);
-  const entry = portal.data.entries.find((x) => x.key === (asked?.entry ?? type)) ?? portal.data.entries[0];
-  if (!entry) return <p className="px-4 py-6 text-muted md:px-7">{t("lavoro.portal.noTypesAvailable")}</p>;
-  // Una sola bozza per voce: «Inizia» riprende quella già aperta invece di aprirne un'altra.
-  const draft = asked ?? (draftId ? undefined : portal.data.drafts.find((d) => d.entry === entry.key));
+  const found = portal.data.entries.find((x) => x.key === (asked?.entry ?? type)) ?? portal.data.entries[0];
+  if (!found) return <p className="px-4 py-6 text-muted md:px-7">{t("lavoro.portal.noTypesAvailable")}</p>;
   // La chiave viene dall'indirizzo, non dai dati: il primo salvataggio crea la bozza e ricarica il portale, e il
   // modulo non deve ripartire da capo (riportando indietro chi è già andato avanti, o svuotandosi).
-  return <Wizard key={draftId ?? entry.key} entry={entry} portal={portal.data} draft={draft} resumed={!asked && !!draft} />;
+  return <PortalStart key={draftId ?? found.key} entry={found} portal={portal.data} draftId={draftId} asked={asked} />;
+}
+
+/**
+ * Con una bozza aperta della stessa voce si chiede prima se riprenderla o iniziarne una nuova: «Nuova richiesta» non
+ * deve riaprire (e far sovrascrivere) un bisogno diverso. La domanda si decide all'arrivo sulla voce: la bozza nuova,
+ * appena salvata dal modulo, non la fa ricomparire.
+ */
+function PortalStart({ entry: found, portal, draftId, asked }: { entry: EntryView; portal: Portal; draftId?: string; asked?: PortalDraft }) {
+  const [choose, setChoose] = useState(() => !draftId && portal.drafts.some((d) => d.entry === found.key));
+  // Nel portale non si chiedono i campi obbligatori solo per le fasi interne (es. il piano di rilascio).
+  const entry = portalEntry(found);
+  const open = portal.drafts.filter((d) => d.entry === entry.key);
+  if (choose && open.length > 0) return <ResumeOrNew entry={entry} drafts={open} onNew={() => setChoose(false)} />;
+  return <Wizard entry={entry} portal={portal} draft={asked} />;
+}
+
+/** «Riprendi «…»» oppure «Inizia una richiesta nuova»: la bozza aperta resta com'è finché non la si riprende. */
+function ResumeOrNew({ entry, drafts, onNew }: { entry: EntryView; drafts: PortalDraft[]; onNew: () => void }) {
+  const t = useT();
+  return (
+    <>
+      <PortalHeader path={`${t("lavoro.portal.path")} / ${entry.label.toLowerCase()}`} title={entry.label}>
+        {entry.description && <p className="m-0 max-w-2xl text-muted">{entry.description}</p>}
+      </PortalHeader>
+      <section className="flex max-w-3xl flex-col gap-4 px-4 pb-12 md:px-7" aria-label={t("ondata.compiti.c.portal.chooseTitle", { count: drafts.length })} data-testid="riprendi-o-nuova">
+        <h2 className="m-0 text-[20px] font-bold">{t("ondata.compiti.c.portal.chooseTitle", { count: drafts.length })}</h2>
+        <p className="m-0 max-w-2xl text-muted">{t("ondata.compiti.c.portal.chooseIntro")}</p>
+        <ul className="m-0 flex list-none flex-col p-0">
+          {drafts.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-3 border-b border-hair py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="min-w-0 font-semibold break-words">{d.title || t("lavoro.portal.untitled")}</span>
+                <span className="text-[12px] text-muted">{t("lavoro.portal.saved", { when: ago(d.updated_at) })}</span>
+              </span>
+              <Link to="/portale/nuova" search={{ tipo: d.entry, bozza: d.id }} className="btn no-underline">
+                {t("ondata.compiti.c.portal.resumeNamed", { title: d.title || t("lavoro.portal.untitled") })}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="btn btn-primary self-start" onClick={onNew}>
+          {t("ondata.compiti.c.portal.startNew")}
+        </button>
+        <Link to="/portale" className="touch-44 self-start text-[12px] text-muted underline">{t("lavoro.portal.backToPortal")}</Link>
+      </section>
+    </>
+  );
 }
 
 /** La richiesta in bozza da modificare: chiave, versione e cosa fare dopo il salvataggio (o l'annullamento). */
@@ -335,14 +380,13 @@ type EditTarget = {
   onDone: (saved: boolean, sent?: boolean) => void;
 };
 
-function Wizard({ entry, portal, draft: draftNow, resumed: resumedNow, edit }: { entry: EntryView; portal: Portal; draft?: Pick<PortalDraft, "title" | "data"> & Partial<PortalDraft>; resumed?: boolean; edit?: EditTarget }) {
+function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; portal: Portal; draft?: Pick<PortalDraft, "title" | "data"> & Partial<PortalDraft>; edit?: EditTarget }) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const stepTitle = useStepTitle();
   // La bozza di partenza: quella che arriva dopo (creata dal primo salvataggio) non cambia il modulo né l'avviso.
   const [draft] = useState(draftNow);
-  const [resumed] = useState(resumedNow);
   const init = useMemo(() => formOf(draft), [draft]);
   // L'unità della persona (appartenenza alle unità organizzative) è già scelta; la bozza vince se l'ha cambiata.
   const fromProfile = !edit && !init.f.requesting_unit_id && !!portal.my_unit && portal.units.some((u) => u.key === portal.my_unit);
@@ -471,7 +515,6 @@ function Wizard({ entry, portal, draft: draftNow, resumed: resumedNow, edit }: {
           <h2 ref={headingRef} tabIndex={-1} className="m-0 text-[20px] font-bold outline-none">
             {steps[step].label}
           </h2>
-          {resumed && <p role="status" className="m-0 border-l-2 border-accent pl-3 text-[13px] text-muted">{t("dafare.portal.resume")}</p>}
           {cur === "cosa" && <FirstStep entry={entry} f={f} set={set} extra={edit ? undefined : <SimilarBox text={f.title} />} />}
           {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}

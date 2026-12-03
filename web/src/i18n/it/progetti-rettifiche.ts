@@ -48,8 +48,8 @@ export default {
 
   "progetti.coerenza.title": "Cose che non tornano",
   "progetti.coerenza.wp_started_project_planning": {
-    one: "Un work package è già in corso ma il progetto è ancora in pianificazione: avvia l'esecuzione del progetto.",
-    other: "{count} work package sono già in corso ma il progetto è ancora in pianificazione: avvia l'esecuzione del progetto.",
+    one: "Un work package è già «{state}» ma il progetto è ancora in pianificazione: avvia l'esecuzione del progetto.",
+    other: "{count} work package sono già accettati o in corso ma il progetto è ancora in pianificazione: avvia l'esecuzione del progetto.",
   },
   "progetti.coerenza.open_wps_project_closed": {
     one: "Il progetto è chiuso o annullato ma un work package è ancora aperto: chiudilo o annullalo.",

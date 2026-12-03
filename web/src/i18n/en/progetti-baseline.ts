@@ -22,7 +22,7 @@ export default {
   "progetti.baseline.overTolerance": "Milestones beyond tolerance",
   "progetti.baseline.openPlan": "Go to the plan",
   "progetti.baseline.changeRequests": "Project change requests",
-  "progetti.baseline.ask": "Request a change",
+  "progetti.baseline.ask": "Open a change request",
   "progetti.baseline.askHelp": "An approved change request becomes the new baseline. Use it for a change of scope, budget or dates that does not arise on its own.",
   "progetti.baseline.askGo": "Send the change request",
   "progetti.baseline.titleLabel": "Title (optional)",

@@ -4,7 +4,7 @@ import { call, login, uniq } from "./fixtures";
 
 test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page }) => {
   await login(page, "richiedente");
-  // Una sola bozza per tipo: «Inizia» riprende quella già aperta, quindi si parte senza bozze.
+  // Si parte senza bozze: con una bozza aperta il portale chiederebbe prima se riprenderla.
   const portal = await call(page.request, "GET", "/api/v1/portal");
   // Un altro test del richiedente, in parallelo, può averla già cancellata: il 404 va bene.
   for (const d of portal.drafts) {
@@ -50,9 +50,11 @@ test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e 
   await page.goto("/portale");
   await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("link", { name: "Inizia" }).first().click();
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
-  // Se «Inizia» ha ripreso una bozza aperta da un altro test, si torna al primo passo.
+  // Se un altro test ha appena aperto una bozza della stessa voce, il portale chiede: si inizia una richiesta nuova.
   const cosa = page.getByRole("heading", { name: "Cosa ti serve", level: 2 });
-  for (let i = 0; i < 6 && !(await cosa.isVisible()); i++) await page.getByRole("button", { name: "Indietro" }).click();
+  const nuova = page.getByRole("button", { name: "Inizia una richiesta nuova" });
+  await expect(cosa.or(nuova)).toBeVisible();
+  if (await nuova.isVisible()) await nuova.click();
   await expect(cosa).toBeVisible();
   // La creazione della bozza tarda: intanto si va avanti di un altro passo.
   await page.route("**/api/v1/portal/drafts", async (r) => {

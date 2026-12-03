@@ -179,6 +179,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+b+"/{ref}/status-reports/prefill", inTenant(s.prefillStatusReport))
 	mux.HandleFunc("POST "+b+"/{ref}/status-reports", inTenant(s.createStatusReport))
 	mux.HandleFunc("PUT "+b+"/{ref}/status-reports/schedule", inTenant(s.statusReportSchedule))
+	mux.HandleFunc("POST "+b+"/{ref}/status-reports/ask-update", inTenant(s.askStatusUpdate))
 	// Il singolo report del progetto ha un prefisso dei progetti: resta raggiungibile anche con la
 	// domanda spenta (gli status report della richiesta stanno sotto il modulo demand).
 	pr := "/api/v1/project-reports"

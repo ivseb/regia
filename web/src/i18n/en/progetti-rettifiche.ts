@@ -49,8 +49,8 @@ export default {
 
   "progetti.coerenza.title": "Things that don't add up",
   "progetti.coerenza.wp_started_project_planning": {
-    one: "A work package is already in progress but the project is still in planning: start the project's execution.",
-    other: "{count} work packages are already in progress but the project is still in planning: start the project's execution.",
+    one: "A work package is already “{state}” but the project is still in planning: start the project's execution.",
+    other: "{count} work packages are already accepted or in progress but the project is still in planning: start the project's execution.",
   },
   "progetti.coerenza.open_wps_project_closed": {
     one: "The project is closed or cancelled but a work package is still open: close or cancel it.",

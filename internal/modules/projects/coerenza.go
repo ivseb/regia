@@ -36,7 +36,7 @@ type Coherence struct {
 	Code  string  `json:"code"`
 	Count int     `json:"count"`
 	Ref   *Ref    `json:"ref,omitempty"`   // la voce o la richiesta da aprire (la prima, se sono più)
-	State string  `json:"state,omitempty"` // la fase della richiesta
+	State string  `json:"state,omitempty"` // la fase della richiesta (o del primo work package partito)
 	Date  *string `json:"date,omitempty"`  // la data che non torna
 }
 
@@ -63,7 +63,7 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 		}
 	}
 	if pc == "todo" && len(started) > 0 {
-		out = append(out, Coherence{Code: "wp_started_project_planning", Count: len(started), Ref: itemRef(started[0])})
+		out = append(out, Coherence{Code: "wp_started_project_planning", Count: len(started), Ref: itemRef(started[0]), State: started[0].State})
 	}
 	if (pc == "done" || pc == "cancelled") && len(open) > 0 {
 		out = append(out, Coherence{Code: "open_wps_project_closed", Count: len(open), Ref: itemRef(open[0])})

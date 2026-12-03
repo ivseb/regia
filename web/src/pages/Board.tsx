@@ -7,7 +7,7 @@
 // card si spostano dal loro menu.
 import { EntitySelect, Select } from "../select";
 import { EmptyState } from "../emptyState";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
@@ -27,6 +27,8 @@ import { useStateName } from "../stateLabels";
 import { tr, type Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { CreateAssistant } from "./CreateAssistant";
+
+const IncomingLine = lazy(() => import("./progetti/IncomingWork").then((m) => ({ default: m.IncomingLine })));
 
 export type BoardSearch = { spazio?: string; sprint?: string; q?: string; corsie?: Swimlane };
 
@@ -279,6 +281,10 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       <div className="flex flex-wrap items-center gap-2 px-4 pt-2 pb-1 md:px-7">
         <MineChip q={search.q} onChange={(q) => onSearch({ ...search, spazio: current, q })} />
       </div>
+      {/* I work package che i progetti hanno proposto al team, da accettare (il modulo dei progetti si carica a parte). */}
+      <Suspense fallback={null}>
+        <IncomingLine spaceKey={current} />
+      </Suspense>
       {b && !b.can_work && <ReadOnlyBanner what={t("lavoro.board.readOnly")} from={b.access_from} lead={b.lead} />}
       {board.error &&!(board.error instanceof ApiError && board.error.span) && (
         <div className="px-4 pt-3 md:px-7">

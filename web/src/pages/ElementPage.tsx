@@ -123,6 +123,7 @@ const WorkPackagesTab = lazy(() => import("./progetti/ProjectTables").then((m) =
 const MilestonesTab = lazy(() => import("./progetti/ProjectTables").then((m) => ({ default: m.MilestonesTab })));
 const PlanItemPanel = lazy(() => import("./progetti/PlanItemPanel").then((m) => ({ default: m.PlanItemPanel })));
 const RequestProjectBanner = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })));
+const WorkDoneNow = lazy(() => import("./LavoroFinito").then((m) => ({ default: m.WorkDoneNow })));
 const ApplicationProjects = lazy(() => import("./progetti/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })));
 const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 
@@ -266,6 +267,11 @@ export function ElementPage({ refKey, tab, onTab }: { refKey: string; tab?: TabK
         </aside>
         <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
           {(d.element.type === "business_request" || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni"} />}
+          {(d.element.type === "epic" || d.element.type === "work_package") && (
+            <Suspense fallback={null}>
+              <WorkDoneNow detail={d} />
+            </Suspense>
+          )}
           <CardAssistantGate detail={d} onTab={onTab} />
           {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. */}
           {active !== "sintesi" && <Description detail={d} />}

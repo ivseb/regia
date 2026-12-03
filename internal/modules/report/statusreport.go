@@ -188,6 +188,10 @@ type List struct {
 	// Project: la richiesta è confluita in un progetto (progetti, passo 6): gli status report ora
 	// sono lì; quelli della richiesta restano consultabili.
 	Project *ProjectLink `json:"project,omitempty"`
+	// Managers: i PM (o i demand manager) a cui va «Chiedi un aggiornamento»; CanAskUpdate: chi guarda
+	// può chiederlo (chiedi_aggiornamento.go).
+	Managers     []string `json:"managers"`
+	CanAskUpdate bool     `json:"can_ask_update"`
 }
 
 // ProjectLink è il progetto in cui la richiesta è confluita, con l'ultimo report inviato.
@@ -289,6 +293,12 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	out.Schedule, err = s.schedule(ctx, tx, el, st, c.today)
 	if err != nil {
 		return nil, err
+	}
+	if out.CanAskUpdate, out.Managers, err = s.canAskUpdate(ctx, tx, actor, el.ID); err != nil {
+		return nil, err
+	}
+	if out.Managers == nil {
+		out.Managers = []string{}
 	}
 	if el.TypeKey == requestType {
 		pid, err := projectOf(ctx, tx, el.ID)

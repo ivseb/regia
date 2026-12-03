@@ -22,7 +22,7 @@ export default {
   "progetti.baseline.overTolerance": "Milestone oltre la tolleranza",
   "progetti.baseline.openPlan": "Vai al piano",
   "progetti.baseline.changeRequests": "Change request del progetto",
-  "progetti.baseline.ask": "Chiedi una variazione",
+  "progetti.baseline.ask": "Apri una change request (variazione)",
   "progetti.baseline.askHelp": "Una change request approvata diventa la nuova baseline. Serve per un cambio di perimetro, di budget o di date che non nasce da solo.",
   "progetti.baseline.askGo": "Invia la change request",
   "progetti.baseline.titleLabel": "Titolo (facoltativo)",

@@ -148,6 +148,8 @@ export function Describe({ n }: { n: Notification }) {
           const overall = rag === "green" || rag === "amber" || rag === "red" ? t(`lavoro.notifications.rag.${rag}` as Key) : "";
           return R("report.submitted", { overall });
         }
+        case "update_requested":
+          return <Rich k="ondata.compiti.c.report.notify" slots={{ actor, key, quote }} />;
       }
       return R("report.plain");
     case "requirement":

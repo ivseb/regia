@@ -1,0 +1,80 @@
+package projects
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// In attesa dell'accettazione (verifica per compiti, PM dopo «Coinvolgi il team»; migrazione: nessuna).
+//
+// Il work package proposto resta in una fase «da fare» e il PM vede solo «Annulla»: la scheda deve dire
+// chi deve muoversi. Il work package aspetta il responsabile quando, dalla fase attuale, il passaggio
+// verso il lavoro (una fase «in corso») è riservato al referente del team o al contatto del fornitore:
+// lo dice il processo in uso, non il nome della fase. Chi aspetta sono i titolari di quei ruoli sul
+// work package (il referente del team lo mette la scelta del team).
+
+// Awaiting: chi deve accettare il work package e di quale team.
+type Awaiting struct {
+	Who  []string `json:"who"`
+	Team *string  `json:"team"`
+}
+
+var acceptRoles = []string{"team_lead", RoleSupplierContact}
+
+// awaitingOf restituisce chi deve accettare il work package (nil se non aspetta nessuno).
+func (s *Service) awaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element, it *Item) (*Awaiting, error) {
+	if it.Kind != TypeWorkPackage || it.StateCategory != "todo" || el.ProcessVersionID == nil {
+		return nil, nil
+	}
+	var raw []byte
+	if err := tx.QueryRow(ctx, `select definition from process_versions where id = $1`, *el.ProcessVersionID).Scan(&raw); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var w engine.Workflow
+	if json.Unmarshal(raw, &w) != nil {
+		return nil, nil
+	}
+	states, _, err := s.eng.Phases(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	category := map[string]string{}
+	for _, st := range states {
+		category[strings.ToLower(st.Name)] = st.Category
+	}
+	waiting := false
+	for _, tr := range w.Transitions {
+		if tr.System || category[strings.ToLower(tr.To)] != "in_progress" {
+			continue
+		}
+		from := slices.ContainsFunc(tr.From, func(f string) bool { return strings.EqualFold(f, el.State) || f == "*" })
+		if from && slices.ContainsFunc(tr.Roles, func(r string) bool { return slices.Contains(acceptRoles, r) }) {
+			waiting = true
+			break
+		}
+	}
+	if !waiting {
+		return nil, nil
+	}
+	sh, err := engine.Stakeholders(ctx, tx, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &Awaiting{Who: []string{}, Team: it.Team}
+	for _, x := range sh {
+		if slices.Contains(acceptRoles, x.Role) && x.Name != "" && !slices.Contains(out.Who, x.Name) {
+			out.Who = append(out.Who, x.Name)
+		}
+	}
+	return out, nil
+}
