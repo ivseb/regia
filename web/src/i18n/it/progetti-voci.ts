@@ -27,6 +27,7 @@ export default {
   "progetti.voci.epic.title": "Epic sulla board del team",
   "progetti.voci.epic.none": "Nessuna epic.",
   "progetti.voci.epic.needTeam": "Scegli il team per poter creare l'epic sulla sua board.",
+  "progetti.voci.epic.where": "Il lavoro del team si fa sull'epic: aprila per aggiungere le story e seguirle sulla board del team.",
   "progetti.voci.epic.create": "Crea l'epic sulla board del team",
   "progetti.voci.activities.title": "Attività",
   "progetti.voci.activities.none": "Nessuna attività.",

@@ -158,6 +158,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
           {item.epics.map((e) => (
             <Link key={e.id} to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">{e.key} · {e.title}</Link>
           ))}
+          {item.epics.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.epic.where")}</p>}
           {canEdit && item.epics.length === 0 && (item.team_id ? (
             <button className="btn self-start touch-44" disabled={busy} onClick={() => run(() => projectsApi.createEpic(item.id))}>{t("progetti.voci.epic.create")}</button>
           ) : (

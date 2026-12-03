@@ -1,11 +1,12 @@
 // Schede «Work package» e «Milestone» del progetto, come tabelle (sul telefono, schede), con le date
 // della baseline in vigore e lo scostamento calcolato dal server.
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectKeys, projectsApi, type DeliveryMode, type PlanItem, type ProjectPlan } from "../../projectsApi";
 import { EmptyState } from "../../emptyState";
 import { Select } from "../../select";
-import { ErrorNote, Loading, date } from "../../ui";
+import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { ConflictChip, ItemLink, PendingChip, ProgressBar, useConflictText } from "./shared";
 
@@ -36,6 +37,93 @@ function BaselineCell({ i, hasBaseline }: { i: PlanItem; hasBaseline: boolean })
 const th = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
 const td = "border-b border-hair px-2 py-2 align-top";
 
+/**
+ * Il passo che manca a un work package per far lavorare chi lo realizza, con dove si fa: lo stesso
+ * percorso del processo di partenza (work_package_standard.json) e del pannello della voce
+ * (PlanItemPanel.tsx). Il work package si apre sulla scheda «Dettagli», dove ci sono le azioni.
+ */
+function NextStep({ i, activities }: { i: PlanItem; activities: number }) {
+  const t = useT();
+  const link = (text: string, to = i.key) => (
+    <Link to="/e/$key" params={{ key: to }} className="text-accent underline">
+      {text}
+    </Link>
+  );
+  if (i.state_category === "done" || i.state_category === "cancelled") return <span className="text-muted">{t("progetti.common.none")}</span>;
+  if (!i.delivery_mode) return link(t("progetti.tables.next.chooseMode"));
+  if (i.delivery_mode === "supplier") return i.supplier_id ? link(t("progetti.tables.next.claims")) : link(t("progetti.tables.next.chooseSupplier"));
+  if (i.delivery_mode === "waterfall")
+    return activities > 0 ? link(t("progetti.tables.next.activities", { count: activities })) : link(t("progetti.tables.next.addActivities"));
+  // Agile: il lavoro si fa sull'epic della board del team, dopo che il team ha accettato.
+  if (i.epics.length > 0) return link(t("progetti.tables.next.board", { key: i.epics[0].key }), i.epics[0].key);
+  if (!i.team_id && !i.assignee_id) return link(t("progetti.tables.next.chooseTeam"));
+  if (i.state_category === "todo") {
+    return i.state === "Proposto" ? (
+      <span className="text-muted">{t("progetti.tables.next.waiting", { who: i.team ?? i.assignee ?? "" })}</span>
+    ) : (
+      link(t("progetti.tables.next.involve"))
+    );
+  }
+  return link(t("progetti.tables.next.createEpic"));
+}
+
+/** «Aggiungi un work package» direttamente dalla scheda: nome e modo di consegna; il resto nel suo pannello. */
+function AddWorkPackage({ refKey }: { refKey: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [title, setTitle] = useState("");
+  const [mode, setMode] = useState<DeliveryMode>("agile");
+  const add = useInvioUnico({
+    mutationFn: () => projectsApi.createItem(refKey, { kind: "work_package", title: title.trim(), delivery_mode: mode }),
+    onSuccess: () => {
+      setTitle("");
+      qc.invalidateQueries({ queryKey: projectKeys.plan(refKey) });
+      qc.invalidateQueries({ queryKey: projectKeys.overview(refKey) });
+    },
+  });
+  return (
+    <form
+      className="flex flex-col gap-2 border-t border-hair pt-4"
+      aria-label={t("progetti.tables.wpAdd")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (title.trim()) add.mutate();
+      }}
+    >
+      <h3 className="label m-0 text-muted">{t("progetti.tables.wpAdd")}</h3>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-[12.5px] text-muted">{t("progetti.tables.wpAddTitle")}</span>
+          <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 sm:w-48">
+          <span className="text-[12.5px] text-muted">{t("progetti.tables.wpAddMode")}</span>
+          <Select value={mode} onChange={(e) => setMode(e.target.value as DeliveryMode)}>
+            <option value="agile">{t("progetti.common.mode.agile")}</option>
+            <option value="waterfall">{t("progetti.common.mode.waterfall")}</option>
+            <option value="supplier">{t("progetti.common.mode.supplier")}</option>
+          </Select>
+        </label>
+        <button className="btn btn-primary touch-44" disabled={!title.trim() || add.isPending}>
+          {t("progetti.tables.wpAddButton")}
+        </button>
+      </div>
+      <ErrorNote error={add.error} />
+    </form>
+  );
+}
+
+/** In testa alla scheda: come un work package diventa lavoro, e perché le chiavi sono della serie PRJ. */
+function WorkPackagesHow() {
+  const t = useT();
+  return (
+    <div className="flex max-w-3xl flex-col gap-1 border-l-2 border-accent pl-3 text-[13px]" data-testid="wp-come">
+      <p className="m-0">{t("progetti.tables.wpHow")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("progetti.tables.wpKeys")}</p>
+    </div>
+  );
+}
+
 export function WorkPackagesTab({ refKey }: { refKey: string }) {
   const t = useT();
   const conflictText = useConflictText();
@@ -45,7 +133,16 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const plan: ProjectPlan = q.data;
   const all = plan.items.filter((i) => i.kind === "work_package");
-  if (all.length === 0) return <EmptyState title={t("progetti.tables.wpEmptyTitle")} text={t("progetti.tables.wpEmptyText")} />;
+  if (all.length === 0)
+    return (
+      <div className="flex flex-col gap-4">
+        <WorkPackagesHow />
+        <EmptyState title={t("progetti.tables.wpEmptyTitle")} text={t("progetti.tables.wpEmptyText")} />
+        {plan.can_edit && <AddWorkPackage refKey={refKey} />}
+      </div>
+    );
+  const acts = new Map<string, number>();
+  for (const x of plan.items) if (x.kind === "plan_activity" && x.parent_id) acts.set(x.parent_id, (acts.get(x.parent_id) ?? 0) + 1);
   const phase = new Map(plan.phases.map((p) => [p.id, p.name]));
   const items = all.filter((i) => !mode || i.delivery_mode === mode);
   const none = t("progetti.common.none");
@@ -53,6 +150,7 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
   const modeOf = (i: PlanItem) => (i.delivery_mode ? t(`progetti.common.mode.${i.delivery_mode}`) : none);
   return (
     <div className="flex flex-col gap-4">
+      <WorkPackagesHow />
       <div className="flex max-w-xs flex-col gap-1">
         <label className="label text-muted" htmlFor="wp-mode">
           {t("progetti.tables.filterMode")}
@@ -70,7 +168,6 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
           <table className="hidden w-full border-collapse text-[13px] md:table" aria-label={t("progetti.tables.wpList")}>
             <thead>
               <tr>
-                <th className={th}>{t("progetti.tables.key")}</th>
                 <th className={th}>{t("progetti.tables.title")}</th>
                 <th className={th}>{t("progetti.tables.phase")}</th>
                 <th className={th}>{t("progetti.tables.mode")}</th>
@@ -79,16 +176,25 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
                 <th className={th}>{t("progetti.tables.planned")}</th>
                 <th className={th}>{t("progetti.tables.baseline")}</th>
                 <th className={th}>{t("progetti.tables.state")}</th>
-                <th className={th}>{t("progetti.fornitori.pending.column")} · {t("progetti.fornitori.conflict.column")}</th>
               </tr>
             </thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
-                  <td className={td}>
-                    <ItemLink itemKey={i.key} />
+                  <td className={`${td} min-w-[200px]`}>
+                    <ItemLink itemKey={i.key} title={i.title} className="font-semibold" />
+                    <span className="block text-[12.5px]">
+                      <span className="text-muted">{t("progetti.tables.next.column")}: </span>
+                      <NextStep i={i} activities={acts.get(i.id) ?? 0} />
+                    </span>
+                    {/* SAL da accettare e conflitti sull'applicazione: sotto il titolo, così la tabella sta nella colonna. */}
+                    {(i.claims_pending > 0 || (i.conflicts?.length ?? 0) > 0) && (
+                      <span className="mt-1 flex flex-wrap gap-1.5">
+                        <PendingChip count={i.claims_pending} />
+                        <ConflictChip conflicts={i.conflicts ?? []} />
+                      </span>
+                    )}
                   </td>
-                  <td className={`${td} font-semibold`}>{i.title}</td>
                   <td className={td}>{(i.phase_id && phase.get(i.phase_id)) || t("progetti.common.noPhase")}</td>
                   <td className={td}>{modeOf(i)}</td>
                   <td className={td}>{owner(i)}</td>
@@ -101,12 +207,6 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
                   <td className={`${td} tabular whitespace-nowrap`}>{range(i, none)}</td>
                   <td className={td}><BaselineCell i={i} hasBaseline={plan.baseline != null} /></td>
                   <td className={td}>{i.state}</td>
-                  <td className={td}>
-                    <span className="flex flex-wrap gap-1.5">
-                      <PendingChip count={i.claims_pending} />
-                      <ConflictChip conflicts={i.conflicts ?? []} />
-                    </span>
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -119,6 +219,9 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
                   <span className="text-[12.5px] text-muted">{i.state}</span>
                 </div>
                 <span className="font-semibold">{i.title}</span>
+                <span className="text-[12.5px]">
+                  {t("progetti.tables.next.column")}: <NextStep i={i} activities={acts.get(i.id) ?? 0} />
+                </span>
                 <span className="text-[12.5px] text-muted">
                   {modeOf(i)} · {(i.phase_id && phase.get(i.phase_id)) || t("progetti.common.noPhase")} · {owner(i)}
                 </span>
@@ -141,6 +244,7 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
           </ul>
         </>
       )}
+      {plan.can_edit && <AddWorkPackage refKey={refKey} />}
     </div>
   );
 }

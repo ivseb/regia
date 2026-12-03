@@ -114,6 +114,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
         </dl>
       )}
       <ErrorNote error={assign.error} />
+      {d.kind === "epic" && d.space && canWrite && <AddStory epicKey={refKey} spaceKey={d.space.key} onDone={refresh} />}
       {d.kind === "epic" && d.progress && (
         <div className="flex flex-col gap-1">
           <ProgressBar percent={d.progress.percent} label={t("lavoro.worksections.progress", { percent: d.progress.percent })} />
@@ -172,6 +173,40 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
         </>
       )}
     </Side>
+  );
+}
+
+/**
+ * «Aggiungi una story» sull'epic: il lavoro di un work package agile nasce qui (o dalla board del team),
+ * senza dover sapere in che spazio andare.
+ */
+function AddStory({ epicKey, spaceKey, onDone }: { epicKey: string; spaceKey: string; onDone: () => void }) {
+  const t = useT();
+  const [title, setTitle] = useState("");
+  const add = useInvioUnico({
+    mutationFn: () => workApi.createItem(spaceKey, { type: "story", title: title.trim(), parent: epicKey }),
+    onSuccess: () => {
+      setTitle("");
+      onDone();
+    },
+  });
+  return (
+    <form
+      className="flex flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (title.trim()) add.mutate();
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        <span className="text-[12.5px] text-muted">{t("lavoro.worksections.addStory")}</span>
+        <input className="field py-1" value={title} placeholder={t("lavoro.worksections.addStoryPlaceholder")} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <button className="btn self-start py-1 text-[12.5px]" disabled={!title.trim() || add.isPending}>
+        {t("lavoro.worksections.addStoryButton")}
+      </button>
+      <ErrorNote error={add.error} />
+    </form>
   );
 }
 
