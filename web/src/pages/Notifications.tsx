@@ -1,4 +1,5 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useState, type ReactNode } from "react";
+import { SECTION_ID } from "./DaFareParti";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab, type Notification, type NotificationKind, type NotificationPrefs } from "../api";
@@ -394,6 +395,25 @@ function moduleOfKind(kind: NotificationKind): UiModule | undefined {
   }
 }
 
+/**
+ * Gli avvisi che corrispondono a un'azione ancora aperta in «Da fare» (stessa decisione, stessa settimana di timesheet
+ * da approvare, stessa modifica da approvare, stessa menzione non letta): dicono la sezione dove si trova.
+ */
+const InTodo = createContext<(n: Notification) => string | null>(() => null);
+
+function useInTodo(enabled: boolean): (n: Notification) => string | null {
+  const todo = useQuery({ queryKey: ["todo"], queryFn: dafareApi.todo, enabled, staleTime: 30_000 });
+  const d = todo.data;
+  return (n) => {
+    if (!d) return null;
+    if (n.kind === "approval" && n.element_key && d.decisions.some((x) => x.element_key === n.element_key)) return SECTION_ID.decisions;
+    if (n.kind === "timesheet" && n.payload.event === "submitted" && d.time.some((w) => w.kind === "approve" && w.week === str(n.payload.week) && w.member_id === str(n.payload.member_id))) return SECTION_ID.time;
+    if (n.kind === "config_change" && d.config_proposals.some((p) => p.id === str(n.payload.proposal_id))) return SECTION_ID.config;
+    if (n.kind === "mention" && !n.read_at && d.mentions.some((m) => m.id === n.id)) return SECTION_ID.mentions;
+    return null;
+  };
+}
+
 function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void }) {
   const t = useT();
   const unread = !n.read_at;
@@ -417,6 +437,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
     </>
   );
   const cls = `flex items-start gap-3 px-4 py-2.5 md:px-7 no-underline text-fg hover:bg-sel/60`;
+  const where = useContext(InTodo)(n);
   return (
     <li className="border-b border-hair">
       {n.kind === "ai" && n.payload.event === "wiki_failed" ? (
@@ -471,6 +492,13 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <button className={`${cls} w-full text-left`} onClick={() => onOpen(n)}>
           {body}
         </button>
+      )}
+      {where && (
+        <p className="m-0 px-4 pb-2 text-[12.5px] md:pl-[3.25rem] md:pr-7">
+          <Link to="/da-fare" hash={where} className="touch-44 inline-flex items-center font-semibold text-accent underline md:min-h-0">
+            {t("accordatura.c.attivita.inDaFare")}
+          </Link>
+        </p>
       )}
     </li>
   );
@@ -588,6 +616,7 @@ export function Notifications() {
       qc.invalidateQueries({ queryKey: ["todo"] });
     },
   });
+  const inTodo = useInTodo(!portal);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const silencedIds = new Set(silenced.data?.items ?? []);
 
@@ -601,7 +630,7 @@ export function Notifications() {
   for (const d of perDay) groups.push({ day: d.day, groups: groupByElement(d.items) });
 
   return (
-    <>
+    <InTodo.Provider value={inTodo}>
       <PageHeader
         path={portal ? t("shell.portal.name") : t("dafare.act.path")}
         title={portal ? t("ondata2.c.notif.portalTitle") : t("dafare.nav.activity")}
@@ -619,7 +648,7 @@ export function Notifications() {
           </>
         }
       />
-      <p className="m-0 max-w-3xl px-4 pb-3 text-[13px] text-muted md:px-7">{portal ? t("ondata2.c.notif.portalIntro") : t("dafare.act.intro")}</p>
+      <p className="m-0 max-w-3xl px-4 pb-3 text-[13px] text-muted md:px-7">{portal ? t("ondata2.c.notif.portalIntro") : t("accordatura.c.attivita.intro")}</p>
       <div role="tablist" aria-label={t("lavoro.notifications.filter")} className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7">
         {[false, true].map((u) => (
           <button
@@ -662,7 +691,7 @@ export function Notifications() {
         </div>
       )}
       <Preferences />
-    </>
+    </InTodo.Provider>
   );
 }
 

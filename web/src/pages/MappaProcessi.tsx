@@ -13,6 +13,16 @@ import type { Key } from "../i18n/core";
 
 type T = ReturnType<typeof useT>;
 
+/** Prima i processi del lavoro di tutti i giorni, nell'ordine in cui nasce una richiesta; poi gli altri in ordine alfabetico. */
+const FIRST = ["business_request", "project", "work_package", "epic", "story"];
+function mapOrder(list: MapProcess[]): MapProcess[] {
+  const rank = (p: MapProcess) => {
+    const i = FIRST.indexOf(p.type_key);
+    return i < 0 ? FIRST.length : i;
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
 export function MappaProcessi() {
   const t = useT();
   const me = useMe();
@@ -48,7 +58,7 @@ export function MappaProcessi() {
         {q.isPending && <Loading />}
         {!q.isPending && !q.data && <ErrorNote error={q.error} />}
         {q.data && q.data.processes.length === 0 && <p className="m-0 text-muted" role="status" data-testid="mappa-vuota">{t("mappa.vuota")}</p>}
-        {q.data?.processes.map((p) => <ProcessMapView key={p.key} p={p} canConfig={canConfig} />)}
+        {mapOrder(q.data?.processes ?? []).map((p) => <ProcessMapView key={p.key} p={p} canConfig={canConfig} />)}
         {q.data && q.data.unpublished.length > 0 && (
           <section className="flex flex-col gap-1" data-testid="mappa-non-pubblicati">
             <h2 className="m-0 text-[16px] font-bold">{t("mappa.nonPubblicati")}</h2>

@@ -171,13 +171,21 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
   return out;
 }
 
-/** Chiave di un elemento: link con lo stato, barrata se chiuso. */
+/** Collegamento a un elemento: «Nome (CHIAVE)», barrato se chiuso; la fase sta nel suggerimento, non nel testo. */
 function ElementRef({ k, info }: { k: string; info?: RefInfo }) {
   const closed = info?.state_category === "done" || info?.state_category === "cancelled";
+  const tip = info ? [info.type_name ? `${info.type_name}: ${info.title}` : info.title, info.state].filter(Boolean).join(" · ") : undefined;
+  const mute = closed ? "text-muted line-through" : "";
   return (
-    <Link to="/e/$key" params={{ key: k }} title={info ? (info.type_name ? `${info.type_name}: ${info.title}` : info.title) : undefined} className="whitespace-nowrap no-underline">
-      <span className={`font-mono text-[0.92em] ${closed ? "text-muted line-through" : "text-accent"}`}>{k}</span>
-      {info?.state && <span className="text-[0.85em] text-muted"> · {info.state}</span>}
+    <Link to="/e/$key" params={{ key: k }} title={tip} className="no-underline">
+      {info?.title ? (
+        <>
+          <span className={`${closed ? "text-muted line-through" : "text-fg"} underline decoration-hair underline-offset-2`}>{info.title}</span>
+          <span className={`font-mono text-[0.85em] ${mute || "text-accent"}`}> ({k})</span>
+        </>
+      ) : (
+        <span className={`font-mono text-[0.92em] ${closed ? "text-muted line-through" : "text-accent"}`}>{k}</span>
+      )}
     </Link>
   );
 }

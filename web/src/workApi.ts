@@ -87,6 +87,8 @@ export type Board = {
   priorities: Option[];
   /** I tipi della board che si possono creare, nell'ordine della board. */
   create_types: CreateType[];
+  /** Le fasi del processo di ogni tipo della board: di una card si offrono solo le colonne che il suo processo ha. */
+  type_states?: Record<string, string[]>;
   sprints: SprintRef[];
   sprint: SprintRef | null;
   can_manage: boolean;

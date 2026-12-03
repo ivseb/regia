@@ -1389,7 +1389,12 @@ function ControlledPanel({ d, showApproved, onToggle }: { d: PageDetail; showApp
       {/* Striscia compatta: stato, versione in vigore, revisione e quale versione si sta leggendo. */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px]">
         <span className="label text-flag">{t("knowledge.main.panel.controlled")}</span>
-        {(d.phases ?? []).length > 0 && <StageGate states={d.phases} current={p.state} />}
+        {(d.phases ?? []).length > 0 && (
+          <span className="flex flex-wrap items-center gap-x-1.5">
+            <span className="text-muted">{t("accordatura.c.documenti.versioneLavoro", { version: p.version })}</span>
+            <StageGate states={d.phases} current={p.state} />
+          </span>
+        )}
         <span>
           <span className="text-muted">{t("knowledge.main.panel.inForce")}</span>
           {p.approved_version ? <span className="font-semibold">v{p.approved_version}</span> : <span className="text-muted">{t("knowledge.main.panel.noApproved")}</span>}

@@ -37,6 +37,9 @@ test("sul telefono resta in colonna e avvia la visita guidata", async ({ page })
   await login(page, "finanza");
   await page.goto("/da-fare");
   const box = page.getByTestId("chi-sei");
+  // Sul telefono il riquadro parte chiuso, in una riga: «Sei: … · mostra».
+  await expect(box).toHaveAttribute("aria-expanded", "false");
+  await box.click();
   await expect(box.locator('[data-profile="finance"]')).toBeVisible();
   await expectNoHorizontalScroll(page);
   await box.getByRole("button", { name: "Come funziona Regia" }).click();

@@ -146,7 +146,7 @@ export default {
   "knowledge.main.actions.delete": "Elimina…",
   "knowledge.main.panel.label": "Documento controllato",
   "knowledge.main.panel.controlled": "Controllato",
-  "knowledge.main.panel.inForce": "In vigore ",
+  "knowledge.main.panel.inForce": "In vigore: ",
   "knowledge.main.panel.noApproved": "nessuna versione approvata",
   "knowledge.main.panel.nextReview": "Prossima revisione ",
   "knowledge.main.panel.every": { one: " (ogni {count} mese)", other: " (ogni {count} mesi)" },

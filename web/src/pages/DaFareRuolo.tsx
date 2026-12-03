@@ -3,7 +3,7 @@
 // pagina da cui partire. Non nasconde niente: orienta. Senza profili invita alla visita guidata.
 // Dalla verifica per compiti i ruoli specialistici (rischi, conformità, DPO, auditor, architettura,
 // test, continuità, sicurezza, incidenti, documenti) e chi siede in un comitato hanno il proprio profilo.
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { dafareApi, type BodyRole, type MyProfile } from "../dafareApi";
@@ -50,10 +50,36 @@ const BODY_NEXT: Record<BodyRole["role"], Key> = {
   member: "ondata.compiti.ruolo.committee.next.member",
 };
 
+/** Scelta ricordata per persona (per telefono: chiuso di partenza sotto i 640 px, il primo schermo resta alle cose da fare). */
+function useBoxOpen(member: string): [boolean, (v: boolean) => void] {
+  const key = `regia.dafare.ruolo.${member}`;
+  const [open, setOpen] = useState(() => {
+    try {
+      const v = localStorage.getItem(key);
+      if (v === "open" || v === "closed") return v === "open";
+    } catch {
+      /* archivio non disponibile: vale il predefinito */
+    }
+    return typeof window === "undefined" || window.innerWidth >= 640;
+  });
+  return [
+    open,
+    (v) => {
+      setOpen(v);
+      try {
+        localStorage.setItem(key, v ? "open" : "closed");
+      } catch {
+        /* non ricordata */
+      }
+    },
+  ];
+}
+
 export function ChiSeiPerRegia() {
   const t = useT();
   const me = useMe().data;
   const id = useId();
+  const [open, setOpen] = useBoxOpen(me?.active_tenant?.member_id ?? "");
   const q = useQuery({ queryKey: ["me", "profilo"], queryFn: dafareApi.profile, staleTime: 5 * 60_000 });
   if (!q.data) return null;
   const data: MyProfile = q.data;
@@ -70,11 +96,32 @@ export function ChiSeiPerRegia() {
   // Il passo è quello del posto più alto (l'elenco degli organi arriva già in quest'ordine).
   const nextOf = (p: string) => (p === "committee" ? t(BODY_NEXT[bodies[0].role] ?? BODY_NEXT.member) : t(PROFILES[p].next));
   const names = fmt.format(list.map(nameOf));
+  if (!open && list.length > 0) {
+    return (
+      <button
+        type="button"
+        data-testid="chi-sei"
+        aria-expanded="false"
+        className="touch-44 flex w-full min-w-0 items-baseline gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2 text-left"
+        onClick={() => setOpen(true)}
+      >
+        <span className="min-w-0 truncate text-[14px]">{t("accordatura.c.dafare.sei", { roles: names })}</span>
+        <span className="shrink-0 text-accent underline">{t("accordatura.c.dafare.mostra")}</span>
+      </button>
+    );
+  }
   return (
     <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
-      <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
-        {list.length > 0 ? t("dafare.ruolo.title", { roles: names }) : t("dafare.ruolo.noneTitle")}
-      </h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 id={id} className="m-0 text-[15px] leading-snug font-bold">
+          {list.length > 0 ? t("dafare.ruolo.title", { roles: names }) : t("dafare.ruolo.noneTitle")}
+        </h2>
+        {list.length > 0 && (
+          <button type="button" aria-expanded="true" className="touch-44 shrink-0 text-[13px] text-accent underline md:min-h-0" onClick={() => setOpen(false)}>
+            {t("accordatura.c.dafare.nascondi")}
+          </button>
+        )}
+      </div>
       {list.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {list.map((p) => (

@@ -10,7 +10,7 @@ import { EmptyState } from "../emptyState";
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "../api";
+import { ApiError, api } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { QueryBar, withLabel } from "../query";
 import { TagChips } from "../tags";
@@ -46,7 +46,8 @@ const SWIMLANES: [Swimlane, Key][] = [
 const cellKey = (lane: string, col: number) => `${lane}\u0000${col}`;
 
 type Pending = { card: Card; col: number; lane: string; index: number; comment?: string };
-type Notice = { tone: "error" | "ok"; text: string } | null;
+/** L'avviso dopo uno spostamento può offrire «Annulla»: riporta la card alla fase di prima (lo dice l'esito se non è permesso). */
+type Notice = { tone: "error" | "ok"; text: string; undo?: { id: string; key: string; to: string } } | null;
 
 export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s: BoardSearch) => void }) {
   const t = useT();
@@ -82,7 +83,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const [selectMode, setSelectMode] = useState(false);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), notice.tone === "error" ? 9000 : 3500);
+    const timer = setTimeout(() => setNotice(null), notice.tone === "error" ? 9000 : notice.undo ? 7000 : 3500);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -139,6 +140,18 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
     mutationFn: (m: MoveInput) => workApi.move(current!, m),
   });
 
+  /** «Annulla»: la card torna alla fase di prima con il passaggio di processo, se il processo lo permette. */
+  const undo = (u: { id: string; key: string; to: string }) => {
+    setNotice(null);
+    api.transition(u.id, u.to).then(
+      () => {
+        qc.invalidateQueries({ queryKey: ["work", "board", current] });
+        setNotice({ tone: "ok", text: t("accordatura.c.board.annullato", { key: u.key, phase: u.to }) });
+      },
+      (e) => setNotice({ tone: "error", text: t("accordatura.c.board.nonAnnullato", { key: u.key, reason: reason(e) }) }),
+    );
+  };
+
   /** Sposta una card nella cella (lane, col) alla posizione index (senza contare la card). */
   const doMove = useCallback(
     (p: Pending) => {
@@ -169,7 +182,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         },
         {
           onSuccess: (r) => {
-            if (colChanged) setNotice({ tone: "ok", text: `${p.card.key} → ${r.phase}` });
+            if (colChanged) setNotice({ tone: "ok", text: `${p.card.key} → ${r.phase}`, undo: r.phase !== p.card.state ? { id: p.card.id, key: p.card.key, to: p.card.state } : undefined });
           },
           onError: (e) => {
             qc.setQueryData(key, snapshot); // la card torna al suo posto
@@ -302,6 +315,11 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
           className={`fixed right-4 bottom-4 left-4 z-[70] flex items-start gap-3 border-2 bg-bg px-3 py-2.5 text-[13px] md:left-auto md:max-w-[440px] ${notice.tone === "error" ? "border-danger" : "border-rule"}`}
         >
           <span className={`flex-1 ${notice.tone === "error" ? "text-danger" : ""}`}>{notice.text}</span>
+          {notice.undo && (
+            <button className="touch-44 text-[12px] font-semibold text-accent underline md:min-h-0" onClick={() => undo(notice.undo!)}>
+              {t("accordatura.c.board.annulla")}
+            </button>
+          )}
           <button className="text-[12px] text-muted underline" onClick={() => setNotice(null)}>
             {t("lavoro.board.close")}
           </button>
@@ -885,11 +903,16 @@ function CardMenu({ card, b, onClose, onMove }: { card: Card; b: BoardData; onCl
             <div className="flex flex-col gap-1">
               <span className="label text-muted">{t("lavoro.board.phase")}</span>
               <div className="flex flex-wrap gap-1.5">
-                {b.columns.map((c, i) => (
-                  <button key={c.name} className={`btn py-1 ${i === card.col ? "btn-primary" : ""}`} disabled={i === card.col} onClick={() => onMove(i)}>
-                    {stateName(c.name)}
-                  </button>
-                ))}
+                {b.columns.map((c, i) => {
+                  // Solo le fasi del processo del tipo della card (una story non ha «Da verificare»).
+                  const own = b.type_states?.[card.type];
+                  const offered = i === card.col || !own || (c.type_phases?.[card.type]?.length ? c.type_phases[card.type] : c.phases).some((p) => own.some((o) => o.toLowerCase() === p.toLowerCase()));
+                  return offered ? (
+                    <button key={c.name} className={`btn py-1 ${i === card.col ? "btn-primary" : ""}`} disabled={i === card.col} onClick={() => onMove(i)}>
+                      {stateName(c.name)}
+                    </button>
+                  ) : null;
+                })}
               </div>
             </div>
           )}
