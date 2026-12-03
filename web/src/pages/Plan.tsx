@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Plan, type PlanTask } from "../api";
@@ -13,6 +13,9 @@ import { Markers, NonWorkdays, PX_PER_DAY, TimeHeader, ZoomSwitch, useNarrow, ty
 // Trascinando una barra la si sposta, tirando i bordi la si allunga o accorcia; chi
 // dipende da lei slitta a cascata già durante il trascinamento, con le stesse regole
 // del server (giorni lavorativi, festività italiane). Il percorso critico è in evidenza.
+
+// Il progetto nato dalla richiesta (come nella scheda «Impatti nel tempo»): si carica a parte.
+const RequestProjectBanner = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })));
 
 const ROW = 38;
 const GROUP = 28;
@@ -71,7 +74,7 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
   return (
     <>
       <PageHeader
-        path={tr("lavoro.plan.path", { key: p.request.key })}
+        path={tr("ondata2.c.plan.path", { key: p.request.key })}
         title={p.request.title}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -85,6 +88,10 @@ export function PlanPage({ requestKey }: { requestKey: string }) {
         }
       />
       <div className="flex flex-col gap-4 px-4 md:px-7 pb-10">
+        {/* Con un progetto, il piano del lavoro è quello: qui restano gli impatti della richiesta nel tempo. */}
+        <Suspense fallback={null}>
+          <RequestProjectBanner refKey={p.request.key} />
+        </Suspense>
         <ErrorNote error={auto.error} />
         {p.tasks.length === 0 ? (
           <p className="text-muted">

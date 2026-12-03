@@ -59,6 +59,26 @@ export function SupplierPanel({ itemId, projectKey }: { itemId: string; projectK
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3" aria-label={t("progetti.fornitori.title")} data-testid="fornitore-contratto">
         <SectionTitle>{t("progetti.fornitori.title")}</SectionTitle>
+        {/* Senza fornitore il work package non ha chi lo accetta: la riga dice cosa fare e porta alla scelta. */}
+        {!v.supplier_id && (
+          <div role="status" className="flex max-w-3xl flex-col items-start gap-1.5 border-l-[3px] border-accent bg-sel/40 px-3 py-2" data-testid="scegli-fornitore">
+            <span className="font-semibold">{t("ondata2.c.supplier.choose")}</span>
+            <span className="text-[12.5px] text-muted">{t("ondata2.c.supplier.chooseHint")}</span>
+            {v.can_edit && (
+              <button
+                type="button"
+                className="btn touch-44"
+                onClick={() => {
+                  const row = document.querySelector<HTMLElement>('[data-rimedio="supplier"]');
+                  row?.scrollIntoView({ block: "center" });
+                  row?.querySelector<HTMLElement>("button, input, [role=combobox]")?.focus({ preventScroll: true });
+                }}
+              >
+                {t("ondata2.c.supplier.chooseGo")}
+              </button>
+            )}
+          </div>
+        )}
         <Contract v={v} busy={busy} run={run} />
       </section>
       <Claims v={v} busy={busy} run={run} itemId={itemId} />
@@ -171,7 +191,8 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
   if (linked) {
     return (
       <div className="flex flex-col gap-2 border-l-2 border-rule pl-3" data-testid="contratto-collegato">
-        <span className="label text-muted">{t("progetti.passo6.contract.linked")}</span>
+        <span className="label text-muted">{t("ondata2.c.supplier.contractLinked")}</span>
+        <span className="text-[12px] text-muted">{t("ondata2.c.supplier.contractNote")}</span>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-mono text-[12.5px] font-semibold">{linked.reference}</span>
           <span>{linked.provider}</span>
@@ -196,12 +217,13 @@ function LinkedContractBlock({ v, busy, run }: { v: SupplierView; busy: boolean;
   const items = opts.data?.items ?? [];
   return (
     <div className="flex flex-col gap-1.5" data-testid="contratto-registro">
-      <span className="label">{t("progetti.passo6.contract.fromRegister")}</span>
+      <span className="label">{t("ondata2.c.supplier.contract")}</span>
+      <span className="text-[12px] text-muted">{t("ondata2.c.supplier.contractNote")}</span>
       {opts.data && items.length === 0 ? (
         <span className="text-[12.5px] text-muted">{t("progetti.passo6.contract.noneInRegister")}</span>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
-          <Select className="field w-full sm:w-80" aria-label={t("progetti.passo6.contract.fromRegister")} value={pick} onChange={(e) => setPick(e.target.value)}>
+          <Select className="field w-full sm:w-80" aria-label={t("ondata2.c.supplier.contract")} value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">{t("progetti.passo6.contract.choose")}</option>
             {items.map((c) => (
               <option key={c.id} value={c.id}>

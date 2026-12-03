@@ -466,6 +466,9 @@ type Evaluation struct {
 	Stale             bool                `json:"stale"` // punteggio dato con una versione precedente
 	Proposals         map[string]Proposal `json:"proposals"`
 	History           []Result            `json:"history"`
+	// FactNames: i nomi leggibili dei fatti citati dai motivi delle proposte (chiave → nome), così
+	// «proposto 2 da importo: <50k» si legge «da Importo per le soglie minore di 50k».
+	FactNames map[string]string `json:"fact_names"`
 }
 
 func (s *Service) loadRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
@@ -501,7 +504,7 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	out := &Evaluation{Scorecard: v, Proposals: map[string]Proposal{}, History: []Result{}}
+	out := &Evaluation{Scorecard: v, Proposals: map[string]Proposal{}, History: []Result{}, FactNames: map[string]string{}}
 	if out.CanScore, err = mayScore(ctx, tx, actor, el, v); err != nil {
 		return nil, err
 	}
@@ -551,6 +554,23 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		for _, c := range v.Definition.Criteria {
 			if p, ok := propose(c, facts); ok {
 				out.Proposals[c.Key] = p
+			}
+		}
+		if len(out.Proposals) > 0 {
+			names, err := s.eng.FactNames(ctx, tx, el.TypeKey)
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range out.Proposals {
+				keys := []string{strings.ToLower(p.Reason)}
+				if c, err := engine.ParseCondition(p.Reason); err == nil && strings.Contains(p.Reason, ":") {
+					keys = c.Keys()
+				}
+				for _, k := range keys {
+					if n, ok := names[k]; ok {
+						out.FactNames[k] = n
+					}
+				}
 			}
 		}
 	}

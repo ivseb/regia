@@ -64,6 +64,9 @@ func DescribeLang(lang string, it Item) string {
 	case KindApproval:
 		return byEvent(lang, "notify.approval", event, p)
 	case KindReferent:
+		if event == "estimate_nudge" {
+			return t("notify.referent.estimate_nudge")
+		}
 		return t("notify.referent")
 	case KindReview:
 		return byEvent(lang, "notify.review", event, p)

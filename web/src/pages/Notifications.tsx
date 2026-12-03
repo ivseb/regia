@@ -3,10 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab, type Notification, type NotificationKind, type NotificationPrefs } from "../api";
 import { dafareApi } from "../dafareApi";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
 import { ElementTitle, ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { tr, type Key, type Params } from "../i18n/core";
+import { lookup, tr, type Key, type Params } from "../i18n/core";
 import { fmtCurrency, fmtDate, fmtTime } from "../i18n/format";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { weekLabel } from "../tempoApi";
@@ -50,6 +50,42 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Chi ha solo il portale (membri «requester», shell.tsx): niente menu interni, frasi da richiedente. */
+function usePortalOnly(): boolean {
+  return useMe().data?.active_tenant?.member_type === "requester";
+}
+
+/** Tipi di avviso utili a chi ha solo il portale: il resto riguarda il lavoro interno. */
+const PORTAL_KINDS: string[] = ["mention", "comment", "phase", "report", "org"];
+
+/**
+ * Il cambio di fase visto dal richiedente: tornata da lui (prima fase), approvata (uscita in avanti da
+ * una fase di approvazione), conclusa, ferma (annullata o respinta), altrimenti andata avanti.
+ */
+type PortalPhase = "back" | "approved" | "closed" | "stopped" | "moved";
+function portalPhase(p: Record<string, unknown>): PortalPhase {
+  if (p.to_first === true) return "back";
+  if (p.approved === true) return "approved";
+  if (p.to_category === "done") return "closed";
+  if (p.to_category === "cancelled") return "stopped";
+  return "moved";
+}
+const portalPhaseKey = (p: Record<string, unknown>): Key => `ondata2.c.notif.${portalPhase(p)}` as Key;
+const PORTAL_GROUP: Record<PortalPhase, Key> = {
+  back: "ondata2.c.notif.groupBack",
+  approved: "ondata2.c.notif.groupApproved",
+  closed: "ondata2.c.notif.groupClosed",
+  stopped: "ondata2.c.notif.groupStopped",
+  moved: "ondata2.c.notif.groupMoved",
+};
+
+/** Nome e spiegazione di un tipo di avviso; i tipi senza voce in KIND_LABELS (audit) dal catalogo di questa ondata. */
+function kindText(kind: string, part: "label" | "hint"): string {
+  const k = KIND_LABELS[kind as NotificationKind];
+  if (k) return tr(k[part]);
+  return lookup(`ondata2.c.notif.kind.${kind}.${part}`) ?? (part === "label" ? kind : "");
+}
 const moneyText = (cents: unknown) => fmtCurrency((Number(cents) || 0) / 100, "EUR", { maximumFractionDigits: 0 });
 
 const TONE: Record<string, string> = { b: "font-semibold", d: "font-semibold text-danger", f: "font-semibold text-flag" };
@@ -82,6 +118,7 @@ function Rich({ k, params, slots }: { k: Key; params?: Params; slots?: Record<st
 /** Testo della notifica (lo stesso delle email, notify.Describe). */
 export function Describe({ n }: { n: Notification }) {
   const t = useT();
+  const portal = usePortalOnly();
   const key = n.element_key ? <span className="font-mono text-[12.5px] font-medium text-accent">{n.element_key}</span> : t("lavoro.notifications.anItem");
   const actor = <span className="font-semibold">{n.actor_name}</span>;
   const by = <span className="text-muted"> · {n.actor_name}</span>;
@@ -107,6 +144,8 @@ export function Describe({ n }: { n: Notification }) {
     case "role":
       return R(p.group ? "role.group" : "role.user", { role: str(p.role_name).toLowerCase() });
     case "phase":
+      // Per chi usa solo il portale: cosa vuol dire per la sua richiesta, non il nome tecnico della fase.
+      if (portal && !p.withdrawn) return <Rich k={portalPhaseKey(p)} params={{ to: str(p.to) }} slots={{ key }} />;
       if (p.withdrawn) return R("phase.withdrawn", { from: str(p.from), to: str(p.to), comment: str(p.comment) });
       if (p.comment) return R("phase.comment", { from: str(p.from), to: str(p.to), comment: str(p.comment) });
       return R("phase", { from: str(p.from), to: str(p.to) });
@@ -115,6 +154,7 @@ export function Describe({ n }: { n: Notification }) {
         return R(`approval.${ev}`, { stage: str(p.stage), reason: str(p.reason), due: str(p.due), waiting: str(p.waiting) });
       return R("approval", { stage: str(p.stage) });
     case "referent":
+      if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
       return R("referent");
     case "review":
       switch (ev) {
@@ -455,10 +495,14 @@ function groupByElement(items: Notification[]): Group[] {
   return out;
 }
 
-/** «3 passaggi, ultimo: Accettato» per le fasi; altrimenti il numero di avvisi. */
-function groupSummary(g: Group, t: ReturnType<typeof useT>): string {
+/**
+ * «3 passaggi, ultimo: Accettato» per le fasi; altrimenti il numero di avvisi. Nel portale l'ultimo
+ * passaggio a parole del richiedente: «È tornata da te», «Approvata», «Respinta».
+ */
+function groupSummary(g: Group, t: ReturnType<typeof useT>, portal: boolean): string {
   const phases = g.items.filter((n) => n.kind === "phase");
   if (phases.length > 1 && phases.length === g.items.length) {
+    if (portal) return t(PORTAL_GROUP[portalPhase(phases[0].payload)], { to: str(phases[0].payload.to) });
     return t("dafare.act.phases", { count: phases.length, last: str(phases[0].payload.to) });
   }
   return t("dafare.act.group", { count: g.items.length });
@@ -467,6 +511,7 @@ function groupSummary(g: Group, t: ReturnType<typeof useT>): string {
 function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: boolean; onOpen: (n: Notification) => void; onSilence: (g: Group, on: boolean) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const portal = usePortalOnly();
   if (g.items.length === 1 && !g.key) return <Row n={g.items[0]} onOpen={onOpen} />;
   const single = g.items.length === 1;
   const unread = g.items.some((n) => !n.read_at);
@@ -479,7 +524,7 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
           <span className={`size-2 shrink-0 ${unread ? "bg-accent" : ""}`} aria-hidden="true" />
           <Link to="/e/$key" params={{ key: g.key }} className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{g.key}</Link>
           <span className="min-w-0 flex-[1_1_200px] break-words font-medium"><ElementTitle type={g.type} title={g.title} /></span>
-          <span className="shrink-0 text-[12.5px] text-muted">{groupSummary(g, t)}</span>
+          <span className="shrink-0 text-[12.5px] text-muted">{groupSummary(g, t, portal)}</span>
           <span className="flex shrink-0 gap-2">
             <button className="btn py-1 text-[12.5px]" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? t("dafare.act.hide") : t("dafare.act.show")}
@@ -524,6 +569,7 @@ export function Notifications() {
   const t = useT();
   const qc = useQueryClient();
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const portal = usePortalOnly();
   const list = useInfiniteQuery({
     queryKey: ["notifications", "list", unreadOnly],
     queryFn: ({ pageParam }) => collab.notifications(unreadOnly, pageParam),
@@ -557,18 +603,23 @@ export function Notifications() {
   return (
     <>
       <PageHeader
-        path={t("dafare.act.path")}
-        title={t("dafare.nav.activity")}
+        path={portal ? t("shell.portal.name") : t("dafare.act.path")}
+        title={portal ? t("ondata2.c.notif.portalTitle") : t("dafare.nav.activity")}
         actions={
           <>
-            <Link to="/da-fare" className="btn no-underline">{t("dafare.act.todo")}</Link>
+            {/* Chi ha solo il portale non ha «Da fare»: torna alle sue richieste. */}
+            {portal ? (
+              <Link to="/portale" className="btn no-underline">{t("ondata2.c.notif.portalBack")}</Link>
+            ) : (
+              <Link to="/da-fare" className="btn no-underline">{t("dafare.act.todo")}</Link>
+            )}
             <button className="btn" disabled={readAll.isPending || !count.data?.unread} onClick={() => readAll.mutate()}>
               {t("lavoro.notifications.markAll")}
             </button>
           </>
         }
       />
-      <p className="m-0 max-w-3xl px-4 pb-3 text-[13px] text-muted md:px-7">{t("dafare.act.intro")}</p>
+      <p className="m-0 max-w-3xl px-4 pb-3 text-[13px] text-muted md:px-7">{portal ? t("ondata2.c.notif.portalIntro") : t("dafare.act.intro")}</p>
       <div role="tablist" aria-label={t("lavoro.notifications.filter")} className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7">
         {[false, true].map((u) => (
           <button
@@ -618,6 +669,7 @@ export function Notifications() {
 function Preferences() {
   const t = useT();
   const qc = useQueryClient();
+  const portal = usePortalOnly();
   const prefs = useQuery({ queryKey: ["notification-prefs"], queryFn: collab.prefs });
   const save = useMutation({
     mutationFn: (kinds: NotificationPrefs["kinds"]) => collab.setPrefs(kinds),
@@ -643,11 +695,11 @@ function Preferences() {
           </tr>
         </thead>
         <tbody>
-          {data.kinds.map((k) => (
+          {data.kinds.filter((k) => !portal || PORTAL_KINDS.includes(k.kind)).map((k) => (
             <tr key={k.kind} className="border-b border-hair">
               <td className="py-2 pr-3">
-                <span className="block font-medium">{KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].label) : k.kind}</span>
-                <span className="block text-[12px] text-muted">{KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].hint) : ""}</span>
+                <span className="block font-medium">{kindText(k.kind, "label")}</span>
+                <span className="block text-[12px] text-muted">{kindText(k.kind, "hint")}</span>
                 {k.mandatory && <span className="block text-[12px] text-muted" data-testid="preferenze-obbligatorio">{t("configurazione.avvisi.notif.mandatory")}</span>}
               </td>
               <td className="text-center">
@@ -657,7 +709,7 @@ function Preferences() {
                   <input
                     type="checkbox"
                     className="size-4 accent-[var(--accent)]"
-                    aria-label={t("lavoro.notifications.ariaInApp", { label: KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].label) : k.kind })}
+                    aria-label={t("lavoro.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
                     checked={k.in_app}
                     onChange={() => toggle(k.kind, "in_app")}
                   />
@@ -667,7 +719,7 @@ function Preferences() {
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--accent)]"
-                  aria-label={t("lavoro.notifications.ariaEmail", { label: KIND_LABELS[k.kind] ? t(KIND_LABELS[k.kind].label) : k.kind })}
+                  aria-label={t("lavoro.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
                   checked={k.email && data.email_available}
                   disabled={!data.email_available}
                   onChange={() => toggle(k.kind, "email")}

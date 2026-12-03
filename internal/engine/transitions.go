@@ -183,9 +183,12 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
-	// Gli osservatori sanno del cambio di fase (chi lo fa escluso).
+	// Gli osservatori sanno del cambio di fase (chi lo fa escluso). Categoria della fase di arrivo e
+	// ritorno alla prima fase servono al portale per dire «È tornata da te», «Approvata», «Respinta».
 	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true, Payload: map[string]any{"from": from.Name, "to": target.Name}}); err != nil {
+		Followers: true, Payload: map[string]any{"from": from.Name, "to": target.Name, "to_category": target.Category,
+			"to_first": fl.w != nil && strings.EqualFold(target.Name, fl.w.Initial),
+			"approved": o.System && fl.w != nil && approvalPhase(fl.w, from.Name) && movesForward(fl.states, from, target.Name)}}); err != nil {
 		return nil, err
 	}
 	el.State, el.StateID, el.StateCategory = target.Name, &target.ID, target.Category
@@ -506,6 +509,17 @@ func (s *Service) approvalExitMissing(ctx context.Context, tx pgx.Tx, el *Elemen
 		return fmt.Sprintf("l'approvazione porta a «%s»: prima compila %s", st.Name, strings.Join(missing, ", ")), nil
 	}
 	return "", nil
+}
+
+// approvalPhase: nella fase si entra chiedendo un'approvazione (un passaggio verso di lei ne apre una):
+// uscirne in avanti per mano del motore vuol dire che l'approvazione è arrivata.
+func approvalPhase(w *Workflow, phase string) bool {
+	for _, t := range w.Transitions {
+		if t.Approval != "" && strings.EqualFold(t.To, phase) {
+			return true
+		}
+	}
+	return false
 }
 
 // movesForward: la fase to viene dopo from nell'ordine del percorso e non è fuori percorso.

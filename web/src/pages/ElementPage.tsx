@@ -173,7 +173,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   if ((ty === "business_request" && show("requisiti", "Valutazione")) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
-  if ((ty === "business_request" && show("piano", "Pianificazione")) || ty === "project") tabs.push({ key: "piano", label: t("lavoro.elementpage.tabPlan") });
+  if ((ty === "business_request" && show("piano", "Pianificazione")) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
   if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project") tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
@@ -546,7 +546,7 @@ function MoreMenu({ detail, onCorrect }: { detail: ElementDetail; onCorrect?: ()
               {t("lavoro.elementpage.showInList")}
             </Link>
             <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }} className={item} onClick={close}>
-              {t("lavoro.elementpage.planGantt")}
+              {t("ondata2.c.plan.tab")}
             </Link>
           </>
         )}
@@ -609,7 +609,7 @@ function Description({ detail }: { detail: ElementDetail }) {
           <span className="flex flex-wrap items-center gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementpage.save")}</button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementpage.cancel")}</button>
-            <span className="text-[12px] text-muted">{t("lavoro.elementpage.markdownHelp")}</span>
+            <span className="text-[12px] text-muted">{t("ondata2.c.description.help")}</span>
           </span>
           <ErrorNote error={save.error} />
         </form>
@@ -907,7 +907,7 @@ function PlanPreview({ refKey }: { refKey: string }) {
   const to = Math.max(...dated.map((k) => days(k.end!)), rq.end ? days(rq.end) : -Infinity);
   const span = Math.max(to - from + 1, 1);
   return (
-    <section className="flex flex-col gap-3" aria-label={t("lavoro.elementpage.tabPlan")}>
+    <section className="flex flex-col gap-3" aria-label={t("ondata2.c.plan.tab")}>
       <SectionTitle
         aside={
           <Link to="/richieste/$key/piano" params={{ key: rq.key }} className="text-[12px] text-accent underline">
@@ -915,7 +915,7 @@ function PlanPreview({ refKey }: { refKey: string }) {
           </Link>
         }
       >
-        {t("lavoro.elementpage.tabPlan")}
+        {t("ondata2.c.plan.tab")}
       </SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
         {t("lavoro.elementpage.window")} <span className="text-fg tabular">{rq.start ? date(rq.start) : "—"} → {rq.end ? date(rq.end) : "—"}</span> · {t("lavoro.elementpage.scheduled", { scheduled: rq.scheduled, count: rq.impacts })}

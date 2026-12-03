@@ -70,6 +70,8 @@ export type Percorso = {
   delivery: { epics: PcEpic[]; progress?: PcProgress } | null;
   next: PcNext[];
   triggers: PcTrigger[];
+  /** Nomi leggibili dei dati citati dalle condizioni delle regole (chiave → nome). */
+  fact_names?: Record<string, string>;
   todo: PcTodo[];
   guides: PcGuide[];
   version_notice: PcVersionNotice | null;

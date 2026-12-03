@@ -759,6 +759,8 @@ export type Evaluation = {
   current_definition?: ScorecardDefinition;
   stale: boolean;
   proposals: Record<string, { value: number; reason: string }>;
+  /** Nomi leggibili dei dati citati dai motivi delle proposte (chiave → nome). */
+  fact_names?: Record<string, string>;
   history: ScoreResult[];
 };
 export type PortfolioSettings = {

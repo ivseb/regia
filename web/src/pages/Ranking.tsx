@@ -6,7 +6,8 @@ import { fmtNumber } from "../i18n/format";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { OptionSelect } from "../select";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { moduleOn } from "../modules";
 import { ErrorNote, date, euro, euroRange } from "../ui";
 import { Field, periodOptions, defaultPeriod, mny } from "./budget/budget-ui";
 import { ScoreBar } from "./Evaluation";
@@ -43,6 +44,7 @@ function kEuro(cents: number): string {
 
 export function Ranking({ view, unit, period }: { view: "graduatoria" | "scorecard"; unit?: string; period?: string }) {
   const t = useT();
+  const projectsOn = moduleOn(useMe().data, "projects");
   const qc = useQueryClient();
   const rk = useQuery({ queryKey: ["ranking", unit ?? "", period ?? ""], queryFn: () => portfolioApi.rankingFor(unit, period) });
   const [budget, setBudget] = useState<number | null>(null); // centesimi; null = non impostato
@@ -88,11 +90,19 @@ export function Ranking({ view, unit, period }: { view: "graduatoria" | "scoreca
         path={crumbs("demand", "ranking")}
         title={t("budget.rank.title")}
         actions={
-          view === "graduatoria" ? (
-            <a className="btn no-underline" href={portfolioApi.rankingCsvUrl(budget, unit, period)} download>
-              {t("budget.rank.exportCsv")}
-            </a>
-          ) : undefined
+          <>
+            {/* Il PMO arriva qui dal menu «Portafoglio»: i semafori dei progetti sono a un clic. */}
+            {projectsOn && (
+              <Link to="/progetti" hash="semafori" className="btn no-underline" title={t("ondata2.c.ranking.projectsHint")} data-testid="stato-progetti">
+                {t("ondata2.c.ranking.projects")} →
+              </Link>
+            )}
+            {view === "graduatoria" && (
+              <a className="btn no-underline" href={portfolioApi.rankingCsvUrl(budget, unit, period)} download>
+                {t("budget.rank.exportCsv")}
+              </a>
+            )}
+          </>
         }
       />
       <PortfolioTabs />
