@@ -32,7 +32,10 @@ const TITLES: Record<string, () => string> = {
   richiesta: () => tr("tastiera.field.request"),
 };
 const SIGLE = new Set(["sla", "kpi", "cve", "id", "nis2", "dora"]);
-export function fieldTitle(f: QueryField): string {
+/** Un campo con il nome che la lista gli dà (le richieste chiamano l'assegnatario «Responsabile», come la scheda). */
+type Titled = QueryField & { title?: string };
+export function fieldTitle(f: Titled): string {
+  if (f.title) return f.title;
   if (f.source === "custom") return f.label;
   const known = TITLES[f.name] ?? TITLES[f.key];
   if (known) return known();
@@ -65,8 +68,12 @@ function summary(c: Clause, name: (v: string) => string = (v) => v): string {
 }
 
 /** `typeKey`: il tipo della lista; i campi di quel tipo si propongono per primi (e quelli di altri tipi restano nascosti). */
-export function FilterChips({ query, onQuery, fields, typeKey }: { query: string; onQuery: (q: string) => void; fields: QueryField[]; typeKey?: string }) {
+export function FilterChips({ query, onQuery, fields: all, typeKey }: { query: string; onQuery: (q: string) => void; fields: QueryField[]; typeKey?: string }) {
   const t = useT();
+  const fields: Titled[] = useMemo(
+    () => (typeKey === "business_request" ? all.map((f) => (f.key === "assignee" ? { ...f, title: t("altro.views.col.owner") } : f)) : all),
+    [all, typeKey, t],
+  );
   const clauses = useMemo(() => clausesOf(query), [query]);
   // Chip aperto: per campo e segno (un campo ha un solo chip per segno); "" = nessuno.
   const [open, setOpen] = useState<string>("");

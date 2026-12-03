@@ -112,6 +112,9 @@ type pcApproval struct {
 	StepsDone int      `json:"steps_done"`
 	StepsAll  int      `json:"steps_all"`
 	CanDecide bool     `json:"can_decide"`
+	// CanNudge: chi guarda può sollecitare o ritirare la richiesta di approvazione (chi l'ha chiesta,
+	// il demand manager, il PMO): anche mentre aspetta, qualcosa da fare c'è.
+	CanNudge bool `json:"can_nudge"`
 }
 
 type pcImpact struct {
@@ -159,7 +162,7 @@ type pcTrigger struct {
 
 // pcTodo è una cosa da fare (o da aspettare) per chi guarda.
 type pcTodo struct {
-	// Kind: decide | compile_review | exam_review | advance | unblock | create_epic |
+	// Kind: decide | compile_review | exam_review | advance | unblock | create_epic | nudge_approval |
 	//       wait_approval | wait_review | wait_team | wait_work | nothing
 	Kind   string `json:"kind"`
 	Mine   bool   `json:"mine"`
@@ -302,7 +305,7 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 			if ar.Status != "pending" {
 				continue
 			}
-			a := pcApproval{Stage: ar.Stage, Status: ar.Status, Waiting: []string{}, StepsAll: len(ar.Steps)}
+			a := pcApproval{Stage: ar.Stage, Status: ar.Status, Waiting: []string{}, StepsAll: len(ar.Steps), CanNudge: ar.CanWithdraw || ar.CanRemind}
 			for _, st := range ar.Steps {
 				if st.Decision != "pending" && st.Decision != "" {
 					a.StepsDone++
@@ -601,9 +604,14 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 		}
 		break
 	}
-	// Ciò che si aspetta (non è suo): approvazioni, valutazioni, team.
+	// Ciò che si aspetta (non è suo): approvazioni, valutazioni, team. Chi può sollecitare o ritirare
+	// l'approvazione non è solo in attesa: la cosa è sua, e porta alla scheda Approvazioni.
 	for _, a := range o.Approvals {
-		if !a.CanDecide {
+		switch {
+		case a.CanDecide:
+		case a.CanNudge:
+			out = append(out, pcTodo{Kind: "nudge_approval", Mine: true, Key: key, Detail: a.Stage, Who: strings.Join(a.Waiting, ", "), Tab: "approvazioni"})
+		default:
 			out = append(out, pcTodo{Kind: "wait_approval", Key: key, Detail: a.Stage, Who: strings.Join(a.Waiting, ", "), Tab: "approvazioni"})
 		}
 	}

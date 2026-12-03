@@ -79,6 +79,12 @@
     border: 1px solid var(--rule); padding: 8px 10px; font: inherit; border-radius: var(--radius);
   }
   .field:focus { outline: var(--focus-w) solid var(--accent); outline-offset: -1px; }
+  /* Campo bloccato: fondo della barra laterale, testo attenuato e bordo tratteggiato, così non si confonde
+     con uno attivo. Il testo resta leggibile: --muted su --side è nelle coppie di scripts/check-contrast.mjs. */
+  .field:disabled, .field[aria-disabled="true"] {
+    background: var(--side); color: var(--muted); border-style: dashed; cursor: not-allowed;
+    -webkit-text-fill-color: var(--muted); opacity: 1;
+  }
   .btn {
     display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 600;
     border: 1px solid var(--rule); background: transparent; color: var(--fg); cursor: pointer; white-space: nowrap;

@@ -208,6 +208,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	manager := projects.ManagerRole(el.TypeKey)
 	out := &ElementRoles{Roles: []RoleSlot{}, Others: []RoleChoice{}}
+	slots := []RoleSlot{}
 	for _, k := range keys {
 		name, ok := names[k]
 		if !ok {
@@ -220,12 +221,21 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 				slot.Holders = append(slot.Holders, RoleHolder{MemberID: h.MemberID, GroupID: h.GroupID, Name: h.Name})
 			}
 		}
+		slots = append(slots, slot)
+	}
+	for _, slot := range dedupeRoleNames(slots) {
 		out.CanEdit = out.CanEdit || slot.CanEdit
 		out.Roles = append(out.Roles, slot)
 	}
-	if out.CanEdit {
+	// Gli altri ruoli dell'organizzazione solo per un tipo che non ne prevede nessuno (un tipo creato a mano,
+	// senza processo che li citi): altrimenti il menu offrirebbe i ruoli dei rischi, degli incidenti e delle
+	// deroghe anche su una richiesta (verifica di usabilità). Anche qui un nome compare una volta sola.
+	if out.CanEdit && len(keys) == 0 {
+		seen := map[string]bool{}
 		for _, r := range all {
-			if !slices.Contains(keys, r.Key) && perm.can(r.Key) {
+			n := strings.ToLower(strings.TrimSpace(r.Name))
+			if perm.can(r.Key) && !seen[n] {
+				seen[n] = true
 				out.Others = append(out.Others, r)
 			}
 		}
@@ -234,6 +244,36 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return out, nil
+}
+
+// dedupeRoleNames toglie i doppioni di nome (due moduli che chiamano «Compliance» due ruoli diversi):
+// di un nome resta il ruolo che ha già qualcuno (o è obbligatorio), altrimenti il primo dell'elenco (quello del tipo o del
+// processo). Due ruoli omonimi entrambi assegnati restano tutti e due: nasconderne uno ne nasconderebbe i titolari.
+func dedupeRoleNames(slots []RoleSlot) []RoleSlot {
+	byName := map[string][]int{}
+	for i, s := range slots {
+		n := strings.ToLower(strings.TrimSpace(s.Name))
+		byName[n] = append(byName[n], i)
+	}
+	keep := make([]bool, len(slots))
+	for _, idx := range byName {
+		held := false
+		for _, i := range idx {
+			if len(slots[i].Holders) > 0 || slots[i].Required {
+				keep[i], held = true, true
+			}
+		}
+		if !held {
+			keep[idx[0]] = true
+		}
+	}
+	out := []RoleSlot{}
+	for i, s := range slots {
+		if keep[i] {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // confHolderOK: su un elemento riservato il nuovo titolare deve già vedere la richiesta.

@@ -17,6 +17,7 @@ import { fmtNumber } from "../i18n/format";
 import { RemedyButton, announceRemedy, remedyLabel, remedyTab } from "./Rimedio";
 import { BudgetCheckBlock, DecisionNumbers } from "./SchedaBudget";
 import { CondizioniAperte } from "./comitati/CondizioniAperte";
+import { sentence, withoutBlocked } from "./blocco";
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
 export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
@@ -51,6 +52,8 @@ function Stat({ label, value, tone, children }: { label: string; value: ReactNod
 }
 
 export function actionText(a: SummaryAction): string {
+  // Un blocco che nomina già la fase d'arrivo arriva senza il nome del passaggio: si legge da solo.
+  if (a.kind === "blocked" && !a.step) return sentence(a.detail ?? "");
   return lookup(`scheda.action.${a.kind}`, { count: a.count ?? 0, detail: a.detail ?? "", who: a.who ?? "", step: a.step ?? a.who ?? "", amount: euro(a.count ?? 0) }) ?? a.kind;
 }
 
@@ -79,7 +82,7 @@ export function RemedyOpen({ a, elementKey, onTab }: { a: SummaryAction; element
 function Actions({ items, open, empty, label }: { items: SummaryAction[]; open: (a: SummaryAction) => ReactNode; empty: string; label: string }) {
   const t = useT();
   if (items.length === 0)
-    return (
+    return empty === "" ? null : (
       <p className="m-0 flex items-center gap-2" role="status">
         <span aria-hidden="true" className="text-ok">✓</span>
         {empty}
@@ -152,6 +155,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
   const area = rank?.area;
   const decision = s.decision;
   const stageName = (st: string) => lookup(`lavoro.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
+  const missing = withoutBlocked(s.missing.filter((a) => a.kind !== "decision"));
   return (
     <div className="flex min-w-0 flex-col gap-6" aria-label={t("scheda.req.label")}>
       {decision && (
@@ -182,9 +186,11 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
       )}
 
       <Block title={t("scheda.req.missing")}>
+        {/* I passaggi bloccati si leggono in cima, sotto i pulsanti e con il rimedio: qui solo un rimando. */}
+        {missing.blocked && <p className="m-0 text-[13px]">{t("scheda.req.blockedTop")}</p>}
         <Actions
-          items={s.missing.filter((a) => a.kind !== "decision")}
-          empty={t("scheda.req.missingNone")}
+          items={missing.rest}
+          empty={missing.blocked ? "" : t("scheda.req.missingNone")}
           label={t("scheda.req.missing")}
           open={(a) => (a.remedy ? <RemedyOpen a={a} elementKey={detail.element.key || detail.element.id} onTab={onTab} /> : <ToTab tab={a.tab} onTab={onTab} />)}
         />

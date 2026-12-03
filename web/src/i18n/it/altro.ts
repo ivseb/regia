@@ -117,6 +117,7 @@ export default {
   "altro.views.col.type": "Tipo",
   "altro.views.col.space": "Spazio",
   "altro.views.col.assignee": "Assegnatario",
+  "altro.views.col.owner": "Responsabile",
   "altro.views.col.reporter": "Segnalatore",
   "altro.views.col.updated": "Aggiornata",
   "altro.views.col.created": "Creata",

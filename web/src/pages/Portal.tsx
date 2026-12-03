@@ -64,9 +64,11 @@ export function PortalHome() {
       </PortalHeader>
       <div className="flex max-w-4xl flex-col gap-9 px-4 pb-12 md:px-7">
         <ErrorNote error={portal.error} />
+        {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}
+        {p && p.requests.some((r) => r.returned) && <Returned items={p.requests.filter((r) => r.returned)} />}
         {p && <Catalog portal={p} />}
         {p && p.drafts.length > 0 && <Drafts drafts={p.drafts} entries={p.entries} />}
-        {p && <MyRequests items={p.requests} />}
+        {p && <MyRequests items={p.requests.filter((r) => !r.returned)} />}
       </div>
     </>
   );
@@ -174,6 +176,36 @@ function Drafts({ drafts, entries }: { drafts: PortalDraft[]; entries: EntryView
         ))}
       </ul>
       <ErrorNote error={remove.error} />
+    </section>
+  );
+}
+
+/** «Tornata da te»: le richieste che il demand management ha rimandato, in evidenza e con l'azione. */
+function Returned({ items }: { items: MyRequest[] }) {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.returnedTitle")} data-testid="portale-tornate">
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("lavoro.portal.returnedTitle")}</SectionTitle>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {items.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-3 border-l-[3px] border-flag bg-sel/40 px-3 py-2.5">
+            <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
+              <span className="text-[12px] font-semibold text-flag">{t("lavoro.portal.returnedTag")}</span>
+              <span className="flex items-baseline gap-2">
+                <span className="shrink-0 font-mono text-[12px] text-accent">{r.key}</span>
+                <span className="min-w-0 text-[15px] font-semibold break-words">{r.title}</span>
+              </span>
+              <span className="text-[12px] text-muted">
+                {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
+                {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
+              </span>
+            </span>
+            <Link to="/portale/richieste/$key" params={{ key: r.key }} className="btn btn-primary touch-44 no-underline" aria-label={t("lavoro.portal.returnedOpenNamed", { title: r.title })}>
+              {t("lavoro.portal.returnedOpen")}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -290,7 +322,16 @@ export function PortalNew({ type, draftId }: { type?: string; draftId?: string }
 }
 
 /** La richiesta in bozza da modificare: chiave, versione e cosa fare dopo il salvataggio (o l'annullamento). */
-type EditTarget = { key: string; version: number; onDone: (saved: boolean) => void };
+type EditTarget = {
+  key: string;
+  id: string;
+  version: number;
+  /** Perché è tornata da te: resta in vista mentre la si modifica. */
+  returned?: PortalRequest["returned"];
+  /** Il passaggio che la invia di nuovo («Invia»): l'ultimo passo «Controlla e invia» lo offre davvero. */
+  send?: { to: string; label: string };
+  onDone: (saved: boolean, sent?: boolean) => void;
+};
 
 function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; portal: Portal; draft?: Pick<PortalDraft, "title" | "data"> & Partial<PortalDraft>; resumed?: boolean; edit?: EditTarget }) {
   const t = useT();
@@ -340,6 +381,18 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
     mutationFn: () => reportApi.updatePortalRequest(edit!.key, { title: f.title, data: body(step).data, version: edit!.version }),
     onSuccess: () => edit!.onDone(true),
   });
+  // «Salva e invia»: le modifiche, poi il passaggio di invio, in un clic solo.
+  const updateAndSend = useMutation({
+    mutationFn: async () => {
+      await reportApi.updatePortalRequest(edit!.key, { title: f.title, data: body(step).data, version: edit!.version });
+      // Le modifiche restano salvate anche se l'invio non riesce: si riprova da «Invia» nella pagina della richiesta.
+      return api.transition(edit!.id, edit!.send!.to).then(
+        () => true,
+        () => false,
+      );
+    },
+    onSuccess: (sent) => edit!.onDone(true, sent),
+  });
   const send = useMutation({
     mutationFn: async () => {
       const d = await reportApi.saveDraft(id, body(step));
@@ -366,6 +419,8 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
       {edit ? (
         <PortalHeader path={`${t("lavoro.portal.path")} / ${edit.key}`} title={t("portale.ritorno.editTitle")}>
           <p className="m-0 max-w-2xl text-muted">{t("portale.ritorno.editIntro")}</p>
+          {/* Il motivo del rinvio resta in vista mentre si corregge. */}
+          {edit.returned && <ReturnedBox note={edit.returned} editing />}
         </PortalHeader>
       ) : (
         <PortalHeader path={`${t("lavoro.portal.path")} / ${entry.label.toLowerCase()}`} title={entry.label}>
@@ -401,7 +456,7 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}
           {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} />}
           {cur === "invio" && anyIncomplete && <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">{t("lavoro.catalogo.missing")}</p>}
-          <ErrorNote error={send.error ?? update.error ?? save.error} />
+          <ErrorNote error={send.error ?? update.error ?? updateAndSend.error ?? save.error} />
           <div className="flex flex-wrap items-center gap-2 border-t border-hair pt-4">
             {step > 0 && (
               <button type="button" className="btn" onClick={() => go(step - 1)}>
@@ -409,9 +464,22 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
               </button>
             )}
             {cur === "invio" && edit ? (
-              <button className="btn btn-primary" disabled={update.isPending || !f.title.trim() || anyIncomplete}>
-                {update.isPending ? t("lavoro.portal.saving") : t("portale.ritorno.saveEdit")}
-              </button>
+              <>
+                {/* «Controlla e invia»: si invia davvero, oppure si salva e si invia più tardi. */}
+                {edit.send && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={updateAndSend.isPending || update.isPending || !f.title.trim() || anyIncomplete}
+                    onClick={() => updateAndSend.mutate()}
+                  >
+                    {updateAndSend.isPending ? t("lavoro.portal.sending") : t("portale.ritorno.saveAndSend", { label: edit.send.label.toLocaleLowerCase() })}
+                  </button>
+                )}
+                <button className={`btn ${edit.send ? "" : "btn-primary"}`} disabled={update.isPending || updateAndSend.isPending || !f.title.trim() || anyIncomplete}>
+                  {update.isPending ? t("lavoro.portal.saving") : t("portale.ritorno.saveEdit")}
+                </button>
+              </>
             ) : cur === "invio" ? (
               <button className="btn btn-primary" disabled={send.isPending || !f.title.trim() || anyIncomplete}>
                 {send.isPending ? t("lavoro.portal.sending") : t("lavoro.portal.send")}
@@ -448,7 +516,7 @@ function Wizard({ entry, portal, draft, resumed, edit }: { entry: EntryView; por
 // La richiesta vista dal richiedente
 
 /** «Perché è tornata da te» (o la motivazione dell'esito): il commento dell'ultimo passaggio di fase. */
-function ReturnedBox({ note }: { note: NonNullable<PortalRequest["returned"]> }) {
+function ReturnedBox({ note, editing = false }: { note: NonNullable<PortalRequest["returned"]>; editing?: boolean }) {
   const t = useT();
   const title = note.kind === "back" ? t("portale.ritorno.whyBack") : t("portale.ritorno.whyOutcome", { phase: note.to });
   return (
@@ -458,7 +526,7 @@ function ReturnedBox({ note }: { note: NonNullable<PortalRequest["returned"]> })
       <span className="text-[12.5px] text-muted">
         {note.by ? t("portale.ritorno.byWhen", { name: note.by, when: date(note.at), from: note.from }) : t("portale.ritorno.when", { when: date(note.at), from: note.from })}
       </span>
-      {note.kind === "back" && <span className="text-[13px]">{t("portale.ritorno.whatNow")}</span>}
+      {note.kind === "back" && !editing && <span className="text-[13px]">{t("portale.ritorno.whatNow")}</span>}
     </section>
   );
 }
@@ -470,11 +538,14 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const [comment, setComment] = useState("");
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState(false);
+  const [sent, setSent] = useState(false);
   const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: !!req.data?.edit });
   const act = useMutation({
     mutationFn: ({ to, comment }: { to: string; comment?: string }) => api.transition(req.data!.id, to, comment),
     onSuccess: () => {
       setComment("");
+      // Dopo un passaggio (l'invio) «Modifiche salvate. Quando è pronta, inviala.» non vale più.
+      setEdited(false);
       qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
       qc.invalidateQueries({ queryKey: ["portal"] });
     },
@@ -484,6 +555,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const r = req.data;
   const needsComment = r.actions.some((a) => a.comment_required);
   const editEntry = r.edit && portal.data?.entries.find((e) => e.key === r.edit!.entry);
+  // Il passaggio in avanti che la invia («Invia»): il modulo di modifica lo offre all'ultimo passo.
+  const sendAction = r.actions.find((a) => a.to === r.path.find((p) => p.state === "todo")?.name && !a.comment_required && !a.blocked);
   if (editing && r.edit && portal.data && editEntry) {
     return (
       <Wizard
@@ -492,11 +565,16 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
         draft={{ title: r.edit.title, data: { ...r.edit.data, ...(r.edit.sponsor_name ? { sponsor_name: r.edit.sponsor_name } : {}) } }}
         edit={{
           key: r.key,
+          id: r.id,
           version: r.edit.version,
-          onDone: (saved) => {
+          returned: r.returned,
+          send: sendAction ? { to: sendAction.to, label: sendAction.label } : undefined,
+          onDone: (saved, sent) => {
             setEditing(false);
             if (saved) {
-              setEdited(true);
+              // Inviata: il messaggio «Quando è pronta, inviala» non ha più senso.
+              setEdited(!sent);
+              setSent(!!sent);
               qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
               qc.invalidateQueries({ queryKey: ["portal"] });
             }
@@ -509,7 +587,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   return (
     <article className="flex flex-col" aria-label={`${r.key} ${r.title}`}>
       <PortalHeader path={`${t("lavoro.portal.path")} / ${r.key}`} title={r.title}>
-        {justSent && (
+        {(justSent || sent) && (
           <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]">
             {t("lavoro.portal.justSent")}
           </p>

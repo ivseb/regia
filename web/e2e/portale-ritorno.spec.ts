@@ -42,6 +42,8 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
   await page.getByRole("button", { name: /^Invia/ }).click();
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Modifica la richiesta" })).toHaveCount(0);
+  // Dopo l'invio «Modifiche salvate. Quando è pronta, inviala.» non resta.
+  await expect(page.getByText("Modifiche salvate")).toHaveCount(0);
   const adm = await apiAs(playwright, baseURL!, "admin");
   await expect.poll(async () => (await call(adm.req, "GET", `/api/v1/elements/${id}`)).element.state).toBe("Inviata");
   await adm.req.dispose();

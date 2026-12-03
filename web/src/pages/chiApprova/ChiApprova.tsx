@@ -31,6 +31,7 @@ import {
   parseEuro,
   setBound,
   thresholdLabel,
+  uniqueRoleNames,
   type Fmt,
   type Level,
 } from "./model";
@@ -529,7 +530,7 @@ function ApproverPicker({
   const t = useT();
   const key = approverKey(value);
   const options: Opt[] = [
-    ...roles.map((r) => ({ value: `role:${r.key}`, label: r.name, group: t("chi.approva.gruppo.ruoli") })),
+    ...uniqueRoleNames(roles, value.role).map((r) => ({ value: `role:${r.key}`, label: r.name, group: t("chi.approva.gruppo.ruoli") })),
     ...bodies.map((b) => ({ value: `body:${b.key}`, label: b.name, group: t("chi.approva.gruppo.organi") })),
     { value: "member:", label: t("chi.approva.unaPersona"), group: t("chi.approva.gruppo.persone") },
   ];

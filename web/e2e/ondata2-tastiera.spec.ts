@@ -186,7 +186,7 @@ test("filtro: i campi del tipo della lista in cima; la lista richieste ha le col
   await login(page, "dm");
   await page.goto(`/richieste?q=${encodeURIComponent(`chiave: ${key}`)}`);
   const tabella = page.getByRole("table");
-  for (const colonna of ["Unità", "Sponsor", "Stima", "Scadenza", "Punteggio", "Fase", "Assegnatario"]) {
+  for (const colonna of ["Unità", "Sponsor", "Stima", "Scadenza", "Punteggio", "Fase", "Responsabile"]) {
     await expect(tabella.getByRole("columnheader", { name: colonna })).toBeVisible();
   }
   const riga = tabella.getByRole("row").filter({ hasText: key });

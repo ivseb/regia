@@ -184,3 +184,17 @@ export function cleanRules(rules: Rule[]): Rule[] {
       .filter((s) => s.approvers.length > 0),
   }));
 }
+
+/**
+ * I ruoli con un nome solo: due moduli possono chiamare allo stesso modo due ruoli diversi («Compliance»).
+ * Di un nome resta il ruolo già scelto nel passo, altrimenti il primo dell'elenco.
+ */
+export function uniqueRoleNames<R extends { key: string; name: string }>(roles: R[], picked?: string): R[] {
+  const chosen = new Map<string, R>();
+  for (const r of roles) {
+    const n = r.name.trim().toLowerCase();
+    if (!chosen.has(n) || r.key === picked) chosen.set(n, r);
+  }
+  const keep = new Set(chosen.values());
+  return roles.filter((r) => keep.has(r));
+}

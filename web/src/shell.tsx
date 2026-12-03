@@ -320,8 +320,9 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         )}
       </main>
       {/* «+ Crea» sul telefono: in basso a destra, dove arriva il pollice. Non sulle pagine che hanno
-          già una barra d'azioni fissa in basso (vista di crisi), dove la coprirebbe. */}
-      {canCreate && !paletteOpen && !creating && !path.startsWith("/crisi/") && (
+          già una barra d'azioni fissa in basso (vista di crisi), dove la coprirebbe, né nella scheda di un
+          elemento, dove copriva i pulsanti della decisione (resta nel menu e con la tastiera). */}
+      {canCreate && !paletteOpen && !creating && !path.startsWith("/crisi/") && !path.startsWith("/e/") && (
         <button
           className="btn btn-primary fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 md:hidden"
           aria-haspopup="dialog"

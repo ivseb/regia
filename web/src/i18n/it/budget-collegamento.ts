@@ -4,7 +4,7 @@ import type { Source } from "../types";
 
 export default {
   "budget.link.label": "Attinge da",
-  "budget.link.none": "Nessun nodo: il budget non attinge dall'albero",
+  "budget.link.none": "Nessuno: questo budget non usa soldi già stanziati a un'area o a un progetto",
   "budget.link.pick": "Scegli un nodo",
   "budget.link.optionDetail": "{amount} disponibili",
   "budget.link.thisElement": "Nodo del progetto",
@@ -24,7 +24,7 @@ export default {
   "budget.link.hidden": "Nodo non visibile",
   "budget.link.hiddenHelp": "Il budget attinge da un nodo che non vedi: ne resta l'effetto, non i numeri.",
   "budget.link.readOnly": "Solo la finanza collega un budget a un nodo.",
-  "budget.link.noLink": "Non collegato a nessun nodo",
+  "budget.link.noLink": "Non usa soldi già stanziati a un'area o a un progetto",
   "budget.link.period": "Periodo {period}",
   "budget.link.linking": "Collego…",
   // Pannello del nodo

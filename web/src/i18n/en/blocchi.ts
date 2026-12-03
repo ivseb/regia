@@ -10,7 +10,6 @@ export default {
   "blocchi.erroreRichiedente": "The request has already been submitted.",
   "blocchi.errore": "“{field}” can no longer be changed at this stage.",
   "blocchi.dopo": "After the correction {key} goes through the later stages again, approval included.",
-  "blocchi.datiBloccati": "Some data is locked at this stage: it shows a padlock.",
   "blocchi.proposta.title": "Recommended locks for “{type}”",
   "blocchi.proposta.intro":
     "The starter process locks some data after certain stages: whoever needs to change it takes the item back with “Correct the stage”, and the item goes through approval again. These locks are not yet in force in your organization.",

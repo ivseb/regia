@@ -2,7 +2,7 @@
 // la creazione (unità richiedente, motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
 // svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
 // l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
@@ -140,6 +140,69 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   ];
   if (approved != null) rows.push([t("datiDomanda.approved"), euro(approved), undefined]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  // I campi del modulo: quelli modificabili in cima, quelli bloccati dalla fase raccolti sotto, ognuno con il
+  // lucchetto e fino a quando si modifica (dopo l'approvazione sono quasi tutti bloccati).
+  type Item = { id: string; lock?: FieldLock; wide?: boolean; label: string; control: ReactNode; inline?: boolean };
+  const items: Item[] = [
+    {
+      // L'unità richiedente si cambia qui, insieme agli altri dati (F11): bloccata come loro dalla fase.
+      id: "unit", lock: locks.unita, label: t("lavoro.elementsections.requestingUnit"),
+      control: (
+        <EntitySelect
+          kind="unit"
+          className="field"
+          aria-label={t("lavoro.elementsections.requestingUnit")}
+          disabled={!!locks.unita}
+          value={f.unit}
+          onChange={(v) => setF({ ...f, unit: v })}
+          noneLabel="—"
+          hints={d.requesting_unit_id && d.requesting_unit ? { [d.requesting_unit_id]: d.requesting_unit } : undefined}
+        />
+      ),
+    },
+    {
+      id: "driver", lock: locks.driver, label: t("lavoro.elementsections.driver"),
+      control: (
+        <Select className="field" value={f.driver} disabled={!!locks.driver} onChange={set("driver")}>
+          <option value="">—</option>
+          {DRIVERS.map((k) => <option key={k} value={k}>{driverName(k)}</option>)}
+        </Select>
+      ),
+    },
+    { id: "deadline", lock: locks.scadenza_normativa, label: t("datiDomanda.deadline"), control: <input className="field" type="date" value={f.deadline} disabled={!!locks.scadenza_normativa} onChange={set("deadline")} /> },
+    { id: "desired", lock: locks.data_desiderata, label: t("lavoro.elementsections.desiredDate"), control: <input className="field" type="date" value={f.desired} disabled={!!locks.data_desiderata} onChange={set("desired")} /> },
+    {
+      id: "mandatory", lock: locks.obbligatoria, wide: true, inline: true, label: t("datiDomanda.mandatoryLong"),
+      control: <input type="checkbox" checked={f.mandatory} disabled={!!locks.obbligatoria} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />,
+    },
+    { id: "low", lock: locks.stima_min, label: t("lavoro.elementsections.minK"), control: <input className="field tabular" inputMode="decimal" value={f.low} disabled={!!locks.stima_min} onChange={set("low")} /> },
+    { id: "high", lock: locks.stima_max, label: t("lavoro.elementsections.maxK"), control: <input className="field tabular" inputMode="decimal" value={f.high} disabled={!!locks.stima_max} onChange={set("high")} /> },
+    { id: "days", lock: locks.giornate, label: t("lavoro.elementsections.personDaysLabel"), control: <input className="field tabular" inputMode="decimal" value={f.days} disabled={!!locks.giornate} onChange={set("days")} /> },
+  ];
+  const free = items.filter((x) => !x.lock);
+  const locked = items.filter((x) => x.lock);
+  const field = (x: Item) =>
+    x.inline ? (
+      <div key={x.id} className={`flex flex-col gap-1 ${x.wide ? "sm:col-span-3" : ""}`}>
+        <label className="flex items-center gap-2">
+          {x.control}
+          <span>{x.label}</span>
+          {x.lock && <Lucchetto className="text-muted" />}
+        </label>
+        {x.lock && <span className="text-[12px] text-muted">{t("datiDomanda.lockedUntil", { until: x.lock.until })}</span>}
+      </div>
+    ) : (
+      <div key={x.id} className={`flex flex-col gap-1 ${x.wide ? "sm:col-span-3" : ""}`}>
+        <label className="flex flex-col gap-1">
+          <span className="label inline-flex items-center gap-1">
+            {x.lock && <Lucchetto />}
+            {x.label}
+          </span>
+          {x.control}
+        </label>
+        {x.lock && <span className="text-[12px] text-muted">{t("datiDomanda.lockedUntil", { until: x.lock.until })}</span>}
+      </div>
+    );
   return (
     <section ref={ref} className="flex flex-col gap-2" data-rimedio="estimate">
       <SectionTitle aside={canEdit && !editing && <button className="text-[12px] text-accent underline" onClick={open}>{t("datiDomanda.edit")}</button>}>
@@ -164,7 +227,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
           </div>
         ))}
       </dl>
-      {canEdit && notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
+      {canEdit && !editing && notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
       {editing && (
         <form
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
@@ -174,43 +237,8 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
             save.mutate();
           }}
         >
-          {/* L'unità richiedente si cambia qui, insieme agli altri dati (F11): bloccata come loro dalla fase. */}
-          <label className="flex flex-col gap-1">
-            <span className="label">{t("lavoro.elementsections.requestingUnit")}</span>
-            <EntitySelect
-              kind="unit"
-              className="field"
-              aria-label={t("lavoro.elementsections.requestingUnit")}
-              disabled={!!locks.unita}
-              value={f.unit}
-              onChange={(v) => setF({ ...f, unit: v })}
-              noneLabel="—"
-              hints={d.requesting_unit_id && d.requesting_unit ? { [d.requesting_unit_id]: d.requesting_unit } : undefined}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="label">{t("lavoro.elementsections.driver")}</span>
-            <Select className="field" value={f.driver} disabled={!!locks.driver} onChange={set("driver")}>
-              <option value="">—</option>
-              {DRIVERS.map((k) => <option key={k} value={k}>{driverName(k)}</option>)}
-            </Select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="label">{t("datiDomanda.deadline")}</span>
-            <input className="field" type="date" value={f.deadline} disabled={!!locks.scadenza_normativa} onChange={set("deadline")} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="label">{t("lavoro.elementsections.desiredDate")}</span>
-            <input className="field" type="date" value={f.desired} disabled={!!locks.data_desiderata} onChange={set("desired")} />
-          </label>
-          <label className="flex items-center gap-2 sm:col-span-3">
-            <input type="checkbox" checked={f.mandatory} disabled={!!locks.obbligatoria} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />
-            <span>{t("datiDomanda.mandatoryLong")}</span>
-          </label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.minK")}</span><input className="field tabular" inputMode="decimal" value={f.low} disabled={!!locks.stima_min} onChange={set("low")} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.maxK")}</span><input className="field tabular" inputMode="decimal" value={f.high} disabled={!!locks.stima_max} onChange={set("high")} /></label>
-          <label className="flex flex-col gap-1"><span className="label">{t("lavoro.elementsections.personDaysLabel")}</span><input className="field tabular" inputMode="decimal" value={f.days} disabled={!!locks.giornate} onChange={set("days")} /></label>
-          <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.clearHint")}</p>
+          {free.map(field)}
+          {free.length > 0 && <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.clearHint")}</p>}
           {over > 0 && (
             <p role="alert" className="m-0 border-l-[3px] border-flag pl-3 text-[13px] font-semibold sm:col-span-3" data-testid="stima-oltre-approvato">
               {t("datiDomanda.over", { amount: euro(over), approved: euro(approved ?? 0) })}
@@ -224,8 +252,21 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
             <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementsections.save")}</button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementsections.cancel")}</button>
           </div>
-          {notes.length > 0 && <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("blocchi.datiBloccati")}</p>}
           <div className="sm:col-span-3"><BloccoErrore error={save.error} elementKey={refKey} /></div>
+          {locked.length > 0 && (
+            <fieldset className="m-0 grid grid-cols-1 gap-3 border-0 border-t border-hair p-0 pt-3 sm:col-span-3 sm:grid-cols-3" data-testid="dati-bloccati">
+              <legend className="label float-left mb-1 flex w-full items-center gap-1.5 text-muted sm:col-span-3">
+                <Lucchetto />
+                {t("datiDomanda.lockedTitle", { phase: locked[0].lock!.phase })}
+              </legend>
+              {locked.map(field)}
+              {canEdit && (
+                <div className="flex flex-col gap-1 sm:col-span-3">
+                  {notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
+                </div>
+              )}
+            </fieldset>
+          )}
         </form>
       )}
     </section>

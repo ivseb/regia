@@ -4,5 +4,5 @@ import type it from "../it/errors-ruoli";
 
 export default {
   "errors.validation.stakeholder_holder": "Choose a person or a group.",
-  "errors.validation.stakeholder_confidential": "The request is confidential and the person you chose does not see it: add them to «Who sees it» first.",
+  "errors.validation.stakeholder_confidential": "The request has restricted access and the person you chose does not see it: add them to «Who sees it» first.",
 } satisfies Translation<typeof it>;

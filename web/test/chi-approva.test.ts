@@ -2,7 +2,7 @@
 // (web/src/pages/chiApprova/model.ts). `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addThreshold, changeText, parseEuro, setBound, stepsLine, thresholdLabel, type Fmt } from "../src/pages/chiApprova/model.ts";
+import { addThreshold, changeText, parseEuro, setBound, stepsLine, thresholdLabel, uniqueRoleNames, type Fmt } from "../src/pages/chiApprova/model.ts";
 import type { Rule } from "../src/chiApprovaApi.ts";
 
 // Al posto del catalogo: la chiave con i parametri, così il test vede cosa si chiede.
@@ -61,4 +61,14 @@ test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
   );
   assert.equal(changeText({ code: "open_requests", params: { count: 2 } }, amount), "chi.approva.cambia.aperte(count=2)");
   assert.equal(changeText({ code: "none" }, amount), "chi.approva.cambia.nessuno");
+});
+
+test("ruoli con lo stesso nome: uno solo nel selettore, quello già scelto se c'è", () => {
+  const roles = [
+    { key: "compliance", name: "Compliance" },
+    { key: "sponsor", name: "Sponsor" },
+    { key: "grc_reviewer", name: "Compliance" },
+  ];
+  assert.deepEqual(uniqueRoleNames(roles).map((r) => r.key), ["compliance", "sponsor"]);
+  assert.deepEqual(uniqueRoleNames(roles, "grc_reviewer").map((r) => r.key), ["sponsor", "grc_reviewer"]);
 });

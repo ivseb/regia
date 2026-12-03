@@ -3,7 +3,7 @@ import type it from "../it/budget-collegamento";
 
 export default {
   "budget.link.label": "Draws from",
-  "budget.link.none": "No node: the budget doesn't draw from the tree",
+  "budget.link.none": "None: this budget doesn't use money already allocated to an area or a project",
   "budget.link.pick": "Choose a node",
   "budget.link.optionDetail": "{amount} available",
   "budget.link.thisElement": "Project node",
@@ -23,7 +23,7 @@ export default {
   "budget.link.hidden": "Node not visible",
   "budget.link.hiddenHelp": "The budget draws from a node you can't see: its effect remains, the figures don't.",
   "budget.link.readOnly": "Only finance links a budget to a node.",
-  "budget.link.noLink": "Not linked to any node",
+  "budget.link.noLink": "Doesn't use money already allocated to an area or a project",
   "budget.link.period": "Period {period}",
   "budget.link.linking": "Linking…",
   "budget.tab.budgets": "Project budgets",

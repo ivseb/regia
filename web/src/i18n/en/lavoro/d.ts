@@ -156,6 +156,8 @@ export default {
   "lavoro.elementsections.decision.rejected": "rejected",
   "lavoro.elementsections.decision.deferred": "deferred",
   "lavoro.elementsections.decision.skipped": "not needed",
+  "lavoro.elementsections.decision.withdrawn": "withdrawn",
+  "lavoro.elementsections.decision.cancelled": "withdrawn",
   "lavoro.elementsections.driver.strategic": "Strategic",
   "lavoro.elementsections.driver.regulatory": "Regulatory",
   "lavoro.elementsections.driver.operational": "Operational",

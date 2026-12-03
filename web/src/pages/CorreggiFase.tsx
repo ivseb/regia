@@ -48,9 +48,15 @@ export function CorreggiFasePanel({
     },
   });
   const ready = reason.trim().length > 0;
+  // Arrivati dal lucchetto di un campo bloccato (initialTo): non si corregge un errore, si riporta indietro
+  // l'elemento per cambiare un dato (per esempio la stima dopo l'approvazione) e farlo riapprovare.
+  const fromLock = initialTo !== undefined && !c.closed;
+  const intro = fromLock
+    ? t(isRequest ? "percorso.correggi.introLock" : "percorso.correggi.introLockOther", { phase: nm(c.phase), key: refKey, to: nm(to) })
+    : t(c.closed ? "percorso.correggi.intro" : "percorso.correggi.introOpen", { phase: nm(c.phase), key: refKey });
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <p className="m-0 text-muted">{t(c.closed ? "percorso.correggi.intro" : "percorso.correggi.introOpen", { phase: nm(c.phase), key: refKey })}</p>
+      <p className="m-0 text-muted">{intro}</p>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label mb-1">{t("percorso.correggi.where")}</legend>
         {c.targets.map((ph) => (
@@ -61,7 +67,7 @@ export function CorreggiFasePanel({
         ))}
       </fieldset>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("percorso.correggi.reason")}</span>
+        <span className="label">{t(fromLock ? "percorso.correggi.reasonLock" : "percorso.correggi.reason")}</span>
         <textarea className="field min-h-[64px]" required value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
         <span className="text-[12px] text-muted">{t("percorso.correggi.reasonHelp")}</span>
       </label>

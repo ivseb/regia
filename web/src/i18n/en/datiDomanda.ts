@@ -11,6 +11,8 @@ export default {
   "datiDomanda.yes": "yes",
   "datiDomanda.no": "no",
   "datiDomanda.clearHint": "To remove a date, clear the field. Amounts are in thousands of euros.",
+  "datiDomanda.lockedTitle": "Locked in “{phase}”",
+  "datiDomanda.lockedUntil": "Editable until “{until}”",
   "datiDomanda.over": "The new estimate is {amount} above the approved amount ({approved}): a new approval is needed.",
   "datiDomanda.reason": "Why you're changing the data (optional, kept in the history)",
   "datiDomanda.reasonRequired": "Why you're changing the data (required: the regulatory obligation changes, or the estimate of an approved request)",

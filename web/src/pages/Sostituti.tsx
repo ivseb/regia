@@ -32,7 +32,7 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
   const [to, setTo] = useState("");
   const [from, setFrom] = useState(today());
   const [until, setUntil] = useState("");
-  const [scope, setScope] = useState<DelegationScope>("approvals");
+  const scope: DelegationScope = "approvals";
   const [note, setNote] = useState("");
   const [missing, setMissing] = useState(false);
   const [done, setDone] = useState<{ d: Delegation; warnings: DelegationWarning[] } | null>(null);
@@ -96,18 +96,14 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
             <input className="field" type="date" min={from || today()} value={until} onChange={(e) => setUntil(e.target.value)} />
           </label>
         </div>
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="label mb-1 p-0">{t("sostituti.form.scope")}</legend>
-          {(["approvals", "all"] as const).map((s) => (
-            <label key={s} className="flex items-start gap-2">
-              <input type="radio" name={`sostituti-scope-${memberId ?? "me"}`} className="mt-1" checked={scope === s} onChange={() => setScope(s)} />
-              <span>
-                <span className="font-semibold">{t(`sostituti.scope.${s}.label`)}</span>{" "}
-                <span className="text-muted">{t(`sostituti.scope.${s}.hint`)}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        {/* Oggi al sostituto passano solo le approvazioni: «Tutto» valeva lo stesso e non si offre più. */}
+        <p className="m-0 flex flex-col gap-1" data-testid="sostituti-ambito">
+          <span className="label">{t("sostituti.form.scope")}</span>
+          <span>
+            <span className="font-semibold">{t("sostituti.scope.approvals.label")}</span>{" "}
+            <span className="text-muted">{t("sostituti.scope.approvals.hint")}</span>
+          </span>
+        </p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("sostituti.form.note")}</span>
           <input className="field" maxLength={500} value={note} placeholder={t("sostituti.form.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />

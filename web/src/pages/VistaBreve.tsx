@@ -15,6 +15,7 @@ import { useT } from "../i18n/react";
 import { RagMark } from "./StatusReports";
 import { SignalMark } from "./progetti/shared";
 import { RemedyOpen, actionText } from "./Scheda";
+import { withoutBlocked } from "./blocco";
 import { FaseChip } from "../faseChip";
 import type { TabKey } from "./ElementPage";
 
@@ -186,7 +187,8 @@ function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail;
   const key = detail.element.key || detail.element.id;
   const mine = s.missing.filter((a) => a.mine && a.kind !== "decision");
   const decision = detail.approvals.some((r) => r.status === "pending" && r.steps.some((x) => x.can_decide));
-  const others = s.missing.filter((a) => !a.mine && a.kind !== "decision");
+  // Un passaggio bloccato si legge in cima, sotto i pulsanti, con il rimedio: qui solo il rimando (è dell'attore).
+  const { rest: others, blocked } = withoutBlocked(s.missing.filter((a) => !a.mine && a.kind !== "decision"));
   const next = others[0];
   const deadline = d?.regulatory_deadline ?? d?.desired_date ?? null;
   const budget = s.budget;
@@ -204,7 +206,7 @@ function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail;
       </Part>
 
       <Part title={t("vistaBreve.mine")} id="breve-mio">
-        {mine.length === 0 && !decision ? (
+        {mine.length === 0 && !decision && !blocked ? (
           <NothingForYou next={next ? `${actionText(next)}${next.who ? ` · ${t("scheda.who", { who: next.who })}` : ""}` : undefined} />
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
@@ -212,6 +214,7 @@ function RequestBriefBody({ detail, s, onTab, onFull }: { detail: ElementDetail;
             {mine.map((a: SummaryAction, i) => (
               <Todo key={`${a.kind}-${i}`} text={actionText(a)} action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />} />
             ))}
+            {blocked && <Todo text={t("scheda.req.blockedTop")} />}
           </ul>
         )}
       </Part>

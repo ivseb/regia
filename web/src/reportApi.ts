@@ -231,6 +231,8 @@ export type MyRequest = {
   step: number;
   steps: number;
   comments: number;
+  /** Rimandata al richiedente: la home la mette in evidenza («Tornata da te»). */
+  returned?: boolean;
   created_at: string;
   updated_at: string;
 };

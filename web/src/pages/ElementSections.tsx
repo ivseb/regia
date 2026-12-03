@@ -20,6 +20,7 @@ import { CondizioniRichiesta } from "./comitati/CondizioniRichiesta";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
 import { dafareApi, type Decision } from "../dafareApi";
+import { scrollToDecisionSettled } from "./scorriDecisione";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -184,7 +185,9 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   // Chi arriva dalla coda delle approvazioni o da una notifica trova i pulsanti in vista, non da cercare.
   useEffect(() => {
     if (!mine) return;
-    ref.current?.querySelector("[data-decision]")?.scrollIntoView({ block: "center", behavior: "auto" });
+    // Sul telefono «center» portava il titolo fuori dallo schermo: si scorre il minimo, mai oltre il titolo,
+    // anche mentre le parti sopra finiscono di caricarsi.
+    return scrollToDecisionSettled(ref.current);
   }, [mine]);
   if (detail.approvals.length === 0) return null;
   return (
@@ -199,7 +202,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
-            <StepRow key={st.id} step={st} onDone={onDone} />
+            <StepRow key={st.id} step={st} withdrawn={r.status === "cancelled"} onDone={onDone} />
           ))}
           {r.steps.some((st) => st.decision === "approved_with_conditions") && <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />}
           {r.subject === "budget" && r.steps[0] && (
@@ -221,7 +224,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   );
 }
 
-function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
+function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; onDone: () => void }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -255,7 +258,8 @@ function StepRow({ step, onDone }: { step: Step; onDone: () => void }) {
         </span>
         <span className="flex-1">{step.approver}</span>
         <span className="text-[12.5px] text-muted">
-          {decisionName(step.decision)}
+          {/* Un passo chiuso perché l'approvazione è stata ritirata non era «non necessario»: era ritirato. */}
+          {withdrawn && step.decision === "skipped" ? t("lavoro.elementsections.decision.withdrawn") : decisionName(step.decision)}
           {step.decided_by ? ` · ${step.decided_by}` : ""}
         </span>
       </div>

@@ -39,7 +39,8 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   await dati.getByRole("button", { name: "Correggi la fase verso «Prioritizzazione»…" }).first().click();
   const box = page.getByTestId("correggi-fase");
   await expect(box.getByRole("radio", { name: "Prioritizzazione" })).toBeChecked();
-  await box.getByLabel("Perché la correggi?").fill("La stima va rifatta con il fornitore");
+  await expect(box).toContainText("Per cambiare un dato bloccato in «Approvazione»");
+  await box.getByLabel("Che cosa cambi e perché?").fill("La stima va rifatta con il fornitore");
   await box.getByRole("button", { name: "Riporta in «Prioritizzazione»" }).click();
   await expect(page.getByTestId("correggi-fase-fatto")).toContainText("«Prioritizzazione»");
 

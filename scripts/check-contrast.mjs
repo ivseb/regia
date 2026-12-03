@@ -34,6 +34,8 @@ const PAIRS = [
   ["danger", "bg", "text"],
   ["fg", "field", "text"],
   ["muted", "field", "text"],
+  ["muted", "side", "text"], // campo bloccato (.field:disabled in styles.css)
+  ["rule", "side", "ui"], // il suo bordo tratteggiato
   ["fg", "sel", "text"],
   ["muted", "sel", "text"],
   ["accent", "sel", "text"],
