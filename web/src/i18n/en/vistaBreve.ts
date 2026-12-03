@@ -9,7 +9,7 @@ export default {
   "vistaBreve.showAllHint": "Data, team reviews, plan, approvals, attachments and history. Come back here with «Short view».",
   "vistaBreve.how": "How it is going",
   "vistaBreve.phase": "We are in",
-  "vistaBreve.since": { one: "for {count} day", other: "for {count} days" },
+  "vistaBreve.since": { zero: "since today", one: "for {count} day", other: "for {count} days" },
   "vistaBreve.decisionOpen": "Decision under way: {stage}",
   "vistaBreve.waitingOn": "waiting for {who}",
   "vistaBreve.report": "Latest status report: {rag}, as of {date}",

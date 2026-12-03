@@ -33,11 +33,12 @@ type ruoliEnv struct {
 	users map[string]*user
 }
 
-func newRuoliEnv(t *testing.T, prefix string) *ruoliEnv {
+// extra: altri moduli da attivare (con i loro ruoli), per esempio rischi e conformità.
+func newRuoliEnv(t *testing.T, prefix string, extra ...tenant.Provisioner) *ruoliEnv {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000"), ".", "")
-	prov := []tenant.Provisioner{demand.Provision, architecture.Provision, finance.Provision, work.Provision, projects.Provision}
+	prov := append([]tenant.Provisioner{demand.Provision, architecture.Provision, finance.Provision, work.Provision, projects.Provision}, extra...)
 	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Ruoli", AdminEmail: "admin@" + slug + ".test",
 		AdminPassword: testPassword, Provision: prov})
 	if err != nil {

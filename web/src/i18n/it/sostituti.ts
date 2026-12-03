@@ -21,8 +21,6 @@ export default {
   "sostituti.form.missing": "Scegli il sostituto e le date.",
   "sostituti.scope.approvals.label": "Solo approvazioni",
   "sostituti.scope.approvals.hint": "Decide al posto tuo i passi di approvazione che aspettano te: richieste, budget, timesheet e gli altri.",
-  "sostituti.scope.all.label": "Tutto",
-  "sostituti.scope.all.hint": "Le approvazioni e, quando Regia li aggiungerà, gli altri compiti che si possono affidare a un sostituto. Oggi vale come «solo approvazioni».",
   "sostituti.scope.short.approvals": "solo approvazioni",
   "sostituti.scope.short.all": "tutto",
 

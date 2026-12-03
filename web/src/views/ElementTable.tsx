@@ -146,6 +146,8 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
   const appById = useMemo(() => new Map((apps.data?.items ?? []).map((a) => [a.id, a])), [apps.data]);
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
   return useMemo(() => {
+    // Le richieste chiamano «Responsabile» chi le segue, come la scheda (PeopleRoles.tsx): un nome solo.
+    const assigneeLabel = withDemand ? t("altro.views.col.owner") : t("altro.views.col.assignee");
     const person = (id: string | null | undefined) => {
       const n = id ? names.get(id) : undefined;
       return n ? <Persona name={n} /> : <span className="text-muted">—</span>;
@@ -165,7 +167,7 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
       { id: "type", label: t("altro.views.col.type"), width: 140, cell: (el) => tn.name(el.type, el.type_name) },
       { id: "space", label: t("altro.views.col.space"), width: 80, cell: (el) => <span className="font-mono text-[12px]">{el.space_key}</span> },
       { id: "labels", label: t("lavoro.etichette.col"), width: 200, cell: (el) => (el.tags?.length ? <TagChips tags={el.tags} onPick={onPickTag} /> : <span className="text-muted">—</span>) },
-      { id: "assignee", label: t("altro.views.col.assignee"), width: 160, cell: (el) => person(el.assignee_id) },
+      { id: "assignee", label: assigneeLabel, width: 160, cell: (el) => person(el.assignee_id) },
       { id: "reporter", label: t("altro.views.col.reporter"), width: 160, cell: (el) => person(el.reporter_id) },
       { id: "updated", label: t("altro.views.col.updated"), sort: "aggiornata", first: "desc", width: 120, align: "right", cell: (el) => <span className="text-muted">{ago(el.updated_at)}</span> },
       { id: "created", label: t("altro.views.col.created"), sort: "creata", first: "desc", width: 110, align: "right", cell: (el) => date(el.created_at) },
@@ -241,7 +243,7 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
     const groups: { id: string; label: string }[] = [
       { id: "state", label: t("altro.views.col.state") },
       { id: "type", label: t("altro.views.col.type") },
-      { id: "assignee", label: t("altro.views.col.assignee") },
+      { id: "assignee", label: assigneeLabel },
       { id: "reporter", label: t("altro.views.col.reporter") },
       { id: "space", label: t("altro.views.col.space") },
       ...(fields.data?.items ?? [])

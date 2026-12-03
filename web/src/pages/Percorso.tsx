@@ -113,9 +113,13 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
 }
 
 function nowHeading(t: ReturnType<typeof useT>, p: PercorsoData): string {
-  const mine = p.todo.some((d) => d.mine);
+  // Sollecitare o ritirare un'approvazione non è un obbligo: la testata lo dice a parole sue, non «Tocca a te».
+  const mine = p.todo.some((d) => d.mine && d.kind !== "nudge_approval");
+  const nudge = p.todo.some((d) => d.kind === "nudge_approval");
   const rest = p.todo.some((d) => !d.mine && d.kind !== "nothing");
-  return mine ? t("percorso.richiesta.now.mine") : rest ? t("percorso.richiesta.now.wait") : t("percorso.richiesta.now.nothing");
+  if (mine) return t("percorso.richiesta.now.mine");
+  if (nudge) return t("percorso.richiesta.now.nudge");
+  return rest ? t("percorso.richiesta.now.wait") : t("percorso.richiesta.now.nothing");
 }
 
 // ---------------------------------------------------------------------
@@ -364,7 +368,10 @@ function NextStep({ n, nm, rules }: { n: PcNext; nm: Name; rules: PcTrigger[] })
       ? t(w.who ? "percorso.richiesta.next.waitReviews" : "percorso.richiesta.next.waitReviewsAnon", { count: w.count ?? 0, who: w.who ?? "" })
       : t("percorso.richiesta.next.waitApproval", { who: w.who ?? "" }),
   );
-  const needs = [...n.blocked, ...waits];
+  // I controlli che bloccano il passaggio si leggono una volta sola, in cima sotto i pulsanti e con il
+  // rimedio («Cosa faccio adesso» ci rimanda): qui resta cosa si aspetta da altri.
+  const needs = waits;
+  const blocked = n.blocked.length > 0;
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
       <span className="flex flex-wrap items-baseline gap-x-3">
@@ -372,7 +379,7 @@ function NextStep({ n, nm, rules }: { n: PcNext; nm: Name; rules: PcTrigger[] })
         <span className="text-[12px] text-muted">{n.mine ? t("percorso.richiesta.next.mine") : t("percorso.richiesta.next.notMine")}</span>
       </span>
       {needs.length === 0 ? (
-        <span className="text-[13px] text-muted">{t("percorso.richiesta.next.ready")}</span>
+        !blocked && <span className="text-[13px] text-muted">{t("percorso.richiesta.next.ready")}</span>
       ) : (
         <div className="flex flex-col gap-0.5 text-[13px]">
           <span className="text-muted">{t("percorso.richiesta.next.blockedBy")}</span>

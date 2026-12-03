@@ -37,6 +37,7 @@ export default {
   "scheda.req.label": "Request summary",
   "scheda.req.missing": "What's needed to move forward",
   "scheda.req.missingNone": "Nothing is blocking this request.",
+  "scheda.req.blockedTop": "Something is still missing for the next step: you find it at the top, under the step buttons.",
   "scheda.req.decision": "Decision pending",
   "scheda.req.decisionLine": "{stage}, {amount}",
   "scheda.req.decisionStage": "{stage}",

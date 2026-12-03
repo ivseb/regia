@@ -9,7 +9,7 @@ export default {
   "vistaBreve.showAllHint": "Dati, valutazioni dei team, piano, approvazioni, allegati e storia. Torni qui con «Vista breve».",
   "vistaBreve.how": "Come va",
   "vistaBreve.phase": "Siamo in",
-  "vistaBreve.since": { one: "da {count} giorno", other: "da {count} giorni" },
+  "vistaBreve.since": { zero: "da oggi", one: "da {count} giorno", other: "da {count} giorni" },
   "vistaBreve.decisionOpen": "Decisione in corso: {stage}",
   "vistaBreve.waitingOn": "si aspetta {who}",
   "vistaBreve.report": "Ultimo status report: {rag}, al {date}",

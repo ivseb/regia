@@ -9,7 +9,6 @@ export default {
   "blocchi.erroreRichiedente": "La richiesta è già stata inviata.",
   "blocchi.errore": "«{field}» non si modifica più in questa fase.",
   "blocchi.dopo": "Dopo la correzione {key} ripassa dalle fasi successive, approvazione compresa.",
-  "blocchi.datiBloccati": "Alcuni dati sono bloccati in questa fase: hanno il lucchetto.",
   "blocchi.proposta.title": "Blocchi consigliati per «{type}»",
   "blocchi.proposta.intro":
     "Il processo di partenza blocca alcuni dati dopo certe fasi: chi deve cambiarli riporta l'elemento indietro con «Correggi la fase», e l'elemento ripassa dall'approvazione. Nella tua organizzazione non sono ancora in vigore.",

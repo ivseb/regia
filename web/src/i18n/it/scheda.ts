@@ -38,6 +38,7 @@ export default {
   "scheda.req.label": "Sintesi della richiesta",
   "scheda.req.missing": "Cosa serve per andare avanti",
   "scheda.req.missingNone": "Niente blocca questa richiesta.",
+  "scheda.req.blockedTop": "Per il prossimo passaggio manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
   "scheda.req.decision": "Decisione in attesa",
   "scheda.req.decisionLine": "{stage}, {amount}",
   "scheda.req.decisionStage": "{stage}",

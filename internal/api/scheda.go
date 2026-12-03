@@ -395,6 +395,11 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 					continue
 				}
 				a := SummaryAction{Kind: "blocked", Detail: g.Message, Step: t.Label, Remedy: g.Remedy}
+				// Un motivo che nomina già la fase d'arrivo («per passare a «Triage» compila…») si legge da
+				// solo: il nome del pulsante davanti lo ripeterebbe («Per «Prendi in carico»: per passare a…»).
+				if namesPhase(g.Message, t.To) {
+					a.Step = ""
+				}
 				switch {
 				case g.Remedy != nil && g.Remedy.Kind == "tab":
 					a.Tab = g.Remedy.Target
@@ -409,6 +414,11 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 		}
 	}
 	return out, nil
+}
+
+// namesPhase: il motivo di un blocco cita la fase d'arrivo tra le virgolette basse («Triage»).
+func namesPhase(message, phase string) bool {
+	return phase != "" && strings.Contains(strings.ToLower(message), "«"+strings.ToLower(phase)+"»")
 }
 
 type reqApp struct {

@@ -116,6 +116,7 @@ export default {
   "altro.views.col.type": "Type",
   "altro.views.col.space": "Space",
   "altro.views.col.assignee": "Assignee",
+  "altro.views.col.owner": "Owner",
   "altro.views.col.reporter": "Reporter",
   "altro.views.col.updated": "Updated",
   "altro.views.col.created": "Created",

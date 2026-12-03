@@ -20,8 +20,6 @@ export default {
   "sostituti.form.missing": "Choose the substitute and the dates.",
   "sostituti.scope.approvals.label": "Approvals only",
   "sostituti.scope.approvals.hint": "They decide in your place the approval steps waiting for you: requests, budget, timesheets and the others.",
-  "sostituti.scope.all.label": "Everything",
-  "sostituti.scope.all.hint": "Approvals and, once Regia adds them, the other tasks that can be handed to a substitute. Today it works like “approvals only”.",
   "sostituti.scope.short.approvals": "approvals only",
   "sostituti.scope.short.all": "everything",
 

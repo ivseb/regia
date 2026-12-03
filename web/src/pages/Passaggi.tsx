@@ -13,6 +13,7 @@ import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
 import type { Passaggio } from "../indietroApi";
 import { RemedyButton, type Remedy } from "./Rimedio";
+import { namesPhase, sentence } from "./blocco";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
 const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
@@ -74,15 +75,23 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
             .map((t) => {
               // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
               const failed = (t.gates as Gate[]).filter((g) => !g.passed && g.message);
+              // Un motivo che nomina già la fase d'arrivo si legge da solo: il nome del pulsante davanti lo
+              // ripeterebbe («Prendi in carico: per passare a «Triage»…», verifica di usabilità).
+              const self = failed.length > 0 && namesPhase(failed[0].message ?? "", t.to);
               return (
                 <li key={t.to} id={gateId(t.to)} className="text-muted">
-                  <span className="font-semibold text-fg">{t.label}</span>:{" "}
+                  {!self && (
+                    <>
+                      <span className="font-semibold text-fg">{t.label}</span>:{" "}
+                    </>
+                  )}
                   {failed.length === 0
                     ? t.blocked.join("; ")
                     : failed.map((g, i) => (
                         <span key={g.key + i} className="inline">
                           {i > 0 && "; "}
-                          {g.message} <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
+                          {i === 0 && self ? <span className="text-fg">{sentence(g.message ?? "")}</span> : g.message}{" "}
+                          <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
                         </span>
                       ))}
                 </li>

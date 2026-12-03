@@ -26,7 +26,9 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
   await scegli(box.getByRole("combobox", { name: "Chi ti sostituisce" }), "Anna Moretti", { cerca: "Anna" });
   await box.getByLabel("Dal", { exact: true }).fill(day(1));
   await box.getByLabel("Al (compreso)").fill(day(5));
-  await box.getByRole("radio", { name: /Solo approvazioni/ }).check();
+  // Al sostituto passano le approvazioni: niente scelta, «Tutto» valeva lo stesso.
+  await expect(box.getByTestId("sostituti-ambito")).toContainText("Solo approvazioni");
+  await expect(box.getByRole("radio", { name: "Tutto" })).toHaveCount(0);
   await box.getByLabel("Nota (facoltativa)").fill("Ferie");
   await box.getByRole("button", { name: "Nomina il sostituto" }).click();
   await expect(box.getByRole("status")).toContainText("Fatto: Anna Moretti sostituisce");

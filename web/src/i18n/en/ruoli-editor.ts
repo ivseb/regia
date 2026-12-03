@@ -24,7 +24,7 @@ export default {
   "ruoli.pickPerson": "Choose the person for {role}",
   "ruoli.pickGroup": "Choose the group for {role}",
   "ruoli.replaceHint": "Takes the place of {name}.",
-  "ruoli.confidential": "The request is confidential: choose someone who already sees it. Add the others to «Who sees it» first.",
+  "ruoli.confidential": "The request has restricted access: choose someone who already sees it. Add the others to «Who sees it» first.",
   "ruoli.save": "Save",
   "ruoli.cancel": "Cancel",
   "ruoli.saved": "{role}: done.",
