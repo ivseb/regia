@@ -115,7 +115,14 @@ export async function scegli(trigger: Locator, voce: string | RegExp | { value: 
     const exact = page.getByRole("option", { name: voce, exact: true });
     if ((await exact.count()) > 0) o = exact;
   }
-  await o.first().click();
+  // L'elenco segue il pulsante: se la pagina si allunga dopo l'apertura (riquadri che arrivano tardi) il pulsante
+  // esce dallo schermo e l'elenco con lui. Si riporta in vista il pulsante e si riprova.
+  try {
+    await o.first().click({ timeout: 4000 });
+  } catch {
+    await trigger.scrollIntoViewIfNeeded();
+    await o.first().click();
+  }
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 

@@ -161,9 +161,9 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
         </a>,
       );
     } else if (elKey) {
-      out.push(<ElementRef key={key} k={elKey} info={ctx.refs.get(elKey)} />);
+      out.push(<ElementRef key={key} k={elKey} info={ctx.refs.get(elKey)} bare={ctx.compact} />);
     } else if (extraCode) {
-      out.push(<ElementRef key={key} k={extraCode} info={ctx.refs.get(extraCode)} />);
+      out.push(<ElementRef key={key} k={extraCode} info={ctx.refs.get(extraCode)} bare={ctx.compact} />);
     } else out.push(all);
     last = at + all.length;
   }
@@ -171,14 +171,15 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
   return out;
 }
 
-/** Collegamento a un elemento: «Nome (CHIAVE)», barrato se chiuso; la fase sta nel suggerimento, non nel testo. */
-function ElementRef({ k, info }: { k: string; info?: RefInfo }) {
+/** Collegamento a un elemento: «Nome (CHIAVE)», barrato se chiuso; la fase sta nel suggerimento, non nel testo.
+ * bare: solo la chiave, per le risposte dell'AI che il nome lo scrivono già accanto. */
+function ElementRef({ k, info, bare }: { k: string; info?: RefInfo; bare?: boolean }) {
   const closed = info?.state_category === "done" || info?.state_category === "cancelled";
   const tip = info ? [info.type_name ? `${info.type_name}: ${info.title}` : info.title, info.state].filter(Boolean).join(" · ") : undefined;
   const mute = closed ? "text-muted line-through" : "";
   return (
     <Link to="/e/$key" params={{ key: k }} title={tip} className="no-underline">
-      {info?.title ? (
+      {info?.title && !bare ? (
         <>
           <span className={`${closed ? "text-muted line-through" : "text-fg"} underline decoration-hair underline-offset-2`}>{info.title}</span>
           <span className={`font-mono text-[0.85em] ${mute || "text-accent"}`}> ({k})</span>
