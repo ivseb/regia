@@ -190,7 +190,7 @@ test("il «?» accanto al tipo spiega il termine e porta alla documentazione", a
   await expect(hint).toBeFocused();
 
   // Impatto: stesso aiuto con la sua definizione.
-  await page.goto("/e/DEM-9");
+  await page.goto("/e/IMP-2");
   await page.getByRole("button", { name: "Spiegazione del termine «Impatto»" }).click();
   await expect(page.locator('[data-term-box="impatto"]')).toContainText("Un impatto è l'effetto della richiesta");
 });

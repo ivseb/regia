@@ -36,9 +36,10 @@ Per la [regressione per rischio](test-management.md#regressione-per-rischio-0151
 
 ## Riconoscimento delle chiavi
 `contract.CommitKeys`: `\b([A-Z][A-Z0-9]{1,19})-([0-9]+)\b` sul messaggio intero (commit) o su titolo e branch
-(PR); il trattino basso conta come separatore (`HL-12_fix`). `IngestCommits` tiene solo le coppie con uno
-spazio di quella chiave e un elemento con quel numero non cancellato. Più chiavi, più righe. La chiusura
-con `fixes HL-12` è descritta più sotto.
+(PR); il trattino basso conta come separatore (`HL-12_fix`). `IngestCommits` tiene solo le chiavi di un
+elemento non cancellato: la chiave di oggi (`elements.ref`, anche con il prefisso del tipo come `WP-3`) o
+una chiave di prima della numerazione per tipo (`element_key_aliases`, migrazione 0230), con la funzione
+SQL `element_ref_id`. Più chiavi, più righe. La chiusura con `fixes HL-12` è descritta più sotto.
 
 ## Dati
 Tabella `element_commits` (migrazione 0076): unica su (tenant, elemento, sha), inserimento idempotente.
