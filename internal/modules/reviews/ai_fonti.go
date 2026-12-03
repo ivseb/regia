@@ -148,7 +148,7 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// Oggetto valutato e applicazione.
-	if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title from elements e
+	if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, r.RequestID).
 		Scan(&out.Request.ID, &out.Request.Key, &out.Request.Title); err != nil {
 		return nil, err
@@ -158,7 +158,7 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		imp := Ref{}
 		var appIDp, appKey, appTitle *string
 		// Impatto o work package (che può non avere un'applicazione).
-		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.id::text, aps.key || '-' || ap.number, ap.title
+		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, ap.id::text, ap.ref, ap.title
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
 			left join ext_work_package w on w.tenant_id = e.tenant_id and w.element_id = e.id
@@ -337,8 +337,8 @@ func (s *Service) similarApps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // (only: solo queste domande, nil = tutte). Restituisce quante risposte per domanda.
 func (s *Service) aiPast(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *AIContext, apps []string, why map[string]string,
 	self, tplKey string, only []string) (map[string]int, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text, s.key || '-' || e.number, e.title, x.answers, q.key, x.template_id::text,
-		coalesce(x.outcome_label, x.outcome, ''), x.decided_at, ap.id::text, aps.key || '-' || ap.number, ap.title
+	rows, err := tx.Query(ctx, `select x.element_id::text, e.ref, e.title, x.answers, q.key, x.template_id::text,
+		coalesce(x.outcome_label, x.outcome, ''), x.decided_at, ap.id::text, ap.ref, ap.title
 		from ext_review x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

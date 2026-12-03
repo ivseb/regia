@@ -303,7 +303,7 @@ type Ref struct {
 	Critical bool `json:"critical,omitempty"`
 }
 
-const refColumns = `e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
+const refColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
 	coalesce((select a.supports_critical_function from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id), false)`
 const refFrom = `
 	from elements e

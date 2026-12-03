@@ -139,7 +139,7 @@ type fleetApp struct {
 // loadFleet legge le applicazioni (tutte, o quelle indicate) con i servizi e l'ultimo
 // check_run di ciascuno. Restituisce anche i servizi senza applicazione.
 func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []string) ([]*fleetApp, []fleetSvc, error) {
-	q := `select e.id::text, sp.key || '-' || e.number, e.title, a.code, coalesce(a.criticality, ''), a.supports_critical_function,
+	q := `select e.id::text, e.ref, e.title, a.code, coalesce(a.criticality, ''), a.supports_critical_function,
 		coalesce(a.data_classification, ''), coalesce(e.fields ->> $1, '')
 		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -391,7 +391,7 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	}
 	o.Applications = all
 	// Per asset: le applicazioni che l'asset compone o usa.
-	rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title,
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title,
 		coalesce(array_agg(r.target_id::text) filter (where r.target_id is not null), '{}')
 		from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

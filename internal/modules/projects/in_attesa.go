@@ -42,8 +42,8 @@ const waitingSQL = `
 		select 'deliverable', d.element_id, d.project_id, d.work_package_id, 0, null, null, d.delivered_by, coalesce(d.delivered_at, e.updated_at), d.delivery_note
 		from ext_deliverable d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
 		where d.status = 'delivered')
-	select w.kind, e.id::text, sp.key || '-' || e.number, e.title, w.number, w.pct, w.amt,
-	       p.id::text, pp.key || '-' || p.number, p.title, wp.id::text, wps.key || '-' || wp.number, wp.title,
+	select w.kind, e.id::text, e.ref, e.title, w.number, w.pct, w.amt,
+	       p.id::text, p.ref, p.title, wp.id::text, wp.ref, wp.title,
 	       m.display_name, w.since, w.note
 	from w
 	join elements e on e.tenant_id = app_tenant() and e.id = w.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

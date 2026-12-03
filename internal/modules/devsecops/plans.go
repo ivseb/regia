@@ -72,7 +72,7 @@ type PlanView struct {
 	changeID       *string
 }
 
-const selectPlan = `select p.id::text, p.version, p.application_id::text, aps.key || '-' || ap.number, ap.title, sp.key, sp.name, sv.name,
+const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref, ap.title, sp.key, sp.name, sv.name,
 		coalesce(p.environment, ''), coalesce(en.is_production, false), to_char(p.planned_for, 'YYYY-MM-DD'), p.note, p.status,
 		p.release_id::text, p.attached_at, cm.display_name, p.created_at, xm.display_name, p.cancelled_at, p.cancel_reason, p.change_id::text
 	from release_plans p
@@ -198,9 +198,9 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	rows, err := tx.Query(ctx, `with x as (
 			select 'release' as kind, r.id::text as id, r.version, sv.name as service, coalesce(ap.title, '') as application, coalesce(xa.code, '') as app_code,
-				coalesce(aps.key || '-' || ap.number, '') as app_key, '' as space, en.name as environment, en.is_production as production,
+				coalesce(ap.ref, '') as app_key, '' as space, en.name as environment, en.is_production as production,
 				case when en.is_production then 'production' else 'released' end as status, r.released_at as at, to_char(p.planned_for, 'YYYY-MM-DD') as planned_for,
-				c.number as change_number, rs.key || '-' || re.number as request_key, re.title as request_title, p.id::text as plan_id,
+				c.number as change_number, re.ref as request_key, re.title as request_title, p.id::text as plan_id,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and (mi.release_id = r.id or mi.plan_id = p.id)) as manual_items,
 				r.released_at as sort_at
 			from releases r
@@ -215,9 +215,9 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			left join release_plans p on p.tenant_id = r.tenant_id and p.release_id = r.id
 			union all
 			select 'plan', p.id::text, p.version, coalesce(sv.name, ''), coalesce(ap.title, ''), coalesce(xa.code, ''),
-				coalesce(aps.key || '-' || ap.number, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any($5::text[])),
+				coalesce(ap.ref, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any($5::text[])),
 				p.status, null::timestamptz, to_char(p.planned_for, 'YYYY-MM-DD'),
-				c.number, rs.key || '-' || re.number, re.title, p.id::text,
+				c.number, re.ref, re.title, p.id::text,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
 				coalesce(p.planned_for::timestamptz, p.created_at)
 			from release_plans p
@@ -398,7 +398,7 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if reqID == "" {
 			return nil, engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
 		}
-		if err := tx.QueryRow(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, reqID).Scan(&reqKey); err != nil {
+		if err := tx.QueryRow(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, reqID).Scan(&reqKey); err != nil {
 			return nil, err
 		}
 	}
@@ -580,7 +580,7 @@ type ManualLink struct {
 // manualItems: gli elementi collegati a mano (non tolti) al rilascio della pipeline (e al suo
 // piano) o al rilascio pianificato.
 func manualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]ReleaseItem, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(sp.key || '-' || e.number, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
 			mi.id::text, m.display_name, mi.added_at, mi.reason
 		from release_manual_items mi
 		join elements e on e.tenant_id = mi.tenant_id and e.id = mi.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

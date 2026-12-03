@@ -66,7 +66,7 @@ func BudgetStateOf(ctx context.Context, tx pgx.Tx, elementID string) (BudgetStat
 		       coalesce((select sum(l.amount_cents) from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
 		                 where b.element_id in (select id from els) and b.status = 'approved' and b.kind <> 'forecast'), 0),
 		       coalesce((select status from scope order by (element_id = $1) desc, version desc, created_at desc limit 1), ''),
-		       coalesce((select s.key || '-' || e.number from scope x join elements e on e.id = x.element_id join spaces s on s.id = e.space_id
+		       coalesce((select e.ref from scope x join elements e on e.id = x.element_id join spaces s on s.id = e.space_id
 		                 order by (x.element_id = $1) desc, x.version desc limit 1), '')`, elementID).Scan(&approved, &out.ApprovedCents, &status, &key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil

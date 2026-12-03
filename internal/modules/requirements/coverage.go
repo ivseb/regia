@@ -44,12 +44,12 @@ type cellRow struct {
 }
 
 const selectCells = `
-	select x.element_id::text, rs.key || '-' || re.number, re.title, x.scope, x.category, x.stage, coalesce(ro.name, ''),
+	select x.element_id::text, re.ref, re.title, x.scope, x.category, x.stage, coalesce(ro.name, ''),
 	       x.origin, x.verification_method,
-	       coalesce(c.target_element_id::text, ''), coalesce(isp.key || '-' || ie.number, ''), coalesce(ap.title, ''), coalesce(ap.id::text, ''),
+	       coalesce(c.target_element_id::text, ''), coalesce(ie.ref, ''), coalesce(ap.title, ''), coalesce(ap.id::text, ''),
 	       coalesce(t.id::text, ''), coalesce(t.name, ''), coalesce(io.category, ''), case when ie.deleted_at is null then '' else 'x' end,
 	       coalesce(c.status, ''), coalesce(c.progress, ''), c.exception_id::text,
-	       coalesce(es.key || '-' || ee.number, ''), coalesce(ex.stage, ''), ex.expires_on,
+	       coalesce(ee.ref, ''), coalesce(ex.stage, ''), ex.expires_on,
 	       c.implemented_by::text, im.display_name, c.implemented_at, c.verified_by::text, vm.display_name, c.verified_at, coalesce(c.id::text, '')
 	from ext_requirement x
 	join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
@@ -432,7 +432,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		m.Impact = el.Key
 	}
 	// Colonne: gli impatti attivi della richiesta (anche senza requisiti), nell'ordine.
-	crows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, ap.title, coalesce(t.name, ''), coalesce(o.name, '')
+	crows, err := tx.Query(ctx, `select e.id::text, e.ref, ap.title, coalesce(t.name, ''), coalesce(o.name, '')
 		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -648,11 +648,11 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.Required("application", "indica l'applicazione (codice del catalogo, chiave o id)")
 	}
 	res := &GateResult{Impacts: []GateImpact{}, Reasons: []string{}, CheckedAt: s.Now().UTC().Truncate(time.Second)}
-	err := tx.QueryRow(ctx, `select e.id::text, s.key || '-' || e.number, coalesce(a.code, ''), e.title
+	err := tx.QueryRow(ctx, `select e.id::text, e.ref, coalesce(a.code, ''), e.title
 		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (lower(a.code) = lower($1) or e.id::text = $1 or s.key || '-' || e.number = upper($1))
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (lower(a.code) = lower($1) or e.id::text = $1 or e.id = element_ref_id($1))
 		limit 1`, application).Scan(&res.Application.ID, &res.Application.Key, &res.Application.Code, &res.Application.Title)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -669,7 +669,7 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		where x.application_id = $1 and coalesce(io.category, '') <> 'cancelled'`
 	args := []any{res.Application.ID}
 	if request != "" {
-		q += ` and (re.id::text = $2 or rs.key || '-' || re.number = upper($2))`
+		q += ` and (re.id::text = $2 or re.id = element_ref_id($2))`
 		args = append(args, request)
 	} else {
 		q += ` and coalesce(io.category, '') <> 'done' and coalesce(ro.category, '') not in ('done', 'cancelled')`

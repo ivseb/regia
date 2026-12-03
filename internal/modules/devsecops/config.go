@@ -72,7 +72,7 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
-		sp.key || '-' || e.number, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at
+		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at
 		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		order by (s.application_element_id is not null), s.name limit 2000`)
@@ -82,7 +82,7 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 	if c.Services, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ConfigService]); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, a.code from elements e
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title limit 2000`)
@@ -109,7 +109,7 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 }
 
 func (s *Service) changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChangeRef, error) {
-	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, rs.key || '-' || re.number, re.title, ro.name, c.request_source
+	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source
 		from changes c
 		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id

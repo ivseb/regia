@@ -319,7 +319,7 @@ func (s *Service) appRef(ctx context.Context, tx pgx.Tx, id string) (*AppRef, er
 		return nil, nil
 	}
 	var a AppRef
-	err := tx.QueryRow(ctx, `select e.id::text, coalesce(s.key || '-' || e.number, ''), e.title from elements e
+	err := tx.QueryRow(ctx, `select e.id::text, coalesce(e.ref, ''), e.title from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, id).Scan(&a.ID, &a.Key, &a.Title)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -551,7 +551,7 @@ func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, sourceID, target
 // altri moduli, eccezioni, deroghe, override e pull request di adozione.
 func (s *Service) Links(ctx context.Context, tx pgx.Tx, kind, ref, appID string) ([]Link, error) {
 	out := []Link{}
-	rows, err := tx.Query(ctx, `select l.id::text, l.action, l.target_ref, l.target_label, coalesce(o.name, ''), coalesce(sp.key || '-' || e.number, ''), l.created_at, m.display_name
+	rows, err := tx.Query(ctx, `select l.id::text, l.action, l.target_ref, l.target_label, coalesce(o.name, ''), coalesce(e.ref, ''), l.created_at, m.display_name
 		from problem_links l
 		left join elements e on e.tenant_id = l.tenant_id and e.id = l.target_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -618,13 +618,13 @@ func (s *Service) derived(ctx context.Context, tx pgx.Tx, kind, ref, appID strin
 			where o.decision_id::text = $1`
 		args = []any{ref}
 	case KindRequirement:
-		q = `select e.element_id::text, 'exception', coalesce(sp.key || '-' || el.number, ''), el.title, e.stage, '', e.created_at, m.display_name
+		q = `select e.element_id::text, 'exception', coalesce(el.ref, ''), el.title, e.stage, '', e.created_at, m.display_name
 			from ext_exception e join elements el on el.tenant_id = e.tenant_id and el.id = e.element_id and el.deleted_at is null and (el.confidential_root_id is null or conf_viewer_ok(el.confidential_root_id))
 			join spaces sp on sp.tenant_id = el.tenant_id and sp.id = el.space_id
 			left join members m on m.tenant_id = e.tenant_id and m.id = e.requested_by
 			join elements rq on (rq.confidential_root_id is null or conf_viewer_ok(rq.confidential_root_id)) and rq.tenant_id = e.tenant_id and rq.id = e.requirement_id
 			join spaces rs on rs.tenant_id = rq.tenant_id and rs.id = rq.space_id
-			where rs.key || '-' || rq.number = $1 or rq.id::text = $1`
+			where rq.id = element_ref_id($1) or rq.id::text = $1`
 		args = []any{ref}
 	case KindAdherence:
 		if appID == "" {
@@ -680,7 +680,7 @@ func (s *Service) Origins(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select l.id::text, l.source_kind, l.source_ref, l.source_label, l.created_at, m.display_name,
-		a.id::text, coalesce(sp.key || '-' || a.number, ''), a.title
+		a.id::text, coalesce(a.ref, ''), a.title
 		from problem_links l left join members m on m.tenant_id = l.tenant_id and m.id = l.created_by
 		left join elements a on a.tenant_id = l.tenant_id and a.id = l.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 		left join spaces sp on sp.tenant_id = a.tenant_id and sp.id = a.space_id

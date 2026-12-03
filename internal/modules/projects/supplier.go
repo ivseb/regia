@@ -319,7 +319,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if v.Contacts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Person]); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, c.number, to_char(c.period_end, 'YYYY-MM-DD'),
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, c.number, to_char(c.period_end, 'YYYY-MM-DD'),
 		c.percent::float8, c.amount_cents, c.status, coalesce(o.name, ''), c.note, sm.display_name,
 		to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), dm.display_name,
 		to_char(c.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), c.decision_note,
@@ -370,7 +370,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			}
 		}
 	}
-	rows, err = tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, d.status, coalesce(o.name, ''), e.due_at,
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, d.status, coalesce(o.name, ''), e.due_at,
 		d.milestone_id::text, me.title, dm.display_name, to_char(d.delivered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
 		d.delivery_note, cm.display_name, to_char(d.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), d.decision_note,
 		rm.display_name, to_char(d.revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), d.revoke_note

@@ -132,7 +132,7 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		select w.id::text, s.key || '-' || e.number, w.member_id::text, m.display_name, to_char(w.work_date, 'YYYY-MM-DD'), w.minutes, w.text
+		select w.id::text, e.ref, w.member_id::text, m.display_name, to_char(w.work_date, 'YYYY-MM-DD'), w.minutes, w.text
 		from work_logs w
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = w.tenant_id and e.id = w.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

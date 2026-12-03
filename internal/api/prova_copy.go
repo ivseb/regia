@@ -201,7 +201,7 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 			to_jsonb(e) || jsonb_build_object(
 				'number', n, 'title', tname || ' di prova ' || n, 'body', null, 'body_text', '', 'fields', '{}'::jsonb,
 				'assignee_id', null, 'reporter_id', null, 'parent_id', null, 'created_by', null, 'updated_by', null,
-				'process_version_id', null, 'visibility_limited', false, 'search', null, 'version', 1)
+				'process_version_id', null, 'visibility_limited', false, 'search', null, 'version', 1, 'ref', null)
 		), '[]'::jsonb)
 		from (
 			select x.*, row_number() over (partition by x.space_id order by x.created_at, x.id) n
@@ -221,7 +221,8 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 	if len(rows) == 0 {
 		return bindTo(ctx, tx, sbxID)
 	}
-	// «tname» e «rk» sono colonne d'appoggio della query: non esistono nella tabella.
+	// «tname» e «rk» sono colonne d'appoggio della query: non esistono nella tabella. La chiave
+	// (ref) la riassegna il database con la numerazione della prova.
 	for _, r := range rows {
 		delete(r, "tname")
 		delete(r, "rk")
@@ -250,6 +251,10 @@ func clearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
 	// Prima gli elementi (e quel che ne dipende), poi la configurazione in ordine inverso.
 	if _, err := tx.Exec(ctx, "delete from elements"); err != nil {
 		return fmt.Errorf("pulizia degli elementi: %w", err)
+	}
+	// I contatori delle chiavi con prefisso (WP-1...) ripartono con il nuovo campione.
+	if _, err := tx.Exec(ctx, "delete from element_ref_counters"); err != nil {
+		return fmt.Errorf("pulizia dei contatori delle chiavi: %w", err)
 	}
 	for i := len(provaTables) - 1; i >= 0; i-- {
 		spec := provaTables[i]

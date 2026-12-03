@@ -334,7 +334,7 @@ func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	// Work package proposti: quelli in cui l'attore ha un ruolo e può fare il passo in avanti che il
 	// processo riserva a un ruolo (per il processo di partenza «Accetta il work package»).
-	rows, err := tx.Query(ctx, `select e.id::text, pp.key || '-' || p.number, p.title, p.id::text
+	rows, err := tx.Query(ctx, `select e.id::text, p.ref, p.title, p.id::text
 		from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
@@ -508,7 +508,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	var out []todoItem
 	if !off["grc"] && hasOwn(actor, grc.PermAdmin) && actor.MemberID != "" {
 		// Evidenze in bozza da validare: mai da chi le ha caricate (come grc.Validate).
-		rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(m.display_name, ''), e.created_at
+		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(m.display_name, ''), e.created_at
 			from ext_evidence x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -542,7 +542,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if !off["continuity"] && hasOwn(actor, continuity.PermApprove) {
-		rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(c.title, ''), coalesce(o.name, ''), e.updated_at
+		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(c.title, ''), coalesce(o.name, ''), e.updated_at
 			from ext_bia b
 			join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

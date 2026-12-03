@@ -430,12 +430,10 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		s = strings.TrimSpace(s)
 		var id, typeKey string
 		var err error
-		if m := keyRe.FindStringSubmatch(strings.ToUpper(s)); m != nil {
-			n, _ := strconv.ParseInt(m[2], 10, 64)
+		if keyRe.MatchString(strings.ToUpper(s)) {
 			err = tx.QueryRow(ctx, `select e.id::text, t.key from elements e
-				join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				where sp.key = $1 and e.number = $2 and e.deleted_at is null and not e.is_draft`, m[1], n).Scan(&id, &typeKey)
+				where e.id = element_ref_id($1) and e.deleted_at is null and not e.is_draft`, s).Scan(&id, &typeKey)
 		} else if uuidRe.MatchString(strings.ToLower(s)) {
 			err = tx.QueryRow(ctx, `select e.id::text, t.key from elements e
 				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id

@@ -505,7 +505,7 @@ const mineSQL = `(e.reporter_id = $1 or exists (select 1 from stakeholders sh
 
 func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, ps *PortalSettings) ([]MyRequest, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, coalesce(sp.key || '-' || e.number, ''), e.title, t.name, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id, coalesce(e.ref, ''), e.title, t.name, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
 		       (select count(*) from comments c where c.element_id = e.id and c.deleted_at is null),
 		       coalesce(o.category = 'todo' and (select coalesce(a.removed->>'name', '') <> '' and a.added->>'name' = o.name and a.actor_id is distinct from $1
 		         from activities a where a.element_id = e.id and a.kind = 'state' order by a.created_at desc, a.id desc limit 1), false),
@@ -1426,7 +1426,7 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 	}
 	need := min(2, len(words))
 	rows, err := tx.Query(ctx, `
-		select coalesce(sp.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), `+mineSQL+`
+		select coalesce(e.ref, ''), e.title, coalesce(o.name, ''), `+mineSQL+`
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id

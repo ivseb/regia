@@ -84,7 +84,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return err
 	}
 	rows, err := tx.Query(ctx, `
-		select t.id::text, s.key || '-' || e.number, e.title, s.key, t.quote, t.orphan,
+		select t.id::text, e.ref, e.title, s.key, t.quote, t.orphan,
 		       coalesce(l.body, ''), coalesce(m.display_name, ''), l.created_at,
 		       (select count(*) from kb_thread_comments c where c.thread_id = t.id and c.deleted_at is null)::int - 1
 		from kb_threads t
@@ -130,7 +130,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return err
 	}
 	rows, err = tx.Query(ctx, `
-		select s.key || '-' || e.number, e.title, s.key, c.name, c.version, c.due_date::text, coalesce(c.due_date < current_date, false)
+		select e.ref, e.title, s.key, c.name, c.version, c.due_date::text, coalesce(c.due_date < current_date, false)
 		from kb_read_campaigns c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -155,7 +155,7 @@ func (s *Service) indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	in.MyReadings = len(h.MyReadings)
 	rows, err = tx.Query(ctx, `
-		select s.key || '-' || e.number, e.title, s.key, c.name, c.version, c.due_date::text,
+		select e.ref, e.title, s.key, c.name, c.version, c.due_date::text,
 		       (select count(*) from kb_read_targets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active' where t.campaign_id = c.id)::int,
 		       (select count(*) from kb_read_targets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
 		         where t.campaign_id = c.id and exists (select 1 from kb_read_confirms f where f.campaign_id = c.id and f.member_id = t.member_id and f.version >= c.version))::int,

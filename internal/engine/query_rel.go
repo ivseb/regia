@@ -214,7 +214,7 @@ func planWhere(sb *sqlb, pl *plan, actor Actor, ids []string, mode textMode) []s
 	}
 	switch {
 	case pl.key != nil:
-		where = append(where, "s.key = "+sb.arg(pl.key.space)+" and e.number = "+sb.arg(pl.key.number))
+		where = append(where, "e.id = element_ref_id("+sb.arg(pl.key.ref)+")")
 	case mode == textWalk:
 		where = append(where, textPred(sb, pl.text, pl.prefix))
 	}

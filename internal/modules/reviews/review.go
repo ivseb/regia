@@ -90,13 +90,13 @@ type AnswerAI struct {
 }
 
 const selectReview = `
-	select e.id, s.key || '-' || e.number, e.title, rt.id, rt.key, rt.name, rt.scope, t.id, t.name, t.group_id, t.lead_id,
+	select e.id, e.ref, e.title, rt.id, rt.key, rt.name, rt.scope, t.id, t.name, t.group_id, t.lead_id,
 	       t.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id), coalesce(x.impact_id, x.work_package_id), x.mandatory, x.stage, x.answers,
 	       x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
 	       x.decided_by, x.superseded_by, x.opened_by_rule, x.required_missing, t.escalation_days, t.reminder_days,
 	       x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, ''), coalesce(o.name, ''), e.created_at,
 	       e.version, e.process_version_id,
-	       (select ss.key || '-' || se.number from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by),
+	       (select se.ref from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by),
 	       dm.display_name, x.project_id is not null
 	from ext_review x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -956,7 +956,7 @@ type RequirementProposal struct {
 }
 
 func requirementProposals(ctx context.Context, tx pgx.Tx, reviewID string) ([]RequirementProposal, error) {
-	rows, err := tx.Query(ctx, `select p.rule_key, p.title, p.text, p.category, p.method, p.check_key, rs.key || '-' || re.number
+	rows, err := tx.Query(ctx, `select p.rule_key, p.title, p.text, p.category, p.method, p.check_key, re.ref
 		from review_requirement_proposals p
 		left join ext_requirement x on x.tenant_id = p.tenant_id and x.review_id = p.review_id and x.origin = 'questionnaire' and x.rule_key = p.rule_key
 		left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.element_id

@@ -1034,13 +1034,13 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	var id, key string
 	var mine bool
 	err := tx.QueryRow(ctx, `
-		select e.id::text, sp.key || '-' || e.number, `+mineSQL+`
+		select e.id::text, e.ref, `+mineSQL+`
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and upper(sp.key || '-' || e.number) = upper($2) and (`+mineSQL+` or $3::boolean)`,
+		  and e.id = element_ref_id($2) and (`+mineSQL+` or $3::boolean)`,
 		actor.MemberID, ref, actor.Has(rbac.ElementRead)).Scan(&id, &key, &mine)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.ErrNotFound

@@ -191,6 +191,8 @@ type TypeInfo struct {
 	States   []State     `json:"states"`
 	Process  *ProcessRef `json:"process,omitempty"`
 	Workflow *Workflow   `json:"-"`
+	// RefPrefix: prefisso fisso della chiave (WP, IMP...; chiavi.go); vuoto = chiave dello spazio.
+	RefPrefix string `json:"ref_prefix,omitempty"`
 
 	options []State // tutte le opzioni dell'insieme di stati
 }
@@ -264,7 +266,7 @@ func loadType(ctx context.Context, tx pgx.Tx, where string, arg string) (*TypeIn
 	var pr ProcessRef
 	var prID *string
 	err := tx.QueryRow(ctx, `
-		select t.id, t.key, t.name, t.module, t.state_set_id, w.definition,
+		select t.id, t.key, t.name, t.module, t.state_set_id, w.definition, coalesce(t.ref_prefix, ''),
 		       p.id, coalesce(p.key, ''), coalesce(p.name, ''), coalesce(p.version_id::text, ''), coalesce(p.number, 0)
 		from element_types t
 		left join workflows w on w.tenant_id = t.tenant_id and w.id = t.workflow_id
@@ -274,7 +276,7 @@ func loadType(ctx context.Context, tx pgx.Tx, where string, arg string) (*TypeIn
 			join process_versions v on v.tenant_id = pd.tenant_id and v.process_id = pd.id and v.status = 'published'
 			where pd.tenant_id = t.tenant_id and pd.type_id = t.id and not pd.archived
 			order by pd.priority, pd.key limit 1) p on true
-		where `+where, arg).Scan(&t.ID, &t.Key, &t.Name, &t.Module, &stateSet, &def, &prID, &pr.Key, &pr.Name, &pr.VersionID, &pr.Version)
+		where `+where, arg).Scan(&t.ID, &t.Key, &t.Name, &t.Module, &stateSet, &def, &t.RefPrefix, &prID, &pr.Key, &pr.Name, &pr.VersionID, &pr.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("tipo", "type", "tipo di elemento inesistente")
 	}

@@ -78,7 +78,7 @@ func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor engine.Actor, spa
 	}
 	opts := "StartSel=" + hlStart + ", StopSel=" + hlStop + ", MaxWords=28, MinWords=10, MaxFragments=2, FragmentDelimiter=" + " … "
 	rows, err = tx.Query(ctx, `
-		select s.key || '-' || e.number, e.title, coalesce(o.name, ''),
+		select e.ref, e.title, coalesce(o.name, ''),
 		       ts_headline('simple', left(e.body_text, 100000), to_tsquery('simple', $2), $3), e.updated_at
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

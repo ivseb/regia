@@ -53,7 +53,7 @@ func TestSets(ctx context.Context, tx pgx.Tx, f TestSetFilter) ([]TestSet, error
 		limit = 100
 	}
 	q := `select s.id::text, coalesce(s.integration_id::text, ''), s.project, s.external_id, s.name, s.folder, s.status, s.cycle, s.release,
-		  s.change_number, sp.key || '-' || e.number, s.url, s.source_updated_at,
+		  s.change_number, e.ref, s.url, s.source_updated_at,
 		  count(i.id), count(i.id) filter (where i.status = 'passed'), count(i.id) filter (where i.status = 'failed'),
 		  count(i.id) filter (where i.status = 'blocked'), count(i.id) filter (where i.status = 'not_completed'),
 		  count(i.id) filter (where i.status = 'no_run'), count(i.id) filter (where i.status = 'na'),
@@ -77,7 +77,7 @@ func TestSets(ctx context.Context, tx pgx.Tx, f TestSetFilter) ([]TestSet, error
 			` or $` + itoa(len(args)) + ` = any(c.aliases) union select $` + itoa(len(args)) + `)`
 	}
 	args = append(args, limit)
-	q += " group by s.tenant_id, s.id, sp.key, e.number order by s.source_updated_at desc nulls last, s.name limit $" + itoa(len(args))
+	q += " group by s.tenant_id, s.id, e.ref order by s.source_updated_at desc nulls last, s.name limit $" + itoa(len(args))
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err

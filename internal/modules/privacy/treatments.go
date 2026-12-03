@@ -123,7 +123,7 @@ func fill(ctx context.Context, tx pgx.Tx, list []Treatment) error {
 	for i, t := range list {
 		idx[t.ID], ids[i] = i, t.ID
 	}
-	rows, err := tx.Query(ctx, `select ta.treatment_id::text, e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(a.data_classification, '')
+	rows, err := tx.Query(ctx, `select ta.treatment_id::text, e.id::text, coalesce(e.ref, ''), e.title, coalesce(a.data_classification, '')
 		from privacy_treatment_apps ta
 		join elements e on e.tenant_id = ta.tenant_id and e.id = ta.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

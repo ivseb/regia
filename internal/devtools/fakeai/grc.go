@@ -76,7 +76,7 @@ func grcRules(req ai.Request) Step {
 				missing = append(missing, map[string]string{"testo": "Manca la prova del periodo in corso.", "requisito": strings.TrimSpace(m[1])})
 			}
 			if strings.Contains(ctrl, "inventa") {
-				items = append(items, map[string]string{"evidenza": "GRC-999", "copertura": "piena", "motivo": "Evidenza inventata."})
+				items = append(items, map[string]string{"evidenza": "EVI-999", "copertura": "piena", "motivo": "Evidenza inventata."})
 				missing = append(missing, map[string]string{"testo": "Requisito inventato.", "requisito": "xyz:Art. 0"})
 			}
 			out["evidenze"], out["mancano"] = items, missing

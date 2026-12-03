@@ -56,7 +56,7 @@ func (s *Service) mapped(ctx context.Context, tx pgx.Tx, sources []string, produ
 	if len(sources) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select m.source, sp.key || '-' || e.number, m.valid_days
+	rows, err := tx.Query(ctx, `select m.source, e.ref, m.valid_days
 		from gate_evidence_map m join elements e on e.tenant_id = m.tenant_id and e.id = m.control_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where m.source = any($1) and ($2 or not m.production_only) order by m.source, e.number`, sources, production)
@@ -74,7 +74,7 @@ func (s *Service) mapped(ctx context.Context, tx pgx.Tx, sources []string, produ
 
 func (s *Service) appKey(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 	var k string
-	err := tx.QueryRow(ctx, `select sp.key || '-' || e.number from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = $1`, id).Scan(&k)
+	err := tx.QueryRow(ctx, `select e.ref from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = $1`, id).Scan(&k)
 	return k, err
 }
 
@@ -216,7 +216,7 @@ type ControlOption struct {
 
 func (s *Service) evidenceConfig(ctx context.Context, tx pgx.Tx) (*EvidenceConfig, error) {
 	cfg := &EvidenceConfig{Items: []EvidenceMapItem{}, Controls: []ControlOption{}, CheckNames: []string{}, Enabled: s.grc != nil}
-	rows, err := tx.Query(ctx, `select m.source, sp.key || '-' || e.number, e.title, m.valid_days, m.production_only
+	rows, err := tx.Query(ctx, `select m.source, e.ref, e.title, m.valid_days, m.production_only
 		from gate_evidence_map m join elements e on e.tenant_id = m.tenant_id and e.id = m.control_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id order by m.source, e.number`)
 	if err != nil {
@@ -233,7 +233,7 @@ func (s *Service) evidenceConfig(ctx context.Context, tx pgx.Tx) (*EvidenceConfi
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	crows, err := tx.Query(ctx, `select sp.key || '-' || e.number, e.title from elements e
+	crows, err := tx.Query(ctx, `select e.ref, e.title from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'control'
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number limit 500`)
 	if err != nil {
@@ -293,7 +293,7 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 		var id string
 		err := tx.QueryRow(ctx, `select e.id::text from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'control'
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and sp.key || '-' || e.number = upper($1)`, strings.TrimSpace(it.Control)).Scan(&id)
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = element_ref_id($1)`, strings.TrimSpace(it.Control)).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("items", "", "riga %d: controllo %q inesistente", i+1, it.Control)
 		}

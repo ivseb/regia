@@ -427,10 +427,10 @@ func (s *Server) registerSensitive() {
 			return s.grc.Requirement(ctx, tx, a, key)
 		},
 	})
-	const controlID = `(select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where sp.key || '-' || e.number = upper($1))`
+	const controlID = `(select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = element_ref_id($1))`
 	fe.Register(engine.Sensitive{
 		Kind: vCtrlApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: nameQ(`select e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where sp.key || '-' || e.number = upper($1)`),
+		Title: nameQ(`select e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = element_ref_id($1)`),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			var cur json.RawMessage
 			err := tx.QueryRow(ctx, decisionsSel+`control_element_id = `+controlID, key).Scan(&cur)
@@ -475,7 +475,7 @@ func scopeNameOf(ctx context.Context, tx pgx.Tx, scope, target string) (ref, nam
 	case "legal_entity":
 		_ = tx.QueryRow(ctx, `select coalesce(code, ''), name from org_units where id::text = $1`, target).Scan(&ref, &name)
 	default:
-		_ = tx.QueryRow(ctx, `select sp.key || '-' || e.number, e.title from elements e
+		_ = tx.QueryRow(ctx, `select e.ref, e.title from elements e
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id::text = $1`, target).Scan(&ref, &name)
 	}
 	return ref, name

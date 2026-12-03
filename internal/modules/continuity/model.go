@@ -111,7 +111,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 		deps: map[string][]string{}, provided: map[string][]string{}, plans: map[string][]planN{}, tests: map[string][]*testN{}, testByID: map[string]*testN{}}
 
 	// Applicazioni in vita (non dismesse).
-	rows, err := tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, a.owner_team_id::text, t.name, a.rto_minutes, a.rpo_minutes, a.supports_critical_function
+	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.owner_team_id::text, t.name, a.rto_minutes, a.rpo_minutes, a.supports_critical_function
 		from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = $1
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
@@ -137,7 +137,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	}
 
 	// Capability non dismesse.
-	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, c.code, e.parent_id::text
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, c.code, e.parent_id::text
 		from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = $1
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
@@ -196,7 +196,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	}
 
 	// Fornitori collegati e impegno peggiore fra i contratti attivi.
-	rows, err = tx.Query(ctx, `select p.id::text, s.key || '-' || p.number, p.title,
+	rows, err = tx.Query(ctx, `select p.id::text, p.ref, p.title,
 			(select max(c.rto_minutes) from ict_contracts c where c.provider_element_id = p.id and (c.end_date is null or c.end_date >= $2::date)),
 			(select max(c.rpo_minutes) from ict_contracts c where c.provider_element_id = p.id and (c.end_date is null or c.end_date >= $2::date))
 		from elements p join element_types et on et.tenant_id = p.tenant_id and et.id = p.type_id and et.key = $1
@@ -234,7 +234,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	}
 
 	// BIA (con l'ultima versione approvata).
-	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.capability_id::text,
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.capability_id::text,
 			x.critical, x.mtpd_minutes, x.rto_minutes, x.rpo_minutes, e.created_at,
 			v.version, v.approved_at, (select m.display_name from members m where m.tenant_id = v.tenant_id and m.id = v.approved_by),
 			v.critical, v.mtpd_minutes, v.rto_minutes, v.rpo_minutes
@@ -270,7 +270,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	}
 
 	// Piani di continuità.
-	rows, err = tx.Query(ctx, `select pg.id::text, s.key || '-' || pg.number, pg.title, r.target_id::text, kp.approved_version
+	rows, err = tx.Query(ctx, `select pg.id::text, pg.ref, pg.title, r.target_id::text, kp.approved_version
 		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
 		join elements pg on pg.tenant_id = r.tenant_id and pg.id = r.source_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
 		join spaces s on s.tenant_id = pg.tenant_id and s.id = pg.space_id
@@ -288,7 +288,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	}
 
 	// Test di resilienza.
-	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.test_type, x.subject_id::text,
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.test_type, x.subject_id::text,
 			x.planned_on, x.executed_on, x.outcome, x.rto_measured_minutes, x.rpo_measured_minutes
 		from ext_resilience_test x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

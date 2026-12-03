@@ -81,7 +81,7 @@ type riskRow struct {
 }
 
 const selectRisk = `
-	select x.element_id::text, s.key || '-' || e.number, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
+	select x.element_id::text, e.ref, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
 	       x.matrix_id::text, x.inherent_likelihood, x.inherent_impact, x.residual_likelihood, x.residual_impact, x.treatment,
 	       x.category, x.treatment_plan, x.treatment_due, x.review_due, x.acceptance_stage, x.approval_request_id::text,
 	       x.accepted_at, x.accepted_until, x.assessed_at, x.review_notice_sent_at, x.treatment_notice_sent_at, x.created_at, e.updated_at
@@ -854,7 +854,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	for _, r := range list {
 		ex[r.ID] = &extra{targets: []string{}}
 	}
-	trows, err := tx.Query(ctx, `select r.source_id::text, e.title, e.id::text, coalesce(s.key || '-' || e.number, '') from relations r
+	trows, err := tx.Query(ctx, `select r.source_id::text, e.title, e.id::text, coalesce(e.ref, '') from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
 		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -1041,7 +1041,7 @@ func (s *Service) HeatmapOf(ctx context.Context, tx pgx.Tx, m *Matrix) (*Heatmap
 		return out
 	}
 	h.Inherent, h.Residual = cells(), cells()
-	rows, err := tx.Query(ctx, `select s.key || '-' || e.number, x.inherent_likelihood, x.inherent_impact, x.residual_likelihood, x.residual_impact
+	rows, err := tx.Query(ctx, `select e.ref, x.inherent_likelihood, x.inherent_impact, x.residual_likelihood, x.residual_impact
 		from ext_risk x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

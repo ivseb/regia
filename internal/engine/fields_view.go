@@ -219,7 +219,7 @@ func refLabels(ctx context.Context, tx pgx.Tx, defs []FieldDef, value func(Field
 	queries := map[string]string{
 		"member": `select id::text, display_name, '', '' from members where id::text = any($1)`,
 		"group":  `select id::text, name, '', '' from groups where id::text = any($1)`,
-		"element": `select e.id::text, e.title, coalesce(sp.key || '-' || e.number, ''), t.key from elements e
+		"element": `select e.id::text, e.title, coalesce(e.ref, ''), t.key from elements e
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 			where e.id::text = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`,

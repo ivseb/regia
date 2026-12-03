@@ -173,6 +173,9 @@ func (s *Service) CreateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !spaceKeyRe.MatchString(key) {
 		return nil, engine.TooLong("key", 20, "la chiave è fatta di maiuscole e cifre, inizia con una lettera, al massimo 20 caratteri (es. DOC)")
 	}
+	if engine.ReservedSpaceKey(key) {
+		return nil, engine.InvalidParams("validation.space_key_reserved", "key", map[string]any{"key": key}, "la chiave %s è riservata alle chiavi di un tipo di elemento", key)
+	}
 	if in.Name == nil || strings.TrimSpace(*in.Name) == "" {
 		return nil, engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}

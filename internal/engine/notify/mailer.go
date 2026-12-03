@@ -166,7 +166,7 @@ func (m *Mailer) tenant(ctx context.Context, tenantID string) (int, error) {
 			var payload []byte
 			var memberID, email, name, lang string
 			err := tx.QueryRow(ctx, `
-				select n.id, n.kind, n.payload, n.element_id, coalesce(s.key || '-' || e.number, ''), coalesce(e.title, ''),
+				select n.id, n.kind, n.payload, n.element_id, coalesce(e.ref, ''), coalesce(e.title, ''),
 				       coalesce(t.key, ''), coalesce(a.display_name, ''), n.read_at, n.created_at,
 				       n.member_id, coalesce(nullif(mb.email, ''), ac.email, ''), mb.display_name,
 				       coalesce(mb.locale, (select tl.locale from tenant_language tl), 'it')

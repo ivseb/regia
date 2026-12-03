@@ -221,7 +221,7 @@ func resolveNode(ctx context.Context, tx pgx.Tx, ref string, types []string) (*n
 	if ref == "" {
 		return nil, nil
 	}
-	base := `select e.id, coalesce(s.key || '-' || e.number, ''), e.title, t.id, t.key, t.name
+	base := `select e.id, coalesce(e.ref, ''), e.title, t.id, t.key, t.name
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -233,8 +233,7 @@ func resolveNode(ctx context.Context, tx pgx.Tx, ref string, types []string) (*n
 	case uuidRe.MatchString(low):
 		rows, err = tx.Query(ctx, base+`e.id = $1::uuid`, low, nilIfEmpty(types))
 	case elementKeyRe.MatchString(strings.ToUpper(ref)):
-		k, n, _ := strings.Cut(strings.ToUpper(ref), "-")
-		rows, err = tx.Query(ctx, base+`s.key = split_part($1, '-', 1) and e.number = $3::bigint`, k+"-"+n, nilIfEmpty(types), n)
+		rows, err = tx.Query(ctx, base+`e.id = element_ref_id($1)`, ref, nilIfEmpty(types))
 	default:
 		rows, err = tx.Query(ctx, base+`(lower(e.title) = $1
 			or exists (select 1 from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id and lower(a.code) = $1)

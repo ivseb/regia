@@ -94,7 +94,7 @@ func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, false, err
 	}
 	var r Ref
-	err = tx.QueryRow(ctx, `select p.id::text, s.key || '-' || p.number, p.title from project_requests pr
+	err = tx.QueryRow(ctx, `select p.id::text, p.ref, p.title from project_requests pr
 		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
 		where pr.request_id = $1`, req.ID).Scan(&r.ID, &r.Key, &r.Title)

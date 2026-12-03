@@ -32,7 +32,7 @@ func (s *Service) QueryPredicate(ctx context.Context, tx pgx.Tx, actor Actor, q 
 		where = append(where, pl.conds[i].pred(sb))
 	}
 	if pl.key != nil {
-		where = append(where, "(s.key = "+sb.arg(pl.key.space)+" and e.number = "+sb.arg(pl.key.number)+")")
+		where = append(where, "e.id = element_ref_id("+sb.arg(pl.key.ref)+")")
 	} else if pl.text != "" || pl.prefix != "" {
 		where = append(where, textPred(sb, pl.text, pl.prefix))
 	}

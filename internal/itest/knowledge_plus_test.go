@@ -351,23 +351,23 @@ func TestKnowledgePlus(t *testing.T) {
 		t.Fatalf("sottoalbero: %d file", len(zs.File))
 	}
 	// Import dello stesso zip in un nuovo spazio: anteprima, poi esecuzione.
-	autore.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "IMP", "name": "Importate"}, http.StatusCreated)
-	anna.importZip("/api/v1/kb/spaces/IMP/import", zipRaw, false, "", http.StatusForbidden)
-	dry := autore.importZip("/api/v1/kb/spaces/IMP/import", zipRaw, true, "", http.StatusOK)
+	autore.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "IMPO", "name": "Importate"}, http.StatusCreated)
+	anna.importZip("/api/v1/kb/spaces/IMPO/import", zipRaw, false, "", http.StatusForbidden)
+	dry := autore.importZip("/api/v1/kb/spaces/IMPO/import", zipRaw, true, "", http.StatusOK)
 	if dry["dry"] != true || dry["pages"].(float64) != 2 || dry["attachments"].(float64) != 1 {
 		t.Fatalf("anteprima dell'import: %v", dry)
 	}
-	if pages := autore.do("GET", "/api/v1/kb/spaces/IMP", nil, http.StatusOK)["pages"].([]any); len(pages) != 0 {
+	if pages := autore.do("GET", "/api/v1/kb/spaces/IMPO", nil, http.StatusOK)["pages"].([]any); len(pages) != 0 {
 		t.Fatalf("l'anteprima non scrive: %v", pages)
 	}
-	done := autore.importZip("/api/v1/kb/spaces/IMP/import", zipRaw, false, "", http.StatusOK)
+	done := autore.importZip("/api/v1/kb/spaces/IMPO/import", zipRaw, false, "", http.StatusOK)
 	items := done["items"].([]any)
-	if len(items) != 2 || items[0].(map[string]any)["key"] != "IMP-1" || items[1].(map[string]any)["level"].(float64) != 1 {
+	if len(items) != 2 || items[0].(map[string]any)["key"] != "IMPO-1" || items[1].(map[string]any)["level"].(float64) != 1 {
 		t.Fatalf("import: %v", done)
 	}
-	imp := autore.do("GET", "/api/v1/kb/pages/IMP-1", nil, http.StatusOK)
+	imp := autore.do("GET", "/api/v1/kb/pages/IMPO-1", nil, http.StatusOK)
 	body := imp["page"].(map[string]any)["body"].(string)
-	if imp["page"].(map[string]any)["title"] != "Procedura di backup" || !strings.Contains(body, "(IMP-2)") || strings.Contains(body, "_allegati") ||
+	if imp["page"].(map[string]any)["title"] != "Procedura di backup" || !strings.Contains(body, "(IMPO-2)") || strings.Contains(body, "_allegati") ||
 		!strings.Contains(body, "![schema](/api/v1/attachments/") {
 		t.Fatalf("pagina importata:\n%s", body)
 	}
@@ -397,7 +397,7 @@ func TestKnowledgePlus(t *testing.T) {
 	add("../../etc/passwd.md", "non deve entrare")
 	add(".DS_Store", "x")
 	_ = zw.Close()
-	fr := autore.importZip("/api/v1/kb/spaces/IMP/import", foreign.Bytes(), false, "IMP-1", http.StatusOK)
+	fr := autore.importZip("/api/v1/kb/spaces/IMPO/import", foreign.Bytes(), false, "IMPO-1", http.StatusOK)
 	titles := map[string]float64{}
 	for _, it := range fr["items"].([]any) {
 		titles[it.(map[string]any)["title"].(string)] = it.(map[string]any)["level"].(float64)
@@ -407,13 +407,13 @@ func TestKnowledgePlus(t *testing.T) {
 		t.Fatalf("struttura importata: %v", titles)
 	}
 	man := autore.do("GET", "/api/v1/kb/pages/"+fr["items"].([]any)[0].(map[string]any)["key"].(string), nil, http.StatusOK)
-	if p := man["page"].(map[string]any); !strings.Contains(p["body"].(string), "[avvio](IMP-") {
+	if p := man["page"].(map[string]any); !strings.Contains(p["body"].(string), "[avvio](IMPO-") {
 		t.Fatalf("collegamento relativo: %v", p["body"])
 	}
-	if path := man["path"].([]any); len(path) != 1 || path[0].(map[string]any)["key"] != "IMP-1" {
-		t.Fatalf("pagine importate sotto IMP-1: %v", man["path"])
+	if path := man["path"].([]any); len(path) != 1 || path[0].(map[string]any)["key"] != "IMPO-1" {
+		t.Fatalf("pagine importate sotto IMPO-1: %v", man["path"])
 	}
-	autore.importZip("/api/v1/kb/spaces/IMP/import", []byte("non è uno zip"), false, "", http.StatusBadRequest)
+	autore.importZip("/api/v1/kb/spaces/IMPO/import", []byte("non è uno zip"), false, "", http.StatusBadRequest)
 	// Audit: restano le tracce delle operazioni sensibili.
 	seen := map[string]bool{}
 	for _, it := range adminA.do("GET", "/api/v1/audit?limit=500", nil, http.StatusOK)["items"].([]any) {

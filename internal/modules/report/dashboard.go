@@ -225,12 +225,12 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	args := []any{unit, driver, from, to}
 	if _, err := tx.Exec(ctx, `create temp table dash_req (
 			id uuid, number bigint, title text, state_id uuid, created_at timestamptz, resolved_at timestamptz,
-			space_key text, driver text, requesting_unit_id uuid, desired_date date, regulatory_deadline date, mandatory boolean
+			ref text, driver text, requesting_unit_id uuid, desired_date date, regulatory_deadline date, mandatory boolean
 		) on commit drop`); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into dash_req
-		select e.id, e.number, e.title, e.state_id, e.created_at, e.resolved_at, sp.key,
+		select e.id, e.number, e.title, e.state_id, e.created_at, e.resolved_at, e.ref,
 		       d.driver, d.requesting_unit_id, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false)
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
@@ -538,7 +538,7 @@ func (s *Service) finance(ctx context.Context, tx pgx.Tx, actor engine.Actor, d 
 			from bl group by bl.rid
 		),
 		per as (
-			select req.id, req.space_key || '-' || req.number as key, req.title,
+			select req.id, req.ref as key, req.title,
 			       bud.approved, coalesce(cost.actual, 0) as actual, coalesce(cost.committed, 0) as committed
 			from req left join bud on bud.rid = req.id left join cost on cost.rid = req.id
 		)`
@@ -630,7 +630,7 @@ func (s *Service) rag(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE strin
 		d.RAG.Overdue = Number{overdue, q("fase: " + strings.Join(phases, ", ") + " prossimo_report: <oggi")}
 	}
 	rows, err := tx.Query(ctx, reqCTE+`
-		select req.space_key || '-' || req.number, req.title, r.overall, coalesce(r.schedule, 'green'), coalesce(r.cost, 'green'),
+		select req.ref, req.title, r.overall, coalesce(r.schedule, 'green'), coalesce(r.cost, 'green'),
 		       coalesce(r.scope, 'green'), coalesce(r.risk, 'green'), r.period_end, coalesce(sc.next_due < $5 and o.name = any($6), false)
 		from req join status_report_schedules sc on sc.element_id = req.id
 		join status_reports r on r.tenant_id = sc.tenant_id and r.id = sc.last_report_id

@@ -22,7 +22,7 @@ import (
 // sprintsOf elenca gli sprint dello spazio: pianificati e attivi (e i chiusi con all).
 func sprintsOf(ctx context.Context, tx pgx.Tx, spaceID string, all bool) ([]SprintRef, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		       to_char(e.start_at at time zone 'UTC', 'YYYY-MM-DD'), to_char(e.due_at at time zone 'UTC', 'YYYY-MM-DD')
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -356,7 +356,7 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	case "backlog":
 	case "next":
 		var id, key *string
-		if err := tx.QueryRow(ctx, `select e.id::text, s.key || '-' || e.number from elements e
+		if err := tx.QueryRow(ctx, `select e.id::text, e.ref from elements e
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
@@ -619,7 +619,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	members, epics := map[string]bool{}, map[string]bool{}
 	read := func(idsSQL, where, tail string, args []any) error {
 		rows, err := tx.Query(ctx, `
-		select e.id::text, s.key || '-' || e.number, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'`+FieldPriority+`', ''),
 		       case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end,
 		       coalesce(case when pt.key = 'epic' then p.id::text end, case when gt.key = 'epic' then gp.id::text end, ''),
@@ -725,7 +725,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	out.Priorities = b.Priorities
-	rows, err := tx.Query(ctx, `select s.key || '-' || e.number, e.title, coalesce(o.name, '')
+	rows, err := tx.Query(ctx, `select e.ref, e.title, coalesce(o.name, '')
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'epic'
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

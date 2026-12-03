@@ -564,7 +564,7 @@ func (s *Service) RuleRuns(ctx context.Context, tx pgx.Tx, actor Actor, processK
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := tx.Query(ctx, `select coalesce(sp.key || '-' || e.number, ''), e.title, rr.occurrence, coalesce(v.number, 0), rr.status, rr.note, rr.fired_at
+	rows, err := tx.Query(ctx, `select coalesce(e.ref, ''), e.title, rr.occurrence, coalesce(v.number, 0), rr.status, rr.note, rr.fired_at
 		from rule_runs rr
 		join process_definitions p on p.tenant_id = rr.tenant_id and p.id = rr.process_id
 		join elements e on e.tenant_id = rr.tenant_id and e.id = rr.element_id

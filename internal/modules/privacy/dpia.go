@@ -99,7 +99,7 @@ func (s *Service) DPIAs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]D
 	return out, err
 }
 
-const reviewCols = `e.id::text, coalesce(s.key || '-' || e.number, ''), r.title, rt.name, x.stage, x.outcome_label, x.outcome_polarity`
+const reviewCols = `e.id::text, coalesce(e.ref, ''), r.title, rt.name, x.stage, x.outcome_label, x.outcome_polarity`
 const reviewFrom = `
 	from ext_review x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -141,7 +141,7 @@ func loadDPIA(ctx context.Context, tx pgx.Tx, treatmentID string) (*DPIA, error)
 	if err != nil {
 		return nil, err
 	}
-	rr, err := tx.Query(ctx, `select e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), ''
+	rr, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), ''
 		from privacy_dpia_risks p join elements e on e.tenant_id = p.tenant_id and e.id = p.risk_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -152,7 +152,7 @@ func loadDPIA(ctx context.Context, tx pgx.Tx, treatmentID string) (*DPIA, error)
 	if d.Risks, err = pgx.CollectRows(rr, pgx.RowToStructByPos[ElRef]); err != nil {
 		return nil, err
 	}
-	cr, err := tx.Query(ctx, `select e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), coalesce(c.effectiveness, 'not_assessed')
+	cr, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(c.effectiveness, 'not_assessed')
 		from privacy_dpia_controls p join elements e on e.tenant_id = p.tenant_id and e.id = p.control_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

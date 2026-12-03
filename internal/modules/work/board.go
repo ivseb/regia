@@ -477,7 +477,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return nil, engine.NotFound("column", "", "colonna inesistente")
 	}
 	const cardSelect = `
-		select e.id::text, s.key || '-' || e.number, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'` + FieldPriority + `', ''),
 		       case when jsonb_typeof(e.fields->'` + FieldPoints + `') = 'number' then (e.fields->>'` + FieldPoints + `')::float8 end,
 		       case when jsonb_typeof(e.fields->'` + FieldEstimate + `') = 'number' then (e.fields->>'` + FieldEstimate + `')::float8::bigint end,
@@ -602,7 +602,7 @@ func (s *Service) boardLabels(ctx context.Context, tx pgx.Tx, spaceID string, ou
 	// Epic dello spazio ancora aperti (swimlane e scelta del genitore) più quelli delle card.
 	// Gli epic aperti dello spazio si leggono dall'indice (spazio, tipo) delle voci aperte; con
 	// `id::text = any(...)` in OR Postgres scorreva tutta la tabella (700 ms su 300.000 elementi).
-	rows, err = tx.Query(ctx, `select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, '') from elements e
+	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, '') from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id in (

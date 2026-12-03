@@ -76,7 +76,7 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 		add("x.folder_id::text = $?", f.Folder)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
-		add("(e.title ilike '%' || $? || '%' or (sp.key || '-' || e.number) = upper($?) or x.automation_key ilike '%' || $? || '%')", q)
+		add("(e.title ilike '%' || $? || '%' or e.id = element_ref_id($?) or x.automation_key ilike '%' || $? || '%')", q)
 	}
 	if f.Kind != "" {
 		add("coalesce(x.kind, 'manual') = $?", f.Kind)
@@ -97,9 +97,9 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 		return nil, err
 	}
 	args = append(args, f.Limit, f.Offset)
-	rows, err := tx.Query(ctx, `select e.id, sp.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err := tx.Query(ctx, `select e.id, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 			coalesce(x.kind, 'manual'), x.folder_id, coalesce(jsonb_array_length(x.steps), 0), e.visibility_limited,
-			a.id::text, sa.key || '-' || a.number, a.title,
+			a.id::text, a.ref, a.title,
 			(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id where rt.key = 'verifies' and r.source_id = e.id)`+
 		from+` order by e.number limit $`+itoa(len(args)-1)+` offset $`+itoa(len(args)), args...)
 	if err != nil {
@@ -214,9 +214,9 @@ func (s *Service) CoverageOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return cv, err
 	}
 	// Il caso è collegato all'elemento o a un suo figlio diretto (story di un'epic).
-	rows, err := tx.Query(ctx, `select c.id, sc.key || '-' || c.number, c.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	rows, err := tx.Query(ctx, `select c.id, c.ref, c.title, coalesce(o.name, ''), coalesce(o.category, ''),
 			coalesce(x.kind, 'manual'), x.folder_id, coalesce(jsonb_array_length(x.steps), 0),
-			case when t.id = $1 then null else t.id::text end, st.key || '-' || t.number, t.title
+			case when t.id = $1 then null else t.id::text end, t.ref, t.title
 		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 		join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id and t.deleted_at is null and (t.confidential_root_id is null or conf_viewer_ok(t.confidential_root_id))
 		join spaces st on st.tenant_id = t.tenant_id and st.id = t.space_id

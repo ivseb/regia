@@ -55,7 +55,7 @@ func (s *Service) loadAggs(ctx context.Context, tx pgx.Tx, requestID string, tod
 	// L'aggregazione sulle celle gira su poche colonne (ordinare 9.000 righe larghe costava 16 ms);
 	// requisito, chiave e fase si uniscono dopo, sulle 300 righe già aggregate.
 	rows, err := tx.Query(ctx, `
-		select g.rid::text, rs.key || '-' || re.number, re.title, g.scope, g.category, g.stage, coalesce(ro.name, ''), g.origin, g.method,
+		select g.rid::text, re.ref, re.title, g.scope, g.category, g.stage, coalesce(ro.name, ''), g.origin, g.method,
 		       g.visible, g.worst, g.present, g.cells, g.worst_cell, g.expired
 		from (
 			select x.tenant_id, x.element_id as rid, x.scope, x.category, x.stage, x.origin, x.verification_method as method,

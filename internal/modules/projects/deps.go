@@ -53,10 +53,10 @@ type CrossDep struct {
 }
 
 const depsSQL = `
-	select d.id::text, d.project_id::text, ps.key || '-' || p.number, p.title,
-	       d.item_id::text, case when i.id is not null then iss.key || '-' || i.number end, i.title, i.start_at,
-	       d.milestone_id::text, ms.key || '-' || m.number, m.title, m.due_at, xm.baseline_date::timestamptz, coalesce(mo.category, ''),
-	       xm.project_id::text, qs.key || '-' || q.number, q.title, d.need_by::timestamptz, d.note, d.alerted_end::timestamptz
+	select d.id::text, d.project_id::text, p.ref, p.title,
+	       d.item_id::text, case when i.id is not null then i.ref end, i.title, i.start_at,
+	       d.milestone_id::text, m.ref, m.title, m.due_at, xm.baseline_date::timestamptz, coalesce(mo.category, ''),
+	       xm.project_id::text, q.ref, q.title, d.need_by::timestamptz, d.note, d.alerted_end::timestamptz
 	from project_dependencies d
 	join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 	join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
@@ -295,7 +295,7 @@ func (s *Service) DepCandidates(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select m.id::text, ms.key || '-' || m.number, m.title, q.id::text, qs.key || '-' || q.number, q.title,
+	rows, err := tx.Query(ctx, `select m.id::text, m.ref, m.title, q.id::text, q.ref, q.title,
 		m.due_at, coalesce(mo.category, ''), coalesce(xq.program_id is not null and xq.program_id = xp.program_id, false)
 		from ext_milestone xm
 		join elements m on m.tenant_id = xm.tenant_id and m.id = xm.element_id and m.deleted_at is null and (m.confidential_root_id is null or conf_viewer_ok(m.confidential_root_id))

@@ -229,7 +229,7 @@ func subjectName(ctx context.Context, tx pgx.Tx, scope, id string) (string, erro
 	case ScopeService:
 		q = `select name from services where id::text = $1`
 	case ScopeApplication, ScopeAsset:
-		q = `select s.key || '-' || e.number || ' ' || e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
+		q = `select e.ref || ' ' || e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
 	default:
 		return "", engine.InvalidValue("scope", "ambito non valido")
 	}
@@ -263,7 +263,7 @@ func subjectsOf(ctx context.Context, tx pgx.Tx, scope, period string, since time
 		q = `select m.subject_id::text, t.name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
 			join services t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name`
 	default:
-		q = `select m.subject_id::text, s.key || '-' || e.number || ' ' || e.title from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
+		q = `select m.subject_id::text, e.ref || ' ' || e.title from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
 			join elements e on e.tenant_id = app_tenant() and e.id = m.subject_id join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id order by e.title`
 	}
 	rows, err := tx.Query(ctx, q, scope, period, since)

@@ -558,7 +558,7 @@ type AppSummary struct {
 // quelle del proprio team a un responsabile.
 func (s *Service) Applications(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]AppSummary, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id::text, s.key || '-' || e.number, e.title, coalesce(x.code, ''), lm.id::text, lm.display_name,
+		select e.id::text, e.ref, e.title, coalesce(x.code, ''), lm.id::text, lm.display_name,
 		       (select count(*) from app_accounts c where c.application_id = e.id and c.status = 'active'),
 		       (select count(*) from app_accounts c where c.application_id = e.id and c.status = 'active' and c.member_id is null),
 		       (select count(*) from app_accounts c join members m on m.tenant_id = c.tenant_id and m.id = c.member_id

@@ -55,7 +55,7 @@ func openConditionsOf(ctx context.Context, tx pgx.Tx, requestIDs []string) ([]Op
 	}
 	rows, err := tx.Query(ctx, `
 		select c.id::text, c.text, o.display_name, to_char(c.due_date, 'YYYY-MM-DD'), coalesce(c.due_date < current_date, false),
-		       e.id::text, sp.key || '-' || e.number, e.title
+		       e.id::text, e.ref, e.title
 		from approval_conditions c
 		join approval_requests rq on rq.tenant_id = c.tenant_id and rq.id = c.request_id
 		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id

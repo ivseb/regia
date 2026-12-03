@@ -37,7 +37,7 @@ func (s *Server) todoRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			select sh.element_id, r.key, sh.member_id is not null personal
 			from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where r.key in ('risk_owner', 'risk_committee') and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		select e.id::text, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		       x.treatment, x.treatment_due, x.review_due, coalesce(x.acceptance_stage, ''),
 		       coalesce(rm.display_name, ''), e.created_at, e.updated_at,
 		       exists (select 1 from mine where mine.element_id = e.id and mine.key = 'risk_owner'),
@@ -193,7 +193,7 @@ func (s *Server) todoAuditWatch(ctx context.Context, tx pgx.Tx, actor engine.Act
 // giusto è impostare il progetto.
 func projectToSetUp(ctx context.Context, tx pgx.Tx, requestID string) (*todoItem, error) {
 	var it todoItem
-	err := tx.QueryRow(ctx, `select p.id::text, s.key || '-' || p.number, p.title
+	err := tx.QueryRow(ctx, `select p.id::text, p.ref, p.title
 		from project_requests pr
 		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
@@ -236,7 +236,7 @@ func (s *Server) bornEpics(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select s.key || '-' || e.number, e.title, s.name from elements e
+		rows, err := tx.Query(ctx, `select e.ref, e.title, s.name from elements e
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.id = any($1::uuid[]) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			order by e.created_at desc`, ids)

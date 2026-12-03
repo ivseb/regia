@@ -154,7 +154,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 			info.LateDays = orgCal(ctx, tx).Late(*r.DueOn, s.today())
 		}
 	}
-	if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, q.key,
+	if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, q.key,
 		(select c.version from questionnaire_templates c where c.key = q.key and c.status = 'published')
 		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join questionnaire_templates q on q.id = $2
@@ -165,7 +165,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	if r.ImpactID != nil && r.OnProject {
 		imp := Ref{}
 		var app *string
-		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.title
+		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, ap.title
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join ext_work_package x on x.tenant_id = e.tenant_id and x.element_id = e.id
 			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
@@ -176,7 +176,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	} else if r.ImpactID != nil {
 		imp := Ref{}
 		var app string
-		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, ap.title
+		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, ap.title
 			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
 			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
@@ -311,9 +311,9 @@ type Summary struct {
 }
 
 const selectSummary = `
-	select e.id, s.key || '-' || e.number, e.title, rt.key, rt.name, rt.scope, x.mandatory, t.name, x.stage,
-	       coalesce(o.name, ''), coalesce(o.category, ''), rs.key || '-' || re.number, re.title,
-	       case when ie.id is null then null else is_.key || '-' || ie.number end, ap.title,
+	select e.id, e.ref, e.title, rt.key, rt.name, rt.scope, x.mandatory, t.name, x.stage,
+	       coalesce(o.name, ''), coalesce(o.category, ''), re.ref, re.title,
+	       case when ie.id is null then null else ie.ref end, ap.title,
 	       x.due_on, x.paused_on is not null, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
 	       x.superseded_by is not null, e.created_at, x.project_id is not null
 	from ext_review x
@@ -453,7 +453,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if el.TypeKey == RequestType {
-		rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, ap.title from ext_impact x
+		rows, err := tx.Query(ctx, `select e.id, e.ref, ap.title from ext_impact x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -468,7 +468,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if el.TypeKey == ProjectType {
 		// Per i tipi con ambito work package: i work package aperti, con l'applicazione se c'è.
-		rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, coalesce(ap.title, e.title) from ext_work_package x
+		rows, err := tx.Query(ctx, `select e.id, e.ref, coalesce(ap.title, e.title) from ext_work_package x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

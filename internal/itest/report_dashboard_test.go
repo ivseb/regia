@@ -180,7 +180,7 @@ func TestReportDashboardPortal(t *testing.T) {
 	rv := admin.do("POST", "/api/v1/elements/"+dora+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusCreated)
 	if tag, err := d.Owner.Exec(ctx, `update ext_review set stage = 'submitted', mandatory = true, due_on = current_date - 10
 		where tenant_id = $1 and element_id = (select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where e.tenant_id = $1 and s.key || '-' || e.number = $2)`, ten.TenantID, obj(rv["element"])["key"]); err != nil || tag.RowsAffected() != 1 {
+			where e.tenant_id = $1 and e.ref = $2)`, ten.TenantID, obj(rv["element"])["key"]); err != nil || tag.RowsAffected() != 1 {
 		t.Fatalf("valutazione in ritardo: %v %v %v", err, tag, rv)
 	}
 

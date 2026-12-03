@@ -215,7 +215,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	sn.Cost.EVAsOf = dayPtr(evAt)
 
 	// --- Valutazioni in ritardo (della richiesta e dei suoi impatti).
-	rows, err := tx.Query(ctx, `select coalesce(sp.key || '-' || e.number, ''), e.title, rt.name, x.due_on, x.mandatory
+	rows, err := tx.Query(ctx, `select coalesce(e.ref, ''), e.title, rt.name, x.due_on, x.mandatory
 		from ext_review x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -241,7 +241,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	// obbligatoria in ritardo o un esito negativo.
 	rows, err = tx.Query(ctx, `
 		with imp as (
-			select e.id, coalesce(sp.key || '-' || e.number, '') as key, ap.title as app
+			select e.id, coalesce(e.ref, '') as key, ap.title as app
 			from ext_impact x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -249,7 +249,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where x.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled')
 		)
-		select imp.key, imp.app, 'attende ' || coalesce(ps.key || '-' || p.number, '') || ', in ritardo dal ' || to_char(p.due_at, 'DD/MM/YYYY')
+		select imp.key, imp.app, 'attende ' || coalesce(p.ref, '') || ', in ritardo dal ' || to_char(p.due_at, 'DD/MM/YYYY')
 		from imp
 		join relations rel on rel.source_id = imp.id
 		join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
@@ -437,7 +437,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 	// Fatte nel periodo: impatti rilasciati e cambi di fase della richiesta.
 	b.Reset()
 	rows, err := tx.Query(ctx, `
-		select '- ' || coalesce(sp.key || '-' || e.number, '') || ' ' || ap.title || ': ' || coalesce(o.name, '')
+		select '- ' || coalesce(e.ref, '') || ' ' || ap.title || ': ' || coalesce(o.name, '')
 		from ext_impact x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -460,7 +460,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 	// Prossime: impatti aperti che iniziano o finiscono nel prossimo periodo.
 	next := addPeriod(to, freq)
 	rows, err = tx.Query(ctx, `
-		select '- ' || coalesce(sp.key || '-' || e.number, '') || ' ' || ap.title
+		select '- ' || coalesce(e.ref, '') || ' ' || ap.title
 		       || case when e.start_at > $2 then ': inizio il ' || to_char(e.start_at, 'DD/MM/YYYY')
 		               else ': fine prevista il ' || to_char(e.due_at, 'DD/MM/YYYY') end
 		from ext_impact x

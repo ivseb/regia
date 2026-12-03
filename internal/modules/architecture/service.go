@@ -195,7 +195,7 @@ type Application struct {
 }
 
 const selectApp = `
-	select e.id, s.key || '-' || e.number, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
+	select e.id, e.ref, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
 	       a.code, a.criticality, a.supports_critical_function, a.data_classification, a.hosting, a.rto_minutes, a.rpo_minutes,
 	       a.owner_team_id, t.name,
 	       coalesce((select array_agg(ae.title order by ae.title) from relations r
@@ -230,7 +230,7 @@ func (s *Service) ApplicationsSearch(ctx context.Context, tx pgx.Tx, q string, l
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
-	rows, err := tx.Query(ctx, selectApp+` and ($1 = '' or e.title ilike '%' || $1 || '%' or a.code ilike $1 || '%' or (s.key || '-' || e.number) ilike $1)
+	rows, err := tx.Query(ctx, selectApp+` and ($1 = '' or e.title ilike '%' || $1 || '%' or a.code ilike $1 || '%' or (e.ref) ilike $1)
 		and (cardinality($2::text[]) = 0 or e.id::text = any($2))
 		order by e.title, e.id limit nullif($3, 0)`, strings.TrimSpace(q), ids, limit)
 	if err != nil {
@@ -463,7 +463,7 @@ type Asset struct {
 
 func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, s.key || '-' || e.number, e.title, e.body_text, x.kind, coalesce(o.name, ''), x.owner_unit_id, u.name
+		select e.id, e.ref, e.title, e.body_text, x.kind, coalesce(o.name, ''), x.owner_unit_id, u.name
 		from elements e
 		join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -488,7 +488,7 @@ func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 		idx[a.ID], ids[i] = i, a.ID
 	}
 	crows, err := tx.Query(ctx, `
-		select r.source_id, e.id, s.key || '-' || e.number, a.code, e.title, rt.key, t.name, a.criticality
+		select r.source_id, e.id, e.ref, a.code, e.title, rt.key, t.name, a.criticality
 		from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
 		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

@@ -46,7 +46,7 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		cond = append(cond, "f.team_id::text = "+arg(fl.Team))
 	}
 	if fl.Application != "" {
-		cond = append(cond, "(f.application_element_id::text = "+arg(fl.Application)+" or (asp.key || '-' || ae.number) = upper("+arg(fl.Application)+"))")
+		cond = append(cond, "(f.application_element_id::text = "+arg(fl.Application)+" or ae.id = element_ref_id("+arg(fl.Application)+"))")
 	}
 	if sev := splitList(fl.Severity); len(sev) > 0 {
 		cond = append(cond, "f.severity = any("+arg(sev)+"::text[])")
@@ -137,7 +137,7 @@ type VulnItem struct {
 }
 
 const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.stage, f.first_seen, f.due_at, f.sla_days,
-	f.service_id::text, sv.name, f.application_element_id::text, asp.key || '-' || ae.number, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
+	f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
 	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason`
 
@@ -400,7 +400,7 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.
 	exWhere, exArgs := "", []any{s.today()}
 	if fl.Application != "" {
-		exWhere = ` and (x.application_id::text = $2 or (xs.key || '-' || xe.number) = upper($2))`
+		exWhere = ` and (x.application_id::text = $2 or xe.id = element_ref_id($2))`
 		exArgs = append(exArgs, fl.Application)
 	}
 	if err := tx.QueryRow(ctx, `select count(*) filter (where x.status = 'approved' and x.until >= $1), count(*) filter (where x.status = 'pending')
@@ -474,8 +474,8 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	// Ordine: scadute, poi aperte.
-	if d.Apps, err = group(`f.application_element_id::text, asp.key || '-' || ae.number, coalesce(ae.title, 'Senza applicazione'), t.name, a.criticality, coalesce(a.supports_critical_function, false)`, vulnFrom,
-		"f.application_element_id, asp.key, ae.number, ae.title, t.name, a.criticality, a.supports_critical_function", "8 desc, 7 desc, 3", 30); err != nil {
+	if d.Apps, err = group(`f.application_element_id::text, ae.ref, coalesce(ae.title, 'Senza applicazione'), t.name, a.criticality, coalesce(a.supports_critical_function, false)`, vulnFrom,
+		"f.application_element_id, ae.ref, ae.title, t.name, a.criticality, a.supports_critical_function", "8 desc, 7 desc, 3", 30); err != nil {
 		return nil, err
 	}
 	// Le colonne dell'elenco per team contano da sole le eccezioni: una query a parte.
@@ -537,7 +537,7 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		d.Filter.Teams = append(d.Filter.Teams, t)
 	}
 	frows.Close()
-	arows, err := tx.Query(ctx, `select distinct ae.id::text, asp.key || '-' || ae.number, ae.title
+	arows, err := tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
 		from findings f join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 		join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
 		where f.stage in `+openStages+` order by 3 limit 300`)

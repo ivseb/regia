@@ -56,7 +56,7 @@ type Flows struct {
 
 // catalog legge le applicazioni del catalogo e dice quali sono collegate a un trattamento attivo.
 func catalog(ctx context.Context, tx pgx.Tx) (map[string]AppRef, map[string]bool, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(s.key || '-' || e.number, ''), e.title, coalesce(a.data_classification, '')
+	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(a.data_classification, '')
 		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id`)
 	if err != nil {

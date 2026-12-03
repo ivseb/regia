@@ -33,8 +33,8 @@ type Conflict struct {
 }
 
 const conflictsSQL = `
-	select w.element_id::text, ap.id::text, ap.title, o.element_id::text, os.key || '-' || oe.number, oe.title,
-	       op.id::text, ops.key || '-' || op.number, op.title, oe.start_at, oe.due_at, xa.owner_team_id::text
+	select w.element_id::text, ap.id::text, ap.title, o.element_id::text, oe.ref, oe.title,
+	       op.id::text, op.ref, op.title, oe.start_at, oe.due_at, xa.owner_team_id::text
 	from ext_work_package w
 	join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
 	left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
@@ -151,7 +151,7 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 			continue
 		}
 		var mine string
-		if err := tx.QueryRow(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+		if err := tx.QueryRow(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, projectID).Scan(&mine); err != nil {
 			return err
 		}

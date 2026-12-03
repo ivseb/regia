@@ -191,7 +191,7 @@ func (s *Service) scanEntities(ctx context.Context, tx pgx.Tx, rows pgx.Rows) ([
 	for _, e := range out {
 		ids = append(ids, e.ID)
 	}
-	r, err := tx.Query(ctx, `select ce.entity_id::text, c.id::text, c.reference, s.key || '-' || e.number, e.title
+	r, err := tx.Query(ctx, `select ce.entity_id::text, c.id::text, c.reference, e.ref, e.title
 		from ict_contract_entities ce
 		join ict_contracts c on c.tenant_id = ce.tenant_id and c.id = ce.contract_id
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.provider_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

@@ -123,6 +123,8 @@ type elementDetail struct {
 	CustomFields []engine.FieldView `json:"custom_fields"`
 	// Confidential: riservatezza della richiesta e chi la vede (riservatezza.go).
 	Confidential *engine.Confidentiality `json:"confidential"`
+	// PreviousKeys: chiavi che l'elemento aveva prima (rinumerazione per tipo, engine/chiavi.go).
+	PreviousKeys []string `json:"previous_keys,omitempty"`
 }
 
 func (s *Server) getType(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -179,6 +181,9 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			}
 		}
 		if out.Confidential, err = s.eng.ConfidentialityOf(ctx, tx, actor, el); err != nil {
+			return err
+		}
+		if out.PreviousKeys, err = engine.PreviousKeys(ctx, tx, el.ID); err != nil {
 			return err
 		}
 		out.Approvals, err = s.approvals.ForElement(ctx, tx, actor, el.ID)

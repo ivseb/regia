@@ -250,7 +250,7 @@ type exceptionRow struct {
 }
 
 const selectException = `
-	select x.element_id::text, s.key || '-' || e.number, e.title, x.requirement_id::text, rs.key || '-' || re.number, re.title,
+	select x.element_id::text, e.ref, e.title, x.requirement_id::text, re.ref, re.title,
 	       x.request_id::text, x.impact_ids::text[], x.reason, x.risk_level, x.risk_score, x.compensating, x.expires_on, x.stage,
 	       x.approval_request_id::text, x.requested_by::text, m.display_name, x.approved_at, x.closed_at, x.notice_sent_at, x.created_at,
 	       coalesce(o.name, ''), coalesce(o.category, '')
@@ -328,7 +328,7 @@ func exceptionsOf(ctx context.Context, tx pgx.Tx, requirementID string, st *Sett
 }
 
 func impactKeys(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+	rows, err := tx.Query(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by e.number`, ids)
 	if err != nil {
 		return nil, err

@@ -436,7 +436,7 @@ func appIDs(a []reqApp) []string {
 
 // requestApps: le applicazioni degli impatti della richiesta (quelle che l'attore può leggere).
 func (s *Server) requestApps(ctx context.Context, tx pgx.Tx, requestID string) ([]reqApp, error) {
-	rows, err := tx.Query(ctx, `select distinct a.id::text, sp.key || '-' || a.number
+	rows, err := tx.Query(ctx, `select distinct a.id::text, a.ref
 		from ext_impact x
 		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
@@ -797,8 +797,8 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	}
 
 	// Richieste e impatti aperti sull'applicazione.
-	rows, err := tx.Query(ctx, `select ie.id::text, isp.key || '-' || ie.number, ie.title, coalesce(io.name, ''), coalesce(io.category, ''),
-		rs.key || '-' || rq.number, rq.title, coalesce(ro.name, ''), coalesce(ro.category, '')
+	rows, err := tx.Query(ctx, `select ie.id::text, ie.ref, ie.title, coalesce(io.name, ''), coalesce(io.category, ''),
+		rq.ref, rq.title, coalesce(ro.name, ''), coalesce(ro.category, '')
 		from ext_impact x
 		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and not ie.is_draft
 		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
@@ -1033,7 +1033,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 					}
 				}
 			}
-			irows, err := tx.Query(ctx, `select e.id::text, sp.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.detected_at, x.is_major
+			irows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.detected_at, x.is_major
 				from relations r
 				join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
 				join ext_incident x on x.tenant_id = r.tenant_id and x.element_id = r.source_id

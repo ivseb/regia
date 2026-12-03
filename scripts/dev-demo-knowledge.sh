@@ -22,10 +22,10 @@ q() { python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1])
 
 # Export dello spazio e import in uno spazio nuovo (pagine, sottopagine e collegamenti).
 plus_import() {
-  if ! call admin GET /api/v1/kb/spaces/IMP | grep -q '"space"'; then
-    call admin POST /api/v1/kb/spaces '{"key":"IMP","name":"Archivio importato","description":"Pagine importate da uno zip di Markdown"}' > /dev/null
+  if ! call admin GET /api/v1/kb/spaces/ARCH | grep -q '"space"'; then
+    call admin POST /api/v1/kb/spaces '{"key":"ARCH","name":"Archivio importato","description":"Pagine importate da uno zip di Markdown"}' > /dev/null
     curl -s -b $T/admin "$B/api/v1/kb/spaces/DOC/export" -o $T/doc.zip
-    curl -s -b $T/admin -F file=@$T/doc.zip "$B/api/v1/kb/spaces/IMP/import" | py '"Import in IMP: " + str(d["pages"]) + " pagine, " + str(d["attachments"]) + " allegati"'
+    curl -s -b $T/admin -F file=@$T/doc.zip "$B/api/v1/kb/spaces/ARCH/import" | py '"Import in ARCH: " + str(d["pages"]) + " pagine, " + str(d["attachments"]) + " allegati"'
   fi
 }
 

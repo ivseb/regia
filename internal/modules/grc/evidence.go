@@ -217,7 +217,7 @@ func (in sigInput) signature() string {
 // loadSig legge il contenuto firmabile di un'evidenza (allegati attuali compresi).
 func loadSig(ctx context.Context, tx pgx.Tx, id string) (*sigInput, *evRow, error) {
 	r := &evRow{}
-	err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title, e.body_text, x.kind, coalesce(x.url, ''), coalesce(x.page_element_id::text, ''),
+	err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, e.body_text, x.kind, coalesce(x.url, ''), coalesce(x.page_element_id::text, ''),
 		x.scope_kind, coalesce(coalesce(x.target_element_id, x.target_org_unit_id)::text, ''), x.valid_from, x.valid_until, x.status,
 		x.source, coalesce(x.collector, ''), coalesce(x.created_by::text, ''), coalesce(x.validated_by::text, ''), x.validated_at, coalesce(x.signature, ''),
 		coalesce((select array_agg(encode(a.sha256, 'hex')) from attachments a
@@ -417,7 +417,7 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, errors.Join(err, engine.InvalidCode("validation.grc.module_not_configured", "collector", "modulo della conformità non configurato nel tenant"))
 	}
 	var existing string
-	err := tx.QueryRow(ctx, `select s.key || '-' || e.number from ext_evidence x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
+	err := tx.QueryRow(ctx, `select e.ref from ext_evidence x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.collector = $1 and x.external_ref = $2`, in.Collector, in.ExternalRef).Scan(&existing)
 	if err == nil {
 		return &AutoResult{Key: existing, Created: false, Controls: []string{}}, nil
@@ -510,7 +510,7 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	keys := []string{}
 	if len(ids) > 0 {
-		rows, err := tx.Query(ctx, `select s.key || '-' || e.number from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+		rows, err := tx.Query(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.id = any($1) order by e.number`, ids)
 		if err != nil {
 			return nil, err
@@ -576,7 +576,7 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, e.title, x.owner_id = $2, coalesce(g.coverage, ''), g.via
+	rows, err := tx.Query(ctx, `select e.id, e.ref, e.title, x.owner_id = $2, coalesce(g.coverage, ''), g.via
 		from grc_evidence_controls g join elements e on e.tenant_id = g.tenant_id and e.id = g.control_element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join ext_control x on x.tenant_id = g.tenant_id and x.element_id = g.control_element_id
@@ -631,7 +631,7 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	v.ExternalRef = deref(ext)
 	if r.page != "" {
 		pg := &ElementLink{}
-		if err := tx.QueryRow(ctx, `select e.id, s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.id = $1`, r.page).Scan(&pg.ID, &pg.Key, &pg.Title); err == nil {
 			v.Page = pg
 		}
@@ -650,7 +650,7 @@ func (s *Service) scopeByID(ctx context.Context, tx pgx.Tx, kind, id string) (Sc
 	if kind == "legal_entity" {
 		err = tx.QueryRow(ctx, "select coalesce(code, ''), name from org_units where id::text = $1", id).Scan(&sc.Key, &sc.Name)
 	} else {
-		err = tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+		err = tx.QueryRow(ctx, `select e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.id::text = $1`, id).Scan(&sc.Key, &sc.Name)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {

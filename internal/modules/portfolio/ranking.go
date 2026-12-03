@@ -276,7 +276,7 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		select e.id, coalesce(sp.key || '-' || e.number, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		       d.is_mandatory, d.driver, d.regulatory_deadline, d.desired_date, d.estimate_low_cents, d.estimate_high_cents,
 		       d.score, sc.version, coalesce(sc.status <> 'published', false),
 		       coalesce(d.rank, 0), d.rank_reason, rm.display_name, d.rank_set_at, e.created_at

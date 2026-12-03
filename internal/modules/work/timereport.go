@@ -65,10 +65,10 @@ const baseCTE = `
 		group by c.root
 	), base as (
 		select lg.id, lg.member_id, m.display_name as member_name, lg.element_id, lg.work_date, lg.minutes, lg.text, lg.created_at,
-		       s.key || '-' || e.number as element_key, e.title, sp.id as space_id, sp.key as space_key, sp.name as space_name,
+		       e.ref as element_key, e.title, sp.id as space_id, sp.key as space_key, sp.name as space_name,
 		       te.id as team_id, te.name as team_name, a.epic_id, a.request_id,
-		       case when ep.id is null then null else es.key || '-' || ep.number || ' ' || ep.title end as epic_label,
-		       case when rq.id is null then null else rs.key || '-' || rq.number || ' ' || rq.title end as request_label,
+		       case when ep.id is null then null else ep.ref || ' ' || ep.title end as epic_label,
+		       case when rq.id is null then null else rq.ref || ' ' || rq.title end as request_label,
 		       case when jsonb_typeof(e.fields->'` + FieldEstimate + `') = 'number' then (e.fields->>'` + FieldEstimate + `')::float8::bigint else 0 end as est
 		from lg
 		join members m on m.tenant_id = app_tenant() and m.id = lg.member_id

@@ -91,7 +91,7 @@ func (s *Service) ConfidentialityOf(ctx context.Context, tx pgx.Tx, actor Actor,
 	out := &Confidentiality{Members: []ConfHolder{}, Groups: []ConfHolder{}}
 	var root *string
 	var key string
-	err := tx.QueryRow(ctx, `select e.confidential_root_id::text, coalesce(sp.key || '-' || r.number, '')
+	err := tx.QueryRow(ctx, `select e.confidential_root_id::text, coalesce(r.ref, '')
 		from elements e left join elements r on r.id = e.confidential_root_id
 		left join spaces sp on sp.id = r.space_id where e.id = $1`, el.ID).Scan(&root, &key)
 	if err != nil {

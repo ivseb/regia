@@ -324,7 +324,7 @@ func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
 		  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
-		  and ($2 = '' or e.title ilike '%' || $2 || '%' or (sp.key || '-' || e.number) ilike $2 || '%')
+		  and ($2 = '' or e.title ilike '%' || $2 || '%' or (e.ref) ilike $2 || '%')
 		order by e.number desc limit 200`, RequestType, likeEscape(strings.TrimSpace(q)))
 	if err != nil {
 		return nil, err

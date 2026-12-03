@@ -66,7 +66,7 @@ type CycleFilter struct {
 	Q           string
 }
 
-const cycleCols = `s.id, s.name, s.origin, s.status, a.id::text, sa.key || '-' || a.number, a.title, s.release, s.environment, s.change_number,
+const cycleCols = `s.id, s.name, s.origin, s.status, a.id::text, a.ref, a.title, s.release, s.environment, s.change_number,
 	s.starts_on, s.ends_on`
 
 const cycleFrom = ` from test_sets s
@@ -111,7 +111,7 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 		where = append(where, strings.ReplaceAll(cond, "$?", "$"+itoa(len(args))))
 	}
 	if f.Application != "" {
-		add("(a.id::text = $? or (sa.key || '-' || a.number) = upper($?))", f.Application)
+		add("(a.id::text = $? or a.id = element_ref_id($?))", f.Application)
 	}
 	switch f.Status {
 	case CycleOpen:
@@ -242,7 +242,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		return nil, err
 	}
 	v.Items, v.Defects = []CycleItem{}, []DefectBrief{}
-	rows, err := tx.Query(ctx, `select i.id, i.test_case_id::text, coalesce(sc.key || '-' || c.number, i.test_key), coalesce(c.title, i.test_name),
+	rows, err := tx.Query(ctx, `select i.id, i.test_case_id::text, coalesce(c.ref, i.test_key), coalesce(c.title, i.test_name),
 			coalesce(x.kind, 'manual'), coalesce(jsonb_array_length(x.steps), 0), i.status, i.assignee_id::text, coalesce(m.display_name, ''),
 			i.last_run_at, coalesce(c.visibility_limited, false),
 			(select r.id::text from test_runs r where r.item_id = i.id and r.completed_at is null and r.origin = 'native' order by r.started_at desc limit 1),
@@ -307,7 +307,7 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		}
 		v.Items = append(v.Items, w.it)
 	}
-	drows, err := tx.Query(ctx, `select d.id, coalesce(sp.key || '-' || e.number, d.external_id), d.summary, d.status, d.open, d.severity, d.url, sp.key || '-' || e.number
+	drows, err := tx.Query(ctx, `select d.id, coalesce(e.ref, d.external_id), d.summary, d.status, d.open, d.severity, d.url, e.ref
 		from test_defects d
 		left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -592,7 +592,7 @@ func (s *Service) AddItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		return nil, engine.InvalidCode("validation.testing.too_many_items", "cases", "al massimo 2000 casi per ciclo")
 	}
 	tag, err := tx.Exec(ctx, `insert into test_set_items (tenant_id, id, test_set_id, source_key, test_case_id, test_key, test_name, status, assignee_id, position)
-		select app_tenant(), gen_random_uuid(), $1, e.id::text, e.id, sp.key || '-' || e.number, left(e.title, 300), 'no_run', $3,
+		select app_tenant(), gen_random_uuid(), $1, e.id::text, e.id, e.ref, left(e.title, 300), 'no_run', $3,
 			(select coalesce(max(position), 0) from test_set_items where test_set_id = $1) + ord
 		from unnest($2::uuid[]) with ordinality as u(id, ord)
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = u.id join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id

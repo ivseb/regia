@@ -53,7 +53,7 @@ func (s *Service) VerifyFromEvidence(ctx context.Context, tx pgx.Tx, actor engin
 		ev.Collector = "devsecops"
 	}
 	rows, err := tx.Query(ctx, `
-		select x.element_id::text, rs.key || '-' || re.number, c.target_element_id::text, isp.key || '-' || ie.number, x.verification_check
+		select x.element_id::text, re.ref, c.target_element_id::text, ie.ref, x.verification_check
 		from ext_requirement x
 		join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id

@@ -17,7 +17,7 @@ import (
 
 // controlInfo: chiave, titolo e responsabile di un controllo.
 func controlInfo(ctx context.Context, tx pgx.Tx, id string) (key, title, owner string, err error) {
-	err = tx.QueryRow(ctx, `select sp.key || '-' || e.number, e.title, coalesce(x.owner_id::text, '') from ext_control x
+	err = tx.QueryRow(ctx, `select e.ref, e.title, coalesce(x.owner_id::text, '') from ext_control x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where x.element_id = $1`, id).Scan(&key, &title, &owner)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -95,10 +95,10 @@ type RequestInput struct {
 	Assignee string `json:"assignee"`
 }
 
-const requestSelect = `select q.id::text, q.engagement_id::text, c.id::text, sp.key || '-' || c.number, c.title,
-	ev.id::text, coalesce(esp.key || '-' || ev.number, ''), coalesce(ev.title, ''),
+const requestSelect = `select q.id::text, q.engagement_id::text, c.id::text, c.ref, c.title,
+	ev.id::text, coalesce(ev.ref, ''), coalesce(ev.title, ''),
 	q.title, q.body, q.due_date, coalesce(q.assignee_id::text, ''), coalesce(am.display_name, ''), q.status, q.response, coalesce(q.response_url, ''),
-	rv.id::text, coalesce(rsp.key || '-' || rv.number, ''), coalesce(rv.title, ''),
+	rv.id::text, coalesce(rv.ref, ''), coalesce(rv.title, ''),
 	coalesce(rm.display_name, ''), q.requested_at, coalesce(nm.display_name, ''), q.answered_at, q.closed_at, coalesce(x.owner_id::text, '')
 	from grc_audit_requests q
 	join elements c on c.tenant_id = q.tenant_id and c.id = q.control_element_id
@@ -336,7 +336,7 @@ type CommentInput struct {
 }
 
 func (s *Service) comments(ctx context.Context, tx pgx.Tx, controlID string) ([]AuditComment, error) {
-	rows, err := tx.Query(ctx, `select k.id::text, ev.id::text, coalesce(esp.key || '-' || ev.number, ''), coalesce(ev.title, ''), k.body,
+	rows, err := tx.Query(ctx, `select k.id::text, ev.id::text, coalesce(ev.ref, ''), coalesce(ev.title, ''), k.body,
 		coalesce(m.display_name, ''), coalesce(k.author_id::text, ''), k.created_at
 		from grc_audit_comments k left join elements ev on ev.tenant_id = k.tenant_id and ev.id = k.evidence_element_id
 		left join spaces esp on esp.tenant_id = ev.tenant_id and esp.id = ev.space_id
@@ -458,7 +458,7 @@ type FindingInput struct {
 	Description string `json:"description"`
 }
 
-const findingSelect = `select f.id::text, f.engagement_id::text, c.id::text, sp.key || '-' || c.number, c.title, f.severity, f.title, f.description, f.status,
+const findingSelect = `select f.id::text, f.engagement_id::text, c.id::text, c.ref, c.title, f.severity, f.title, f.description, f.status,
 	f.action_plan, f.action_due, coalesce(pm.display_name, ''), f.plan_at, f.closure_note, coalesce(om.display_name, ''), f.opened_at,
 	coalesce(cm.display_name, ''), f.closed_at, coalesce(x.owner_id::text, '')
 	from grc_audit_findings f join elements c on c.tenant_id = f.tenant_id and c.id = f.control_element_id

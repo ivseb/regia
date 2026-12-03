@@ -111,7 +111,7 @@ type ImportView struct {
 	FinishedAt  *time.Time     `json:"finished_at"`
 }
 
-const importCols = `i.id, i.integration_id, i.domain, i.project, sp.key, a.id::text, sa.key || '-' || a.number, a.title, i.options, i.status, i.phase,
+const importCols = `i.id, i.integration_id, i.domain, i.project, sp.key, a.id::text, a.ref, a.title, i.options, i.status, i.phase,
 	i.counts, i.error, coalesce(m.display_name, ''), i.created_at, i.started_at, i.finished_at`
 
 const importFrom = ` from alm_imports i join spaces sp on sp.tenant_id = i.tenant_id and sp.id = i.space_id
@@ -794,7 +794,7 @@ func (j *job) importCases(ctx context.Context) error {
 	return j.batches(ctx, "cases", list, func(tx pgx.Tx, e almapi.Entity) error {
 		key := j.key("tests", e["id"])
 		var c caseRow
-		err := tx.QueryRow(ctx, `select e.id, sp.key || '-' || e.number, e.title from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
+		err := tx.QueryRow(ctx, `select e.id, e.ref, e.title from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where x.source_key = $1 and e.deleted_at is null`, key).Scan(&c.id, &c.key, &c.title)
 		if err == nil {
 			// Già importato: dopo la migrazione il caso si cura in Regia, non si sovrascrive.

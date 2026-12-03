@@ -201,7 +201,7 @@ func TestFinance(t *testing.T) {
 	if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id)
 			select app_tenant(), e.id, r.id, $2 from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			join stakeholder_roles r on r.tenant_id = e.tenant_id and r.key = 'pmo' where s.key || '-' || e.number = $1`, reqA, pmo.member)
+			join stakeholder_roles r on r.tenant_id = e.tenant_id and r.key = 'pmo' where e.ref = $1`, reqA, pmo.member)
 		return err
 	}); err != nil {
 		t.Fatal(err)

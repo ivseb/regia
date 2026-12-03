@@ -357,7 +357,7 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 	}
 	var rel int
 	if err := d.Owner.QueryRow(ctx, `select count(*) from relations r join relation_types rt on rt.id = r.type_id and rt.key = 'risk_of'
-		join elements e on e.id = r.source_id join spaces s on s.id = e.space_id where s.key || '-' || e.number = $1 and r.target_id = $2::uuid`,
+		join elements e on e.id = r.source_id join spaces s on s.id = e.space_id where e.ref = $1 and r.target_id = $2::uuid`,
 		riskKey, apps["WEB"]["id"]).Scan(&rel); err != nil || rel != 1 {
 		t.Fatalf("relazione risk_of tra rischio e applicazione: %d %v", rel, err)
 	}

@@ -37,8 +37,8 @@ const planItemsSQL = `
 		union
 		select a.element_id, a.project_id from ext_plan_activity a join elements x on x.tenant_id = a.tenant_id and x.id = a.element_id
 		where x.assignee_id = $1::uuid)
-	select e.id::text, s.key || '-' || e.number, e.title, t.key, coalesce(o.name, ''),
-	       ps.key || '-' || p.number, p.title, e.assignee_id is not distinct from $1::uuid
+	select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''),
+	       p.ref, p.title, e.assignee_id is not distinct from $1::uuid
 	from items i
 	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and not e.is_draft
 	     and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

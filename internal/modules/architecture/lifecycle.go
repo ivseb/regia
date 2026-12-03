@@ -367,7 +367,7 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	out := &Rationalization{Settings: st, TimeCounts: map[string]int{"tolerate": 0, "invest": 0, "migrate": 0, "eliminate": 0, "none": 0},
 		Apps: []RatApp{}, Duplicates: []Duplicate{}, EndOfSupport: []EndOfSupport{}, Orphans: []RatApp{}, RetiringWithDependents: []RatApp{}}
-	rows, err := tx.Query(ctx, `select e.id, s.key || '-' || e.number, e.title, a.code, t.name, a.criticality, a.supports_critical_function,
+	rows, err := tx.Query(ctx, `select e.id, e.ref, e.title, a.code, t.name, a.criticality, a.supports_critical_function,
 		a.time_rating, a.time_note, coalesce(o.name, ''), coalesce(o.category, '') = 'done',
 		exists (select 1 from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'supports' where r.source_id = e.id)
 		from elements e

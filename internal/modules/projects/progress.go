@@ -591,7 +591,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for i, r := range p.Project.Requests {
 		reqIDs[i] = r.ID
 	}
-	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, s.key || '-' || k.number, k.title, coalesce(o.name, '')
+	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, '')
 		from relations rel
 		join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
 		  and k.id = case when rel.source_id = any($1::uuid[]) then rel.target_id else rel.source_id end

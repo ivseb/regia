@@ -94,9 +94,9 @@ type plan struct {
 	scope spaceScope
 }
 
+// keyRef: il testo libero è una chiave (DEM-12, WP-3 o una chiave di prima, alias).
 type keyRef struct {
-	space  string
-	number int64
+	ref string
 }
 
 type binder struct {
@@ -629,8 +629,7 @@ func refKey(v QValue) string {
 // matched[i] dice se il valore i di c è stato trovato.
 func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool) ([]string, []bool, refFlags, error) {
 	var flags refFlags
-	var spaces, uuids, names []string
-	var numbers []int64
+	var keys, uuids, names []string
 	var subIDs []string
 	matched := make([]bool, len(c.Values))
 	for i, v := range c.Values {
@@ -655,9 +654,8 @@ func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool)
 			flags.present = true
 		default:
 			k := refKey(v)
-			if m := keyRe.FindStringSubmatch(k); m != nil {
-				n, _ := strconv.ParseInt(m[2], 10, 64)
-				spaces, numbers = append(spaces, m[1]), append(numbers, n)
+			if keyRe.MatchString(k) {
+				keys = append(keys, k)
 			} else if uuidRe.MatchString(k) {
 				uuids = append(uuids, k)
 			} else if titles {
@@ -666,24 +664,23 @@ func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool)
 		}
 	}
 	found := map[string][]string{}
-	if len(spaces)+len(uuids)+len(names) > 0 {
-		// Tre letture con il loro indice: chiave (spazio, numero), id, titolo nel tipo.
+	if len(keys)+len(uuids)+len(names) > 0 {
+		// Tre letture con il loro indice: chiave (di oggi o alias, chiavi.go), id, titolo nel tipo.
 		rows, err := b.tx.Query(b.ctx, `
-			select e.id::text, s.key || '-' || e.number
-			from unnest($1::text[], $2::bigint[]) u(sk, n)
-			join spaces s on s.key = u.sk
-			join elements e on e.tenant_id = s.tenant_id and e.space_id = s.id and e.number = u.n
+			select e.id::text, u.k
+			from unnest($1::text[]) u(k)
+			join elements e on e.id = element_ref_id(u.k)
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($4 = '' or t.key = $4)
+			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($3 = '' or t.key = $3)
 			union all
 			select e.id::text, e.id::text from elements e
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.id = any($3::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($4 = '' or t.key = $4)
+			where e.id = any($2::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($3 = '' or t.key = $3)
 			union all
 			select e.id::text, lower(e.title) from elements e
-			where cardinality($5::text[]) > 0 and e.type_id = (select id from element_types where key = $4)
-			  and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and lower(e.title) = any($5)`,
-			spaces, numbers, uuids, refType, names)
+			where cardinality($4::text[]) > 0 and e.type_id = (select id from element_types where key = $3)
+			  and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and lower(e.title) = any($4)`,
+			keys, uuids, refType, names)
 		if err != nil {
 			return nil, nil, flags, err
 		}
@@ -796,22 +793,25 @@ func (b *binder) numbers(c *QClause, f *qfield, integer bool) ([]bval, error) {
 }
 
 func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
+	// La chiave è salvata (elements.ref, chiavi.go): «chiave = X» trova l'elemento anche con una
+	// chiave di prima della rinumerazione (alias); confronti e intervalli valgono sul numero della
+	// chiave di oggi, dentro lo stesso prefisso (spazio o tipo).
 	type part struct {
-		space  string
+		prefix string
+		key    string // op «eq»: la chiave intera
 		op     string
 		n1, n2 int64
 		has1   bool
 		has2   bool
 	}
 	var parts []part
-	spaceKeys := map[string]bool{}
+	prefixes := map[string]bool{}
 	parseKey := func(s string, v QValue) (string, int64, error) {
 		m := keyRe.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
 		if m == nil {
 			return "", 0, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
 		}
 		n, _ := strconv.ParseInt(m[2], 10, 64)
-		spaceKeys[m[1]] = true
 		return m[1], n, nil
 	}
 	for _, v := range c.Values {
@@ -825,46 +825,56 @@ func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
 				if err != nil {
 					return cond{}, err
 				}
-				p.space, p.n1, p.has1 = sp, n, true
+				p.prefix, p.n1, p.has1 = sp, n, true
 			}
 			if v.B != "" {
 				sp, n, err := parseKey(v.B, v)
 				if err != nil {
 					return cond{}, err
 				}
-				if p.has1 && sp != p.space {
+				if p.has1 && sp != p.prefix {
 					return cond{}, b.err(v.Pos, v.End, "un intervallo di chiavi resta nello stesso spazio")
 				}
-				p.space, p.n2, p.has2 = sp, n, true
+				p.prefix, p.n2, p.has2 = sp, n, true
 			}
+			prefixes[p.prefix] = true
 			parts = append(parts, p)
 		default:
 			sp, n, err := parseKey(v.A, v)
 			if err != nil {
 				return cond{}, err
 			}
-			parts = append(parts, part{space: sp, op: v.Op, n1: n, has1: true})
+			p := part{prefix: sp, op: v.Op, n1: n, has1: true}
+			if v.Op == "eq" {
+				p.key = sp + "-" + strconv.FormatInt(n, 10)
+			}
+			prefixes[sp] = true
+			parts = append(parts, p)
 		}
 	}
-	keys := make([]string, 0, len(spaceKeys))
-	for k := range spaceKeys {
-		keys = append(keys, strings.ToLower(k))
+	// Il prefisso deve esistere: la chiave di uno spazio o il prefisso fisso di un tipo.
+	list := make([]string, 0, len(prefixes))
+	for k := range prefixes {
+		list = append(list, k)
 	}
-	m, err := b.lookupNames(`select id::text, lower(key) from spaces where lower(key) = any($1)`, keys)
+	m, err := b.lookupNames(`select k, k from (select upper(key) k from spaces union select ref_prefix from element_types where ref_prefix is not null) x where k = any($1)`, list)
 	if err != nil {
 		return cond{}, err
 	}
-	for k := range spaceKeys {
-		if len(m[strings.ToLower(k)]) == 0 {
+	for _, k := range list {
+		if len(m[k]) == 0 {
 			return cond{}, b.err(c.Pos, c.End, "spazio «%s» inesistente", k)
 		}
 	}
 	pred := func(sb *sqlb) string {
 		var ors []string
 		for _, p := range parts {
-			sid := m[strings.ToLower(p.space)][0]
+			if p.key != "" {
+				ors = append(ors, "e.id = element_ref_id("+sb.arg(p.key)+")")
+				continue
+			}
 			nv := bval{op: p.op, a: p.n1, bb: p.n2, hasA: p.has1, hasB: p.has2}
-			ors = append(ors, "(e.space_id = "+sb.arg(sid)+"::uuid and "+valSQL(sb, "e.number", nv)+")")
+			ors = append(ors, "(e.ref like "+sb.arg(p.prefix+"-%")+" and "+valSQL(sb, "split_part(e.ref, '-', 2)::bigint", nv)+")")
 		}
 		if len(ors) == 1 {
 			return ors[0]
@@ -1247,9 +1257,8 @@ func (b *binder) bindText(pl *plan) error {
 	pl.text = strings.Join(plain, " ")
 	pl.prefix = strings.Join(prefix, " & ")
 	if pl.prefix == "" && len(b.q.Text) == 1 && !b.q.Text[0].Quoted {
-		if m := keyRe.FindStringSubmatch(strings.ToUpper(pl.text)); m != nil {
-			n, _ := strconv.ParseInt(m[2], 10, 64)
-			pl.key = &keyRef{space: m[1], number: n}
+		if k := strings.ToUpper(pl.text); keyRe.MatchString(k) {
+			pl.key = &keyRef{ref: k}
 		}
 	}
 	return nil

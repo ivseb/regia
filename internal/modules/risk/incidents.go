@@ -77,7 +77,7 @@ type Postmortem struct {
 }
 
 const selectIncident = `
-	select x.element_id::text, s.key || '-' || e.number, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
+	select x.element_id::text, e.ref, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
 	       x.detected_at, x.classified_at, x.contained_at, x.resolved_at, x.is_major, x.classification,
 	       x.clients_affected, x.clients_affected_pct::float8, x.downtime_minutes, x.data_loss, x.economic_impact_cents, x.member_states,
 	       x.reputational, x.recurring, x.cause, x.postmortem, x.postmortem_at, m.display_name
@@ -993,7 +993,7 @@ type Notification struct {
 }
 
 const selectNotification = `
-	select n.id::text, n.incident_element_id::text, s.key || '-' || e.number, e.title, coalesce(n.scheme_key, ''), coalesce(n.scheme_name, ''),
+	select n.id::text, n.incident_element_id::text, e.ref, e.title, coalesce(n.scheme_key, ''), coalesce(n.scheme_name, ''),
 	       coalesce(n.stage_key, ''), coalesce(n.stage_name, ''), n.ordinal, n.status, n.due_at, n.content, coalesce(n.payload->>'hint', ''),
 	       n.reference, n.channel, n.note, n.submitted_at, m.display_name, n.due_rule
 	from regulatory_notifications n
@@ -1559,7 +1559,7 @@ func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, selectIncident+`
-		where ($1 = '' or e.title ilike '%' || $1 || '%' or (s.key || '-' || e.number) ilike $1)
+		where ($1 = '' or e.title ilike '%' || $1 || '%' or (e.ref) ilike $1)
 		  and (not $2 or coalesce(o.category, '') not in ('done', 'cancelled')) and (not $3 or x.is_major)
 		order by x.detected_at desc limit 500`, strings.TrimSpace(q), open, major)
 	if err != nil {

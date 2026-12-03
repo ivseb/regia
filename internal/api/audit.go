@@ -61,13 +61,13 @@ func auditEntities(ctx context.Context, tx pgx.Tx, items []auditEntry) (map[stri
 	const elementOf = `join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id`
 	rows, err := tx.Query(ctx, `
-		select e.id::text, sp.key || '-' || e.number, e.title from elements e
+		select e.id::text, e.ref, e.title from elements e
 		  join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		  where e.id = any($1::uuid[]) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		union all select st.id::text, sp.key || '-' || e.number, e.title from approval_steps st
+		union all select st.id::text, e.ref, e.title from approval_steps st
 		  join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id `+elementOf+`
 		  where st.id = any($1::uuid[])
-		union all select x.id::text, sp.key || '-' || e.number, e.title from approval_requests x `+elementOf+` where x.id = any($1::uuid[])
+		union all select x.id::text, e.ref, e.title from approval_requests x `+elementOf+` where x.id = any($1::uuid[])
 		union all select id::text, '', display_name from members where id = any($1::uuid[])
 		union all select id::text, '', name from groups where id = any($1::uuid[])
 		union all select id::text, coalesce(key, ''), name from roles where id = any($1::uuid[])

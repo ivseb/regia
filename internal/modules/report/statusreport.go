@@ -59,7 +59,7 @@ type Report struct {
 }
 
 const selectReport = `
-	select r.id, r.element_id, coalesce(sp.key || '-' || e.number, ''), e.title, r.period_start, r.period_end, r.status,
+	select r.id, r.element_id, coalesce(e.ref, ''), e.title, r.period_start, r.period_end, r.status,
 	       r.overall, coalesce(r.schedule, 'green'), coalesce(r.cost, 'green'), coalesce(r.scope, 'green'), coalesce(r.risk, 'green'),
 	       r.summary, r.data, r.author_id, au.display_name, r.submitted_at, r.acknowledged_by, ak.display_name, r.acknowledged_at,
 	       r.version, r.created_at, r.updated_at,
@@ -227,7 +227,7 @@ func (s *Service) projectLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return &ProjectLink{Restricted: true}, nil
 	}
 	l := &ProjectLink{ID: projectID}
-	if err := tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title, (select count(*) from status_reports r where r.element_id = e.id and r.status = 'submitted')
+	if err := tx.QueryRow(ctx, `select e.ref, e.title, (select count(*) from status_reports r where r.element_id = e.id and r.status = 'submitted')
 		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, projectID).Scan(&l.Key, &l.Title, &l.Submitted); err != nil {
 		return nil, err
 	}

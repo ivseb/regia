@@ -60,7 +60,7 @@ func closedGateOf(ctx context.Context, tx pgx.Tx, elementID string) (*closedGate
 			left join ext_work_package aw on aw.tenant_id = a.tenant_id and aw.element_id = a.work_package_id
 			left join ext_milestone m on m.tenant_id = e.tenant_id and m.element_id = e.id
 			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1)
-		select prev.name, prev.gate_status, pt.key, sp.key || '-' || pe.number from mine
+		select prev.name, prev.gate_status, pt.key, pe.ref from mine
 		join plan_phases ph on ph.id = mine.phase_id
 		join plan_phases prev on prev.tenant_id = ph.tenant_id and prev.project_id = ph.project_id and prev.ordinal < ph.ordinal
 		-- Il progetto (o la richiesta) del piano serve solo per il rimedio: se chi guarda non lo vede, il

@@ -250,7 +250,7 @@ func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		         where c.parent_id = $1 and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled')::int,
 		       (select count(*) from elements c left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
 		         where c.parent_id = $1 and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled'))::int,
-		       (select sp.key || '-' || e.number from relations r
+		       (select e.ref from relations r
 		          join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 		          join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.target_id
 		          join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -316,7 +316,7 @@ func elementRef(ctx context.Context, tx pgx.Tx, id string) any {
 		return nil
 	}
 	var key, title string
-	_ = tx.QueryRow(ctx, `select s.key || '-' || e.number, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+	_ = tx.QueryRow(ctx, `select e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id::text = $1`, id).Scan(&key, &title)
 	return map[string]any{"id": id, "key": key, "title": title}
 }

@@ -111,7 +111,7 @@ func (s *Service) canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 }
 
 const windowSelect = `
-	select r.id, s.key || '-' || r.number, r.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	select r.id, r.ref, r.title, coalesce(o.name, ''), coalesce(o.category, ''),
 	       r.start_at, r.due_at, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false), d.driver,
 	       (select count(*) from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
 	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = r.id),
@@ -140,7 +140,7 @@ func scanWindows(rows pgx.Rows) ([]RequestWindow, error) {
 
 func (s *Service) tasks(ctx context.Context, tx pgx.Tx, requestID string) ([]Task, error) {
 	rows, err := tx.Query(ctx, `
-		select e.id, sp.key || '-' || e.number, ap.title, x.team_id, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
+		select e.id, e.ref, ap.title, x.team_id, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
 		       e.start_at, e.due_at, x.estimate_effort_days::float8,
 		       coalesce((select array_agg(rel.target_id::text order by rel.target_id) from relations rel
 		                 join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'

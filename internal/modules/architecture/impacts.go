@@ -36,11 +36,11 @@ type Impact struct {
 }
 
 const selectImpact = `
-	select e.id, s.key || '-' || e.number, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-	       x.request_id, rs.key || '-' || r.number, r.title,
-	       x.application_id, aps.key || '-' || ap.number, ap.title, a.criticality, coalesce(a.supports_critical_function, false),
+	select e.id, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
+	       x.request_id, r.ref, r.title,
+	       x.application_id, ap.ref, ap.title, a.criticality, coalesce(a.supports_critical_function, false),
 	       x.team_id, t.name, x.change_kind, x.technical_note, x.estimate_effort_days::float8, x.estimate_cost_cents,
-	       coalesce((select array_agg(ds.key || '-' || d.number order by d.number) from relations rel
+	       coalesce((select array_agg(d.ref order by d.number) from relations rel
 	                 join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
 	                 join elements d on d.tenant_id = rel.tenant_id and d.id = rel.target_id and d.deleted_at is null and (d.confidential_root_id is null or conf_viewer_ok(d.confidential_root_id))
 	                 join spaces ds on ds.tenant_id = d.tenant_id and ds.id = d.space_id
@@ -141,7 +141,7 @@ func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		select a.id, s.key || '-' || a.number, a.title from relations r
+		select a.id, a.ref, a.title from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'concerns'
 		join elements a on a.tenant_id = r.tenant_id and a.id = r.target_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 		join spaces s on s.tenant_id = a.tenant_id and s.id = a.space_id
@@ -153,7 +153,7 @@ func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, `
-		select distinct on (ap.id) ap.id, s.key || '-' || ap.number, ap.title, asset.title, rt2.key, t.name
+		select distinct on (ap.id) ap.id, ap.ref, ap.title, asset.title, rt2.key, t.name
 		from relations c
 		join relation_types rt on rt.tenant_id = c.tenant_id and rt.id = c.type_id and rt.key = 'concerns'
 		join elements asset on (asset.confidential_root_id is null or conf_viewer_ok(asset.confidential_root_id)) and asset.tenant_id = c.tenant_id and asset.id = c.target_id
@@ -339,7 +339,7 @@ func (s *Service) setDependencies(ctx context.Context, tx pgx.Tx, actor engine.A
 		var depID string
 		err := tx.QueryRow(ctx, `select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			where (e.id::text = $1 or upper(s.key || '-' || e.number) = upper($1)) and x.request_id = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`,
+			where (e.id::text = $1 or e.id = element_ref_id($1)) and x.request_id = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`,
 			strings.TrimSpace(ref), requestID).Scan(&depID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return engine.InvalidParams("validation.architecture.depends_on_unknown", "depends_on", map[string]any{"ref": ref}, "%q non è un impatto di questa richiesta", ref)

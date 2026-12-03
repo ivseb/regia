@@ -99,11 +99,11 @@ type Info struct {
 }
 
 const selectInfo = `
-	select x.element_id::text, s.key || '-' || e.number, e.title, e.body_text, x.scope, x.origin, x.category, x.stage, coalesce(o.name, ''),
-	       x.request_id::text, rs.key || '-' || re.number, re.title,
-	       (select ss.key || '-' || ie.number from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.id = x.impact_id),
+	select x.element_id::text, e.ref, e.title, e.body_text, x.scope, x.origin, x.category, x.stage, coalesce(o.name, ''),
+	       x.request_id::text, re.ref, re.title,
+	       (select ie.ref from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.id = x.impact_id),
 	       (select ap.title from ext_impact xi join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id where xi.element_id = x.impact_id),
-	       (select ss.key || '-' || ve.number from elements ve join spaces ss on ss.tenant_id = ve.tenant_id and ss.id = ve.space_id where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
+	       (select ve.ref from elements ve join spaces ss on ss.tenant_id = ve.tenant_id and ss.id = ve.space_id where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
 	       (select ve.title from elements ve where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
 	       (select p.text from review_prescriptions p where p.id = x.prescription_id),
 	       x.catalog_key, (select c.name from requirement_catalogs c where c.key = x.catalog_key and c.version = x.catalog_version),
@@ -336,8 +336,8 @@ func AlignVerifier(ctx context.Context, tx pgx.Tx, elementID string) error {
 }
 
 func verifications(ctx context.Context, tx pgx.Tx, requirementID string) ([]VerificationView, error) {
-	rows, err := tx.Query(ctx, `select v.id::text, s.key || '-' || ie.number, v.outcome, v.method, v.collector, v.note, v.links, v.attachment_ids::text[],
-		(select ss.key || '-' || ee.number from elements ee join spaces ss on ss.tenant_id = ee.tenant_id and ss.id = ee.space_id where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
+	rows, err := tx.Query(ctx, `select v.id::text, ie.ref, v.outcome, v.method, v.collector, v.note, v.links, v.attachment_ids::text[],
+		(select ee.ref from elements ee join spaces ss on ss.tenant_id = ee.tenant_id and ss.id = ee.space_id where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
 		(select ee.title from elements ee where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
 		m.display_name, v.verified_at, v.signature
 		from requirement_verifications v
@@ -879,8 +879,8 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 			where sh.member_id = $1 or sh.group_id in (select member_groups($1))
 		)
-		select x.element_id::text, s.key || '-' || e.number, e.title, x.category, x.scope, isp.key || '-' || ie.number, ap.title, coalesce(t.name, ''),
-		       rs.key || '-' || re.number, re.title, im.display_name, coalesce(c.implemented_at, c.updated_at)
+		select x.element_id::text, e.ref, e.title, x.category, x.scope, ie.ref, ap.title, coalesce(t.name, ''),
+		       re.ref, re.title, im.display_name, coalesce(c.implemented_at, c.updated_at)
 		from applicability c
 		join mine on mine.element_id = c.requirement_element_id
 		join ext_requirement x on x.tenant_id = c.tenant_id and x.element_id = c.requirement_element_id and x.stage <> 'not_applicable'
