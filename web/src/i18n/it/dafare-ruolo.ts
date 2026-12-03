@@ -33,7 +33,7 @@ export default {
   "dafare.ruolo.finance.next": "Controlla budget e costi delle richieste e dei progetti.",
   "dafare.ruolo.finance.link": "Apri budget e costi",
 
-  "dafare.ruolo.assurance.name": "Sicurezza e conformità",
+  "dafare.ruolo.assurance.name": "Valutatore",
   "dafare.ruolo.assurance.next": "Compila ed esamina le valutazioni che toccano al tuo gruppo.",
   "dafare.ruolo.assurance.link": "Apri le valutazioni",
 

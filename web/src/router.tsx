@@ -21,7 +21,7 @@ import { NotFound } from "./pages/NotFound";
 import { isAzione } from "./azioniProntaModel";
 import { Loading } from "./ui";
 import { api } from "./api";
-import { isAuditorProfile, moduleOn } from "./modules";
+import { Partenza, startPath } from "./partenza";
 
 // Graduatoria e governance si caricano alla prima visita (bundle iniziale più leggero).
 // «Da fare» si carica alla prima visita.
@@ -35,13 +35,13 @@ const rootRoute = createRootRoute({ component: Root });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  // Ognuno parte dal proprio lavoro (partenza.tsx): il demand manager dalle richieste, il revisore dal
+  // suo spazio, gli altri da «Da fare». Senza sessione si resta qui: dopo l'accesso decide Partenza.
   beforeLoad: async () => {
-    // Per il revisore la pagina iniziale è lo spazio dell'auditor (ondata 3, C6).
-    const me = await api.me().catch(() => null);
-    // Con la domanda spenta (per esempio un'organizzazione di una persona sola) si parte da «Da fare».
-    if (isAuditorProfile(me) && moduleOn(me, "grc")) throw redirect({ to: "/audit-spazio" });
-    throw redirect({ to: me && !moduleOn(me, "demand") ? "/da-fare" : "/richieste" });
+    const to = await startPath(await api.me().catch(() => null));
+    if (to) throw redirect({ to: to as never });
   },
+  component: Partenza,
 });
 
 // q: query; sel: anteprima; vista: lista o tabella; v: vista salvata; g: raggruppamento

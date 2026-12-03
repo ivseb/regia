@@ -159,16 +159,20 @@ type todoCounts struct {
 	// ConfigChanges: modifiche alla configurazione che aspettano la tua approvazione (quattro occhi).
 	ConfigChanges int `json:"config_changes"`
 	// Sezioni della verifica di usabilità (G1, dafare_sezioni.go).
-	Requests  int  `json:"requests"`
-	Projects  int  `json:"projects"`
-	Tests     int  `json:"tests"`
-	Security  int  `json:"security"`
-	Deadlines int  `json:"deadlines"`
-	Audit     int  `json:"audit"`
-	Checks    int  `json:"checks"`
-	Readings  int  `json:"readings"`
-	Total     int  `json:"total"`
-	More      bool `json:"more"`
+	Requests  int `json:"requests"`
+	Projects  int `json:"projects"`
+	Tests     int `json:"tests"`
+	Security  int `json:"security"`
+	Deadlines int `json:"deadlines"`
+	Audit     int `json:"audit"`
+	Checks    int `json:"checks"`
+	Readings  int `json:"readings"`
+	// Verifica per compiti (dafare_compiti.go). AuditWatch è in sola lettura: non entra nel totale.
+	Risks      int  `json:"risks"`
+	Meetings   int  `json:"meetings"`
+	AuditWatch int  `json:"audit_watch"`
+	Total      int  `json:"total"`
+	More       bool `json:"more"`
 
 	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
 	Conditions int `json:"conditions"`
@@ -194,6 +198,9 @@ type todoResponse struct {
 	Audit       []todoItem   `json:"audit"`
 	Checks      []todoItem   `json:"checks"`
 	Readings    []todoItem   `json:"readings"`
+	Risks       []todoItem   `json:"risks"`
+	Meetings    []todoItem   `json:"meetings"`
+	AuditWatch  []todoItem   `json:"audit_watch"`
 	NextMeeting *todoMeeting `json:"next_meeting"`
 	Silenced    []string     `json:"silenced"`
 	CanTime     bool         `json:"can_time"`
@@ -213,6 +220,8 @@ func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/projects/{ref}/supplier-waiting", inTenant(s.projectWaiting))
 	// «Chiedi il budget alla finanza» dalla richiesta ferma per il budget (dafare_budget.go).
 	mux.HandleFunc("POST /api/v1/elements/{ref}/budget-ask", inTenant(s.askBudget))
+	// Gli epic nati da un work package accettato (dafare_compiti.go).
+	mux.HandleFunc("GET /api/v1/todo/born-epics/{ref}", inTenant(s.bornEpics))
 }
 
 func (s *Server) projectWaiting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -368,7 +377,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	c := &out.Counts
 	c.More = more || smore
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
-		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions
+		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings
 	if full {
 		if out.NextMeeting, err = nextMeeting(ctx, tx, p.MemberID); err != nil {
 			return nil, err

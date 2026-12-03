@@ -12,7 +12,19 @@ import type { IconKey, UiModule } from "./moduleIcon";
  * `hot`: il numero chiede un'azione (pillola piena nel colore del modulo). `also`: altri percorsi (e i
  * loro sottopercorsi) in cui la voce è attiva, per le voci che riuniscono più pagine (Portafoglio, Elenchi).
  */
-export type NavItem = { to?: string; label: string; count?: number; countLabel?: string; match?: string; more?: boolean; soon?: boolean; hot?: boolean; also?: string[] };
+export type NavItem = {
+  to?: string;
+  label: string;
+  count?: number;
+  countLabel?: string;
+  match?: string;
+  more?: boolean;
+  soon?: boolean;
+  hot?: boolean;
+  also?: string[];
+  /** La voce resta da sola nel menu snello, anche se la sua pagina fa parte di un gruppo («Comitati»). */
+  solo?: boolean;
+};
 /** Ogni sezione ha un modulo (colore, replica/mockup/interfaccia-colori.html) e un'icona; senza icona quella del modulo. */
 export type NavSection = { label: string; module: UiModule; icon?: IconKey; items: NavItem[] };
 
@@ -45,7 +57,11 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
     { to: "/graduatoria", label: tr("shell.nav.ranking") },
     { to: "/cabina", label: tr("shell.nav.cabina") },
-    { to: "/governance", label: tr("shell.nav.governance") },
+    // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
+    // «Comitati», non come terza scheda del Portafoglio (verifica per compiti).
+    me?.active_tenant?.committees
+      ? { to: "/governance", label: tr("ondata.compiti.nav.committees"), solo: true, match: "/governance" }
+      : { to: "/governance", label: tr("shell.nav.governance") },
     // Budget e costi (piano, passi 11 e 12): solo per finanza e PMO.
     ...(has("finance.read") ? [{ to: "/finanza", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico (replica/budget.md): l'albero dei budget; ciò che si vede lo decide il database.
@@ -230,49 +246,72 @@ export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio"];
  * gruppo e restituisce le voci da mostrare: con una sola pagina resta la sua voce (il revisore, che vede
  * solo «Governance» o solo «Registro di audit», non riceve un indice fuori dal suo profilo).
  */
-type Group = { of: (to: string) => boolean; make: (members: NavItem[]) => NavItem[] };
+type Group = { of: (to: string) => boolean; make: (members: NavItem[], perms: string[]) => NavItem[] };
 const single = (m: NavItem[], hub: () => NavItem): NavItem[] => (m.length === 1 ? m : [hub()]);
 /** La prima pagina del gruppo nell'ordine delle schede (la voce porta lì). */
 const firstOf = (m: NavItem[], order: string[]) => order.find((to) => m.some((x) => x.to === to)) ?? m[0].to;
+
+/**
+ * Dove porta «Rischi e conformità»: alla scheda del lavoro di chi apre (verifica per compiti). L'auditor
+ * al suo spazio, il risk manager (e l'amministratore) ai rischi, il compliance officer alla conformità,
+ * il DPO alla privacy; prima la voce apriva i rischi a tutti, anche a chi non li gestisce.
+ */
+export function grcOrder(perms: string[]): string[] {
+  const own = (p: string) => perms.includes(p);
+  const first = own("grc.audit")
+    ? "/audit-spazio"
+    : own("*") || own("risk.admin")
+      ? "/rischi"
+      : own("grc.admin") || own("grc.read")
+        ? "/conformita"
+        : own("privacy.write") || own("privacy.read")
+          ? "/privacy"
+          : "/rischi";
+  return [first, ...GRC_TABS.filter((x) => x !== first)];
+}
+
 const GROUPS: Group[] = [
-  { of: (to) => PORTFOLIO.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.portfolio"), also: PORTFOLIO })) },
+  // Con «Comitati» da sola (voce solo) il Portafoglio resta attivo solo sulle sue schede.
+  { of: (to) => PORTFOLIO.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.portfolio"), also: m.map((x) => x.to!) })) },
   { of: (to) => FINANCE.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.financeBudget"), also: FINANCE })) },
   // DevSecOps: Panoramica, Aderenza, Metriche e Vulnerabilità sono schede; la voce ha il nome della sezione,
   // quindi la testata stessa è il collegamento (shell.tsx).
   { of: (to) => DEVSECOPS_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DEVSECOPS_TABS), label: tr("shell.nav.devsecops"), also: DEVSECOPS_TABS })) },
   // Rischi e conformità: le schede sono le pagine che i permessi lasciano (grc.audit, grc.read, privacy.read).
-  { of: (to) => GRC_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, GRC_TABS), label: tr("shell.colori.section.grc"), also: GRC_TABS })) },
+  { of: (to) => GRC_TABS.includes(to), make: (m, perms) => single(m, () => ({ to: firstOf(m, grcOrder(perms)), label: tr("shell.colori.section.grc"), also: GRC_TABS })) },
   { of: (to) => to.startsWith("/elenco/"), make: () => [{ to: "/elenco", label: tr("shell.nav.section.lists"), also: ["/elenco"] }] },
   // L'indice /configurazione c'è solo se il profilo di menu lo mostra; senza, le voci restano com'erano.
   { of: (to) => CONFIG.some((b) => under(to, b)), make: (m) => (m.some((x) => x.to === "/configurazione") ? [{ to: "/configurazione", label: tr("shell.nav.section.config"), also: CONFIG }] : m) },
 ];
 
 /** Una sezione del menu snello: le azioni escono, ogni gruppo prende il posto del suo primo membro. */
-function compact(items: NavItem[]): NavItem[] {
+function compact(items: NavItem[], perms: string[]): NavItem[] {
   const out: NavItem[] = [];
   const done = new Set<Group>();
+  const grouped = (x: NavItem, g: Group) => !!x.to && !x.solo && g.of(x.to);
   for (const it of items) {
     if (!it.to) {
       out.push(it);
       continue;
     }
     if (MENU_OUT.has(it.to)) continue;
-    const g = GROUPS.find((x) => x.of(it.to!));
+    const g = GROUPS.find((x) => grouped(it, x));
     if (!g) {
       out.push(it);
       continue;
     }
     if (done.has(g)) continue;
     done.add(g);
-    out.push(...g.make(items.filter((x) => x.to && g.of(x.to))));
+    out.push(...g.make(items.filter((x) => grouped(x, g)), perms));
   }
   return out;
 }
 
 /** Le sezioni della barra laterale. */
 export function buildNav(me: Me, c: NavCounts, names: NavNames = DEFAULT_NAMES): NavSection[] {
+  const perms = me?.active_tenant?.permissions ?? [];
   return allSections(me, c, names)
-    .map((s) => ({ ...s, items: compact(s.items) }))
+    .map((s) => ({ ...s, items: compact(s.items, perms) }))
     .filter((s) => s.items.length > 0);
 }
 

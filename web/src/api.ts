@@ -38,6 +38,8 @@ export type Me = {
     menu_profile?: string;
     /** Aree e oggetti di configurazione di cui la persona è responsabile (vuoto per chi amministra). */
     config?: { area: string; all: boolean; objects: { area: string; kind: string; key: string; name: string }[] }[];
+    /** Siede in un organo (presidente, segretario o membro): il menu ha «Comitati». */
+    committees?: boolean;
   } | null;
 };
 

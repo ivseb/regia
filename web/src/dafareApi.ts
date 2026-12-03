@@ -113,6 +113,10 @@ export type TodoCounts = {
   readings: number;
   /** Condizioni delle approvazioni da soddisfare (G12). */
   conditions?: number;
+  /** Verifica per compiti: rischi da valutare o trattare, sedute, richieste dell'auditor seguite (fuori dal totale). */
+  risks?: number;
+  meetings?: number;
+  audit_watch?: number;
   total: number;
   more: boolean;
 };
@@ -135,6 +139,10 @@ export type Todo = {
   audit: TodoItem[];
   checks: TodoItem[];
   readings: TodoItem[];
+  /** Verifica per compiti (internal/api/dafare_compiti.go). */
+  risks?: TodoItem[];
+  meetings?: TodoItem[];
+  audit_watch?: TodoItem[];
   /** Condizioni delle approvazioni da soddisfare (G12, comitatiApi.ts). */
   conditions?: ConditionTodo[];
   next_meeting: { at: string; body: string; title: string } | null;
@@ -169,7 +177,20 @@ export type TodoItemKind =
   | "document"
   | "bia"
   | "reading"
-  | "budget";
+  | "budget"
+  // Verifica per compiti (internal/api/dafare_compiti.go): progetto nato da impostare, rischi, sedute,
+  // richieste dell'auditor seguite in sola lettura.
+  | "project_setup"
+  | "risk_assess"
+  | "risk_treat"
+  | "risk_treatment_late"
+  | "risk_review"
+  | "meeting_agenda"
+  | "meeting_convene"
+  | "meeting_record"
+  | "meeting_minutes"
+  | "meeting_approve"
+  | "audit_watch";
 
 export type TodoItem = {
   kind: TodoItemKind;
@@ -193,6 +214,8 @@ export type TodoItem = {
   severity?: string;
   resume?: boolean;
   step?: TodoTransition;
+  /** A chi è rivolta la richiesta dell'auditor seguita (audit_watch). */
+  assignee?: string;
 };
 
 /** SAL o deliverable in attesa di accettazione (Panoramica del progetto, G23). */
@@ -234,6 +257,13 @@ export const dafareApi = {
   profile: () => call<MyProfile>("GET", "/me/profilo"),
   /** SAL e deliverable in attesa del progetto (Panoramica, G23). */
   supplierWaiting: (ref: string) => call<{ items: SupplierWaiting[] }>("GET", `/projects/${q(ref)}/supplier-waiting`),
+  /** Gli epic nati dal work package accettato, con la board (internal/api/dafare_compiti.go). */
+  bornEpics: (ref: string) => call<{ items: BornEpic[] }>("GET", `/todo/born-epics/${q(ref)}`),
 };
 
-export type MyProfile = { profiles: string[]; roles: string[]; object_roles: string[]; teams: string[] };
+export type BornEpic = { key: string; title: string; board: string };
+
+/** Posto in un organo: presidente, segretario o membro. */
+export type BodyRole = { id: string; name: string; role: "chair" | "secretary" | "member" };
+
+export type MyProfile = { profiles: string[]; roles: string[]; object_roles: string[]; teams: string[]; bodies?: BodyRole[] };

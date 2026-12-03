@@ -285,6 +285,32 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                 </button>
               )}
             </section>
+            {/* Gli epic non stanno negli sprint: quelli ancora senza story (per esempio appena nati da un work
+                package accettato) si vedono qui, con il passo successivo (verifica per compiti). */}
+            {(d.empty_epics?.length ?? 0) > 0 && (
+              <section aria-labelledby="epic-senza-story" className="flex flex-col gap-1.5" data-testid="epic-senza-story">
+                <div className="flex items-baseline gap-3 border-b-2 border-rule pb-1.5">
+                  <h2 id="epic-senza-story" className="m-0 text-[15px] font-bold">{t("ondata.compiti.backlog.emptyEpics")}</h2>
+                  <span className="font-mono text-[11.5px] text-muted tabular">{d.empty_epics!.length}</span>
+                </div>
+                <p className="m-0 text-[12.5px] text-muted">{t("ondata.compiti.backlog.emptyEpicsHint")}</p>
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {d.empty_epics!.map((e) => (
+                    <li key={e.key} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
+                      <Link to="/e/$key" params={{ key: e.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+                        {e.key}
+                      </Link>
+                      <Link to="/e/$key" params={{ key: e.key }} className="min-w-0 flex-[1_1_200px] break-words text-fg no-underline hover:underline">
+                        {e.title}
+                      </Link>
+                      <Link to="/e/$key" params={{ key: e.key }} className="text-[12.5px] text-accent underline" aria-label={t("ondata.compiti.backlog.addStoriesTo", { key: e.key })}>
+                        {t("ondata.compiti.done.addStories")}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
           <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:self-start" aria-label={t("lavoro.backlog.burndown")}>
             {active ? <BurndownPanel sprintKey={active.key} /> : <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.noActive")}</p>}

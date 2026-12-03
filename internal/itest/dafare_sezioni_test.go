@@ -111,6 +111,23 @@ func (e *dafareEnv) find(who, name, ref string) map[string]any {
 	return nil
 }
 
+// setUpProject: il progetto nato dalla richiesta approvata non ha PM né piano, e «Da fare» propone di
+// impostarlo invece di «Avvia l'esecuzione» (verifica per compiti). Qui gli si danno il PM e una milestone.
+func (e *dafareEnv) setUpProject(pm, requestID string) {
+	e.t.Helper()
+	it := e.find(pm, "requests", requestID)
+	if it == nil || it["kind"] != "project_setup" || it["step"] != nil || it["context_key"] == nil {
+		e.t.Fatalf("progetto da impostare: %v", it)
+	}
+	prj := it["context_key"].(string)
+	admin := e.users["admin"]
+	admin.do("PUT", "/api/v1/elements/"+prj+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": e.users[pm].member}, http.StatusOK)
+	if it := e.find(pm, "requests", requestID); it == nil || it["kind"] != "project_setup" {
+		e.t.Fatalf("progetto con il PM ma senza piano: %v", it)
+	}
+	admin.do("POST", "/api/v1/projects/"+prj+"/items", map[string]any{"kind": "milestone", "title": "Collaudo", "date": "2031-06-30"}, http.StatusCreated)
+}
+
 func (e *dafareEnv) count(who, name string) int {
 	e.t.Helper()
 	return int(e.users[who].do("GET", "/api/v1/todo/count", nil, http.StatusOK)[name].(float64))
@@ -191,6 +208,7 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 		t.Fatalf("fase dopo l'approvazione: %v", s)
 	}
 	u["admin"].do("PUT", "/api/v1/elements/"+r1+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
+	e.setUpProject("pm", r1)
 	it = e.find("pm", "requests", r1)
 	if it == nil || it["kind"] != "start" || it["step"].(map[string]any)["to"] != "In esecuzione" {
 		t.Fatalf("richiesta da avviare per il PM: %v", it)

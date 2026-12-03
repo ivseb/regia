@@ -25,7 +25,7 @@ import {
   type TodoWeek,
 } from "../dafareApi";
 import { Describe } from "./Notifications";
-import { Card, Chip, Section, SECTION_ID, useRefreshTodo } from "./DaFareParti";
+import { Card, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { MORE_SECTIONS, MoreSections, waitingFor } from "./DaFareSezioni";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
@@ -48,7 +48,7 @@ export function DaFare() {
   const total = data?.counts.total ?? 0;
   const mine = useQuery({ queryKey: ["work", "me"], queryFn: workApi.mine });
   const todayItems = useMemo(() => openAssigned(mine.data?.items ?? []), [mine.data]);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<DoneMsg>("");
 
   return (
     <>
@@ -65,7 +65,7 @@ export function DaFare() {
         <ChiSeiPerRegia />
         <p className="m-0 text-muted" aria-live="polite">
           {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
-          {msg && <span className="ml-3 font-semibold text-ok">{msg}</span>}
+          <DoneNote msg={msg} />
         </p>
         <ErrorNote error={todo.error} />
         {todo.isPending && <Loading className="text-muted" />}
@@ -75,14 +75,14 @@ export function DaFare() {
             {total === 0 && <EmptyDone data={data} />}
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             <Decisions items={data.decisions} onDone={setMsg} />
-            <MoreSections data={data} only={["requests", "deadlines"]} onDone={setMsg} />
+            <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
             <DaFareCondizioni items={data.conditions ?? []} />
             <Reviews items={data.reviews} />
             <Verifications items={data.verifications} />
             <Impacts items={data.impacts} />
             <MoreSections data={data} only={["projects"]} onDone={setMsg} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
-            <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings"]} onDone={setMsg} />
+            <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings", "audit_watch"]} onDone={setMsg} />
             <Mentions data={data} />
             <ConfigChanges items={data.config_proposals} />
             <AccessTodo />
@@ -129,7 +129,9 @@ function openAssigned(items: MyItem[]): MyItem[] {
 const ORDER: string[] = [
   SECTION_ID.decisions,
   SECTION_ID.requests,
+  SECTION_ID.meetings,
   SECTION_ID.deadlines,
+  SECTION_ID.risks,
   CONDITIONS_ID,
   SECTION_ID.reviews,
   SECTION_ID.verify,
@@ -141,6 +143,7 @@ const ORDER: string[] = [
   SECTION_ID.audit,
   SECTION_ID.checks,
   SECTION_ID.readings,
+  SECTION_ID.auditWatch,
   SECTION_ID.mentions,
   SECTION_ID.config,
 ];
@@ -203,7 +206,28 @@ const DECISIONS: { key: Decision; label: "dafare.decision.approved" | "dafare.de
   { key: "rejected", label: "dafare.decision.rejected", quiet: true },
 ];
 
-function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: string) => void }) {
+/**
+ * Che cosa si decide (verifica per compiti): la stessa richiesta può aspettare due decisioni, il budget e
+ * il passaggio di fase, e prima le distingueva solo la riga «Fase: Budget 2026 · v2».
+ */
+export function decisionWhat(t: ReturnType<typeof useT>, d: Pick<TodoDecision, "approval_subject" | "stage" | "is_request">): string | null {
+  switch (d.approval_subject) {
+    case "budget": {
+      const m = /(\d{4})\D.*?\bv(\d+)/.exec(d.stage);
+      return m ? t("ondata.compiti.decision.budget", { year: m[1], version: m[2] }) : t("ondata.compiti.decision.budgetPlain");
+    }
+    case "budget_transfer":
+      return t("ondata.compiti.decision.transfer");
+    case "change_request":
+      return t("ondata.compiti.decision.change");
+    case "stage_gate":
+      return d.is_request ? t("ondata.compiti.decision.request") : null;
+    default:
+      return null;
+  }
+}
+
+function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneMsg) => void }) {
   const t = useT();
   return (
     <Section module="demand" id={SECTION_ID.decisions} title={t("dafare.sec.decisions")} count={items.length} hint={t("dafare.hint.decisions")}>
@@ -214,7 +238,7 @@ function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: strin
   );
 }
 
-function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => void }) {
+function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => void }) {
   const t = useT();
   const refresh = useRefreshTodo();
   const [choice, setChoice] = useState<Decision | null>(null);
@@ -228,7 +252,10 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
     mutationFn: ({ decision, note }: { decision: Decision; note: string }) =>
       dafareApi.decide(d.step_id, decision, note, decision === "approved_with_conditions" ? conds : undefined),
     onSuccess: (_r, v) => {
-      onDone(t("dafare.decision.done", { key: d.element_key, decision: t(`dafare.decision.result.${v.decision}` as const) }));
+      onDone({
+        text: t("dafare.decision.done", { key: d.element_key, decision: t(`dafare.decision.result.${v.decision}` as const) }),
+        link: { label: t("ondata.compiti.done.open", { key: d.element_key }), to: "/e/$key", params: { key: d.element_key } },
+      });
       setChoice(null);
       setText("");
       setConds([emptyCondition()]);
@@ -250,9 +277,15 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: string) => v
   };
   const noteLabel = choice === "approved" || withConds ? t("dafare.note.optional") : t("dafare.note.reason");
   const cum = d.cumulative_cents;
+  const what = decisionWhat(t, d);
   return (
     <Card label={d.element_key} className="m-demand solleva px-3">
       <div className="flex flex-col gap-0.5">
+        {what && (
+          <span className="text-[12px] font-semibold text-muted" data-testid="decisione-cosa">
+            {what}
+          </span>
+        )}
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <Link to="/e/$key" params={{ key: d.element_key }} search={{ scheda: "approvazioni" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
             {d.element_key}
@@ -862,7 +895,10 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
           return (
             <li key={it.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2">
               <Link to="/e/$key" params={{ key: it.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">{it.key}</Link>
-              <span className="min-w-0 flex-[1_1_220px] break-words"><ElementTitle type={it.type} title={it.title} /></span>
+              {/* Il titolo porta all'elemento, come la chiave (verifica per compiti: l'epic appena nato si apriva solo dalla chiave). */}
+              <Link to="/e/$key" params={{ key: it.key }} className="min-w-0 flex-[1_1_220px] break-words text-fg no-underline hover:underline">
+                <ElementTitle type={it.type} title={it.title} />
+              </Link>
               <span className="flex shrink-0 flex-wrap items-center gap-2.5 text-[12px] text-muted">
                 <span>{tn.name(it.type, it.type_name)}</span>
                 <span>{stateName(it.state)}</span>
