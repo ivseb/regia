@@ -13,7 +13,7 @@ export default {
   "rilasci.finestra_prima": "Primo rilascio del servizio in questo ambiente: tutti i commit fino al {a}.",
   "rilasci.elementi": "Elementi nel rilascio",
   "rilasci.conteggio": "{n} elementi · {commit} commit",
-  "rilasci.nessun_elemento": "Nessun commit di questo rilascio cita un elemento. I commit si legano agli elementi quando il messaggio contiene la chiave, per esempio HL-12.",
+  "rilasci.nessun_elemento": "Nessun commit di questo rilascio cita un elemento. I commit si legano agli elementi quando il messaggio contiene la chiave, per esempio HL-12; chi ha il ruolo «Release manager» li aggiunge anche a mano.",
   "rilasci.nascosti": "Più {n} elementi che non puoi vedere.",
   "rilasci.continua": "il lavoro prosegue in un rilascio successivo",
   "rilasci.gruppo.new": "Novità",

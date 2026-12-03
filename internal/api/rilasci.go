@@ -24,6 +24,80 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/changes/{number}/certification", inTenant(s.dsoCertification))
 	mux.HandleFunc("POST /api/v1/devsecops/changes/{number}/certification", inTenant(s.dsoGenerateCertification))
 	mux.HandleFunc("POST /api/v1/ai/release-notes", inTenant(s.aiReleaseNotes))
+	// Elenco dei rilasci, rilasci pianificati ed elementi collegati a mano (verifica per compiti,
+	// tema «Rilasci»; devsecops/plans.go). Il POST su /devsecops/releases resta della pipeline.
+	mux.HandleFunc("GET /api/v1/devsecops/releases", inTenant(s.dsoReleases))
+	mux.HandleFunc("POST /api/v1/devsecops/release-plans", inTenant(s.dsoPlanRelease))
+	mux.HandleFunc("POST /api/v1/devsecops/release-plans/{id}/cancel", inTenant(s.dsoCancelPlan))
+	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/items", inTenant(s.dsoAddReleaseItem))
+	mux.HandleFunc("POST /api/v1/devsecops/release-items/{id}/remove", inTenant(s.dsoRemoveReleaseItem))
+}
+
+func (s *Server) dsoReleases(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	f := devsecops.ReleaseFilter{Change: q.Get("change"), Environment: q.Get("environment"), Status: q.Get("status"), Application: q.Get("application")}
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.Releases(r.Context(), tx, actorOf(r, p), f)
+	})
+}
+
+func (s *Server) dsoPlanRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.PlanInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.PlanRelease(r.Context(), tx, actorOf(r, p), in)
+	})
+}
+
+type reasonInput struct {
+	Reason string `json:"reason"`
+}
+
+func (s *Server) dsoCancelPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in reasonInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.CancelPlan(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
+	})
+}
+
+func (s *Server) dsoAddReleaseItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.ItemInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.AddReleaseItem(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+func (s *Server) dsoRemoveReleaseItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in reasonInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.RemoveReleaseItem(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
+	})
 }
 
 func (s *Server) dsoRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

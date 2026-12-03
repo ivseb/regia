@@ -159,6 +159,11 @@ export type DecisionView = {
   at: string;
   can_override: boolean;
   override?: OverrideView;
+  /** Azioni nella riga del motivo «Change approvato»: collegare il change a una richiesta, pianificare il rilascio. */
+  can_link_change?: boolean;
+  can_plan?: boolean;
+  /** Il rilascio della pipeline con questo servizio, ambiente e versione, se c'è. */
+  release_id?: string;
 };
 
 export type GateCell = { application: GateRef; environment: string; production: boolean; outcome: GateOutcome };

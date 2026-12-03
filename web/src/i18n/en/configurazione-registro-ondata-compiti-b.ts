@@ -1,0 +1,10 @@
+import type { Translation } from "../types";
+import type it from "../it/configurazione-registro-ondata-compiti-b";
+
+export default {
+  "configurazione.audit.action.devsecops.release_plan.create": "Release planned",
+  "configurazione.audit.action.devsecops.release_plan.attach": "Planned release attached to the pipeline one",
+  "configurazione.audit.action.devsecops.release_plan.cancel": "Planned release cancelled",
+  "configurazione.audit.action.devsecops.release_item.add": "Item added by hand to a release",
+  "configurazione.audit.action.devsecops.release_item.remove": "Item removed by hand from a release",
+} satisfies Translation<typeof it>;

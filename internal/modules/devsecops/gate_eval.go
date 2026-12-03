@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
 )
 
@@ -209,6 +210,18 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 			return nil, err
 		}
 		g.reqID = id
+	default:
+		// La pipeline non dice il change: vale quello del rilascio pianificato (plans.go).
+		n, err := plannedChange(ctx, tx, g.appID, g.svcIDs, g.in.Version, g.env)
+		if err != nil {
+			return nil, err
+		}
+		if n != "" {
+			g.in.Change = n
+			if g.reqID, err = s.requestOfChange(ctx, tx, n); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if g.reqID != "" {
 		ref, err := s.elementRefByID(ctx, tx, g.reqID)
@@ -440,17 +453,27 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 		}
 		return []GateReason{g.reason(r, "pass", msg, "")}, nil
 	}
+	// Nome e codice insieme (verifica per compiti): «Portale clienti B2B · DEM-3, impatto
+	// «Frontend area riservata» · DEM-8: …», non solo «DEM-3 (DEM-8)».
+	open := []requirements.GateImpact{}
+	for _, im := range res.Impacts {
+		if !im.Summary.Ready {
+			open = append(open, im)
+		}
+	}
 	out := []GateReason{}
-	for i, text := range res.Reasons {
-		if i == 4 && len(res.Reasons) > 5 {
-			out = append(out, g.reason(r, "fail", fmt.Sprintf("… e altri %d impatti con requisiti da completare.", len(res.Reasons)-4), s.elementLink(g.app.Key, "requisiti")))
+	for i, im := range open {
+		if i == 4 && len(open) > 5 {
+			out = append(out, g.reason(r, "fail", fmt.Sprintf("… e altri %d impatti con requisiti da completare.", len(open)-4), s.elementLink(g.app.Key, "requisiti")))
 			break
 		}
-		link := ""
-		if k, _, ok := strings.Cut(text, " ("); ok {
-			link = s.elementLink(k, "requisiti")
+		text := fmt.Sprintf("%s · %s, impatto «%s» · %s: %s", im.RequestTtl, im.Request, im.ImpactTtl, im.Impact, requirements.MissingMessage(im.Summary.Missing))
+		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.elementLink(im.Request, "requisiti")))
+	}
+	if len(out) == 0 { // per sicurezza: i motivi del modulo dei requisiti così come sono
+		for _, text := range res.Reasons {
+			out = append(out, g.reason(r, "fail", clip(text, 260)+ellipsis(text, 260), ""))
 		}
-		out = append(out, g.reason(r, "fail", clip(text, 260)+ellipsis(text, 260), link))
 	}
 	return out, nil
 }

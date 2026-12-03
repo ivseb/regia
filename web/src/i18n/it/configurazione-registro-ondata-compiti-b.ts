@@ -1,0 +1,12 @@
+// Registro di audit: etichette delle azioni dei rilasci pianificati e degli elementi collegati a mano
+// (verifica per compiti, tema «Rilasci»; devsecops/plans.go). Stanno in un configurazione-*.ts perché
+// il test internal/platform/audit/etichette_test.go le cerca lì.
+import type { Source } from "../types";
+
+export default {
+  "configurazione.audit.action.devsecops.release_plan.create": "Rilascio pianificato",
+  "configurazione.audit.action.devsecops.release_plan.attach": "Rilascio pianificato agganciato a quello della pipeline",
+  "configurazione.audit.action.devsecops.release_plan.cancel": "Rilascio pianificato annullato",
+  "configurazione.audit.action.devsecops.release_item.add": "Elemento aggiunto a mano a un rilascio",
+  "configurazione.audit.action.devsecops.release_item.remove": "Elemento tolto a mano da un rilascio",
+} satisfies Source;

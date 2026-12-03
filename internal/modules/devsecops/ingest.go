@@ -594,22 +594,36 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	args := []any{ref.ID, envID, version, nullable(clip(r.Commit, 80)), nullable(clip(r.Image, 500)), nullable(clip(r.Digest, 200)),
 		nullable(changeID), nullable(normChange(r.ChangeNumber)), nullable(clip(r.RequestedBy, 200)), nullable(clip(r.ApprovedBy, 200)), r.ApprovedAt,
 		nullable(cleanURL(r.PullRequest)), nullable(cleanURL(r.ReleaseURL)), r.At, cves, rawChecks, nullable(checksSource), hash}
+	// received_by: il membro del token che ha inviato il rilascio (migrazione 0190).
 	if existing == "" {
 		existing = db.NewID()
 		rc.Created = true
 		_, err = tx.Exec(ctx, `insert into releases (tenant_id, id, service_id, environment_id, version, commit, image, digest, change_id, change_number,
-			requested_by, approved_by, approved_at, pull_request, release_url, released_at, cves_at_release, checks, checks_source, payload_sha256)
-			values (app_tenant(), $19, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`, append(args, existing)...)
+			requested_by, approved_by, approved_at, pull_request, release_url, released_at, cves_at_release, checks, checks_source, payload_sha256, received_by)
+			values (app_tenant(), $19, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $20)`, append(args, existing, nullable(actor.MemberID))...)
 	} else {
 		_, err = tx.Exec(ctx, `update releases set version = $3, commit = $4, image = $5, digest = $6, change_id = $7, change_number = $8,
 			requested_by = $9, approved_by = $10, approved_at = $11, pull_request = $12, release_url = $13, released_at = $14,
-			cves_at_release = $15, checks = $16, checks_source = $17, payload_sha256 = $18, updated_at = now()
-			where id = $19 and service_id = $1 and environment_id = $2`, append(args, existing)...)
+			cves_at_release = $15, checks = $16, checks_source = $17, payload_sha256 = $18, received_by = $20, updated_at = now()
+			where id = $19 and service_id = $1 and environment_id = $2`, append(args, existing, nullable(actor.MemberID))...)
 	}
 	if err != nil {
 		return nil, err
 	}
 	rc.ID, rc.Changed = existing, true
+	// Il rilascio pianificato con la stessa versione si aggancia (plans.go); se la pipeline non
+	// dichiara il change, vale quello del piano.
+	if err := s.matchPlan(ctx, tx, actor, existing); err != nil {
+		return nil, err
+	}
+	if changeID == "" {
+		var planChange, planReq *string
+		if err := tx.QueryRow(ctx, `select r.change_id::text, c.request_element_id::text from releases r
+			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id where r.id = $1`, existing).Scan(&planChange, &planReq); err != nil {
+			return nil, err
+		}
+		changeID, requestID = deref(planChange), deref(planReq)
+	}
 	// Il rilascio è anche un deploy riuscito nel suo ambiente.
 	if _, err := tx.Exec(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
 		external_ref, service_id, digest, source, release_id)

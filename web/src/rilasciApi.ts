@@ -19,6 +19,84 @@ export type ReleaseItem = {
   commits: number;
   /** L'elemento ha commit successivi su questo servizio: il lavoro prosegue in un rilascio seguente. */
   continues: boolean;
+  /** Collegato a mano dal release manager: id del collegamento, chi, quando e perché. */
+  manual?: ManualLink;
+};
+
+export type ManualLink = { id: string; by: string | null; at: string; reason: string };
+
+/** Rilascio pianificato dal release manager (devsecops/plans.go). */
+export type ReleasePlan = {
+  id: string;
+  version: string;
+  application_id: string | null;
+  application_key: string | null;
+  application: string | null;
+  space_key: string | null;
+  space: string | null;
+  service: string | null;
+  environment: string;
+  production: boolean;
+  change: Release["change"];
+  /** AAAA-MM-GG */
+  planned_for: string | null;
+  note: string;
+  status: "planned" | "released" | "cancelled";
+  release_id: string | null;
+  attached_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+};
+
+export type ReleaseStatus = "planned" | "released" | "production" | "cancelled";
+
+/** Riga dell'elenco dei rilasci: della pipeline (kind release) o pianificato (kind plan). */
+export type ReleaseRow = {
+  kind: "release" | "plan";
+  id: string;
+  version: string;
+  service: string;
+  application: string;
+  application_code: string;
+  application_key: string;
+  space: string;
+  environment: string;
+  production: boolean;
+  status: ReleaseStatus;
+  at: string | null;
+  planned_for: string | null;
+  change_number: string | null;
+  request_key: string | null;
+  request_title: string | null;
+  plan_id: string | null;
+  manual_items: number;
+};
+
+export type ReleaseList = {
+  items: ReleaseRow[];
+  environments: string[];
+  truncated: boolean;
+  spaces: { key: string; name: string }[];
+  can_plan: boolean;
+  /** Chi può concedere il ruolo «Release manager» (per chi non può pianificare). */
+  grantors: string[];
+};
+
+export type ReleaseFilter = { change?: string; environment?: string; status?: ReleaseStatus | ""; application?: string };
+
+export type PlanInput = {
+  version: string;
+  application?: string;
+  space?: string;
+  service?: string;
+  environment?: string;
+  change?: string;
+  request?: string;
+  planned_for?: string;
+  note?: string;
 };
 
 export type ReleaseDetail = {
@@ -31,6 +109,14 @@ export type ReleaseDetail = {
   commits: number;
   /** Chi guarda può collegare il change del rilascio a una richiesta (G22). */
   can_link_request?: boolean;
+  /** Il rilascio pianificato: con status «planned» la pipeline non l'ha ancora dichiarato. */
+  plan?: ReleasePlan | null;
+  /** Chi guarda può collegare e togliere gli elementi (release manager). */
+  can_manage?: boolean;
+  /** Chi può concedere il ruolo «Release manager». */
+  grantors?: string[];
+  /** Il change nello strumento esterno (ServiceNow), se c'è. */
+  change_url?: string;
 };
 
 export type ElementProduction = {
@@ -137,6 +223,8 @@ export type Certification = {
   };
   sections: CertSection[];
   releases: Release[];
+  /** Rilasci pianificati del change non ancora dichiarati dalla pipeline (assenti nelle istantanee più vecchie). */
+  plans?: ReleasePlan[];
   items: ReleaseItem[];
   hidden: number;
   tests: TestRun[];
@@ -158,6 +246,8 @@ export type Certification = {
   evidence_mapped: boolean;
   /** Chi guarda può collegare il change a una richiesta (G22). */
   can_link_request?: boolean;
+  /** Chi può concedere il ruolo «Release manager» (per chi non può generare). */
+  grantors?: string[];
 };
 
 /** Change di ServiceNow: state è il valore grezzo (-5 nuova … -2 pianificata, 3 chiusa, 4 annullata). */
@@ -178,6 +268,9 @@ export type CertVersion = { version: number; at: string; by: string | null; sha2
 
 const q = encodeURIComponent;
 
+/** Chi concede il ruolo «Release manager»: i nomi, o il testo di riserva (l'amministratore). */
+export const grantorNames = (names: string[] | undefined, fallback: string): string => (names && names.length > 0 ? names.join(", ") : fallback);
+
 export const rilasciApi = {
   release: (id: string) => call<ReleaseDetail>("GET", `/devsecops/releases/${q(id)}`),
   production: (ref: string) => call<Production>("GET", `/elements/${q(ref)}/production`),
@@ -187,4 +280,15 @@ export const rilasciApi = {
     call<Certification>("GET", `/devsecops/changes/${q(number)}/certification${version ? `?version=${version}` : ""}`),
   generateCertification: (number: string) => call<Certification>("POST", `/devsecops/changes/${q(number)}/certification`),
   businessNotes: (release: string, hint?: string) => call<{ text: string }>("POST", "/ai/release-notes", { release, hint: hint ?? "" }),
+  // Elenco, rilasci pianificati ed elementi collegati a mano (devsecops/plans.go).
+  list: (f: ReleaseFilter) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
+    const s = p.toString();
+    return call<ReleaseList>("GET", `/devsecops/releases${s ? `?${s}` : ""}`);
+  },
+  plan: (input: PlanInput) => call<ReleaseDetail>("POST", "/devsecops/release-plans", input),
+  cancelPlan: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/cancel`, { reason }),
+  addItem: (release: string, element: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/releases/${q(release)}/items`, { element, reason }),
+  removeItem: (link: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-items/${q(link)}/remove`, { reason }),
 };

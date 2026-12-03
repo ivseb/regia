@@ -139,9 +139,12 @@ type CertApproval struct {
 
 // CertData è il contenuto della certificazione (quello che l'istantanea congela).
 type CertData struct {
-	Change     CertChange     `json:"change"`
-	Sections   []string       `json:"sections"`
-	Releases   []ReleaseView  `json:"releases"`
+	Change   CertChange    `json:"change"`
+	Sections []string      `json:"sections"`
+	Releases []ReleaseView `json:"releases"`
+	// Plans: i rilasci pianificati del change che la pipeline non ha ancora dichiarato
+	// (plans.go); i loro elementi collegati a mano stanno in Items.
+	Plans      []PlanView     `json:"plans"`
 	Items      []ReleaseItem  `json:"items"`
 	Hidden     int            `json:"hidden"`
 	Tests      []TestRun      `json:"tests"`
@@ -175,9 +178,12 @@ type Certification struct {
 	EvidenceMapped bool `json:"evidence_mapped"`
 	// CanLinkRequest: chi guarda può collegare il change a una richiesta (G22, change_link.go).
 	CanLinkRequest bool `json:"can_link_request"`
+	// Grantors: chi può concedere il ruolo «Release manager», per chi non può generare.
+	Grantors []string `json:"grantors"`
 }
 
-func canCertify(a engine.Actor) bool { return CanConfigure(a) || a.Has(PermWrite) }
+// canCertify: il release manager, chi configura il DevSecOps e (come prima) le pipeline.
+func canCertify(a engine.Actor) bool { return CanManageReleases(a) || a.Has(PermWrite) }
 
 func certPath(number string) string { return "/change/" + url.PathEscape(number) + "/certificazione" }
 
@@ -259,6 +265,27 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 			continue
 		}
 		items, _, _, err := s.releaseItems(ctx, tx, actor, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range items {
+			if it.ID == "" {
+				d.Hidden++
+				continue
+			}
+			if !seen[it.ID] {
+				seen[it.ID] = true
+				d.Items = append(d.Items, it)
+			}
+		}
+	}
+	// Rilasci pianificati del change, non ancora dichiarati dalla pipeline: i loro elementi
+	// collegati a mano entrano nella certificazione.
+	if d.Plans, err = s.loadPlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
+		return nil, err
+	}
+	for _, p := range d.Plans {
+		items, err := s.planItems(ctx, tx, actor, p.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -422,7 +449,12 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	out := &Certification{CanGenerate: canCertify(actor), Path: certPath(ch.Number)}
+	out := &Certification{CanGenerate: canCertify(actor), Path: certPath(ch.Number), Grantors: []string{}}
+	if !out.CanGenerate {
+		if out.Grantors, err = grantors(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
 	if out.Generated, err = s.certVersions(ctx, tx, ch.ID); err != nil {
 		return nil, err
 	}
@@ -492,8 +524,9 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	if err != nil {
 		return nil, err
 	}
-	if len(d.Releases) == 0 {
-		return nil, engine.Invalid("change", "il change %s non ha ancora nessun rilascio: non c'è niente da certificare", ch.Number)
+	if len(d.Releases) == 0 && len(d.Plans) == 0 {
+		return nil, engine.InvalidParams("validation.devsecops.cert_no_releases", "change", map[string]any{"change": ch.Number},
+			"il change %s non ha ancora nessun rilascio, né dalla pipeline né pianificato: non c'è niente da certificare", ch.Number)
 	}
 	raw, err := json.Marshal(d)
 	if err != nil {
