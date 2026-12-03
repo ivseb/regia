@@ -79,7 +79,7 @@ const architectureRoute = createRoute({
   }),
   component: function ArchitecturePage() {
     const { tab } = architectureRoute.useSearch();
-    return <Architecture tab={tab ?? "asset"} />;
+    return <Architecture tab={tab ?? "applicazioni"} />;
   },
 });
 

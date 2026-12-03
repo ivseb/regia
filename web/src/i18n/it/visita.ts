@@ -32,7 +32,7 @@ export default {
   "visita.step.valutazioni.dove": "Le valutazioni possono stare sulla richiesta, come qui, oppure sul progetto e su ogni applicazione toccata: dipende dal modello scelto. Con «Demand snello, valutazioni nel progetto» la richiesta porta solo una stima di massima.",
 
   "visita.step.impatti.title": "Gli impatti",
-  "visita.step.impatti.body": "Un impatto dice quale applicazione cambia e quale team ci lavora. Ogni team coinvolto ne riceve uno, lo stima e lo accetta. Qui li vedi nel piano, uno per riga.",
+  "visita.step.impatti.body": "Un impatto dice quale applicazione cambia e quale team ci lavora. Ogni team coinvolto ne riceve uno, lo stima e lo accetta. Qui li vedi in «Impatti nel tempo», uno per riga.",
   "visita.step.impatti.who": "il demand manager, che li apre, e i responsabili dei team, che li stimano.",
 
   "visita.step.approvazione.title": "L'approvazione",

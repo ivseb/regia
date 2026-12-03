@@ -31,7 +31,7 @@ export default {
   "visita.step.valutazioni.dove": "Reviews can sit on the request, as here, or on the project and on each application it touches: it depends on the chosen template. With “Lean demand, reviews in the project” the request only carries a rough estimate.",
 
   "visita.step.impatti.title": "Impacts",
-  "visita.step.impatti.body": "An impact says which application changes and which team works on it. Every team involved gets one, estimates it and accepts it. Here you see them in the plan, one per row.",
+  "visita.step.impatti.body": "An impact says which application changes and which team works on it. Every team involved gets one, estimates it and accepts it. Here you see them in «Impacts over time», one per row.",
   "visita.step.impatti.who": "the demand manager, who opens them, and the team leads, who estimate them.",
 
   "visita.step.approvazione.title": "Approval",
