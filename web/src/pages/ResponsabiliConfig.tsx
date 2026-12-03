@@ -65,7 +65,7 @@ function AreaPanel({ area, owners }: { area: ConfigArea; owners: ConfigOwner[] }
         <span className="text-[12.5px] text-muted">{t(`responsabili.area.${area}.d` as const)}</span>
       </div>
       <ul className="m-0 flex list-none flex-col p-0" data-testid="responsabili-elenco">
-        <OwnerGroup title={t("responsabili.whole")} hint={t("responsabili.wholeHelp")} owners={whole} onRemove={(id) => remove.mutate(id)} pending={remove.isPending} />
+        <OwnerGroup title={t("responsabili.whole")} hint={area === "approvals" ? t("ondata2.b.resp.tutta.approvals") : t("responsabili.wholeHelp")} owners={whole} onRemove={(id) => remove.mutate(id)} pending={remove.isPending} />
         {[...byObject.values()].map((list) => (
           <OwnerGroup
             key={`${list[0].kind}|${list[0].key}`}
@@ -108,6 +108,24 @@ function OwnerGroup({ title, hint, kind, owners, onRemove, pending }: { title: s
         ))}
       </ul>
     </li>
+  );
+}
+
+/**
+ * Cosa dà «Tutta l'area» prima di assegnarla (seconda verifica per compiti, ondata B): in «Chi
+ * approva» vuol dire tutti gli iter, dalle richieste ai gate. Si elencano gli oggetti che oggi
+ * copre e si suggerisce «Un solo oggetto» quando ne basta uno.
+ */
+function WholeAreaNote({ area, names }: { area: ConfigArea; names: string[] }) {
+  const t = useT();
+  const shown = names.slice(0, 12);
+  const list = shown.join(", ") + (names.length > shown.length ? ", …" : "");
+  return (
+    <p role="note" className="m-0 flex flex-col gap-0.5 border-l-2 border-flag pl-3 text-[12.5px]" data-testid="responsabili-tutta-area">
+      <span className="font-semibold">{area === "approvals" ? t("ondata2.b.resp.tutta.approvals") : t("ondata2.b.resp.tutta.generico")}</span>
+      {names.length > 0 && <span className="text-muted">{t("ondata2.b.resp.tutta.oggi", { list })}</span>}
+      <span>{t("ondata2.b.resp.tutta.suggerimento")}</span>
+    </p>
   );
 }
 
@@ -160,6 +178,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
           </div>
         </fieldset>
       )}
+      {scope === "whole" && kinds.length > 0 && <WholeAreaNote area={area} names={(objects.data?.items ?? []).map((o) => o.name || o.key)} />}
       {scope === "object" && kinds.length > 0 && (
         <div className="flex flex-col gap-2 md:flex-row">
           {kinds.length > 1 && (

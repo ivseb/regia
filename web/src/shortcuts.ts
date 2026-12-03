@@ -23,6 +23,9 @@ export function useKindLabel(): (k: CreateKind) => string {
         case "document": return tn.name("page", tr("tastiera.kind.document"));
         case "risk": return tn.name("risk", tr("tastiera.kind.risk"));
         case "incident": return tn.name("incident", tr("tastiera.kind.incident"));
+        case "risk_report": return tr("ondata2.b.crea.kind.risk_report");
+        case "application": return tn.name("application", tr("ondata2.b.crea.kind.application"));
+        case "test_case": return tn.name("test_case", tr("ondata2.b.crea.kind.test_case"));
         default: return tn.name(k, k); // un tipo del lavoro creato dall'editor
       }
     },
@@ -33,7 +36,8 @@ export function useKindLabel(): (k: CreateKind) => string {
 /** Tipi di elemento che «+ Crea» sa creare, nell'ordine in cui compaiono. */
 export type CreateKind = string;
 export const WORK_KINDS: CreateKind[] = ["story", "task", "bug", "epic"];
-const OTHER_KINDS = ["request", "document", "risk", "incident"];
+// «risk_report» è la segnalazione di un rischio di chi non governa il registro: apre il modulo dei Rischi.
+const OTHER_KINDS = ["request", "document", "risk", "risk_report", "incident", "application", "test_case"];
 /** Un tipo creabile del lavoro (di sistema o creato dall'editor): tutto ciò che non è richiesta, documento, rischio o incidente. */
 export const isWorkKind = (k: CreateKind | undefined) => !!k && !OTHER_KINDS.includes(k);
 
@@ -47,7 +51,13 @@ export function createKinds(me: Me | undefined | null, workKinds: CreateKind[] =
   if (has("element.write") && moduleOn(me, "work")) out.push(...workKinds);
   if (moduleOn(me, "knowledge")) out.push("document");
   if (moduleOn(me, "grc") && has("risk.admin")) out.push("risk");
+  // Chi non governa il registro ma può segnalare (stesso permesso di «Segnala un rischio» in /rischi):
+  // la segnalazione ha il suo modulo, che «+ Crea» apre (seconda verifica per compiti, ondata B).
+  else if (moduleOn(me, "grc") && has("element.write", "risk.report")) out.push("risk_report");
   if (moduleOn(me, "grc") && has("element.write", "incident.manage")) out.push("incident");
+  // Le creazioni semplici dei moduli accesi: applicazione per chi gestisce il catalogo, caso di test per chi scrive i test.
+  if (moduleOn(me, "architecture") && has("architecture.write")) out.push("application");
+  if (moduleOn(me, "testing") && has("testing.write")) out.push("test_case");
   return out;
 }
 

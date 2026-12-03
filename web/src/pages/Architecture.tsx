@@ -1,6 +1,6 @@
 import { EntitySelect, Select } from "../select";
 import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Asset, type ImportReport } from "../api";
 import { PageHeader, useMe } from "../shell";
@@ -24,12 +24,17 @@ type Tab = "asset" | "applicazioni" | "team";
 // Metriche di consegna DORA del team (DevSecOps, fase 5a), caricate solo quando si aprono.
 const DoraCard = lazy(() => import("./Dora").then((m) => ({ default: m.DoraCard })));
 
-export function Architecture({ tab }: { tab: Tab }) {
+export function Architecture({ tab: fromRoute }: { tab: Tab }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = perms.includes("*") || perms.includes("architecture.write");
+  // Senza ?tab si parte dalle applicazioni, dove sta «Nuova applicazione» (seconda verifica per
+  // compiti, ondata B): la rotta passa ancora «asset» come scheda predefinita, quindi qui si guarda
+  // se la scheda è davvero nell'indirizzo.
+  const asked = (useSearch({ strict: false }) as { tab?: Tab }).tab;
+  const tab: Tab = asked ? fromRoute : "applicazioni";
   const tabs: { id: Tab; label: string }[] = [
-    { id: "asset", label: tr("governance.architecture.asset_logici") },
     { id: "applicazioni", label: tr("governance.compliance.applicazioni") },
+    { id: "asset", label: tr("governance.architecture.asset_logici") },
     { id: "team", label: tr("governance.requirements.team") },
   ];
   return (

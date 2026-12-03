@@ -27,6 +27,7 @@ import { AvvisiProcesso } from "./AvvisiOrg";
 import { RiportaVersione } from "./RiportaVersione";
 import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/ripristino";
 import { BlocchiTipo } from "./Blocchi";
+import { grantorsText, useGrantors } from "../chiConcede";
 
 // Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
@@ -109,7 +110,8 @@ export function Processes() {
         .
       </p>
       <div className="mx-4 md:mx-7 flex flex-col gap-2">
-        <ErrorNote error={imp.error ?? list.error} />
+        {/* Senza delega niente «operazione non consentita»: si dice cosa serve e a chi chiederlo. */}
+        {list.error instanceof ApiError && list.error.status === 403 ? <NoDelegation /> : <ErrorNote error={imp.error ?? list.error} />}
         {imp.error instanceof SyntaxError && <p className="text-danger">{t("configurazione.common.ilFileNonE")}</p>}
       </div>
       {!narrow && (
@@ -291,6 +293,18 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
 }
 
 /** Che cos'è un processo, con l'esempio del ciclo di vita della domanda. */
+/** /processi senza delega: quale delega serve e chi la assegna (seconda verifica per compiti, ondata B). */
+function NoDelegation() {
+  const t = useT();
+  const who = useGrantors();
+  return (
+    <div role="status" className="flex max-w-3xl flex-col gap-1 border-l-2 border-flag pl-3" data-testid="processi-senza-delega">
+      <span className="font-semibold">{t("ondata2.b.processi.senzaDelega.titolo")}</span>
+      <span>{t("ondata2.b.processi.senzaDelega.testo", { nomi: grantorsText(who.data?.names) })}</span>
+    </div>
+  );
+}
+
 function Intro() {
   const t = useT();
   const parts: { title: string; text: ReactNode }[] = [

@@ -2,8 +2,8 @@
 // reimpostazione di password e MFA, ruoli personalizzati, gruppi, ruoli sugli oggetti e
 // politica di sicurezza. Serve tenant.admin. Le regole stanno nel backend
 // (internal/platform/admin): qui si mostrano le conseguenze prima di agire.
-import { EntitySelect, Select } from "../select";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { EntitySelect, OptionSelect, Select } from "../select";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
@@ -29,6 +29,7 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { SospensioneConConsegne } from "./Consegne";
+import { isMachineRole, roleDescription } from "./ruoliSistema";
 
 export type AdminTab = "membri" | "ruoli" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
 export const ADMIN_TABS: AdminTab[] = ["membri", "ruoli", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
@@ -359,22 +360,24 @@ function AddMember({ ssoOnly, emailAvailable, onDone }: { ssoOnly: boolean; emai
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="label mb-1.5 p-0">{t("configurazione.admin.ruoli")}</legend>
         <span className="text-[12px] text-muted">{type === "requester" ? t("configurazione.admin.noChoice", { role: t("configurazione.admin.richiedentePortale") }) : t("identita.noChoiceNone")}</span>
-        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-          {assignable.map((r) => (
-            <label key={r.id} className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={roleIDs.includes(r.id)}
-                onChange={(e) => setRoleIDs((c) => (e.target.checked ? [...c, r.id] : c.filter((x) => x !== r.id)))}
-              />
-              <span>
-                {r.name}
-                {r.admin && <span className="text-flag"> {t("configurazione.admin.amministrazione")}</span>}
-              </span>
-            </label>
+        {/* Una riga per ruolo dice a cosa serve; i ruoli per le macchine stanno chiusi in fondo. */}
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2" data-testid="ruoli-persone">
+          {assignable.filter((r) => !isMachineRole(r)).map((r) => (
+            <RoleCheck key={r.id} role={r} checked={roleIDs.includes(r.id)} onChange={(on) => setRoleIDs((c) => (on ? [...c, r.id] : c.filter((x) => x !== r.id)))} />
           ))}
         </div>
+        <span className="text-[12px] text-muted">{t("ondata2.b.ruoli.segretario")}</span>
+        {assignable.some(isMachineRole) && (
+          <details className="mt-1" data-testid="ruoli-macchine">
+            <summary className="cursor-pointer text-[12.5px] text-muted">{t("ondata2.b.ruoli.macchine")}</summary>
+            <p className="m-0 py-1 text-[12px] text-muted">{t("ondata2.b.ruoli.macchineAiuto")}</p>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+              {assignable.filter(isMachineRole).map((r) => (
+                <RoleCheck key={r.id} role={r} checked={roleIDs.includes(r.id)} onChange={(on) => setRoleIDs((c) => (on ? [...c, r.id] : c.filter((x) => x !== r.id)))} />
+              ))}
+            </div>
+          </details>
+        )}
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="label mb-1.5 p-0">{t("configurazione.admin.gruppi")}</legend>
@@ -408,6 +411,25 @@ function AddMember({ ssoOnly, emailAvailable, onDone }: { ssoOnly: boolean; emai
         <button type="button" className="btn" onClick={() => onDone(undefined)}>{t("configurazione.common.annulla")}</button>
       </div>
     </form>
+  );
+}
+
+/** Un ruolo da spuntare con la riga che dice a cosa serve (collegata alla casella, fuori dal nome). */
+function RoleCheck({ role, checked, onChange }: { role: AdminRole; checked: boolean; onChange: (on: boolean) => void }) {
+  const t = useT();
+  const id = useId();
+  const desc = roleDescription(role);
+  return (
+    <div className="flex items-start gap-2">
+      <input id={id} type="checkbox" className="mt-0.5" checked={checked} aria-describedby={desc ? `${id}-d` : undefined} onChange={(e) => onChange(e.target.checked)} />
+      <span className="flex min-w-0 flex-col">
+        <label htmlFor={id}>
+          {role.name}
+          {role.admin && <span className="text-flag"> {t("configurazione.admin.amministrazione")}</span>}
+        </label>
+        {desc && <span id={`${id}-d`} className="text-[12px] text-muted">{desc}</span>}
+      </span>
+    </div>
   );
 }
 
@@ -564,14 +586,19 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
             if (addRole) assign.mutate(addRole);
           }}
         >
-          <Select className="field min-w-0 flex-1" aria-label={t("configurazione.admin.ruoloDaAssegnare")} value={addRole} onChange={(e) => setAddRole(e.target.value)}>
-            <option value="">{t("configurazione.admin.assegnaUnRuolo")}</option>
-            {(roles.data?.items ?? [])
+          {/* Ogni ruolo con la riga che dice a cosa serve; quelli per le macchine in un gruppo a parte. */}
+          <OptionSelect
+            className="field min-w-0 flex-1"
+            aria-label={t("configurazione.admin.ruoloDaAssegnare")}
+            placeholder={t("configurazione.admin.assegnaUnRuolo")}
+            value={addRole}
+            onChange={setAddRole}
+            options={(roles.data?.items ?? [])
               .filter((r) => !direct.some((d) => d.id === r.id))
-              .map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-          </Select>
+              .sort((a, b) => Number(isMachineRole(a)) - Number(isMachineRole(b)))
+              .map((r) => ({ value: r.id, label: r.name, detail: roleDescription(r) || undefined, group: isMachineRole(r) ? t("ondata2.b.ruoli.macchine") : t("ondata2.b.ruoli.persone") }))}
+          />
+          {addRole && <span className="basis-full text-[12px] text-muted">{roleDescription((roles.data?.items ?? []).find((r) => r.id === addRole) ?? { key: null, description: "" })}</span>}
           <button className="btn py-1.5" disabled={!addRole || assign.isPending}>{t("configurazione.admin.assegna")}</button>
         </form>
       </section>
@@ -681,7 +708,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
                 </button>
                 <span className="block text-[12px] text-muted">
                   {r.permissions.includes("*") ? t("configurazione.admin.tuttiIPermessi") : t("configurazione.admin.permissionCount", { count: r.permissions.length })}
-                  {r.description && <> · {r.description}</>}
+                  {roleDescription(r) && <> · {roleDescription(r)}</>}
                 </span>
                 {!r.permissions.includes("*") && r.permissions.length > 0 && (
                   <span className="block text-[12px] text-muted" data-testid="riepilogo-permessi">
@@ -848,7 +875,7 @@ function RolePanel({ role, catalog, onDuplicate, onDeleted }: { role: AdminRole;
       {role.system ? (
         <>
           <p className="m-0 text-muted">
-            {role.description || t("configurazione.admin.ruoloDiSistemaIl")}
+            {roleDescription(role) || t("configurazione.admin.ruoloDiSistemaIl")}
           </p>
           <div>
             <button className="btn" onClick={onDuplicate}>{t("configurazione.admin.duplicaEModificaLa")}</button>

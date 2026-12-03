@@ -10,7 +10,7 @@ import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { Dialog } from "../work-ui";
 import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../testingApi";
-import { KindTag, OutcomeTag, TestNav } from "./ui";
+import { KindTag, OutcomeTag, RoleNote, TestNav } from "./ui";
 
 export type TestPlanSearch = { spazio?: string; cartella?: string; q?: string };
 
@@ -53,6 +53,9 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
       <div className="flex flex-col gap-4 px-4 pb-8 md:px-7">
         <TestNav active="piano" />
         <p className="m-0 max-w-3xl text-muted">{t("testing.plan.intro")}</p>
+        {/* Chi arriva da ALM cerca «Nuovo piano»: qui il piano sono le cartelle. */}
+        <p className="m-0 max-w-3xl" data-testid="piano-cartelle">{t("ondata2.b.test.piano.cartelle")}</p>
+        {d && !d.can.write && <RoleNote text={perms.includes("testing.execute") ? t("ondata2.b.test.piano.soloScrittura") : t("ondata2.b.test.piano.soloLettura")} />}
         {spaces.isPending && <Loading />}
         <ErrorNote error={spaces.error} />
         {spaces.data && list.length === 0 && <p className="m-0 text-muted">{t("testing.plan.noSpaces")}</p>}

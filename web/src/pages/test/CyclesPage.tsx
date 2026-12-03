@@ -10,7 +10,7 @@ import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { Dialog } from "../work-ui";
 import { testingApi, type CycleBrief, type CycleInput } from "../../testingApi";
-import { CountsBar, OutcomeTag, TestNav } from "./ui";
+import { CountsBar, OutcomeTag, RoleNote, TestNav } from "./ui";
 
 export type CyclesSearch = { stato?: string; q?: string };
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
@@ -21,6 +21,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const nav = useNavigate();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = perms.includes("*") || perms.includes("testing.write");
+  const canExecute = perms.includes("*") || perms.includes("testing.execute");
   const status = search.stato ?? "open";
   const [text, setText] = useState(search.q ?? "");
   const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q }) });
@@ -44,6 +45,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
       <div className="flex flex-col gap-5 px-4 pb-8 md:px-7">
         <TestNav active="cicli" />
         <p className="m-0 max-w-3xl text-muted">{t("testing.cycles.intro")}</p>
+        {!canWrite && <RoleNote text={canExecute ? t("ondata2.b.test.cicli.soloNuovo") : t("ondata2.b.test.cicli.soloLettura")} />}
 
         {my.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t("testing.mine.title")}>

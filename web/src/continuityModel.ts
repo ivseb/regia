@@ -99,6 +99,8 @@ export type BiaView = {
   state: string;
   state_category: string;
   capability: Ref;
+  /** Titolare: chi ha avviato la BIA, se non è passata ad altri. */
+  owner: string | null;
   impacts: Impacts;
   critical: boolean | null;
   critical_reason: string;
@@ -176,6 +178,8 @@ export type ApplicationContinuity = {
   required: { rto: number | null; rpo: number | null; source: Ref | null };
   critical_declared: boolean;
   critical_required: boolean;
+  /** Capability supportate direttamente, con la loro BIA (o null). */
+  capabilities: (Ref & { bia: BiaBrief | null })[];
   dependencies: Dependency[];
   plans: PlanRef[];
   last_test: TestBrief | null;

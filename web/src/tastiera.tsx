@@ -9,6 +9,7 @@ import { api, collab, type Element, type Me } from "./api";
 import { workApi } from "./workApi";
 import { kb } from "./knowledgeApi";
 import { riskApi } from "./riskApi";
+import { testingApi } from "./testingApi";
 import { Dialog } from "./pages/work-ui";
 import { Select } from "./select";
 import { ErrorNote, useInvioUnico } from "./ui";
@@ -131,7 +132,9 @@ function defaultKind(path: string, kinds: CreateKind[]): CreateKind | undefined 
   const pick = (k: CreateKind) => (kinds.includes(k) ? k : undefined);
   if (path.startsWith("/delivery")) return pick("story");
   if (path.startsWith("/documenti")) return pick("document");
-  if (path.startsWith("/rischi")) return pick("risk");
+  if (path.startsWith("/rischi")) return pick("risk") ?? pick("risk_report");
+  if (path.startsWith("/architettura")) return pick("application");
+  if (path.startsWith("/test")) return pick("test_case");
   return pick("request") ?? kinds[0];
 }
 
@@ -145,10 +148,20 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
   const base = useMemo(() => createKinds(me, workTypes.creatable), [me, workTypes.creatable]);
   const spacesWork = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, enabled: base.some(isWorkKind), staleTime: 60_000 });
   const spacesDoc = useQuery({ queryKey: ["kb", "spaces"], queryFn: kb.spaces, enabled: base.includes("document"), staleTime: 60_000 });
+  const spacesTest = useQuery({ queryKey: ["testing", "spaces"], queryFn: testingApi.spaces, enabled: base.includes("test_case"), staleTime: 60_000, retry: false });
   const workSpaces = spacesWork.data?.items ?? [];
   const docSpaces = (spacesDoc.data?.items ?? []).filter((s) => s.rights.write);
+  const testSpaces = (spacesTest.data?.items ?? []).filter((s) => s.write);
   // Senza uno spazio in cui scrivere il tipo non si offre (una volta noto).
-  const kinds = base.filter((k) => (isWorkKind(k) ? !spacesWork.isSuccess || workSpaces.length > 0 : k === "document" ? !spacesDoc.isSuccess || docSpaces.length > 0 : true));
+  const kinds = base.filter((k) =>
+    isWorkKind(k)
+      ? !spacesWork.isSuccess || workSpaces.length > 0
+      : k === "document"
+        ? !spacesDoc.isSuccess || docSpaces.length > 0
+        : k === "test_case"
+          ? !spacesTest.isFetched || testSpaces.length > 0
+          : true,
+  );
   const [chosen, setChosen] = useState<CreateKind | undefined>(kind);
   const current: CreateKind | undefined = chosen && kinds.includes(chosen) ? chosen : (defaultKind(path, kinds) ?? kinds[0]);
   const [title, setTitle] = useState("");
@@ -161,7 +174,16 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
   }, [current]);
 
   const isWork = isWorkKind(current);
-  const spaceList = isWork ? workSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` })) : current === "document" ? docSpaces.map((s) => ({ key: s.key, name: s.name })) : [];
+  const spaceList = isWork
+    ? workSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
+    : current === "document"
+      ? docSpaces.map((s) => ({ key: s.key, name: s.name }))
+      : current === "test_case"
+        ? testSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
+        : [];
+  const withSpace = isWork || current === "document" || current === "test_case";
+  // La segnalazione di un rischio ha il suo modulo (descrizione, categoria, valutazione): si apre quello.
+  const report = current === "risk_report";
   const spaceKey = spaceList.some((s) => s.key === space) ? space : (spaceList[0]?.key ?? "");
   const hasDescription = current === "request" || current === "risk" || current === "incident";
 
@@ -188,6 +210,14 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
           const r = await riskApi.createIncident({ title: name, description: text || undefined });
           return { key: r.key };
         }
+        case "application": {
+          const a = await api.createApplication({ name });
+          return { key: a.key };
+        }
+        case "test_case": {
+          const c = await testingApi.createCase({ space: spaceKey, title: name });
+          return { key: c.key };
+        }
       }
       if (!isWorkKind(current)) throw new Error("kind");
       const el: Element = await workApi.createItem(spaceKey, { type: current!, title: name });
@@ -204,9 +234,9 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (title.trim() && current && (spaceList.length === 0 || spaceKey) && !create.isPending) create.mutate();
+    if (!report && title.trim() && current && (spaceList.length === 0 || spaceKey) && !create.isPending) create.mutate();
   };
-  const canSubmit = !!current && !!title.trim() && (!(isWork || current === "document") || !!spaceKey);
+  const canSubmit = !!current && !report && !!title.trim() && (!withSpace || !!spaceKey);
 
   return (
     <Dialog title={t("tastiera.create.title")} onClose={onClose}>
@@ -222,9 +252,27 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
               ))}
             </Select>
           </label>
-          {(isWork || current === "document") && (
+          {report && (
+            <div className="flex flex-col gap-2" data-testid="crea-segnala">
+              <p className="m-0 text-[13px] text-muted">{t("ondata2.b.crea.segnala.testo")}</p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    onClose();
+                    navigate({ to: "/rischi", search: { tab: "rischi", segnala: true } as never });
+                  }}
+                >
+                  {t("ondata2.b.crea.segnala.apri")}
+                </button>
+                <button type="button" className="btn" onClick={onClose}>{t("tastiera.create.cancel")}</button>
+              </div>
+            </div>
+          )}
+          {withSpace && (
             <label className="flex flex-col gap-1">
-              <span className="label">{isWork ? t("tastiera.create.space") : t("tastiera.create.docSpace")}</span>
+              <span className="label">{isWork ? t("tastiera.create.space") : current === "test_case" ? t("ondata2.b.crea.spazioTest") : t("tastiera.create.docSpace")}</span>
               <Select value={spaceKey} onChange={(e) => setSpace(e.target.value)}>
                 {spaceList.map((s) => (
                   <option key={s.key} value={s.key}>{s.name}</option>
@@ -232,11 +280,13 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
               </Select>
             </label>
           )}
+          {!report && (
           <label className="flex flex-col gap-1">
             <span className="label">{t("tastiera.create.name")}</span>
             <input ref={titleRef} className="field" value={title} maxLength={200} required onChange={(e) => setTitle(e.target.value)} />
           </label>
-          {hasDescription && (
+          )}
+          {!report && hasDescription && (
             <label className="flex flex-col gap-1">
               <span className="label">{t("tastiera.create.description")}</span>
               <textarea
@@ -253,7 +303,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
             </label>
           )}
           <ErrorNote error={create.error} />
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${report ? "hidden" : ""}`}>
             <button className="btn btn-primary" disabled={!canSubmit || create.isPending}>
               {create.isPending ? t("tastiera.create.creating") : t("tastiera.create.submit")}
             </button>

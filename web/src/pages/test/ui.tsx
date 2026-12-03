@@ -3,6 +3,22 @@ import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import type { AttachmentLink, Outcome } from "../../testingApi";
 import { useMe } from "../../shell";
+import { grantorsText, useGrantors } from "../../chiConcede";
+
+/**
+ * In testa a «Piano dei test» e «Cicli», per chi può solo consultare: quale ruolo serve e chi lo
+ * concede (seconda verifica per compiti, ondata B). Prima si leggeva solo dentro un ciclo.
+ */
+export function RoleNote({ text }: { text: string }) {
+  const t = useT();
+  const who = useGrantors();
+  return (
+    <p role="note" className="m-0 flex max-w-3xl flex-col gap-0.5 border-l-2 border-flag pl-3 text-[13px]" data-testid="test-ruolo-serve">
+      <span>{text}</span>
+      <span className="text-muted">{t("ondata2.b.test.concede", { nomi: grantorsText(who.data?.names) })}</span>
+    </p>
+  );
+}
 
 export type TestTab = "piano" | "cicli" | "migrazione";
 

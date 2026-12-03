@@ -371,6 +371,8 @@ func (s *Server) Handler() http.Handler {
 	s.approvalReassignRoutes(mux)
 	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
 	s.configOwnerRoutes(mux)
+	// Chi concede ruoli e deleghe, per dire a chi chiedere dove manca un permesso.
+	s.grantorRoutes(mux)
 	s.configAuditRoutes(mux)
 	s.configRestoreRoutes(mux)
 	s.calendarRoutes(mux)
