@@ -72,8 +72,9 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   expect((await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("Pianificazione");
   await card.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
   await card.getByRole("button", { name: "Conferma «Avvia l'esecuzione»" }).click();
-  await expect(card).toHaveCount(0);
+  // Prima il risultato vero (la richiesta è partita), poi l'elenco, che sotto carico si aggiorna dopo.
   await expect.poll(async () => (await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("In esecuzione");
+  await expect(card).toHaveCount(0, { timeout: 30_000 });
   for (const u of deciders) await u.dispose();
   await dm.dispose();
 });
