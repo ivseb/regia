@@ -29,7 +29,7 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   await dm.req.dispose();
   await login(page, "dm");
   await page.goto(`/e/${key}?scheda=dettagli`);
-  await page.getByRole("button", { name: "Modifica i dati" }).click();
+  await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await form.getByLabel("Minimo k€").fill("12");
   await form.getByLabel("Massimo k€").fill("18");

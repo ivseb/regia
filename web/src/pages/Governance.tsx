@@ -700,6 +700,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
                 {t("lavoro.governance.acknowledge")}
               </button>
               {!m.quorum.reached && <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>}
+              <p className="m-0 basis-full text-[12px] text-muted">{t("accordatura2.a.deferExplain")}</p>
             </div>
           ) : (
             <form

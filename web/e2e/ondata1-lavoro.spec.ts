@@ -84,7 +84,7 @@ test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eve
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // Il passo in avanti è il pulsante principale; «Rimanda» resta ma è discreto.
   await expect(page.getByRole("button", { name: "Avvia la valutazione" })).toHaveClass(/btn-primary/);
-  await expect(page.getByRole("button", { name: /Rimanda al richiedente/ })).toHaveClass(/btn-quiet/);
+  await expect(page.getByRole("button", { name: /Rimanda indietro/ })).toHaveClass(/btn-quiet/);
   // Attività (la richiesta si apre sulla «Sintesi»): i commenti per primi, gli eventi di sistema dietro un'etichetta con il numero.
   await page.getByRole("tab", { name: "Attività" }).click();
   await expect(page.getByRole("radio", { name: /^Commenti/ })).toHaveAttribute("aria-checked", "true");

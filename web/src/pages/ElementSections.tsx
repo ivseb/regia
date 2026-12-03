@@ -278,11 +278,14 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
         <div data-decision className="flex flex-col gap-2 pl-4 md:pl-7">
           {step.on_behalf_of && <p className="m-0 text-[12.5px] font-semibold text-flag">{t("sostituti.decide.onBehalf", { name: step.on_behalf_of })}</p>}
           {!mode ? (
+            <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => decide.mutate("approved")}>{t("lavoro.elementsections.approve")}</button>
               <button className="btn touch-44" onClick={() => setMode("approved_with_conditions")}>{t("lavoro.elementsections.withConditions")}</button>
               <button className="btn touch-44" onClick={() => setMode("deferred")}>{t("lavoro.elementsections.defer")}</button>
               <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>{t("lavoro.elementsections.reject")}</button>
+            </div>
+            <p className="m-0 max-w-2xl text-[12px] text-muted">{t("accordatura2.a.deferExplain")}</p>
             </div>
           ) : (
             <form

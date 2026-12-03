@@ -283,6 +283,39 @@ type UpdateInput struct {
 	Title    *string
 	BodyText *string
 	Fields   map[string]any
+	// Manual: la modifica è fatta a mano (scheda, modifica in blocco, board): vale il controllo degli elementi
+	// chiusi e delle richieste in approvazione (CheckEditable). Import, regole e moduli non lo impostano.
+	Manual bool
+}
+
+// CheckEditable dice se un elemento si può modificare a mano: non se è chiuso (fatto o annullato: prima lo si
+// riapre) e, per una richiesta di approvazione, non finché c'è un'approvazione in attesa (prima la si ritira).
+// Commenti, allegati, osservatori e ruoli non passano da qui.
+func (s *Service) CheckEditable(ctx context.Context, tx pgx.Tx, el *Element) error {
+	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+		return InvalidParams("validation.element.closed", "state", map[string]any{"key": el.Key},
+			"%s è chiuso: per modificarlo riaprilo", el.Key)
+	}
+	if el.TypeKey == "business_request" {
+		var n int
+		if err := tx.QueryRow(ctx, `select count(*) from approval_requests where element_id = $1 and status = 'pending'`, el.ID).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return InvalidParams("validation.element.in_approval", "state", map[string]any{"key": el.Key},
+				"%s è in approvazione: per modificarla ritira la richiesta di approvazione", el.Key)
+		}
+	}
+	return nil
+}
+
+// CheckEditableByID è CheckEditable partendo dall'identificatore o dalla chiave (con il controllo di lettura di Get).
+func (s *Service) CheckEditableByID(ctx context.Context, tx pgx.Tx, actor Actor, id string) error {
+	el, err := s.Get(ctx, tx, actor, id)
+	if err != nil {
+		return err
+	}
+	return s.CheckEditable(ctx, tx, el)
 }
 
 func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput) (*Element, error) {
@@ -314,6 +347,11 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		}
 		if el.Version != in.Version {
 			return nil, ErrConflict
+		}
+		if in.Manual {
+			if err := s.CheckEditable(ctx, tx, el); err != nil {
+				return nil, err
+			}
 		}
 		// Blocco per fase di chi ha aperto l'elemento (fields_blocchi.go): dopo l'invio lo modifica solo
 		// quando gli torna indietro.

@@ -365,6 +365,9 @@ def _automations():
     if "demo_urgenza_alta" in added:
         for it in api("GET", "/api/v1/elements?limit=20&q=" + urllib.parse.quote("tipo: business_request fase: aperta"))["items"]:
             full = api("GET", f"/api/v1/elements/{it['key']}")
+            # In approvazione la richiesta è in sola lettura: si sceglie un'altra.
+            if any(r.get("status") == "pending" for r in full.get("approvals") or []):
+                continue
             f = next((c for c in full.get("custom_fields") or [] if c.get("key") == "urgenza"), None)
             if not f:
                 continue

@@ -764,7 +764,7 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 				if err != nil {
 					return nil, err
 				}
-				if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}}); err != nil {
+				if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}, Manual: true}); err != nil {
 					return nil, err
 				}
 			}

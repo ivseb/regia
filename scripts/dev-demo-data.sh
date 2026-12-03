@@ -26,7 +26,7 @@ while IFS='|' read -r title uname drv mand dl lo hi target; do
   call dm PATCH /api/v1/demand/requests/$ID "{\"estimate_low_cents\":$((lo*100000)),\"estimate_high_cents\":$((hi*100000))}" >/dev/null
   call dm POST /api/v1/elements/$ID/transitions '{"to":"Prioritizzazione"}' >/dev/null
   [ "$target" = "Prioritizzazione" ] && continue
-  # In Approvazione si entra con il budget approvato (processo di partenza): dopo dev-demo-budget.sh.
+  # In Approvazione si entra con il budget approvato (processo di partenza): dopo dev-demo-budget.sh, e a dati già scritti (vedi sotto).
   echo "$ID" >> $T/approvazione
 done <<'DATA'
 Adeguamento DORA: registro delle informazioni sui fornitori ICT|Compliance|regulatory|si|2027-04-30|80|120|Valutazione
@@ -38,13 +38,16 @@ Conservazione a norma delle fatture passive|Amministrazione|regulatory|si|2027-0
 Razionalizzazione delle licenze di produttività|IT Operations|efficiency|no||15|20|Bozza
 DATA
 bash "$(dirname "$0")/dev-demo-budget.sh" "$B"
-[ -f $T/approvazione ] && while read -r ID; do call dm POST /api/v1/elements/$ID/transitions '{"to":"Approvazione"}' >/dev/null; done < $T/approvazione
+# I campi e i valori delle richieste prima di tutto: poi la governance porta il portale B2B in Approvazione, dove non si modificano più.
+bash "$(dirname "$0")/dev-demo-fields.sh" "$B"
 bash "$(dirname "$0")/dev-demo-architecture.sh" "$B"
 bash "$(dirname "$0")/dev-demo-planning.sh" "$B"
 bash "$(dirname "$0")/dev-demo-governance.sh" "$B"
+# In Approvazione la richiesta è in sola lettura (stima, campi, valutazione): ci va dopo che governance e campi hanno scritto
+# dati e punteggi. Poi non si modifica più, finché non si ritira l'approvazione.
+[ -f $T/approvazione ] && while read -r ID; do call dm POST /api/v1/elements/$ID/transitions '{"to":"Approvazione"}' >/dev/null; done < $T/approvazione
 bash "$(dirname "$0")/dev-demo-finance.sh" "$B"
 bash "$(dirname "$0")/dev-demo-reviews.sh" "$B"
-bash "$(dirname "$0")/dev-demo-fields.sh" "$B"
 bash "$(dirname "$0")/dev-demo-work.sh" "$B"
 bash "$(dirname "$0")/dev-demo-test.sh" "$B"
 bash "$(dirname "$0")/dev-demo-tempo.sh" "$B"

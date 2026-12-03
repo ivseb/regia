@@ -25,7 +25,7 @@
       {"from": ["Da analizzare"], "to": "In analisi", "label": "Avvia l'analisi", "roles": ["technical_analyst", "demand_manager", "pmo", "project_manager", "architect"]},
       {"from": ["In analisi"], "to": "Stimato", "label": "Passa al team", "roles": ["technical_analyst", "demand_manager", "pmo", "project_manager", "architect"], "gates": ["stima", "team"]},
       {"from": ["Stimato"], "to": "Accettato", "label": "Accetta il perimetro", "roles": ["team_lead"]},
-      {"from": ["Stimato"], "to": "In analisi", "label": "Rimanda all'analisi", "roles": ["team_lead"], "comment_required": true},
+      {"from": ["Stimato"], "to": "In analisi", "label": "Rimanda indietro", "roles": ["team_lead"], "comment_required": true},
       {"from": ["Accettato"], "to": "In realizzazione", "label": "Avvia la realizzazione", "roles": ["team_lead"]},
       {"from": ["In realizzazione"], "to": "Rilasciato", "label": "Segna come rilasciato", "roles": ["team_lead"]},
       {"from": ["Da analizzare", "In analisi", "Stimato"], "to": "Non necessario", "label": "Non necessario", "roles": ["technical_analyst", "demand_manager", "pmo", "project_manager", "architect"], "comment_required": true}

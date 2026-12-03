@@ -22,7 +22,7 @@
       {"from": ["Da fare"], "to": "In corso", "label": "Inizia", "gates": ["assegnatario"]},
       {"from": ["In corso"], "to": "In revisione", "label": "Manda in revisione"},
       {"from": ["In corso", "In revisione"], "to": "Fatto", "label": "Chiudi"},
-      {"from": ["In revisione"], "to": "In corso", "label": "Rimanda in lavorazione"},
+      {"from": ["In revisione"], "to": "In corso", "label": "Rimanda indietro"},
       {"from": ["In corso"], "to": "Da fare", "label": "Rimetti da fare"},
       {"from": ["Fatto"], "to": "In corso", "label": "Riapri"},
       {"from": ["Da fare", "In corso", "In revisione"], "to": "Annullato", "label": "Annulla"},

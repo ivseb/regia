@@ -1,6 +1,7 @@
 // Schede di dettaglio di rischio, incidente e fornitore ICT nella pagina dell'elemento
 // (piano, passo 20). Si caricano solo per questi tipi.
 import { EntitySelect, Select } from "../select";
+import { useReadOnlyGate } from "../fields";
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +63,7 @@ function Edit({ on, onClick, label = tr("governance.compliancesections.modifica"
 
 function RiskDetail({ refKey }: { refKey: string }) {
   const view = useQuery({ queryKey: ["risk", "risk", refKey], queryFn: () => riskApi.risk(refKey) });
+  const r0 = useReadOnlyGate(view.data);
   // «Apri “Valuta e tratta”» (rimedio dei controlli del ciclo del rischio, o il pannello Campi):
   // arrivati qui da un'altra scheda il modulo si apre subito; già qui, all'evento.
   const [editing, setEditing] = useState<"" | "assessment" | "accept">("");
@@ -77,7 +79,7 @@ function RiskDetail({ refKey }: { refKey: string }) {
     window.addEventListener(REMEDY_EVENT, on);
     return () => window.removeEventListener(REMEDY_EVENT, on);
   }, []);
-  const r = view.data;
+  const r = r0;
   if (view.error) return <ErrorNote error={view.error} />;
   if (!r) return <Loading className="m-0 text-muted" />;
   const cells = (s: RiskView["inherent"]) =>
@@ -356,9 +358,10 @@ const LOSS: Record<string, string> = { get availability() { return tr("governanc
 
 function IncidentDetail({ refKey }: { refKey: string }) {
   const view = useQuery({ queryKey: ["risk", "incident", refKey], queryFn: () => riskApi.incident(refKey) });
+  const x0 = useReadOnlyGate(view.data);
   const [editing, setEditing] = useState(false);
   const [move, setMove] = useState<PhaseMove | null>(null);
-  const x = view.data;
+  const x = x0;
   if (view.error) return <ErrorNote error={view.error} />;
   if (!x) return <Loading className="m-0 text-muted" />;
   const manage = x.can.manage;
@@ -975,8 +978,9 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
 
 function ProviderDetail({ refKey }: { refKey: string }) {
   const view = useQuery({ queryKey: ["risk", "provider", refKey], queryFn: () => riskApi.provider(refKey) });
+  const p0 = useReadOnlyGate(view.data);
   const [editing, setEditing] = useState(false);
-  const p = view.data;
+  const p = p0;
   if (view.error) return <ErrorNote error={view.error} />;
   if (!p) return <Loading className="m-0 text-muted" />;
   return (
