@@ -160,3 +160,47 @@ test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e
   await expect(src).toHaveAttribute("data-linked", "no");
   await expect(box.getByRole("link", { name: "Apri in Finanza" })).toBeVisible();
 });
+
+test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e si cambia", async ({ page, playwright, baseURL }) => {
+  const req = (await apiAs(playwright, baseURL!, "finanza")).req;
+  const dm = (await apiAs(playwright, baseURL!, "dm")).req;
+  const fyName = uniq("ES");
+  const year = freshYear();
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: fyName, start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 100_000_000 });
+  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const period = items[0];
+  if (period.status === "planning") await call(req, "POST", `/api/v1/budget/periods/${period.id}/open`);
+  const unitName = uniq("Reparto");
+  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: unitName, kind: "department" });
+  const node = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", { period_id: period.id, parent_id: period.root_id, org_unit_id: unit.id, amount_cents: 5_000_000 });
+  const r = await newRequest(dm, uniq("Richiesta con unità"));
+  await call(dm, "PATCH", `/api/v1/demand/requests/${r.id}`, { requesting_unit_id: unit.id });
+
+  await login(page, "finanza");
+  await page.goto("/finanza");
+  await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(fyName));
+  await page.getByRole("button", { name: "Nuovo budget" }).click();
+  await scegli(page.getByTestId("budget-elemento"), new RegExp(r.key), { cerca: r.key });
+  const src = page.getByRole("region", { name: "Attinge da" });
+  // Il nodo dell'unità è già scelto, e lo dice.
+  await expect(src).toHaveAttribute("data-linked", "yes");
+  await expect(src.getByTestId("link-auto")).toContainText(`Proposto dall'unità richiedente: ${unitName}`);
+  await expect(src.getByTestId("link-numbers").locator('[data-k="available"]')).toContainText(/50\.?000/);
+  await page.getByLabel(/^Importo/).fill("1000");
+  await page.getByRole("button", { name: "Crea la bozza" }).click();
+  await expect
+    .poll(async () => {
+      const { items: bs } = await call<{ items: { allocation_id: string | null; allocation_auto: boolean }[] }>(req, "GET", `/api/v1/finance/budgets?fiscal_year=${fy.id}&element=${r.key}`);
+      return bs[0] ? `${bs[0].allocation_id}|${bs[0].allocation_auto}` : "";
+    }, { timeout: 15_000 })
+    .toBe(`${node.id}|true`);
+  // Nel dettaglio la dichiarazione resta; scollegando scompare.
+  const det = page.getByRole("region", { name: "Attinge da" });
+  await expect(det.getByTestId("link-auto")).toBeVisible();
+  await det.getByRole("button", { name: "Scollega" }).click();
+  await det.getByRole("button", { name: "Sì, scollega" }).click();
+  await expect(det).toHaveAttribute("data-linked", "no");
+  await expect(det.getByTestId("link-auto")).toHaveCount(0);
+  await req.dispose();
+  await dm.dispose();
+});

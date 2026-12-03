@@ -2,15 +2,11 @@ import type { Translation } from "../types";
 import type it from "../it/accordatura-b";
 
 export default {
-  "accordatura.b.crumb.ranking": "portfolio / ranking",
-  "accordatura.b.crumb.cabina": "portfolio / cockpit",
   "accordatura.b.crumb.finance": "finance and budget / request budgets",
   "accordatura.b.crumb.budgetTree": "finance and budget / budget by area",
   "accordatura.b.finance.title": "Finance and budget",
   "accordatura.b.tab.requests": "Request budgets",
   "accordatura.b.tab.areas": "Budget by area",
-  "accordatura.b.tab.ranking": "Ranking",
-  "accordatura.b.tab.cabina": "Cockpit",
   "accordatura.b.tab.committees": "Committees",
   "accordatura.b.ver.plain": "v{version}",
   "accordatura.b.ver.revised": "v{version} (revision)",

@@ -4,7 +4,6 @@ import type it from "../it/shell";
 export default {
   "shell.nav.dashboard": "Dashboard",
   "shell.nav.roadmap": "Roadmap",
-  "shell.nav.ranking": "Ranking",
   "shell.nav.governance": "Governance",
   "shell.nav.finance": "Finance",
   "shell.nav.approvals": "My approvals",
@@ -86,5 +85,4 @@ export default {
   "shell.portal.profile": "Profile",
   "shell.portal.profileOf": "Profile of ",
   "shell.portal.requestFallback": "Request",
-  "shell.nav.cabina": "Portfolio cockpit",
 } satisfies Translation<typeof it>;

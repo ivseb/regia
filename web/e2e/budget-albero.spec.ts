@@ -193,14 +193,14 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   await call(dm, "PATCH", `/api/v1/demand/requests/${outside.id}`, { estimate_low_cents: 10_000_000, estimate_high_cents: 10_000_000 });
 
   await login(page, "finanza");
-  await page.goto("/graduatoria");
+  await page.goto("/cabina");
   await expect(page.getByRole("link", { name: new RegExp(`^${outside.key}$|Richiesta altrove`) }).first()).toBeVisible();
   // Con l'area scelta compaiono solo le sue richieste e il budget è il residuo dello stanziamento.
   await scegli(page.getByRole("combobox", { name: "Area", exact: true }), new RegExp(s.area.name), { cerca: s.area.name });
   await scegli(page.getByRole("combobox", { name: "Periodo", exact: true }), new RegExp(s.fyName));
-  const src = page.locator('[data-budget-source="allocation"]');
+  const src = page.locator("#cabina-origine");
   await expect(src).toContainText(s.area.name);
-  await expect(src).toContainText("400.000");
+  await expect(src).toContainText("400 k€");
   await expect(page.getByText(inArea.key, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(outside.key, { exact: true })).toHaveCount(0);
 

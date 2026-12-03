@@ -572,6 +572,7 @@ function ModuleOff({ module }: { module: ModuleKey }) {
 
 const EXTRA_TITLES: [string, Key][] = [
   ["/privacy", "shell.nav.privacy"],
+  ["/graduatoria", "shell.menu.portfolio"],
   ["/finanza", "accordatura.b.finance.title"],
   ["/budget", "accordatura.b.tab.areas"],
   ["/piattaforma/organizzazioni", "organizzazioni.title"],

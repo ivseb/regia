@@ -28,7 +28,7 @@ const pages: { who: string; path: string; ready: RegExp }[] = [
   { who: "dm", path: "/richieste/DEM-3/piano", ready: /Portale clienti B2B|Piano/ },
   { who: "sponsor", path: "/approvazioni", ready: /Le mie approvazioni/ },
   { who: "pmo", path: "/cruscotto", ready: /Cruscotto di portafoglio/ },
-  { who: "pmo", path: "/graduatoria", ready: /Graduatoria del portafoglio/ },
+  { who: "pmo", path: "/cabina", ready: /Portafoglio/ },
   { who: "pmo", path: "/roadmap", ready: /Roadmap/ },
   { who: "lead", path: "/delivery/board?spazio=WEB", ready: /Board · Web/ },
   { who: "lead", path: "/delivery/backlog?spazio=WEB", ready: /Backlog/ },

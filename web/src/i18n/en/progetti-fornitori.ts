@@ -76,7 +76,6 @@ export default {
   "progetti.fornitori.deliverables.status.cancelled": "Cancelled",
 
   "progetti.fornitori.conflict.title": "Conflicts with other projects",
-  "progetti.fornitori.conflict.none": "No conflicts with other projects.",
   "progetti.fornitori.conflict.until": "Project {key} “{title}” also changes {application} until {date}",
   "progetti.fornitori.conflict.open": "Project {key} “{title}” also changes {application} in the same period",
   "progetti.fornitori.conflict.restrictedUntil": "Another project also changes {application} until {date}",
@@ -87,7 +86,6 @@ export default {
   "progetti.fornitori.conflict.itemTitle": "Conflicts of this work package",
 
   "progetti.fornitori.pending.title": "Waiting for acceptance",
-  "progetti.fornitori.pending.none": "Nothing is waiting for acceptance.",
   "progetti.fornitori.pending.count": "{name} to accept: {count}",
   "progetti.fornitori.pending.markTitle": "{name} to accept: {count}",
   "progetti.fornitori.pending.column": "To accept",

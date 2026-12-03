@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import type { TabKey } from "../ElementPage";
 import { projectKeys, projectsApi, type ItemRef, type Overview } from "../../projectsApi";
+import { dafareApi } from "../../dafareApi";
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, SectionTitle, date, euro } from "../../ui";
 import { useT } from "../../i18n/react";
@@ -28,11 +29,35 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   const t = useT();
   const conflictText = useConflictText();
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
+  // Stessa richiesta (e stessa cache) dell'elenco «In attesa di accettazione»: serve a sapere se il riquadro è vuoto.
+  const waiting = useQuery({ queryKey: ["project-waiting", refKey], queryFn: () => dafareApi.supplierWaiting(refKey) });
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const { numbers: n } = q.data;
   const conflicts = n.conflicts ?? [];
   const empty = n.work_packages === 0 && n.milestones === 0;
+  // I riquadri senza niente da dire non occupano un blocco ciascuno: si raccolgono in una riga in fondo.
+  const noChanges = n.open_change_requests === 0 && n.over_tolerance.length === 0 && !n.end_over_tolerance && n.scope_added.length === 0 && n.scope_removed.length === 0;
+  const emptyBlocks: Record<"late" | "blocked" | "changes" | "conflicts" | "waiting" | "risks" | "roles" | "byMode", boolean> = {
+    late: n.late.length === 0,
+    blocked: n.blocked.length === 0 && n.external_late.length === 0,
+    changes: noChanges,
+    conflicts: conflicts.length === 0,
+    waiting: !!waiting.data && waiting.data.items.length === 0,
+    risks: n.risks.length === 0,
+    roles: n.missing_roles.length === 0,
+    byMode: n.by_mode.length === 0,
+  };
+  const emptyNames = [
+    emptyBlocks.late && t("progetti.overview.late"),
+    emptyBlocks.blocked && t("progetti.overview.blocked"),
+    emptyBlocks.changes && t("progetti.overview.changes"),
+    emptyBlocks.conflicts && t("progetti.fornitori.conflict.title"),
+    emptyBlocks.waiting && t("progetti.fornitori.pending.title"),
+    emptyBlocks.risks && t("progetti.overview.risks"),
+    emptyBlocks.roles && t("progetti.overview.roles"),
+    emptyBlocks.byMode && t("progetti.overview.byMode"),
+  ].filter(Boolean) as string[];
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
       {empty ? (
@@ -52,13 +77,13 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           <ProjectFrame data={q.data} refKey={refKey} />
           {n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
           <div className="grid gap-7 md:grid-cols-2">
-            <Block title={t("progetti.overview.late")}>
-              {n.late.length === 0 ? <None text={t("progetti.overview.lateNone")} /> : <ul className="m-0 list-none p-0">{n.late.map((i) => <LateRow key={i.id} item={i} />)}</ul>}
-            </Block>
-            <Block title={t("progetti.overview.blocked")}>
-              {n.blocked.length === 0 ? (
-                n.external_late.length === 0 && <None text={t("progetti.overview.blockedNone")} />
-              ) : (
+            {!emptyBlocks.late && (
+              <Block title={t("progetti.overview.late")}>
+                <ul className="m-0 list-none p-0">{n.late.map((i) => <LateRow key={i.id} item={i} />)}</ul>
+              </Block>
+            )}
+            {!emptyBlocks.blocked && <Block title={t("progetti.overview.blocked")}>
+              {n.blocked.length === 0 ? null : (
                 <ul className="m-0 list-none p-0">
                   {n.blocked.map((b) => (
                     <li key={`${b.item.id}-${b.waits_on.id}`} className="flex flex-col border-b border-hair py-1 md:flex-row md:flex-wrap md:items-center md:gap-x-2">
@@ -88,8 +113,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                   ))}
                 </ul>
               )}
-            </Block>
-            <Block title={t("progetti.overview.changes")}>
+            </Block>}
+            {!emptyBlocks.changes && <Block title={t("progetti.overview.changes")}>
               {n.open_change_requests === 0 ? <None text={t("progetti.overview.changesNone")} /> : <p className="m-0 font-semibold">{t("progetti.overview.changesCount", { count: n.open_change_requests })}</p>}
               {(n.scope_added.length > 0 || n.scope_removed.length > 0) && (
                 <ul className="m-0 list-none p-0" aria-label={t("progetti.passo5.scope.title")} data-testid="panoramica-perimetro">
@@ -122,11 +147,9 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                   {t("progetti.baseline.openPlan")}
                 </button>
               )}
-            </Block>
-            <Block title={t("progetti.fornitori.conflict.title")}>
-              {conflicts.length === 0 ? (
-                <None text={t("progetti.fornitori.conflict.none")} />
-              ) : (
+            </Block>}
+            {!emptyBlocks.conflicts && (
+              <Block title={t("progetti.fornitori.conflict.title")}>
                 <ul className="m-0 list-none p-0" data-testid="panoramica-conflitti">
                   {conflicts.map((c) => (
                     <li key={c.item_id + c.application_id} className="border-b border-hair py-1.5">
@@ -135,19 +158,19 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                     </li>
                   ))}
                 </ul>
-              )}
-            </Block>
+              </Block>
+            )}
             {/* G23: SAL e deliverable in attesa con il collegamento al work package e la decisione qui. */}
-            <Block title={t("progetti.fornitori.pending.title")} term="sal">
-              <WaitingList refKey={refKey} fallback={<None text={t("progetti.fornitori.pending.none")} />} />
-            </Block>
-            <Block title={t("progetti.overview.risks")}>
-              {n.risks.length === 0 ? <None text={t("progetti.overview.risksNone")} /> : <ul className="m-0 list-none p-0">{n.risks.map((r) => <li key={r.id} className="border-b border-hair py-1"><ItemLink itemKey={r.key} title={r.title} /></li>)}</ul>}
-            </Block>
-            <Block title={t("progetti.overview.roles")}>
-              {n.missing_roles.length === 0 ? (
-                <None text={t("progetti.overview.rolesNone")} />
-              ) : (
+            {!emptyBlocks.waiting && (
+              <Block title={t("progetti.fornitori.pending.title")} term="sal">
+                <WaitingList refKey={refKey} fallback={null} />
+              </Block>
+            )}
+            {!emptyBlocks.risks && <Block title={t("progetti.overview.risks")}>
+              <ul className="m-0 list-none p-0">{n.risks.map((r) => <li key={r.id} className="border-b border-hair py-1"><ItemLink itemKey={r.key} title={r.title} /></li>)}</ul>
+            </Block>}
+            {!emptyBlocks.roles && (
+              <Block title={t("progetti.overview.roles")}>
                 <ul className="m-0 list-none p-0">
                   {n.missing_roles.map((r) => (
                     <li key={r.key} className="flex items-center justify-between gap-2 border-b border-hair py-1.5 font-semibold text-flag">
@@ -156,13 +179,11 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                     </li>
                   ))}
                 </ul>
-              )}
-            </Block>
+              </Block>
+            )}
             <ReportsBlock refKey={refKey} onTab={onTab} />
-            <Block title={t("progetti.overview.byMode")}>
-              {n.by_mode.length === 0 ? (
-                <None text={t("progetti.overview.byModeNone")} />
-              ) : (
+            {!emptyBlocks.byMode && <Block title={t("progetti.overview.byMode")}>
+              {(
                 <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                   {n.by_mode.map((m) => (
                     <li key={m.mode} className="flex flex-col gap-1">
@@ -180,8 +201,13 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
                 {t("progetti.overview.openWp")}
               </button>
-            </Block>
+            </Block>}
           </div>
+          {emptyNames.length > 0 && (
+            <p className="m-0 border-t border-hair pt-3 text-[12.5px] text-muted" data-testid="riquadri-vuoti">
+              {t("accordatura.a.emptyLine", { what: emptyNames.join(", ") })}
+            </p>
+          )}
         </>
       )}
       {empty && <ProjectFrame data={q.data} refKey={refKey} />}

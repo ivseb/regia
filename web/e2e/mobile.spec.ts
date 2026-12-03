@@ -9,7 +9,7 @@ const pages: { who: string; path: string; ready: RegExp }[] = [
   { who: "dm", path: "/richieste", ready: /^Richieste$/ },
   { who: "dm", path: "/e/DEM-3", ready: /Portale clienti B2B/ },
   { who: "pmo", path: "/cruscotto", ready: /Cruscotto di portafoglio/ },
-  { who: "pmo", path: "/graduatoria", ready: /Graduatoria del portafoglio/ },
+  { who: "pmo", path: "/cabina", ready: /Portafoglio/ },
   { who: "lead", path: "/delivery/board?spazio=WEB", ready: /Board · Web/ },
   { who: "dm", path: "/richieste/DEM-3/piano", ready: /Portale clienti B2B|Piano/ },
   { who: "richiedente", path: "/portale", ready: /^Ciao / },

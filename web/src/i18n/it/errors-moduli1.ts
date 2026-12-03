@@ -15,7 +15,6 @@ export default {
   "errors.validation.demand.currency_code": "La valuta va indicata con il codice ISO 4217 di tre lettere maiuscole.",
   "errors.validation.demand.estimate_range": "Il massimo è minore del minimo.",
   "errors.validation.finance.allocation_negative": "Lo stanziamento di «{label}» non può diventare negativo.",
-  "errors.validation.finance.allocation_wrong_node": "Lo stanziamento deve essere un nodo dell'elemento del budget, in un periodo dello stesso esercizio.",
   "errors.validation.finance.amount_not_positive": "L'importo deve essere positivo.",
   "errors.validation.finance.approval_no_anchor": "Non c'è un elemento a cui agganciare l'approvazione: crea un portafoglio o una richiesta.",
   "errors.validation.finance.base_currency_no_rate": "La valuta base non ha un cambio.",

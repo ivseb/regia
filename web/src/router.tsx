@@ -23,10 +23,9 @@ import { Loading } from "./ui";
 import { api } from "./api";
 import { Partenza, startPath } from "./partenza";
 
-// Graduatoria e governance si caricano alla prima visita (bundle iniziale più leggero).
+// Portafoglio e governance si caricano alla prima visita (bundle iniziale più leggero).
 // «Da fare» si carica alla prima visita.
 const DaFare = lazyRouteComponent(() => import("./pages/DaFare"), "DaFare");
-const Ranking = lazyRouteComponent(() => import("./pages/Ranking"), "Ranking");
 const Governance = lazyRouteComponent(() => import("./pages/Governance"), "Governance");
 const MeetingPage = lazyRouteComponent(() => import("./pages/Governance"), "MeetingPage");
 
@@ -150,6 +149,7 @@ const wikiPageRoute = createRoute({
 });
 
 // Valutazione e priorità del portafoglio, governance (piano, passi 8 e 9).
+// La vecchia pagina «Graduatoria» non c'è più: i link e i preferiti arrivano al Portafoglio con gli stessi filtri.
 const rankingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/graduatoria",
@@ -158,9 +158,8 @@ const rankingRoute = createRoute({
     unita: typeof s.unita === "string" && s.unita ? s.unita : undefined,
     periodo: typeof s.periodo === "string" && s.periodo ? s.periodo : undefined,
   }),
-  component: function RankingPage() {
-    const { vista, unita, periodo } = rankingRoute.useSearch();
-    return <Ranking view={vista ?? "graduatoria"} unit={unita} period={periodo} />;
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/cabina", search });
   },
 });
 const governanceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/governance", component: Governance });
@@ -172,18 +171,19 @@ const meetingRoute = createRoute({
     return <MeetingPage key={id} id={id} />;
   },
 });
-// Cabina di portafoglio (ondata 3): graduatoria, budget, capacità, roadmap e scenari insieme.
+// Portafoglio (ondata 3): graduatoria, budget, capacità, roadmap e scenari insieme.
 const CabinaPage = lazyRouteComponent(() => import("./pages/Cabina"), "CabinaPage");
 const cabinaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cabina",
-  validateSearch: (s: Record<string, unknown>): { unita?: string; periodo?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { vista?: "scorecard"; unita?: string; periodo?: string } => ({
+    vista: s.vista === "scorecard" ? "scorecard" : undefined,
     unita: typeof s.unita === "string" && s.unita ? s.unita : undefined,
     periodo: typeof s.periodo === "string" && s.periodo ? s.periodo : undefined,
   }),
   component: function CabinaRoute() {
-    const { unita, periodo } = cabinaRoute.useSearch();
-    return <CabinaPage unit={unita} period={periodo} />;
+    const { vista, unita, periodo } = cabinaRoute.useSearch();
+    return <CabinaPage unit={unita} period={periodo} view={vista ?? "portafoglio"} />;
   },
 });
 const portfolioRoutes = [rankingRoute, cabinaRoute, governanceRoute, meetingRoute];

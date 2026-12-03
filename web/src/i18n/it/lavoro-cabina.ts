@@ -2,8 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "lavoro.cabina.title": "Cabina di portafoglio",
-  "lavoro.cabina.tab": "Cabina",
   "lavoro.cabina.ranking": "Graduatoria e linea di taglio",
   "lavoro.cabina.roadmap": "Roadmap con la linea di taglio",
   "lavoro.cabina.capacity": "Capacità dei team",

@@ -8,8 +8,9 @@ import { apiAs, call, expectNoHorizontalScroll, login, uniq, scegli } from "./fi
 test("titolo della scheda del browser: la pagina, non solo «Regia»", async ({ page }) => {
   await login(page, "pmo");
   await page.goto("/graduatoria");
-  await expect(page.getByRole("heading", { level: 1, name: /Graduatoria del portafoglio/ })).toBeVisible();
-  await expect(page).toHaveTitle("Graduatoria · Regia");
+  await expect(page).toHaveURL(/\/cabina$/);
+  await expect(page.getByRole("heading", { level: 1, name: /Portafoglio/ })).toBeVisible();
+  await expect(page).toHaveTitle("Portafoglio · Regia");
   await page.goto("/delivery/board?spazio=WEB");
   await expect(page).toHaveTitle("Board dei team · Regia");
 });
@@ -135,10 +136,10 @@ test.describe("a 375 px", () => {
     expect(wide).toBeLessThanOrEqual(1);
   });
 
-  test("graduatoria: la colonna «Cumulata» si legge intera", async ({ page }) => {
+  test("portafoglio: la colonna «Cumulata» si legge intera", async ({ page }) => {
     await login(page, "pmo");
-    await page.goto("/graduatoria");
-    await expect(page.getByRole("heading", { level: 1, name: /Graduatoria del portafoglio/ })).toBeVisible();
+    await page.goto("/cabina");
+    await expect(page.getByRole("heading", { level: 1, name: /Portafoglio/ })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expectNoHorizontalScroll(page);
     const cut = await page.evaluate(() => {

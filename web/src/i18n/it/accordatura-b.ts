@@ -2,15 +2,11 @@
 import type { Source } from "../types";
 
 export default {
-  "accordatura.b.crumb.ranking": "portafoglio / graduatoria",
-  "accordatura.b.crumb.cabina": "portafoglio / cabina",
   "accordatura.b.crumb.finance": "finanza e budget / budget delle richieste",
   "accordatura.b.crumb.budgetTree": "finanza e budget / budget per area",
   "accordatura.b.finance.title": "Finanza e budget",
   "accordatura.b.tab.requests": "Budget delle richieste",
   "accordatura.b.tab.areas": "Budget per area",
-  "accordatura.b.tab.ranking": "Graduatoria",
-  "accordatura.b.tab.cabina": "Cabina",
   "accordatura.b.tab.committees": "Comitati",
   "accordatura.b.ver.plain": "v{version}",
   "accordatura.b.ver.revised": "v{version} (revisione)",
