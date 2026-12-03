@@ -1,7 +1,8 @@
 // Verifica per compiti, tema «Portale e progetti»: chi parte dalla schermata dove arriva davvero trova il passo
 // successivo. Bozza aperta e «Inizia una richiesta nuova» (la vecchia resta intatta); il PM dopo «Coinvolgi il
 // team» vede chi deve accettare e il team lead lo trova sulla board; a story chiuse «Chiudi l'epic» e poi
-// «Completa il work package»; il PMO chiede un aggiornamento e il PM riceve l'avviso.
+// «Completa il work package»; il PMO chiede un aggiornamento e il PM riceve l'avviso e lo
+// trova in «Da fare» finché non invia lo status report.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "./fixtures";
 
@@ -157,7 +158,22 @@ test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'
   const avviso = page.getByText(`ti chiede di aggiornare lo status report di ${p.key}`).first();
   await expect(avviso).toBeVisible();
   await expect(page.getByText(nota).first()).toBeVisible();
-  await page.goto(`/e/${p.key}?scheda=stato`);
+  // In «Da fare» la richiesta è una voce dei progetti, con la nota e il pulsante che porta alla scheda «Stato».
+  await page.goto("/da-fare");
+  const voce = page.locator("#da-fare-progetti li").filter({ hasText: nota });
+  await expect(voce).toContainText("Ti hanno chiesto un aggiornamento dello status report");
+  await expect(voce).toContainText("Chiesto da");
+  await voce.getByRole("link", { name: "Scrivi lo status report" }).click();
+  await expect(page).toHaveURL(new RegExp(`/e/${p.key}\\?scheda=stato`));
   await expect(page.getByRole("button", { name: "Nuovo status report" })).toBeVisible();
   await expect(page.getByTestId("chiedi-aggiornamento")).toHaveCount(0);
+
+  // Inviato lo status report, la voce sparisce da «Da fare».
+  const dev = await apiAs(playwright, baseURL!, "dev");
+  const sr = await call<{ id: string; version: number; sections: Record<string, unknown> }>(dev.req, "POST", `/api/v1/projects/${p.key}/status-reports`, {});
+  await call(dev.req, "PATCH", `/api/v1/project-reports/${sr.id}`, { version: sr.version, sections: { ...sr.sections, summary: "Aggiornato per il comitato." }, overall: "green" });
+  await call(dev.req, "POST", `/api/v1/project-reports/${sr.id}/submit`);
+  const todo = await call<{ projects: { kind: string; key?: string }[] }>(dev.req, "GET", "/api/v1/todo");
+  await dev.req.dispose();
+  expect(todo.projects.filter((x) => x.kind === "update_asked" && x.key === p.key)).toHaveLength(0);
 });

@@ -108,7 +108,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
         <p className="m-0 text-[12.5px] break-words">{it.note ? t("dafare.s.sentBack", { by: it.by, note: it.note }) : t("dafare.s.sentBackNoNote", { by: it.by })}</p>
       )}
       {it.kind === "breach" && <p className="m-0 text-[12.5px] text-muted">{t("dafare.s.breach72")}</p>}
-      {(it.kind === "claim" || it.kind === "deliverable") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
+      {(it.kind === "claim" || it.kind === "deliverable" || it.kind === "update_asked") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
       <Actions it={it} onDone={onDone} />
     </Card>
   );
@@ -136,6 +136,8 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
     case "meeting_minutes":
     case "meeting_approve":
       return <Link to="/governance/sedute/$id" params={{ id: it.id }} className={className}>{children}</Link>;
+    case "update_asked":
+      return it.key ? <Link to="/e/$key" params={{ key: it.key }} search={{ scheda: "stato" }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
     case "document":
     case "reading":
       return <Link to="/documenti/$key" params={{ key: it.key ?? it.id }} className={className}>{children}</Link>;
@@ -184,6 +186,7 @@ function Context({ it }: { it: TodoItem }) {
       if (it.context) parts.push(it.context);
       break;
     case "budget":
+    case "update_asked":
       if (it.by) parts.push(t("dafare.s.askedBy", { name: it.by }));
       break;
     case "project_setup":
@@ -309,6 +312,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           {open("ondata.compiti.setup.openRequest")}
         </div>
       );
+    case "update_asked":
+      return open("ondata.compiti.update.write");
     case "risk_assess":
       return open("ondata.compiti.risk.assess");
     case "risk_treat":

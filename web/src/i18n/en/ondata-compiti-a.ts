@@ -50,6 +50,8 @@ export default {
   "ondata.compiti.sec.auditWatch": "Open auditor requests",
   "ondata.compiti.hint.auditWatch": "Read only: the auditor's open requests on the controls in scope, addressed to their owners, with the deadlines.",
 
+  "ondata.compiti.kind.update_asked": "You were asked for an updated status report",
+  "ondata.compiti.update.write": "Write the status report",
   "ondata.compiti.kind.project_setup": "Approved: the project needs setting up",
   "ondata.compiti.kind.risk_assess": "Risk to assess",
   "ondata.compiti.kind.risk_treat": "Treatment to choose",

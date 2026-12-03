@@ -55,7 +55,7 @@ export function FinanceTabs() {
   return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} />;
 }
 
-/** Schede di DevSecOps: Panoramica, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */
+/** Schede di DevSecOps: Panoramica, Rilasci, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */
 export function DevsecopsTabs() {
   const t = useT();
   return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("shell.menu.overview") }} />;

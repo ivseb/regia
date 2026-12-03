@@ -55,6 +55,8 @@ export default {
   "ondata.compiti.sec.auditWatch": "Richieste dell'auditor in corso",
   "ondata.compiti.hint.auditWatch": "In sola lettura: le richieste dell'auditor aperte sui controlli del perimetro, rivolte ai responsabili, con le scadenze.",
 
+  "ondata.compiti.kind.update_asked": "Ti hanno chiesto un aggiornamento dello status report",
+  "ondata.compiti.update.write": "Scrivi lo status report",
   "ondata.compiti.kind.project_setup": "Approvata: il progetto è da impostare",
   "ondata.compiti.kind.risk_assess": "Rischio da valutare",
   "ondata.compiti.kind.risk_treat": "Trattamento da scegliere",

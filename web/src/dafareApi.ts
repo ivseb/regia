@@ -166,6 +166,7 @@ export type TodoItemKind =
   | "resubmit"
   | "claim"
   | "deliverable"
+  | "update_asked"
   | "wp"
   | "test"
   | "vuln"

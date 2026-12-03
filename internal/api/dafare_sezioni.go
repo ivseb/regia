@@ -24,7 +24,8 @@ import (
 //
 //	requests   richieste da far avanzare: da prendere in carico, pronte per l'approvazione, da avviare,
 //	           e quelle rimandate al richiedente (passo da fare in engine/da_avanzare.go)
-//	projects   SAL e deliverable da accettare (PM, o PMO senza PM), work package proposti al team
+//	projects   aggiornamenti dello status report chiesti al PM, SAL e deliverable da accettare (PM, o
+//	           PMO senza PM), work package proposti al team
 //	tests      esecuzioni di test assegnate (come /testing/mine)
 //	security   vulnerabilità assegnate, e quelle scadute senza assegnatario dei team che guido
 //	deadlines  notifiche alle autorità (DORA, NIS2) da inviare e violazioni GDPR da notificare
@@ -127,7 +128,15 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 			reqs, err := s.todoRequests(ctx, tx, actor)
 			return append(asks, reqs...), err
 		}, &out.Requests, &c.Requests, "requests"},
-		{!off["projects"], func() ([]todoItem, error) { return s.todoProjects(ctx, tx, actor) }, &out.Projects, &c.Projects, "projects"},
+		{!off["projects"], func() ([]todoItem, error) {
+			// Prima gli aggiornamenti dello status report chiesti al PM (dafare_aggiornamento.go).
+			asks, err := s.todoUpdateAsks(ctx, tx, actor)
+			if err != nil {
+				return nil, err
+			}
+			items, err := s.todoProjects(ctx, tx, actor)
+			return append(asks, items...), err
+		}, &out.Projects, &c.Projects, "projects"},
 		{!off["testing"], func() ([]todoItem, error) { return s.todoTests(ctx, tx, actor) }, &out.Tests, &c.Tests, "tests"},
 		{!off["devsecops"], func() ([]todoItem, error) { return s.todoSecurity(ctx, tx, actor) }, &out.Security, &c.Security, "security"},
 		{!off["grc"], func() ([]todoItem, error) { return s.todoDeadlines(ctx, tx, actor) }, &out.Deadlines, &c.Deadlines, "deadlines"},

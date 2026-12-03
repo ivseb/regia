@@ -118,6 +118,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
   const devsecops: NavItem[] = readEl
     ? [
         { to: "/devsecops", label: tr("shell.nav.devsecops") },
+        { to: "/rilasci", label: tr("ondata.rilasci.titolo") },
         { to: "/devsecops/aderenza", label: tr("shell.nav.adherence") },
         { to: "/devsecops/metriche", label: tr("shell.nav.metrics") },
         { to: "/devsecops/vulnerabilita", label: tr("shell.nav.vulns") },
@@ -238,7 +239,7 @@ const PORTFOLIO = ["/graduatoria", "/cabina", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
-export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/aderenza", "/devsecops/metriche", "/devsecops/vulnerabilita"];
+export const DEVSECOPS_TABS = ["/devsecops", "/rilasci", "/devsecops/aderenza", "/devsecops/metriche", "/devsecops/vulnerabilita"];
 export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio"];
 
 /**
