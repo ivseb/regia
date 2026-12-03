@@ -10,7 +10,7 @@ export default {
   "configurazione.avvio.tab.modelli": "Modelli",
   "configurazione.avvio.tab.applicato": "Cosa è applicato",
 
-  "configurazione.avvio.intro": "Otto passi per mettere in piedi l'organizzazione. Lo stato di ogni passo lo calcola il sistema da ciò che c'è davvero: non devi spuntare niente.",
+  "configurazione.avvio.intro": "I passi per mettere in piedi l'organizzazione. Lo stato di ogni passo lo calcola il sistema da ciò che c'è davvero: non devi spuntare niente.",
   "configurazione.avvio.progress": "{done} di {total} passi fatti",
   "configurazione.avvio.stato.fatto": "fatto",
   "configurazione.avvio.stato.dafare": "da fare",
