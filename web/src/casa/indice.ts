@@ -28,6 +28,9 @@ type Def = {
   editPerms?: string[];
   /** Sinonimi per la ricerca («chi approva», «obbligatorio», «legale»…), separati da spazi o virgole. */
   keywords?: Key;
+  /** Titolo e descrizione da un'altra area del catalogo (predefiniti: casa.indice.e.<id>.t e .d). */
+  title?: Key;
+  description?: Key;
 };
 
 const DEFS: Def[] = [
@@ -71,6 +74,7 @@ const DEFS: Def[] = [
   { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.gate.k" },
   { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.vulns.k" },
   { id: "policy", goal: "devsecops", to: "/configurazione/devsecops/politica", perms: ["devsecops.admin", "tenant.admin"] },
+  { id: "fornitori", goal: "devsecops", to: "/configurazione/fornitori", perms: ["devsecops.admin", "tenant.admin"], title: "fornitori.indice.title", description: "fornitori.indice.description", keywords: "fornitori.indice.keywords" },
   { id: "dora", goal: "devsecops", to: "/devsecops/metriche", perms: ["element.read"], editPerms: ["devsecops.admin", "tenant.admin"] },
   { id: "rules", goal: "compliance", to: "/conformita", search: { tab: "regole" }, perms: ["grc.read", "grc.admin"], editPerms: ["grc.admin"], keywords: "casa.indice.e.rules.k" },
   { id: "catalogs", goal: "compliance", to: "/conformita", search: { tab: "cataloghi" }, perms: ["grc.read", "grc.admin"], editPerms: ["grc.admin"] },
@@ -126,8 +130,8 @@ export function configEntries(me: Me | undefined | null): ConfigEntry[] {
     id: d.id,
     goal: d.goal,
     goalTitle: goalTitle(d.goal),
-    title: tr(`casa.indice.e.${d.id}.t` as Key),
-    description: tr(`casa.indice.e.${d.id}.d` as Key),
+    title: tr(d.title ?? (`casa.indice.e.${d.id}.t` as Key)),
+    description: tr(d.description ?? (`casa.indice.e.${d.id}.d` as Key)),
     to: d.to,
     search: d.search,
     keywords: d.keywords ? tr(d.keywords) : "",

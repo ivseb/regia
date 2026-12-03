@@ -586,6 +586,8 @@ func (s *Server) Handler() http.Handler {
 	s.releaseRoutes(mux)
 	// DevSecOps, vulnerabilità governate: SLA, ciclo di vita, eccezioni, cruscotto (devsecops_vuln.go).
 	s.vulnRoutes(mux)
+	// DevSecOps: fornitori delegati, affidamenti e portale del fornitore (fornitori.go).
+	s.supplierRoutes(mux)
 	// DevSecOps fase 3: politica centrale della pipeline, aderenza e adozione guidata (devsecops_policy.go).
 	s.policyRoutes(mux)
 	// Knowledge: spazi di documentazione, pagine, versioni, documenti controllati (knowledge.go).
@@ -602,7 +604,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("/", s.spa())
 
-	app := s.base(s.withPrincipal(s.withModules(s.notify(mux))))
+	app := s.base(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux)))))
 	// SCIM (scim.go): token dell'organizzazione, niente sessione né withPrincipal.
 	scim := s.base(s.scimHandler())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -500,6 +500,13 @@ func tenantOAuthOpen(ctx context.Context, tx pgx.Tx) (mcpOn, oauthOn bool, err e
 
 // memberPermissions sono i permessi a livello di tenant del membro (come loadTenant).
 func memberPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
+	var supplier bool
+	if err := tx.QueryRow(ctx, "select coalesce((select member_type = 'supplier' from members where id = $1::uuid), false)", memberID).Scan(&supplier); err != nil {
+		return nil, err
+	}
+	if supplier {
+		return nil, nil // un fornitore non ha permessi dell'organizzazione (loadTenant)
+	}
 	rows, err := tx.Query(ctx, `
 		select distinct unnest(r.permissions)
 		from role_assignments ra

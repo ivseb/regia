@@ -70,7 +70,7 @@ var moduleDefs = []Module{
 		Key: "devsecops", Name: "DevSecOps",
 		Description: "Rilasci, vulnerabilità, metriche di consegna, aderenza della pipeline, connettori GitHub, GitLab e Gitea.",
 		Effect:      "Spariscono pannello, vulnerabilità, metriche e aderenza; le API DevSecOps (anche quelle delle pipeline) rispondono 404.",
-		prefixes:    []string{"devsecops"},
+		prefixes:    []string{"devsecops", "suppliers", "supplier-assignments", "supplier-portal"},
 	},
 	{
 		Key: "grc", Name: "Conformità, rischi e incidenti",

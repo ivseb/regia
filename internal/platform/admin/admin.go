@@ -50,6 +50,13 @@ func invalid(field, msg string) error {
 }
 func conflict(code, msg string) error { return &Error{Status: 409, Code: code, Msg: msg} }
 
+// supplierNoRoles: una persona del fornitore non riceve ruoli né gruppi (migrazione 0231): vede
+// solo le applicazioni affidate al suo fornitore.
+func supplierNoRoles() error {
+	return &Error{Status: 422, Code: "validation.supplier_no_roles", Field: "member_id",
+		Msg: "una persona del fornitore non riceve ruoli né gruppi: vede solo le applicazioni affidate al suo fornitore"}
+}
+
 var (
 	ErrNotFound  = &Error{Status: 404, Code: "admin.not_found", Msg: "elemento inesistente"}
 	ErrLastAdmin = &Error{Status: 409, Code: "admin.last_admin",

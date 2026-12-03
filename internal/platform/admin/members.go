@@ -190,6 +190,9 @@ type NewMember struct {
 	GroupIDs []string `json:"group_ids"`
 	// AccessUntil: scadenza dell'accesso (facoltativa), per esempio per un consulente esterno.
 	AccessUntil *time.Time `json:"access_until"`
+	// SupplierID: la persona è del fornitore indicato (tipo «supplier»). Non arriva dal JSON:
+	// la imposta solo l'API dei fornitori (internal/api/fornitori.go).
+	SupplierID string `json:"-"`
 }
 
 // Link è un link monouso da consegnare alla persona (copiandolo, o per email).
@@ -223,7 +226,14 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 	if in.Type == "" {
 		in.Type = "standard"
 	}
-	if in.Type != "standard" && in.Type != "requester" {
+	supplier := in.SupplierID != ""
+	if supplier {
+		in.Type = "supplier"
+		// Un fornitore non riceve ruoli né gruppi: vede solo il perimetro del suo fornitore.
+		if len(in.RoleIDs) > 0 || len(in.GroupIDs) > 0 {
+			return nil, invalid("role_ids", "una persona del fornitore non riceve ruoli né gruppi")
+		}
+	} else if in.Type != "standard" && in.Type != "requester" {
 		return nil, invalid("member_type", "tipo di membro non valido: membro o richiedente del portale")
 	}
 	if in.Mode != "invite" && in.Mode != "create" {
@@ -283,13 +293,24 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 			}
 			return err
 		}
-		tag, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
+		if supplier {
+			// Niente gruppo «tutti i membri»: comunicazioni e visibilità per gruppo non arrivano al fornitore.
+			if _, err := tx.Exec(ctx, `insert into supplier_members (tenant_id, supplier_id, member_id) values (app_tenant(), $1, $2)`,
+				in.SupplierID, out.MemberID); err != nil {
+				if isFK(err) {
+					return invalid("supplier_id", "fornitore inesistente")
+				}
+				return err
+			}
+		} else {
+			tag, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
 			select app_tenant(), id, $1 from groups where system_kind = 'all_members' or id = any($2::uuid[])`, out.MemberID, groupIDs)
-		if err != nil {
-			return err
-		}
-		if int(tag.RowsAffected()) < len(groupIDs) {
-			return invalid("group_ids", "gruppo inesistente")
+			if err != nil {
+				return err
+			}
+			if int(tag.RowsAffected()) < len(groupIDs) {
+				return invalid("group_ids", "gruppo inesistente")
+			}
 		}
 		if len(roleIDs) == 0 && in.Type == "requester" {
 			// Senza scelta il richiedente del portale ha il suo ruolo. Un membro standard non
@@ -336,7 +357,7 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 		}
 		return a.audit(ctx, tx, action, "member", out.MemberID, map[string]any{
 			"member_type": in.Type, "roles": roleIDs, "groups": groupIDs, "new_account": out.NewAccount, "account": accountID,
-			"access_until": in.AccessUntil})
+			"access_until": in.AccessUntil, "supplier": in.SupplierID})
 	})
 	if err != nil {
 		return nil, err

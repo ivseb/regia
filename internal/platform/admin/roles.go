@@ -243,12 +243,15 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 			return err
 		}
 		if memberID != "" {
-			var status string
-			if err := tx.QueryRow(ctx, "select status from members where id = $1", memberID).Scan(&status); err != nil {
+			var status, typ string
+			if err := tx.QueryRow(ctx, "select status, member_type from members where id = $1", memberID).Scan(&status, &typ); err != nil {
 				return invalid("member_id", "membro inesistente")
 			}
 			if status == "anonymized" {
 				return invalid("member_id", "membro inesistente")
+			}
+			if typ == "supplier" {
+				return supplierNoRoles()
 			}
 		}
 		if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id, group_id) values (app_tenant(), $1, $2, $3, $4)",

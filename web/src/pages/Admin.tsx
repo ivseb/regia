@@ -49,6 +49,7 @@ const TYPE_LABELS: Record<string, string> = {
   get guest() { return tr("configurazione.admin.memberType.guest"); },
   get auditor() { return tr("configurazione.admin.memberType.auditor"); },
   get service() { return tr("configurazione.admin.memberType.service"); },
+  get supplier() { return tr("fornitori.memberType"); },
 };
 const STATUS_LABELS: Record<string, string> = {
   get invited() { return tr("configurazione.admin.status.invited"); },

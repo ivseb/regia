@@ -1,0 +1,193 @@
+// Fornitori delegati (internal/api/fornitori.go, pages/fornitori/): l'amministratore crea un fornitore,
+// gli affida un'applicazione e ne invita una persona; la scheda dell'applicazione dice a chi è affidata.
+// La persona del fornitore entra con il secondo fattore (obbligatorio), vede solo l'applicazione affidata
+// e le sue vulnerabilità, ne prende in carico una, e da un indirizzo interno torna al suo portale.
+// Il portale non chiama API fuori dal perimetro: nessuna risposta 404 «perimeter.outside».
+import { test, expect, type Page, type Response } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import { createRequire } from "node:module";
+import { PASSWORD, apiAs, call, login, scegli, uniq } from "./fixtures";
+
+// axe-core (come a11y.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+test.use({ bypassCSP: true });
+
+/** Violazioni gravi (serious, critical) delle regole WCAG 2.1 A e AA nella pagina. */
+async function axeSerious(page: Page): Promise<{ id: string; targets: string[][] }[]> {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => {
+    // @ts-expect-error axe è globale dopo addScriptTag
+    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    return r.violations
+      .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+  });
+}
+
+/** Codice TOTP (RFC 6238: SHA-1, 6 cifre, 30 s) per la chiave base32 mostrata all'attivazione. */
+function totp(secretB32: string, step = Math.floor(Date.now() / 1000 / 30)) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of secretB32.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(step));
+  const h = createHmac("sha1", key).update(msg).digest();
+  const off = h[h.length - 1] & 0x0f;
+  return String((h.readUInt32BE(off) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fornitore", async ({ page, browser, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
+  const code = `FN${tag}`;
+  const appName = uniq("Sinistri web");
+  const supplierName = uniq("Nordsoft");
+  const cveHigh = `CVE-2026-9${tag.replace(/\D/g, "").padEnd(4, "1").slice(0, 4)}1`;
+  const cveCrit = `CVE-2026-9${tag.replace(/\D/g, "").padEnd(4, "1").slice(0, 4)}2`;
+
+  // --- Dati: un'applicazione nuova con un servizio in produzione e due vulnerabilità (alta e critica).
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  await call(req, "POST", "/api/v1/architecture/applications/import", {
+    csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${appName};alta;no;personali;Team ${code};\n`,
+  });
+  const apps = await call<{ items: { key: string; code: string }[] }>(req, "GET", `/api/v1/architecture/applications?q=${encodeURIComponent(appName)}`);
+  const appKey = apps.items.find((a) => a.code === code)!.key;
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  const service = { name: `svc-${code.toLowerCase()}`, repository: `fornitori/${code.toLowerCase()}`, application: code };
+  const now = new Date().toISOString();
+  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at: now });
+  const match = (id: string, severity: string, pkg: string) => ({
+    vulnerability: { id, severity, fix: { versions: ["1.0.1"], state: "fixed" } },
+    artifact: { name: pkg, version: "1.0.0", type: "npm", purl: `pkg:npm/${pkg}@1.0.0` },
+  });
+  await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
+    format: "regia.devsecops/v1", service, version: "1.0.0", scanned_at: now,
+    report: { matches: [match(cveHigh, "High", "express"), match(cveCrit, "Critical", "lodash")] },
+  });
+  await ci.dispose();
+  await expect
+    .poll(async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?application=${appKey}&stage=all`)).total, { timeout: 20_000 })
+    .toBe(2);
+
+  // --- L'amministratore crea il fornitore, affida l'applicazione e invita una persona.
+  await login(page, "admin");
+  await page.goto("/configurazione/fornitori");
+  await expect(page.getByRole("heading", { name: "Fornitori e affidamenti", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Nuovo fornitore" }).click();
+  const panel = page.getByTestId("pannello-fornitore");
+  await panel.getByLabel("Nome").fill(supplierName);
+  await panel.getByRole("button", { name: "Aggiungi il fornitore" }).click();
+  await expect(panel.getByRole("heading", { name: supplierName })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Affida un'applicazione" }).click();
+  await scegli(panel.getByRole("combobox", { name: "Applicazione del catalogo" }), new RegExp(code), { cerca: appName });
+  const ends = panel.getByLabel("Fine dell'affidamento");
+  const proposed = await ends.inputValue();
+  expect(proposed).toMatch(/^\d{4}-\d{2}-\d{2}$/); // proposta: tra sei mesi
+  await panel.getByRole("button", { name: "Affida", exact: true }).click();
+  const [y, m, d] = proposed.split("-");
+  const endIt = `${d}/${m}/${y}`;
+  await expect(panel.getByTestId("affidamento").filter({ hasText: appName })).toContainText(`In corso fino al ${endIt}`);
+  await page.waitForLoadState("networkidle");
+  expect(await axeSerious(page), "accessibilità della gestione dei fornitori").toEqual([]);
+
+  const email = `${uniq("fornitore").replace(" ", "-")}@demo.test`;
+  const person = `Paolo ${tag}`;
+  await panel.getByRole("button", { name: "Invita una persona" }).click();
+  await panel.getByLabel("Email").fill(email);
+  await panel.getByLabel("Nome e cognome").fill(person);
+  await panel.getByRole("button", { name: "Invita", exact: true }).click();
+  const link = await panel.locator("code.select-all").innerText();
+  const inviteToken = link.trim().split("/").pop()!;
+  const anon = await playwright.request.newContext({ baseURL });
+  await call(anon, "POST", `/api/v1/auth/invitations/${inviteToken}/accept`, { display_name: person, password: PASSWORD });
+  await anon.dispose();
+
+  // --- Nella scheda dell'applicazione: «Affidata a … fino al …», con il collegamento alla gestione.
+  await page.goto(`/e/${appKey}`);
+  const line = page.getByTestId("affidata-a");
+  await expect(line).toContainText(`Affidata a ${supplierName} fino al ${endIt}`);
+  await expect(line.getByRole("link", { name: "Gestisci" })).toBeVisible();
+  await req.dispose();
+
+  // --- La persona del fornitore entra: password, poi attivazione del secondo fattore.
+  const ctx = await browser.newContext({ bypassCSP: true });
+  const sp = await ctx.newPage();
+  const outside: string[] = [];
+  sp.on("response", (r: Response) => {
+    // 401 è la richiesta di /me prima dell'accesso; tutto il resto deve rispondere bene.
+    if (r.url().includes("/api/") && r.status() >= 400 && r.status() !== 401) outside.push(`${r.status()} ${r.request().method()} ${r.url()} @ ${sp.url()}`);
+  });
+  await sp.goto("/");
+  await sp.getByLabel("Email").fill(email);
+  await sp.getByLabel("Password").fill(PASSWORD);
+  await sp.getByRole("button", { name: "Accedi", exact: true }).click();
+  await expect(sp.getByRole("heading", { name: "Attiva la verifica in due passaggi" })).toBeVisible();
+  await expect(sp.getByRole("img", { name: /Codice QR/ })).toBeVisible();
+  const secret = (await sp.locator("code.select-all").innerText()).replace(/\s/g, "");
+  await sp.getByLabel("Codice a 6 cifre").fill(totp(secret));
+  await sp.getByRole("button", { name: "Conferma e accedi" }).click();
+  await expect(sp.getByRole("heading", { name: "Autenticazione a due fattori attiva" })).toBeVisible();
+  await sp.getByRole("button", { name: "Continua" }).first().click();
+
+  // Il suo portale: il nome del fornitore, la frase sul perimetro, solo l'applicazione affidata.
+  await expect(sp).toHaveURL(/\/fornitore$/);
+  await expect(sp.getByRole("heading", { name: supplierName, level: 1 })).toBeVisible();
+  await expect(sp.getByText("Vedete solo le applicazioni che l'azienda vi ha affidato.")).toBeVisible();
+  const table = sp.getByTestId("applicazioni-affidate");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table).toContainText(appName);
+  await expect(table).toContainText(`Team ${code}`);
+
+  // Solo le vulnerabilità dell'applicazione affidata: l'alta e la critica.
+  const rows = sp.getByTestId("problema");
+  await expect(rows).toHaveCount(2);
+  const high = rows.filter({ hasText: cveHigh });
+  const crit = rows.filter({ hasText: cveCrit });
+  await expect(high).toContainText(`${appName} · Falla alta in express`);
+  await expect(high).toContainText("Nessuno ci lavora ancora");
+  await expect(high).toContainText(/Restano \d+ (ore|giorni)|Scade entro un'ora/);
+  // La critica il fornitore non la chiude: niente «Risolta», e la frase che lo spiega.
+  await expect(crit.getByText(/le chiude chi ne risponde nell'azienda/)).toBeVisible();
+
+  await sp.waitForLoadState("networkidle");
+  expect(await axeSerious(sp), "accessibilità del portale del fornitore").toEqual([]);
+
+  // Prende in carico l'alta.
+  await high.getByRole("button", { name: "Prendo io" }).click();
+  await expect(sp.getByRole("status").getByText("Fatto: risulta presa in carico da te.")).toBeVisible();
+  await expect(high).toContainText(`Presa in carico da ${person}`);
+  await expect(high.getByRole("button", { name: "Risolta" })).toBeVisible();
+  await expect(crit.getByRole("button", { name: "Risolta" })).toHaveCount(0);
+
+  // Il dettaglio: in parole, con i dettagli tecnici in fondo.
+  await high.getByRole("link", { name: new RegExp(appName) }).click();
+  await expect(sp.getByRole("heading", { name: "Falla alta in express", level: 1 })).toBeVisible();
+  await expect(sp.getByText(`Presa in carico da ${person}`)).toBeVisible();
+  await expect(sp.getByText(cveHigh)).toBeVisible();
+
+  // Gli indirizzi dell'applicazione interna riportano al portale.
+  for (const path of ["/lavoro", "/devsecops", "/configurazione/fornitori"]) {
+    await sp.goto(path);
+    await expect(sp).toHaveURL(/\/fornitore$/);
+    await expect(sp.getByRole("heading", { name: supplierName, level: 1 })).toBeVisible();
+  }
+
+  // Il link a un'applicazione affidata (per esempio da un'email) apre i suoi problemi.
+  await sp.goto(`/e/${appKey}`);
+  await expect(sp).toHaveURL(new RegExp(`/fornitore\\?app=${appKey}$`));
+  await expect(sp.getByText(`Solo ${appName}`)).toBeVisible();
+  await expect(rows).toHaveCount(2);
+
+  // Avvisi e profilo funzionano con le sole API consentite.
+  await sp.getByRole("link", { name: "Avvisi" }).click();
+  await expect(sp.getByRole("heading", { name: "Avvisi", level: 1 })).toBeVisible();
+  await sp.getByRole("link", { name: "Profilo e accesso" }).click();
+  await expect(sp.getByText("Autenticazione a due fattori").first()).toBeVisible();
+  await expect(sp.getByText(/attiva/).first()).toBeVisible();
+
+  expect(outside, "chiamate fuori dal perimetro del fornitore").toEqual([]);
+  await ctx.close();
+});

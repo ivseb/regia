@@ -5,6 +5,7 @@
 //   con l'ancora #modifica-rto, #modifica-rpo o #modifica-funzione-critica (continuityModel.ts).
 // - G32: «Dati» è una scelta guidata (DatiApplicazione.tsx).
 // - F19: i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
+// - Fornitori delegati: «Affidata a Nordsoft fino al 30/06/2027» (fornitori/AffidataA.tsx).
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -21,6 +22,7 @@ import { DataKindsPicker, dataText, joinKinds } from "./DatiApplicazione";
 
 type App = NonNullable<ElementDetail["application"]>;
 
+const AffidataA = lazy(() => import("./fornitori/AffidataA").then((m) => ({ default: m.AffidataA })));
 const ContinuityBlock = lazy(() => import("./continuita/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })));
 
 // Valori suggeriti per l'hosting: sono dati salvati così come sono (la privacy e i filtri li leggono),
@@ -88,6 +90,11 @@ export function ApplicationFacts({ app }: { app: App }) {
               </div>
             ))}
           </dl>
+        )}
+        {!editing && app.key && (
+          <Suspense fallback={null}>
+            <AffidataA appKey={app.key} />
+          </Suspense>
         )}
         {saved && !editing && (
           <p role="status" className="m-0 text-[12.5px] text-muted">

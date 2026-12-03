@@ -34,6 +34,8 @@ const AssistantPanel = lazy(() => import("./pages/Assistente").then((m) => ({ de
 const VisitaGuidata = lazy(() => import("./pages/VisitaGuidata").then((m) => ({ default: m.VisitaGuidata })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
 const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
+// Portale del fornitore (pages/fornitori/Portale.tsx): un guscio suo, che non chiama le API interne.
+const SupplierShell = lazy(() => import("./pages/fornitori/Portale").then((m) => ({ default: m.SupplierShell })));
 
 export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: api.me });
@@ -55,6 +57,16 @@ export function Root() {
   if (me.error) return <div className="p-8"><ErrorNote error={me.error} /></div>;
   // Portale del richiedente (piano, passo 14): i membri «requester» non vedono i menu interni.
   if (me.data!.active_tenant?.member_type === "requester") return <PortalShell me={me.data!}><Outlet /></PortalShell>;
+  // Persone dei fornitori delegati: solo il loro portale (/fornitore), con le API che il server lascia passare.
+  if (me.data!.active_tenant?.member_type === "supplier") {
+    return (
+      <Suspense fallback={null}>
+        <SupplierShell me={me.data!}>
+          <Outlet />
+        </SupplierShell>
+      </Suspense>
+    );
+  }
   return <Shell me={me.data!}><Outlet /></Shell>;
 }
 
@@ -580,7 +592,7 @@ function pageTitleFor(path: string, pages: NavItem[]): string | null {
   return null;
 }
 
-function ThemeSwitch() {
+export function ThemeSwitch() {
   const t = useT();
   const [theme, setTheme] = useState<Theme>(getTheme());
   const opts: { v: Theme; label: string }[] = [

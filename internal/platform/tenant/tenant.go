@@ -170,7 +170,7 @@ type MemberInput struct {
 	Email      string
 	Name       string
 	Password   string   // solo se l'account non esiste ancora
-	MemberType string   // standard (default) | requester | guest | auditor
+	MemberType string   // standard (default) | requester | guest | auditor | supplier (poi supplier_members)
 	Roles      []string // chiavi dei ruoli di tenant, es. editor, finance
 	Groups     []string // nomi dei gruppi, es. "Demand management"
 }
@@ -215,6 +215,7 @@ func AddMember(ctx context.Context, d *db.DB, in MemberInput) (memberID string, 
 			}
 			return err
 		}
+		// Una persona del fornitore non entra nei gruppi (il database la scarta: migrazione 0231).
 		if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
 			select $1, id, $2 from groups where system_kind = 'all_members' or name = any($3)`, tenantID, memberID, in.Groups); err != nil {
 			return err

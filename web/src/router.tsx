@@ -591,6 +591,43 @@ export const portalRequestRoute = createRoute({
   },
 });
 const progressConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avanzamento", component: ProgressConfig });
+// Fornitori delegati (internal/api/fornitori.go): gestione in Configurazione (?sel=<id> o «nuovo») e
+// portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portale.tsx).
+const FornitoriPage = lazyRouteComponent(() => import("./pages/fornitori/Gestione"), "FornitoriPage");
+const FornitoreHome = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreHome");
+const FornitoreProblema = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreProblema");
+const FornitoreAvvisi = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreAvvisi");
+const FornitoreProfilo = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreProfilo");
+export const fornitoriRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/configurazione/fornitori",
+  validateSearch: (s: Record<string, unknown>): { sel?: string } => ({ sel: str(s.sel) }),
+  component: function FornitoriRoute() {
+    const { sel } = fornitoriRoute.useSearch();
+    return <FornitoriPage selected={sel} />;
+  },
+});
+export const fornitoreRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/fornitore",
+  // ?app=<chiave>: solo i problemi di un'applicazione affidata.
+  validateSearch: (s: Record<string, unknown>): { app?: string } => ({ app: str(s.app) }),
+  component: function FornitoreRoute() {
+    const { app } = fornitoreRoute.useSearch();
+    return <FornitoreHome app={app} />;
+  },
+});
+const fornitoreProblemaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/fornitore/problemi/$id",
+  component: function FornitoreProblemaRoute() {
+    const { id } = fornitoreProblemaRoute.useParams();
+    return <FornitoreProblema key={id} id={id} />;
+  },
+});
+const fornitoreAvvisiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/fornitore/avvisi", component: FornitoreAvvisi });
+const fornitoreProfiloRoute = createRoute({ getParentRoute: () => rootRoute, path: "/fornitore/profilo", component: FornitoreProfilo });
+const fornitoriRoutes = [fornitoriRoute, fornitoreRoute, fornitoreProblemaRoute, fornitoreAvvisiRoute, fornitoreProfiloRoute];
 const PortalCatalogConfig = lazyRouteComponent(() => import("./pages/PortalCatalogConfig"), "PortalCatalogConfig");
 const portalCatalogConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/portale", component: PortalCatalogConfig });
 const ChiApprovaPage = lazyRouteComponent(() => import("./pages/chiApprova/ChiApprovaPage"), "ChiApprovaPage");
@@ -1271,6 +1308,7 @@ export const router = createRouter({
     ...workRoutes,
     ...tempoRoutes,
     ...progressRoutes,
+    ...fornitoriRoutes,
     ...requirementRoutes,
     ...accessRoutes,
     githubRoute,

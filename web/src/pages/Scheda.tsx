@@ -23,6 +23,8 @@ import { sentence, withoutBlocked } from "./blocco";
 const RequestProjectBorn = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBorn })));
 // Il blocco «Continuità» dell'applicazione, con il suo modulo.
 const ContinuityBlock = lazy(() => import("./continuita/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })));
+// Fornitore delegato a cui è affidata l'applicazione (fornitori/AffidataA.tsx).
+const AffidataA = lazy(() => import("./fornitori/AffidataA").then((m) => ({ default: m.AffidataA })));
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
 export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
@@ -645,6 +647,9 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
           ))}
         </dl>
         {!s.team && s.owners.length === 0 && <p className="m-0 text-muted">{t("scheda.app.ownersNone")}</p>}
+        <Suspense fallback={null}>
+          <AffidataA appKey={s.key} />
+        </Suspense>
       </Block>
       {/* «Continuità» nella sintesi, dove si arriva (seconda verifica per compiti, ondata B): le
           capability servite con la loro BIA, «Apri» e «Avvia la BIA». Con il modulo spento non c'è. */}

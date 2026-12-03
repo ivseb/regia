@@ -28,6 +28,9 @@ type VulnFilter struct {
 	Sort        string
 	Limit       int
 	Offset      int
+	// Scoped limita alle applicazioni Apps (il perimetro di un fornitore): vuoto = nessuna.
+	Scoped bool
+	Apps   []string
 }
 
 // where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
@@ -40,6 +43,13 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		return "$" + strconv.Itoa(first+len(args)-1)
 	}
 	cond = append(cond, "f.severity <> 'info'")
+	if fl.Scoped {
+		apps := fl.Apps
+		if apps == nil {
+			apps = []string{}
+		}
+		cond = append(cond, "f.application_element_id = any("+arg(apps)+"::uuid[])")
+	}
 	if fl.Team == "none" {
 		cond = append(cond, "f.team_id is null")
 	} else if fl.Team != "" {

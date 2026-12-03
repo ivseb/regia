@@ -269,6 +269,12 @@ func (s *Service) fallbackTenant(ctx context.Context, p *Principal) error {
 // loadTenant carica i permessi del membro nel tenant: ruoli assegnati direttamente
 // o tramite gruppo, a livello di tenant (i ruoli per spazio arrivano con gli spazi).
 func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) error {
+	if m.MemberType == "supplier" {
+		// Un fornitore non ha permessi dell'organizzazione: vede solo il suo perimetro (portale
+		// del fornitore, internal/api/fornitori.go), anche se qualcuno gli avesse dato un ruolo.
+		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, nil
+		return nil
+	}
 	return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			select distinct unnest(r.permissions)

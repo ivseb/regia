@@ -169,6 +169,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
           { to: "/configurazione/gate", label: tr("shell.nav.gate") },
           { to: "/configurazione/vulnerabilita", label: tr("shell.nav.vulnCfg") },
           { to: "/configurazione/devsecops/politica", label: tr("shell.nav.policy") },
+          // Fornitori delegati: applicazioni affidate con una data di fine (pages/fornitori/Gestione.tsx).
+          { to: "/configurazione/fornitori", label: tr("fornitori.nav") },
         ]
       : []),
     // Persone e accessi, moduli e webhook (tenant.admin), Registro di audit (audit.read): piano, passo 15.

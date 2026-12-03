@@ -318,6 +318,13 @@ func (s *Service) AddGroupMember(ctx context.Context, a Actor, groupID, memberID
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
+		var supplier bool
+		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id = $1 and member_type = 'supplier')", memberID).Scan(&supplier); err != nil {
+			return err
+		}
+		if supplier {
+			return supplierNoRoles()
+		}
 		tag, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
 			select app_tenant(), $1, m.id from members m where m.id = $2 and m.status <> 'anonymized'
 			on conflict do nothing`, groupID, memberID)

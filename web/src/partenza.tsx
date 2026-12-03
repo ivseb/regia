@@ -1,6 +1,7 @@
 // La pagina iniziale («/»), dalla verifica per compiti: ognuno parte dal proprio lavoro. «Da fare» ha in
 // testa «Per Regia sei» con il primo passo e la pagina da cui partire; solo il demand manager parte
-// dalle richieste, che sono il suo lavoro. Il revisore parte dal suo spazio, il richiedente dal portale.
+// dalle richieste, che sono il suo lavoro. Il revisore parte dal suo spazio, il richiedente dal portale,
+// la persona di un fornitore dal portale del fornitore.
 // Prima tutti tranne l'auditor arrivavano sull'elenco delle richieste, che a molti non dice niente.
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,6 +13,8 @@ import { useMe } from "./shell";
 /** Dove parte la persona; null senza sessione (si mostra l'accesso, poi si torna qui). */
 export async function startPath(me: Me | null | undefined): Promise<string | null> {
   if (!me?.active_tenant) return null;
+  // Le persone dei fornitori hanno solo il loro portale: nessun'altra API risponde loro.
+  if (me.active_tenant.member_type === "supplier") return "/fornitore";
   if (isAuditorProfile(me) && moduleOn(me, "grc")) return "/audit-spazio";
   if (me.active_tenant.member_type === "requester") return "/portale";
   // Senza la domanda accesa (per esempio un'organizzazione di una persona sola) si parte da «Da fare».
