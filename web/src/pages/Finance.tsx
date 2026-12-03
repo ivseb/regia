@@ -27,8 +27,7 @@ import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, type SourceLine } from "./budget/BudgetSource";
-import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, kindLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
-import { crumbs } from "../crumbs";
+import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
@@ -46,7 +45,7 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
   const forbidden = ov.error instanceof ApiError && ov.error.status === 403;
   return (
     <>
-      <PageHeader path={crumbs("demand", "finance")} title={t("budget.fin.budgetECosti")} />
+      <PageHeader path={t("accordatura.b.crumb.finance")} title={t("accordatura.b.finance.title")} />
       <FinanceTabs />
       <div role="tablist" aria-label={t("budget.fin.sezione")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 pt-1 md:px-7">
         {TABS.map((k) => (
@@ -262,7 +261,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                     <span className="min-w-0 break-words">{b.element_title}</span>
                   </span>
                 </Td>
-                <Td mono>v{b.version} <span className="font-sans text-muted">{kindLabel(b.kind)}</span></Td>
+                <Td mono>{versionLabel(b.version, b.kind)}</Td>
                 <Td><Status s={b.status} /></Td>
                 <Td right mono>{money(b.total_cents, cur)}</Td>
                 <Td right mono hide="hidden md:table-cell">{b.effective_cents !== b.total_cents ? money(b.effective_cents, cur) : "—"}</Td>
@@ -450,7 +449,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="m-0 text-[17px] font-bold">
           <Link to="/e/$key" params={{ key: d.element_key }} className="font-mono text-accent no-underline hover:underline">{d.element_key}</Link>{" "}
-          v{d.version} · {kindLabel(d.kind)}
+          {versionLabel(d.version, d.kind)}
         </h3>
         <Status s={d.status} />
         <button className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={onClose}>{t("budget.fin.chiudi")}</button>

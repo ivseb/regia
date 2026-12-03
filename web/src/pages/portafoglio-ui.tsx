@@ -46,13 +46,13 @@ function PageTabs({ paths, label, labels = {} }: { paths: string[]; label: strin
 /** Schede del portafoglio: Graduatoria, Cabina di portafoglio, Governance. */
 export function PortfolioTabs() {
   const t = useT();
-  return <PageTabs paths={["/graduatoria", "/cabina", "/governance"]} label={t("shell.menu.portfolio")} />;
+  return <PageTabs paths={["/graduatoria", "/cabina", "/governance"]} label={t("shell.menu.portfolio")} labels={{ "/graduatoria": t("accordatura.b.tab.ranking"), "/cabina": t("accordatura.b.tab.cabina"), "/governance": t("accordatura.b.tab.committees") }} />;
 }
 
 /** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */
 export function FinanceTabs() {
   const t = useT();
-  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} />;
+  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
 /** Schede di DevSecOps: Panoramica, Rilasci, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */

@@ -47,6 +47,8 @@ type ProjectInput struct {
 	ProgramID string `json:"program_id"`
 	// NoPhases: nessuna fase di partenza (per esempio il progetto di una persona sola).
 	NoPhases bool `json:"no_phases"`
+	// ManagerID: il project manager scelto alla creazione; vuoto = chi crea.
+	ManagerID string `json:"manager_id"`
 }
 
 // CreateProject crea un progetto da zero: obblighi, manutenzioni, progetti imposti dall'alto, home lab.
@@ -58,9 +60,13 @@ func (s *Service) CreateProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	// Chi crea il progetto ne è il PM, finché non lo cambia.
-	if actor.MemberID != "" {
-		if err := engine.SetStakeholder(ctx, tx, actor, el.ID, "project_manager", actor.MemberID, "", false); err != nil {
+	// Il PM è quello scelto; senza scelta, chi crea il progetto, finché non lo cambia.
+	pm := in.ManagerID
+	if pm == "" {
+		pm = actor.MemberID
+	}
+	if pm != "" {
+		if err := engine.SetStakeholder(ctx, tx, actor, el.ID, "project_manager", pm, "", false); err != nil {
 			return nil, err
 		}
 	}

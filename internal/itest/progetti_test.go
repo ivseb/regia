@@ -166,6 +166,9 @@ func TestProjects(t *testing.T) {
 	if view["progress"] != 50.0 || view["progress_source"] != "epics" || len(view["epics"].([]any)) != 1 {
 		t.Fatalf("avanzamento dall'epic: %v %v %v", view["progress"], view["progress_source"], view["epics"])
 	}
+	// Con l'epic già sulla board il modo di consegna non si cambia (lo stesso modo resta ammesso).
+	admin.do("PATCH", "/api/v1/plan-items/"+wpFE["id"].(string), map[string]any{"delivery_mode": "waterfall"}, http.StatusUnprocessableEntity)
+	admin.do("PATCH", "/api/v1/plan-items/"+wpFE["id"].(string), map[string]any{"delivery_mode": "agile"}, http.StatusOK)
 	// Progetto: 50% sul frontend (10 giorni) e 0% sul backend (5 giorni) → 33,3%.
 	ov := admin.do("GET", "/api/v1/projects/"+projKey+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)
 	if ov["progress"] != 33.3 || ov["work_packages"] != 2.0 {
@@ -238,6 +241,8 @@ func TestProjects(t *testing.T) {
 	if dv["progress"] != 62.5 || dv["progress_source"] != "activities" {
 		t.Fatalf("avanzamento a cascata: %v %v", dv["progress"], dv["progress_source"])
 	}
+	// Con le attività già nel piano il work package a cascata non cambia modo.
+	admin.do("PATCH", "/api/v1/plan-items/"+design["id"].(string), map[string]any{"delivery_mode": "agile"}, http.StatusUnprocessableEntity)
 	// Ore dal timesheet aziendale: un profilo CSV dei costi riconosce l'attività per chiave (prova senza salvare).
 	csvRun := admin.do("POST", "/api/v1/finance/imports", map[string]any{"file_name": "timesheet.csv",
 		"csv": "attivita;data;importo\n" + req1["key"].(string) + ";2027-01-05;350,00\n",

@@ -589,7 +589,7 @@ export type ProgramSummary = {
   late: number;
 };
 
-export type NewProject = { title: string; body_text?: string; template?: Template; start?: string; end?: string; deadline?: string; program_id?: string; no_phases?: boolean };
+export type NewProject = { title: string; body_text?: string; template?: Template; start?: string; end?: string; deadline?: string; program_id?: string; no_phases?: boolean; manager_id?: string };
 
 export type DepInput = { ref: string; kind?: DepKind; lag?: number };
 

@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 )
@@ -392,6 +393,11 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.Mode != nil && !slices.Contains(Modes, *in.Mode) {
 		return nil, engine.InvalidCode("validation.projects.mode", "delivery_mode", "modo di consegna non ammesso (agile, waterfall, supplier)")
 	}
+	if in.Mode != nil && el.TypeKey == TypeWorkPackage {
+		if err := modeChangeAllowed(ctx, tx, el.ID, *in.Mode); err != nil {
+			return nil, err
+		}
+	}
 	if in.PhaseID != nil {
 		if err := validPhase(ctx, tx, projectID, *in.PhaseID); err != nil {
 			return nil, err
@@ -756,4 +762,36 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	return out, nil
+}
+
+// modeChangeAllowed: il modo di consegna di un work package non si cambia quando il lavoro del modo
+// attuale esiste già: un'epic sulla board (agile) o delle attività (a cascata) resterebbero senza
+// padrone. Ammesso se il modo non cambia o se non c'è ancora nulla da perdere.
+func modeChangeAllowed(ctx context.Context, tx pgx.Tx, wpID, next string) error {
+	var cur string
+	if err := tx.QueryRow(ctx, "select delivery_mode from ext_work_package where element_id = $1", wpID).Scan(&cur); err != nil {
+		return err
+	}
+	if cur == next {
+		return nil
+	}
+	switch cur {
+	case ModeAgile:
+		ids, err := work.EpicsOfWorkPackage(ctx, tx, wpID)
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			return engine.InvalidCode("validation.projects.mode_locked_epic", "delivery_mode", "il work package ha già un'epic sulla board: il modo di consegna non si cambia")
+		}
+	case ModeWaterfall:
+		var n int
+		if err := tx.QueryRow(ctx, "select count(*) from ext_plan_activity where work_package_id = $1", wpID).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return engine.InvalidCode("validation.projects.mode_locked_activities", "delivery_mode", "il work package ha già delle attività: il modo di consegna non si cambia")
+		}
+	}
+	return nil
 }

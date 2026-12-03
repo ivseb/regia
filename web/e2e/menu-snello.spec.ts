@@ -32,7 +32,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "Portafoglio", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Portafoglio" });
   await expect(tabs.getByRole("link")).toHaveCount(3);
-  await tabs.getByRole("link", { name: "Cabina di portafoglio" }).click();
+  await tabs.getByRole("link", { name: "Cabina", exact: true }).click();
   await expect(page).toHaveURL(/\/cabina$/);
   await expect(page.getByRole("heading", { name: "Cabina di portafoglio", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
@@ -40,7 +40,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   // Finanza e budget: due schede.
   await nav.getByRole("link", { name: "Finanza e budget", exact: true }).click();
   await expect(page).toHaveURL(/\/finanza/);
-  await page.getByRole("navigation", { name: "Finanza e budget" }).getByRole("link", { name: "Budget", exact: true }).click();
+  await page.getByRole("navigation", { name: "Finanza e budget" }).getByRole("link", { name: "Budget per area", exact: true }).click();
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
 

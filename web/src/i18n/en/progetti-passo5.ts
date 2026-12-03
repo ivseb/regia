@@ -14,7 +14,7 @@ export default {
   "progetti.passo5.budget.consumption": "{pct}% of planned",
   "progetti.passo5.budget.forecast": "Forecast at completion",
   "progetti.passo5.budget.versions": "Budget versions of the project and its requests",
-  "progetti.passo5.budget.version": "Budget {year} · v{version} · {kind}",
+  "progetti.passo5.budget.version": "Budget {year} · {version}",
   "progetti.passo5.budget.ofApproved": "of {amount}",
 
   "progetti.passo5.scope.title": "Scope changed from the baseline",

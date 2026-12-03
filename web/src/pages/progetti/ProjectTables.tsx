@@ -113,13 +113,12 @@ function AddWorkPackage({ refKey }: { refKey: string }) {
   );
 }
 
-/** In testa alla scheda: come un work package diventa lavoro, e perché le chiavi sono della serie PRJ. */
+/** In testa alla scheda: come un work package diventa lavoro. */
 function WorkPackagesHow() {
   const t = useT();
   return (
     <div className="flex max-w-3xl flex-col gap-1 border-l-2 border-accent pl-3 text-[13px]" data-testid="wp-come">
       <p className="m-0">{t("progetti.tables.wpHow")}</p>
-      <p className="m-0 text-[12.5px] text-muted">{t("progetti.tables.wpKeys")}</p>
     </div>
   );
 }
@@ -256,7 +255,18 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const items = q.data.items.filter((i) => i.kind === "milestone");
-  if (items.length === 0) return <EmptyState title={t("progetti.tables.msEmptyTitle")} text={t("progetti.tables.msEmptyText")} />;
+  if (items.length === 0)
+    return (
+      <EmptyState
+        title={t("progetti.tables.msEmptyTitle")}
+        text={t("progetti.tables.msEmptyText")}
+        action={
+          <Link to="/e/$key" params={{ key: refKey }} search={{ scheda: "piano" }} className="btn btn-primary touch-44 no-underline" data-testid="ms-apri-piano">
+            {t("accordatura.b.ms.openPlan")}
+          </Link>
+        }
+      />
+    );
   const phase = new Map(q.data.phases.map((p) => [p.id, p.name]));
   const none = t("progetti.common.none");
   // Il ritardo lo dice il server (stessa funzione della Panoramica): qui si legge.

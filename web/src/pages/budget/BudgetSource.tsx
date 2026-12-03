@@ -9,7 +9,7 @@ import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
 import { ErrorNote } from "../../ui";
 import { ConfirmButton } from "../adminUi";
-import { statusLabel, kindLabel } from "../finance-ui";
+import { statusLabel, versionLabel } from "../finance-ui";
 import { mny } from "./budget-ui";
 
 /** Una riga del budget: mese «AAAA-MM» (vuoto = tutto l'esercizio) e importo in centesimi. */
@@ -157,7 +157,7 @@ export function NodeBudgets({ node, cur }: { node: AllocationNode; cur: string }
             </span>
             <span className="text-right font-mono tabular" title={t("budget.link.col.total")}>{mny(b.total_cents, cur)}</span>
             <span className="text-[12px] text-muted">
-              v{b.version} · {kindLabel(b.kind)} · <span data-status={b.status}>{statusLabel(b.status)}</span>
+              {versionLabel(b.version, b.kind)} · <span data-status={b.status}>{statusLabel(b.status)}</span>
             </span>
             <span className="text-right text-[12px] text-muted">
               {t("budget.link.col.committed")} <span className="font-mono tabular">{mny(b.committed_cents, cur)}</span>

@@ -76,7 +76,6 @@ export default {
   "progetti.tables.loadError": "The table could not be loaded.",
   "progetti.tables.wpEmptyTitle": "No work packages",
   "progetti.tables.wpHow": "Each work package is a piece of the project given to a team, a person or a supplier. Open it, choose who delivers it and involve them. When the team accepts it, an agile work package gets an epic on the team's board, where the stories are created; a waterfall one is split into activities; with a supplier you follow progress claims and deliverables. Under each title, «Next step» says what is missing and takes you where it is done.",
-  "progetti.tables.wpKeys": "PRJ-… keys belong to the same series as projects: every plan item (project, work package, activity, milestone) has its own, and the title says what it is.",
   "progetti.tables.wpAdd": "Add a work package",
   "progetti.tables.wpAddTitle": "Work package name",
   "progetti.tables.wpAddMode": "Delivery mode",

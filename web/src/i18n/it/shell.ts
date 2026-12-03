@@ -6,7 +6,7 @@ export default {
   "shell.nav.dashboard": "Cruscotto",
   "shell.nav.roadmap": "Roadmap",
   "shell.nav.ranking": "Graduatoria",
-  "shell.nav.governance": "Governance",
+  "shell.nav.governance": "Comitati",
   "shell.nav.finance": "Finanza",
   "shell.nav.approvals": "Le mie approvazioni",
   "shell.nav.reviews": "Le mie valutazioni",

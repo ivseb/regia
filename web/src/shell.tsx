@@ -570,6 +570,18 @@ function ModuleOff({ module }: { module: ModuleKey }) {
   );
 }
 
+const EXTRA_TITLES: [string, Key][] = [
+  ["/privacy", "shell.nav.privacy"],
+  ["/finanza", "accordatura.b.finance.title"],
+  ["/budget", "accordatura.b.tab.areas"],
+  ["/piattaforma/organizzazioni", "organizzazioni.title"],
+  ["/configurazione/percorso", "percorso.title"],
+  ["/mappa-processi", "mappa.title"],
+  ["/configurazione/chi-approva", "responsabili.chiApprova.title"],
+  ["/configurazione/coinvolgi", "configurazione.coinvolgi.title"],
+  ["/configurazione/automazioni", "configurazione.automazioni.titolo"],
+];
+
 /**
  * Pagina del menu che corrisponde meglio al percorso (la più specifica), per il titolo della scheda.
  * Usa tutte le pagine (navPages), anche quelle che nel menu stanno dentro un indice o una scheda.
@@ -582,6 +594,9 @@ function pageTitleFor(path: string, pages: NavItem[]): string | null {
       if (!best || it.to.length > best.to!.length) best = it;
     }
   }
+  // Pagine senza voce di menu propria (o con voce di un gruppo più ampio, come «Configurazione»): il loro nome.
+  const own = EXTRA_TITLES.filter(([p]) => path === p || path.startsWith(p + "/")).sort((x, y) => y[0].length - x[0].length)[0];
+  if (own) return tr(own[1]);
   if (best) return best.label;
   if (path.startsWith("/notifiche")) return tr("dafare.nav.activity");
   // Le vecchie code, ora dentro «Da fare», conservano il loro titolo.
