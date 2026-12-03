@@ -1,6 +1,6 @@
 # Vista DPO
 
-Ondata 3, `replica/usabilita/governo.md` (C8). Pagina `/privacy` (voce di menu «Privacy (DPO)») per chi ha `privacy.read` o `privacy.write`. I riferimenti al GDPR (artt. 6, 30, 33, 35) sono marcati «da verificare» nell'interfaccia: nessun testo normativo è incluso.
+Ondata 3, `replica/usabilita/governo.md` (C8). Pagina `/privacy` (voce di menu «Privacy (DPO)») per chi ha `privacy.read` o `privacy.write`. L'interfaccia cita solo gli articoli del GDPR (Reg. UE 2016/679, artt. 6, 30, 33, 35): nessun testo normativo è incluso.
 
 **Permessi e ruolo** (`internal/platform/rbac/privacy.go`): `privacy.read` (consulta) e `privacy.write` (tiene registro, DPIA, segni e notifiche). Ruolo di sistema `dpo` (con `element.read` e `comment.write`); l'amministratore li ha con `*`. Il seed di sviluppo assegna `dpo` a `dpo@demo.test`. I tenant esistenti ricevono il ruolo al prossimo provisioning.
 
