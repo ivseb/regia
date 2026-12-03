@@ -21,6 +21,7 @@ type HomeCounts struct {
 	DPIAApproved  int `json:"dpia_approved"`
 	OpenBreaches  int `json:"open_breaches"`
 	SoonBreaches  int `json:"soon_breaches"`
+	ToAssess      int `json:"breaches_to_assess"`
 	UnlinkedApps  int `json:"unlinked_apps"`
 	TransfersNoEU int `json:"transfers_extra_eu"`
 }
@@ -32,6 +33,7 @@ type Home struct {
 	DPIAMissing []Treatment `json:"dpia_missing"`
 	InReview    []DPIAItem  `json:"in_review"`
 	Breaches    []Breach    `json:"breaches"`
+	ToAssess    []Breach    `json:"to_assess"`
 	Unlinked    []AppRef    `json:"unlinked"`
 }
 
@@ -40,7 +42,7 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	h := &Home{NoBasis: []Treatment{}, DPIAMissing: []Treatment{}, InReview: []DPIAItem{}, Breaches: []Breach{}}
+	h := &Home{NoBasis: []Treatment{}, DPIAMissing: []Treatment{}, InReview: []DPIAItem{}, Breaches: []Breach{}, ToAssess: []Breach{}}
 	ts, err := s.Treatments(ctx, tx, actor, false)
 	if err != nil {
 		return nil, err
@@ -80,6 +82,13 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 		return nil, err
 	}
 	for _, b := range bs {
+		if b.Status == "to_assess" {
+			h.Counts.ToAssess++
+			if len(h.ToAssess) < 10 {
+				h.ToAssess = append(h.ToAssess, b)
+			}
+			continue
+		}
 		if b.Status != "open" && b.Status != "overdue" {
 			continue
 		}

@@ -42,7 +42,6 @@ const DEFS: Def[] = [
   { id: "calendari", goal: "organization", to: "/configurazione/calendari", perms: ["tenant.admin", "finance.write"], areas: ["organization"], keywords: "casa.indice.e.calendari.k" },
   { id: "modules", goal: "organization", to: "/configurazione/moduli", perms: ["tenant.admin"] },
   { id: "avvio", goal: "organization", to: "/configurazione/avvio", perms: ["tenant.admin"] },
-  { id: "percorsoGuidato", goal: "organization", to: "/configurazione/percorso", perms: ["tenant.admin"] },
   { id: "mappaProcessi", goal: "processes", to: "/mappa-processi" },
   { id: "coinvolgi", goal: "processes", to: "/configurazione/coinvolgi", perms: ["tenant.admin", "process.admin"] },
   { id: "prova", goal: "organization", to: "/configurazione/prova", perms: ["tenant.admin"] },

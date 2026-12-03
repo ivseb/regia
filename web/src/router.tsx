@@ -730,11 +730,17 @@ const avvioRoute = createRoute({
 // Ambiente di prova e promuovi (ondata 3): tenant di prova collegato, confronto e promozione.
 const ProvaPage = lazyRouteComponent(() => import("./pages/Prova"), "ProvaPage");
 const provaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/prova", component: ProvaPage });
-// Percorso guidato dell'amministratore e mappa d'insieme dei processi (ondata «semplicità»).
-const PercorsoGuidato = lazyRouteComponent(() => import("./pages/PercorsoGuidato"), "PercorsoGuidato");
+// Mappa d'insieme dei processi (ondata «semplicità»). La guida di avvio è una sola, «Inizia da qui»:
+// il vecchio indirizzo del percorso guidato rimanda lì.
 const MappaProcessi = lazyRouteComponent(() => import("./pages/MappaProcessi"), "MappaProcessi");
 const guidaAdminRoutes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/percorso", component: PercorsoGuidato }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/configurazione/percorso",
+    beforeLoad: () => {
+      throw redirect({ to: "/configurazione/avvio", search: { tab: "passi" } as never });
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/mappa-processi", component: MappaProcessi }),
 ];
 // Organizzazioni (tenant) dall'interfaccia, solo per il superamministratore dell'istanza.

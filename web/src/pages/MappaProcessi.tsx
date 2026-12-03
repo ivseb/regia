@@ -38,8 +38,8 @@ export function MappaProcessi() {
         actions={
           <>
             {admin && (
-              <Link to="/configurazione/percorso" className="btn no-underline">
-                {t("mappa.percorso")}
+              <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="btn no-underline">
+                {t("percorso.inizia")}
               </Link>
             )}
             {canConfig && (

@@ -11,7 +11,7 @@ import { ErrorNote } from "./ui";
 import { useLiveUpdates } from "./live";
 import { createKinds, SHORTCUT, useCurrentKey, useKeyboardShortcuts, usePaletteShortcut, type CreateKind, type ItemAction, type PaletteStart } from "./shortcuts";
 import { FavoriteViews } from "./views/FavoriteViews";
-import { buildNav, navItemActive, navPages, sectionKey, type NavItem, type NavSection } from "./nav";
+import { buildNav, menuTrimmed, navItemActive, navPages, sectionKey, type MenuView, type NavItem, type NavSection } from "./nav";
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
 import { useTypeNames } from "./typesApi";
 import { moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
@@ -154,7 +154,13 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     // Le richieste di correzione delle settimane approvate non sono «da approvare»: non si contano qui.
     timePending: timePending.data?.items.filter((p) => p.correction == null).length,
   };
-  const sections = buildNav(me, counts, tn);
+  // Menu per ruolo: chi non usa Board, Backlog, Tempo, Test o DevSecOps non li vede; «Mostra tutto il menu» li riapre.
+  const profilo = useQuery({ queryKey: ["me", "profilo"], queryFn: dafareApi.profile, enabled: !!me.active_tenant, staleTime: 5 * 60_000 });
+  const [showAll, setShowAll] = useMenuAll(me.active_tenant?.member_id ?? "");
+  // Finché il profilo non è arrivato nessuna voce sparisce: nel dubbio il menu resta intero.
+  const menuView: MenuView = { team: (profilo.data?.teams.length ?? 0) > 0, all: showAll || !profilo.data, path };
+  const sections = buildNav(me, counts, tn, menuView);
+  const trimmed = !!profilo.data && menuTrimmed(me, counts, tn, menuView);
   // Tutte le pagine del menu, anche quelle riunite in una voce o in un indice (Configurazione, Elenchi).
   const pages = navPages(me, counts, tn);
 
@@ -279,6 +285,11 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           const key = sectionKey(sec);
           return <NavGroup key={key} id={key} sec={sec} path={path} closed={closed.has(key)} onToggle={toggleSection} />;
         })}
+        {trimmed && (
+          <button type="button" className="-mt-2 min-h-11 shrink-0 self-start text-left text-[12.5px] text-muted underline hover:text-fg md:min-h-0" data-testid="menu-mostra-tutto" onClick={() => setShowAll(!showAll)}>
+            {showAll ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
+          </button>
+        )}
         <div className="mt-auto flex flex-col gap-3 border-t border-hair pt-4">
           {me.active_tenant && (
             <button
@@ -395,6 +406,30 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
 const NAV_PREFIX = new Set(["/processi", "/configurazione/valutazioni", "/configurazione/campi", "/configurazione/tipi", "/configurazione/requisiti", "/documenti", "/architettura"]);
 
 const CLOSED_KEY = "regia.menu.chiuse";
+
+/** «Mostra tutto il menu»: la scelta si ricorda per persona, su questo browser, come le sezioni chiuse. */
+function useMenuAll(member: string): [boolean, (v: boolean) => void] {
+  const key = `regia.menu.tutto.${member}`;
+  const [all, setAll] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  return [
+    all,
+    (v) => {
+      setAll(v);
+      try {
+        if (v) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      } catch {
+        /* la scelta vale fino al prossimo caricamento */
+      }
+    },
+  ];
+}
 
 function readClosed(): ReadonlySet<string> {
   try {
@@ -575,7 +610,6 @@ const EXTRA_TITLES: [string, Key][] = [
   ["/finanza", "accordatura.b.finance.title"],
   ["/budget", "accordatura.b.tab.areas"],
   ["/piattaforma/organizzazioni", "organizzazioni.title"],
-  ["/configurazione/percorso", "percorso.title"],
   ["/mappa-processi", "mappa.title"],
   ["/configurazione/chi-approva", "responsabili.chiApprova.title"],
   ["/configurazione/coinvolgi", "configurazione.coinvolgi.title"],

@@ -486,6 +486,11 @@ func TestDaFareConformitaEScadenze(t *testing.T) {
 	inc := u["im"].do("POST", "/api/v1/incidents", map[string]any{"title": "Accessi anomali agli ordini", "description": "Creato dai test.",
 		"detected_at": time.Now().Add(-80 * time.Hour).UTC().Format(time.RFC3339), "impacted": []string{"ORD"}}, http.StatusCreated)
 	incKey := inc["key"].(string)
+	// Finché il DPO non l'ha valutato, l'incidente non è una violazione: nessuna scadenza.
+	if it = e.find("dpo", "deadlines", incKey); it != nil {
+		t.Fatalf("incidente da valutare senza scadenza: %v", it)
+	}
+	u["dpo"].do("PUT", "/api/v1/privacy/breaches/"+inc["element"].(map[string]any)["id"].(string), map[string]any{"personal": true}, http.StatusOK)
 	it = e.find("dpo", "deadlines", incKey)
 	if it == nil || it["kind"] != "breach" || it["late"] != true {
 		t.Fatalf("violazione da notificare per il DPO: %v", it)

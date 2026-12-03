@@ -26,7 +26,6 @@ export default {
   "configurazione.avvio.richiusa": "«Inizia da qui» è richiusa.",
   "configurazione.avvio.riapri": "Riapri",
   "configurazione.avvio.richiudiDopo": "Potrai richiuderla quando tutti i passi sono fatti.",
-  "configurazione.avvio.striscia.completo": "Tutti i passi di «Inizia da qui» sono fatti.",
   "configurazione.avvio.striscia.testo": "Inizia da qui: {done} di {total} passi fatti.",
   "configurazione.avvio.striscia.apri": "Apri",
 

@@ -2,7 +2,7 @@
 // di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/avvio.go.
 import { call, type Definition } from "./api";
 
-export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "processo" | "organi" | "norme" | "richiesta";
+export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "richiesta";
 
 export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; count: number };
 export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string };
@@ -54,7 +54,7 @@ export type RestorePreview = {
   original: Definition;
 };
 
-// Percorso guidato (internal/api/avvio_percorso.go): le tappe con stato calcolato e le incoerenze trovate.
+// Incoerenze per area (internal/api/avvio_percorso.go), mostrate da «Inizia da qui» sotto il passo che le riguarda.
 export type TappaKey = "persone" | "team" | "processi" | "valutazioni" | "spazi" | "moduli";
 export type IssueCode =
   | "team_senza_membri"

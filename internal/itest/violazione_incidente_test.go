@@ -56,7 +56,7 @@ func TestViolazioneVistaDallIncidente(t *testing.T) {
 	alerts := func() int {
 		n := 0
 		for _, it := range dpo.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"].([]any) {
-			if obj(obj(it)["payload"])["event"] == "privacy_breach_possible" {
+			if obj(obj(it)["payload"])["event"] == "privacy_breach_possible" || obj(obj(it)["payload"])["event"] == "privacy_breach_to_assess" {
 				n++
 			}
 		}
@@ -77,7 +77,7 @@ func TestViolazioneVistaDallIncidente(t *testing.T) {
 	im.do("POST", "/api/v1/incidents/"+blog["key"].(string)+"/links", map[string]any{"target": "ORD"}, http.StatusOK)
 	v := im.do("GET", "/api/v1/incidents/"+blog["key"].(string), nil, http.StatusOK)
 	p := obj(v["privacy"])
-	if p["status"] != "open" || p["source"] != "application" || jsonString(p["applications"]) != `["Gestione ordini"]` ||
+	if p["status"] != "to_assess" || p["source"] != "application" || jsonString(p["applications"]) != `["Gestione ordini"]` ||
 		jsonString(p["dpos"]) != `["Persona dpo"]` || p["alerted_at"] == nil || p["hours_left"].(float64) < 71 {
 		t.Fatalf("fascia della violazione per l'incident manager: %s", jsonString(p))
 	}
@@ -91,8 +91,8 @@ func TestViolazioneVistaDallIncidente(t *testing.T) {
 	late := im.do("POST", "/api/v1/incidents", map[string]any{"title": "Esposizione ordini", "impacted": []string{"ORD"},
 		"detected_at": time.Now().Add(-80 * time.Hour).UTC().Format(time.RFC3339)}, http.StatusCreated)
 	lk := late["key"].(string)
-	if p := obj(late["privacy"]); p["status"] != "overdue" || p["alerted_at"] == nil {
-		t.Fatalf("scaduta, con l'avviso partito alla creazione: %s", jsonString(p))
+	if p := obj(late["privacy"]); p["status"] != "to_assess" || p["alerted_at"] == nil {
+		t.Fatalf("da valutare, con l'avviso partito alla creazione: %s", jsonString(p))
 	}
 	if n := alerts(); n != 2 {
 		t.Fatalf("avviso per il secondo incidente: %d", n)
@@ -104,6 +104,11 @@ func TestViolazioneVistaDallIncidente(t *testing.T) {
 		t.Fatalf("l'avviso parte una volta sola: %d", n)
 	}
 
+	// --- Il DPO lo segna come violazione: solo ora corre l'orologio, ed è già scaduto.
+	dpo.do("PUT", "/api/v1/privacy/breaches/"+obj(late["element"])["id"].(string), map[string]any{"personal": true}, http.StatusOK)
+	if p := obj(im.do("GET", "/api/v1/incidents/"+lk, nil, http.StatusOK)["privacy"]); p["status"] != "overdue" {
+		t.Fatalf("segnata dal DPO, scaduta: %s", jsonString(p))
+	}
 	// --- Il DPO registra la notifica: la fascia lo dice a chi gestisce l'incidente.
 	dpo.do("POST", "/api/v1/privacy/breaches/"+obj(late["element"])["id"].(string)+"/notification", map[string]any{}, http.StatusOK)
 	if p := obj(im.do("GET", "/api/v1/incidents/"+lk, nil, http.StatusOK)["privacy"]); p["status"] != "notified_late" || p["notified_at"] == nil {

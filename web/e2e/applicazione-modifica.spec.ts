@@ -98,10 +98,11 @@ test("incidente con dati personali: chi lo gestisce vede la scadenza del Garante
   await page.goto(`/e/${inc.key}`);
   const band = page.getByTestId("violazione-dati");
   await expect(band).toBeVisible();
-  await expect(band).toContainText("Possibile violazione di dati personali");
+  // Finché il DPO non l'ha valutato non c'è nessuna scadenza: la fascia dice che è da valutare.
+  await expect(band).toContainText("Incidente su dati personali, da valutare");
   await expect(band).toContainText(app.name);
-  await expect(band).toContainText("Notifica al Garante entro il");
-  await expect(band.getByRole("timer")).toContainText(/mancano/);
+  await expect(band).toContainText("nessuna scadenza");
+  await expect(band.getByRole("timer")).toHaveCount(0);
   await expect(band).toContainText(/Avviso al DPO partito il .+Chiara Russo/);
   // L'incident manager non ha la Vista DPO: il collegamento non c'è.
   await expect(band.getByRole("link", { name: "Apri la vista DPO" })).toHaveCount(0);

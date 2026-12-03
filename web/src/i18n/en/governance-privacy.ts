@@ -113,10 +113,10 @@ export default {
   "governance.privacy.dpia.toDraft": "Back to draft",
   "governance.privacy.dpia.reopen": "Reopen",
 
-  "governance.privacy.breach.help": "Incidents that touch personal data. Notifying the supervisory authority is due without undue delay and, where feasible, within {hours} hours of becoming aware of it: here the count starts at detection.",
+  "governance.privacy.breach.help": "Incidents the DPO has flagged as personal data breaches. Notifying the supervisory authority is due without undue delay and, where feasible, within {hours} hours of becoming aware of it: here the count starts at detection.",
   "governance.privacy.breach.legalNote": "Reference: GDPR Art. 33, notification to the supervisory authority within 72 hours of becoming aware of the breach.",
   "governance.privacy.breach.showAll": "Show the other incidents too",
-  "governance.privacy.breach.empty": "No incident touches personal data. An incident counts if it hits an application with personal data, is linked to a processing activity, or you flag it yourself.",
+  "governance.privacy.breach.empty": "No breach flagged. Incidents that touch personal data appear below, under To assess, until you decide whether they are a breach.",
   "governance.privacy.breach.detected": "Detected on {when}",
   "governance.privacy.breach.clock": "72-hour clock",
   "governance.privacy.breach.deadline": "Notify within {hours} hours",
