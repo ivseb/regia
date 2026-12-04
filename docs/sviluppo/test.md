@@ -4,11 +4,13 @@
 `make test` esegue unit test e test di integrazione, più `pnpm test` del frontend. I test di integrazione avviano un Postgres incluso in una cartella temporanea e verificano isolamento tra tenant, RLS su tutte le tabelle, riservatezza dei dati finanziari, catena di audit, login, flusso HTTP, backup e ripristino.
 - **Senza binari di Postgres** i test di integrazione vengono saltati.
 - **In CI** `REGIA_ITEST_REQUIRE_PG=18` fa fallire la suite se Postgres manca o è più vecchio della 18.
+- **Tempi.** In locale `make test` esegue i test di integrazione (`internal/itest`) senza `-race`. Con il controllo delle corse sono circa 7 volte più lenti: su un Mac carico si passa da circa 20 a circa 3 minuti. Gli altri pacchetti restano con `-race`. `make test-race` esegue tutto con `-race`, come la CI, che resta la rete di sicurezza per le corse.
+- **Postgres dei test senza fsync.** I test di integrazione e l'e2e avviano Postgres con `REGIA_PG_TEST_NOFSYNC=1`, cioè senza scritture sincrone su disco: guadagnano circa il 25%. La variabile non va mai impostata su un'istanza con dati veri, perché un arresto improvviso può corrompere il database.
 
 `make ci` esegue in locale gli stessi passi della CI, tranne l'immagine Docker:
 - frontend;
 - vet, tipi e contrasti;
-- test con `-race`;
+- test con `-race` (`make test-race`);
 - build;
 - licenze Go e npm.
 
@@ -30,14 +32,15 @@ Il workflow si controlla con `go run github.com/rhysd/actionlint/cmd/actionlint@
 ```bash
 make e2e                                 # ricompila frontend e binario, poi esegue tutti i test
 # oppure a mano: make web build && cd web && pnpm e2e
-cd web && pnpm e2e                       # tutti i test (circa un minuto), con il binario già compilato
+cd web && pnpm e2e                       # tutti i test (circa 15 minuti), con il binario già compilato
 pnpm e2e e2e/board.spec.ts                # un solo file
+pnpm e2e --shard=1/4                      # un quarto dei test, come un job della CI
 pnpm e2e --headed --workers=1             # per guardarli
 ```
 - **Variabili:** `E2E_PORT` (8140-8149), `E2E_URL` (usa un server già avviato con seed e dati demo), `E2E_BIN`, `E2E_DATA` (cartella dei dati, da non cancellare), `E2E_CHANNEL=chromium` per il browser scaricato da Playwright (`pnpm exec playwright install chromium`).
 - **Cosa coprono:** login con cambio di organizzazione e MFA, portale del richiedente, stage-gate con gate bloccato, approvazione dall'inbox, analisi tecnica, Gantt, valutazione, requisiti con evidenza e deroga, board, campi personalizzati con query, editor dei processi, ⌘K, temi, graduatoria, cruscotto, 5 pagine a 375 px senza scorrimento orizzontale e un controllo di accessibilità (axe, WCAG A e AA) su tutte le pagine principali.
 - **Dati:** ogni test crea i propri elementi con nomi unici e gira in parallelo agli altri sullo stesso server; un test non deve dipendere dai conteggi globali (il cruscotto, ad esempio, si restringe a un'unità creata dal test).
-- **CI:** il workflow `e2e.yml` li esegue a ogni push su main e su ogni pull request, in parallelo a `ci.yml`; si lancia anche a mano (Actions, «Run workflow»).
+- **CI:** il workflow `e2e.yml` li esegue a ogni push su main e su ogni pull request, in parallelo a `ci.yml`; si lancia anche a mano (Actions, «Run workflow»). Le prove sono divise in 4 job paralleli (`--shard=N/4`): ognuno avvia il proprio server con seed e dati demo, e l'attesa scende da circa 16 a circa 6-7 minuti. Se un job fallisce, il rapporto di Playwright è nell'artefatto `playwright-report-N`.
 
 ## Benchmark (architecture.md §7)
 Strumento di sviluppo incluso nel binario; mai su database con dati veri.

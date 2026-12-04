@@ -122,6 +122,9 @@ func DataMajor(dataDir string) (int, error) {
 	return strconv.Atoi(strings.TrimSpace(string(b)))
 }
 
+// EnvNoFsync, se vale "1", avvia Postgres senza scritture sincrone su disco: solo per test ed e2e.
+const EnvNoFsync = "REGIA_PG_TEST_NOFSYNC"
+
 // Env è l'ambiente da usare per i programmi di Postgres (pg_dump, pg_restore) sul socket incluso.
 func Env() []string { return pgEnv() }
 
@@ -146,6 +149,12 @@ func (s *Server) Start(ctx context.Context) error {
 		"-c", "max_connections=100",
 		"-c", "shared_buffers=128MB",
 		"-c", "log_min_messages=warning",
+	}
+	// Solo per i test e l'e2e: senza scritture sincrone su disco le prove vanno circa il 25% più
+	// veloci, ma un arresto improvviso può corrompere i dati. Mai in produzione.
+	if os.Getenv(EnvNoFsync) == "1" {
+		s.log.Warn("Postgres incluso senza fsync: solo per i test, i dati non sono al sicuro", "variabile", EnvNoFsync)
+		args = append(args, "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
 	}
 	cmd := exec.Command(filepath.Join(s.binDir, "postgres"), args...)
 	// Gruppo di processi separato: il Ctrl-C del terminale non arriva a Postgres,

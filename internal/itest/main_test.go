@@ -46,6 +46,8 @@ func run(m *testing.M) int {
 	defer os.RemoveAll(dir)
 	testDataDir = dir
 
+	// Il Postgres dei test non ha dati da proteggere: niente fsync, prove più veloci.
+	os.Setenv(embeddedpg.EnvNoFsync, "1") //nolint:errcheck
 	pg, err := embeddedpg.New(dir, os.Getenv("REGIA_PG_BIN"), log)
 	// In CI REGIA_ITEST_REQUIRE_PG=18 trasforma il salto in un errore: i test di
 	// integrazione devono girare davvero, con quella versione di Postgres.

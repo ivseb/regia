@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 DATA    ?= ./data
 GO_LICENSES ?= github.com/google/go-licenses/v2@v2.0.1
 
-.PHONY: all web build e2e test vet run seed licenses licenses-report docker doctor backup ci clean
+.PHONY: all web build e2e test test-race vet run seed licenses licenses-report docker doctor backup ci clean
 
 all: web build
 
@@ -26,7 +26,15 @@ vet:
 	cd web && pnpm typecheck
 	node scripts/check-contrast.mjs --quiet
 
+# In locale le prove d'integrazione (internal/itest) girano senza -race: con il controllo delle
+# corse sono circa 7 volte più lente. Il controllo completo lo fa la CI (make test-race).
 test:
+	go test -race -count=1 $$(go list ./... | grep -v '/internal/itest$$')
+	go test -count=1 -timeout 30m ./internal/itest
+	cd web && pnpm test
+
+# Tutti i test Go con il controllo delle corse, come in CI.
+test-race:
 	go test -race -count=1 -timeout 30m ./...
 	cd web && pnpm test
 
@@ -53,7 +61,7 @@ backup: build
 	./bin/regia backup --data $(DATA)
 
 # Gli stessi passi della CI (.github/workflows/ci.yml), tranne l'immagine Docker.
-ci: web vet test build licenses
+ci: web vet test-race build licenses
 
 docker:
 	docker build -f deploy/Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t regia:$(VERSION) .

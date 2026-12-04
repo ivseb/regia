@@ -1,7 +1,8 @@
 name: e2e
 
 # Test end-to-end con Playwright (web/e2e), a ogni push su main e su ogni pull request,
-# in parallelo a ci.yml (in locale durano circa un minuto). Nessun segreto.
+# in parallelo a ci.yml. Nessun segreto. I test sono divisi in 4 job paralleli (shard di
+# Playwright): ognuno avvia il proprio server con seed e dati demo ed esegue un quarto delle prove.
 
 on:
   push:
@@ -18,8 +19,13 @@ permissions:
 
 jobs:
   e2e:
+    name: e2e (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -50,14 +56,14 @@ jobs:
         run: cd web && pnpm exec playwright install --with-deps chromium
 
       - name: Test end-to-end
-        run: cd web && pnpm e2e
+        run: cd web && pnpm e2e --shard=${{ matrix.shard }}/4
         env:
           E2E_CHANNEL: chromium
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             web/playwright-report
             web/test-results

@@ -47,7 +47,7 @@ export default async function globalSetup() {
   const dir = process.env.E2E_DATA ? resolve(process.env.E2E_DATA) : mkdtempSync(join(tmpdir(), "regia-e2e-"));
   const data = join(dir, "data");
   const log = join(dir, "server.log");
-  const env = { ...process.env, DATA: data, M: bin, REGIA_LOG_FORMAT: "text" };
+  const env = { ...process.env, DATA: data, M: bin, REGIA_LOG_FORMAT: "text", REGIA_PG_TEST_NOFSYNC: "1" };
   const t0 = Date.now();
   const seedLog = openSync(join(dir, "seed.log"), "a");
   try {
