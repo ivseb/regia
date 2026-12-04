@@ -3,6 +3,7 @@ package itest
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -81,10 +82,13 @@ func TestBudgetPropostaUnitaConNodo(t *testing.T) {
 		t.Fatalf("dopo il cambio a mano: %v", r)
 	}
 	e.fin.do("PUT", "/api/v1/finance/budgets/"+b2["id"].(string)+"/allocation", map[string]any{"allocation_id": nil}, http.StatusOK)
-	sent := e.fin.do("POST", "/api/v1/finance/budgets/"+b2["id"].(string)+"/submit", nil, http.StatusOK)
-	if sent["allocation_id"] != nil {
-		t.Fatalf("scollegato a mano, all'invio non si ripropone: %v", sent)
+	// Scollegato a mano: l'unità ha un nodo, quindi senza nodo l'invio è rifiutato (non si ripropone da solo).
+	if r := e.fin.doRaw("POST", "/api/v1/finance/budgets/"+b2["id"].(string)+"/submit", nil); r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "budget_needs_allocation") {
+		t.Fatalf("scollegato a mano, l'invio senza nodo va rifiutato: %d %s", r.status, r.body)
 	}
+	// Ricollegato, parte.
+	e.fin.do("PUT", "/api/v1/finance/budgets/"+b2["id"].(string)+"/allocation", map[string]any{"allocation_id": ids["dev"]}, http.StatusOK)
+	e.fin.do("POST", "/api/v1/finance/budgets/"+b2["id"].(string)+"/submit", nil, http.StatusOK)
 }
 
 // Unità senza nodo ma con un'unità sopra che ne ha uno: si propone quello dell'antenato.
@@ -126,8 +130,8 @@ func TestBudgetPropostaNessunNodo(t *testing.T) {
 	}
 }
 
-// I budget già approvati e quelli con un nodo scelto a mano non si spostano; se il budget non ci sta il nodo proposto
-// non blocca l'invio.
+// I budget già approvati e quelli con un nodo scelto a mano non si spostano; se il budget non ci sta nel nodo proposto
+// l'invio è rifiutato.
 func TestBudgetPropostaNonSposta(t *testing.T) {
 	e := newBudgetEnv(t, "bprs")
 	period, ids := e.baseTree()
@@ -161,14 +165,15 @@ func TestBudgetPropostaNonSposta(t *testing.T) {
 		t.Fatalf("all'invio resta il nodo scelto: %v", sent)
 	}
 
-	// Un budget che non sta nel residuo del nodo proposto: l'invio non si blocca, resta senza nodo.
+	// Un budget che non sta nel residuo del nodo proposto: l'invio è rifiutato e il nodo resta (prima si scollegava
+	// e il budget proseguiva fuori dai tetti: simulazione Voltaria, B1).
 	key3, _ := e.richiestaConUnita("Troppo grande per il nodo", e.dsv)
 	b3 := e.nuovoBudget(key3, cat, 90_000_000, nil)
 	if b3["allocation_id"] != ids["dev"] {
 		t.Fatalf("proposta alla creazione: %v", b3)
 	}
-	sent3 := e.fin.do("POST", "/api/v1/finance/budgets/"+b3["id"].(string)+"/submit", nil, http.StatusOK)
-	if sent3["allocation_id"] != nil || sent3["status"] != "submitted" {
-		t.Fatalf("il nodo troppo piccolo non blocca l'invio: %v", sent3)
+	e.fin.do("POST", "/api/v1/finance/budgets/"+b3["id"].(string)+"/submit", nil, http.StatusUnprocessableEntity)
+	if after := e.fin.do("GET", "/api/v1/finance/budgets/"+b3["id"].(string), nil, http.StatusOK); after["allocation_id"] != ids["dev"] || after["status"] != "draft" {
+		t.Fatalf("resta in bozza sul nodo proposto: %v", after)
 	}
 }

@@ -668,6 +668,10 @@ export default {
   "budget.notif.hint": "Notice before a period closes, with the uncommitted residual of your unit",
   "budget.notif.closing": "Budget closing:",
   "budget.notif.requested": "{actor} asks for the budget of {key}: prepare it in Finance",
+  "budget.notif.overrunLabel": "Budget exceeded:",
+  "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and committed against {approved} approved.",
+  "budget.fin.overrunSaved": "Entry saved. Warning: on {key} spent and committed reach {exposure}, {over} over the approved budget of {approved}. Project manager and sponsor have been notified.",
+  "budget.reqfin.overrun": "Spent and committed exceed the approved budget by {amount}.",
   "budget.notif.text": {
     one: "You have {amount} uncommitted in “{period}” ({node}): the period closes in {count} day.",
     other: "You have {amount} uncommitted in “{period}” ({node}): the period closes in {count} days.",

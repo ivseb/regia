@@ -12,6 +12,7 @@ export default {
   "progetti.passo5.budget.committed": "Committed",
   "progetti.passo5.budget.spent": "Spent",
   "progetti.passo5.budget.consumption": "{pct}% of planned",
+  "progetti.passo5.budget.overrun": "Spent and committed exceed the plan by {amount} ({pct}% of planned).",
   "progetti.passo5.budget.forecast": "Forecast at completion",
   "progetti.passo5.budget.versions": "Budget versions of the project and its requests",
   "progetti.passo5.budget.version": "Budget {year} · {version}",

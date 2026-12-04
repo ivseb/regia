@@ -20,6 +20,7 @@ export default {
   "errors.validation.finance.base_currency_no_rate": "La valuta base non ha un cambio.",
   "errors.validation.finance.budget_already_approved": "Il budget è già approvato: crea una revisione.",
   "errors.validation.finance.budget_exceeds_allocation": "Il budget ({budget}) supera lo stanziamento di «{label}»: disponibili {available} su {allocated}.",
+  "errors.validation.finance.budget_needs_allocation": "Il budget non attinge da nessun nodo, ma «{label}» ha uno stanziamento in questo esercizio: scegli il nodo da cui attinge prima di inviarlo.",
   "errors.validation.finance.budget_no_approved": "Non c'è un budget approvato da rivedere.",
   "errors.validation.finance.budget_no_lines": "La versione non ha righe.",
   "errors.validation.finance.budget_only_draft_editable": "Si modificano solo le versioni in bozza: quelle approvate si rivedono con una nuova versione.",

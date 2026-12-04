@@ -217,16 +217,20 @@ export type Budget = {
   committed_cents: number;
   forecast_cents: number | null;
   consumption_pct?: number | null;
+  /** (speso + impegnato) sul previsto, in %; overrun_cents: di quanto insieme lo superano. */
+  exposure_pct?: number | null;
+  overrun_cents?: number | null;
   budgets?: BudgetRef[];
 };
 
-/** Codici del semaforo: milestone_late, past_target, over_tolerance, budget_over_tolerance (rosso);
+/** Codici del semaforo: milestone_late, past_target, over_tolerance, budget_over_tolerance, budget_overrun (rosso);
  * work_package_late, blocked, conflicts, scope_changed, missing_roles (giallo). */
 export type Reason =
   | "milestone_late"
   | "past_target"
   | "over_tolerance"
   | "budget_over_tolerance"
+  | "budget_overrun"
   | "work_package_late"
   | "blocked"
   | "conflicts"

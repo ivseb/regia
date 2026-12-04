@@ -333,6 +333,13 @@ export function Describe({ n }: { n: Notification }) {
     case "budget":
       // «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
       if (ev === "budget_requested") return <Rich k="budget.notif.requested" slots={{ actor, key }} />;
+      if (ev === "budget_overrun")
+        return (
+          <>
+            <span className="font-semibold text-danger">{tr("budget.notif.overrunLabel")}</span>{" "}
+            {tr("budget.notif.overrun", { key: str(p.key), exposure: moneyText(p.exposure_cents), approved: moneyText(p.approved_cents) })}
+          </>
+        );
       return (
         <>
           <span className="font-semibold text-flag">{tr("budget.notif.closing")}</span>{" "}

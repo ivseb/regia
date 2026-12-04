@@ -876,6 +876,15 @@ func (s *Service) Confirm(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 		inserted, err = s.insertHours(ctx, tx, actor, runID, a.rows)
 	} else {
 		inserted, err = insertCosts(ctx, tx, actor, runID, a.rows)
+		// Lo sforamento del budget si segnala anche per le voci importate, una volta per elemento.
+		done := map[string]bool{}
+		for _, r := range a.rows {
+			if err != nil || r.Duplicate || done[r.elementID] {
+				continue
+			}
+			done[r.elementID] = true
+			_, err = s.noteOverrun(ctx, tx, actor, r.elementID)
+		}
 	}
 	if err != nil {
 		return nil, err

@@ -35,6 +35,7 @@ export default {
   "progetti.overview.reason.missing_roles": "Required roles are missing",
   "progetti.overview.reason.over_tolerance": "The deviation from the baseline exceeds the tolerances",
   "progetti.overview.reason.budget_over_tolerance": "The forecast budget exceeds the tolerance on the baseline",
+  "progetti.overview.reason.budget_overrun": "Spent and committed exceed the approved budget",
   "progetti.overview.progress": "Progress",
   "progetti.overview.progressSub": "{done} of {total} work packages done",
   "progetti.overview.nextMilestone": "Next milestone",

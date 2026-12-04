@@ -6,6 +6,7 @@ import { Trans } from "../i18n/Trans";
 import { ErrorNote, SectionTitle } from "../ui";
 import { RequestBudget } from "./budget/RequestBudget";
 import { RequestBudgetSource } from "./budget/RequestBudgetSource";
+import { moneyExact } from "../money";
 import { ConsumptionBar, money, pct } from "./finance-ui";
 
 // "Budget e costi" nel dettaglio della richiesta (demand.md §9-10): preventivo, budget
@@ -103,6 +104,11 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
             )}
           </p>
           <ConsumptionBar actual={d.actual_cents} committed={d.committed_cents} budget={d.approved_cents} thresholds={d.alert_thresholds} />
+          {d.overrun_cents != null && d.overrun_cents > 0 && (
+            <p role="alert" className="m-0 text-[13px] font-semibold text-danger" data-testid="richiesta-sforamento">
+              {t("budget.reqfin.overrun", { amount: moneyExact(d.overrun_cents, cur) })}
+            </p>
+          )}
           <p className="m-0 flex gap-4 text-[11.5px] text-muted">
             <span className="flex items-center gap-1.5"><span className="inline-block h-2 w-3 bg-fg" aria-hidden="true" />{t("budget.reqfin.legendActual")}</span>
             <span className="flex items-center gap-1.5"><span className="inline-block h-2 w-3 bg-muted" aria-hidden="true" />{t("budget.reqfin.legendCommitted")}</span>

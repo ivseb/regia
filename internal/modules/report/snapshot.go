@@ -390,6 +390,9 @@ func suggestCost(sn *Snapshot, add func(dim, why string)) string {
 	case c.ConsumptionPct != nil && *c.ConsumptionPct > 100:
 		cost = "red"
 		add("cost", fmt.Sprintf("consumo del budget al %.0f%%", *c.ConsumptionPct))
+	case c.ApprovedCents != nil && *c.ApprovedCents > 0 && c.ActualCents+c.CommittedCents > *c.ApprovedCents:
+		cost = "red"
+		add("cost", fmt.Sprintf("speso e impegnato al %.0f%% del budget approvato", float64(c.ActualCents+c.CommittedCents)*100/float64(*c.ApprovedCents)))
 	case c.ApprovedCents != nil && c.ForecastCents != nil && float64(*c.ForecastCents) > float64(*c.ApprovedCents)*1.1:
 		cost = "red"
 		add("cost", "la previsione a finire supera il budget di oltre il 10%")

@@ -14,6 +14,6 @@ export default {
   "accordatura2.b.link.change": "Cambia",
   "accordatura2.b.link.no_unit": "La richiesta non ha un'unità richiedente: il nodo si sceglie a mano.",
   "accordatura2.b.link.no_node": "Né l'unità richiedente né quelle sopra di lei hanno un nodo di budget in questo esercizio: il nodo si sceglie a mano.",
-  "accordatura2.b.link.no_room": "Il nodo dell'unità richiedente non ha abbastanza residuo per questo budget: il nodo si sceglie a mano.",
+  "accordatura2.b.link.no_room": "Il nodo dell'unità richiedente non ha abbastanza residuo per questo budget: riducilo, scegli un altro nodo o chiedi un trasferimento.",
   "accordatura2.b.link.distributed": "Già dato ai nodi sotto",
 } satisfies Source;

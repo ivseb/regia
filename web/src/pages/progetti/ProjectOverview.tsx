@@ -9,6 +9,7 @@ import { projectKeys, projectsApi, type ItemRef, type Overview } from "../../pro
 import { dafareApi } from "../../dafareApi";
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, SectionTitle, date, euro } from "../../ui";
+import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./InAttesa";
@@ -520,6 +521,11 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
               <span className="tabular text-[16px] font-semibold">{b.forecast_cents != null ? euro(b.forecast_cents) : "—"}</span>
             </Stat>
           </dl>
+          {b.overrun_cents != null && b.overrun_cents > 0 && (
+            <p role="alert" className="m-0 text-[13px] font-semibold text-danger" data-testid="budget-sforato">
+              {t("progetti.passo5.budget.overrun", { amount: moneyExact(b.overrun_cents, b.currency), pct: Math.round(b.exposure_pct ?? 0) })}
+            </p>
+          )}
           {list.length > 0 && (
             <ul className="m-0 list-none p-0 text-[13px]" aria-label={t("progetti.passo5.budget.versions")}>
               {list.map((v) => (

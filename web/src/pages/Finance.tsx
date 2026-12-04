@@ -17,6 +17,7 @@ import {
   type ImportTarget,
   type LineInput,
   type Rate,
+  type BudgetOverrun,
 } from "../api";
 import { fmtDate, fmtDuration, fmtNumber } from "../i18n/format";
 import { useT } from "../i18n/react";
@@ -27,6 +28,7 @@ import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
+import { moneyExact } from "../money";
 import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
@@ -914,6 +916,8 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   const cons = ov.categories.find((c) => c.code === "CONS")?.id ?? ov.categories[0]?.id ?? "";
   const blank = () => ({ element: richiesta ?? "", cost_category_id: cons, source: "invoice", kind: "actual", entry_date: today(), amount: "", currency: ov.settings.base_currency, description: "", supplier: "", source_ref: "", capitalizable: false });
   const [f, setF] = useState(blank);
+  // Sforamento segnalato dall'ultima voce registrata: resta in vista finché non se ne registra un'altra.
+  const [overrun, setOverrun] = useState<BudgetOverrun | null>(null);
   const invalidate = useInvalidate();
   const create = useInvioUnico({
     mutationFn: () =>
@@ -930,9 +934,10 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         source_ref: f.source_ref || null,
         capitalizable: f.capitalizable,
       }),
-    onSuccess: () => {
+    onSuccess: (c) => {
       invalidate();
       setF(blank());
+      setOverrun(c.budget_overrun ?? null);
     },
   });
   if (!open) return <button className="btn self-start" onClick={() => setOpen(true)}>{t("budget.fin.nuovaVoce")}</button>;
@@ -971,6 +976,16 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         <button type="button" className="btn" onClick={() => setOpen(false)}>{t("budget.fin.chiudi")}</button>
       </div>
       <div className="sm:col-span-2 lg:col-span-4"><ErrorNote error={create.error} /></div>
+      {overrun && (
+        <p role="alert" className="m-0 text-[13px] font-semibold text-danger sm:col-span-2 lg:col-span-4" data-testid="voce-sforamento">
+          {t("budget.fin.overrunSaved", {
+            key: overrun.element_key,
+            exposure: moneyExact(overrun.exposure_cents, overrun.currency),
+            over: moneyExact(overrun.over_cents, overrun.currency),
+            approved: moneyExact(overrun.approved_cents, overrun.currency),
+          })}
+        </p>
+      )}
     </form>
   );
 }

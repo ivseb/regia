@@ -669,6 +669,10 @@ export default {
   "budget.notif.hint": "Avviso prima della chiusura di un periodo, con il residuo non impegnato della tua unità",
   "budget.notif.closing": "Budget in chiusura:",
   "budget.notif.requested": "{actor} chiede il budget di {key}: preparalo in Finanza",
+  "budget.notif.overrunLabel": "Budget superato:",
+  "budget.notif.overrun": "Budget superato su {key}: speso e impegnato {exposure} su {approved} approvati.",
+  "budget.fin.overrunSaved": "Voce registrata. Attenzione: su {key} speso e impegnato arrivano a {exposure}, {over} oltre il budget approvato di {approved}. Project manager e sponsor sono stati avvisati.",
+  "budget.reqfin.overrun": "Speso e impegnato superano il budget approvato di {amount}.",
   "budget.notif.text": {
     one: "Ti restano {amount} non impegnati in «{period}» ({node}): il periodo si chiude tra {count} giorno.",
     other: "Ti restano {amount} non impegnati in «{period}» ({node}): il periodo si chiude tra {count} giorni.",

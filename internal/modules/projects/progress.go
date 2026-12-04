@@ -291,6 +291,9 @@ type Budget struct {
 	CommittedCents int64    `json:"committed_cents"`
 	ForecastCents  *int64   `json:"forecast_cents"`
 	ConsumptionPct *float64 `json:"consumption_pct,omitempty"`
+	// ExposurePct: (speso + impegnato) sul previsto; OverrunCents: di quanto insieme lo superano.
+	ExposurePct  *float64 `json:"exposure_pct,omitempty"`
+	OverrunCents *int64   `json:"overrun_cents,omitempty"`
 	// Budgets: le versioni in vigore (non sostituite), del progetto e delle richieste.
 	Budgets []BudgetRef `json:"budgets,omitempty"`
 }
@@ -624,6 +627,11 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				return nil, err
 			}
 		}
+	}
+	// Speso e impegnato oltre il previsto: rosso anche senza baseline e senza piano.
+	if n.Budget != nil && n.Budget.OverrunCents != nil {
+		n.Reasons = append(n.Reasons, "budget_overrun")
+		n.Signal = "red"
 	}
 	if p.Baseline != nil && n.Budget != nil {
 		if pct := budgetVariance(p.Baseline.budget, n.Budget); pct != nil {

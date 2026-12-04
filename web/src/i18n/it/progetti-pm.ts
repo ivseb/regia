@@ -35,6 +35,7 @@ export default {
   "progetti.overview.reason.missing_roles": "Mancano ruoli obbligatori",
   "progetti.overview.reason.over_tolerance": "Lo scostamento dalla baseline supera le tolleranze",
   "progetti.overview.reason.budget_over_tolerance": "Il budget previsto supera la tolleranza sulla baseline",
+  "progetti.overview.reason.budget_overrun": "Speso e impegnato superano il budget approvato",
   "progetti.overview.progress": "Avanzamento",
   "progetti.overview.progressSub": "{done} di {total} work package completati",
   "progetti.overview.nextMilestone": "Prossima milestone",

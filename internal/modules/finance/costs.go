@@ -48,6 +48,8 @@ type CostEntry struct {
 	HourlyCents     *int64    `json:"hourly_cents"` // tariffa applicata
 	ImportRunID     *string   `json:"import_run_id"`
 	CreatedAt       time.Time `json:"created_at"`
+	// BudgetOverrun: solo nella risposta alla creazione, se con questa voce speso e impegnato superano il budget approvato.
+	BudgetOverrun *Overrun `json:"budget_overrun,omitempty"`
 }
 
 // CostFilter seleziona le voci; Element include impatti e figli.
@@ -252,7 +254,14 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			"amount_cents": in.AmountCents, "currency": cur, "amount_base_cents": amountBase}}); err != nil {
 		return nil, err
 	}
-	return s.cost(ctx, tx, actor, id)
+	c, err := s.cost(ctx, tx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	if c.BudgetOverrun, err = s.noteOverrun(ctx, tx, actor, el.ID); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func (s *Service) cost(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*CostEntry, error) {

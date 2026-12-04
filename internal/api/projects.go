@@ -55,7 +55,12 @@ func (s *Server) projectBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, nil
 	}
 	out := &projects.Budget{Currency: t.Currency, ApprovedCents: t.ApprovedCents, PendingCents: t.PendingCents, SpentCents: t.ActualCents,
-		CommittedCents: t.CommittedCents, ForecastCents: t.ForecastCents, ConsumptionPct: t.ConsumptionPct, Budgets: []projects.BudgetRef{}}
+		CommittedCents: t.CommittedCents, ForecastCents: t.ForecastCents, ConsumptionPct: t.ConsumptionPct, ExposurePct: t.ExposurePct,
+		OverrunCents: t.OverrunCents, Budgets: []projects.BudgetRef{}}
+	if out.ExposurePct != nil {
+		v := math.Round(*out.ExposurePct*10) / 10
+		out.ExposurePct = &v
+	}
 	if out.ConsumptionPct != nil {
 		v := math.Round(*out.ConsumptionPct*10) / 10
 		out.ConsumptionPct = &v

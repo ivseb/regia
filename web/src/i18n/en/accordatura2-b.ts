@@ -14,6 +14,6 @@ export default {
   "accordatura2.b.link.change": "Change",
   "accordatura2.b.link.no_unit": "The request has no requesting unit: pick the node by hand.",
   "accordatura2.b.link.no_node": "Neither the requesting unit nor the units above it have a budget node in this fiscal year: pick the node by hand.",
-  "accordatura2.b.link.no_room": "The requesting unit's node does not have enough left for this budget: pick the node by hand.",
+  "accordatura2.b.link.no_room": "The requesting unit's node does not have enough left for this budget: reduce it, pick another node, or ask for a transfer.",
   "accordatura2.b.link.distributed": "Already given to the nodes below",
 } satisfies Translation<typeof it>;

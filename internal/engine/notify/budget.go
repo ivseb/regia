@@ -35,6 +35,14 @@ func describeBudget(lang string, it Item) string {
 			who = "Qualcuno"
 		}
 		return fmt.Sprintf("%s chiede il budget di %s: preparalo in Finanza", who, key)
+	case "budget_overrun":
+		// Speso e impegnato oltre il budget approvato (finance.noteOverrun).
+		ap, _ := it.Payload["approved_cents"].(float64)
+		ex, _ := it.Payload["exposure_cents"].(float64)
+		if en {
+			return fmt.Sprintf("Budget exceeded on %s: %s spent and committed against %s approved", str("key"), euroEn(int64(ex)), euroEn(int64(ap)))
+		}
+		return fmt.Sprintf("Budget superato su %s: speso e impegnato %s su %s approvati", str("key"), euro(int64(ex)), euro(int64(ap)))
 	case "period_closing":
 		days, _ := it.Payload["days"].(float64)
 		cents, _ := it.Payload["residual_cents"].(float64)

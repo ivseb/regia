@@ -1289,8 +1289,9 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		var periodID string
 		var ps, pe time.Time
 		var label string
-		if err := tx.QueryRow(ctx, `select p.id, p.start_date, p.end_date, coalesce(nullif(coalesce(e.ref, ''), ''), a.name)
+		if err := tx.QueryRow(ctx, `select p.id, p.start_date, p.end_date, coalesce(u.name, nullif(coalesce(e.ref, ''), ''), nullif(a.name, ''), 'Plafond')
 			from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
+			left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 			left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 			left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			where a.id = $1`, allocID).Scan(&periodID, &ps, &pe, &label); err != nil {
@@ -1333,12 +1334,6 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		}
 		return nil
 	})
-}
-
-// isOverAllocation: l'errore dice che il budget supera lo stanziamento del nodo.
-func isOverAllocation(err error) bool {
-	var ve *engine.ValidationError
-	return errors.As(err, &ve) && ve.Code == "validation.finance.budget_exceeds_allocation"
 }
 
 // distributed: quanto del nodo è già ripartito ai suoi figli.

@@ -1173,7 +1173,11 @@ export type Transfer = {
   decided_at: string | null;
   decision_note: string | null;
 };
+/** Speso e impegnato oltre il budget approvato di una richiesta o di un progetto. */
+export type BudgetOverrun = { element_id: string; element_key: string; element_title: string; currency: string; approved_cents: number; exposure_cents: number; over_cents: number };
 export type CostEntry = {
+  /** Solo nella risposta alla creazione: con questa voce speso e impegnato superano il budget approvato. */
+  budget_overrun?: BudgetOverrun;
   id: string;
   element_id: string;
   element_key: string;
@@ -1327,6 +1331,9 @@ export type FinTotals = {
   forecast_cents: number | null;
   forecast_source: "forecast" | "eac" | null;
   consumption_pct: number | null;
+  /** (consuntivo + impegnato) sul budget approvato, in %; overrun_cents: di quanto insieme lo superano. */
+  exposure_pct: number | null;
+  overrun_cents: number | null;
   alert_thresholds: number[];
   by_category: { cost_category_id: string; category: string; nature: string; budget_cents: number; actual_cents: number; committed_cents: number }[];
   by_month: { month: string; actual_cents: number; committed_cents: number }[];

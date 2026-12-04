@@ -463,13 +463,19 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if err := tx.QueryRow(ctx, "select allocation_declined from budgets where id = $1", b.ID).Scan(&declined); err != nil {
 		return nil, err
 	}
-	if b.AllocationID == nil && b.Kind == "requested" && !declined {
-		// Senza nodo (e se non è stato tolto a mano): si propone quello dell'unità richiedente, se il budget ci sta.
+	if b.AllocationID == nil && b.Kind != "forecast" {
+		// Senza nodo: se l'unità richiedente (o una sopra di lei) ne ha uno nell'esercizio, il budget deve attingere da un
+		// nodo, altrimenti resterebbe fuori dai tetti. Il primo budget lo prende da solo; se il nodo è stato tolto a mano,
+		// o è la revisione di un budget nato senza, l'invio si ferma e chi lo invia sceglie il nodo.
 		p, err := s.proposeAllocation(ctx, tx, b.ElementID, b.FiscalYearID)
 		if err != nil {
 			return nil, err
 		}
 		if p.AllocationID != "" {
+			if declined || b.Kind != "requested" {
+				return nil, engine.InvalidParams("validation.finance.budget_needs_allocation", "allocation_id", map[string]any{"label": p.Label},
+					"il budget non attinge da nessun nodo, ma «%s» ha uno stanziamento in questo esercizio: scegli il nodo prima di inviare", p.Label)
+			}
 			if _, err := tx.Exec(ctx, "update budgets set allocation_id = $2, allocation_auto = true where id = $1", b.ID, p.AllocationID); err != nil {
 				return nil, err
 			}
@@ -479,16 +485,11 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	}
 	if b.AllocationID != nil && b.Kind != "forecast" {
 		// Meglio saperlo all'invio che all'approvazione: il budget deve stare nello stanziamento.
+		// Vale anche per il nodo proposto dall'unità richiedente: un budget che non ci sta non parte, altrimenti
+		// proseguirebbe senza nodo e verrebbe approvato fuori dai tetti (simulazione Voltaria, B1). Chi lo invia
+		// lo riduce, sceglie un altro nodo o chiede un trasferimento.
 		if err := s.commitCheckWithLines(ctx, tx, b); err != nil {
-			if b.AllocationAuto && isOverAllocation(err) {
-				// Il nodo era solo proposto: se non basta non blocca l'invio, si torna alla scelta a mano.
-				if _, e2 := tx.Exec(ctx, "update budgets set allocation_id = null, allocation_auto = false where id = $1", b.ID); e2 != nil {
-					return nil, e2
-				}
-				b.AllocationID, b.AllocationAuto = nil, false
-			} else {
-				return nil, err
-			}
+			return nil, err
 		}
 	}
 	if _, err := tx.Exec(ctx, "update budgets set submitted_at = now(), decision_note = null where id = $1", b.ID); err != nil {

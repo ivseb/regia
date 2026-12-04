@@ -17,6 +17,7 @@ export default {
   "errors.validation.finance.base_currency_no_rate": "The base currency has no exchange rate.",
   "errors.validation.finance.budget_already_approved": "The budget is already approved. Create a revision.",
   "errors.validation.finance.budget_exceeds_allocation": "The budget ({budget}) exceeds the allocation of “{label}”: {available} available out of {allocated}.",
+  "errors.validation.finance.budget_needs_allocation": "The budget does not draw from any node, but “{label}” has an allocation in this fiscal year: pick the node it draws from before submitting.",
   "errors.validation.finance.budget_no_approved": "There is no approved budget to revise.",
   "errors.validation.finance.budget_no_lines": "The version has no lines.",
   "errors.validation.finance.budget_only_draft_editable": "Only draft versions can be edited. Revise an approved one with a new version.",

@@ -29,7 +29,10 @@ type Totals struct {
 	ForecastCents  *int64  `json:"forecast_cents"`
 	ForecastSource *string `json:"forecast_source"` // forecast | eac
 	// Consumo: consuntivo / budget approvato (in %); soglie di allerta del tenant.
-	ConsumptionPct  *float64     `json:"consumption_pct"`
+	ConsumptionPct *float64 `json:"consumption_pct"`
+	// Esposizione: (consuntivo + impegnato) / budget approvato (in %); OverrunCents è quanto insieme lo superano.
+	ExposurePct     *float64     `json:"exposure_pct"`
+	OverrunCents    *int64       `json:"overrun_cents"`
 	AlertThresholds []int        `json:"alert_thresholds"`
 	ByCategory      []CatTotal   `json:"by_category"`
 	ByMonth         []MonthTotal `json:"by_month"`
@@ -208,6 +211,13 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if t.ApprovedCents != nil && *t.ApprovedCents > 0 {
 		v := float64(t.ActualCents) * 100 / float64(*t.ApprovedCents)
 		t.ConsumptionPct = &v
+		exposure := t.ActualCents + t.CommittedCents
+		x := float64(exposure) * 100 / float64(*t.ApprovedCents)
+		t.ExposurePct = &x
+		if exposure > *t.ApprovedCents {
+			over := exposure - *t.ApprovedCents
+			t.OverrunCents = &over
+		}
 	}
 	// Earned value: se attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
 	var evOn bool
