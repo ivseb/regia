@@ -163,12 +163,13 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
         <h2 id={`assistente-scheda-${refKey}`} className="label m-0">
           {t("ai.card.title")}
         </h2>
-        <span className="text-[12px] text-muted">{st?.masked ? t("ai.card.noteMasked") : t("ai.card.note")}</span>
+        {/* Sul telefono la nota non si mostra e i pulsanti stanno su una riga: il contenuto della scheda resta nel primo schermo. */}
+        <span className="text-[12px] text-muted max-sm:hidden">{st?.masked ? t("ai.card.noteMasked") : t("ai.card.note")}</span>
       </div>
       {blocked ? (
         <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto [&>button]:shrink-0">
           {f.riassunti && (
             <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "riassunto" })}>
               {t("ai.card.summary")}
