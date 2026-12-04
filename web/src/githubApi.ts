@@ -116,6 +116,7 @@ export type Repository = {
   last_synced_at: string | null;
   last_error: string | null;
   confirmed_at: string | null;
+  bare_tags: boolean;
 };
 
 export type RunStats = {
@@ -204,6 +205,7 @@ export const githubApi = {
   removeActionsApp: (id: string) => call<void>("DELETE", `${G}/integrations/${q(id)}/actions-app`),
   repos: (id: string) => call<{ items: Repository[] }>("GET", `${G}/integrations/${q(id)}/repositories`),
   discover: (id: string) => call<DiscoverResult>("POST", `${G}/integrations/${q(id)}/discover`),
+  bareTags: (id: string, repo: string, enabled: boolean) => call<TagFilterResult>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}/bare-tags`, { enabled }),
   tagFilter: (id: string, repo: string, pattern: string) => call<TagFilterResult>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}/tag-filter`, { pattern }),
   mapRepo: (id: string, repo: string, body: { status: "confirmed" | "ignored" | "none"; application_id?: string; service_name?: string }) =>
     call<Repository>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}`, body),

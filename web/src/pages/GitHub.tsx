@@ -644,6 +644,7 @@ function RepoRow({
       githubApi.mapRepo(it.id, r.id, status === "confirmed" ? { status, application_id: app, service_name: svc } : { status }),
     onSuccess: onChanged,
   });
+  const bare = useMutation({ mutationFn: (on: boolean) => githubApi.bareTags(it.id, r.id, on), onSuccess: onChanged });
   const st = REPO_STATUS[r.status];
   return (
     <li className={`flex flex-col gap-2 border-b border-hair py-3 ${r.missing ? "opacity-60" : ""}`}>
@@ -707,13 +708,29 @@ function RepoRow({
           )}
         </div>
       ) : (
-        <div>
-          <button type="button" className="text-[12px] text-muted underline" disabled={map.isPending} onClick={() => map.mutate("none")}>
-            {t("altro.github.unlink")}
-          </button>
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-start gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              className="mt-[3px]"
+              data-testid="bare-tags"
+              checked={r.bare_tags}
+              disabled={bare.isPending}
+              onChange={(e) => bare.mutate(e.target.checked)}
+            />
+            <span>
+              {t("altro.github.bareTags")}
+              <span className="block text-[12px] text-muted">{t("altro.github.bareTagsHint")}</span>
+            </span>
+          </label>
+          <div>
+            <button type="button" className="text-[12px] text-muted underline" disabled={map.isPending} onClick={() => map.mutate("none")}>
+              {t("altro.github.unlink")}
+            </button>
+          </div>
         </div>
       )}
-      <MutError errors={[map.error]} />
+      <MutError errors={[map.error, bare.error]} />
     </li>
   );
 }

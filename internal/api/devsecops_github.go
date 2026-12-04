@@ -47,6 +47,7 @@ func (s *Server) githubRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/integrations/{id}/discover", adminOnly(s.ghDiscover))
 	mux.HandleFunc("PUT "+b+"/integrations/{id}/repositories/{repo}", adminSession(s.ghMapRepo))
 	mux.HandleFunc("PUT "+b+"/integrations/{id}/repositories/{repo}/tag-filter", adminSession(s.ghTagFilter))
+	mux.HandleFunc("PUT "+b+"/integrations/{id}/repositories/{repo}/bare-tags", adminSession(s.ghBareTags))
 	mux.HandleFunc("POST "+b+"/integrations/{id}/repositories/accept", adminSession(s.ghAcceptSuggestions))
 	mux.HandleFunc("POST "+b+"/integrations/{id}/sync", adminOnly(s.ghSync))
 	mux.HandleFunc("GET "+b+"/integrations/{id}/runs", adminOnly(s.ghRuns))
@@ -211,6 +212,20 @@ func (s *Server) ghTagFilter(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	res, err := s.gh.SetTagFilter(r.Context(), ghActor(r, p), r.PathValue("id"), r.PathValue("repo"), in)
+	if err != nil {
+		s.ghError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// ghBareTags decide se in un repository anche i tag senza Release valgono come rilasci.
+func (s *Server) ghBareTags(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in ghconn.BareTagsInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	res, err := s.gh.SetBareTags(r.Context(), ghActor(r, p), r.PathValue("id"), r.PathValue("repo"), in)
 	if err != nil {
 		s.ghError(w, r, err)
 		return

@@ -680,6 +680,8 @@ export default {
   "altro.github.ignore": "Ignora",
   "altro.github.resume": "Riprendi",
   "altro.github.unlink": "annulla l'associazione",
+  "altro.github.bareTags": "Conta come rilasci anche i tag senza Release",
+  "altro.github.bareTagsHint": "Per chi mette il tag a ogni versione ma crea la Release solo ogni tanto. Vale dalla prossima sincronizzazione; la data del rilascio è quella del commit del tag.",
   "altro.github.state": "Stato",
   "altro.github.lastShort": "ultima {when}",
   "altro.github.next": "Prossima",

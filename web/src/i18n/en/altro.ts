@@ -679,6 +679,8 @@ export default {
   "altro.github.ignore": "Ignore",
   "altro.github.resume": "Resume",
   "altro.github.unlink": "remove the link",
+  "altro.github.bareTags": "Also count tags without a Release as releases",
+  "altro.github.bareTagsHint": "For repositories that tag every version but only sometimes create a Release. Applies from the next sync; the release date is the date of the tagged commit.",
   "altro.github.state": "Status",
   "altro.github.lastShort": "last {when}",
   "altro.github.next": "Next",

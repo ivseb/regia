@@ -72,6 +72,7 @@ export default {
   "configurazione.audit.action.devsecops.github.discover": "Archivi GitHub individuati",
   "configurazione.audit.action.devsecops.github.sync": "Collegamento GitHub sincronizzato",
   "configurazione.audit.action.devsecops.github.repository_map": "Archivio GitHub collegato",
+  "configurazione.audit.action.devsecops.github.bare_tags": "Tag senza Release come rilasci: scelta cambiata",
   "configurazione.audit.action.devsecops.github.webhook_secret": "Segreto del webhook GitHub rinnovato",
   "configurazione.audit.action.devsecops.gitlab.create": "Collegamento GitLab creato",
   "configurazione.audit.action.devsecops.gitlab.update": "Collegamento GitLab modificato",

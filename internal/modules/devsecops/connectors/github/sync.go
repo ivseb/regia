@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -675,6 +676,64 @@ func (s *Service) readRelease(ctx context.Context, cl *ghapi.Client, def *profil
 	return out, complete, nil
 }
 
+// maxBareTagsPerSync limita i tag senza Release letti a ogni giro (due chiamate ciascuno).
+const maxBareTagsPerSync = 20
+
+// bareTags legge come rilasci i tag recenti che non hanno una Release (profilo: bare_tags del
+// repository). Valgono gli stessi filtri dei tag delle Release; la data è quella del commit a
+// cui il tag punta. Il cursore di un tag è «tag:<nome>» con lo sha: un tag spostato si rilegge.
+func (s *Service) bareTags(ctx context.Context, cl *ghapi.Client, def *profile.Definition, svc contract.Service, r repoRow, env string, full bool,
+	withRelease map[string]bool, cur, next map[string]string) ([]profile.ReleaseOutput, []string, error) {
+	tags, err := cl.Tags(ctx, r.FullName, 50)
+	if err != nil {
+		return nil, nil, fmt.Errorf("Tag: %w", err)
+	}
+	var found []ghapi.Release
+	var warns []string
+	for _, t := range tags {
+		key := "tag:" + t.Name
+		if withRelease[t.Name] || !def.AcceptsRepoTag(r.FullName, t.Name, false) || (!full && cur[key] == t.Commit.SHA) {
+			continue
+		}
+		if len(found) >= maxBareTagsPerSync {
+			break
+		}
+		// La Release può esserci ed essere fuori dalle pagine lette sopra.
+		if _, err := cl.ReleaseByTag(ctx, r.FullName, t.Name); err == nil {
+			next[key] = t.Commit.SHA
+			continue
+		} else if !ghapi.IsNotFound(err) {
+			if _, limited := ghapi.IsRateLimited(err); limited || ctx.Err() != nil {
+				return nil, warns, err
+			}
+			warns = append(warns, fmt.Sprintf("tag %s non letto: %v", t.Name, err))
+			continue
+		}
+		at, err := cl.CommitTime(ctx, r.FullName, t.Commit.SHA)
+		if err != nil || at.IsZero() {
+			if _, limited := ghapi.IsRateLimited(err); limited || ctx.Err() != nil {
+				return nil, warns, err
+			}
+			warns = append(warns, fmt.Sprintf("tag %s: data del commit non letta, saltato", t.Name))
+			continue
+		}
+		found = append(found, ghapi.Release{TagName: t.Name, Name: t.Name, TargetCommitish: t.Commit.SHA, CreatedAt: at,
+			HTMLURL: strings.TrimSuffix(r.HTMLURL, "/") + "/releases/tag/" + t.Name})
+		next[key] = t.Commit.SHA
+	}
+	sort.SliceStable(found, func(i, j int) bool { return found[i].CreatedAt.Before(found[j].CreatedAt) }) // dalla più vecchia
+	out := make([]profile.ReleaseOutput, 0, len(found))
+	for _, rel := range found {
+		o, _, err := s.readRelease(ctx, cl, def, svc, r.FullName, rel, env)
+		if err != nil {
+			return nil, warns, err
+		}
+		warns = append(warns, o.Warnings...)
+		out = append(out, o)
+	}
+	return out, warns, nil
+}
+
 // syncRepo legge da GitHub ciò che è cambiato in un repository (nessuna scrittura).
 func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput, r repoRow, sc Scope) (repoObjects, repoCursors, []string, error) {
 	var objs repoObjects
@@ -695,7 +754,9 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 	if sc.Releases {
 		var todo []ghapi.Release
 		seenRun := 0
+		withRelease := map[string]bool{} // tag che hanno una Release, anche in bozza
 		err := cl.Releases(ctx, r.FullName, 5, func(rel ghapi.Release) (bool, error) {
+			withRelease[rel.TagName] = true
 			if rel.Draft || !def.AcceptsRepoTag(r.FullName, rel.TagName, rel.Prerelease) {
 				return false, nil
 			}
@@ -722,6 +783,14 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 			if complete {
 				next.Releases[strconv.FormatInt(rel.ID, 10)] = releaseFingerprint(rel, def)
 			}
+		}
+		if def.ReadsBareTags(r.FullName) {
+			bare, w, err := s.bareTags(ctx, cl, def, svc, r, in.env, sc.Full, withRelease, cur.Releases, next.Releases)
+			if err != nil {
+				return objs, cur, warns, err
+			}
+			warns = append(warns, w...)
+			objs.releases = append(objs.releases, bare...)
 		}
 		if len(next.Releases) > 300 { // i cursori non crescono senza limite
 			for k := range next.Releases {

@@ -81,3 +81,26 @@ func (s *Server) commit(w http.ResponseWriter, r *http.Request) {
 	}
 	jsonError(w, http.StatusUnprocessableEntity, "No commit found for SHA: "+r.PathValue("ref"))
 }
+
+// AddTag mette un tag senza Release su un commit del repository (aggiunto con AddCommit).
+func (s *Server) AddTag(full, tag, sha string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.repos[full]
+	r.Tags = append([]*TagRef{{Name: tag, SHA: sha}}, r.Tags...)
+}
+
+// tags: GET /repos/{r}/tags, dal più recente.
+func (s *Server) tags(w http.ResponseWriter, r *http.Request) {
+	rp := s.find(w, r)
+	if rp == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []map[string]any{}
+	for _, t := range rp.Tags {
+		out = append(out, map[string]any{"name": t.Name, "commit": map[string]any{"sha": t.SHA}})
+	}
+	writeJSON(w, out)
+}

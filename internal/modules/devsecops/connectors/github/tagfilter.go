@@ -153,8 +153,28 @@ func SaveTagFilter(ctx context.Context, tx pgx.Tx, a Actor, ing any, t TagFilter
 	if ps := next.Validate(); len(ps) > 0 {
 		return nil, profileInvalid(ps)
 	}
+	res, err := saveRepoProfile(ctx, tx, a, t, def, next, "Schema dei tag di "+t.FullName+": "+describePattern(pattern))
+	if err != nil {
+		return nil, err
+	}
+	if pr, ok := ing.(contract.ReleasePruner); ok && t.Confirmed {
+		n, err := pr.PruneReleases(ctx, tx, systemActor(a), t.Service, func(u string) bool {
+			tag := profile.TagOfReleaseURL(u)
+			return tag == "" || profile.MatchTag(pattern, tag)
+		})
+		if err != nil {
+			return nil, err
+		}
+		res.Pruned = n
+	}
+	return res, audited(ctx, tx, a, "devsecops."+t.Kind+".tag_filter", "integration", t.IntegrationID, map[string]any{
+		"repository": t.FullName, "pattern": pattern, "profile": res.ProfileID, "version": res.ProfileVersion, "pruned": res.Pruned})
+}
+
+// saveRepoProfile scrive nel profilo dell'integrazione una scelta fatta per un repository: una
+// nuova versione, o un profilo nuovo collegato all'integrazione se non ne aveva.
+func saveRepoProfile(ctx context.Context, tx pgx.Tx, a Actor, t TagFilterTarget, def, next *profile.Definition, note string) (*TagFilterResult, error) {
 	res := &TagFilterResult{}
-	note := "Schema dei tag di " + t.FullName + ": " + describePattern(pattern)
 	if def != nil {
 		var cur Profile
 		if err := tx.QueryRow(ctx, "select id, name, current_version from pipeline_profiles where id = $1", t.ProfileID).
@@ -174,7 +194,7 @@ func SaveTagFilter(ctx context.Context, tx pgx.Tx, a Actor, ing any, t TagFilter
 		}
 		id := db.NewID()
 		if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, current_version, created_by)
-			values (app_tenant(), $1, $2, $3, $4, 1, $5)`, id, key, name, "Creato alla scoperta dei repository: lo schema dei tag che vale come rilascio.", nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, 1, $5)`, id, key, name, "Creato dalle scelte fatte sui repository: quali tag valgono come rilascio.", nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
@@ -187,18 +207,7 @@ func SaveTagFilter(ctx context.Context, tx pgx.Tx, a Actor, ing any, t TagFilter
 		}
 		res.ProfileID, res.ProfileName, res.ProfileVersion, res.ProfileCreated = id, name, 1, true
 	}
-	if pr, ok := ing.(contract.ReleasePruner); ok && t.Confirmed {
-		n, err := pr.PruneReleases(ctx, tx, systemActor(a), t.Service, func(u string) bool {
-			tag := profile.TagOfReleaseURL(u)
-			return tag == "" || profile.MatchTag(pattern, tag)
-		})
-		if err != nil {
-			return nil, err
-		}
-		res.Pruned = n
-	}
-	return res, audited(ctx, tx, a, "devsecops."+t.Kind+".tag_filter", "integration", t.IntegrationID, map[string]any{
-		"repository": t.FullName, "pattern": pattern, "profile": res.ProfileID, "version": res.ProfileVersion, "pruned": res.Pruned})
+	return res, nil
 }
 
 func describePattern(p string) string {
@@ -236,6 +245,66 @@ func (s *Service) SetTagFilter(ctx context.Context, a Actor, integrationID, repo
 			FullName: r.FullName, Service: r.service(), Confirmed: r.Status == "confirmed",
 		}, in.Pattern)
 		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrRepoNotFound
+	}
+	return out, err
+}
+
+// BareTagsInput accende o spegne la lettura dei tag senza Release per un repository.
+type BareTagsInput struct {
+	Enabled bool `json:"enabled"`
+}
+
+// SetBareTags decide se in un repository anche i tag senza Release valgono come rilasci: per
+// chi mette il tag a ogni versione ma la Release solo ogni tanto. La scelta va nel profilo
+// dell'integrazione; i tag si leggono alla sincronizzazione successiva. Spegnendo, i rilasci
+// già letti dai tag restano.
+func (s *Service) SetBareTags(ctx context.Context, a Actor, integrationID, repoID string, in BareTagsInput) (*TagFilterResult, error) {
+	if !validID(repoID) {
+		return nil, ErrRepoNotFound
+	}
+	var out *TagFilterResult
+	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		it, _, err := s.load(ctx, tx, integrationID)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2", integrationID, repoID)
+		if err != nil {
+			return err
+		}
+		list, err := scanRepos(rows)
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			return ErrRepoNotFound
+		}
+		r := list[0].Repository
+		def, _, err := definitionFor(ctx, tx, it.Config.ProfileID)
+		if err != nil {
+			return err
+		}
+		next, err := def.WithBareTags(r.FullName, in.Enabled)
+		if err != nil {
+			return err
+		}
+		if ps := next.Validate(); len(ps) > 0 {
+			return profileInvalid(ps)
+		}
+		note := "Tag senza Release di " + r.FullName + ": non letti"
+		if in.Enabled {
+			note = "Tag senza Release di " + r.FullName + ": letti come rilasci"
+		}
+		out, err = saveRepoProfile(ctx, tx, a, TagFilterTarget{IntegrationID: it.ID, IntegrationName: it.Name, ProfileID: it.Config.ProfileID,
+			Kind: "github", FullName: r.FullName}, def, next, note)
+		if err != nil {
+			return err
+		}
+		return audited(ctx, tx, a, "devsecops.github.bare_tags", "integration", it.ID, map[string]any{
+			"repository": r.FullName, "enabled": in.Enabled, "profile": out.ProfileID, "version": out.ProfileVersion})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrRepoNotFound

@@ -91,6 +91,12 @@ type Repo struct {
 	Files         map[string]map[string][]byte
 	FileCommits   map[string]time.Time // branch\x00path → ultimo commit
 	Commits       []*Commit            // commit con messaggio e file cambiati (AddCommit), dal più recente
+	Tags          []*TagRef            // tag (AddTag e quelli delle Release), dal più recente
+}
+
+// TagRef è un tag con il commit a cui punta.
+type TagRef struct {
+	Name, SHA string
 }
 
 type Release struct {
@@ -204,6 +210,7 @@ func (s *Server) AddRelease(full, tag, author string, at time.Time, assets map[s
 		rel.Assets = append(rel.Assets, &Asset{ID: s.id(), Name: n, Data: assets[n], UpdatedAt: at.UTC()})
 	}
 	r.Releases = append(r.Releases, rel)
+	r.Tags = append([]*TagRef{{Name: tag, SHA: rel.Target}}, r.Tags...)
 	return rel
 }
 
@@ -365,6 +372,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+b+"/user", s.authed(true, s.user))
 	mux.HandleFunc("GET "+b+"/user/repos", s.authed(true, s.userRepos))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}", s.authed(true, s.repo))
+	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/tags", s.authed(true, s.tags))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/releases", s.authed(true, s.releases))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/releases/tags/{tag}", s.authed(true, s.releaseByTag))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/releases/assets/{id}", s.authed(true, s.asset))

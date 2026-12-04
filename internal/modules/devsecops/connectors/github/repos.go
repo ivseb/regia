@@ -49,6 +49,8 @@ type Repository struct {
 	LastSyncedAt  *time.Time      `json:"last_synced_at"`
 	LastError     *string         `json:"last_error"`
 	ConfirmedAt   *time.Time      `json:"confirmed_at"`
+	// BareTags: anche i tag senza Release valgono come rilasci (scelta nel profilo).
+	BareTags bool `json:"bare_tags"`
 }
 
 const selectRepo = `
@@ -119,7 +121,12 @@ func (r *Repository) service() contract.Service {
 func (s *Service) Repositories(ctx context.Context, tenantID, integrationID string) ([]Repository, error) {
 	out := []Repository{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
+		it, _, err := s.load(ctx, tx, integrationID)
+		if err != nil {
+			return err
+		}
+		def, _, err := definitionFor(ctx, tx, it.Config.ProfileID)
+		if err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, selectRepo+` and r.integration_id = $1
@@ -129,6 +136,7 @@ func (s *Service) Repositories(ctx context.Context, tenantID, integrationID stri
 		}
 		list, err := scanRepos(rows)
 		for _, r := range list {
+			r.BareTags = def.ReadsBareTags(r.FullName)
 			out = append(out, r.Repository)
 		}
 		return err

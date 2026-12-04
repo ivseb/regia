@@ -70,6 +70,7 @@ export default {
   "configurazione.audit.action.devsecops.github.discover": "GitHub repositories discovered",
   "configurazione.audit.action.devsecops.github.sync": "GitHub connection synced",
   "configurazione.audit.action.devsecops.github.repository_map": "GitHub repository linked",
+  "configurazione.audit.action.devsecops.github.bare_tags": "Tags without a Release as releases: choice changed",
   "configurazione.audit.action.devsecops.github.webhook_secret": "GitHub webhook secret renewed",
   "configurazione.audit.action.devsecops.gitlab.create": "GitLab connection created",
   "configurazione.audit.action.devsecops.gitlab.update": "GitLab connection changed",

@@ -452,3 +452,43 @@ func escPath(p string) string {
 	}
 	return strings.Join(parts, "/")
 }
+
+// Tag è un tag del repository con il commit a cui punta.
+type Tag struct {
+	Name   string `json:"name"`
+	Commit struct {
+		SHA string `json:"sha"`
+	} `json:"commit"`
+}
+
+// Tags legge i tag più recenti del repository (una pagina, al massimo max).
+func (c *Client) Tags(ctx context.Context, full string, max int) ([]Tag, error) {
+	p, err := repoPath(full)
+	if err != nil {
+		return nil, err
+	}
+	var list []Tag
+	if err := c.Get(ctx, p+"/tags", url.Values{"per_page": {strconv.Itoa(max)}}, &list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+// CommitTime legge la data di un commit.
+func (c *Client) CommitTime(ctx context.Context, full, sha string) (time.Time, error) {
+	p, err := repoPath(full)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var out struct {
+		Commit struct {
+			Committer struct {
+				Date time.Time `json:"date"`
+			} `json:"committer"`
+		} `json:"commit"`
+	}
+	if err := c.Get(ctx, p+"/commits/"+url.PathEscape(sha), nil, &out); err != nil {
+		return time.Time{}, err
+	}
+	return out.Commit.Committer.Date.UTC(), nil
+}

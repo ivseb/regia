@@ -49,6 +49,9 @@ type ReleaseSpec struct {
 	// scelto alla scoperta quando il repository pubblica più schemi di tag (tags.go). Vale al
 	// posto di TagFilter; il valore vuoto vuol dire «tutti i tag sono rilasci».
 	TagFilters map[string]string `json:"tag_filters,omitempty"`
+	// BareTags sono i repository (nome completo) in cui anche un tag senza Release vale come
+	// rilascio: dove le Release non si creano sempre ma i tag sì. Valgono gli stessi filtri dei tag.
+	BareTags []string `json:"bare_tags,omitempty"`
 	// IncludePrereleases legge anche le pre-release (di default no) e le bozze mai.
 	IncludePrereleases bool `json:"include_prereleases,omitempty"`
 	// MaxAssetMB è il limite di un allegato scaricato (default 25 MB).

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -154,4 +155,37 @@ func matchTag(filter, tag string) (bool, error) {
 		return true, nil
 	}
 	return path.Match(filter, tag)
+}
+
+// ReadsBareTags dice se nel repository anche i tag senza Release valgono come rilasci.
+func (d *Definition) ReadsBareTags(repo string) bool {
+	return d != nil && d.Release != nil && repo != "" && slices.Contains(d.Release.BareTags, repo)
+}
+
+// WithBareTags restituisce una copia del profilo in cui il repository legge (o non legge più)
+// i tag senza Release come rilasci.
+func (d *Definition) WithBareTags(repo string, on bool) (*Definition, error) {
+	var out Definition
+	if d != nil {
+		raw, err := json.Marshal(d)
+		if err != nil {
+			return nil, err
+		}
+		cp, err := Parse(raw)
+		if err != nil {
+			return nil, err
+		}
+		out = *cp
+	}
+	out.Format = Format
+	if out.Release == nil {
+		out.Release = &ReleaseSpec{TagPrefix: "v"}
+	}
+	list := slices.DeleteFunc(slices.Clone(out.Release.BareTags), func(r string) bool { return r == repo })
+	if on {
+		list = append(list, repo)
+		slices.Sort(list)
+	}
+	out.Release.BareTags = list
+	return &out, nil
 }
