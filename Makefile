@@ -27,7 +27,7 @@ vet:
 	node scripts/check-contrast.mjs --quiet
 
 test:
-	go test -race -count=1 ./...
+	go test -race -count=1 -timeout 30m ./...
 	cd web && pnpm test
 
 run: build

@@ -275,7 +275,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {canAct && (
               <div className="flex flex-col gap-2 border-t border-hair pt-2" role="group" aria-label={tr("accordatura3.vulnerabilita.dettaglio.azioni")} data-testid="azioni-dettaglio">
                 {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
-                <Azioni ids={[id]} canSecure={canSecure} stage={CHIUSE.includes(x.stage) ? "closed" : "open"} onDone={setMsg} />
+                <Azioni ids={[id]} canSecure={canSecure} stage={CHIUSE.includes(x.stage) ? "closed" : "open"} current={x.stage} onDone={setMsg} />
               </div>
             )}
             <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} />
@@ -371,7 +371,8 @@ type Panel = null | "assign" | "exception" | "false_positive" | "resolve" | "reo
 type BulkDone = { changed: number; skipped: number; notes: string[]; reserved?: number };
 
 /** I pulsanti delle azioni e le finestre che aprono: servono alla barra di selezione e al dettaglio di una vulnerabilità. */
-function Azioni({ ids, canSecure, stage, onDone, lead, trail }: { ids: string[]; canSecure: boolean; stage: StageTab; onDone: (msg: string) => void; lead?: ReactNode; trail?: ReactNode }) {
+/** `current` è lo stadio della singola vulnerabilità aperta nel dettaglio: toglie i passi già fatti. */
+function Azioni({ ids, canSecure, stage, current, onDone, lead, trail }: { ids: string[]; canSecure: boolean; stage: StageTab; current?: string; onDone: (msg: string) => void; lead?: ReactNode; trail?: ReactNode }) {
   const qc = useQueryClient();
   const [panel, setPanel] = useState<Panel>(null);
   const refresh = () => {
@@ -392,8 +393,12 @@ function Azioni({ ids, canSecure, stage, onDone, lead, trail }: { ids: string[];
           <button type="button" className="btn btn-primary py-1.5" onClick={() => setPanel("reopen")}>{tr("governance.vulnerabilities.riapri")}</button>
         ) : (
           <>
-            <button type="button" className="btn btn-primary py-1.5" disabled={act.isPending} onClick={() => act.mutate("take")}>{tr("governance.vulnerabilities.prendi_in_carico")}</button>
-            <button type="button" className="btn py-1.5" disabled={act.isPending} onClick={() => act.mutate("start")}>{tr("governance.vulnerabilities.in_correzione")}</button>
+            {current !== "taken" && current !== "in_progress" && (
+              <button type="button" className="btn btn-primary py-1.5" disabled={act.isPending} onClick={() => act.mutate("take")}>{tr("governance.vulnerabilities.prendi_in_carico")}</button>
+            )}
+            {current !== "in_progress" && (
+              <button type="button" className={`btn py-1.5 ${current === "taken" ? "btn-primary" : ""}`} disabled={act.isPending} onClick={() => act.mutate("start")}>{tr("governance.vulnerabilities.in_correzione")}</button>
+            )}
             <button type="button" className="btn py-1.5" onClick={() => setPanel("assign")}>{tr("governance.vulnerabilities.assegna")}</button>
             <button type="button" className="btn py-1.5" onClick={() => setPanel("exception")}>{tr("governance.vulnerabilities.chiedi_eccezione")}</button>
             <button type="button" className="btn py-1.5" onClick={() => setPanel("resolve")}>{tr("governance.vulnerabilities.risolta")}</button>
