@@ -283,6 +283,18 @@ func TestDevsecops(t *testing.T) {
 		t.Fatalf("SBOM grande: %v", rc)
 	}
 
+	// Elenco dei rilasci: «in produzione» è solo la versione che gira adesso; la 2.0.0 è superata dalla 2.0.1.
+	cur := map[string]any{}
+	for _, it := range list(reader.do("GET", "/api/v1/devsecops/releases?environment=production", nil, http.StatusOK)["items"]) {
+		cur[obj(it)["version"].(string)] = obj(it)
+	}
+	if v := obj(cur["2.0.1"]); v["status"] != "production" || v["current"] != true {
+		t.Fatalf("ultima versione in produzione: %v", v)
+	}
+	if v := obj(cur["2.0.0"]); v["status"] != "released" || v["current"] != false {
+		t.Fatalf("versione superata: %v", v)
+	}
+
 	// --- Pannello dell'asset: tre numeri con il confronto a sette giorni, servizi, ambienti, change.
 	p := reader.do("GET", "/api/v1/devsecops/elements/"+assetKey+"/panel", nil, http.StatusOK)
 	k := obj(p["kpis"])

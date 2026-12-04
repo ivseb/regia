@@ -64,6 +64,12 @@ bash "$(dirname "$0")/dev-demo-vulnerabilita.sh" "$B"
 # Il Portale B2B approvato dal comitato diventa un progetto: dopo gli altri, che lo vogliono in attesa.
 bash "$(dirname "$0")/dev-demo-progetto.sh" "$B"
 bash "$(dirname "$0")/dev-demo-novita.sh" "$B"
+# Gli SLA delle vulnerabilità dipendono dalla criticità delle applicazioni, che novita può aver cambiato dopo
+# l'ultimo calcolo (di norma lo rifà il giro notturno): si risalva la politica com'è per ricalcolare subito
+# le scadenze, così non si spostano da sole alla prima operazione che le ricalcola.
+call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null
+call admin GET /api/v1/devsecops/vuln/config | py 'json.dumps(d["policy"])' > $T/politica-vuln
+call admin PUT /api/v1/devsecops/vuln/config/policy "$(cat $T/politica-vuln)" > /dev/null
 # Chiavi di prima (migrazione 0230): i work package e gli impatti della demo come nati prima della
 # numerazione per tipo, con la chiave dello spazio fra gli alias (WP-2 era PRJ-3). Serve la cartella
 # dati (DATA, come per dev-seed.sh); senza, si salta.

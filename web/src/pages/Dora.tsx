@@ -72,7 +72,12 @@ function fmt(key: MetricKey, v: number | null | undefined): { num: string; unit:
     case "deploy_frequency":
       return { num: nf(v, v < 10 ? 1 : 0), unit: tr("governance.dora.a_settimana") };
     case "lead_time_days":
-      return v < 1 ? { num: nf(v * 24, 0), unit: tr("governance.dora.ore") } : { num: nf(v, v < 10 ? 1 : 0), unit: v < 1.5 && v >= 1 ? tr("governance.dora.giorno") : tr("governance.dora.giorni") };
+      {
+        if (v < 1) return { num: nf(v * 24, 0), unit: tr("governance.dora.ore") };
+        const num = nf(v, v < 10 ? 1 : 0);
+        // «giorno» solo per un valore che si legge esattamente 1.
+        return { num, unit: Number(num.replace(",", ".")) === 1 ? tr("governance.dora.giorno") : tr("governance.dora.giorni") };
+      }
     case "change_failure_rate":
       return { num: nf(v, 1), unit: "%" };
     case "mttr_hours":
@@ -127,7 +132,7 @@ function Trend({ card, prevLabel }: { card: MetricCard; prevLabel: string }) {
   return (
     <span className={`text-[12px] tabular ${better ? "text-ok" : "text-danger"}`}>
       {better ? tr("governance.dora.migliora") : tr("governance.dora.peggiora")}{" "}{tr("governance.dora.di", { num: f.num })}{" "}{f.unit === tr("governance.dora.a_settimana") ? "" : f.unit}
-      <span className="text-muted">{tr("governance.dora.sul", { prevLabel })}</span>
+      {" "}<span className="text-muted">{tr("governance.dora.sul", { prevLabel })}</span>
     </span>
   );
 }

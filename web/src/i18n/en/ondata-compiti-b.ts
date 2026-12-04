@@ -28,7 +28,7 @@ export default {
   "ondata.rilasci.filtro.stato": "Status",
   "ondata.rilasci.filtro.tutti_attivi": "All except cancelled",
   "ondata.rilasci.stato.planned": "Planned",
-  "ondata.rilasci.stato.released": "Released (not in production)",
+  "ondata.rilasci.stato.released": "Released",
   "ondata.rilasci.stato.production": "In production",
   "ondata.rilasci.stato.cancelled": "Cancelled",
   "ondata.rilasci.col.versione": "Version",
