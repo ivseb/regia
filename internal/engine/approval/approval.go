@@ -514,15 +514,26 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if err != nil {
 		return err
 	}
+	var denied error
 	switch {
 	case why == ExcludedRequested:
-		return ErrSelfApproval
+		denied = ErrSelfApproval
 	case why == ExcludedDecided:
-		return ErrOtherStep
+		denied = ErrOtherStep
 	case !ok:
-		return engine.ErrForbidden
+		denied = engine.ErrForbidden
 	case s.separate[subject] && requestedBy != "" && requestedBy == actor.MemberID:
-		return ErrSelfApproval
+		denied = ErrSelfApproval
+	}
+	// Decisione d'ufficio: chi amministra l'organizzazione decide il passo attivo anche se non è tra
+	// chi lo decide e anche su una richiesta sua. Storia e audit lo segnano (by_admin). In seduta no:
+	// lì la decisione è dell'organo e la registra chi lo presiede.
+	byAdmin := false
+	if denied != nil {
+		if in.MeetingID != "" || !AdminDecides(actor) {
+			return denied
+		}
+		byAdmin, onBehalfOf = true, nil
 	}
 	if _, err := tx.Exec(ctx, `update approval_steps set decision = $2, comment = $3, conditions = $4, decided_by = $5, decided_at = now(), meeting_id = $6
 		where id = $1`, stepID, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID, nullable(in.MeetingID)); err != nil {
@@ -541,8 +552,15 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if in.MeetingID != "" {
 		payload["meeting_id"] = in.MeetingID
 	}
+	if byAdmin {
+		payload["by_admin"] = true
+	}
 	if elementID != "" {
-		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "decision", map[string]any{"decision": in.Decision, "comment": in.Comment, "conditions": in.Conditions}, nil); err != nil {
+		added := map[string]any{"decision": in.Decision, "comment": in.Comment, "conditions": in.Conditions}
+		if byAdmin {
+			added["by_admin"] = true
+		}
+		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "decision", added, nil); err != nil {
 			return err
 		}
 	}
@@ -634,6 +652,8 @@ type StepView struct {
 	// NotYou: l'attore sarebbe tra chi decide il passo ma non può, e perché: «requested» (ha chiesto
 	// l'approvazione) o «decided» (ne ha deciso un altro passo). Decidono gli altri o il loro sostituto.
 	NotYou string `json:"not_you,omitempty"`
+	// ByAdmin: l'attore può decidere il passo solo d'ufficio, da amministratore dell'organizzazione.
+	ByAdmin bool `json:"by_admin,omitempty"`
 }
 
 type RequestView struct {
@@ -730,6 +750,9 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 						if steps[j].OnBehalfOf, err = delegatorName(ctx, tx, from); err != nil {
 							return nil, err
 						}
+					} else if AdminDecides(actor) {
+						// Decisione d'ufficio (Decide): l'interfaccia lo dice prima di far decidere.
+						steps[j].CanDecide, steps[j].ByAdmin, steps[j].NotYou = true, true, ""
 					}
 				}
 			}

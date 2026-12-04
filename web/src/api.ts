@@ -137,6 +137,8 @@ export type Step = {
    * chiesto l'approvazione («requested») o ne hai deciso un altro passo («decided»).
    */
   not_you?: "requested" | "decided";
+  /** Puoi decidere il passo solo d'ufficio, da amministratore dell'organizzazione: resta nell'audit. */
+  by_admin?: boolean;
 };
 export type ApprovalRequest = { id: string; stage: string; status: string; amount_cents: number | null; requested_at: string; steps: Step[] };
 

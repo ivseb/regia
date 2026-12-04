@@ -68,3 +68,8 @@ func CanAdministerIn(scope *engine.ConfigScope, a engine.Actor, policyID, stage,
 	return CanAdminister(a, stage, subject, typeKey) ||
 		scope.Owns(engine.AreaApprovals, engine.KindApprovalPolicy, policyID)
 }
+
+// AdminDecides dice se l'attore decide d'ufficio i passi di approvazione: chi amministra
+// l'organizzazione può tutto, anche decidere un passo che non è suo o una richiesta che ha fatto lui.
+// Non passa dalla separazione dei compiti; la decisione resta segnata «d'ufficio» in storia e audit.
+func AdminDecides(a engine.Actor) bool { return a.MemberID != "" && a.Has(permTenantAdmin) }

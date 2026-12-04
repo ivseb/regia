@@ -277,6 +277,7 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
       {step.can_decide && (
         <div data-decision className="flex flex-col gap-2 pl-4 md:pl-7">
           {step.on_behalf_of && <p className="m-0 text-[12.5px] font-semibold text-flag">{t("sostituti.decide.onBehalf", { name: step.on_behalf_of })}</p>}
+          {step.by_admin && <p className="m-0 max-w-2xl text-[12.5px] font-semibold text-flag" data-testid="passo-d-ufficio">{t("separazione.byAdmin")}</p>}
           {!mode ? (
             <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap gap-2">
