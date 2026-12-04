@@ -95,9 +95,10 @@ test("portafoglio: sposta una richiesta di una posizione con motivazione", async
 // delle frecce; un rilascio che non rispetta gli obblighi normativi non sposta nulla e dice perché.
 test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle frecce", async ({ page, playwright, baseURL }) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
+  const unitId = await unitaRichiedente(req);
   const mk = async (title: string, mandatory = false) => {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-      title: uniq(title), description: "Richiesta creata dai test end-to-end.", sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+      title: uniq(title), description: "Richiesta creata dai test end-to-end.", requesting_unit_id: unitId, sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
     });
     if (mandatory) await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, { driver: "regulatory", is_mandatory: true, reason: "Obbligo di legge per la prova" });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });

@@ -517,7 +517,8 @@ function RankList(props: {
     <section aria-label={t("lavoro.cabina.ranking")} className="flex flex-col gap-1">
       <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.ranking")}</h2>
       {refused && (
-        <div role="alert" data-drag-refused className="flex items-start justify-between gap-3 border border-flag px-3 py-2 text-[12.5px] text-flag">
+        // Fisso in basso: si vede anche a metà di una graduatoria lunga e non sposta le righe sotto il mouse.
+        <div role="alert" data-drag-refused className="fixed bottom-4 left-1/2 z-30 flex w-[min(92vw,640px)] -translate-x-1/2 items-start justify-between gap-3 border border-flag bg-bg px-3 py-2 text-[12.5px] text-flag shadow-lg">
           <span>{refused}</span>
           <button type="button" className="underline" onClick={() => setRefused(null)}>
             {t("aperti.c.drag.dismiss")}
@@ -587,6 +588,7 @@ function RankList(props: {
                           aria-hidden="true"
                           title={t("aperti.c.drag.handle", { key: it.key, n: i + 1 })}
                           className="hidden h-8 w-4 shrink-0 cursor-grab items-center justify-center text-[14px] leading-none text-muted select-none hover:text-fg active:cursor-grabbing md:flex"
+                          onPointerDown={() => setRefused(null)}
                           onDragStart={(e) => {
                             e.dataTransfer.effectAllowed = "move";
                             e.dataTransfer.setData("text/plain", it.key);
