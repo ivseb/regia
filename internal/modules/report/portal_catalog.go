@@ -275,6 +275,8 @@ type EntryView struct {
 	DescLabel   string             `json:"desc_label,omitempty"`
 	Steps       []StepView         `json:"steps"`
 	Fields      []engine.FieldView `json:"fields"`
+	// DescRequired: la descrizione del bisogno è obbligatoria all'invio (il processo in vigore la chiede).
+	DescRequired bool `json:"desc_required,omitempty"`
 	// Sponsor: «requester» se il modulo chiede al richiedente chi è lo sponsor; SponsorText dice, negli
 	// altri casi, chi lo indicherà.
 	Sponsor     string `json:"sponsor,omitempty"`
@@ -285,6 +287,11 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 	v := &EntryView{Key: e.Key, Label: e.Label, Description: e.Description, Category: e.Category, Icon: e.Icon, Type: e.Type,
 		Intro: f.Intro, TitleLabel: f.TitleLabel, DescLabel: f.DescLabel, Steps: []StepView{}, Fields: []engine.FieldView{},
 		Sponsor: f.Sponsor.Mode, SponsorText: sponsorText(f.Sponsor.Mode)}
+	need, err := s.eng.FactsRequiredOnSend(ctx, tx, e.Type)
+	if err != nil {
+		return nil, err
+	}
+	v.DescRequired = need["descrizione"]
 	views, err := s.eng.TypeFields(ctx, tx, e.Type)
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
@@ -298,6 +305,9 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 				continue
 			}
 			sf := StepField{Key: ff.Key, Std: ff.Std, Label: ff.Label, Help: ff.Help, Required: ff.Required, VisibleWhen: ff.VisibleWhen}
+			if ff.Std && ff.Key == "requesting_unit_id" && need["unita"] {
+				sf.Required = true // il processo in vigore chiede l'unità richiedente per inviare
+			}
 			if !ff.Std {
 				i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived })
 				if i < 0 {
@@ -1222,4 +1232,12 @@ func (s *Service) PortalPeople(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		err := r.Scan(&n.Key, &n.Name)
 		return n, err
 	})
+}
+
+// entryDescLabel è il nome con cui il modulo chiama la descrizione del bisogno.
+func entryDescLabel(e *Entry) string {
+	if e.Form.DescLabel != "" {
+		return e.Form.DescLabel
+	}
+	return "Descrizione"
 }

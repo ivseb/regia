@@ -114,7 +114,7 @@ export function FirstStep({ entry, f, set, extra }: { entry: EntryView; f: Form;
         <input className="field text-[16px] font-semibold" maxLength={500} value={f.title} onChange={set("title")} />
       </Field>
       {extra}
-      <Field label={entry.desc_label || t("lavoro.portal.needLabel")} hint={entry.desc_label ? undefined : t("lavoro.portal.needHint")}>
+      <Field label={entry.desc_label || t("lavoro.portal.needLabel")} hint={entry.desc_label ? undefined : t("lavoro.portal.needHint")} required={entry.desc_required}>
         <textarea className="field min-h-40 leading-relaxed" value={f.description} onChange={set("description")} />
       </Field>
     </>
@@ -205,13 +205,28 @@ export function StepBody({
   );
 }
 
-/** Le voci che chi riceve la richiesta dovrebbe chiedere: il bisogno raccontato e, se il modulo la chiede, l'unità. */
+const unitStep = (entry: EntryView) => entry.steps.findIndex((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id"));
+const unitRequired = (entry: EntryView) => entry.steps.some((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id" && x.required));
+
+/** Le voci che chi riceve la richiesta dovrebbe chiedere e che il modulo non rende obbligatorie: il bisogno raccontato e, se il modulo la chiede, l'unità. */
 export function missingForSend(entry: EntryView, f: Form): ("need" | "unit")[] {
   const out: ("need" | "unit")[] = [];
-  const d = f.description.trim();
-  if (!d) out.push("need");
-  if (entry.steps.some((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id")) && !f.requesting_unit_id) out.push("unit");
+  if (!entry.desc_required && !f.description.trim()) out.push("need");
+  if (unitStep(entry) >= 0 && !unitRequired(entry) && !f.requesting_unit_id) out.push("unit");
   return out;
+}
+
+/** Le voci obbligatorie all'invio che mancano (il processo le chiede): non si può inviare lo stesso. */
+export function requiredForSend(entry: EntryView, f: Form): ("need" | "unit")[] {
+  const out: ("need" | "unit")[] = [];
+  if (entry.desc_required && !f.description.trim()) out.push("need");
+  if (unitStep(entry) >= 0 && unitRequired(entry) && !f.requesting_unit_id) out.push("unit");
+  return out;
+}
+
+/** Il passo del modulo dove si compila la voce: 0 è «che cosa serve», poi i passi del modulo. */
+export function stepOfMissing(entry: EntryView, m: "need" | "unit"): number {
+  return m === "need" ? 0 : 1 + unitStep(entry);
 }
 
 /** «Controlla e invia»: il riepilogo di tutto ciò che si è scritto, con le voci vuote in evidenza («non indicata»). */

@@ -47,6 +47,7 @@ var remedyFacts = map[string]Remedy{
 	"budget_stato":       {Kind: "budget"},
 	"punteggio":          {Kind: "tab", Target: "valutazioni"},
 	"driver":             {Kind: "estimate"},
+	"unita":              {Kind: "estimate"},
 	"obbligatoria":       {Kind: "estimate"},
 	"scadenza_normativa": {Kind: "estimate"},
 	"data_desiderata":    {Kind: "estimate"},

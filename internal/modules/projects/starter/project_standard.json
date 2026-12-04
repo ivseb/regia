@@ -25,7 +25,7 @@
       {"from": ["In chiusura"], "to": "Chiuso", "label": "Chiudi il progetto"},
       {"from": ["In chiusura"], "to": "In esecuzione", "label": "Riapri l'esecuzione"},
       {"from": ["In pianificazione", "In esecuzione", "In chiusura"], "to": "Sospeso", "label": "Sospendi", "comment_required": true},
-      {"from": ["Sospeso"], "to": "In esecuzione", "label": "Riprendi", "back": true},
+      {"from": ["Sospeso"], "to": "In esecuzione", "label": "Riprendi il lavoro", "back": true},
       {"from": ["In pianificazione", "In esecuzione", "In chiusura", "Sospeso"], "to": "Annullato", "label": "Annulla il progetto", "comment_required": true}
     ]
   }

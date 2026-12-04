@@ -45,6 +45,6 @@ test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro»,
   await page.getByLabel("Motivazione per «Sospendi»").fill("In attesa del budget");
   await page.getByRole("button", { name: "Conferma", exact: true }).click();
   await expect(page.getByText("Fase attuale: Sospeso")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Riprendi · In pianificazione" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Riprendi il lavoro · In pianificazione" })).toBeVisible();
   await req.dispose();
 });

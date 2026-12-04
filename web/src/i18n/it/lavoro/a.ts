@@ -80,7 +80,7 @@ export default {
   "lavoro.governance.noStep": "Nessun passo di approvazione dell'organo su questa richiesta: la decisione resta agli atti della seduta.",
   "lavoro.governance.approve": "Approva",
   "lavoro.governance.withConditions": "Con condizioni",
-  "lavoro.governance.defer": "Rinvia",
+  "lavoro.governance.defer": "Rinvia alla prossima seduta",
   "lavoro.governance.reject": "Respingi",
   "lavoro.governance.acknowledge": "Presa d'atto",
   "lavoro.governance.noQuorum": "Quorum non raggiunto: si può solo prendere atto.",

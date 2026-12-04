@@ -57,6 +57,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "giornate", Name: "Giornate stimate", Kind: "number", Example: "60"},
 		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Values: driverValues()},
 		engine.FactInfo{Key: "unita", Name: "Unità richiedente", Kind: "text"},
+		engine.FactInfo{Key: "descrizione", Name: "Descrizione del bisogno", Kind: "text"},
 		engine.FactInfo{Key: "obbligatoria", Name: "Obbligatoria", Kind: "bool"},
 		engine.FactInfo{Key: "scadenza_normativa", Name: "Scadenza normativa", Kind: "date", Example: "2027-01-01"},
 		engine.FactInfo{Key: "data_desiderata", Name: "Data desiderata di go-live", Kind: "date"},
@@ -106,6 +107,10 @@ var driverNames = map[string]string{"strategic": "strategico", "regulatory": "no
 // facts espone i dati della domanda alle condizioni di processo (gate, regole,
 // applicabilità). Gli importi sono in unità della valuta, non in centesimi.
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	// La descrizione del bisogno: «descrizione: presente» chiede che sia scritta (processo delle organizzazioni nuove).
+	if d := strings.TrimSpace(el.BodyText); d != "" {
+		f.Set("descrizione", d)
+	}
 	var low, high *int64
 	var days *float64
 	var driver, unit *string

@@ -4,7 +4,7 @@
 // «Completa il work package»; il PMO chiede un aggiornamento e il PM riceve l'avviso e lo
 // trova in «Da fare» finché non invia lo status report.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, uniq } from "./fixtures";
+import { apiAs, call, compilaUnita, login, uniq } from "./fixtures";
 
 type Draft = { id: string; entry: string; title: string; step: number };
 type Item = { id: string; key: string; state: string; epics: { key: string }[] };
@@ -32,6 +32,7 @@ test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal pri
     const titolo = page.getByRole("textbox", { name: /In una riga, cosa ti serve/ });
     await expect(titolo).toHaveValue("");
     await titolo.fill(nuova);
+    await page.getByRole("textbox", { name: /Raccontaci il bisogno/ }).fill("Un bisogno scritto dal test.");
     await page.getByRole("button", { name: "Avanti" }).click();
     await expect(page.getByRole("heading", { name: "Cosa ti serve", level: 2 })).toHaveCount(0);
 
@@ -49,6 +50,7 @@ test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal pri
     for (let i = 0; i < 6 && !(await controlla.isVisible()); i++) {
       await expect(page.getByText(/obbligatorio da /)).toHaveCount(0);
       const prima = await passo.textContent();
+      await compilaUnita(page);
       await page.getByRole("button", { name: "Avanti" }).click();
       await expect(passo).not.toHaveText(prima ?? "");
     }

@@ -17,6 +17,8 @@ export type EntryView = {
   intro?: string;
   title_label?: string;
   desc_label?: string;
+  /** La descrizione è obbligatoria all'invio (il processo in vigore la chiede). */
+  desc_required?: boolean;
   steps: StepView[];
   fields: FieldView[];
   /** «requester»: il modulo chiede al richiedente chi è lo sponsor. */

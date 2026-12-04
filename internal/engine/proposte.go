@@ -77,10 +77,10 @@ type processPatch struct {
 }
 
 var processPatches = []processPatch{
-	{key: ProposalResumeBack, process: "demand_standard", phases: []string{"Sospesa"}, from: "Sospesa", label: "Riprendi", kind: "back"},
-	{key: ProposalWithdrawAsk, process: "demand_standard", phases: []string{"Triage", "Valutazione", "Prioritizzazione"}, adminOnly: true, from: "Triage", label: "Ritira su richiesta del richiedente", kind: "add"},
+	{key: ProposalResumeBack, process: "demand_standard", phases: []string{"Sospesa"}, from: "Sospesa", label: "Riprendi il lavoro", kind: "back"},
+	{key: ProposalWithdrawAsk, process: "demand_standard", phases: []string{"Triage", "Valutazione", "Prioritizzazione"}, adminOnly: true, from: "Triage", label: "Ritira", kind: "add"},
 	{key: ProposalConfirmStart, process: "demand_standard", phases: []string{"Pianificazione"}, adminOnly: true, from: "Pianificazione", label: "Avvia l'esecuzione", kind: "confirm"},
-	{key: ProposalResumeBack, process: "project_standard", phases: []string{"Sospeso"}, from: "Sospeso", label: "Riprendi", kind: "back"},
+	{key: ProposalResumeBack, process: "project_standard", phases: []string{"Sospeso"}, from: "Sospeso", label: "Riprendi il lavoro", kind: "back"},
 	{key: ProposalConfirmStart, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione", kind: "confirm"},
 	{key: ProposalStartNoBudget, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione",
 		kind: "gate", gate: "budget_avvio", oldCond: "budget_approvato: >0"},
@@ -96,23 +96,34 @@ func eqFold(a string) func(string) bool {
 }
 
 // starterTransition è il passaggio del pacchetto di partenza (per etichetta), come lo conosce il motore.
-func (s *Service) starterTransition(process, label string) (Transition, bool) {
+//
+// Più passaggi possono avere la stessa etichetta («Ritira» da Bozza e «Ritira» da Triage): si preferisce
+// quello che parte da «from»; se nessuno parte di lì, il primo con quel nome.
+func (s *Service) starterTransition(process, label, from string) (Transition, bool) {
 	s.editor.mu.RLock()
 	defer s.editor.mu.RUnlock()
+	var found Transition
+	ok := false
 	for _, b := range s.editor.starters {
 		if b.Key != process || b.Definition == nil {
 			continue
 		}
 		for _, t := range b.Definition.Transitions {
-			if !t.System && t.Label == label {
-				t.From = slices.Clone(t.From)
-				t.Roles = slices.Clone(t.Roles)
-				t.Gates = slices.Clone(t.Gates)
+			if t.System || t.Label != label {
+				continue
+			}
+			t.From = slices.Clone(t.From)
+			t.Roles = slices.Clone(t.Roles)
+			t.Gates = slices.Clone(t.Gates)
+			if from != "" && slices.ContainsFunc(t.From, eqFold(from)) {
 				return t, true
+			}
+			if !ok {
+				found, ok = t, true
 			}
 		}
 	}
-	return Transition{}, false
+	return found, ok
 }
 
 // starterGate è il controllo del pacchetto di partenza (per chiave), come lo conosce il motore.
@@ -154,7 +165,7 @@ func (s *Service) patchNeeded(w *Workflow, p processPatch) bool {
 	if _, ok := findPhase(w, p.from); !ok {
 		return false
 	}
-	st, ok := s.starterTransition(p.process, p.label)
+	st, ok := s.starterTransition(p.process, p.label, p.from)
 	if !ok {
 		return false
 	}
@@ -184,7 +195,7 @@ func (s *Service) patchNeeded(w *Workflow, p processPatch) bool {
 
 // patchApply porta il miglioramento nella definizione; restituisce il passaggio come risulta.
 func (s *Service) patchApply(w *Workflow, p processPatch) Transition {
-	st, _ := s.starterTransition(p.process, p.label)
+	st, _ := s.starterTransition(p.process, p.label, p.from)
 	// Il passaggio del pacchetto, adattato al processo del tenant: solo fasi e gate che esistono.
 	fit := func(t Transition) Transition {
 		t.From = slices.DeleteFunc(t.From, func(f string) bool { _, ok := findPhase(w, f); return f != "*" && !ok })
@@ -300,7 +311,7 @@ func (s *Service) ProposalsOf(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 		if ready {
 			i := resumeFrom(cur, p.from)
 			if p.kind != "back" {
-				if st, ok := s.starterTransition(p.process, p.label); ok {
+				if st, ok := s.starterTransition(p.process, p.label, p.from); ok {
 					i = exitFrom(cur, p.from, st.To)
 				}
 			}

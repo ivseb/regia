@@ -2,7 +2,7 @@
 // te» e si modifica con il modulo già compilato, poi si reinvia; la voce del catalogo fa scegliere lo sponsor
 // al richiedente, che lo cerca per nome nel modulo.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, newRequest, uniq } from "./fixtures";
+import { apiAs, call, compilaUnita, login, newRequest, uniq } from "./fixtures";
 
 test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo invio", async ({ page, playwright, baseURL }) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
@@ -79,9 +79,13 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   await page.getByRole("searchbox", { name: "Sponsor" }).fill("Marta");
   await page.getByRole("list", { name: "Persone trovate" }).getByRole("button", { name: "Marta Ferri" }).click();
   await expect(page.getByRole("group", { name: "Sponsor" })).toContainText("Marta Ferri");
+  await page.getByRole("textbox", { name: /Raccontaci il bisogno/ }).fill("Un bisogno scritto dal test.");
   const next = page.getByRole("button", { name: "Avanti" });
   const controlla = page.getByRole("heading", { name: "Controlla e invia", level: 2 });
-  for (let i = 0; i < 6 && !(await controlla.isVisible()); i++) await next.click();
+  for (let i = 0; i < 6 && !(await controlla.isVisible()); i++) {
+    await compilaUnita(page);
+    await next.click();
+  }
   await expect(page.getByRole("definition").filter({ hasText: "Marta Ferri" })).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.

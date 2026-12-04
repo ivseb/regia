@@ -68,12 +68,52 @@ const benefitsHelp = "Risparmi, ricavi, riduzione del rischio: meglio se misurab
 // adminMemberID entra nei gruppi Demand management e PMO e nel comitato, così il tenant
 // è utilizzabile subito; l'amministratore li ridistribuisce poi alle persone giuste.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, starterProcess)
+}
+
+// ProvisionNuova è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
+// la richiesta, la descrizione del bisogno e l'unità richiedente (due controlli sul passaggio «Invia»).
+// Le organizzazioni esistenti restano come sono: il loro processo non cambia in silenzio.
+func ProvisionNuova(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	b, err := starterNuova()
+	if err != nil {
+		return err
+	}
+	return provision(ctx, tx, adminMemberID, b)
+}
+
+// starterNuova è il pacchetto di partenza con i due controlli sull'invio.
+func starterNuova() ([]byte, error) {
+	var b map[string]any
+	if err := json.Unmarshal(starterProcess, &b); err != nil {
+		return nil, err
+	}
+	def, _ := b["definition"].(map[string]any)
+	if def == nil {
+		return nil, fmt.Errorf("pacchetto di partenza del demand: manca la definizione")
+	}
+	gates, _ := def["gates"].([]any)
+	def["gates"] = append(gates,
+		map[string]any{"key": "descrizione", "name": "Descrizione del bisogno", "condition": "descrizione: presente",
+			"message": "serve la descrizione del bisogno prima dell'invio"},
+		map[string]any{"key": "unita_richiedente", "name": "Unità richiedente", "condition": "unita: presente",
+			"message": "serve l'unità richiedente prima dell'invio"})
+	trs, _ := def["transitions"].([]any)
+	for _, x := range trs {
+		if t, _ := x.(map[string]any); t != nil && t["label"] == "Invia" {
+			t["gates"] = []any{"descrizione", "unita_richiedente"}
+		}
+	}
+	return json.Marshal(b)
+}
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []byte) error {
 	var exists bool
 	if err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", TypeKey).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
-		return ensureProcess(ctx, tx, adminMemberID)
+		return ensureProcess(ctx, tx, adminMemberID, starter)
 	}
 	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
 
@@ -154,13 +194,13 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		db.NewID(), typeID, ApprovalStage, pol); err != nil {
 		return err
 	}
-	return ensureProcess(ctx, tx, adminMemberID)
+	return ensureProcess(ctx, tx, adminMemberID, starter)
 }
 
 // ensureProcess importa e pubblica il pacchetto di partenza se il tipo non ha ancora
 // processi. Per i tenant creati prima del motore di processo (workflow nel codice)
 // porta anche le richieste esistenti sulla versione 1 e stacca il vecchio workflow.
-func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []byte) error {
 	var typeID string
 	var has bool
 	if err := tx.QueryRow(ctx, `select t.id, exists (select 1 from process_definitions p where p.type_id = t.id)
@@ -173,7 +213,7 @@ func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if _, err := tx.Exec(ctx, `insert into groups (tenant_id, id, name) values (app_tenant(), $1, 'Compliance') on conflict do nothing`, db.NewID()); err != nil {
 		return err
 	}
-	b, err := engine.ParseBundle(starterProcess)
+	b, err := engine.ParseBundle(starter)
 	if err != nil {
 		return err
 	}

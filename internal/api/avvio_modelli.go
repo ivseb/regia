@@ -92,7 +92,7 @@ type provisionFn = func(ctx context.Context, tx pgx.Tx, adminMemberID string) er
 
 // avvioProvisioners sono le Provision dei moduli, nello stesso ordine di cmd/regia/tenant.go.
 func avvioProvisioners() []provisionFn {
-	return []provisionFn{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
+	return []provisionFn{demand.ProvisionNuova, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
 		work.Provision, projects.Provision, requirements.Provision, risk.Provision, grc.Provision, knowledge.Provision,
 		continuity.Provision, testmgmt.Provision, calendar.Provision, engine.EnsureRefPrefixes}
 }

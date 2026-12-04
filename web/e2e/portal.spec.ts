@@ -1,6 +1,6 @@
 // Il richiedente crea una richiesta dal portale e la vede tra le sue.
 import { test, expect } from "@playwright/test";
-import { call, login, uniq } from "./fixtures";
+import { call, compilaUnita, login, uniq } from "./fixtures";
 
 test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page }) => {
   await login(page, "richiedente");
@@ -25,6 +25,9 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
   await page.getByRole("textbox", { name: /Raccontaci il bisogno/ }).fill("Oggi i verbali sono su carta e si perdono tra gli uffici.");
   await next.click();
   await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
+  // Le organizzazioni nuove chiedono l'unità richiedente per inviare: senza, «Avanti» resta spento.
+  await expect(next).toBeDisabled();
+  await compilaUnita(page);
   await next.click();
   // «Altri dettagli» c'è solo se il tipo ha campi in più da chiedere nel portale: altri test, sugli
   // stessi dati demo e in parallelo, cambiano i campi, quindi il passo può mancare.
@@ -66,8 +69,12 @@ test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e 
   const title = uniq("Bozza veloce");
   await page.getByRole("textbox", { name: /In una riga, cosa ti serve/ }).fill(title);
   const next = page.getByRole("button", { name: "Avanti" });
+  // La descrizione è obbligatoria all'invio nelle organizzazioni nuove: senza, «Avanti» resta spento.
+  await expect(next).toBeDisabled();
+  await page.getByRole("textbox", { name: /Raccontaci il bisogno/ }).fill("Un bisogno scritto dal test.");
   await next.click();
   await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
+  await compilaUnita(page);
   await next.click();
   const avanti = page.getByRole("heading", { name: "Altri dettagli", level: 2 }).or(page.getByRole("heading", { name: "Controlla e invia", level: 2 }));
   await expect(avanti).toBeVisible();
