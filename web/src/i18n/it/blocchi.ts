@@ -18,7 +18,7 @@ export default {
   "blocchi.proposta.dismiss": "Scarta la proposta",
   "blocchi.config.title": "Modificabile fino a · {type}",
   "blocchi.config.intro":
-    "Dopo la fase scelta il campo si vede in sola lettura, con il lucchetto e il motivo. Per cambiarlo si riporta l'elemento indietro con «Correggi la fase»: vale per tutti, amministratore compreso.",
+    "Dopo la fase scelta il campo si vede in sola lettura, con il lucchetto e il motivo. Per cambiarlo si riporta l'elemento indietro con «Correggi la fase». Solo l'amministratore dell'organizzazione può cambiarlo lo stesso, d'ufficio: resta nella storia.",
   "blocchi.config.field": "Campo",
   "blocchi.config.until": "Modificabile",
   "blocchi.config.always": "Sempre",

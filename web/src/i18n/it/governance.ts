@@ -871,7 +871,7 @@ export default {
   "governance.requirements.baseline": "· baseline {baseline_key}",
   "governance.requirements.bozza": "Bozza",
   "governance.requirements.categoria": "Categoria",
-  "governance.requirements.chi_realizza_il_requisito_o": "Chi realizza il requisito, o fa parte del team dell'impatto, non lo può verificare.",
+  "governance.requirements.chi_realizza_il_requisito_o": "Chi realizza il requisito, o fa parte del team dell'impatto, non lo può verificare. Solo l'amministratore dell'organizzazione può farlo d'ufficio: resta nella storia.",
   "governance.requirements.chi_verifica": "Chi verifica",
   "governance.requirements.chiedi_l_approvazione": "Chiedi l'approvazione",
   "governance.requirements.chiedi_una_deroga": "Chiedi una deroga",

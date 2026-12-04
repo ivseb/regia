@@ -141,6 +141,14 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	}
 	add("norme", n, n > 0, off["grc"])
 
+	// Codice e vulnerabilità: fatto quando c'è un'integrazione attiva con GitHub, Gitea o GitLab
+	// (da lì «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca).
+	n, err = one(`select count(*) from integrations where active and kind in ('github', 'gitea', 'gitlab')`)
+	if err != nil {
+		return nil, err
+	}
+	add("codice", n, n > 0, off["devsecops"])
+
 	n, err = one(`select count(*) from elements e join element_types t on t.id = e.type_id where t.key = 'business_request'`)
 	if err != nil {
 		return nil, err

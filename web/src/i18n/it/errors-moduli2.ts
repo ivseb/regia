@@ -61,7 +61,7 @@ export default {
   "errors.validation.devsecops.evidence_too_many": "Al massimo 300 righe.",
   "errors.validation.devsecops.evidence_validity": "Riga {row}: la validità va da 1 a 3650 giorni.",
   "errors.validation.devsecops.exception_closed": "L'eccezione è già conclusa.",
-  "errors.validation.devsecops.exception_no_policy": "Nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Vulnerabilità.",
+  "errors.validation.devsecops.exception_no_policy": "Nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Regole delle vulnerabilità.",
   "errors.validation.devsecops.exception_none_eligible": "Nessuna delle vulnerabilità scelte è da correggere o senza una richiesta in corso.",
   "errors.validation.devsecops.exception_service_no_app": "Le vulnerabilità di un servizio senza applicazione non si possono mettere in eccezione: associa prima il servizio a un'applicazione.",
   "errors.validation.devsecops.exception_too_long": "Un'eccezione dura al massimo {max}.",

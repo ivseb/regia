@@ -45,17 +45,23 @@ test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno 
   await login(page, "avvio", "avvio");
   await page.goto("/richieste");
   const strip = page.getByTestId("avvio-striscia");
-  await expect(strip).toContainText(/di 10 passi fatti/);
+  await expect(strip).toContainText(/di 11 passi fatti/);
   await strip.getByRole("link", { name: "Apri" }).click();
 
   await expect(page).toHaveURL(/\/configurazione\/avvio/);
   await expect(page.getByRole("heading", { name: "Inizia da qui" })).toBeVisible();
-  await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(10);
+  await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(11);
   // Un tenant appena creato non ha ancora norme, team né prime richieste, e il sistema non chiede di spuntare niente.
   for (const k of ["norme", "team", "richiesta"]) await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "false");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   // Richiudere non si può finché i passi non sono tutti fatti.
   await expect(page.getByRole("button", { name: "Richiudi «Inizia da qui»" })).toHaveCount(0);
+
+  // Codice e vulnerabilità: senza integrazioni il passo è da fare e porta a «Prepara le vulnerabilità».
+  await expect(page.getByTestId("passo-codice")).toHaveAttribute("data-done", "false");
+  await page.getByTestId("passo-codice").getByRole("link").click();
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\/prepara/);
+  await page.goBack();
 
   await page.getByTestId("passo-persone").getByRole("link").click();
   await expect(page).toHaveURL(/\/configurazione\/persone/);

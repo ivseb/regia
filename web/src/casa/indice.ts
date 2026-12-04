@@ -72,6 +72,8 @@ const DEFS: Def[] = [
   { id: "dsoSettings", goal: "devsecops", to: "/configurazione/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
   { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.gate.k" },
   { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.vulns.k" },
+  // «Prepara le vulnerabilità»: la lista di controllo per applicazione (collegamento, scansioni, azioni, Renovate).
+  { id: "prepara", goal: "devsecops", to: "/devsecops/vulnerabilita/prepara", perms: ["devsecops.admin", "tenant.admin"], title: "prepara.link", description: "prepara.indice.d", keywords: "prepara.indice.k" },
   { id: "policy", goal: "devsecops", to: "/configurazione/devsecops/politica", perms: ["devsecops.admin", "tenant.admin"] },
   { id: "fornitori", goal: "devsecops", to: "/configurazione/fornitori", perms: ["devsecops.admin", "tenant.admin"], title: "fornitori.indice.title", description: "fornitori.indice.description", keywords: "fornitori.indice.keywords" },
   { id: "dora", goal: "devsecops", to: "/devsecops/metriche", perms: ["element.read"], editPerms: ["devsecops.admin", "tenant.admin"] },

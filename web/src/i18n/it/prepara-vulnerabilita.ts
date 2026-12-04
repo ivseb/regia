@@ -7,7 +7,11 @@ export default {
   "prepara.titolo": "Prepara le vulnerabilità",
   "prepara.intro": "Per ogni applicazione, i cinque passi perché Regia veda le sue vulnerabilità e aiuti a correggerle. Fai i passi in ordine: il pulsante porta dove si fa il passo che manca.",
   "prepara.torna": "Torna alle vulnerabilità",
-  "prepara.configurazione": "Configurazione delle vulnerabilità",
+  "prepara.configurazione": "Regole delle vulnerabilità",
+  "prepara.indice.d": "Applicazione per applicazione, cosa manca perché Regia veda e governi le vulnerabilità, e dove farlo.",
+  "prepara.indice.k": "vulnerabilità sbom scansione repository github gitea gitlab renovate azioni ci",
+  "prepara.cosaFare": "Far arrivare in Regia le vulnerabilità delle applicazioni",
+  "prepara.cosaFare.h": "«Prepara le vulnerabilità» dice, applicazione per applicazione, il passo che manca e porta dove si fa.",
   "prepara.config.spiega": "Non sai da dove cominciare? La pagina «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca e dove farlo.",
 
   "prepara.riepilogo.titolo": "In sintesi",
@@ -25,6 +29,7 @@ export default {
   "prepara.vuoto_filtro": "Nessuna applicazione con questi filtri.",
   "prepara.collega_github": "Collega GitHub",
   "prepara.collega_gitea": "Collega Gitea",
+  "prepara.collega_gitlab": "Collega GitLab",
 
   "prepara.pronta": "Pronta",
   "prepara.prossimo": "Prossimo passo: {step}",

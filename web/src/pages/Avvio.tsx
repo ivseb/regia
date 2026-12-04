@@ -29,6 +29,7 @@ const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, string> }
   valutazioni: { to: "/configurazione/valutazioni" },
   organi: { to: "/governance" },
   norme: { to: "/conformita", search: { tab: "cataloghi" } },
+  codice: { to: "/devsecops/vulnerabilita/prepara" },
   richiesta: { to: "/richieste/nuova" },
 };
 

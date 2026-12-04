@@ -31,7 +31,7 @@ export default {
   "casa.indice.e.bodies.k": "comitato comitati chi approva approvatore approvazione consiglio",
   "casa.indice.e.scorecard.k": "priorità punteggio criteri pesi classifica",
   "casa.indice.e.gate.k": "rilascio deploy blocco produzione deroga deroghe",
-  "casa.indice.e.vulns.k": "sicurezza cve scadenze",
+  "casa.indice.e.vulns.k": "sicurezza cve scadenze sla renovate azioni ci workflow dipendenze correzioni",
   "casa.indice.e.rules.k": "legale normativa leggi dora nis2 gdpr compliance perimetro",
   "casa.indice.e.webhooks.k": "notifiche eventi sistema esterno integrazione collegare",
 } satisfies Source;

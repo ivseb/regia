@@ -149,7 +149,7 @@ export default {
   "altro.gitea.publishedBy": "published by {name}",
   "altro.gitea.topVulns": "Top vulnerabilities",
   "altro.gitea.tab.repository": "Repositories",
-  "altro.gitea.intro": "Regia reads from a Gitea instance and never writes: the repositories of organizations and users, releases with their attachments, and the commit statuses of the default branch. It works with a local Gitea on your internal network too. The periodic job is the main mechanism; Gitea webhooks, when they arrive, bring the read forward.",
+  "altro.gitea.intro": "Regia reads from a Gitea instance: the repositories of organizations and users, releases with their attachments, the commit statuses of the default branch and pull requests from dependency update bots. Starting actions in CI needs a separate token with write permission, set in the allowed actions (Configuration → Vulnerability rules). It works with a local Gitea on your internal network too. The periodic job is the main mechanism; Gitea webhooks, when they arrive, bring the read forward.",
   "altro.gitea.secretTitle": "Webhook secret: copy it now, it won't be shown again.",
   "altro.gitea.secretNote": "Paste it into Gitea as the webhook «Secret» (repository or organization Settings → Webhooks → Gitea, custom events: push, release, pull request).",
   "altro.gitea.summary": "{confirmed} linked out of {total} repositories",

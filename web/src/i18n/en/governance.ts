@@ -870,7 +870,7 @@ export default {
   "governance.requirements.baseline": "· baseline {baseline_key}",
   "governance.requirements.bozza": "Draft",
   "governance.requirements.categoria": "Category",
-  "governance.requirements.chi_realizza_il_requisito_o": "Whoever implements the requirement, or is on the impact's team, cannot verify it.",
+  "governance.requirements.chi_realizza_il_requisito_o": "Whoever implements the requirement, or is on the impact's team, cannot verify it. Only the organization administrator can do it, acting as administrator: it stays in the history.",
   "governance.requirements.chi_verifica": "Who verifies",
   "governance.requirements.chiedi_l_approvazione": "Request approval",
   "governance.requirements.chiedi_una_deroga": "Request an exception",
