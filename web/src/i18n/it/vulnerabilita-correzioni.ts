@@ -60,7 +60,7 @@ export default {
   "vulnerabilita.fx.firma.signed": "firmata",
   "vulnerabilita.fx.firma.none": "firma non necessaria",
   "vulnerabilita.fx.firma.titolo": "Firma {code}",
-  "vulnerabilita.fx.firma.spiega": "Firmando dici che la correzione ({verdict}) può andare avanti: il rilascio della nuova versione non resta più fermo per lei.",
+  "vulnerabilita.fx.firma.spiega": "Firmando dici che la correzione ({verdict}) può andare avanti: il rilascio della nuova versione non resta più fermo per questa correzione.",
   "vulnerabilita.fx.firma.nota": "Nota (facoltativa)",
   "vulnerabilita.fx.firma.conferma": "Firma",
   "vulnerabilita.fx.respingi.titolo": "Respingi {code}",
