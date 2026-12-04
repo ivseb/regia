@@ -18,7 +18,7 @@ import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { createKinds, GO_KEYS, isWorkKind, SHORTCUT, useKindLabel, type CreateKind, type ItemAction } from "./shortcuts";
 import { useWorkTypes } from "./typesApi";
-import { startVisita } from "./visita";
+import { startVisita, VISITA_STEPS } from "./visita";
 import { DOCS_COME_FUNZIONA } from "./help";
 
 // ---------------------------------------------------------------------
@@ -66,7 +66,7 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
       {/* Per chi è nuovo: la visita guidata e la pagina che spiega come si collegano le cose. */}
       <section aria-label={t("visita.start")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
         <h3 className="m-0 text-[14px] font-bold">{t("visita.start")}</h3>
-        <p className="m-0 text-[13px]">{t("visita.startHint")}</p>
+        <p className="m-0 text-[13px]">{t("visita.startHint", { count: VISITA_STEPS.length })}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
             type="button"

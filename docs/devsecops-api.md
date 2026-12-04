@@ -143,7 +143,7 @@ La risposta dice quanti commit sono arrivati e quanti collegamenti nuovi agli el
 
 ### Correzione — `POST /api/v1/devsecops/fix-attempts`
 
-Il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo strumento che la prepara (il correttore del CI, Renovate, una persona). Regia non rifà il lavoro: applica la **politica delle correzioni** (Configurazione → Vulnerabilità) e dà un verdetto **verde**, **giallo** o **rosso** con i motivi. Il giallo e il rosso aspettano una firma, e finché manca il gate di rilascio (§ 4 bis, regola «Vulnerabilità») non lascia passare quella versione.
+Il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo strumento che la prepara (il correttore del CI, Renovate, una persona). Regia non rifà il lavoro: applica la **politica delle correzioni** (Configurazione → Regole delle vulnerabilità) e dà un verdetto **verde**, **giallo** o **rosso** con i motivi. Il giallo e il rosso aspettano una firma, e finché manca il gate di rilascio (§ 4 bis, regola «Vulnerabilità») non lascia passare quella versione.
 
 - `ref`: identifica il tentativo (il ramo o la pull request). Lo stesso `ref` dello stesso servizio aggiorna lo stesso tentativo: stato, versione, controlli, e il verdetto si ricalcola.
 - `status`: `proposed`, `ready`, `merged` (unita al ramo principale), `released`, `failed`, `abandoned`. Una correzione **ritirata** dall'interfaccia resta ritirata: il CI non la rimette in gioco.
@@ -177,7 +177,7 @@ Le librerie delle correzioni in corso (proposte, pronte, unite ma non ancora ril
 
 ### Configurazione di Renovate — `GET /api/v1/devsecops/renovate-config?repository=…`
 
-Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). Lo stesso servizio con la stessa politica e gli stessi blocchi dà sempre lo stesso file, byte per byte: il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
+Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Regole delle vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). Lo stesso servizio con la stessa politica e gli stessi blocchi dà sempre lo stesso file, byte per byte: il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
 
 Con `format=file` la risposta è il solo file, pronto da salvare; senza, un JSON con `service`, `application`, `criticality`, `path`, `config`, `locks` e `comparison` (il confronto con l'ultimo file del repository noto a Regia: `unknown`, `aligned`, `different`, `invalid`).
 
@@ -298,7 +298,7 @@ Con `curl -fsS` (senza `-o`) lo step si ferma al primo `409`, ma non stampa i mo
 
 ## 4 ter. Le operazioni avviate da Regia
 
-Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Vulnerabilità → Azioni consentite): «Rilancia l'analisi» (`rescan`) e «Prepara la correzione» (`prepare_fix`). Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
+Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Regole delle vulnerabilità → Azioni consentite): «Rilancia l'analisi» (`rescan`) e «Prepara la correzione» (`prepare_fix`). Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
 
 Come il CI deve essere pronto:
 - **Il file e il ramo li fissa la sicurezza** nel catalogo, non chi chiede. Su GitHub è un workflow in `.github/workflows/` con l'evento `workflow_dispatch`; su GitLab la pipeline del progetto avviata con un *trigger token*.

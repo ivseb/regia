@@ -1395,7 +1395,7 @@ export default {
   "governance.vulnerabilities.perche_e_un_falso_positivo": "Why it is a false positive",
   "governance.vulnerabilities.perche_non_si_corregge_ora": "Why it is not fixed now, and why the risk is acceptable",
   "governance.vulnerabilities.persona": "Person",
-  "governance.vulnerabilities.politica_e_sla": "Policy and SLA",
+  "governance.vulnerabilities.politica_e_sla": "Vulnerability rules",
   "governance.vulnerabilities.prendi_in_carico": "Take on",
   "governance.vulnerabilities.presa_in_carico": "taken on",
   "governance.vulnerabilities.prima_rilevazione": "First detection",
