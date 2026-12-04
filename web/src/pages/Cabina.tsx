@@ -516,8 +516,8 @@ function RankList(props: {
   return (
     <section aria-label={t("lavoro.cabina.ranking")} className="flex flex-col gap-1">
       <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.ranking")}</h2>
+      {/* L'avviso è fisso in basso: si vede anche a metà di una graduatoria lunga e non sposta le righe sotto il mouse. */}
       {refused && (
-        // Fisso in basso: si vede anche a metà di una graduatoria lunga e non sposta le righe sotto il mouse.
         <div role="alert" data-drag-refused className="fixed bottom-4 left-1/2 z-30 flex w-[min(92vw,640px)] -translate-x-1/2 items-start justify-between gap-3 border border-flag bg-bg px-3 py-2 text-[12.5px] text-flag shadow-lg">
           <span>{refused}</span>
           <button type="button" className="underline" onClick={() => setRefused(null)}>
