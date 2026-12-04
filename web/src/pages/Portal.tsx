@@ -15,6 +15,7 @@ import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
 import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
+import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
   return (
@@ -64,6 +65,8 @@ export function PortalHome() {
       </PortalHeader>
       <div className="flex max-w-4xl flex-col gap-9 px-4 pb-12 md:px-7">
         <ErrorNote error={portal.error} />
+        {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto (verifica Voltaria, G8). */}
+        <DaDecidereHome />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}
         {p && p.requests.some((r) => r.returned) && <Returned items={p.requests.filter((r) => r.returned)} />}
         {p && <Catalog portal={p} />}
@@ -702,6 +705,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       </PortalHeader>
       <div className="grid max-w-5xl grid-cols-1 gap-8 px-4 pb-12 md:px-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-7">
+          <DaDecidereRichiesta refKey={r.key} />
           {r.returned && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
             <SectionTitle>{t("lavoro.portal.status")}</SectionTitle>

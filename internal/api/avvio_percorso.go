@@ -232,11 +232,19 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	noLead, err := one(`select count(*) from spaces where not archived and lead_id is null`)
+	// Due cose diverse, ognuna con la sua pagina (verifica Voltaria, G2): gli spazi di documentazione senza
+	// responsabile si sistemano in «Documenti»; gli spazi di consegna dei team prendono il referente del team,
+	// che si sceglie nella pagina dei team. Gli altri spazi (portafoglio, conformità…) nascono con un responsabile.
+	noLead, err := one(`select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null`)
 	if err != nil {
 		return nil, err
 	}
-	t5 := percorsoTappa{Key: "spazi", Counts: map[string]int{"spaces": spaces}, Issues: keepIssues(percorsoIssue{"spazio_senza_responsabile", noLead})}
+	noReferente, err := one(`select count(*) from teams where not archived and delivery_space_id is not null and lead_id is null`)
+	if err != nil {
+		return nil, err
+	}
+	t5 := percorsoTappa{Key: "spazi", Counts: map[string]int{"spaces": spaces},
+		Issues: keepIssues(percorsoIssue{"spazio_senza_responsabile", noLead}, percorsoIssue{"spazio_team_senza_referente", noReferente})}
 	t5.Status = statusFor(spaces, t5.Issues)
 	out.Tappe = append(out.Tappe, t5)
 

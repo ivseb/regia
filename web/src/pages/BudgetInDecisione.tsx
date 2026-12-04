@@ -17,9 +17,9 @@ type BudgetReview = {
 
 const budgetOfStep = (stepId: string) => call<BudgetReview>("GET", `/approvals/steps/${encodeURIComponent(stepId)}/budget`);
 
-export function BudgetInDecisione({ stepId }: { stepId: string }) {
+export function BudgetInDecisione({ stepId, defaultOpen = false }: { stepId: string; defaultOpen?: boolean }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const q = useQuery({ queryKey: ["approval-budget", stepId], queryFn: () => budgetOfStep(stepId), enabled: open, staleTime: 30_000 });
   return (
     <div className="flex flex-col gap-2" data-testid="budget-in-decisione">

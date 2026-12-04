@@ -11,16 +11,23 @@ import { useTypeNames } from "../typesApi";
 import { initials, personTint, typeTint } from "../tinte";
 import { TYPE_MARK, fmtMinutes, lastSpace, rememberSpace, workApi, type Option } from "../workApi";
 
-/** Spazi dei team e quello scelto (dalla query, poi l'ultimo usato, poi il primo). */
+/**
+ * Spazi dei team e quello scelto: dalla query, poi l'ultimo team scelto dalla persona, poi il primo team di
+ * cui è membro, poi il primo dell'elenco (verifica Voltaria, F57). Si ricorda solo una scelta vera (la query
+ * o il selettore), non il ripiego: altrimenti il primo team in ordine alfabetico diventerebbe «l'ultimo usato».
+ */
+export function pickSpace<T extends { key: string; mine?: boolean }>(items: T[], wanted?: string, last?: string): string | undefined {
+  return items.find((s) => s.key === wanted)?.key ?? items.find((s) => s.key === last)?.key ?? items.find((s) => s.mine)?.key ?? items[0]?.key;
+}
+
 export function useSpaces(wanted?: string) {
   const spaces = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, staleTime: 60_000 });
   const items = spaces.data?.items ?? [];
-  const fallback = lastSpace();
-  const current =
-    items.find((s) => s.key === wanted)?.key ?? items.find((s) => s.key === fallback)?.key ?? items.find((s) => s.active_sprint)?.key ?? items[0]?.key ?? undefined;
+  const current = pickSpace(items, wanted, lastSpace());
+  const chosen = items.some((s) => s.key === wanted) ? wanted : undefined;
   useEffect(() => {
-    if (current) rememberSpace(current);
-  }, [current]);
+    if (chosen) rememberSpace(chosen);
+  }, [chosen]);
   return { spaces, items, current };
 }
 

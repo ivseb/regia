@@ -53,7 +53,8 @@ var SystemRoles = []SystemRole{
 	{"tenant_admin", "Amministratore del tenant", []string{All}},
 	{"editor", "Editor", []string{ElementRead, ElementWrite, CommentWrite}},
 	{"viewer", "Lettore", []string{ElementRead}},
-	{"auditor", "Auditor", []string{ElementRead, AuditRead}},
+	// Il revisore legge anche la finanza (mai scrive): FinanceRead, non FinanceWrite (migrazione 0268 per i tenant esistenti).
+	{"auditor", "Auditor", []string{ElementRead, AuditRead, FinanceRead}},
 	// «Finanza»: prima «Finanza e PMO», ma il PMO non ha il ruolo e leggeva di gestire un budget che non
 	// poteva aprire (verifica di usabilità; migrazione 0187 per i tenant esistenti).
 	{"finance", "Finanza", []string{ElementRead, FinanceRead, FinanceWrite}},

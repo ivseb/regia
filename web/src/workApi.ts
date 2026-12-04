@@ -16,6 +16,8 @@ export type TeamSpace = {
   open: number;
   active_sprint: string | null;
   active_sprint_title: string | null;
+  /** La persona è membro del team. */
+  mine?: boolean;
 };
 export type TeamWithoutSpace = { id: string; name: string; proposed_key: string };
 

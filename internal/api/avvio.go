@@ -104,7 +104,8 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	noLead, err := one(`select count(*) from spaces where not archived and lead_id is null`)
+	noLead, err := one(`select (select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null)
+		+ (select count(*) from teams where not archived and delivery_space_id is not null and lead_id is null)`)
 	if err != nil {
 		return nil, err
 	}

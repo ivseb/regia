@@ -80,7 +80,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/cabina", label: tr("shell.menu.portfolio") },
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
     // «Comitati», non come terza scheda del Portafoglio (verifica per compiti).
-    me?.active_tenant?.committees
+    // L'amministratore la vede sempre, anche senza sedere in un organo (verifica Voltaria, G3).
+    me?.active_tenant?.committees || has("tenant.admin")
       ? { to: "/governance", label: tr("ondata.compiti.nav.committees"), solo: true, match: "/governance" }
       : { to: "/governance", label: tr("shell.nav.governance") },
     // Budget e costi (piano, passi 11 e 12): solo per finanza e PMO.

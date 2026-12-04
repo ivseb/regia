@@ -20,6 +20,7 @@ import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { ABSENCE_KINDS, addDays, isoDay, tempoApi, type Absence, type TeamMember, type TeamView } from "../tempoApi";
 import { ArchiviaTeam, TeamArchiviati } from "./TeamArchivio";
+import { TeamReferente } from "./TeamReferente";
 
 const fmtH = (h: number) => h.toLocaleString(loc(), { maximumFractionDigits: 1 });
 
@@ -191,6 +192,7 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
           )}
         </span>
       </div>
+      <TeamReferente team={t} />
       {t.members.length > 0 && (
         <div role="table" aria-label={tr("lavoro.teamspage.peopleOf", { team: t.name })} className="flex flex-col">
           <div role="row" className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] gap-3 py-1 text-muted md:grid">

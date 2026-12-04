@@ -47,6 +47,7 @@ const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string
   regola_valutazione_mancante: { to: "/processi" },
   approvazione_senza_politica: { to: "/processi" },
   spazio_senza_responsabile: { to: "/documenti" },
+  spazio_team_senza_referente: { to: "/tempo/team" },
 };
 
 /** Testi di un passo: i due passi aggiunti con l'unificazione delle guide stanno nelle chiavi «accordatura2.c». */
@@ -121,7 +122,9 @@ function Steps() {
       </div>
       <ol className="m-0 flex list-none flex-col p-0">
         {s.steps.map((st, i) => {
-          const link = STEP_LINK[st.key];
+          // Se mancano solo i referenti dei team, «Vai» porta alla pagina dei team, non ai documenti.
+          const spaceIssues = st.key === "spazi" ? issuesOf("spazi") : [];
+          const link = spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "spazio_team_senza_referente") ? { to: "/tempo/team" } : STEP_LINK[st.key];
           return (
             <li key={st.key} className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-hair py-3" data-testid={`passo-${st.key}`} data-done={st.done ? "true" : "false"}>
               <span

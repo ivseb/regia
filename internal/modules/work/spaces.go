@@ -30,6 +30,8 @@ type TeamSpace struct {
 	Open         int     `json:"open"`          // elementi aperti (story, task, bug)
 	ActiveSprint *string `json:"active_sprint"` // chiave dello sprint attivo
 	SprintTitle  *string `json:"active_sprint_title"`
+	// Mine: la persona che guarda è membro del team (le pagine si aprono sul suo team, non sul primo in ordine alfabetico).
+	Mine bool `json:"mine"`
 }
 
 // TeamWithoutSpace è un team che non ha ancora uno spazio di delivery.
@@ -45,7 +47,8 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 		select s.id, s.key, s.name, t.id, t.name, t.lead_id, m.display_name,
 		       (select count(*) from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		         where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null and et.module = 'work' and et.key not in ('sprint', 'epic'))::int,
-		       sp.key, sp.title
+		       sp.key, sp.title,
+		       exists (select 1 from team_members tm where tm.team_id = t.id and tm.member_id::text = $1)
 		from teams t
 		join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
 		left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
@@ -56,13 +59,13 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
 			where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.start_at nulls last limit 1) sp on true
 		where not t.archived and not s.archived
-		order by t.name`)
+		order by t.name`, actor.MemberID)
 	if err != nil {
 		return nil, nil, err
 	}
 	spaces, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TeamSpace, error) {
 		var t TeamSpace
-		err := r.Scan(&t.SpaceID, &t.Key, &t.Name, &t.TeamID, &t.Team, &t.LeadID, &t.Lead, &t.Open, &t.ActiveSprint, &t.SprintTitle)
+		err := r.Scan(&t.SpaceID, &t.Key, &t.Name, &t.TeamID, &t.Team, &t.LeadID, &t.Lead, &t.Open, &t.ActiveSprint, &t.SprintTitle, &t.Mine)
 		return t, err
 	})
 	if err != nil {

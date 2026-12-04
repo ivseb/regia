@@ -65,7 +65,8 @@ export type IssueCode =
   | "valutazione_senza_regola"
   | "regola_valutazione_mancante"
   | "approvazione_senza_politica"
-  | "spazio_senza_responsabile";
+  | "spazio_senza_responsabile"
+  | "spazio_team_senza_referente";
 export type Tappa = {
   key: TappaKey;
   status: "done" | "partial" | "todo";

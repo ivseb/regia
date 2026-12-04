@@ -8,7 +8,8 @@ import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
-import { Dialog } from "../work-ui";
+import { Dialog, pickSpace } from "../work-ui";
+import { lastSpace, rememberSpace, workApi } from "../../workApi";
 import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../testingApi";
 import { KindTag, OutcomeTag, RoleNote, TestNav } from "./ui";
 
@@ -22,8 +23,15 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const isAdmin = perms.includes("*") || perms.includes("tenant.admin") || perms.includes("testing.admin");
   const spaces = useQuery({ queryKey: ["testing", "spaces"], queryFn: testingApi.spaces });
   const list = spaces.data?.items ?? [];
-  // Senza scelta: il primo spazio che ha già casi, altrimenti il primo.
-  const space = search.spazio && list.some((s) => s.key === search.spazio) ? search.spazio : (list.find((s) => s.cases > 0) ?? list[0])?.key;
+  // Senza scelta: l'ultimo team scelto (lo stesso di Board e Backlog), poi il primo team di cui la persona è
+  // membro, poi il primo dell'elenco (verifica Voltaria, F78).
+  const work = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, staleTime: 60_000 });
+  const mineKeys = new Set((work.data?.items ?? []).filter((s) => s.mine).map((s) => s.key));
+  const space = pickSpace(
+    list.map((s) => ({ key: s.key, mine: mineKeys.has(s.key) })),
+    search.spazio,
+    lastSpace(),
+  );
   const folder = search.cartella ?? "";
   const [text, setText] = useState(search.q ?? "");
   const [kind, setKind] = useState("");
@@ -63,7 +71,10 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
         {list.length > 1 && (
           <label className="flex max-w-xs flex-col gap-1">
             <span className="label">{t("testing.plan.space")}</span>
-            <Select className="field" value={space ?? ""} onChange={(e) => go({ spazio: e.target.value, cartella: undefined })}>
+            <Select className="field" value={space ?? ""} onChange={(e) => {
+                rememberSpace(e.target.value);
+                go({ spazio: e.target.value, cartella: undefined });
+              }}>
               {list.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.name} ({s.key})

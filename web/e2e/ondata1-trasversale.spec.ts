@@ -74,7 +74,7 @@ test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) =
   for (const name of ["Conformità", "Rischi e incidenti"]) {
     await expect(grc.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
-  for (const name of ["Richieste", "Cruscotto", "Graduatoria", "Le mie approvazioni", "Board dei team", "Timesheet", "Nuova richiesta"]) {
+  for (const name of ["Cruscotto", "Graduatoria", "Le mie approvazioni", "Board dei team", "Timesheet", "Nuova richiesta"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
   }
   // Nessun gruppo di azioni per creare in ⌘K.

@@ -13,5 +13,6 @@ export default {
   "percorso.issue.valutazione_senza_regola": { one: "{count} review type that no process opens", other: "{count} review types that no process opens" },
   "percorso.issue.regola_valutazione_mancante": { one: "{count} rule opens an archived or missing review", other: "{count} rules open an archived or missing review" },
   "percorso.issue.approvazione_senza_politica": { one: "{count} approval with no active policy", other: "{count} approvals with no active policy" },
-  "percorso.issue.spazio_senza_responsabile": { one: "{count} space with no owner", other: "{count} spaces with no owner" },
+  "percorso.issue.spazio_senza_responsabile": { one: "{count} documentation space with no owner", other: "{count} documentation spaces with no owner" },
+  "percorso.issue.spazio_team_senza_referente": { one: "{count} team space with no team lead: pick the team lead", other: "{count} team spaces with no team lead: pick each team's lead" },
 } satisfies Translation<typeof it>;

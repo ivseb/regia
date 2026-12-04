@@ -101,6 +101,8 @@ export function pathAfterSwitch(me: Me | undefined | null, path: string): string
 
 /** Pagine del profilo di menu del revisore: i moduli di controllo, in sola lettura. */
 const AUDITOR_PATHS = [
+  // Richieste, Portafoglio, Progetti e Finanza e budget: il revisore legge tutto, in sola lettura (Voltaria, G17).
+  "/richieste", "/cabina", "/progetti", "/finanza", "/budget",
   "/governance", "/conformita", "/audit-spazio", "/rischi", "/crisi", "/devsecops", "/architettura", "/documenti", "/elenco",
   "/configurazione/audit", "/notifiche", "/profilo",
 ];

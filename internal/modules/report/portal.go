@@ -636,13 +636,27 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	var mine bool
+	var mine, onlyDecides bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $2 and t.portal_enabled and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
 		return nil, err
 	}
+	// Anche chi deve decidere (o ha deciso) un passo di approvazione sulla richiesta, come lo sponsor che non
+	// l'ha aperta, la apre dal portale: ci trova il riquadro «Tocca a te decidere» (verifica Voltaria, G8), e
+	// dopo la decisione la pagina non sparisce. Non ne guadagna altro: i passaggi di fase e la modifica
+	// restano di chi l'ha aperta.
 	if !mine {
-		return nil, engine.ErrNotFound
+		if err := tx.QueryRow(ctx, `select exists (select 1 from approval_requests rq
+			join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id
+			where rq.element_id = $2
+			  and (st.decided_by = $1::uuid or exists (select 1 from approval_step_assignees a where a.step_id = st.id
+			    and (a.member_id = $1::uuid or a.group_id in (select member_groups($1::uuid))))))`, actor.MemberID, el.ID).Scan(&mine); err != nil {
+			return nil, err
+		}
+		if !mine {
+			return nil, engine.ErrNotFound
+		}
+		onlyDecides = true
 	}
 	ps, _, err := s.loadPortal(ctx, tx)
 	if err != nil {
@@ -738,9 +752,11 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	// Passaggi che il richiedente può fare da qui (inviare la bozza, ritirarla).
-	trs, err := s.eng.Available(ctx, tx, actor, el)
-	if err != nil {
-		return nil, err
+	var trs []engine.TransitionView
+	if !onlyDecides {
+		if trs, err = s.eng.Available(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
 	}
 	for _, t := range trs {
 		a := Action{To: t.To, Label: t.Label, CommentRequired: t.CommentRequired}
@@ -781,6 +797,9 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il demand manager durante la valutazione."
 			}
 		}
+	}
+	if onlyDecides {
+		return out, nil
 	}
 	if out.Edit, err = s.portalEdit(ctx, tx, actor, el); err != nil {
 		return nil, err
