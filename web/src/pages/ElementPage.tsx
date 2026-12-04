@@ -69,6 +69,7 @@ const RequirementsSection = lazy(() => import("./Requirements"));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
+const ContestoApplicazione = lazy(() => import("./ContestoApplicazione").then((m) => ({ default: m.ContestoApplicazione })));
 const EaSection = lazy(() => import("./ea/EaSection").then((m) => ({ default: m.EaSection })));
 // Continuità operativa: «Impatto nel tempo» della BIA ed «Esito» del test di resilienza.
 const BiaSection = lazy(() => import("./continuita/BiaSection").then((m) => ({ default: m.BiaSection })));
@@ -744,6 +745,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {el.type === "business_request" && <Evaluation detail={detail} onDone={refresh} />}
           {el.type === "business_request" && <RequestFinance detail={detail} />}
           {detail.impact && <ImpactFacts impact={detail.impact} onDone={refresh} />}
+          {detail.application && (
+            <Suspense fallback={null}>
+              <ContestoApplicazione app={detail.application} />
+            </Suspense>
+          )}
           {detail.application && <ApplicationFacts app={detail.application} />}
           {(el.type === "application" || el.type === "logical_asset" || el.type === "capability") && (
             <Suspense fallback={<Loading className="text-muted" />}>

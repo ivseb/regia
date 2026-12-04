@@ -41,6 +41,7 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/overview", inTenant(s.dsoOverview))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/panel", inTenant(s.dsoPanel))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/pipelines", inTenant(s.dsoPipelines))
+	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/context", inTenant(s.dsoContext))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/commits", inTenant(s.dsoElementCommits))
 	mux.HandleFunc("GET /api/v1/devsecops/services/{id}", inTenant(s.dsoService))
 	mux.HandleFunc("PATCH /api/v1/devsecops/services/{id}", inTenant(s.dsoUpdateService))
@@ -256,6 +257,13 @@ func (s *Server) dsoPanel(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) dsoPipelines(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.ApplicationPipelines(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+// dsoContext: il contesto dell'applicazione (repository, servizi, ultimo rilascio, produzione, vulnerabilità).
+func (s *Server) dsoContext(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.ApplicationContext(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
 	})
 }
 

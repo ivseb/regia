@@ -44,6 +44,28 @@ export type ServicePipelines = {
 
 export type ApplicationPipelines = { services: ServicePipelines[] };
 
+export type ContextRepo = {
+  full_name: string;
+  url: string;
+  description: string;
+  default_branch: string;
+  provider: string;
+  archived: boolean;
+  private: boolean;
+  service: string;
+  last_synced_at: string | null;
+};
+
+/** Ciò che Regia sa di un'applicazione: repository, servizi, ultimo rilascio, produzione, vulnerabilità. */
+export type AppContext = {
+  repositories: ContextRepo[];
+  services: { id: string; name: string; repository: string | null }[];
+  last_release: { id: string; service: string; version: string; environment: string; production: boolean; at: string } | null;
+  production: { service: string; environment: string; version: string; since: string }[];
+  vulns: { critical: number; high: number };
+};
+
 export const contestoApi = {
+  context: (ref: string) => call<AppContext>("GET", `/devsecops/elements/${q(ref)}/context`),
   pipelines: (ref: string) => call<ApplicationPipelines>("GET", `/devsecops/elements/${q(ref)}/pipelines`),
 };

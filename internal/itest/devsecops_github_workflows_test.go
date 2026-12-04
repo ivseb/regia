@@ -1,6 +1,7 @@
 package itest
 
 import (
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -108,5 +109,17 @@ func TestGitHubWorkflowECommit(t *testing.T) {
 	e.sync(id, false)
 	if s := sets(); len(s) != 0 {
 		t.Fatalf("motivo riconsegnato: %+v", s)
+	}
+
+	// Il contesto dell'applicazione mostra il repository collegato con la sua descrizione e il ramo.
+	app := e.repos(id)[repo]["application"].(map[string]any)["key"].(string)
+	cx := e.admin.do("GET", "/api/v1/devsecops/elements/"+app+"/context", nil, http.StatusOK)
+	rs, _ := cx["repositories"].([]any)
+	if len(rs) != 1 {
+		t.Fatalf("contesto, repository: %v", cx)
+	}
+	r0, _ := rs[0].(map[string]any)
+	if r0["full_name"] != repo || r0["provider"] != "github" || r0["default_branch"] == "" || r0["url"] == "" {
+		t.Fatalf("contesto, repository: %v", r0)
 	}
 }

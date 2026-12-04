@@ -142,4 +142,29 @@ func TestDevsecopsPipelineServizi(t *testing.T) {
 	if a := obj(list(admin.do("GET", "/api/v1/devsecops/elements/"+keys["ALT"]+"/pipelines", nil, http.StatusOK)["services"])[0]); a["workflows_status"] != "unknown" {
 		t.Fatalf("servizio mai letto: %v", a)
 	}
+
+	// Contesto dell'applicazione: servizi, ultimo rilascio, cosa gira in produzione, vulnerabilità aperte.
+	push("deployments", map[string]any{"service": web, "environment": "prod", "version": "1.0.0", "status": "succeeded", "at": now.Format(time.RFC3339), "source": "gitops", "external_ref": "argo/1"})
+	push("vuln-reports", map[string]any{"service": web, "version": "1.0.0", "scanner": "grype", "scanned_at": now.Format(time.RFC3339), "vulnerabilities": []any{
+		map[string]any{"id": "CVE-2026-73001", "severity": "critical", "package": "lodash", "version": "4.17.20", "layer": "app"},
+		map[string]any{"id": "CVE-2026-73002", "severity": "high", "package": "express", "version": "4.0.0", "layer": "app"},
+		map[string]any{"id": "CVE-2026-73003", "severity": "low", "package": "left-pad", "version": "1.0.0", "layer": "app"}}})
+	cx := admin.do("GET", "/api/v1/devsecops/elements/"+keys["PAG"]+"/context", nil, http.StatusOK)
+	if len(list(cx["services"])) != 2 || len(list(cx["repositories"])) != 0 {
+		t.Fatalf("contesto, servizi e repository: %v", cx)
+	}
+	if lr := obj(cx["last_release"]); lr["version"] != "1.0.0" || lr["service"] != "payments-web" || lr["environment"] != "prod" || lr["id"] == "" {
+		t.Fatalf("contesto, ultimo rilascio: %v", cx["last_release"])
+	}
+	if pr := list(cx["production"]); len(pr) != 1 || obj(pr[0])["service"] != "payments-web" || obj(pr[0])["version"] != "1.0.0" {
+		t.Fatalf("contesto, produzione: %v", cx["production"])
+	}
+	if v := obj(cx["vulns"]); v["critical"] != float64(1) || v["high"] != float64(1) {
+		t.Fatalf("contesto, vulnerabilità: %v", cx["vulns"])
+	}
+	// Un'altra applicazione ha il suo rilascio e nessuna vulnerabilità: i numeri non si mescolano.
+	other := obj(admin.do("GET", "/api/v1/devsecops/elements/"+keys["ALT"]+"/context", nil, http.StatusOK))
+	if obj(other["last_release"])["service"] != "altra-api" || obj(other["vulns"])["critical"] != float64(0) || obj(other["vulns"])["high"] != float64(0) {
+		t.Fatalf("contesto di un'altra applicazione: %v", other)
+	}
 }
