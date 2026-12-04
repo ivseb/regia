@@ -31,7 +31,8 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push' &&
         startsWith(github.event.workflow_run.head_branch, 'v')))
-    uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@v1.1
+    # @main: la versione aggiornata del workflow riusabile, finché non c'è un tag stabile.
+    uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@main
     with:
       service: regia
       regia-url: https://mytrack.sbhouse.it

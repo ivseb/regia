@@ -59,7 +59,7 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event != 'pull_request' &&
        startsWith(github.event.workflow_run.head_branch, 'v'))
-    uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@v1
+    uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@main
     with:
       service: pagamenti-gateway
       regia-url: https://regia.azienda.it
@@ -69,6 +69,8 @@ jobs:
     secrets:
       regia-token: ${{ secrets.REGIA_TOKEN }}
 ```
+
+Per ora si usa `@main`, la versione aggiornata del workflow con tutti gli input qui sotto. Quando ci sarà un tag stabile basterà sostituire `@main` con il tag.
 
 Gli input:
 
@@ -81,6 +83,8 @@ Gli input:
 | `version-from` | no | `releases` (predefinito: l'ultimo rilascio pubblicato), `tags` (il tag più alto), `commit` (l'ultimo commit del ramo principale, versione `git-1a2b3c4`) |
 | `tag-pattern` | no | i tag dei rilasci veri, come glob (`v[0-9]*`) |
 | `tag-prefix` | no | il prefisso da togliere dal tag (`v`) |
+| `environment` | no | l'ambiente in cui gira la versione analizzata (`prod`), quando lo si sa: per esempio l'analisi settimanale della produzione. Se Regia non ha mai visto deploy del servizio in quell'ambiente, l'analisi fa da dichiarazione; se li ha visti, valgono i deploy |
+| `branch` | no | il ramo, per le analisi dei rami (`develop`, `release/2.6`): in Regia sono «in arrivo», senza scadenze e fuori dai numeri; nella matrice compaiono solo i rami duraturi (**Prepara → Ambienti e rami**) |
 | `regia-operation` | no | la richiesta di Regia (`OP-12`) quando è Regia ad avviare il workflow |
 | `runner` | no | `ubuntu-latest` (predefinito) o l'etichetta di un runner self-hosted |
 
@@ -88,7 +92,7 @@ Un errore di Regia (token, rete) fa fallire il job: così si vede subito. Il rie
 
 ## 3b. Gitea Actions
 
-Nel repository `ivseb/regia-pipeline` c'è `gitea/vulnerabilita.yml`: si copia in `.gitea/workflows/` e si adattano `SERVIZIO` e `REGIA_URL`. Analizza il sorgente al commit di `main` (versione `git-1a2b3c4`) a ogni push, ogni settimana e quando lo chiede Regia. Accetta gli stessi input di `workflow_dispatch` del workflow per GitHub, e dice a Regia quando parte e com'è finita. Serve Gitea 1.23 o successivo perché Regia possa avviarlo.
+Nel repository `ivseb/regia-pipeline` c'è `gitea/vulnerabilita.yml`: si copia in `.gitea/workflows/` e si adattano `SERVIZIO` e `REGIA_URL`. Analizza il sorgente al commit di `main` (versione `git-1a2b3c4`) a ogni push, ogni settimana e quando lo chiede Regia. Accetta gli stessi input di `workflow_dispatch` del workflow per GitHub, e dice a Regia quando parte e com'è finita. Manda anche il ramo analizzato e, quando l'analisi la chiede Regia per un ambiente, quell'ambiente. Serve Gitea 1.23 o successivo perché Regia possa avviarlo.
 
 ## 3c. Altri CI
 
