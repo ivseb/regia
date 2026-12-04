@@ -26,7 +26,7 @@ import { RiskControlsPanel } from "./ControlLiving";
 import { moneyExact } from "../money";
 import { Countdown, Fact, Facts, Heatmap, RefList, ScoreBadge, dateTime, euroCents, fromLocalInput, toLocalInput } from "./riskUi";
 import { tr } from "../i18n/core";
-import { loc } from "../i18n/format";
+import { fmtNumber, loc } from "../i18n/format";
 import { fmtMinutes } from "../continuityModel";
 import { DurationInput } from "./continuita/ui";
 import { ViolazioneIncidente } from "./ViolazioneIncidente";
@@ -358,15 +358,21 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
 
 const LOSS: Record<string, string> = { get availability() { return tr("governance.riskdetail.disponibilita"); }, get integrity() { return tr("governance.riskdetail.integrita"); }, get confidentiality() { return tr("governance.riskdetail.riservatezza"); }, get authenticity() { return tr("governance.riskdetail.autenticita"); } };
 
+// In italiano «4200» non ha il punto delle migliaia per default: qui si vuole sempre («4.200»).
+const ALWAYS_GROUPED = { useGrouping: "always" } as unknown as Intl.NumberFormatOptions;
+
 function IncidentDetail({ refKey }: { refKey: string }) {
   const view = useQuery({ queryKey: ["risk", "incident", refKey], queryFn: () => riskApi.incident(refKey) });
   const x0 = useReadOnlyGate(view.data);
   const [editing, setEditing] = useState(false);
-  const [move, setMove] = useState<PhaseMove | null>(null);
+  const [moveRaw, setMove] = useState<{ move: PhaseMove; at: string } | null>(null);
   const x = x0;
   if (view.error) return <ErrorNote error={view.error} />;
   if (!x) return <Loading className="m-0 text-muted" />;
   const manage = x.can.manage;
+  // Il riquadro serve solo finché l'incidente è nella fase in cui è stato mostrato (scelta) o in
+  // quella di risoluzione (conferma): quando passa oltre non ha più senso.
+  const move = moveRaw && (moveRaw.move.status === "moved" ? x.element.state === moveRaw.move.phase : x.element.state === moveRaw.at) ? moveRaw.move : null;
   return (
     <>
       {move && <PhaseMovePanel move={move} x={x} refKey={refKey} onClose={() => setMove(null)} />}
@@ -379,7 +385,7 @@ function IncidentDetail({ refKey }: { refKey: string }) {
             refKey={refKey}
             onDone={(saved) => {
               setEditing(false);
-              if (saved?.phase_move) setMove(saved.phase_move);
+              if (saved?.phase_move) setMove({ move: saved.phase_move, at: x.element.state });
             }}
           />
         ) : (
@@ -389,12 +395,12 @@ function IncidentDetail({ refKey }: { refKey: string }) {
             <Fact k={tr("governance.riskdetail.contenuto")}>{dateTime(x.contained_at)}</Fact>
             <Fact k={tr("governance.riskdetail.risolto")}>{dateTime(x.resolved_at)}</Fact>
             <Fact k={tr("governance.riskdetail.durata")}>
-              <span className="tabular">{tr("governance.riskdetail.ore", { duration_hours: x.duration_hours })}</span>
-              {x.downtime_minutes != null && <span className="text-muted tabular">{tr("governance.riskdetail.fermo_min", { downtime_minutes: x.downtime_minutes })}</span>}
+              <span className="tabular">{tr("governance.riskdetail.ore", { duration_hours: fmtNumber(x.duration_hours, { maximumFractionDigits: 1 }) })}</span>
+              {x.downtime_minutes != null && <span className="ml-1 text-muted tabular">{tr("governance.riskdetail.fermo_min", { downtime_minutes: fmtNumber(x.downtime_minutes, ALWAYS_GROUPED) })}</span>}
             </Fact>
             <Fact k={tr("governance.riskdetail.clienti_coinvolti")}>
               <span className="tabular">
-                {x.clients_affected?.toLocaleString(loc()) ?? "—"}
+                {x.clients_affected != null ? x.clients_affected.toLocaleString(loc(), ALWAYS_GROUPED) : "—"}
                 {x.clients_affected_pct != null && ` (${x.clients_affected_pct.toLocaleString(loc())}%)`}
               </span>
             </Fact>
@@ -644,7 +650,7 @@ function Notifications({ x, refKey }: { x: IncidentView; refKey: string }) {
   const voluntary = x.can.manage ? (x.voluntary ?? []) : [];
   if (x.notifications.length === 0 && voluntary.length === 0) return null;
   return (
-    <section id="notifiche" className="flex scroll-mt-4 flex-col gap-2" aria-label={tr("governance.riskdetail.notifiche_normative")}>
+    <section id="notifiche" data-rimedio="incident_notifications" className="flex scroll-mt-4 flex-col gap-2" aria-label={tr("governance.riskdetail.notifiche_normative")}>
       <SectionTitle>{tr("governance.riskdetail.notifiche_normative")}</SectionTitle>
       {x.notifications.map((n) => (
         <NotificationCard key={n.id} n={n} refKey={refKey} manage={x.can.manage} />
@@ -905,7 +911,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
     </Fact>
   );
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.postmortem")}>
+    <section className="flex flex-col gap-2" data-rimedio="incident_postmortem" aria-label={tr("governance.riskdetail.postmortem")}>
       <SectionTitle aside={<Edit on={x.can.manage && !editing} onClick={() => setEditing(true)} label={x.postmortem ? tr("governance.compliancesections.modifica") : tr("governance.riskdetail.compila")} />}>{tr("governance.riskdetail.postmortem")}</SectionTitle>
       {editing ? (
         <form

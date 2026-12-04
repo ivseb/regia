@@ -193,7 +193,7 @@ function NextCard({ next, stale }: { next: NextAction; stale: number }) {
     <section aria-label={t("crisi.next.title")} className="flex flex-col gap-0.5 border-b border-hair px-4 py-3 md:px-7">
       <span className="label text-muted">{t("crisi.next.title")}</span>
       <p className="m-0 text-[15px] font-semibold">{t(`crisi.next.${next.kind}.text`)}</p>
-      {next.kind === "update" && <p className="m-0 text-[12.5px] text-muted">{t("crisi.next.update.stale", { hours: stale })}</p>}
+      {next.kind === "update" && <p className="m-0 text-[12.5px] text-muted">{t("crisi.next.update.stale", { hours: fmtNumber(stale, { maximumFractionDigits: 1 }) })}</p>}
     </section>
   );
 }
@@ -350,7 +350,7 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
         {r ? (
           <span>
             <span className="font-mono">{r.version}</span> · {r.environment} · {fmtDateTime(r.at)}
-            {r.suspect && <span className="ml-2 font-semibold text-flag">{t("crisi.impact.suspect", { hours: hoursBefore })}</span>}
+            {r.suspect && <span className="ml-2 font-semibold text-flag">{t("crisi.impact.suspect", { hours: fmtNumber(hoursBefore) })}</span>}
           </span>
         ) : (
           <span className="text-muted">{t("crisi.impact.noRelease")}</span>

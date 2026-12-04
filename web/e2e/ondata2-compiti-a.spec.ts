@@ -35,6 +35,8 @@ test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta
   const prossimo = page.getByTestId("rischio-prossimo-passo");
   await expect(prossimo).toContainText("Scegli il trattamento");
   await page.getByRole("button", { name: "Valuta", exact: true }).click();
+  // «Valutato» chiede conferma (con nota facoltativa) prima di passare.
+  await page.getByRole("button", { name: "Conferma", exact: true }).click();
   await expect(page.getByRole("button", { name: "Avvia il trattamento" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Compila il campo" })).toHaveCount(0);
   await prossimo.getByRole("button", { name: "Valuta e tratta" }).click();

@@ -18,6 +18,7 @@ import { phrase } from "../casa/gruppi";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Scadenze";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { NormeEditor } from "./riskConfig/Norme";
 
 const TONES: Record<Tone, string> = {
   get ok() { return tr("configurazione.risk.tone.ok"); },
@@ -38,6 +39,7 @@ export default function RiskConfig() {
         {t("configurazione.risk.matriciSogliePoliticaDi")}
         {!c.can_edit && t("configurazione.risk.perModificareMatriciE")}
       </p>
+      <NormeEditor />
       <ProposteInAttesa kinds={["risk_matrix", "risk_acceptance_policy"]} />
       {c.matrices.map((m) => (
         <MatrixEditor key={m.key} m={m} c={c} />

@@ -17,6 +17,7 @@ import { COLOR_MODES, LEGENDS, NODE_R, edgeDash, exportPNG, exportSVG, nodeFill,
 import { EaPage } from "./tabs";
 import { useT } from "../../i18n/react";
 import { loc } from "../../i18n/format";
+import { useNorme } from "../../norme";
 
 type Direction = "dependents" | "dependencies" | "both";
 type LayoutKind = "forze" | "strati";
@@ -36,6 +37,7 @@ export function MapPage({ focus }: { focus?: string }) {
 
 function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   const t = useT();
+  const norme = useNorme();
   const me = useMe().data;
   const perms = me?.active_tenant?.permissions ?? [];
   const canWrite = canWriteEA(perms);
@@ -226,7 +228,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
           </label>
           <label className="flex items-center gap-1.5 pb-1.5 text-[12.5px]">
             <input type="checkbox" checked={doraOnly} onChange={(e) => setDoraOnly(e.target.checked)} />
-            {t("altro.ea.map.doraOnly")}
+            {norme.dora ? t("rischi.norme.soloCriticheDora") : t("rischi.norme.soloCritiche")}
           </label>
           <form
             className="flex min-w-0 flex-[1_1_200px] flex-col gap-1"
@@ -468,6 +470,7 @@ const EdgeLayer = memo(function EdgeLayer({
 });
 
 function Legend({ colorMode }: { colorMode: ColorMode }) {
+  const norme = useNorme();
   return (
     <div className="pointer-events-none absolute bottom-2 left-3 flex flex-wrap gap-x-3 gap-y-1 bg-bg/80 px-2 py-1 text-[11px]">
       {LEGENDS[colorMode].map(([cls, label]) => (
@@ -482,8 +485,7 @@ function Legend({ colorMode }: { colorMode: ColorMode }) {
         <svg width="12" height="12" aria-hidden="true">
           <rect x="1" y="1" width="10" height="10" className="fill-none stroke-flag" strokeWidth="2" />
         </svg>
-        {/* i18n-ok: sigla */}
-        DORA
+        {norme.etichettaCritica()}
       </span>
     </div>
   );
@@ -511,6 +513,7 @@ function SelectionPanel({
   onClose: () => void;
 }) {
   const t = useT();
+  const norme = useNorme();
   const byID = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
   // L'elenco è sul grafo intero (non solo sui nodi filtrati), come l'export.
   const dependents = useMemo(() => reach(adj.dependents, node.id, depth), [adj, node.id, depth]);
@@ -521,7 +524,7 @@ function SelectionPanel({
   ];
   if (node.type === "application") {
     facts.push([t("altro.ea.map.team"), node.team ?? "—"]);
-    facts.push([t("altro.ea.map.criticality"), `${node.criticality ? CRITICALITY[node.criticality] : "—"}${node.dora ? " · DORA" : ""}`]);
+    facts.push([t("altro.ea.map.criticality"), `${node.criticality ? CRITICALITY[node.criticality] : "—"}${node.dora ? ` · ${norme.etichettaCritica()}` : ""}`]);
     facts.push(["TIME", node.time ? TIME[node.time] : t("altro.ea.map.notRated")]); // i18n-ok: sigla
     if (node.end_of_support) facts.push([t("altro.ea.map.factEndOfSupport"), node.end_of_support]);
   }
@@ -608,6 +611,7 @@ function ImpactList({
   csv: string;
 }) {
   const t = useT();
+  const norme = useNorme();
   const rows = [...levels.entries()].filter(([, l]) => l > 0).sort((a, b) => a[1] - b[1] || (byID.get(a[0])?.name ?? "").localeCompare(byID.get(b[0])?.name ?? "", loc()));
   const apps = rows.filter(([id]) => byID.get(id)?.type === "application").length;
   return (
@@ -639,7 +643,7 @@ function ImpactList({
                   {n.name}
                 </button>
                 <span className="shrink-0 text-[11px] text-muted">{n.type_name}</span>
-                {n.dora && <span className="shrink-0 border border-flag px-1 text-[10px] font-semibold text-flag">DORA</span>}
+                {n.dora && <span className="shrink-0 border border-flag px-1 text-[10px] font-semibold text-flag">{norme.etichettaCritica()}</span>}
               </li>
             );
           })}

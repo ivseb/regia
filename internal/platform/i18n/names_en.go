@@ -200,6 +200,7 @@ var namesEn = map[string]string{
 	"Design review dell'applicazione":                    "Application design review",
 	"DPIA dell'applicazione":                             "Application DPIA",
 	"Parere compliance e DORA del progetto":              "Project compliance and DORA opinion",
+	"Parere di conformità del progetto":                  "Project compliance opinion",
 	"Valutazioni del work package chiuse":                "Work package reviews closed",
 	"Valutazioni del progetto e dei work package chiuse": "Project and work package reviews closed",
 	"Solo per gli impatti o i work package con":          "Only for impacts or work packages with",

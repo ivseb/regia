@@ -23,6 +23,10 @@ type Gate = GateResult & { warning?: boolean; remedy?: Remedy | null };
 const warningsOf = (tv: Passaggio) => (tv.gates as Gate[]).filter((g) => g.warning);
 const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 0;
 
+// Nel rischio «Valutato» e «In trattamento» cambiano come lo si governa: prima si chiede conferma, con
+// una nota facoltativa che resta nella cronologia.
+const RISK_NOTE_STEPS = ["Valutato", "In trattamento"];
+
 /** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
 function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
   if (t.forward !== false) return null;
@@ -55,20 +59,24 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   // scavalca d'ufficio i controlli non superati (engine/ufficio.go), sempre con la motivazione.
   const [pending, setPending] = useState<(Passaggio & { force?: boolean }) | null>(null);
   const [comment, setComment] = useState("");
+  // Conferma con nota facoltativa (rischio): la nota non è obbligatoria.
+  const [note, setNote] = useState(false);
   const run = useMutation({
     mutationFn: (t: Passaggio & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
     onSuccess: () => {
       setPending(null);
+      setNote(false);
       setComment("");
       onDone();
     },
   });
-  const start = (t: Passaggio) =>
-    t.blocked.length > 0 && t.can_override
-      ? setPending({ ...t, force: true, comment_required: true })
-      : needsConfirm(t) || t.comment_required
-        ? setPending(t)
-        : run.mutate(t);
+  const start = (t: Passaggio) => {
+    setNote(false);
+    if (t.blocked.length > 0 && t.can_override) return setPending({ ...t, force: true, comment_required: true });
+    if (needsConfirm(t) || t.comment_required) return setPending(t);
+    if (detail.element.type === "risk" && RISK_NOTE_STEPS.includes(t.to)) return setNote(true), setPending(t);
+    run.mutate(t);
+  };
   if (list.length === 0 && others.length === 0) return null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
   return (
@@ -178,6 +186,18 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               </ul>
             </>
           )}
+          {note && (
+            <>
+              <p className="m-0 font-semibold" data-testid="conferma-rischio">
+                {tr(pending.to === "Valutato" ? "rischi.norme.conferma.titolo.assessed" : "rischi.norme.conferma.titolo.treatment")}
+              </p>
+              <label className="flex flex-col gap-1">
+                <span className="label">{tr("rischi.norme.conferma.nota")}</span>
+                <textarea className="field min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} />
+              </label>
+              <p className="m-0 text-[12.5px] text-muted">{tr("rischi.norme.conferma.aiuto")}</p>
+            </>
+          )}
           {pending.force && (
             <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="ufficio-scavalca">
               {tr("ufficio.passaggio.warning", { label: pending.label })}
@@ -197,7 +217,9 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           )}
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={run.isPending || !ready}>
-              {pending.force
+              {note
+                ? tr("rischi.norme.conferma.ok")
+                : pending.force
                 ? tr("ufficio.passaggio.go", { label: pending.label })
                 : pending.confirm
                   ? tr("passaggi.go", { label: pending.label })
@@ -205,8 +227,8 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
                     ? tr("budgetCheck.confirmGo")
                     : tr("lavoro.elementsections.confirm")}
             </button>
-            <button type="button" className="btn touch-44" onClick={() => setPending(null)}>
-              {tr("lavoro.elementsections.cancel")}
+            <button type="button" className="btn touch-44" onClick={() => (setPending(null), setNote(false), setComment(""))}>
+              {note ? tr("rischi.norme.conferma.annulla") : tr("lavoro.elementsections.cancel")}
             </button>
           </div>
         </form>

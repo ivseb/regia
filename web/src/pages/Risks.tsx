@@ -8,6 +8,7 @@ import type { RisksSearch } from "../router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
+import { useNorme } from "../norme";
 import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { riskApi, type Cell, type Contract, type Dashboard, type IncidentItem, type Notification, type Provider, type RiskFilter, type RiskItem } from "../riskApi";
 import { Countdown, Heatmap, ScoreBadge, dateTime, fromLocalInput, toLocalInput, hasPerm, type HeatArrow } from "./riskUi";
@@ -30,7 +31,8 @@ export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "entita
 
 export function RisksPage({ tab }: { tab: RiskTab }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const tabs: { id: RiskTab; label: string }[] = [
+  const norme = useNorme();
+  const all: { id: RiskTab; label: string }[] = [
     { id: "cruscotto", label: tr("governance.risks.cruscotto") },
     { id: "rischi", label: tr("governance.risks.rischi") },
     { id: "fornitori", label: tr("governance.risks.fornitori_ict") },
@@ -38,6 +40,8 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
     { id: "incidenti", label: tr("governance.risks.incidenti") },
     { id: "configurazione", label: tr("governance.risks.configurazione") },
   ];
+  // Il registro delle entità è DORA: senza la norma la scheda si nasconde (resta raggiungibile se aperta).
+  const tabs = all.filter((x) => x.id !== "entita" || norme.dora || !norme.ready || tab === "entita");
   return (
     <>
       <PageHeader path={crumbs("governance", "risksIncidents")} title={tr("governance.risks.rischi_e_incidenti")} />
@@ -656,6 +660,7 @@ function NewRisk({ onDone, admin }: { onDone: () => void; admin: boolean }) {
 // Fornitori ICT e registro delle informazioni
 
 function ProvidersTab({ canEdit }: { canEdit: boolean }) {
+  const norme = useNorme();
   const [search, setSearch] = useState("");
   const [critical, setCritical] = useState(false);
   const provs = useQuery({ queryKey: ["risk", "providers", search, critical], queryFn: () => riskApi.providers(search, critical) });
@@ -719,7 +724,7 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
                   </td>
                   <td className="py-1.5 pl-3">
                     {p.critical ? (
-                      <span title={p.critical_reason} className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{tr("governance.risks.critico_dora")}</span>
+                      <span title={p.critical_reason} className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{norme.dora ? tr("governance.risks.critico_dora") : tr("rischi.norme.criticoBreve")}</span>
                     ) : (
                       <span className="text-muted">{tr("governance.risks.non_critico")}</span>
                     )}
@@ -744,7 +749,7 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
           </p>
         ))}
       </section>
-      <RegisterExport />
+      {(norme.dora || !norme.ready) && <RegisterExport />}
     </>
   );
 }
@@ -954,6 +959,7 @@ function IncidentsTab({ canReport }: { canReport: boolean }) {
 }
 
 function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNProposal | null }) {
+  const norme = useNorme();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const apps = useQuery({ queryKey: ["applications"], queryFn: () => api.applications() });
@@ -1026,7 +1032,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
                 onChange={() => setPicked((p) => (p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id]))}
               />
               {a.name}
-              {a.supports_critical_function && <span className="text-[10.5px] font-semibold text-flag">DORA</span>}
+              {a.supports_critical_function && <span className="text-[10.5px] font-semibold text-flag">{norme.etichettaCritica()}</span>}
             </label>
           ))}
         </div>

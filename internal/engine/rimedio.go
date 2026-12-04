@@ -33,7 +33,7 @@ type Remedy struct {
 	Label string `json:"label,omitempty"`
 }
 
-var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true, "impacts": true, "risk_assessment": true}
+var remedyKinds = map[string]bool{"field": true, "estimate": true, "roles": true, "tab": true, "budget": true, "link": true, "impacts": true, "risk_assessment": true, "incident_postmortem": true, "incident_notifications": true}
 
 // remedyFacts: fatti noti e dove si rimedia.
 var remedyFacts = map[string]Remedy{
@@ -57,6 +57,9 @@ var remedyFacts = map[string]Remedy{
 	"trattamento":          {Kind: "risk_assessment"},
 	"piano_trattamento":    {Kind: "risk_assessment"},
 	"scadenza_trattamento": {Kind: "risk_assessment"},
+	// Chiusura dell'incidente (modules/risk): postmortem e notifiche normative stanno nella scheda «Dettagli».
+	"postmortem":       {Kind: "incident_postmortem"},
+	"notifiche_aperte": {Kind: "incident_notifications"},
 }
 
 // remedyChecks: i controlli scritti nel codice dei moduli.

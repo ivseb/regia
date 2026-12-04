@@ -2,6 +2,7 @@
 // con il conto alla rovescia, e l'invito a portare avanti o chiudere l'incidente quando ha una
 // data di risoluzione ma la fase è ferma. Sta sopra le schede, quindi si vede subito anche sul
 // telefono; i pulsanti hanno un bersaglio di almeno 44 px.
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail } from "../api";
 import { riskApi, type Notification } from "../riskApi";
@@ -30,6 +31,15 @@ export function IncidentBand({ refKey, detail, onOpen }: { refKey: string; detai
       void qc.invalidateQueries({ queryKey: ["activity"] });
     },
   });
+  // Quando la fase cambia (dai pulsanti in testata) date, notifiche e criteri dell'incidente si rileggono:
+  // senza, «Risolto» restava vuoto dopo il passaggio a «Risolto».
+  const state = detail.element.state;
+  const lastState = useRef(state);
+  useEffect(() => {
+    if (lastState.current === state) return;
+    lastState.current = state;
+    void qc.invalidateQueries({ queryKey: ["risk"] });
+  }, [state, qc]);
   const x = view.data;
   if (!x) return null;
   const next = nextNotification(x.notifications);
@@ -37,6 +47,8 @@ export function IncidentBand({ refKey, detail, onOpen }: { refKey: string; detai
   const done = detail.element.state_category === "done" || detail.element.state_category === "cancelled";
   const days = x.resolved_at ? (Date.now() - new Date(x.resolved_at).getTime()) / 86_400_000 : 0;
   const stalled = !!x.resolved_at && !done && days >= STALLED_DAYS;
+  // Nella fase di risoluzione («Risolto») la frase «ma è ancora in fase Risolto» sarebbe contraddittoria.
+  const inResolved = ["risolto", "resolved"].includes(detail.element.state.trim().toLowerCase());
   const forward = detail.transitions.filter((t) => t.forward && t.blocked.length === 0 && !t.comment_required);
   if (!next && !stalled && !(waiting > 0) && done) return null;
   return (
@@ -77,7 +89,7 @@ export function IncidentBand({ refKey, detail, onOpen }: { refKey: string; detai
       {stalled && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 border-rule bg-sel px-4 py-3 md:px-7">
           <p className="m-0 min-w-0 flex-[1_1_16rem] text-[13px]">
-            <span className="font-semibold">{tr("governance.incidentband.risolto_il", { date: date(x.resolved_at!) })}</span>{tr("governance.incidentband.ma_l_incidente_e_ancora", { state: detail.element.state })}</p>
+            <span className="font-semibold">{tr("governance.incidentband.risolto_il", { date: date(x.resolved_at!) })}</span>{inResolved ? tr("rischi.norme.inc.faseRisolto") : tr("governance.incidentband.ma_l_incidente_e_ancora", { state: detail.element.state })}</p>
           {forward.length > 0 && (
             <span className="flex flex-wrap gap-2">
               {forward.map((t) => (

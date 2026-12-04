@@ -234,6 +234,18 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 			return err
 		}
 	}
+	// Norme: DORA vale solo per i modelli che portano il suo catalogo (banca e assicurazione). Per gli
+	// altri si spegne lo schema degli incidenti e il parere di conformità del progetto non cita DORA.
+	dora := slices.Contains(m.Catalogs, "dora")
+	if err := risk.SetDoraApplies(ctx, tx, memberID, dora); err != nil {
+		return err
+	}
+	if !dora {
+		if _, err := tx.Exec(ctx, `update review_types set name = 'Parere di conformità del progetto'
+			where key = 'parere_compliance_progetto' and name = 'Parere compliance e DORA del progetto'`); err != nil {
+			return err
+		}
+	}
 	for _, b := range m.Bodies {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from governance_bodies where name = any($1))`, []string{b.It, b.En}).Scan(&exists); err != nil {

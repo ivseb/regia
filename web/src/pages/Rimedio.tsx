@@ -41,6 +41,10 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
       return t("rimedio.budget");
     case "risk_assessment":
       return t("ondata2.a.rimedio.riskAssessment");
+    case "incident_postmortem":
+      return t("rischi.norme.rimedio.postmortem");
+    case "incident_notifications":
+      return t("rischi.norme.rimedio.notifiche");
     default:
       return t("rimedio.open");
   }
@@ -51,7 +55,7 @@ export function remedyTab(r: Remedy | undefined | null, _gateKey?: string): stri
   if (r?.kind === "tab") return r.target;
   if (r?.kind === "estimate") return "dettagli";
   // Il modulo «Valuta e tratta» del rischio sta nella scheda Dettagli (RiskDetail, data-rimedio).
-  if (r?.kind === "risk_assessment") return "dettagli";
+  if (r?.kind === "risk_assessment" || r?.kind === "incident_postmortem" || r?.kind === "incident_notifications") return "dettagli";
   return undefined;
 }
 
