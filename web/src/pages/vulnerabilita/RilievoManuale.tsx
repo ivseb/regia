@@ -1,0 +1,132 @@
+// Inserire a mano un rilievo: quello che esce da un penetration test o da un audit e che nessuno
+// scanner manda. Da quel momento sta nell'elenco con le altre vulnerabilità, con scadenza e team
+// dell'applicazione. Solo chi fa sicurezza lo vede.
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api";
+import { SEVERITIES, SEV_NAME, type Detail, type Sev } from "../../vulnApi";
+import { MANUAL_KINDS, rilieviApi, type ManualInfo, type ManualKind } from "../../rilieviApi";
+import { Select } from "../../select";
+import { ErrorNote } from "../../ui";
+import { Dialog } from "../work-ui";
+import { tr } from "../../i18n/core";
+
+const KIND_NAME: Record<string, string> = {
+  get pentest() { return tr("rilievi.tipo.pentest"); },
+  get audit() { return tr("rilievi.tipo.audit"); },
+  get other() { return tr("rilievi.tipo.other"); },
+};
+
+/** Il pulsante che apre il dialogo; `onDone` riceve il rilievo appena registrato. */
+export function NuovoRilievo({ onDone }: { onDone: (d: Detail) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn" data-testid="nuovo-rilievo" onClick={() => setOpen(true)}>{tr("rilievi.nuovo")}</button>
+      {open && <RilievoDialog onClose={() => setOpen(false)} onDone={(d) => { setOpen(false); onDone(d); }} />}
+    </>
+  );
+}
+
+function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: Detail) => void }) {
+  const qc = useQueryClient();
+  const apps = useQuery({ queryKey: ["applications", ""], queryFn: () => api.applications("") });
+  const [application, setApplication] = useState("");
+  const [kind, setKind] = useState<ManualKind>("pentest");
+  const [severity, setSeverity] = useState<Sev | "">("");
+  const [title, setTitle] = useState("");
+  const [reference, setReference] = useState("");
+  const [description, setDescription] = useState("");
+  const [reporter, setReporter] = useState("");
+  const [url, setUrl] = useState("");
+  const [foundAt, setFoundAt] = useState("");
+  const m = useMutation({
+    mutationFn: () => rilieviApi.create({ application, kind, title: title.trim(), severity: severity as Sev, reference: reference.trim(),
+      description: description.trim(), reporter: reporter.trim(), url: url.trim(), found_at: foundAt }),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: ["vuln"] });
+      onDone(d);
+    },
+  });
+  const ready = application !== "" && severity !== "" && title.trim() !== "";
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <Dialog title={tr("rilievi.titolo")} onClose={onClose} wide>
+      <form className="flex flex-col gap-3" data-testid="rilievo-form" onSubmit={(e) => { e.preventDefault(); if (ready) m.mutate(); }}>
+        <p className="m-0 text-[12.5px] text-muted">{tr("rilievi.spiega")}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.applicazione")}</span>
+            <Select className="field" required value={application} onChange={(e) => setApplication(e.target.value)}>
+              <option value="">{tr("rilievi.scegli")}</option>
+              {(apps.data?.items ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.da_dove")}</span>
+            <Select className="field" value={kind} onChange={(e) => setKind(e.target.value as ManualKind)}>
+              {MANUAL_KINDS.map((k) => <option key={k} value={k}>{KIND_NAME[k]}</option>)}
+            </Select>
+          </label>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("rilievi.cosa")}</span>
+          <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("rilievi.cosa_esempio")} />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.gravita")}</span>
+            <Select className="field" required value={severity} onChange={(e) => setSeverity(e.target.value as Sev | "")}>
+              <option value="">{tr("rilievi.scegli")}</option>
+              {SEVERITIES.map((s) => <option key={s} value={s}>{SEV_NAME[s]}</option>)}
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.trovato_il")}</span>
+            <input type="date" className="field" max={today} value={foundAt} onChange={(e) => setFoundAt(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.identificativo")}</span>
+            <input className="field" maxLength={60} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="PT-2026-07" />
+          </label>
+        </div>
+        <p className="m-0 -mt-1 text-[12px] text-muted">{tr("rilievi.nota_campi")}</p>
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("rilievi.descrizione")}</span>
+          <textarea className="field min-h-24" maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.chi")}</span>
+            <input className="field" maxLength={200} value={reporter} onChange={(e) => setReporter(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("rilievi.collegamento")}</span>
+            <input type="url" className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+          </label>
+        </div>
+        <ErrorNote error={apps.error ?? m.error} />
+        <div className="flex gap-2">
+          <button className="btn btn-primary" disabled={m.isPending || !ready}>{tr("rilievi.registra")}</button>
+          <button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Nel dettaglio: da dove viene il rilievo, chi lo ha trovato e la descrizione. */
+export function RilievoInfo({ manual }: { manual: ManualInfo }) {
+  return (
+    <section className="flex flex-col gap-1 rounded border border-hair p-3 text-[13px]" data-testid="rilievo-info">
+      <p className="m-0 font-medium">
+        {tr("rilievi.inserito_a_mano", { kind: KIND_NAME[manual.kind] ?? manual.kind })}
+        {manual.reporter ? tr("rilievi.trovato_da", { who: manual.reporter }) : ""}
+      </p>
+      {manual.description && <p className="m-0 whitespace-pre-wrap">{manual.description}</p>}
+      <p className="m-0 text-[12px] text-muted">
+        {manual.created_by ? tr("rilievi.registrato_da", { who: manual.created_by }) + " " : ""}{tr("rilievi.si_chiude_a_mano")}
+      </p>
+    </section>
+  );
+}

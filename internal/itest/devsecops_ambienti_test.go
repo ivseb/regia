@@ -176,4 +176,33 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 	if sc["analyzed"] != false || obj(sc["other_scan"])["version"] != "3.1.0" {
 		t.Fatalf("altra versione analizzata di stock-api: %s", jsonString(sc))
 	}
+
+	// Un rilievo di penetration test inserito a mano: non ha servizio né versione, ma sta
+	// nell'elenco (anche guardando un ambiente), prende team e scadenza dall'applicazione e si
+	// lavora come le altre. Lo stesso identificativo sulla stessa applicazione non si doppia.
+	const M = "/api/v1/devsecops/vuln/manual"
+	admin.do("POST", M, map[string]any{"application": "MAG", "kind": "pentest", "severity": "high"}, http.StatusUnprocessableEntity)
+	admin.do("POST", M, map[string]any{"application": "NON-C-E", "kind": "pentest", "severity": "high", "title": "x"}, http.StatusUnprocessableEntity)
+	man := admin.do("POST", M, map[string]any{"application": "MAG", "kind": "pentest", "severity": "critical", "reference": "pt-2026-07",
+		"title": "Accesso alle giacenze senza autenticazione", "description": "L'endpoint /stock risponde senza token.", "reporter": "Verifiche Srl",
+		"url": "https://example.test/rapporto"}, http.StatusCreated)
+	if man["cve"] != "PT-2026-07" || man["application"] != "Magazzino" || man["team"] != "Ordini" || man["due_at"] == nil || man["service"] != nil ||
+		obj(man["manual"])["kind"] != "pentest" || obj(man["manual"])["reporter"] != "Verifiche Srl" || len(list(man["events"])) != 1 {
+		t.Fatalf("rilievo a mano: %s", jsonString(man))
+	}
+	admin.do("POST", M, map[string]any{"application": "MAG", "kind": "audit", "severity": "low", "reference": "PT-2026-07", "title": "doppio"}, http.StatusUnprocessableEntity)
+	auto := admin.do("POST", M, map[string]any{"application": "ORD", "kind": "audit", "severity": "medium", "title": "Registro degli accessi incompleto"}, http.StatusCreated)
+	if ref, _ := auto["cve"].(string); !strings.HasPrefix(ref, "AUD-") {
+		t.Fatalf("identificativo assegnato da Regia: %v", auto["cve"])
+	}
+	for _, q := range []string{"", "&env=prod", "&env=*"} {
+		l := admin.do("GET", "/api/v1/devsecops/vuln/items?limit=50&q=pt-2026-07"+q, nil, http.StatusOK)
+		if len(list(l["items"])) != 1 {
+			t.Fatalf("rilievo a mano nell'elenco con %q: %s", q, jsonString(l))
+		}
+	}
+	admin.do("POST", "/api/v1/devsecops/vuln/bulk", map[string]any{"ids": []string{man["id"].(string)}, "action": "take"}, http.StatusOK)
+	if got := admin.do("GET", "/api/v1/devsecops/vuln/items/"+man["id"].(string), nil, http.StatusOK); got["stage"] != "taken" {
+		t.Fatalf("rilievo a mano preso in carico: %s", jsonString(got))
+	}
 }

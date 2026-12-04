@@ -19,6 +19,7 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/items", inTenant(s.vulnItems))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/items/{id}", inTenant(s.vulnItem))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/bulk", inTenant(s.vulnBulk))
+	mux.HandleFunc("POST /api/v1/devsecops/vuln/manual", inTenant(s.vulnManual))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnExceptions))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions", inTenant(s.vulnRequestException))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/exceptions/{id}", inTenant(s.vulnExceptionRisk))
@@ -69,6 +70,17 @@ func (s *Server) vulnBulk(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.BulkAction(r.Context(), tx, actorOf(r, p), in)
+	})
+}
+
+// vulnManual registra un rilievo trovato da un penetration test o da un audit.
+func (s *Server) vulnManual(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.ManualFindingInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		return s.dso.CreateManualFinding(r.Context(), tx, actorOf(r, p), in)
 	})
 }
 

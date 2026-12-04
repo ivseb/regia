@@ -625,13 +625,17 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 			return nil, engine.Required("finding", "indica la vulnerabilità da correggere")
 		}
 		var stage, svcID string
-		err := tx.QueryRow(ctx, `select f.id::text, f.service_id::text, f.cve, coalesce(f.package, ''), f.stage from findings f where f.id::text = $1`, fid).
+		err := tx.QueryRow(ctx, `select f.id::text, coalesce(f.service_id::text, ''), f.cve, coalesce(f.package, ''), f.stage from findings f where f.id::text = $1`, fid).
 			Scan(&t.findingID, &svcID, &t.cve, &t.pkg, &stage)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		if err != nil {
 			return nil, err
+		}
+		if svcID == "" {
+			// Un rilievo inserito a mano non ha un repository su cui aprire la correzione.
+			return nil, engine.InvalidCode("validation.devsecops.manual_no_fix", "finding", "un rilievo inserito a mano non ha un servizio: la correzione non si prepara da qui")
 		}
 		if svcRef != "" && svcRef != svcID {
 			return nil, engine.InvalidValue("service", "la vulnerabilità è di un altro servizio")

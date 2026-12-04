@@ -23,6 +23,7 @@ export default {
   "configurazione.audit.action.devsecops.certification": "Certificazione del rilascio registrata",
   "configurazione.audit.action.devsecops.check_run": "Controllo eseguito",
   "configurazione.audit.action.devsecops.sbom": "Distinta del software caricata",
+  "configurazione.audit.action.devsecops.vuln_manual": "Rilievo inserito a mano tra le vulnerabilità",
   "configurazione.audit.action.devsecops.vuln_policy": "Politica delle vulnerabilità modificata",
   "configurazione.audit.action.devsecops.vuln_report": "Rapporto sulle vulnerabilità caricato",
   "configurazione.audit.action.devsecops.vuln_exception_policy": "Politica delle eccezioni alle vulnerabilità modificata",

@@ -131,8 +131,9 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 	case "*":
 		// Tutti gli ambienti: la condizione sta in openCond.
 	default:
-		cond = append(cond, "f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
-			envReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er))")
+		// I rilievi a mano non hanno una versione: valgono in ogni ambiente.
+		cond = append(cond, "(f.source like 'manual:%' or f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
+			envReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er)))")
 	}
 	if !forDashboard {
 		open := fl.openCond()
@@ -433,6 +434,8 @@ type VulnDetail struct {
 	Phases Phases `json:"phases"`
 	// Fixes: le correzioni che dichiarano di correggerla.
 	Fixes []FixItem `json:"fixes"`
+	// Manual: presente solo per i rilievi inseriti a mano (penetration test, audit).
+	Manual *ManualInfo `json:"manual,omitempty"`
 }
 
 // VulnDetail legge una vulnerabilità.
@@ -456,6 +459,9 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if d.Fixes, err = s.fixesOfFinding(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	if d.Manual, err = manualInfo(ctx, tx, id); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select e.at, e.kind, e.from_stage, e.to_stage, e.note, m.display_name

@@ -21,6 +21,7 @@ export default {
   "configurazione.audit.action.devsecops.certification": "Release certification recorded",
   "configurazione.audit.action.devsecops.check_run": "Check run",
   "configurazione.audit.action.devsecops.sbom": "Software bill of materials uploaded",
+  "configurazione.audit.action.devsecops.vuln_manual": "Finding added by hand to the vulnerabilities",
   "configurazione.audit.action.devsecops.vuln_policy": "Vulnerability policy changed",
   "configurazione.audit.action.devsecops.vuln_report": "Vulnerability report uploaded",
   "configurazione.audit.action.devsecops.vuln_exception_policy": "Vulnerability exception policy changed",
