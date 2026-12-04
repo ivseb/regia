@@ -148,6 +148,8 @@ type Service struct {
 	// queryFields: campi del linguaggio di query offerti dai moduli (query_fields.go).
 	queryFields []QueryField
 	hooks       Hooks
+	// events: reazioni dei moduli agli eventi di altri moduli (eventi.go).
+	events map[string][]func(ctx context.Context, tx pgx.Tx, id string) error
 	editor      editorRegistry // descrizioni per l'editor dei processi (process_editor.go)
 }
 

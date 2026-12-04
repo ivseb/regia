@@ -20,6 +20,10 @@ const PermWrite = "architecture.write"
 // Ruoli sulla richiesta che possono fare l'analisi tecnica (impatti e asset citati).
 var analystRoles = []string{"demand_manager", "pmo", "project_manager", "architect", "technical_analyst"}
 
+// EventAppSLAChange: evento del motore emesso quando cambia criticità, funzione critica o team
+// proprietario di un'applicazione (l'id dell'elemento).
+const EventAppSLAChange = "architecture.application_sla_change"
+
 type Service struct {
 	eng *engine.Service
 }
@@ -425,6 +429,13 @@ func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	if err := writeApp(ctx, tx, id, in); err != nil {
 		return nil, err
+	}
+	// Criticità, funzione critica e team decidono le scadenze delle vulnerabilità: chi se ne
+	// occupa (DevSecOps) le ricalcola subito, nella stessa transazione.
+	if in.Criticality != nil || in.CriticalFunction != nil || in.TeamID != nil || in.clears("criticality") {
+		if err := s.eng.Emit(ctx, tx, EventAppSLAChange, id); err != nil {
+			return nil, err
+		}
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "field", "application", in, nil); err != nil {
 		return nil, err

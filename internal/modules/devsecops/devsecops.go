@@ -76,9 +76,10 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 		engine.FactInfo{Key: "change", Name: "Numeri di change", Kind: "text", Example: "CHG0012345"},
 		engine.FactInfo{Key: "servizi_rilasciati", Name: "Servizi rilasciati", Kind: "text", Example: "orders-api"},
 	)
-	s.registerVuln(eng)        // vulnerabilità governate (vulnfacts.go)
-	s.registerPolicyFacts(eng) // politica della pipeline (adherence.go, fase 3)
-	s.registerSonarFacts(eng)  // qualità del codice dal connettore Sonar (sonarfacts.go)
+	eng.On(architecture.EventAppSLAChange, s.recomputeDueForApp) // scadenze subito (vulnpolicy.go)
+	s.registerVuln(eng)                                          // vulnerabilità governate (vulnfacts.go)
+	s.registerPolicyFacts(eng)                                   // politica della pipeline (adherence.go, fase 3)
+	s.registerSonarFacts(eng)                                    // qualità del codice dal connettore Sonar (sonarfacts.go)
 	return s
 }
 

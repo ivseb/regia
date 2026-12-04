@@ -299,6 +299,31 @@ func (s *Service) recomputeDue(ctx context.Context, tx pgx.Tx, p VulnPolicy, ser
 	return int(tag.RowsAffected()), nil
 }
 
+// recomputeDueForApp ricalcola subito scadenze e team delle vulnerabilità aperte di
+// un'applicazione quando ne cambiano criticità, funzione critica o team. Il campo di
+// esposizione (campo personalizzato dell'elemento) non passa di qui: lo coglie il giro periodico.
+func (s *Service) recomputeDueForApp(ctx context.Context, tx pgx.Tx, appID string) error {
+	rows, err := tx.Query(ctx, `select distinct service_id::text from findings
+		where application_element_id = $1 and stage in `+openStages, appID)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	pol, err := loadVulnPolicy(ctx, tx)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := s.recomputeDue(ctx, tx, pol, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // Anteprima: quante vulnerabilità aperte scadrebbero con la politica proposta.
 

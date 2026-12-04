@@ -192,7 +192,7 @@ func TestGateRilascio(t *testing.T) {
 		!strings.HasPrefix(reasons["requirements"]["url"].(string), "https://regia.example.test/e/"+brKey) {
 		t.Fatalf("motivo dei requisiti: %v", reasons["requirements"])
 	}
-	if reasons["vulnerabilities"]["status"] != "fail" || !strings.Contains(reasons["vulnerabilities"]["message"].(string), "orders-api 1.4.0: 1 CVE critiche o alte con correzione disponibile") {
+	if reasons["vulnerabilities"]["status"] != "fail" || !strings.Contains(reasons["vulnerabilities"]["message"].(string), "orders-api 1.4.0: 1 CVE critica o alta con correzione disponibile") {
 		t.Fatalf("motivo delle CVE: %v", reasons["vulnerabilities"])
 	}
 	if reasons["change_approved"]["status"] != "pass" || reasons["checks"]["status"] != "pass" || reasons["condition"]["status"] != "pass" {
