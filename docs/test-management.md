@@ -179,6 +179,7 @@ curl -X POST "https://regia.azienda.it/api/v1/testing/junit?application=ORD&vers
 - Ogni test diventa anche un'**esecuzione** nel ciclo automatico di applicazione, versione, ambiente e change. Un `<failure>` o un `<error>` è un fallimento, con il messaggio nella storia del caso; uno `<skipped>` è «non applicabile».
 - Lo stesso file rimandato non crea doppioni (la risposta dice `"duplicate": true`). Il file può essere compresso con `Content-Encoding: gzip`, fino a 32 MB; al massimo 5000 test per file.
 - Con il numero di change, i test automatici entrano nella certificazione e nel gate come i cicli manuali.
+- Risposta ed errori: [API dei test automatici](api-test.md).
 
 ## Migrazione da ALM con lo storico
 

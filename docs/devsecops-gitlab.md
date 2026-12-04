@@ -1,8 +1,10 @@
 # Connettore GitLab (gitlab.com e self-managed)
 
-Regia legge da GitLab quello che le pipeline producono già (progetti, Release con i loro link e artefatti, pipeline e job, Environments e Deployments) e lo collega alle applicazioni del catalogo. **Non scrive mai su GitLab** e non esegue pipeline. È il fratello del [connettore GitHub](devsecops-github.md): stesso contratto, stesso `Ingestor`, stessi profili di pipeline, stessa politica di rete. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
+Regia legge da GitLab quello che le pipeline producono già (progetti, Release con i loro link e artefatti, pipeline e job, Environments e Deployments) e lo collega alle applicazioni del catalogo. **Non scrive su GitLab.** L'unica eccezione, facoltativa e da attivare a parte, è l'avvio della pipeline per le azioni consentite, fuori produzione (§7). È il fratello del [connettore GitHub](devsecops-github.md): stesso contratto, stesso `Ingestor`, stessi profili di pipeline, stessa politica di rete. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
 
 Dove: **Configurazione → GitLab** (serve il permesso «Amministrare l'organizzazione»). Nella scheda dell'integrazione un elenco in cinque passi dice a che punto sei (token, prova, progetti scoperti, progetti associati, prima sincronizzazione) e indica il prossimo.
+
+In breve: su GitLab si crea un token di gruppo con lo scope `read_api` (§1); in Regia si prova la connessione e si associano i progetti (§2); si verifica come al §8; gli errori tipici sono al §9.
 
 ## 1. Il token
 
@@ -130,9 +132,48 @@ make build
 
 Il finto GitLab ha un gruppo `esempio` con un sottogruppo `esempio/negozio` e dati inventati: `ordini-api` con una Release con gli allegati negli artefatti dei job (v1.3.0) e una con gli allegati nei link (v1.4.0), `pagamenti-api` con la pipeline fallita, un progetto senza applicazione, Environments e Deployments. Il comando stampa l'URL base, il gruppo e un token (`glpat-finto-sviluppo`, scope `read_api`). Con `--dev` la protezione SSRF è spenta, quindi `http://127.0.0.1` è ammesso.
 
-## 7. Per chi sviluppa
+## 7. Azioni consentite e aggiornamenti delle dipendenze
 
-- Codice: `internal/modules/devsecops/connectors/gitlab` (servizio, progetti, sincronizzazione, webhook, anteprima, preset, artefatti) e `…/gitlab/glapi` (client REST con la sola libreria standard).
-- API: `/api/v1/devsecops/gitlab/` con `integrations[/{id}]`, `test`, `webhook-secret`, `projects`, `discover`, `projects/{id}` (PUT), `projects/accept`, `sync[?full=true]`, `runs`, `preview`, `presets` e il webhook `POST …/webhook/{integration}`.
+**Azioni consentite.** Regia può avviare nel CI solo le azioni del suo catalogo, «Rilancia l'analisi» e «Prepara la correzione», mai in produzione. Su GitLab l'avvio è una pipeline del progetto avviata con un *trigger token*. È facoltativo: senza, Regia continua a leggere soltanto.
+
+1. In GitLab, nel progetto: *Impostazioni* → *CI/CD* → *Token di trigger della pipeline* → **Aggiungi un nuovo token**. Copialo. È la **credenziale di avvio**, separata dal token di lettura dell'integrazione.
+2. Nella pipeline (`.gitlab-ci.yml`), i job che devono girare per Regia leggono le variabili che Regia passa: `REGIA_OPERATION` (il numero della richiesta, sempre), `REGIA_CVE`, `REGIA_PACKAGE`, `REGIA_FIX_BRANCH` e `REGIA_ENVIRONMENT`. Si possono filtrare con `rules: - if: $CI_PIPELINE_SOURCE == "trigger"`.
+3. In Regia: **Configurazione → Vulnerabilità e SLA → Azioni consentite → Aggiungi un'azione**. Motore **GitLab CI**, l'integrazione, il file della pipeline (per esempio `.gitlab-ci.yml`) e il ramo (per esempio `main`); incolla il trigger token nella credenziale di avvio. Regia lo conserva cifrato e non lo mostra più.
+4. La sicurezza preme **Verifica i file** e **Approva**: Regia legge lo SHA del file con il token di lettura (files API) e avvia solo se il file è ancora quello approvato. L'avvio usa solo il trigger token, mai quello di lettura.
+
+A fine esecuzione la pipeline aggiorna lo stato della richiesta con un token API di Regia (`devsecops.write`): vedi [l'API DevSecOps](devsecops-api.md), § 4 ter.
+
+**Aggiornamenti delle dipendenze.** Su GitLab Regia non legge le merge request dei robot e non propone la configurazione di Renovate (lo fa con GitHub e Gitea). Il CI può scaricare il `renovate.json` di Regia con `GET /api/v1/devsecops/renovate-config` e mandare gli aggiornamenti aperti con `POST /api/v1/devsecops/dependency-updates` ([API DevSecOps](devsecops-api.md)).
+
+## 8. Verificare che funziona
+
+1. **Prova la connessione** nel pannello dell'integrazione: il messaggio comincia con «Connessione riuscita con …» (`gitlab.com` o la versione dell'istanza), dice il nome del token e i gruppi o progetti raggiungibili; gli scope compaiono come etichette. L'elenco in cinque passi segna la prova come fatta.
+2. **Progetti → Scopri i progetti**: compaiono i progetti dei gruppi, sottogruppi compresi, con le proposte. Conferma quelle giuste.
+3. **Sincronizzazioni → Sincronizza ora**: l'esecuzione finisce «riuscita» e conta Release, SBOM, report, deploy e controlli. «con errori» vuol dire che un progetto non si è letto: il motivo è nei dettagli.
+4. Nella scheda dell'applicazione compaiono rilasci, deploy per ambiente e controlli (un controllo per job).
+5. Con il webhook: in GitLab, nella pagina del webhook, si può mandare un evento di prova e l'elenco degli eventi recenti mostra la risposta di Regia; in Regia l'esecuzione ha l'origine «webhook».
+6. Per le operazioni: dopo **Verifica i file** e **Approva**, l'azione è «Pronta». Avviata una richiesta, il link porta alla pipeline in GitLab.
+
+## 9. Errori tipici
+
+| Messaggio | Rimedio |
+|---|---|
+| «GitLab ha rifiutato il token (401): scaduto, revocato o sbagliato» | Crea un nuovo token (§1) e incollalo nell'integrazione. |
+| «il token è revocato o non più attivo» / «il token è scaduto il …» | Come sopra. La prova avvisa già 14 giorni prima della scadenza. |
+| «al token manca lo scope read_api: …» | Crea un token di gruppo (ruolo Reporter) con lo scope `read_api`. |
+| «Il token ha scope che Regia non usa: …» | È un avviso: funziona, ma un token con scope di scrittura è un rischio inutile. Sostituiscilo con uno solo `read_api`. |
+| «non trovato su GitLab (404): … Controlla il nome e che il token veda quella risorsa» | Gruppo o progetto scritto male, oppure fuori dalla portata del token (con un token di progetto si indicano i progetti uno per uno). |
+| «destinazione non consentita dalla protezione SSRF … Se GitLab è nella rete interna, attiva «Rete interna» nell'integrazione» | Chiedi all'operatore `REGIA_CONNECTOR_ALLOW_PRIVATE=true`, poi attiva **Rete interna**. |
+| «certificato TLS non valido: aggiungi la CA interna nell'integrazione» | Incolla la CA (PEM) in **CA interna**. |
+| Webhook con risposta `401` («token mancante o non valido (X-Gitlab-Token)») | Il *Secret token* in GitLab non è quello di Regia: genera un nuovo token del webhook e copialo. |
+| Webhook con risposta `404` | L'integrazione non ha un token del webhook, o l'indirizzo è sbagliato: generalo e copia l'indirizzo dal pannello. |
+| «manca la credenziale di avvio» | Incolla il trigger token nell'azione consentita. |
+| Avvio rifiutato con `404` o `403` da GitLab | Il trigger token è di un altro progetto o è stato revocato: creane uno nel progetto giusto. |
+| «Il file del workflow è cambiato: va riapprovato» | Il `.gitlab-ci.yml` è cambiato: la sicurezza verifica i file e approva il nuovo contenuto. |
+
+## 10. Per chi sviluppa
+
+- Codice: `internal/modules/devsecops/connectors/gitlab` (servizio, progetti, sincronizzazione, webhook, anteprima, preset, artefatti, avvio delle operazioni) e `…/gitlab/glapi` (client REST con la sola libreria standard).
+- API: `/api/v1/devsecops/gitlab/` con `integrations[/{id}]`, `test`, `webhook-secret`, `projects`, `discover`, `projects/{id}` (PUT), `projects/accept`, `sync[?full=true]`, `runs`, `preview`, `presets` e il webhook `POST …/webhook/{integration}`. L'indice di tutte le API è in [api.md](api.md).
 - Dati: nessuna migrazione. Usa `integrations` (kind `gitlab`, già previsto dallo schema iniziale), `connector_repositories`, `connector_sync_state`, `connector_sync_runs`, `inbound_deliveries` e i profili di `0025_connettori.sql`.
 - Test: `internal/itest/devsecops_gitlab_test.go` (con `internal/devtools/fakegitlab`) e `gitlab_test.go` nel package.

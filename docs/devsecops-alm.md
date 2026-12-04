@@ -11,7 +11,7 @@ Le tre fasi usano le stesse tabelle dei test, distinte da un'origine (`alm`, `na
 
 **Regia non scrive mai su ALM:** niente test, esecuzioni, difetti o commenti. Le uniche chiamate che non sono letture aprono e chiudono la sessione.
 
-Dove: **Configurazione → Integrazioni → ALM / Quality Center**. Serve il permesso «Amministrare l'organizzazione».
+Dove: **Configurazione → Integrazioni → ALM / Quality Center**. Serve il permesso «Amministrare l'organizzazione». La pagina ha quattro schede: **Integrazioni**, **Unità**, **Test set letti**, **Sincronizzazioni**.
 
 ## 1. Cosa legge, e cosa no
 
@@ -29,7 +29,7 @@ Per ogni progetto configurato (dominio e progetto):
 | `defect-links` | `first-endpoint-id`, `second-endpoint-id`, `second-endpoint-type` | a quale esecuzione, istanza o test set è legato un difetto |
 
 - **Non legge:** passi delle esecuzioni, allegati, descrizioni, commenti, requisiti, Test Plan oltre al nome dei test.
-- **Chi ha eseguito il test** (`owner` dell'esecuzione) è un dato personale: di default **non si legge**. Si conserva solo se chi configura attiva «Conserva il nome di chi esegue». Se la si spegne, i nomi già letti si cancellano.
+- **Chi ha eseguito il test** (`owner` dell'esecuzione) è un dato personale: di default **non si legge**. Si conserva solo se chi configura attiva «Conserva il nome di chi ha eseguito i test». Se la si spegne, i nomi già letti si cancellano.
 
 ## 2. L'accesso ad ALM
 
@@ -54,19 +54,24 @@ Da ALM 16.00 le chiamate che non sono letture vogliono l'intestazione `X-XSRF-TO
 
 | Campo | Predefinito | Note |
 |---|---|---|
-| Indirizzo | — | quello di `qcbin`, per esempio `https://alm.azienda.it/qcbin`. Se manca, Regia aggiunge `/qcbin` |
-| Accesso | API key | oppure utente di servizio. I segreti sono cifrati e non tornano mai indietro |
-| Progetti | — | uno o più, dominio e progetto **come in ALM** (maiuscole comprese) |
-| Numero di change | campo del test set `user-01` | vedi §4 |
-| Espressione del numero | `[A-Za-z]{2,10}[0-9]{4,12}` | estrae il numero dal valore: «CHG0045120 - regressione» diventa `CHG0045120` |
-| Applicazione | progetto | vedi §5 |
-| Stati chiusi dei difetti | Closed, Rejected | gli altri stati contano come aperti. Cambiarli vale subito anche per i difetti già letti |
-| Fuso del server | Europe/Rome | le date di ALM non hanno fuso: sono nell'ora del server |
-| Prima lettura | 90 giorni indietro | da 1 a 1095 |
-| Intervallo | 60 minuti | da 10 minuti a 24 ore |
-| Rete interna, proxy, CA interna | spenti | come gli altri connettori (§8) |
+| Indirizzo di ALM | — | quello di `qcbin`, per esempio `https://alm.azienda.it/qcbin`. Se manca, Regia aggiunge `/qcbin` |
+| Accesso | API key (da ALM 12.60) | oppure **Utente di servizio e password**. I segreti sono cifrati e non tornano mai indietro: lasciati vuoti in modifica, restano quelli salvati |
+| Progetti | — | uno o più, dominio e progetto **come in ALM** (maiuscole comprese), con **Aggiungi un progetto** |
+| Numero di change → Dove sta | in un campo del test set, `user-01` | vedi §4 |
+| Forma del numero (espressione regolare) | `[A-Za-z]{2,10}[0-9]{4,12}` | estrae il numero dal valore: «CHG0045120 - regressione» diventa `CHG0045120` |
+| Come si riconosce l'applicazione | il progetto ALM | vedi §5 |
+| Stati dei difetti chiusi | Closed, Rejected | gli altri stati contano come aperti. Cambiarli vale subito anche per i difetti già letti |
+| Fuso orario del server ALM | Europe/Rome | le date di ALM non hanno fuso: sono nell'ora del server |
+| Prima lettura (giorni indietro) | 90 | da 1 a 1095 |
+| Intervallo (minuti, almeno 10) | 60 | da 10 minuti a 24 ore |
+| Rete e certificati | spenti | come gli altri connettori (§8) |
 
 Il nome dei campi utente (`user-01`, `user-template-03`…) si vede in ALM in **Customization → Project Entities**: è il nome del campo, non l'etichetta.
+
+Poi, nel pannello dell'integrazione. In cima un elenco in cinque passi dice a che punto sei: credenziali, prova di connessione, unità scoperte, unità associate, prima sincronizzazione.
+1. **Prova la connessione.** Regia entra, apre la sessione, legge qualche entità da ogni collezione di ogni progetto e chiude la sessione. Il messaggio dice con chi ha parlato: «Connessione riuscita con https://alm.azienda.it/qcbin con l'API key «regia-lettura». Progetti leggibili: 2.». Sotto, «Accesso riuscito con alm-authenticate» (oppure `oauth2/login`) dice quale metodo ha funzionato, e per ogni progetto c'è la tabella delle collezioni con l'esito e le entità viste.
+2. **Unità → Leggi le unità da ALM**, poi conferma le proposte (§5).
+3. **Sincronizzazioni → Sincronizza adesso**, oppure si aspetta il job periodico.
 
 ## 4. Dove sta il numero di change
 
@@ -83,7 +88,7 @@ Se si cambia questa scelta, la lettura successiva riparte dalla finestra inizial
 
 ## 5. Applicazioni
 
-Regia propone a quale applicazione del catalogo corrisponde ogni **unità** ALM. Una persona conferma la proposta, come per i repository e i servizi CMDB.
+Regia propone a quale applicazione del catalogo corrisponde ogni **unità** ALM. Una persona conferma la proposta nella scheda **Unità**, come per i repository e i servizi CMDB.
 
 | Scelta | Unità |
 |---|---|
@@ -95,7 +100,7 @@ I test set di un'unità non confermata si leggono lo stesso e compaiono nella ce
 
 ## 6. Quando legge
 
-- Ogni intervallo, e con **Sincronizza ora**. **Rileggi tutto** riparte dalla finestra iniziale.
+- Ogni intervallo, e con **Sincronizza adesso**. **Rileggi tutto** riparte dalla finestra iniziale.
 - In modo incrementale: per ogni progetto e collezione un cursore su `last-modified`, salvato insieme ai dati. Il filtro è «dal cursore in poi»: le entità con la stessa ora si rileggono, senza doppioni.
 - Un test set citato da istanze o esecuzioni recenti, ma modificato prima della finestra, si legge per id.
 - Al massimo 5000 entità per collezione e progetto a ogni lettura; il resto alla successiva.
@@ -118,24 +123,24 @@ In **Configurazione → Gate di rilascio**, per ambiente:
 
 | Parametro | Esempio | |
 |---|---|---|
-| Falliti tollerati | 0 | |
-| Bloccati tollerati | vuoto | vuoto = non contano |
-| Eseguiti almeno | 100% | sul totale senza i non applicabili |
-| Difetti aperti, dalla gravità | alta | critica, alta, media, bassa, oppure non contano |
-| Difetti aperti tollerati | 0 | |
-| Senza test il gate fallisce | sì | |
+| Test falliti ammessi | 0 | |
+| Test eseguiti, almeno (%) | 100 | sul totale senza i non applicabili |
+| Conta i test bloccati | spenta | spenta = i bloccati non contano. Accesa, compare **Test bloccati ammessi** |
+| Difetti aperti che contano | critici e alti | nessuno (i difetti non contano), critici, critici e alti, critici alti e medi, tutti |
+| Difetti aperti ammessi | 0 | compare se i difetti contano |
+| Senza esiti di test il gate non passa | sì | |
 
 Contano i test set del change dell'applicazione del rilascio, più quelli senza applicazione: un change con più applicazioni non blocca un'applicazione per i test di un'altra.
 
 ### Evidenza GRC
-Se in **Gate di rilascio → Evidenze** un controllo è mappato sulla sorgente **Test del change** (`tests`), generando la certificazione nasce anche un'evidenza «Esito dei test del change …» con i numeri. Il collettore è `devsecops.tests`.
+Se nella sezione **Evidenze per la conformità** di **Configurazione → Gate di rilascio** un controllo è mappato sulla sorgente **Esito dei test del change, alla certificazione** (`tests`), generando la certificazione nasce anche un'evidenza «Esito dei test del change …» con i numeri. Il collettore è `devsecops.tests`.
 
 ## 8. Rete, proxy e certificati
 
 Come per ServiceNow:
 - **Rete interna:** un ALM nella rete aziendale vuole «Rete interna», che l'operatore deve consentire con `REGIA_CONNECTOR_ALLOW_PRIVATE`.
-- **Proxy:** «Usa il proxy» passa dal proxy in uscita dell'operatore (`REGIA_CONNECTOR_PROXY`).
-- **CA interna:** un certificato firmato dalla CA aziendale vuole la CA nel campo «Certificato della CA».
+- **Proxy:** «Usa il proxy in uscita» passa dal proxy in uscita dell'operatore (`REGIA_CONNECTOR_PROXY`).
+- **CA interna:** un certificato firmato dalla CA aziendale vuole la CA nel campo «Certificato della CA interna (PEM)».
 
 Se davanti ad ALM c'è un accesso SSO che risponde con una pagina HTML, la prova di connessione lo dice: serve un percorso di `qcbin` raggiungibile senza SSO, o l'API key.
 
@@ -150,7 +155,40 @@ Se davanti ad ALM c'è un accesso SSO che risponde con una pagina HTML, la prova
 
 Per vedere la certificazione serve il change in Regia: lo crea un rilascio inviato dalla pipeline con quel numero di change.
 
-## 10. Permessi, audit e limiti
+## 10. Verificare che funzioni
+
+1. **Prova la connessione** finisce con «Connessione riuscita…» e ogni collezione di ogni progetto è «leggibile». Un avviso «il campo … esiste ma è vuoto» dice che forse il numero di change sta in un altro campo (§4).
+2. In **Unità** le unità delle tue applicazioni sono «associata».
+3. In **Sincronizzazioni** l'ultima è «riuscita». La riga conta test set (quanti con un change), esecuzioni e difetti.
+4. In **Test set letti** filtra per **Numero di change**: i numeri per stato devono coincidere con il Test Lab di ALM. **apri in ALM** porta al test set.
+5. Nella certificazione del rilascio di quel change, sezione **Test**, compaiono le stesse righe con origine ALM.
+
+Con le API (vedi [api.md](api.md)):
+- `POST /api/v1/devsecops/alm/integrations/{id}/sync` avvia una sincronizzazione (`?full=true` rilegge tutto; serve `tenant.admin`);
+- `GET /api/v1/devsecops/alm/integrations/{id}/runs` dà l'esito delle ultime;
+- `GET /api/v1/devsecops/alm/test-sets?change=CHG0045120` dà i test set letti di un change (serve `element.read`).
+
+La prova di connessione e le modifiche della configurazione vogliono una sessione: con un token API rispondono 403.
+
+## 11. Errori tipici
+
+| Messaggio | Che cosa fare |
+|---|---|
+| «ALM ha rifiutato l'API key» | client id o segreto sbagliati, chiave disattivata in **API Key Management**, oppure l'utente della chiave non vede i progetti |
+| «ALM ha rifiutato utente o password (401)» | credenziali sbagliate o utente disattivato |
+| «ALM ha autenticato l'utente ma non ha aperto la sessione» | di solito non c'è una licenza libera, o l'utente non ha accesso ai progetti. Riprova più tardi o allunga l'intervallo |
+| «non trovato su ALM (404): controlla l'indirizzo» | l'indirizzo non arriva a `qcbin`. Su un proxy con un prefisso scrivi tutto il percorso, per esempio `https://qc.azienda.it/alm/qcbin` |
+| «non trovato su ALM (404): «…». Controlla dominio e progetto» | dominio o progetto scritti diversamente da ALM: rispettano maiuscole e minuscole |
+| «ALM ha negato la lettura di «…» (403)» | l'utente non ha accesso al progetto o al modulo (Test Lab, Defects…) |
+| «ALM ha rifiutato la richiesta su «…» (400)» | di solito un campo che non esiste in quel progetto, per esempio il campo del numero di change o dell'applicazione |
+| «risposta di ALM non leggibile … pagina HTML» | davanti ad ALM c'è un accesso SSO o un proxy: serve un percorso di `qcbin` raggiungibile senza SSO, o l'API key |
+| «destinazione non consentita dalla protezione SSRF: indirizzo interno» | ALM è nella rete interna: l'operatore imposta `REGIA_CONNECTOR_ALLOW_PRIVATE=true` e tu spunti «Rete interna» |
+| «certificato TLS non valido» | incolla la CA aziendale in **Certificato della CA interna (PEM)** |
+| «nome host non risolto» oppure «ALM non ha risposto in tempo» | controlla l'indirizzo; se la rete esce solo dal proxy, spunta **Usa il proxy in uscita** |
+| «fuso orario sconosciuto» | scrivi il fuso nella forma `Europe/Rome` |
+| test set «senza change» in **Test set letti** | il numero non sta dove dice **Dove sta**, o non ha la **Forma del numero**: correggi e usa **Rileggi tutto** |
+
+## 12. Permessi, audit e limiti
 
 - **Permessi:**
   - integrazioni, unità, sincronizzazioni: `tenant.admin`, anche con un token API; le modifiche della configurazione solo con una sessione;

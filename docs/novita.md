@@ -2,6 +2,48 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 4 dicembre 2026: vulnerabilità governate, dal triage al rilascio
+
+Cinque passi sulle vulnerabilità, nella pagina **DevSecOps → Vulnerabilità**. → [Vulnerabilità: dal triage al rilascio](vulnerabilita.md)
+
+**Triage: ci riguarda?** Dalla nuova vista **Per CVE**, una dichiarazione «non ci riguarda» o «ci riguarda» vale per una CVE su un pacchetto o su tutti, su un'applicazione o su tutte, anche per i report futuri, fino alla scadenza (al massimo un anno). La scrive chi fa sicurezza, o il referente del team per le sue applicazioni. I segni **Sfruttata davvero** (catalogo KEV) ed EPSS dicono da dove partire; l'orologio per fase divide il tempo in smistamento, correzione, approvazione e rilascio.
+
+**Correzioni giudicate.** Il correttore del CI manda il resoconto del tentativo; Regia gli dà un verdetto verde, giallo o rosso secondo la politica delle correzioni, e ricontrolla da sé sulla scansione della nuova versione. Giallo e rosso aspettano una firma, e intanto il gate di rilascio ferma quella versione. Le correzioni si respingono o si ritirano; gli override entrati nel ramo principale restano «da togliere».
+
+**Azioni consentite, fuori produzione.** Regia avvia nel CI solo **Rilancia l'analisi** e **Prepara la correzione**, con il file del workflow approvato dalla sicurezza per contenuto, una credenziale di avvio separata e dei limiti all'ora. Mai in produzione: lì decide il gate. Motori: GitHub Actions, Gitea Actions e GitLab CI. → [Pipeline di CI](integrazione-pipeline.md)
+
+**Renovate governato.** Le regole di Renovate per criticità dell'applicazione diventano il `renovate.json` di ogni servizio, proposto con una pull request e mai scritto sul ramo principale. I pacchetti sotto correzione restano fermi. → [Renovate](integrazione-renovate.md)
+
+**Campagne.** La stessa CVE su tanti servizi diventa una campagna, con scadenza (48 ore sulle critiche), responsabile e una ricetta riusabile. Lo stato di ogni servizio si aggiorna da solo.
+
+## 4 dicembre 2026: GitHub App con un clic, Gitea alla pari, pull request dei robot
+
+**GitHub App con un clic.** In Configurazione → GitHub, **Crea la App su GitHub** prepara la App di lettura con il flusso *manifest*: si conferma su GitHub e si scelgono i repository, senza copiare chiavi. Una seconda App facoltativa, **«azioni»**, avvia le azioni consentite e apre le pull request di adozione e di Renovate senza token. Con una App i repository si elencano dall'installazione, anche i privati di un account personale. → [Connettore GitHub](devsecops-github.md)
+
+**Gitea alla pari di GitHub.** Le azioni consentite partono anche su Gitea Actions (Gitea 1.23 o successivo), e la configurazione di Renovate si legge e si propone con una pull request anche su Gitea. → [Connettore Gitea](devsecops-gitea.md)
+
+**Pull request dei robot.** I connettori GitHub e Gitea leggono le pull request aperte di Renovate, Dependabot e degli **Autori degli aggiornamenti** configurati (l'utente di un Renovate self-hosted), senza job nel CI. La nuova vista **Aggiornamenti** le raccoglie per tutti i servizi, con in rosso quelle da guardare prima di unirle.
+
+**Prepara le vulnerabilità.** Una pagina dice, applicazione per applicazione, quale dei cinque passi manca perché Regia veda le vulnerabilità e aiuti a correggerle (repository, SBOM e scansione al rilascio, scansione settimanale, azioni consentite, Renovate), con il pulsante verso la pagina dove si fa. → [Prepara le vulnerabilità](prepara-vulnerabilita.md)
+
+**Workflow riusabile.** Il repository [`ivseb/regia-pipeline`](https://github.com/ivseb/regia-pipeline) offre un workflow di GitHub Actions che genera lo SBOM, analizza l'immagine o il sorgente e manda tutto a Regia: dopo il rilascio, ogni settimana e quando lo chiede Regia. C'è anche la versione per Gitea Actions. → [Pipeline di CI](integrazione-pipeline.md)
+
+## 4 dicembre 2026: l'amministratore può tutto, d'ufficio
+
+Chi amministra l'organizzazione può fare ogni cosa, anche quella che spetta a un team o a un'altra persona: decidere un'approvazione, compilare una valutazione, forzare un passaggio riservato o un cancello, modificare un dato bloccato, firmare una correzione. Lo fa **d'ufficio**: i pulsanti restano visibili con la frase «stai agendo d'ufficio al posto di …», la motivazione resta nella storia e nell'audit, e chi doveva agire riceve un avviso. Le richieste ferme degli iter che amministri sono in **Approvazioni ferme**. → [L'amministratore agisce d'ufficio](amministratore-ufficio.md)
+
+## 4 dicembre 2026: documentazione delle API e delle integrazioni
+
+Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli errori comuni e una pagina per area: pipeline, test automatici, identità e accessi, webhook. Le guide dei connettori dicono per ogni strumento cosa si fa fuori, cosa in Regia, come verificare e gli errori tipici; ci sono guide nuove per Kanidm, Renovate e la pipeline di CI. → [API per le integrazioni](api.md)
+
+## 3 dicembre 2026: fornitori delegati, chiavi per tipo e diagrammi C4
+
+**Fornitori delegati.** L'azienda affida applicazioni a un fornitore, sempre con una data di fine (al massimo un anno) e revocabile, in Configurazione → Fornitori. Le persone del fornitore entrano con l'MFA, senza ruoli né gruppi, e vedono solo il **portale del fornitore**: le vulnerabilità delle applicazioni affidate, da prendere in carico e risolvere. Le critiche le chiude chi ne risponde in azienda. La scheda dell'applicazione dice a chi è affidata.
+
+**Chiavi per tipo.** Ogni tipo secondario ha il suo prefisso fisso (per esempio `IMP` per gli impatti, `WP` per i work package, `PRG` per i progetti), numerato da 1. Gli indirizzi con la chiave di prima portano all'elemento giusto, e la scheda indica la chiave di prima.
+
+**Diagrammi C4.** Dalla pagina Diagrammi, scegliendo «C4 contesto», «C4 container» o «C4 componenti» si indica l'elemento da cui partire e Regia genera il diagramma dai dati.
+
 ## 3 dicembre 2026: meno fastidi
 
 **Schede e richieste.**

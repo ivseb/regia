@@ -1,0 +1,92 @@
+# Vulnerabilità: dal triage al rilascio
+
+Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità vale una volta per servizio e componente, qualunque scanner l'abbia trovata, e ha una scadenza che dipende dalla gravità e dalla criticità dell'applicazione (le regole sono in **Configurazione → Vulnerabilità e SLA**).
+
+Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (correzioni giudicate) → **farlo fare al CI** (azioni consentite) → **tenere le dipendenze in ordine** (Renovate) → **la stessa CVE su tanti servizi** (campagne). Per mettere in condizione un parco di applicazioni c'è [Prepara le vulnerabilità](prepara-vulnerabilita.md).
+
+## Le viste
+
+| Vista | Cosa mostra |
+|---|---|
+| **Per vulnerabilità** | l'elenco da lavorare, con scadenza, gravità, servizio e stato |
+| **Per CVE** | una riga per CVE con le applicazioni colpite: prima quelle sfruttate davvero, poi le scadute. Da qui il triage e le campagne |
+| **Correzioni** | i tentativi di correzione con il verdetto e le firme |
+| **Campagne** | le campagne aperte e chiuse, con l'avanzamento |
+| **Eccezioni e triage** | le eccezioni chieste e le dichiarazioni di triage |
+| **Operazioni** | le azioni che Regia ha avviato nel CI |
+| **Aggiornamenti** | le pull request dei robot delle dipendenze |
+
+Il cruscotto in cima si richiude. Mostra, tra l'altro, le correzioni da firmare e ritirate, gli override da togliere e l'**orologio per fase**: il tempo diviso in smistamento, correzione, approvazione e rilascio, con le mediane per team e le critiche chiuse entro 48 ore. Una coda mostra le applicazioni con vulnerabilità e nessun team owner.
+
+Due segni aiutano a scegliere da dove partire: **Sfruttata davvero** (la CVE è nel catalogo KEV della CISA, già usata in attacchi reali) e la **probabilità di attacco** EPSS nei prossimi 30 giorni. Arrivano con i report di grype.
+
+## 1. Triage: ci riguarda?
+
+Prima di correggere ci si chiede se la vulnerabilità ci tocca davvero. Dalla vista **Per CVE**, aperta una CVE, **Triage: ci riguarda?**:
+
+- **Non ci riguarda**, con il motivo standard (per esempio «il codice vulnerabile non è raggiungibile») e una nota su come lo sai: la vulnerabilità esce dal lavoro da fare.
+- **Ci riguarda: va corretta**: conferma il triage.
+
+La dichiarazione vale per la CVE su un pacchetto o su tutti, su un'applicazione o su tutte, e **anche per i report che arriveranno**: si scrive una volta. Ha sempre una scadenza, al massimo un anno; scaduta o ritirata, le vulnerabilità tornano da correggere da sole. Se più dichiarazioni si sovrappongono, vince la più specifica.
+
+Chi la scrive: chi fa sicurezza (permesso «Gestire le vulnerabilità»), ovunque; il referente del team owner, solo per le applicazioni del suo team.
+
+## 2. Correzioni giudicate
+
+Chi prepara la correzione (il correttore del CI, Renovate, una persona) manda a Regia il resoconto del tentativo con `POST /api/v1/devsecops/fix-attempts` ([API](devsecops-api.md#correzione--post-apiv1devsecopsfix-attempts)): quali librerie ha mosso e come, i controlli e le prove prima e dopo, la copertura, le CVE che dichiara corrette.
+
+Regia non rifà il lavoro. Applica la **politica delle correzioni** e dà un **verdetto**:
+
+- **verde**: passa da solo;
+- **giallo** e **rosso**: aspettano una firma. Finché manca, il gate di rilascio non lascia passare quella versione.
+
+La politica sta in **Configurazione → Vulnerabilità e SLA → Correzioni: quando serve una firma**. Il verdetto parte da una tabella, strada della correzione per criticità dell'applicazione (in partenza: aggiornare è verde; una nuova versione principale è gialla, tranne sulle applicazioni a bassa criticità; un override è giallo, rosso sulle applicazioni alte e critiche). Poi sale se:
+
+- la copertura scende oltre la soglia (rosso);
+- il codice dell'applicazione cambiato supera le righe ammesse (almeno giallo);
+- mancano le prove misurate prima e dopo, se la politica le chiede (almeno giallo).
+
+Chi firma: il giallo chi fa sicurezza, oppure anche il referente del team owner se la politica lo dice; il rosso sempre chi fa sicurezza, e con «due firme» due persone diverse.
+
+**Ricontrollo.** Quando arrivano la scansione e lo SBOM della nuova versione, Regia verifica da sé che le CVE dichiarate corrette non ci siano più, che non ne siano comparse di critiche o alte e che le librerie cambiate siano quelle dichiarate.
+
+Nella vista **Correzioni**, aperta una correzione (`FX-12`): i motivi del verdetto a parole, la linea del tempo, e i pulsanti **Firma**, **Respingi** (con il perché: il rilascio resta fermo) e **Ritira** (per una correzione che ha rotto qualcosa: il correttore non la rimette in gioco).
+
+**Override da togliere.** Una forzatura di versione (override) che entra nel ramo principale apre un debito: resta aperto finché un resoconto successivo non dice che l'override è stato tolto.
+
+## 3. Azioni consentite: lo fa il CI
+
+Regia può avviare nel CI due azioni, solo fuori produzione: **Rilancia l'analisi** e **Prepara la correzione**. Le sceglie e le approva la sicurezza in **Configurazione → Vulnerabilità e SLA → Azioni consentite**: file del workflow, ramo, credenziale di avvio, contenuto del file approvato. Come si prepara il CI: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
+
+I pulsanti compaiono nel dettaglio della vulnerabilità, nella vista per CVE, nelle campagne e nell'elenco dei servizi di DevSecOps. Li usano il team dell'applicazione, la sicurezza e il fornitore sulle applicazioni che gli sono affidate (dal portale del fornitore). La vista **Operazioni** tiene la cronologia: in verifica, in corso, riuscita, fallita, bloccata, respinta, con il motivo e il link all'esecuzione.
+
+La stessa richiesta ripetuta mentre è in corso, o poco dopo una riuscita, ritrova quella esistente. Oltre i limiti all'ora (per servizio e per organizzazione) la richiesta è respinta con il motivo.
+
+## 4. Renovate governato
+
+Le regole di Renovate (giorni di stabilità, cosa si unisce da sé, orari, versioni principali con un sì, niente override, pacchetti sotto correzione fermi) stanno in **Configurazione → Vulnerabilità e SLA → Renovate**. Da lì Regia genera il `renovate.json` di ogni servizio e lo propone con una pull request. La guida completa: [Renovate](integrazione-renovate.md).
+
+La vista **Aggiornamenti** raccoglie le pull request aperte da Renovate, Dependabot e dagli autori configurati nei connettori, in tutti i servizi: applicazione, servizio, robot, tipo, pacchetti, età e rischio. In rosso quelle **da guardare** prima di unirle: toccano un pacchetto fermo per una correzione in corso, o introducono un override. Si filtrano per applicazione e per «solo quelle da guardare».
+
+## 5. Campagne
+
+Quando la stessa CVE tocca tanti servizi, chi fa sicurezza apre una **campagna** dalla vista **Per CVE** con **Apri una campagna**:
+
+- **nome**, **responsabile** e **scadenza**: per le critiche, 48 ore; senza una data, la scadenza più vicina delle vulnerabilità;
+- una **ricetta** riusabile per lo stesso pacchetto: la versione sicura, la strada consigliata (aggiornare il file dei lock, la dipendenza diretta, la libreria che la usa, una nuova versione principale, override, immagine di base, pacchetti del sistema operativo, togliere la dipendenza) e le note per i team;
+- se serve, la **libreria interna a monte**: i servizi che la usano aspettano che sia corretta lei.
+
+Entrano le vulnerabilità aperte; quelle «non ci riguarda» e con eccezione restano fuori. Lo stato di ogni servizio si calcola da solo da vulnerabilità, correzioni e rilasci: da fare, correzione in corso, pronta da firmare, rilasciata, non ci riguarda, eccezione, aspetta il monte, in ritardo. Sono segnalate le correzioni con una strada più invasiva della ricetta. Ogni bersaglio da fare offre **Prepara la correzione**.
+
+La campagna si chiude dalla vista **Campagne**, con una nota se non è completa.
+
+## Chi fa cosa
+
+| Chi | Cosa |
+|---|---|
+| Sicurezza (`devsecops.vuln`: ruoli «Responsabile DevSecOps», «Sicurezza operativa») | triage ovunque, firme, campagne, azioni consentite, regole di Renovate, chiusura anche delle critiche |
+| Configurazione DevSecOps (`devsecops.admin`) | tempi per correggere, gate di rilascio, politica della pipeline |
+| Referente del team owner | triage e, se la politica lo dice, firma del giallo per le applicazioni del suo team |
+| Team dell'applicazione | Rilancia l'analisi e Prepara la correzione sulle sue applicazioni |
+| Fornitore | le azioni consentite sulle applicazioni affidate, dal portale del fornitore |
+| Amministratore dell'organizzazione | tutto, «d'ufficio» con la motivazione: vedi [L'amministratore agisce d'ufficio](amministratore-ufficio.md) |

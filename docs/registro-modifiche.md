@@ -15,3 +15,7 @@ In fondo alle pagine di configurazione trovi il riquadro **Ultime modifiche qui*
 In **Configurazione → Registro di audit** c'è il filtro **Area**: Processi, Valutazioni e questionari, Requisiti, DevSecOps, Chi approva, Catalogo del portale, Organi di governance, Rischi, Conformità, Finanza, Persone e accessi, Sicurezza dell'organizzazione, e le altre. Scegli un'area e premi «Filtra»: vedi solo le modifiche di quella parte di Regia. Si può combinare con l'autore, le date e il tipo di azione.
 
 Il registro intero resta riservato a chi amministra l'organizzazione o ha il permesso di lettura dell'audit.
+
+## Le azioni d'ufficio
+
+Quando chi amministra l'organizzazione fa una cosa che spetterebbe a un altro (decidere un'approvazione, forzare un cancello, firmare una correzione), il registro la segna come **Azione d'ufficio dell'amministratore**, con la motivazione e il nome di chi doveva agire. Si cerca con il filtro sul tipo di azione. Vedi [L'amministratore agisce d'ufficio](amministratore-ufficio.md).
