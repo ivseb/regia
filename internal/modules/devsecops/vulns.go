@@ -245,6 +245,10 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
 		return nil, err
 	}
+	// Le correzioni di questa versione si ricontrollano con la scansione nuova.
+	if err := s.recheckFixes(ctx, tx, ref.ID, version); err != nil {
+		return nil, err
+	}
 	rc.ID, rc.Created, rc.Changed = id, true, true
 	rc.Counts = map[string]int{"critical": counts["critical"], "high": counts["high"], "medium": counts["medium"], "low": counts["low"],
 		"fixable_critical": counts["fixable_critical"], "fixable_high": counts["fixable_high"], "total": len(vs)}

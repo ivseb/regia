@@ -4,7 +4,8 @@
 # uno step curl in CI: servizi delle applicazioni del catalogo demo, esiti dei controlli,
 # rilasci con il numero di change (alcuni collegati al portale B2B, uno provvisorio poi
 # definitivo), deploy in staging e preprod, SBOM CycloneDX e SPDX piccole, report delle
-# vulnerabilità (identificativi realistici ma inventati) e uno storico di sei settimane.
+# vulnerabilità (identificativi realistici ma inventati), uno storico di sei settimane e i
+# resoconti di quattro correzioni giudicate.
 # Due servizi sono solo censiti: non ancora sulla pipeline.
 # Uso: scripts/dev-demo-devsecops.sh [url]  — dopo dev-demo-architecture.sh e dev-demo-requirements.sh
 # (lo richiama dev-demo-data.sh).
@@ -180,5 +181,42 @@ for i, (svc, (app, repo, comps)) in enumerate(services.items()):
 for name, app in (("pagamenti-riconciliazione", "PAY"), ("dwh-legacy-batch", "DWH")):
     call("POST", "/api/v1/devsecops/services", {"format": "regia.devsecops/v1", "name": name, "application": app, "repository": "legacy/" + name})
 
-print(f"DevSecOps: {len(services)} servizi, {count} rilasci in produzione, 2 servizi non ancora sulla pipeline.")
+# Correzioni giudicate (passo 3): il correttore del CI manda il resoconto di ogni tentativo e
+# Regia lo trasforma in un verdetto. Una verde (aggiornamento diretto, prove invariate), una
+# rossa da firmare (forzatura di una dipendenza indiretta con meno prove), una unita con la
+# forzatura ancora nei file (debito da togliere) e una ritirata perché ha rotto il proxy.
+# Lo stesso ref aggiorna lo stesso tentativo: si può rilanciare.
+def svc_of(name):
+    app, repo, _ = services[name]
+    return {"name": name, "repository": repo, "provider": "github", "url": f"https://git.example.test/{repo}", "application": app}
+def fix(name, ref, **kw):
+    return push("fix-attempts", dict(kw, service=svc_of(name), ref=ref, engine="correttore CI",
+                                     url=f"https://git.example.test/{services[name][1]}/pull/{sum(map(ord, ref)) % 900 + 100}", branch=ref))
+fixes = [
+    fix("clienti-api", "fix/cve-2026-41201", base_version="5.3.1", version="5.3.2", status="ready", at=at(1, 11),
+        summary="Aggiornata jackson-databind alla 2.17.2 (stessa versione principale).",
+        changes=[{"package": "jackson-databind", "from": "2.17.0", "to": "2.17.2", "strategy": "direct"}],
+        checks=[{"name": "test", "before": "passed", "after": "passed"}, {"name": "cves", "before": "failed", "after": "passed"}],
+        tests={"before": 412, "after": 414}, coverage={"before": 78.4, "after": 78.6}, code_changed={"files": 0, "lines": 0},
+        fixed=["CVE-2026-41201"], overrides=[]),
+    fix("pagamenti-gateway", "fix/ghsa-4q7m-9vxc-2hfj", base_version="2.5.1", version="2.6.0-rc.2", status="proposed", at=at(0, 7),
+        summary="Forzata path-to-regexp alla 0.1.12 sotto express: la versione di express che la porta non è ancora uscita.",
+        changes=[{"package": "path-to-regexp", "from": "0.1.7", "to": "0.1.12", "strategy": "override", "parent": "express"}],
+        checks=[{"name": "test", "before": "passed", "after": "passed"}],
+        tests={"before": 230, "after": 226}, coverage={"before": 81.2, "after": 80.9},
+        fixed=["GHSA-4q7m-9vxc-2hfj"], overrides=["path-to-regexp"]),
+    fix("clienti-worker", "fix/cve-2026-40311", base_version="1.13.0", version="1.13.1", status="merged", at=at(3, 16),
+        summary="Forzata requests alla 2.32.0: celery fissa ancora la 2.31.",
+        changes=[{"package": "requests", "from": "2.31.0", "to": "2.32.0", "strategy": "override", "parent": "celery"}],
+        checks=[{"name": "test", "before": "passed", "after": "passed"}], tests={"before": 98, "after": 98},
+        fixed=["CVE-2026-40311"], overrides=["requests"]),
+    fix("area-clienti-web", "fix/cve-2026-38812", base_version="3.9.0", version="3.9.1", status="released", at=at(5, 10),
+        summary="Immagine di base con nginx 1.25.5.",
+        changes=[{"package": "nginx", "from": "1.25.4", "to": "1.25.5", "strategy": "base_image"}],
+        checks=[{"name": "test", "before": "passed", "after": "passed"}], tests={"before": 64, "after": 64},
+        fixed=["CVE-2026-38812"]),
+]
+withdrawn = call("POST", "/api/v1/devsecops/vuln/fixes/" + fixes[3]["id"] + "/withdraw",
+                 {"note": "Con la nuova immagine il proxy rifiuta le intestazioni lunghe: tornati alla 3.9.0."}, ok=(200, 422))
+print(f"DevSecOps: {len(services)} servizi, {count} rilasci in produzione, 2 servizi non ancora sulla pipeline, {len(fixes)} correzioni giudicate.")
 PY

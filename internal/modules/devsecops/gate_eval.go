@@ -520,9 +520,17 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 	if err != nil {
 		return nil, err
 	}
+	// Correzioni di queste versioni gialle o rosse senza firma (o respinte): la versione aspetta.
+	pending, err := pendingFixesFor(ctx, tx, g.svcIDs, versions)
+	if err != nil {
+		return nil, err
+	}
 	out := []GateReason{}
 	for i, id := range g.svcIDs {
 		name := g.svcName[id] + " " + versions[i]
+		if p := pending[id]; len(p) > 0 {
+			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s: la correzione %s.", strings.TrimSpace(name), strings.Join(p, ", ")), link))
+		}
 		c := counts[id]
 		if c == nil {
 			if p.RequireReport {

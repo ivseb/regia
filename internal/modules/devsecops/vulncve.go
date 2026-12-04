@@ -252,9 +252,15 @@ const phaseCols = `f.first_seen, f.stage, f.taken_at, f.closed_at,
 	(select max(e.at) from vuln_events e where e.tenant_id = f.tenant_id and e.finding_id = f.id and e.kind = 'closed_auto'),
 	coalesce((select sum(extract(epoch from (coalesce(x2.decided_at, $1::timestamptz) - x2.requested_at)))
 	  from vuln_exception_findings xf join vuln_exceptions x2 on x2.tenant_id = xf.tenant_id and x2.id = xf.exception_id
-	  where xf.tenant_id = f.tenant_id and xf.finding_id = f.id), 0)::float8,
+	  where xf.tenant_id = f.tenant_id and xf.finding_id = f.id), 0)::float8
+	+ coalesce((select sum(extract(epoch from (coalesce(fa.approval_decided_at, $1::timestamptz) - fa.approval_asked_at)))
+	  from fix_attempt_findings ff join fix_attempts fa on fa.tenant_id = ff.tenant_id and fa.id = ff.attempt_id
+	  where ff.tenant_id = f.tenant_id and ff.finding_id = f.id and fa.approval_asked_at is not null), 0)::float8,
 	exists (select 1 from vuln_exception_findings xf join vuln_exceptions x2 on x2.tenant_id = xf.tenant_id and x2.id = xf.exception_id
-	  where xf.tenant_id = f.tenant_id and xf.finding_id = f.id and x2.status = 'pending')`
+	  where xf.tenant_id = f.tenant_id and xf.finding_id = f.id and x2.status = 'pending')
+	or exists (select 1 from fix_attempt_findings ff join fix_attempts fa on fa.tenant_id = ff.tenant_id and fa.id = ff.attempt_id
+	  where ff.tenant_id = f.tenant_id and ff.finding_id = f.id and fa.approval_asked_at is not null and fa.approval_decided_at is null
+	    and fa.status not in ('failed','abandoned','withdrawn'))`
 
 type phaseRaw struct {
 	firstSeen                      time.Time

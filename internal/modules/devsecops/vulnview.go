@@ -258,6 +258,8 @@ type VulnDetail struct {
 	Others     []VulnItem      `json:"others"`
 	// Phases: il tempo passato in ogni fase (smistamento, correzione, approvazione, rilascio).
 	Phases Phases `json:"phases"`
+	// Fixes: le correzioni che dichiarano di correggerla.
+	Fixes []FixItem `json:"fixes"`
 }
 
 // VulnDetail legge una vulnerabilità.
@@ -278,6 +280,9 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if d.Phases, err = s.findingPhases(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	if d.Fixes, err = s.fixesOfFinding(ctx, tx, id); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select e.at, e.kind, e.from_stage, e.to_stage, e.note, m.display_name
@@ -389,6 +394,8 @@ type VulnDashboard struct {
 	// chi fa sicurezza: va trovato un padrone).
 	Ownerless []GroupRow `json:"ownerless"`
 	// Phases: mediane per fase delle vulnerabilità chiuse negli ultimi PhaseDays giorni.
+	// Fixes: le correzioni degli ultimi PhaseDays giorni, le ritirate, quelle da firmare.
+	Fixes      FixStats     `json:"fixes"`
 	Phases     PhaseStats   `json:"phases"`
 	PhaseTeams []PhaseStats `json:"phase_teams"`
 	PhaseDays  int          `json:"phase_days"`
@@ -558,6 +565,9 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	d.PhaseDays = PhaseDays
 	if d.Phases, d.PhaseTeams, err = s.phaseStats(ctx, tx, actor, fl); err != nil {
+		return nil, err
+	}
+	if d.Fixes, err = s.fixStats(ctx, tx); err != nil {
 		return nil, err
 	}
 

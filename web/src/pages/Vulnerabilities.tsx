@@ -2,7 +2,8 @@
 // anzianità, scadute e in scadenza per team e applicazione, andamento, elenco filtrabile con
 // azioni in blocco (prendi in carico, assegna, chiedi un'eccezione) e registro delle eccezioni.
 // Passo 2: segni «sfruttata davvero» ed EPSS, triage riusabile (dichiarazioni VEX), vista per CVE
-// e orologio per fase (le parti nuove stanno in pages/vulnerabilita/).
+// e orologio per fase (le parti nuove stanno in pages/vulnerabilita/). Passo 3: correzioni giudicate
+// (vista «Correzioni», indicatori nel cruscotto e correzioni nel dettaglio della vulnerabilità).
 // I dati vengono dai report delle pipeline: Regia non esegue scansioni.
 import { Select } from "../select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -36,6 +37,7 @@ import { Due, SEV_MARK, Segni, SevBadge, day, num, testoEpss } from "./vulnerabi
 import { BarraFasi, TempoPerFase } from "./vulnerabilita/Fasi";
 import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
 import { StatementsRegistry } from "./vulnerabilita/Triage";
+import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
 import type { CVEFilters } from "../vulnApi";
 
 // ---------------------------------------------------------------------
@@ -214,6 +216,9 @@ const EVENT_TEXT: Record<string, string> = {
   get exception_revoked() { return tr("governance.vulnerabilities.eccezione_revocata"); },
   get vex() { return tr("vulnerabilita.evento.vex"); },
   get vex_ended() { return tr("vulnerabilita.evento.vex_ended"); },
+  get fix_attempt() { return tr("vulnerabilita.evento.fix_attempt"); },
+  get fix_decision() { return tr("vulnerabilita.evento.fix_decision"); },
+  get fix_withdrawn() { return tr("vulnerabilita.evento.fix_withdrawn"); },
 };
 
 function DetailPanel({ id }: { id: string }) {
@@ -257,6 +262,7 @@ function DetailPanel({ id }: { id: string }) {
                 ))}
               </div>
             )}
+            {x.fixes && <CorrezioniDellaVulnerabilita fixes={x.fixes} />}
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">{tr("governance.vulnerabilities.stessa_vulnerabilita_altrove")}</span>
@@ -585,13 +591,14 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 
 const PAGE = 50;
 
-type Vista = "vulnerabilita" | "cve" | "eccezioni";
-/** Indirizzo della pagina: q (filtro iniziale), vista (per CVE o eccezioni) e la CVE aperta. */
-type PageSearch = { q?: string; vista?: "cve" | "eccezioni"; cve?: string };
+type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni";
+/** Indirizzo della pagina: q (filtro iniziale), vista (per CVE, correzioni o eccezioni), la CVE e la correzione aperte. */
+type PageSearch = { q?: string; vista?: "cve" | "correzioni" | "eccezioni"; cve?: string; fx?: string };
 
 const VISTE: { key: Vista; label: string }[] = [
   { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
   { key: "cve", get label() { return tr("vulnerabilita.vista.per_cve"); } },
+  { key: "correzioni", get label() { return tr("vulnerabilita.fx.titolo"); } },
   { key: "eccezioni", get label() { return tr("governance.vulnerabilities.eccezioni"); } },
 ];
 
@@ -601,10 +608,13 @@ export function VulnerabilitiesPage() {
   const navigate = useNavigate();
   const view: Vista = search.vista ?? "vulnerabilita";
   const openCve = search.cve ?? "";
-  // La vista e la CVE aperta stanno nell'indirizzo: si condividono e tornano con «indietro».
-  const go = (v: Vista, cve = "") =>
-    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v === "vulnerabilita" ? undefined : v, cve: v === "cve" && cve ? cve : undefined } });
-  const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : ""); };
+  const openFx = search.fx ?? "";
+  // La vista, la CVE e la correzione aperte stanno nell'indirizzo: si condividono e tornano con «indietro».
+  const go = (v: Vista, open = "") =>
+    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v === "vulnerabilita" ? undefined : v, cve: v === "cve" && open ? open : undefined, fx: v === "correzioni" && open ? open : undefined } });
+  const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : v === "correzioni" ? openFx : ""); };
+  const [fixStage, setFixStage] = useState<FixStage>("open");
+  const toFixes = (s: FixStage) => { setFixStage(s); setView("correzioni"); };
   const [team, setTeam] = useState("");
   const [app, setApp] = useState("");
   const [sevs, setSevs] = useState<string[]>([]);
@@ -711,7 +721,7 @@ export function VulnerabilitiesPage() {
         </section>
 
         {k && (
-          <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-5">
+          <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-6">
             <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={tr("governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
             <Kpi i={1} className="max-md:order-first" label={tr("governance.vulnerabilities.oltre_la_scadenza_2")} value={k.overdue} tone={k.overdue > 0 ? "text-danger" : "text-muted"} note={k.no_sla > 0 ? tr("governance.vulnerabilities.senza_sla", { no_sla: k.no_sla }) : tr("governance.vulnerabilities.rispetto_allo_sla")}
               onClick={() => toList("open", "overdue")} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
@@ -727,6 +737,16 @@ export function VulnerabilitiesPage() {
               onClick={(d?.ownerless?.length ?? 0) > 0 ? () => document.getElementById("senza-padrone")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
             <Kpi i={8} label={tr("vulnerabilita.kpi.not_affected")} value={k.not_affected ?? 0} tone={(k.not_affected ?? 0) > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.kpi.not_affected_nota")}
               onClick={() => { setCveStage(""); setView("cve"); }} active={view === "cve" && cveStage === ""} />
+            {d?.fixes && (
+              <>
+                <Kpi i={9} label={tr("vulnerabilita.fx.kpi.pending")} value={d.fixes.pending} tone={d.fixes.pending > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.fx.kpi.pending_nota")}
+                  onClick={() => toFixes("pending")} active={view === "correzioni" && fixStage === "pending"} />
+                <Kpi i={10} label={tr("vulnerabilita.fx.kpi.withdrawn")} value={d.fixes.withdrawn} tone={d.fixes.withdrawn > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.fx.kpi.withdrawn_nota", { count: d.fixes.total })}
+                  onClick={() => toFixes("withdrawn")} active={view === "correzioni" && fixStage === "withdrawn"} />
+                <Kpi i={11} label={tr("vulnerabilita.fx.kpi.debts")} value={d.fixes.override_debts} tone={d.fixes.override_debts > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.fx.kpi.debts_nota")}
+                  onClick={() => { setView("correzioni"); setTimeout(() => document.getElementById("override-da-togliere")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />
+              </>
+            )}
           </section>
         )}
 
@@ -758,6 +778,10 @@ export function VulnerabilitiesPage() {
             <ExceptionsRegistry canAct={!!d?.can_act} />
             <StatementsRegistry />
           </div>
+        )}
+
+        {view === "correzioni" && (
+          <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />
         )}
 
         {view === "cve" && (

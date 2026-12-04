@@ -331,6 +331,10 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
+	// Le correzioni di questa versione confrontano le librerie mosse con quelle dichiarate.
+	if err := s.recheckFixes(ctx, tx, ref.ID, version); err != nil {
+		return nil, err
+	}
 	rc.ID, rc.Changed = id, true
 	rc.Summary = fmt.Sprintf("SBOM %s di %s %s: %d componenti", format, ref.Name, version, len(cs))
 	return rc, auditEvent(ctx, tx, actor, "devsecops.sbom", "sbom", id, map[string]any{"service": ref.ID, "format": format,

@@ -136,6 +136,66 @@ type VulnReport struct {
 	Vulnerabilities []Vulnerability `json:"vulnerabilities"`
 }
 
+// FixAttempt è il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo
+// strumento che la prepara (il correttore del CI, Renovate, una persona). Lo stesso Ref aggiorna
+// lo stesso tentativo: il correttore lo manda quando apre la proposta, e di nuovo quando è
+// unita, rilasciata o abbandonata.
+type FixAttempt struct {
+	Service     Service     `json:"service"`
+	Ref         string      `json:"ref"`                    // es. hotfix/cve-12 o il numero della PR
+	BaseVersion string      `json:"base_version,omitempty"` // la versione in produzione da cui parte
+	Version     string      `json:"version,omitempty"`      // la versione prodotta, se già costruita
+	Status      string      `json:"status"`                 // proposed | ready | merged | released | failed | abandoned
+	At          time.Time   `json:"at,omitempty"`
+	Engine      string      `json:"engine,omitempty"` // chi l'ha preparata
+	URL         string      `json:"url,omitempty"`    // pull request o merge request
+	Branch      string      `json:"branch,omitempty"`
+	Summary     string      `json:"summary,omitempty"`
+	Changes     []FixChange `json:"changes"`
+	// Checks: gli stessi controlli misurati sulla produzione e sulla correzione.
+	Checks []FixCheck `json:"checks,omitempty"`
+	// Tests e Coverage: quante prove sono girate e la copertura (in percento), prima e dopo.
+	Tests    *FixMeasure `json:"tests,omitempty"`
+	Coverage *FixMeasure `json:"coverage,omitempty"`
+	// CodeChanged: quanto codice dell'applicazione è cambiato (oltre ai file delle dipendenze).
+	CodeChanged *FixCode `json:"code_changed,omitempty"`
+	Fixed       []string `json:"fixed,omitempty"`     // CVE che dichiara corrette
+	Remaining   []string `json:"remaining,omitempty"` // CVE che restano
+	// Overrides: tutti gli override presenti nei file dopo la correzione (non solo i nuovi).
+	// Assente = non lo dice; vuoto = nessuno. Chiude il debito degli override tolti.
+	Overrides *[]string `json:"overrides,omitempty"`
+}
+
+// FixChange è una libreria mossa dalla correzione.
+type FixChange struct {
+	Package string `json:"package"`
+	From    string `json:"from,omitempty"`
+	To      string `json:"to,omitempty"`
+	// Strategy: lockfile | direct | parent | major | override | base_image | os_packages | remove
+	Strategy string `json:"strategy"`
+	Parent   string `json:"parent,omitempty"` // per parent e override: la dipendenza che la include
+	Layer    string `json:"layer,omitempty"`  // app | image
+}
+
+// FixCheck è un controllo misurato prima (sulla produzione) e dopo (sulla correzione).
+type FixCheck struct {
+	Name   string `json:"name"`   // install | build | lint | test | …
+	Before string `json:"before"` // passed | failed | skipped
+	After  string `json:"after"`
+}
+
+// FixMeasure è un numero prima e dopo.
+type FixMeasure struct {
+	Before *float64 `json:"before,omitempty"`
+	After  *float64 `json:"after,omitempty"`
+}
+
+// FixCode è il codice cambiato.
+type FixCode struct {
+	Files int `json:"files"`
+	Lines int `json:"lines"`
+}
+
 // Ingestor salva gli oggetti del contratto nel tenant della transazione. Ogni metodo è
 // idempotente: lo stesso oggetto ricevuto due volte (webhook ripetuti, sincronizzazioni)
 // non crea duplicati. Lo implementa il modulo devsecops; lo usano l'API di push e i connettori.

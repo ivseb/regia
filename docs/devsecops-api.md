@@ -141,6 +141,40 @@ git log --since="$LAST_SENT" --format='%H%x1f%an%x1f%aI%x1f%B%x1e' |
 
 La risposta dice quanti commit sono arrivati e quanti collegamenti nuovi agli elementi sono nati.
 
+### Correzione — `POST /api/v1/devsecops/fix-attempts`
+
+Il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo strumento che la prepara (il correttore del CI, Renovate, una persona). Regia non rifà il lavoro: applica la **politica delle correzioni** (Configurazione → Vulnerabilità) e dà un verdetto **verde**, **giallo** o **rosso** con i motivi. Il giallo e il rosso aspettano una firma, e finché manca il gate di rilascio (§ 4 bis, regola «Vulnerabilità») non lascia passare quella versione.
+
+- `ref`: identifica il tentativo (il ramo o la pull request). Lo stesso `ref` dello stesso servizio aggiorna lo stesso tentativo: stato, versione, controlli, e il verdetto si ricalcola.
+- `status`: `proposed`, `ready`, `merged` (unita al ramo principale), `released`, `failed`, `abandoned`. Una correzione **ritirata** dall'interfaccia resta ritirata: il CI non la rimette in gioco.
+- `base_version` (la versione in produzione da cui parte) e `version` (quella nuova). Servono al **ricontrollo**: quando arrivano la scansione e lo SBOM della nuova versione, Regia verifica che le CVE dichiarate corrette non ci siano più, che non ne siano comparse di critiche o alte, e che le librerie cambiate siano quelle dichiarate.
+- `changes`: le librerie mosse, ognuna con `package`, `from`, `to`, `strategy` e, per le dipendenze indirette, `parent`. Strade: `lockfile` (dentro gli intervalli già dichiarati), `direct` (dipendenza diretta, stessa versione principale), `parent` (aggiornato il pacchetto che porta la dipendenza indiretta), `major` (nuova versione principale), `override` (forzata una dipendenza indiretta), `base_image`, `os_packages`, `remove`.
+- `checks`: i controlli prima e dopo (`name`, `before`, `after`: `passed`, `failed`, `skipped`); `tests` e `coverage`: `{before, after}`; `code_changed`: `{files, lines}` del codice dell'applicazione oltre alle dipendenze.
+- `fixed`: le CVE (o GHSA) che il tentativo dichiara di correggere; `remaining`: quelle che restano.
+- `overrides`: le forzature presenti nei file **dopo** la correzione. Una forzatura che entra nel ramo principale apre un «override da togliere»; si chiude quando un resoconto successivo manda `overrides` senza quel pacchetto. Ometti il campo se non lo sai.
+- Facoltativi: `engine`, `url`, `branch`, `summary`, `at`.
+
+```bash
+jq -n --arg v "$VERSION" --arg base "$PROD_VERSION" --arg ref "$CI_MERGE_REQUEST_IID" \
+  '{format:"regia.devsecops/v1", service:{name:"clienti-api"}, ref:$ref, base_version:$base, version:$v, status:"ready",
+    engine:"correttore", changes:[{package:"jackson-databind", from:"2.17.0", to:"2.17.2", strategy:"direct"}],
+    checks:[{name:"test", before:"passed", after:"passed"}], tests:{before:412, after:414}, coverage:{before:78.4, after:78.6},
+    fixed:["CVE-2026-41201"], overrides:[]}' \
+| curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/fix-attempts" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+```
+
+Il riepilogo dice il numero della correzione e il verdetto («correzione FX-12 di clienti-api: pronta, verdetto verde»).
+
+### Pacchetti da non toccare — `GET /api/v1/devsecops/fix-locks?repository=…`
+
+Le librerie delle correzioni in corso (proposte, pronte, unite ma non ancora rilasciate) di un repository (o `service=`), e la regola pronta per Renovate: finché la correzione non è rilasciata, Renovate non apre altre pull request su quei pacchetti. Permesso `devsecops.write` o `element.read`.
+
+```json
+{"locks": [{"package": "path-to-regexp", "service": "pagamenti-gateway", "fix": "FX-3", "status": "proposed", "url": "…"}],
+ "renovate": {"packageRules": [{"matchPackageNames": ["path-to-regexp"], "enabled": false, "description": "…"}]}}
+```
+
 ## 4. Uno step di pipeline completo
 
 Al rilascio in produzione: SBOM, scansione, rilascio. Con `set -e` un errore di Regia ferma lo step: se Regia non deve fermare il rilascio, aggiungi `|| echo "Regia non raggiungibile"` alle chiamate.
@@ -231,5 +265,6 @@ Con una sessione o un token con `element.read`:
 - `GET /api/v1/devsecops/elements/{ARC-3}/panel`: pannello di un asset logico o di un'applicazione;
 - `GET /api/v1/devsecops/services/{id}`: un servizio con lo storico dei rilasci;
 - `GET /api/v1/devsecops/config`: impostazioni, ambienti, servizi, change.
+- `GET /api/v1/devsecops/vuln/fixes?status=open|pending|withdrawn|all` e `GET /api/v1/devsecops/vuln/fixes/{FX-12}`: le correzioni con il verdetto, i motivi e la linea del tempo; `POST …/fixes/{FX-12}/decision` (`decision`: `approved` o `rejected`, `note`) e `POST …/fixes/{FX-12}/withdraw` (`note`); `GET /api/v1/devsecops/vuln/override-debts`; la politica in `GET`/`PUT /api/v1/devsecops/vuln/config/fix-policy`.
 
 Configurazione (`devsecops.admin` o `tenant.admin`): `PUT /api/v1/devsecops/config/settings`, `PATCH /api/v1/devsecops/environments/{id}`, `PATCH /api/v1/devsecops/services/{id}` con `{"application": "API-CLI" | ""}`, `PATCH /api/v1/devsecops/changes/{id}` con `{"request": "DEM-12", "number": "CHG…"}`.

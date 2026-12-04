@@ -137,7 +137,7 @@ export type Exception = {
   decided_at: string | null;
   waiting: string[];
 };
-export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi };
+export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[] };
 
 export type KPIs = {
   open: number;
@@ -189,6 +189,8 @@ export type Dashboard = {
   phases?: PhaseStats;
   phase_teams?: PhaseStats[];
   phase_days?: number;
+  /** Le correzioni giudicate (passo 3): totali sugli ultimi 90 giorni, da firmare e override da togliere. */
+  fixes?: FixStats;
   filters: { teams: IDName[]; applications: IDName[] };
   can_act: boolean;
   can_configure: boolean;
@@ -266,6 +268,95 @@ export type CVEFilters = Filters & { stage?: "" | "all" | "untriaged"; due?: "" 
 export type StatementBody = { cve: string; package?: string; application?: string; status: string; justification?: string; note: string; until: string };
 export type StatementResult = { statement: Statement; applied: number; ended: number };
 
+// ---------------------------------------------------------------------
+// Correzioni giudicate (passo 3; internal/modules/devsecops/fixes.go e fixview.go)
+
+export type Verdict = "green" | "yellow" | "red";
+export type FixStatus = "proposed" | "ready" | "merged" | "released" | "failed" | "abandoned" | "withdrawn";
+export type FixItem = {
+  id: string;
+  number: number;
+  /** FX-n */
+  code: string;
+  service_id: string;
+  service: string;
+  application_id: string | null;
+  application_key: string | null;
+  application: string | null;
+  criticality: string | null;
+  ref: string;
+  base_version: string;
+  version: string;
+  status: FixStatus;
+  engine: string;
+  url: string | null;
+  strategy: "none" | "update" | "major" | "override";
+  verdict: Verdict;
+  recheck: "pending" | "ok" | "mismatch" | "na";
+  fixed: string[];
+  first_at: string;
+  updated_at: string;
+  released_at: string | null;
+  withdrawn_at: string | null;
+  /** none: verde o già firmata; pending: aspetta una firma; rejected: respinta. */
+  approval: "none" | "pending" | "rejected";
+  approved_level: string;
+  approval_asked_at: string | null;
+  approvals: number;
+  approvals_needed: number;
+};
+export type FixChange = { package: string; from: string; to: string; strategy: string; parent: string; layer: string };
+export type FixCheck = { name: string; before: string; after: string };
+export type FixReason = { level: Verdict; code: string; text: string };
+export type FixDecision = { member: string | null; decision: "approved" | "rejected"; level: string; note: string; at: string };
+export type FixStep = { at: string | null; kind: string; text: string; done: boolean };
+export type FixDetail = FixItem & {
+  branch: string;
+  summary: string;
+  changes: FixChange[];
+  checks: FixCheck[] | null;
+  tests_before: number | null;
+  tests_after: number | null;
+  coverage_before: number | null;
+  coverage_after: number | null;
+  code_files: number | null;
+  code_lines: number | null;
+  remaining: string[];
+  overrides: string[];
+  reasons: FixReason[];
+  decisions: FixDecision[];
+  findings: Item[];
+  timeline: FixStep[];
+  withdrawn_by: string | null;
+  withdraw_note: string;
+  can_decide: boolean;
+  can_withdraw: boolean;
+  clean: boolean;
+};
+export type FixStats = { total: number; green: number; yellow: number; red: number; withdrawn: number; pending: number; override_debts: number };
+export type OverrideDebt = {
+  service: string;
+  service_id: string;
+  application_key: string | null;
+  application: string | null;
+  package: string;
+  fix: string | null;
+  opened_at: string;
+  days: number;
+};
+export type FixClass = "update" | "major" | "override";
+export type FixCrit = "low" | "medium" | "high" | "critical";
+export type FixPolicy = {
+  matrix: Record<FixClass, Record<FixCrit, Verdict>>;
+  max_coverage_drop: number;
+  max_code_lines_green: number;
+  require_tests: boolean;
+  approvers: "security" | "security_or_lead";
+  red_two_people: boolean;
+};
+export type FixPolicyView = { policy: FixPolicy; default: boolean; can_configure: boolean; strategies: string[]; classes: string[]; criticalities: string[] };
+export type FixFilters = { status?: "" | "open" | "pending" | "withdrawn" | "all"; verdict?: string; application?: string; service?: string; q?: string; limit?: number; offset?: number };
+
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
 export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
@@ -297,6 +388,13 @@ export const vulnApi = {
   statements: (cve = "", state = "") => call<{ items: Statement[] }>("GET", `/devsecops/vuln/statements${qs({ cve, state })}`),
   createStatement: (b: StatementBody) => call<StatementResult>("POST", "/devsecops/vuln/statements", b),
   revokeStatement: (id: string, note: string) => call<StatementResult>("POST", `/devsecops/vuln/statements/${q(id)}/revoke`, { note }),
+  fixes: (f: FixFilters) => call<{ items: FixItem[]; total: number }>("GET", `/devsecops/vuln/fixes${qs(f)}`),
+  fix: (id: string) => call<FixDetail>("GET", `/devsecops/vuln/fixes/${q(id)}`),
+  decideFix: (id: string, decision: "approved" | "rejected", note: string) => call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/decision`, { decision, note }),
+  withdrawFix: (id: string, note: string) => call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/withdraw`, { note }),
+  overrideDebts: () => call<{ items: OverrideDebt[] }>("GET", "/devsecops/vuln/override-debts"),
+  fixPolicy: () => call<FixPolicyView>("GET", "/devsecops/vuln/config/fix-policy"),
+  saveFixPolicy: (p: FixPolicy) => call<{ policy: FixPolicyView; recomputed: number }>("PUT", "/devsecops/vuln/config/fix-policy", p),
   savePolicy: (p: Policy) => call<{ policy: Policy; recomputed: number }>("PUT", "/devsecops/vuln/config/policy", p),
   previewPolicy: (p: Policy) => call<Preview>("POST", "/devsecops/vuln/config/policy/preview", p),
   saveExceptionPolicy: (rules: Rule[]) => call<{ id: string; rules: Rule[] }>("PUT", "/devsecops/vuln/config/exception-policy", { rules }),
