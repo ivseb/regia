@@ -495,7 +495,8 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   const save = useSaveField(detail);
   const box = useRef<HTMLFormElement>(null);
   // Bloccato dopo la fase (blocchi per fase): in sola lettura, con il motivo e il rimedio.
-  const editable = canEdit && !f.archived && !f.locked;
+  // Chi amministra lo modifica lo stesso, d'ufficio (engine/ufficio.go): resta nella storia.
+  const editable = canEdit && !f.archived && (!f.locked || !!f.locked.by_admin);
   const refKey = detail.element.key || detail.element.id;
   const open = () => {
     setDraft(f.value ?? (f.multi ? [] : null));
@@ -553,6 +554,11 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     >
       <FieldEditor f={f} value={draft} onChange={setDraft} autoFocus />
       {f.help && <span className="text-[12px] text-muted">{f.help}</span>}
+      {f.locked?.by_admin && (
+        <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid="campo-ufficio">
+          {tr("ufficio.campo.note", { until: f.locked.until })}
+        </span>
+      )}
       <span className="flex gap-2">
         <button className="btn btn-primary py-1" disabled={save.isPending}>{tr("altro.fields.save")}</button>
         <button type="button" className="btn py-1" onClick={() => setEditing(false)}>{tr("altro.fields.cancel")}</button>

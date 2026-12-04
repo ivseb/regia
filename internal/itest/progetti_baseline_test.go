@@ -95,14 +95,15 @@ func TestProjectBaselines(t *testing.T) {
 	}
 	admin.do("POST", "/api/v1/projects/"+pk+"/change-requests", map[string]any{"reason": "x"}, http.StatusUnprocessableEntity)
 
-	// La prima baseline la fissa il PM; la seconda si rifiuta (serve una change request).
+	// La prima baseline la fissa il PM; la seconda si rifiuta (serve una change request): l'amministratore
+	// la fisserebbe d'ufficio solo con la motivazione (engine/ufficio.go), che qui manca.
 	b1 := admin.do("POST", "/api/v1/projects/"+pk+"/baselines", map[string]any{"note": "Piano approvato in comitato"}, http.StatusCreated)
 	if b1["number"] != 1.0 || len(b1["items"].([]any)) != 2 || b1["start"] != "2027-01-04" || b1["end"] != "2027-01-29" || b1["current"] != true {
 		t.Fatalf("prima baseline: %v", b1)
 	}
 	// Lo stesso linguaggio dei campi bloccati per fase: il rimedio è una change request.
-	if got := admin.do("POST", "/api/v1/projects/"+pk+"/baselines", map[string]any{}, http.StatusUnprocessableEntity); got["code"] != "validation.projects.baseline_exists" ||
-		got["params"].(map[string]any)["remedy"] != "change_request" || got["params"].(map[string]any)["number"] != 1.0 {
+	if got := admin.do("POST", "/api/v1/projects/"+pk+"/baselines", map[string]any{}, http.StatusUnprocessableEntity); got["code"] != "validation.by_admin_reason" ||
+		got["params"].(map[string]any)["who"] != "una change request approvata" {
 		t.Fatalf("seconda baseline: %v", got)
 	}
 

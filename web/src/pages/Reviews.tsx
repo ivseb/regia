@@ -781,8 +781,21 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               })}
             </nav>
           </div>
-          {v.can.read_only_reason && !anyEditable && <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyReason", { reason: v.can.read_only_reason })}</p>}
-          {!v.can.read_only_reason && !anyEditable && (
+          {v.can.by_admin && v.can.who && (
+            <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="valutazione-ufficio">
+              {t("ufficio.review.banner", { who: v.can.who })}
+            </p>
+          )}
+          {/* Chi agisce, con i nomi, dice già perché qui non si scrive: il motivo generico solo senza. */}
+          {v.can.read_only_reason && !anyEditable && !v.can.who && (
+            <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyReason", { reason: v.can.read_only_reason })}</p>
+          )}
+          {!anyEditable && v.can.who && (
+            <p className="m-0 text-[13px] text-muted" data-testid="valutazione-chi">
+              {t(r.stage === "submitted" || r.stage === "exam" ? "ufficio.review.whoExam" : "ufficio.review.whoCompile", { who: v.can.who })}
+            </p>
+          )}
+          {!v.can.read_only_reason && !anyEditable && !v.can.who && (
             <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyWho")}</p>
           )}
           <Questionnaire
@@ -899,12 +912,12 @@ function SaveStatus({ save }: { save: SaveState }) {
 
 function Transitions({ v, beforeMove, onDone }: { v: ReviewView; beforeMove: () => Promise<void>; onDone: () => void }) {
   const t = useT();
-  const [pending, setPending] = useState<TransitionView | null>(null);
+  const [pending, setPending] = useState<(TransitionView & { force?: boolean }) | null>(null);
   const [comment, setComment] = useState("");
   const move = useMutation({
-    mutationFn: async ({ to, c }: { to: string; c?: string }) => {
+    mutationFn: async ({ to, c, force }: { to: string; c?: string; force?: boolean }) => {
       await beforeMove();
-      return api.transition(v.element.id, to, c);
+      return api.transition(v.element.id, to, c, force);
     },
     onSuccess: () => {
       setPending(null);
@@ -916,17 +929,29 @@ function Transitions({ v, beforeMove, onDone }: { v: ReviewView; beforeMove: () 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {v.transitions.map((x) => (
-          <button
-            key={x.to + x.label}
-            className={`btn ${x.blocked.length ? "" : "btn-primary"}`}
-            disabled={x.blocked.length > 0 || move.isPending}
-            title={x.blocked.join("; ") || undefined}
-            onClick={() => (x.comment_required ? setPending(x) : move.mutate({ to: x.to }))}
-          >
-            {x.label || x.to}
-          </button>
-        ))}
+        {v.transitions.map((x) => {
+          // D'ufficio (internal/engine/ufficio.go): un passaggio di un altro ruolo (override) o con controlli non
+          // superati (can_override) lo fa chi amministra, sempre con la motivazione.
+          const force = x.blocked.length > 0 && !!x.can_override;
+          const ufficio = force || !!x.override;
+          return (
+            <span key={x.to + x.label} className={ufficio ? "flex max-w-[17rem] flex-col gap-1" : "contents"}>
+              <button
+                className={`btn ${x.blocked.length || ufficio ? "" : "btn-primary"}`}
+                disabled={(x.blocked.length > 0 && !force) || move.isPending}
+                title={x.blocked.join("; ") || undefined}
+                onClick={() => (x.comment_required || ufficio ? setPending({ ...x, force }) : move.mutate({ to: x.to }))}
+              >
+                {x.label || x.to}
+              </button>
+              {ufficio && (
+                <span className="text-[12px] font-semibold text-flag" data-testid="valutazione-passaggio-ufficio">
+                  {force ? t("ufficio.passaggio.line") : t("passaggi.override.line", { roles: x.roles ?? "" })}
+                </span>
+              )}
+            </span>
+          );
+        })}
       </div>
       {v.transitions.some((x) => x.blocked.length) && (
         <p className="m-0 text-[12.5px] text-muted">{v.transitions.flatMap((x) => x.blocked).join(" · ")}</p>
@@ -936,11 +961,13 @@ function Transitions({ v, beforeMove, onDone }: { v: ReviewView; beforeMove: () 
           className="flex max-w-[560px] flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            move.mutate({ to: pending.to, c: comment });
+            move.mutate({ to: pending.to, c: comment, force: pending.force });
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("lavoro.reviews.reasonFor", { label: pending.label })}</span>
+            <span className="label">
+              {pending.force || pending.override ? t("ufficio.passaggio.reason", { label: pending.label }) : t("lavoro.reviews.reasonFor", { label: pending.label })}
+            </span>
             <textarea className="field min-h-[72px]" value={comment} onChange={(e) => setComment(e.target.value)} required autoFocus />
           </label>
           <div className="flex gap-2">
@@ -1230,6 +1257,8 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
   const proposed = v.prescriptions.filter((p) => p.status === "proposed").length;
   const accepted = v.prescriptions.filter((p) => p.status === "accepted").length;
   const sel = v.outcomes.find((o) => o.key === outcome);
+  // D'ufficio: chi amministra decide al posto del team, con la motivazione (internal/modules/reviews/ufficio.go).
+  const byAdmin = !!v.can.by_admin && !v.can.is_team;
   const hint =
     proposed > 0
       ? t("lavoro.reviews.hintProposed", { n: proposed })
@@ -1239,10 +1268,17 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
           ? t("lavoro.reviews.hintPositive")
           : sel?.polarity === "negative" && !note.trim()
             ? t("lavoro.reviews.hintNegative")
-            : "";
+            : byAdmin && !note.trim()
+              ? t("ufficio.review.decideReason")
+              : "";
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("lavoro.reviews.outcome")}</SectionTitle>
+      {byAdmin && (
+        <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="esito-ufficio">
+          {t("ufficio.review.decide", { who: v.can.team_who ?? "" })}
+        </p>
+      )}
       {proposedOutcome && v.outcomes.some((o) => o.key === proposedOutcome) && outcome !== proposedOutcome && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12.5px] text-accent">
           <span>{t("lavoro.reviews.scoreProposes", { outcome: v.outcomes.find((o) => o.key === proposedOutcome)?.label ?? "" })}</span>

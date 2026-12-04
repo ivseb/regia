@@ -77,7 +77,8 @@ type Patch struct {
 	GroupID  *string         `json:"group_id"`
 }
 
-// selectViews: le viste visibili a $1 (membro), con i suoi preferiti e le predefinite.
+// selectViews: le viste visibili a $1 (membro), con i suoi preferiti e le predefinite. $4: chi amministra
+// apre (per id) anche la vista di un gruppo di cui non fa parte, e la cambia d'ufficio; negli elenchi no.
 const selectViews = `
 select v.id::text, v.page, v.name, v.kind, v.query, v.settings, v.scope, v.group_id::text, g.name,
        v.owner_id::text, o.display_name, v.owner_id = $1::uuid,
@@ -90,7 +91,8 @@ left join groups g on g.tenant_id = v.tenant_id and g.id = v.group_id
 left join members o on o.tenant_id = v.tenant_id and o.id = v.owner_id
 where v.system_key is null and v.page is not null
   and (v.scope = 'tenant' or v.owner_id = $1::uuid
-       or (v.scope = 'group' and member_in_group($1::uuid, v.group_id)))
+       or (v.scope = 'group' and member_in_group($1::uuid, v.group_id))
+       or ($4 and $3::uuid is not null and v.scope = 'group'))
   and ($2::text = '' or v.page = $2)
   and ($3::uuid is null or v.id = $3)`
 
@@ -114,7 +116,7 @@ func scan(rows pgx.Rows, who Viewer) ([]View, error) {
 
 // List: le viste di una pagina (vuota = tutte) visibili a chi guarda.
 func List(ctx context.Context, tx pgx.Tx, who Viewer, page string) ([]View, error) {
-	rows, err := tx.Query(ctx, selectViews+` order by lower(v.name), v.created_at`, who.MemberID, page, nil)
+	rows, err := tx.Query(ctx, selectViews+` order by lower(v.name), v.created_at`, who.MemberID, page, nil, false)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +125,7 @@ func List(ctx context.Context, tx pgx.Tx, who Viewer, page string) ([]View, erro
 
 // Get una vista visibile a chi guarda.
 func Get(ctx context.Context, tx pgx.Tx, who Viewer, id string) (*View, error) {
-	rows, err := tx.Query(ctx, selectViews, who.MemberID, "", id)
+	rows, err := tx.Query(ctx, selectViews, who.MemberID, "", id, who.Admin)
 	if err != nil {
 		return nil, err
 	}

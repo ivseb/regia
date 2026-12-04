@@ -6,7 +6,8 @@
 // stessa conferma.
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { api, type ElementDetail, type GateResult } from "../api";
+import { Link } from "@tanstack/react-router";
+import { api, type ElementDetail, type GateItem, type GateResult } from "../api";
 import { primaryFirst } from "../transitions";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
@@ -50,31 +51,42 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   const reserved = (detail.reserved_transitions ?? []) as Passaggio[];
   const others = reserved.filter((t) => !t.override);
   const list = [...(detail.transitions as Passaggio[]), ...reserved.filter((t) => t.override)];
-  // Il passaggio in attesa: con la conferma o solo con la motivazione da scrivere.
-  const [pending, setPending] = useState<Passaggio | null>(null);
+  // Il passaggio in attesa: con la conferma o solo con la motivazione da scrivere. force: chi amministra
+  // scavalca d'ufficio i controlli non superati (engine/ufficio.go), sempre con la motivazione.
+  const [pending, setPending] = useState<(Passaggio & { force?: boolean }) | null>(null);
   const [comment, setComment] = useState("");
   const run = useMutation({
-    mutationFn: (t: Passaggio) => api.transition(detail.element.id, t.to, comment),
+    mutationFn: (t: Passaggio & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
     onSuccess: () => {
       setPending(null);
       setComment("");
       onDone();
     },
   });
-  const start = (t: Passaggio) => (needsConfirm(t) || t.comment_required ? setPending(t) : run.mutate(t));
+  const start = (t: Passaggio) =>
+    t.blocked.length > 0 && t.can_override
+      ? setPending({ ...t, force: true, comment_required: true })
+      : needsConfirm(t) || t.comment_required
+        ? setPending(t)
+        : run.mutate(t);
   if (list.length === 0 && others.length === 0) return null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-start gap-2">
         {(primaryFirst(list) as Passaggio[]).map((t, i) => {
-          const blocked = t.blocked.length > 0;
+          const blocked = t.blocked.length > 0 && !t.can_override;
+          const forced = t.blocked.length > 0 && !!t.can_override;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
           // non si promuove un'alternativa.
-          const primary = i === 0 && !blocked && t.forward !== false && !t.override;
+          const primary = i === 0 && !blocked && !forced && t.forward !== false && !t.override;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
           const quiet = t.forward === false;
-          const line = t.override ? tr("passaggi.override.line", { roles: t.roles ?? "" }) : backLine(t, detail, nm, tr);
+          const line = forced
+            ? tr("ufficio.passaggio.line")
+            : t.override
+              ? tr("passaggi.override.line", { roles: t.roles ?? "" })
+              : backLine(t, detail, nm, tr);
           return (
             <span key={t.to} className={line ? "flex max-w-[17rem] flex-col gap-1" : "contents"}>
             <button
@@ -88,7 +100,14 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               {t.label}
               {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
             </button>
-            {line && <span className={`text-[12px] ${t.override ? "font-semibold text-flag" : "text-muted"}`} data-testid={t.override ? "passaggio-forzato" : "passaggio-spiega"}>{line}</span>}
+            {line && (
+              <span
+                className={`text-[12px] ${t.override || forced ? "font-semibold text-flag" : "text-muted"}`}
+                data-testid={forced ? "passaggio-scavalca" : t.override ? "passaggio-forzato" : "passaggio-spiega"}
+              >
+                {line}
+              </span>
+            )}
             </span>
           );
         })}
@@ -117,6 +136,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
                           {i > 0 && "; "}
                           {i === 0 && self ? <span className="text-fg">{sentence(g.message ?? "")}</span> : g.message}{" "}
                           <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
+                          <GateItems items={g.items} />
                         </span>
                       ))}
                 </li>
@@ -158,17 +178,32 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               </ul>
             </>
           )}
+          {pending.force && (
+            <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="ufficio-scavalca">
+              {tr("ufficio.passaggio.warning", { label: pending.label })}
+            </p>
+          )}
           {pending.comment_required && (
             <label className="flex flex-col gap-1">
               <span className="label">
-                {pending.override ? tr("passaggi.override.reason", { label: pending.label }) : tr("lavoro.elementsections.reasonFor", { label: pending.label })}
+                {pending.force
+                  ? tr("ufficio.passaggio.reason", { label: pending.label })
+                  : pending.override
+                    ? tr("passaggi.override.reason", { label: pending.label })
+                    : tr("lavoro.elementsections.reasonFor", { label: pending.label })}
               </span>
               <textarea className="field min-h-20" required value={comment} onChange={(e) => setComment(e.target.value)} />
             </label>
           )}
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={run.isPending || !ready}>
-              {pending.confirm ? tr("passaggi.go", { label: pending.label }) : needsConfirm(pending) ? tr("budgetCheck.confirmGo") : tr("lavoro.elementsections.confirm")}
+              {pending.force
+                ? tr("ufficio.passaggio.go", { label: pending.label })
+                : pending.confirm
+                  ? tr("passaggi.go", { label: pending.label })
+                  : needsConfirm(pending)
+                    ? tr("budgetCheck.confirmGo")
+                    : tr("lavoro.elementsections.confirm")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setPending(null)}>
               {tr("lavoro.elementsections.cancel")}
@@ -178,5 +213,26 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
       )}
       <ErrorNote error={run.error} />
     </div>
+  );
+}
+
+/** Le voci che bloccano un cancello, con chi deve agire (engine/cancelli_chi.go): «VAL-8 Security review: la
+ * compila il team Sicurezza: Giulia Sala». */
+export function GateItems({ items }: { items?: GateItem[] }) {
+  if (!items?.length) return null;
+  return (
+    <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0 text-[12.5px]" data-testid="cancello-voci">
+      {items.map((it, i) => (
+        <li key={(it.key ?? "") + i} className="text-muted">
+          {it.key && (
+            <Link to={(it.link ?? `/e/${it.key}`) as never} className="font-mono text-[12px]">
+              {it.key}
+            </Link>
+          )}{" "}
+          <span className="text-fg">{it.title}</span>
+          {it.who && <>: {it.who}</>}
+        </li>
+      ))}
+    </ul>
   );
 }

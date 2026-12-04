@@ -96,7 +96,7 @@ func (s *Service) Comments(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			c.Mentions = []Mention{}
 		}
 		own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
-		c.CanEdit = own && actor.Has(permCommentWrite)
+		c.CanEdit = (own || engine.ActsAsAdmin(actor)) && actor.Has(permCommentWrite)
 		c.CanDelete = own || actor.Has("*")
 		c.Attachments = []Attachment{}
 		idx[c.ID] = len(out)
@@ -176,7 +176,8 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.comment(ctx, tx, actor, id)
 }
 
-// EditComment modifica il proprio commento; i nuovi menzionati ricevono la notifica.
+// EditComment modifica il proprio commento (o, d'ufficio, quello di un altro chi amministra); i nuovi
+// menzionati ricevono la notifica.
 func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor, commentID, body string) (*Comment, error) {
 	if !actor.Has(permCommentWrite) {
 		return nil, engine.ErrForbidden
@@ -185,7 +186,8 @@ func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if c.AuthorID == nil || *c.AuthorID != actor.MemberID {
+	own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
+	if !own && !engine.ActsAsAdmin(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if body, err = cleanBody(body); err != nil {
@@ -193,6 +195,20 @@ func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if body == c.Body {
 		return s.comment(ctx, tx, actor, c.ID)
+	}
+	// Chi amministra l'organizzazione corregge d'ufficio il commento di un altro, con la motivazione;
+	// l'autore lo sa (engine/ufficio.go).
+	if !own {
+		var author []string
+		who := "l'autore del commento"
+		if c.AuthorID != nil {
+			author = []string{*c.AuthorID}
+			who = "l'autore del commento, " + c.AuthorName
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "comment.edit", ElementID: c.ElementID, InPlaceOf: who,
+			Members: author, NeedReason: true, Extra: map[string]any{"comment_id": c.ID}}); err != nil {
+			return nil, err
+		}
 	}
 	mentions, err := ResolveMentions(ctx, tx, body)
 	if err != nil {
@@ -289,7 +305,7 @@ func (s *Service) comment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		c.Mentions = []Mention{}
 	}
 	own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
-	c.CanEdit = own && actor.Has(permCommentWrite)
+	c.CanEdit = (own || engine.ActsAsAdmin(actor)) && actor.Has(permCommentWrite)
 	c.CanDelete = own || actor.Has("*")
 	c.Attachments = []Attachment{}
 	atts, err := s.listAttachmentsWhere(ctx, tx, actor, "a.comment_id = $1", id)

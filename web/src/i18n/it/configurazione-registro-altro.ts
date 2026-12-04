@@ -185,4 +185,5 @@ export default {
   "configurazione.audit.action.exception.rejected": "Deroga respinta",
   "configurazione.audit.action.exception.expired": "Deroga scaduta",
   "configurazione.audit.action.exception.revoked": "Deroga revocata",
+  "configurazione.audit.action.admin.by_admin": "Azione d'ufficio dell'amministratore",
 } satisfies Source;

@@ -237,7 +237,10 @@ type FixDetail struct {
 	WithdrawBy   *string         `json:"withdrawn_by"`
 	WithdrawNote string          `json:"withdraw_note"`
 	CanDecide    bool            `json:"can_decide"`
-	CanWithdraw  bool            `json:"can_withdraw"`
+	// ByAdmin: chi guarda firma solo d'ufficio, da amministratore (ha già firmato e serve un'altra persona,
+	// oppure non è tra chi firma): la firma chiede la motivazione e vale per le firme che mancano.
+	ByAdmin     bool `json:"by_admin,omitempty"`
+	CanWithdraw bool `json:"can_withdraw"`
 	// Clean: la produzione non ha più le CVE dichiarate corrette (vero solo dopo il rilascio).
 	Clean bool `json:"clean"`
 }
@@ -328,7 +331,7 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	d.Timeline = fixTimeline(d)
-	if d.CanDecide, err = s.mayDecideFix(ctx, tx, actor, f, pol); err != nil {
+	if d.CanDecide, d.ByAdmin, err = s.mayDecideFixAdmin(ctx, tx, actor, f, pol); err != nil {
 		return nil, err
 	}
 	d.CanWithdraw = canAct(actor) && f.Status != "withdrawn" && f.Status != "abandoned" && f.Status != "failed"
@@ -398,6 +401,18 @@ func (s *Service) mayDecideFix(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return slices.Contains(led, *f.AppID), err
 }
 
+// mayDecideFixAdmin è mayDecideFix con la regola dell'amministratore (engine/ufficio.go): chi amministra
+// l'organizzazione firma d'ufficio una correzione che aspetta una firma, anche la seconda dopo la sua.
+func (s *Service) mayDecideFixAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, f FixItem, pol FixPolicy) (ok, byAdmin bool, err error) {
+	if ok, err = s.mayDecideFix(ctx, tx, actor, f, pol); err != nil || ok {
+		return ok, false, err
+	}
+	if f.Approval == "pending" && engine.ActsAsAdmin(actor) {
+		return true, true, nil
+	}
+	return false, false, nil
+}
+
 // DecideFix firma o respinge una correzione gialla o rossa.
 func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, decision, note string) (*FixDetail, error) {
 	if !canAct(actor) {
@@ -433,6 +448,15 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return nil, engine.InvalidCode(code, "decision", "%s", msg)
 	}
+	// Firma d'ufficio: con la motivazione, e chiude le firme che mancano (la seconda persona è chi amministra).
+	complete := false
+	if d.ByAdmin {
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "devsecops.fix_decision", InPlaceOf: "chi fa sicurezza",
+			Reason: note, NeedReason: true, Extra: map[string]any{"fix": d.Code, "number": d.Number, "decision": decision}}); err != nil {
+			return nil, err
+		}
+		complete = true
+	}
 	now := s.now()
 	if _, err := tx.Exec(ctx, `insert into fix_attempt_decisions (tenant_id, attempt_id, member_id, decision, level, note, at)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, d.ID, actor.MemberID, decision, d.Verdict, note, now); err != nil {
@@ -449,7 +473,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 		eventNote = fmt.Sprintf("%s: correzione respinta (%s)", d.Code, note)
-	case d.Approvals+1 >= neededApprovals(d.Verdict, pol):
+	case complete || d.Approvals+1 >= neededApprovals(d.Verdict, pol):
 		if _, err := tx.Exec(ctx, "update fix_attempts set approved_level = verdict, approval_decided_at = $2 where id = $1", d.ID, now); err != nil {
 			return nil, err
 		}
@@ -463,7 +487,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.fix_decision", "fix_attempt", d.ID, map[string]any{"number": d.Number, "decision": decision,
-		"level": d.Verdict, "note": note}); err != nil {
+		"level": d.Verdict, "note": note, "by_admin": d.ByAdmin}); err != nil {
 		return nil, err
 	}
 	return s.FixDetail(ctx, tx, actor, d.ID)

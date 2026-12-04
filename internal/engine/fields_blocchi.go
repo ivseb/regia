@@ -136,6 +136,8 @@ type FieldLock struct {
 	Requester bool `json:"requester,omitempty"`
 	// Field: è un campo personalizzato (altrimenti un dato del modulo).
 	Field bool `json:"field,omitempty"`
+	// ByAdmin: chi guarda amministra l'organizzazione e lo modifica lo stesso, d'ufficio (LockedByAdmin).
+	ByAdmin bool `json:"by_admin,omitempty"`
 }
 
 // lockPos è dove si trova l'elemento rispetto al percorso principale.
@@ -244,7 +246,7 @@ func LockError(el *Element, l FieldLock) error {
 }
 
 // CheckDataLocks rifiuta la modifica dei dati del modulo indicati (chiavi registrate con Lockable) se
-// uno è bloccato nella fase dell'elemento. Vale per tutti, amministratore compreso. Chi chiama passa
+// uno è bloccato nella fase dell'elemento. Chi amministra passa d'ufficio (LockedByAdmin, nei chiamanti). Chi chiama passa
 // solo i dati che cambiano davvero.
 func (s *Service) CheckDataLocks(ctx context.Context, tx pgx.Tx, el *Element, keys ...string) error {
 	if len(keys) == 0 {
@@ -347,4 +349,19 @@ func validLockPhase(t *TypeInfo, field, phase string) (string, error) {
 	}
 	st, _ := findState(t.States, phase)
 	return st.Name, nil
+}
+
+// LockedByAdmin lascia passare chi amministra l'organizzazione oltre un campo bloccato per fase (err è
+// l'errore di LockError): la modifica è d'ufficio e la storia lo segna una volta per campo (ufficio.go).
+// Per gli altri restituisce err così com'è. readOnly: la transazione non scrive (un controllo preventivo).
+func LockedByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, err error, readOnly bool) error {
+	var ve *ValidationError
+	if err == nil || !ActsAsAdmin(actor) || !errors.As(err, &ve) || ve.Code != "validation.field_locked" {
+		return err
+	}
+	if readOnly {
+		return nil
+	}
+	return RecordByAdmin(ctx, tx, actor, ByAdmin{Action: "field.locked." + ve.Field, ElementID: el.ID, Once: true,
+		Extra: map[string]any{"field": ve.Field, "phase": ve.Params["phase"], "until": ve.Params["until"]}})
 }

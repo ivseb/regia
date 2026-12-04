@@ -162,6 +162,10 @@ type Meeting struct {
 	// CanCorrect: chi guarda può correggere una decisione (G11): presidente o segretario a seduta
 	// svolta, il solo presidente con una rettifica dopo il verbale.
 	CanCorrect bool `json:"can_correct"`
+	// ByAdmin: chi guarda non presiede né verbalizza ma amministra l'organizzazione: decide, scrive e approva
+	// il verbale d'ufficio, al posto di Officers, con la motivazione (engine/ufficio.go).
+	ByAdmin  bool   `json:"by_admin,omitempty"`
+	Officers string `json:"officers,omitempty"`
 	// Annullamento (G10): perché, chi e quando.
 	CancelReason  *string    `json:"cancel_reason"`
 	CancelledAt   *time.Time `json:"cancelled_at"`
@@ -202,10 +206,24 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 		return nil, err
 	}
 	officer := (m.ChairID != nil && *m.ChairID == actor.MemberID) || (m.SecretaryID != nil && *m.SecretaryID == actor.MemberID)
-	m.CanDecide = officer
+	chair := m.ChairID != nil && *m.ChairID == actor.MemberID
+	admin := engine.ActsAsAdmin(actor)
+	m.CanDecide = officer || admin
 	m.CanManage = officer || actor.Has(rbac.PortfolioAdmin)
-	m.CanApprove = m.ChairID != nil && *m.ChairID == actor.MemberID
+	m.CanApprove = chair || admin
 	m.CanCorrect = (m.Status == Held && m.CanDecide) || (m.Status == Minuted && m.CanApprove)
+	m.ByAdmin = admin && !officer
+	var who []string
+	if m.Chair != nil {
+		who = append(who, "presidente "+*m.Chair)
+	}
+	if m.Secretary != nil {
+		who = append(who, "segretario "+*m.Secretary)
+	}
+	m.Officers = strings.Join(who, ", ")
+	if m.Officers == "" {
+		m.Officers = "chi presiede l'organo"
+	}
 	return m, nil
 }
 
@@ -659,6 +677,17 @@ type DecisionInput struct {
 	ConditionItems []approval.ConditionInput `json:"condition_items"`
 }
 
+// officers sono il presidente e il segretario, da avvisare quando chi amministra agisce al loro posto.
+func (m *Meeting) officers() []string {
+	var out []string
+	for _, p := range []*string{m.ChairID, m.SecretaryID} {
+		if p != nil {
+			out = append(out, *p)
+		}
+	}
+	return out
+}
+
 // Decide registra la decisione su un punto dell'ordine del giorno. Se la richiesta ha un
 // passo di approvazione attivo assegnato all'organo, la decisione lo chiude con
 // approval.Service.Decide (attore: il presidente o il segretario), così la richiesta
@@ -686,6 +715,18 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
+	}
+	// D'ufficio: la motivazione (la nota o quella della richiesta) vale anche per il passo dell'organo.
+	if m.ByAdmin {
+		reason := strings.TrimSpace(in.Note)
+		if reason == "" {
+			reason = engine.ByAdminReasonOf(ctx)
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "meeting.decide", ElementID: el.ID, InPlaceOf: m.Officers,
+			Members: m.officers(), Reason: reason, NeedReason: true, Extra: map[string]any{"meeting_id": id, "body": m.Body, "decision": in.Decision}}); err != nil {
+			return nil, err
+		}
+		ctx = engine.WithByAdminReason(ctx, reason)
 	}
 	var decided bool
 	err = tx.QueryRow(ctx, "select outcome is not null from meeting_items where meeting_id = $1 and element_id = $2 for update", id, el.ID).Scan(&decided)
@@ -778,6 +819,20 @@ func (s *Service) ApproveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if m.Status != Held {
 		return nil, engine.InvalidCode("validation.governance.minutes_approve_after", "status", "il verbale si approva a seduta svolta")
+	}
+	if m.ChairID == nil || *m.ChairID != actor.MemberID {
+		var chair []string
+		if m.ChairID != nil {
+			chair = []string{*m.ChairID}
+		}
+		who := "chi presiede l'organo"
+		if m.Chair != nil {
+			who = "presidente " + *m.Chair
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "meeting.approve_minutes", InPlaceOf: who, Members: chair,
+			NeedReason: true, Extra: map[string]any{"meeting_id": id, "body": m.Body}}); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.fill(ctx, tx, m); err != nil {
 		return nil, err

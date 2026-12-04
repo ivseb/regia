@@ -138,6 +138,8 @@ type CellCan struct {
 	Verify    bool   `json:"verify"`
 	Exception bool   `json:"exception"`
 	WhyNot    string `json:"why_not,omitempty"` // perché non può verificare (separazione dei compiti)
+	// ByAdmin: la verifica è d'ufficio (chi amministra, senza il ruolo o avendo realizzato): serve la motivazione.
+	ByAdmin bool `json:"by_admin,omitempty"`
 }
 
 // Cell è una cella del requisito (un impatto) con lo stato e chi l'ha realizzata o verificata.
@@ -278,7 +280,9 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		teamSide := owner || writer || impl
 		c.Can.Ready = teamSide && st == "open" && slices.Contains([]string{StageAccepted, StageImplementing, StageToVerify, StageVerified, StageWaived}, r.Stage)
 		c.Can.Exception = teamSide && (st == "proposed" || st == "open" || st == "to_verify") && !pending[r.ImpactID]
-		if st == "to_verify" && verifier {
+		if st == "to_verify" && engine.ActsAsAdmin(actor) && (!verifier || impl) {
+			c.Can.Verify, c.Can.ByAdmin = true, true // d'ufficio, con la motivazione
+		} else if st == "to_verify" && verifier {
 			if impl {
 				c.Can.WhyNot = "hai realizzato o fai parte del team che realizza: la verifica spetta a un altro verificatore"
 			} else {
@@ -289,7 +293,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		v.Cells = append(v.Cells, c)
 	}
 	v.Can.Edit = (owner || writer) && slices.Contains([]string{StageProposed, StageAccepted}, info.Stage)
-	v.Can.Verify = verifier
+	v.Can.Verify = verifier || engine.ActsAsAdmin(actor)
 	if v.Verifiers, err = verifierNames(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
@@ -681,20 +685,34 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	if !verifier {
-		return nil, engine.ErrForbidden
-	}
 	impl, err := implementer(ctx, tx, c.ImpactID, actor.MemberID, c.ImplementedByID)
 	if err != nil {
 		return nil, err
 	}
-	if impl {
+	// Chi amministra l'organizzazione verifica d'ufficio, anche senza il ruolo o avendo realizzato, con
+	// la motivazione nella nota (engine/ufficio.go); chi verifica lo sa.
+	byAdmin := (!verifier || impl) && engine.ActsAsAdmin(actor)
+	if !verifier && !byAdmin {
+		return nil, engine.ErrForbidden
+	}
+	if impl && !byAdmin {
 		return nil, errSoD
 	}
 	if st := c.status(s.today()); st != "to_verify" {
 		return nil, engine.InvalidParams("validation.requirements.cell_not_ready", "status", map[string]any{"status": strings.ToLower(StatusLabels[st])}, "si verifica una cella pronta per la verifica (ora è %s)", strings.ToLower(StatusLabels[st]))
 	}
 	in.Note = strings.TrimSpace(in.Note)
+	if byAdmin {
+		ids, names, err := engine.RoleHolders(ctx, tx, el.ID, []string{RoleVerifier})
+		if err != nil {
+			return nil, err
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "requirement.verify", ElementID: el.ID,
+			InPlaceOf: engine.InPlaceOfRole(names, "i verificatori del requisito"), Members: ids, Reason: in.Note, NeedReason: true,
+			Extra: map[string]any{"impact": c.ImpactKey, "outcome": in.Outcome, "separation": impl}}); err != nil {
+			return nil, err
+		}
+	}
 	switch in.Outcome {
 	case "verified":
 	case "rejected":

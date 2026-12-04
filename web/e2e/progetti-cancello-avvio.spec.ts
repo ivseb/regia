@@ -1,5 +1,5 @@
 // Progetti: avvio di un work package dietro il cancello chiuso di una fase precedente. «Avvia» è già
-// bloccato, con il motivo e «Chiedi l'approvazione del cancello», che porta al piano; nel piano il
+// bloccato (per chi amministra si fa solo d'ufficio, con la motivazione), con il motivo e «Chiedi l'approvazione del cancello», che porta al piano; nel piano il
 // cancello si legge «da chiedere» (non più «aperto»). I dati si preparano via API come amministratore.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "./fixtures";
@@ -18,7 +18,14 @@ test("«Avvia» dietro un cancello da chiedere è bloccato e porta al piano", as
 
   await login(page, "admin");
   await page.goto(`/e/${wp.key}`);
-  await expect(page.getByRole("button", { name: "Avvia", exact: true })).toBeDisabled();
+  // L'amministratore non è respinto: «Avvia» resta attivo d'ufficio, con l'avviso e la motivazione da scrivere
+  // (engine/ufficio.go). Chi non amministra lo trova disabilitato.
+  const avvia = page.getByRole("button", { name: "Avvia", exact: true });
+  await expect(avvia).toBeEnabled();
+  await expect(page.getByTestId("passaggio-scavalca").first()).toContainText("d'ufficio");
+  await avvia.click();
+  await expect(page.getByTestId("ufficio-scavalca")).toContainText("Stai agendo d'ufficio");
+  await page.locator("form", { has: page.getByTestId("ufficio-scavalca") }).getByRole("button", { name: "Annulla" }).click();
   const motivo = page.getByText(`La fase «${phases[0].name}» ha un cancello da approvare prima di andare avanti: l'approvazione non è ancora stata chiesta.`);
   await expect(motivo.first()).toBeVisible();
   await page.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).first().click();

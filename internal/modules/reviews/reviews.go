@@ -75,6 +75,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(TypeKey, s.reviewFacts)
 	eng.Facts(ProjectType, s.projectFacts)
 	eng.Facts(WorkPackageType, s.workPackageFacts)
+	eng.GateItems(s.gateItems) // chi sblocca il cancello delle valutazioni (ufficio.go)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)
 	eng.Action(ActionStage, s.actionStage, checkStage)

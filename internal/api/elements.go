@@ -168,6 +168,13 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if out.CustomFields, err = s.eng.FieldViews(ctx, tx, el); err != nil {
 			return err
 		}
+		if engine.ActsAsAdmin(actor) { // i campi bloccati per fase restano modificabili d'ufficio
+			for i := range out.CustomFields {
+				if l := out.CustomFields[i].Locked; l != nil {
+					l.ByAdmin = true
+				}
+			}
+		}
 		if s.arch != nil {
 			switch el.TypeKey {
 			case architecture.ImpactType:
@@ -183,6 +190,12 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if el.TypeKey == demand.TypeKey {
 			if out.Demand, err = s.demand.View(ctx, tx, el.ID); err != nil {
 				return err
+			}
+			if out.Demand != nil && engine.ActsAsAdmin(actor) {
+				for k, l := range out.Demand.Locks {
+					l.ByAdmin = true
+					out.Demand.Locks[k] = l
+				}
 			}
 		}
 		if out.Confidential, err = s.eng.ConfidentialityOf(ctx, tx, actor, el); err != nil {
@@ -230,6 +243,8 @@ func (s *Server) transition(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	var in struct {
 		To      string `json:"to"`
 		Comment string `json:"comment"`
+		// Override: chi amministra scavalca d'ufficio i controlli non superati, con la motivazione in comment.
+		Override bool `json:"override"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -237,7 +252,7 @@ func (s *Server) transition(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	var el *engine.Element
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		var err error
-		el, err = s.eng.Transition(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.To, in.Comment, engine.TransitionOpts{})
+		el, err = s.eng.Transition(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.To, in.Comment, engine.TransitionOpts{Override: in.Override})
 		return err
 	})
 	if err != nil {

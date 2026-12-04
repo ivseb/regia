@@ -29,6 +29,8 @@ const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.
 // Pannello «?» e dialogo «+ Crea» (tastiera.tsx): si caricano alla prima apertura.
 const KeyboardLayer = lazy(() => import("./tastiera").then((m) => ({ default: m.KeyboardLayer })));
 // Pannello «Assistente» (pages/Assistente.tsx): si carica alla prima apertura.
+// Motivazione delle azioni d'ufficio dell'amministratore (ufficio.ts): un dialogo solo per tutte le pagine.
+const UfficioDialog = lazy(() => import("./pages/UfficioDialog").then((m) => ({ default: m.UfficioDialog })));
 const AssistantPanel = lazy(() => import("./pages/Assistente").then((m) => ({ default: m.AssistantPanel })));
 // Visita guidata «La storia di una richiesta» (pages/VisitaGuidata.tsx): si carica quando si avvia.
 const VisitaGuidata = lazy(() => import("./pages/VisitaGuidata").then((m) => ({ default: m.VisitaGuidata })));
@@ -364,6 +366,11 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             onCreate={canCreate ? openCreate : undefined}
             onHelp={() => setHelpOpen(true)}
           />
+        </Suspense>
+      )}
+      {(me.active_tenant?.permissions ?? []).some((p) => p === "*" || p === "tenant.admin") && (
+        <Suspense fallback={null}>
+          <UfficioDialog />
         </Suspense>
       )}
       {aiReady && assistantOpen && (

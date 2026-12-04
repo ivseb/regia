@@ -219,8 +219,8 @@ func computeItemVariance(p *Plan) {
 	}
 }
 
-// CreateBaseline fissa la prima baseline del piano. Le successive nascono solo da una change
-// request approvata: qui si rifiutano.
+// CreateBaseline fissa la prima baseline del piano. Le successive nascono da una change request
+// approvata: qui si rifiutano, tranne a chi amministra l'organizzazione (d'ufficio, con la motivazione).
 func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*Baseline, error) {
 	proj, err := s.planProject(ctx, tx, actor, ref)
 	if err != nil {
@@ -238,7 +238,15 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if number > 0 {
-		return nil, BaselineLocked(proj, number)
+		// Chi amministra l'organizzazione fissa d'ufficio una nuova baseline senza change request, con la
+		// motivazione nella nota (engine/ufficio.go).
+		if !engine.ActsAsAdmin(actor) {
+			return nil, BaselineLocked(proj, number)
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "projects.rebaseline", ElementID: proj.ID,
+			InPlaceOf: "una change request approvata", Reason: note, NeedReason: true, Extra: map[string]any{"after": number}}); err != nil {
+			return nil, err
+		}
 	}
 	p, err := s.loadPlan(ctx, tx, proj)
 	if err != nil {

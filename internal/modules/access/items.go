@@ -234,7 +234,15 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	res := &Result{Outcomes: map[string]int{}}
 	for _, it := range rows {
 		if it.MemberID != nil && *it.MemberID == a.MemberID {
-			return nil, invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
+			if !engine.ActsAsAdmin(a) {
+				return nil, invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
+			}
+			// Chi amministra l'organizzazione rivede d'ufficio anche i propri accessi, con la motivazione
+			// (engine/ufficio.go): l'audit lo segna per chi controlla la campagna.
+			if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "access.self_review", InPlaceOf: "un altro revisore",
+				Reason: note, NeedReason: true, Extra: map[string]any{"campaign": c.ID, "item": it.ID, "decision": in.Decision}}); err != nil {
+				return nil, err
+			}
 		}
 		if !canManage(a) && (it.ReviewerID == nil || *it.ReviewerID != a.MemberID) {
 			return nil, engine.ErrForbidden
@@ -273,7 +281,7 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 	outcome, code := "applied", ""
 	var err error
 	kind := it.Kind
-	if it.MemberID != nil && *it.MemberID == a.MemberID && it.Kind != "app_role" {
+	if it.MemberID != nil && *it.MemberID == a.MemberID && it.Kind != "app_role" && !engine.ActsAsAdmin(a) {
 		// Nessuno toglie a sé stesso un accesso dentro una revisione: lo applica un altro gestore.
 		outcome, code, kind = "to_apply", "access.self_review", ""
 	}

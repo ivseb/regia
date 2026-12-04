@@ -60,6 +60,12 @@ func (s *Server) blocchiRoutes(mux *http.ServeMux) {
 			if o.Locks, err = s.eng.ElementLocks(r.Context(), tx, el); err != nil {
 				return nil, err
 			}
+			if engine.ActsAsAdmin(actor) { // chi amministra li modifica d'ufficio (engine.LockedByAdmin)
+				for k, l := range o.Locks {
+					l.ByAdmin = true
+					o.Locks[k] = l
+				}
+			}
 			pr, err := s.eng.LockProposalFor(r.Context(), tx, actor, el)
 			if pr != nil {
 				o.Proposal = pr

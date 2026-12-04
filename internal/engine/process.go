@@ -197,7 +197,7 @@ func (s *Service) StartProcess(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if err := s.NotifyOrgRules(ctx, tx, actor, el, OrgCreated, ""); err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, tx, Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, el.ID)
+	return s.Get(ctx, tx, readBack(actor), el.ID)
 }
 
 // GateResult è l'esito di un gate per un passaggio.
@@ -211,6 +211,8 @@ type GateResult struct {
 	// Warning: un controllo di conferma non superato. Passed resta vero (non blocca), Message dice
 	// cosa confermare: l'interfaccia chiede «procedi comunque?» prima del passaggio.
 	Warning bool `json:"warning,omitempty"`
+	// Items: le voci che bloccano il cancello, con chi deve agire (cancelli_chi.go).
+	Items []GateItem `json:"items,omitempty"`
 }
 
 // checkGates valuta i gate di un passaggio (e i controlli "requires" dei workflow semplici).
@@ -251,6 +253,11 @@ func (s *Service) checkGates(ctx context.Context, tx pgx.Tx, el *Element, w *Wor
 		}
 		if !r.Passed {
 			r.Remedy = gateRemedy(g)
+			items, err := s.gateItems(ctx, tx, el, g)
+			if err != nil {
+				return nil, err
+			}
+			r.Items = items
 			if g.Warn {
 				r.Passed, r.Warning = true, true
 			}

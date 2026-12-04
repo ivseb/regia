@@ -49,6 +49,8 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   config_change: { label: "configurazione.quattroOcchi.notif.label", hint: "configurazione.quattroOcchi.notif.hint" },
   // Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): in app sono obbligatori.
   org: { label: "configurazione.avvisi.notif.label", hint: "configurazione.avvisi.notif.hint" },
+  // Azioni d'ufficio di chi amministra (engine/ufficio.go).
+  by_admin: { label: "ufficio.notif.label", hint: "ufficio.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -280,6 +282,13 @@ export function Describe({ n }: { n: Notification }) {
       return R("project.plain");
     case "access":
       return <AccessDescribe p={p} />;
+    case "by_admin": {
+      const params = { who: str(p.in_place_of), reason: str(p.reason) };
+      const e = ev.startsWith("field_locked_") ? "field_locked" : ev;
+      const known = ["review_answer", "review_decide", "review_prescription", "review_assign", "gate_override", "field_locked"];
+      const k = known.includes(e) ? e : params.reason ? "withReason" : "plain";
+      return <Rich k={`ufficio.notif.${k}` as Key} params={params} slots={{ actor, key }} />;
+    }
     case "config_change": {
       const params = { by: str(p.by), title: str(p.title), note: str(p.note) };
       const k = ["proposed", "approved", "rejected", "superseded", "withdrawn"].includes(ev) ? ev : "plain";

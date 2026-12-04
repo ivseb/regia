@@ -609,7 +609,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("/", s.spa())
 
-	app := s.base(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux)))))
+	app := s.base(withReason(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux))))))
 	// SCIM (scim.go): token dell'organizzazione, niente sessione né withPrincipal.
 	scim := s.base(s.scimHandler())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

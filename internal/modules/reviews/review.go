@@ -534,7 +534,9 @@ func inGroup(ctx context.Context, tx pgx.Tx, groupID, memberID string) (bool, er
 // Permessi sulla valutazione
 
 type perms struct {
-	member      string
+	member string
+	// admin: chi guarda amministra l'organizzazione e può tutto, d'ufficio (engine.ActsAsAdmin).
+	admin       bool
 	owner       bool
 	team        bool
 	lead        bool
@@ -543,7 +545,7 @@ type perms struct {
 }
 
 func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow) (*perms, error) {
-	p := &perms{member: actor.MemberID, assignments: map[string]string{}}
+	p := &perms{member: actor.MemberID, assignments: map[string]string{}, admin: engine.ActsAsAdmin(actor)}
 	var err error
 	if p.owner, err = engine.HasRole(ctx, tx, r.ID, actor.MemberID, []string{RoleOwner}); err != nil {
 		return nil, err
@@ -573,6 +575,15 @@ func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r 
 // questionario, chi ha la sezione assegnata e il team (che può correggere); durante
 // l'esame solo il team. Una volta inviata, conclusa o annullata nessuno.
 func (p *perms) canAnswer(stage, section string, teamOnly bool) bool {
+	if p.ownAnswer(stage, section, teamOnly) {
+		return true
+	}
+	// Chi amministra compila d'ufficio finché la valutazione è aperta (anche inviata, in attesa del team).
+	return p.admin && stage != StageConcluded && stage != StageCancelled
+}
+
+// ownAnswer: risponde per il proprio ruolo (senza i poteri d'ufficio).
+func (p *perms) ownAnswer(stage, section string, teamOnly bool) bool {
 	switch stage {
 	case StageCompile, StageClarification:
 		if teamOnly {
@@ -585,7 +596,10 @@ func (p *perms) canAnswer(stage, section string, teamOnly bool) bool {
 	return false
 }
 
-func (p *perms) canDecide(r *reviewRow) bool {
+func (p *perms) canDecide(r *reviewRow) bool { return p.ownDecide(r) || p.admin }
+
+// ownDecide: decide per il proprio ruolo (senza i poteri d'ufficio).
+func (p *perms) ownDecide(r *reviewRow) bool {
 	if r.Deciders == "lead" {
 		return p.lead
 	}
@@ -744,10 +758,14 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.reviews.answers_too_many", "answers", "troppe risposte in un salvataggio")
 	}
 	vals := map[string]any{}
+	byAdmin := false
 	for k, v := range in {
 		q, sec := def.question(k)
 		if q == nil {
 			return nil, engine.InvalidCode("validation.reviews.question_unknown", "answers."+k, "domanda inesistente in questo modello")
+		}
+		if !p.ownAnswer(r.Stage, sec.Key, sec.FilledBy == "team") && p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
+			byAdmin = true
 		}
 		if !p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
 			if r.Stage == StageCompile || r.Stage == StageClarification || r.Stage == StageExam {
@@ -775,6 +793,11 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	facts, err := s.contextFacts(ctx, tx, r)
 	if err != nil {
 		return nil, err
+	}
+	if byAdmin {
+		if err := s.recordByAdmin(ctx, tx, actor, r, "review.answer", false, "", false); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.writeAnswers(ctx, tx, actor, r, def, facts, vals, "manual"); err != nil {
 		return nil, err
@@ -859,11 +882,16 @@ func (s *Service) Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	if !(p.owner || p.team) {
+	if !(p.owner || p.team || p.admin) {
 		return nil, engine.ErrForbidden
 	}
 	if r.Stage == StageConcluded || r.Stage == StageCancelled {
 		return nil, engine.InvalidCode("validation.reviews.closed", "section", "la valutazione è chiusa")
+	}
+	if !(p.owner || p.team) {
+		if err := s.recordByAdmin(ctx, tx, actor, r, "review.assign", false, "", false); err != nil {
+			return nil, err
+		}
 	}
 	def, _, err := loadTemplateVersion(ctx, tx, r.TemplateID)
 	if err != nil {
@@ -990,6 +1018,11 @@ func (s *Service) teamInExam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if r.Stage != StageExam {
 		return nil, nil, engine.InvalidCode("validation.reviews.prescriptions_in_review", "stage", "le prescrizioni e l'esito si decidono durante l'esame del team")
 	}
+	if !p.ownDecide(r) && !p.team {
+		if err := s.recordByAdmin(ctx, tx, actor, r, "review.prescription", true, "", false); err != nil {
+			return nil, nil, err
+		}
+	}
 	return el, r, nil
 }
 
@@ -1063,6 +1096,9 @@ func (s *Service) RemovePrescription(ctx context.Context, tx pgx.Tx, actor engin
 type DecisionInput struct {
 	Outcome string `json:"outcome"`
 	Note    string `json:"note"`
+	// Reason: perché chi amministra decide d'ufficio al posto del team (obbligatoria in quel caso; se
+	// manca vale la nota dell'esito).
+	Reason string `json:"reason,omitempty"`
 }
 
 // Decide registra l'esito: solo il team (o il responsabile, se il tipo lo prevede),
@@ -1111,6 +1147,15 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if len(in.Note) > 10000 {
 		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
 	}
+	if !p.ownDecide(r) {
+		reason := strings.TrimSpace(in.Reason)
+		if reason == "" {
+			reason = strings.TrimSpace(in.Note)
+		}
+		if err := s.recordByAdmin(ctx, tx, actor, r, "review.decide", true, reason, true); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.Exec(ctx, `update ext_review set stage = 'concluded', outcome = $2, outcome_label = $3, outcome_polarity = $4,
 		decision_note = $5, decided_at = now(), decided_by = $6 where element_id = $1`,
 		r.ID, o.Key, o.Label, o.Polarity, strings.TrimSpace(in.Note), nullable(actor.MemberID)); err != nil {
@@ -1141,7 +1186,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "review.decide", EntityType: TypeKey, EntityID: r.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"outcome": o.Key, "prescriptions": accepted}}); err != nil {
+		Payload: map[string]any{"outcome": o.Key, "prescriptions": accepted, "by_admin": !p.ownDecide(r)}}); err != nil {
 		return nil, err
 	}
 	if err := s.requestActivity(ctx, tx, actor, r, "decided", map[string]any{"outcome": o.Label, "polarity": o.Polarity, "prescriptions": accepted}); err != nil {

@@ -93,6 +93,13 @@ func (s *Service) AskUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if len(names) == 0 {
 			return nil, engine.InvalidCode("validation.report.ask_update_no_manager", "manager", "l'elemento non ha un PM a cui chiedere l'aggiornamento")
 		}
+		// Chi riceverebbe la richiesta non la manda a sé stesso: non è un permesso che manca (l'amministratore
+		// può tutto, engine/ufficio.go), lo stato di avanzamento lo aggiorna direttamente.
+		if _, members, _, err := updateRecipients(ctx, tx, el.ID); err != nil {
+			return nil, err
+		} else if slices.Contains(members, actor.MemberID) {
+			return nil, engine.InvalidCode("validation.report.ask_update_self", "element", "l'aggiornamento lo chiederesti a te stesso: aggiorna direttamente lo stato di avanzamento")
+		}
 		return nil, engine.ErrForbidden
 	}
 	var recent bool

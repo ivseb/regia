@@ -265,8 +265,8 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := d.validate(); err != nil {
 		return err
 	}
-	// Dati bloccati dopo la fase (dati_modifica.go): per tutti, amministratore compreso.
-	if err := s.checkLocks(ctx, tx, el, d); err != nil {
+	// Dati bloccati dopo la fase (dati_modifica.go): per tutti tranne chi amministra, d'ufficio.
+	if err := engine.LockedByAdmin(ctx, tx, actor, el, s.checkLocks(ctx, tx, el, d), false); err != nil {
 		return err
 	}
 	chk, err := s.checkChange(ctx, tx, el.ID, &d)

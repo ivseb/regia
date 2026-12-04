@@ -18,6 +18,8 @@ export type FieldLock = {
   requester?: boolean;
   /** Campo personalizzato (altrimenti un dato del modulo). */
   field?: boolean;
+  /** Chi guarda amministra l'organizzazione: lo modifica lo stesso, d'ufficio (engine/ufficio.go). */
+  by_admin?: boolean;
 };
 
 /** Il «modificabile fino a» di un campo o di un dato del tipo. */

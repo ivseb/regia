@@ -533,8 +533,10 @@ func TestRequirements(t *testing.T) {
 		man.do("POST", cellPath(r, repKey)+"/ready", map[string]any{}, http.StatusOK)
 	}
 	comp := rowsOf(matrix(man, brKey, ""))["Fornitori ICT censiti nel registro/"]
-	// Verifica il team Compliance: nessuno dei membri di prova; l'amministratore non è nel gruppo.
-	admin.do("POST", cellPath(comp, repKey)+"/verify", map[string]any{"outcome": "verified", "note": "x"}, http.StatusForbidden)
+	// Verifica il team Compliance: nessuno dei membri di prova. L'amministratore, che non è nel gruppo,
+	// verificherebbe d'ufficio solo con la motivazione (engine/ufficio.go).
+	sec1.do("POST", cellPath(comp, repKey)+"/verify", map[string]any{"outcome": "verified", "note": "x"}, http.StatusForbidden)
+	admin.do("POST", cellPath(comp, repKey)+"/verify", map[string]any{"outcome": "verified"}, http.StatusUnprocessableEntity)
 	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "requisiti_da_verificare: 2 pronto_al_rilascio: no", "element": repKey}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti di REP prima della verifica di progetto: %v", chk["facts"])
 	}
