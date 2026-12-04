@@ -250,8 +250,14 @@ type renovateFile struct {
 	InternalChecksFilter string         `json:"internalChecksFilter,omitempty"`
 	PRConcurrentLimit    int            `json:"prConcurrentLimit,omitempty"`
 	Automerge            bool           `json:"automerge"`
-	DependencyDashboard  bool           `json:"dependencyDashboard"`
+	DependencyDashboard  renovateDash   `json:"dependencyDashboard"`
 	PackageRules         []renovateRule `json:"packageRules"`
+}
+
+// renovateDash: la Dependency Dashboard come oggetto. Renovate considera superato il booleano
+// ("dependencyDashboard": true) e chiede di migrarlo a {"enabled": true}.
+type renovateDash struct {
+	Enabled bool `json:"enabled"`
 }
 
 func bp(b bool) *bool { return &b }
@@ -293,7 +299,7 @@ func RenderRenovate(p RenovatePolicy, crit string, locks []string) []byte {
 			"questo file si riallinea con una pull request.", critName[crit]),
 		Extends:             []string{"config:recommended"},
 		Automerge:           false,
-		DependencyDashboard: true,
+		DependencyDashboard: renovateDash{Enabled: true},
 		PackageRules:        []renovateRule{},
 	}
 	if p.Schedule != "any" {

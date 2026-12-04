@@ -25,6 +25,11 @@ func TestRenderRenovateDeterministico(t *testing.T) {
 	if f["minimumReleaseAge"] != "14 days" || strings.Contains(string(a), `"automerge": true`) {
 		t.Fatalf("criticità alta: %s", a)
 	}
+	// La Dependency Dashboard come oggetto: il booleano Renovate lo considera superato e apre
+	// una pull request di «Config Migration».
+	if d, _ := f["dependencyDashboard"].(map[string]any); d == nil || d["enabled"] != true {
+		t.Fatalf("dependencyDashboard non è {\"enabled\": true}: %v", f["dependencyDashboard"])
+	}
 	low := RenderRenovate(p, "low", nil)
 	if !strings.Contains(string(low), `"automerge": true`) || strings.Contains(string(low), "matchPackageNames") {
 		t.Fatalf("criticità bassa: %s", low)
