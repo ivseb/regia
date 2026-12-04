@@ -18,11 +18,11 @@ export default {
   "lavoro.cabina.plafond": "Plafond {name}: {envelope} · stanziato {allocated} · residuo {residual}",
   "lavoro.cabina.src.allocation": "Residuo dello stanziamento di {unit}, {period}: {amount}.",
   "lavoro.cabina.src.fiscalYear": "Budget dell'esercizio {name}, collegato alla Finanza.",
-  "lavoro.cabina.src.plafond": "Si parte dal residuo del plafond dell'esercizio {name} ({amount}): la graduatoria non è ancora collegata alla Finanza.",
+  "lavoro.cabina.src.plafond": "Si parte dal residuo del plafond dell'esercizio {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
   "lavoro.cabina.src.manual": "Valore impostato a mano.",
   "lavoro.cabina.src.simulation": "Simulazione: il budget salvato non cambia.",
   "lavoro.cabina.src.none": "Nessun budget: scrivilo o collega un esercizio in Finanza.",
-  "lavoro.cabina.src.link": "Collega la graduatoria al plafond",
+  "lavoro.cabina.src.link": "Collega il Portafoglio al plafond",
   "lavoro.cabina.src.usePlafond": "Usa il residuo del plafond ({amount})",
 
   // Esito

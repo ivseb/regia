@@ -141,13 +141,9 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
           </div>
         </details>
       )}
-      {empty && (
-        <p className="m-0 text-[12.5px] text-muted">
-          {t("budget.reqfin.empty")}
-          {d.can_edit ? ` ${t("budget.reqfin.emptyEdit")}` : ""}
-        </p>
-      )}
-      <RequestBudget detail={detail} />
+      {/* Con i dettagli visibili la frase «non ha ancora un budget» sta nel riquadro «Attinge da» (una volta sola). */}
+      {empty && !d.can_see_details && <p className="m-0 text-[12.5px] text-muted">{t("budget.reqfin.empty")}</p>}
+      <RequestBudget detail={detail} hasBudget={d.budgets.some((b) => b.status !== "superseded")} />
       {d.can_see_details && <RequestBudgetSource elementKey={key} />}
     </section>
   );

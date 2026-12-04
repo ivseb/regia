@@ -652,7 +652,6 @@ export default {
   "budget.reqfin.detail": "Dettaglio",
   "budget.reqfin.eac": "EAC",
   "budget.reqfin.empty": "Nessun budget né costo registrato.",
-  "budget.reqfin.emptyEdit": "Si impostano dalla pagina Finanza.",
   "budget.reqfin.estimate": "Preventivo",
   "budget.reqfin.estimateNote": "stima della domanda",
   "budget.reqfin.evOn": "Earned value attivo",

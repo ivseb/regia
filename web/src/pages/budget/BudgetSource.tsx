@@ -121,15 +121,20 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
           )}
         </p>
       )}
-      {!selectedId && !hidden && opts.data && !opts.isPending && opts.data.auto_reason && (
+      {!selectedId && !hidden && opts.data && !opts.isPending && opts.data.auto_reason && items.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto-reason">{t(`accordatura2.b.link.${opts.data.auto_reason}` as Key)}</p>
       )}
       {hidden && <p className="m-0 text-[12.5px] text-muted">{t("budget.link.hiddenHelp")}</p>}
       {!editable && !hidden && canWrite === false && <p className="m-0 text-[12px] text-muted">{t("budget.link.readOnly")}</p>}
       {editable && !selectedId && !opts.isPending && (
-        <p className="m-0 text-[12px] text-muted">
-          {!edit && !element ? t("budget.link.needsElement") : items.length === 0 ? t("budget.link.noOptions") : t("budget.link.help")}
-        </p>
+        // Con nodi sceglibili ma nessuno proposto basta la frase del motivo; senza nodi una sola frase, che dice la verità.
+        !edit && !element ? (
+          <p className="m-0 text-[12px] text-muted">{t("budget.link.needsElement")}</p>
+        ) : items.length === 0 ? (
+          <p className="m-0 text-[12px] text-muted" data-testid="link-no-nodes">{t("accordatura3.c.link.noNodes")}</p>
+        ) : !opts.data?.auto_reason ? (
+          <p className="m-0 text-[12px] text-muted">{t("budget.link.help")}</p>
+        ) : null
       )}
       {sel && (
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5" data-testid="link-numbers">

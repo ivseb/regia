@@ -651,7 +651,6 @@ export default {
   "budget.reqfin.detail": "Details",
   "budget.reqfin.eac": "EAC",
   "budget.reqfin.empty": "No budget or cost recorded.",
-  "budget.reqfin.emptyEdit": "You set them up from the Finance page.",
   "budget.reqfin.estimate": "Estimate",
   "budget.reqfin.estimateNote": "estimate on the request",
   "budget.reqfin.evOn": "Earned value on",

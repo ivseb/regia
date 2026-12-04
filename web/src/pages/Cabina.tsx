@@ -469,17 +469,18 @@ function RankList(props: {
   return (
     <section aria-label={t("lavoro.cabina.ranking")} className="flex flex-col gap-1">
       <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.ranking")}</h2>
+      <div className="min-w-0 overflow-x-auto">
       <table className="w-full border-collapse tabular" data-cabina-ranking>
         <thead>
           <tr className="label h-9 text-left">
             <th scope="col" className="w-10 pr-2">#</th>
-            <th scope="col" className="px-2">{t("budget.rank.col.request")}</th>
-            <th scope="col" className="hidden px-2 md:table-cell">{t("budget.rank.col.score")}</th>
-            <th scope="col" className="hidden px-2 text-right md:table-cell">{t("budget.rank.col.estimate")}</th>
-            <th scope="col" className="hidden px-2 text-right xl:table-cell" title={t("budget.rank.col.valueHint")}>{t("budget.rank.col.value")}</th>
-            <th scope="col" className="hidden px-2 lg:table-cell">{t("budget.rank.col.due")}</th>
-            <th scope="col" className="hidden px-2 text-right xl:table-cell">{t("budget.rank.col.cumulative")}</th>
-            <th scope="col" className="hidden px-2 lg:table-cell">{t("lavoro.cabina.col.dates")}</th>
+            <th scope="col" className="md:min-w-[300px] px-2">{t("budget.rank.col.request")}</th>
+            <th scope="col" className="w-px whitespace-nowrap hidden px-2 md:table-cell">{t("budget.rank.col.score")}</th>
+            <th scope="col" className="w-px whitespace-nowrap hidden px-2 text-right md:table-cell">{t("budget.rank.col.estimate")}</th>
+            <th scope="col" className="hidden w-px whitespace-nowrap px-2 text-right xl:table-cell" title={t("budget.rank.col.valueHint")}>{t("budget.rank.col.value")}</th>
+            <th scope="col" className="w-px whitespace-nowrap hidden px-2 lg:table-cell">{t("budget.rank.col.due")}</th>
+            <th scope="col" className="w-px whitespace-nowrap hidden px-2 text-right xl:table-cell">{t("budget.rank.col.cumulative")}</th>
+            <th scope="col" className="w-px whitespace-nowrap hidden px-2 lg:table-cell">{t("lavoro.cabina.col.dates")}</th>
             <th scope="col" className="w-12 pl-2"><span className="sr-only">{t("lavoro.cabina.col.load")}</span></th>
           </tr>
         </thead>
@@ -492,6 +493,13 @@ function RankList(props: {
             const over = overloadOf(it, i);
             cumulative += it.estimate_cents ?? 0;
             const [lo, hi] = bounds(it);
+            // Il motivo delle frecce spente: lo dicono il title e il nome accessibile.
+            const upOff = i + 1 <= lo;
+            const downOff = i + 1 >= hi;
+            const upWhy = upOff ? t(lo > 1 ? "accordatura3.c.row.plainUp" : "accordatura3.c.row.firstUp") : undefined;
+            const downWhy = downOff ? t(props.mandatoryFirst && it.is_mandatory && hi < items.length ? "accordatura3.c.row.mandatoryDown" : "accordatura3.c.row.plainDown") : undefined;
+            const upLabel = t("accordatura2.b.row.up", { key: it.key, n: i + 1 });
+            const downLabel = t("accordatura2.b.row.down", { key: it.key, n: i + 1 });
             return (
               <Fragment key={it.id}>
                 {i === cut && cutRow(`cut-${i}`)}
@@ -509,8 +517,9 @@ function RankList(props: {
                           <button
                             type="button"
                             className="flex h-5 w-6 items-center justify-center text-muted hover:text-fg disabled:opacity-30"
-                            aria-label={t("accordatura2.b.row.up", { key: it.key, n: i + 1 })}
-                            disabled={i + 1 <= lo}
+                            aria-label={upWhy ? `${upLabel}. ${upWhy}` : upLabel}
+                            title={upWhy ?? upLabel}
+                            disabled={upOff}
                             onClick={() => props.onMove(it, i)}
                           >
                             ▲
@@ -518,8 +527,9 @@ function RankList(props: {
                           <button
                             type="button"
                             className="flex h-5 w-6 items-center justify-center text-muted hover:text-fg disabled:opacity-30"
-                            aria-label={t("accordatura2.b.row.down", { key: it.key, n: i + 1 })}
-                            disabled={i + 1 >= hi}
+                            aria-label={downWhy ? `${downLabel}. ${downWhy}` : downLabel}
+                            title={downWhy ?? downLabel}
+                            disabled={downOff}
                             onClick={() => props.onMove(it, i + 2)}
                           >
                             ▼
@@ -529,7 +539,7 @@ function RankList(props: {
                       {it.position}
                     </span>
                   </td>
-                  <td className="max-w-0 px-2 py-2">
+                  <td className="md:min-w-[300px] px-2 py-2">
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <Link to="/e/$key" params={{ key: it.key }} className={`min-w-0 font-medium break-words no-underline hover:underline ${out ? "text-muted" : "text-fg"}`}>
                         {it.title}
@@ -630,6 +640,7 @@ function RankList(props: {
           {cut === items.length && cutRow("cut-end")}
         </tbody>
       </table>
+      </div>
       <p className="sr-only" aria-live="polite">
         {t("budget.rank.cut.sr", { cut, total: items.length })}
       </p>
