@@ -253,7 +253,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	av.ActionID, av.Action, av.Engine = &a.ID, a.Name, a.Engine
 	switch {
-	case len(a.Sealed) == 0:
+	case !a.canTrigger():
 		av.State = "read_only"
 	case len(a.Approved) == 0:
 		av.State = "unapproved"
@@ -308,20 +308,23 @@ type OpsFileView struct {
 
 // OpsActionView è un'azione del catalogo, senza la credenziale (solo se è impostata).
 type OpsActionView struct {
-	ID            string        `json:"id"`
-	Kind          string        `json:"kind"`
-	Name          string        `json:"name"`
-	Engine        string        `json:"engine"`
-	IntegrationID *string       `json:"integration_id"`
-	Integration   *string       `json:"integration"`
-	Workflow      string        `json:"workflow"`
-	Ref           string        `json:"ref"`
-	Revision      int           `json:"revision"`
-	Enabled       bool          `json:"enabled"`
-	TriggerSet    bool          `json:"trigger_set"`
-	TriggerSetAt  *time.Time    `json:"trigger_set_at"`
-	Approved      []OpsSHAView  `json:"approved"`
-	Files         []OpsFileView `json:"files"`
+	ID            string     `json:"id"`
+	Kind          string     `json:"kind"`
+	Name          string     `json:"name"`
+	Engine        string     `json:"engine"`
+	IntegrationID *string    `json:"integration_id"`
+	Integration   *string    `json:"integration"`
+	Workflow      string     `json:"workflow"`
+	Ref           string     `json:"ref"`
+	Revision      int        `json:"revision"`
+	Enabled       bool       `json:"enabled"`
+	TriggerSet    bool       `json:"trigger_set"`
+	TriggerSetAt  *time.Time `json:"trigger_set_at"`
+	// TriggerVia: da dove viene la credenziale di avvio: token (dell'azione), app (la GitHub App
+	// «azioni» dell'integrazione), vuoto (nessuna: sola lettura).
+	TriggerVia string        `json:"trigger_via"`
+	Approved   []OpsSHAView  `json:"approved"`
+	Files      []OpsFileView `json:"files"`
 	// State: ready, read_only (manca la credenziale), unapproved (nessun contenuto approvato),
 	// blocked (su almeno un servizio il file è cambiato), disabled (spenta).
 	State     string    `json:"state"`
@@ -332,12 +335,12 @@ type OpsActionView struct {
 
 func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionView, error) {
 	var v OpsActionView
-	var sealed bool
+	var sealed, viaApp bool
 	err := tx.QueryRow(ctx, `select a.id::text, a.kind, a.name, a.engine, a.integration_id::text, i.name, a.workflow, a.ref, a.revision, a.enabled,
-		a.trigger_secret_enc is not null, a.trigger_set_at, a.created_at, a.updated_at
+		a.trigger_secret_enc is not null, a.trigger_set_at, a.created_at, a.updated_at, coalesce(`+integrationTriggerSQL+`, false)
 		from ops_actions a left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id where a.id::text = $1`, id).
 		Scan(&v.ID, &v.Kind, &v.Name, &v.Engine, &v.IntegrationID, &v.Integration, &v.Workflow, &v.Ref, &v.Revision, &v.Enabled, &sealed, &v.TriggerSetAt,
-			&v.CreatedAt, &v.UpdatedAt)
+			&v.CreatedAt, &v.UpdatedAt, &viaApp)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -345,6 +348,12 @@ func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionV
 		return nil, err
 	}
 	v.TriggerSet = sealed
+	switch {
+	case sealed:
+		v.TriggerVia = "token"
+	case viaApp:
+		v.TriggerVia = "app"
+	}
 	v.Approved, v.Files = []OpsSHAView{}, []OpsFileView{}
 	rows, err := tx.Query(ctx, `select s.sha, s.note, m.display_name, s.approved_at from ops_action_shas s
 		left join members m on m.tenant_id = s.tenant_id and m.id = s.approved_by where s.action_id = $1 order by s.approved_at desc`, v.ID)
@@ -376,7 +385,7 @@ func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionV
 	switch {
 	case !v.Enabled:
 		v.State = "disabled"
-	case !v.TriggerSet:
+	case v.TriggerVia == "":
 		v.State = "read_only"
 	case len(v.Approved) == 0:
 		v.State = "unapproved"
@@ -431,7 +440,7 @@ func (o *Ops) Catalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*OpsC
 		out.Items = append(out.Items, *v)
 	}
 	if out.CanManage {
-		rows, err := tx.Query(ctx, "select id::text, name, kind from integrations where kind in ('github','gitlab') order by kind, lower(name)")
+		rows, err := tx.Query(ctx, "select id::text, name, kind from integrations where kind in ('github','gitlab','gitea') order by kind, lower(name)")
 		if err != nil {
 			return nil, err
 		}

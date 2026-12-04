@@ -1,0 +1,85 @@
+// «Prepara le vulnerabilità» (internal/modules/devsecops/prepare.go, pages/vulnerabilita/Prepara.tsx):
+// dalla pagina Vulnerabilità si apre la lista di controllo; un'applicazione con un rilascio che ha
+// SBOM e scansione mostra quel passo fatto e la scansione settimanale da fare; il pulsante del
+// passo porta alla pagina dei token; la pagina non ha violazioni gravi di accessibilità.
+import { test, expect, type Page } from "@playwright/test";
+import { createRequire } from "node:module";
+import { apiAs, call, login, uniq } from "./fixtures";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+test.use({ bypassCSP: true });
+
+/** Violazioni gravi (serious, critical) delle regole WCAG 2.1 A e AA dentro un elemento. */
+async function axeSerious(page: Page, selector: string): Promise<{ id: string; targets: string[][] }[]> {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async (sel) => {
+    // @ts-expect-error axe è globale dopo addScriptTag
+    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    return r.violations
+      .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+  }, selector);
+}
+
+test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i passi, il pulsante porta alla pagina giusta", async ({ page, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
+  const code = `PV${tag}`;
+  const name = uniq("Inventario");
+  const svc = `inventario-${tag.toLowerCase()}`;
+
+  // --- Dati: un'applicazione con un servizio rilasciato tre giorni fa, con SBOM e scansione.
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  const imp = await call<{ created: number }>(req, "POST", "/api/v1/architecture/applications/import", {
+    csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};media;no;nessuno;Team ${code};\n`,
+  });
+  expect(imp.created, "applicazione importata").toBe(1);
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  const service = { name: svc, repository: `shop/${svc}`, application: code };
+  const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at });
+  await call(ci, "POST", "/api/v1/devsecops/sboms", {
+    format: "regia.devsecops/v1", service, version: "1.0.0",
+    document: { bomFormat: "CycloneDX", specVersion: "1.5", components: [{ type: "library", name: "lodash", version: "4.17.20", purl: "pkg:npm/lodash@4.17.20" }] },
+  });
+  await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
+    format: "regia.devsecops/v1", service, version: "1.0.0", scanner: "grype", scanned_at: at,
+    vulnerabilities: [{ id: `CVE-2026-8${tag.replace(/\D/g, "").padEnd(4, "7").slice(0, 4)}`, severity: "high", package: "lodash", version: "4.17.20", layer: "app" }],
+  });
+  await ci.dispose();
+
+  // --- Dalla pagina Vulnerabilità alla lista di controllo.
+  await login(page, "admin");
+  await page.goto("/devsecops/vulnerabilita");
+  await page.getByTestId("vai-prepara").click();
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\/prepara$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Prepara le vulnerabilità" })).toBeVisible();
+  await expect(page.getByTestId("prepara-riepilogo")).toContainText("applicazion");
+
+  // --- L'applicazione con i cinque passi: rilascio fatto, scansione settimanale da fare.
+  const app = page.getByTestId("prepara-app").filter({ hasText: name });
+  await expect(app).toHaveCount(1);
+  await expect(app.getByTestId("prepara-passo")).toHaveCount(5);
+  await expect(app.locator('[data-passo="release_scan"]')).toHaveAttribute("data-stato", "done");
+  const settimanale = app.locator('[data-passo="weekly_scan"]');
+  await expect(settimanale).toHaveAttribute("data-stato", "todo");
+  await expect(settimanale).toContainText("Finora sono arrivate solo le scansioni fatte al rilascio.");
+
+  // --- Solo quelle con qualcosa da fare: l'applicazione resta.
+  await page.getByLabel("Solo quelle con qualcosa da fare").check();
+  await expect(app).toHaveCount(1);
+
+  // --- I dettagli tecnici sono ripiegati; l'esempio per il job settimanale è lì dentro.
+  const tecnici = settimanale.locator("details").first();
+  await expect(tecnici).not.toHaveAttribute("open", /.*/);
+  await tecnici.locator("summary").click();
+  await expect(tecnici).toContainText("/api/v1/devsecops/vuln-reports");
+
+  await page.waitForLoadState("networkidle");
+  expect(await axeSerious(page, '[data-testid="prepara-vulnerabilita"]'), "accessibilità della pagina").toEqual([]);
+
+  // --- Il pulsante del passo porta alla pagina dei token personali.
+  await settimanale.getByRole("link", { name: "Crea il token per il CI" }).click();
+  await expect(page).toHaveURL(/\/profilo$/);
+});

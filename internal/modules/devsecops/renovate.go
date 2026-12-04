@@ -632,6 +632,8 @@ type RenovateServiceView struct {
 	Proposals  []RenovateProposal `json:"proposals"`
 	// PullRequestRepo: il repository su cui un connettore può aprire la pull request (nil: si copia il file).
 	PullRequestRepo *string `json:"pull_request_repository"`
+	// PullRequestVia: il connettore che apre la pull request (github o gitea; vuoto: nessuno).
+	PullRequestVia string `json:"pull_request_via"`
 	// CanPropose: l'utente può proporre la configurazione (sicurezza o referente del team owner).
 	CanPropose bool `json:"can_propose"`
 }
@@ -691,18 +693,24 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	}); err != nil {
 		return nil, err
 	}
-	// Il connettore che può aprire la pull request: un repository GitHub attivo con lo stesso nome.
+	// Il connettore che può aprire la pull request: un repository GitHub o Gitea attivo con lo
+	// stesso nome; prima quello del provider del servizio, poi GitHub.
 	if si.Repository != nil && *si.Repository != "" {
-		var full string
-		err := tx.QueryRow(ctx, `select r.full_name from connector_repositories r
-			join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind = 'github'
-			where lower(r.full_name) = lower($1) and r.missing_since is null and not r.archived limit 1`, *si.Repository).Scan(&full)
+		var full, kind string
+		provider := ""
+		if si.Provider != nil {
+			provider = *si.Provider
+		}
+		err := tx.QueryRow(ctx, `select r.full_name, i.kind from connector_repositories r
+			join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind in ('github', 'gitea')
+			where lower(r.full_name) = lower($1) and r.missing_since is null and not r.archived
+			order by (i.kind = $2) desc, (i.kind = 'github') desc limit 1`, *si.Repository, provider).Scan(&full, &kind)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 		case err != nil:
 			return nil, err
 		default:
-			v.PullRequestRepo = &full
+			v.PullRequestRepo, v.PullRequestVia = &full, kind
 		}
 	}
 	if v.CanPropose, err = mayActOnApp(ctx, tx, actor, si.AppID); err != nil {
@@ -791,6 +799,13 @@ var updateTypes = []string{"patch", "minor", "major", "digest", "pin", "lockfile
 
 // PushDependencyUpdates riceve gli aggiornamenti aperti di un servizio.
 func (s *Service) PushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DependencyUpdatesInput) (*Receipt, error) {
+	return s.pushDependencyUpdates(ctx, tx, actor, in, false)
+}
+
+// pushDependencyUpdates: sameEngine limita la chiusura degli assenti agli aggiornamenti dello
+// stesso motore (i connettori mandano un elenco per motore: updates_ingest.go); senza, come il
+// CI, si chiudono tutti quelli del servizio che mancano dall'invio.
+func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DependencyUpdatesInput, sameEngine bool) (*Receipt, error) {
 	if len(in.Updates) > maxDependencyUpdates {
 		return nil, engine.InvalidParams("validation.devsecops.updates_too_many", "updates", map[string]any{"max": maxDependencyUpdates},
 			"al massimo %d aggiornamenti per invio", maxDependencyUpdates)
@@ -867,8 +882,9 @@ func (s *Service) PushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 		}
 		refs = append(refs, u.ref)
 	}
-	if _, err := tx.Exec(ctx, `update dependency_updates set closed_at = $3 where service_id = $1 and closed_at is null and not (ref = any($2::text[]))`,
-		ref.ID, refs, at); err != nil {
+	if _, err := tx.Exec(ctx, `update dependency_updates set closed_at = $3 where service_id = $1 and closed_at is null and not (ref = any($2::text[]))
+		and (not $4::bool or engine = $5)`,
+		ref.ID, refs, at, sameEngine, engineName); err != nil {
 		return nil, err
 	}
 	if in.Config != nil {

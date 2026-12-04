@@ -17,12 +17,14 @@ import (
 
 // PullRequest è una pull request del finto GitHub.
 type PullRequest struct {
-	Number    int
-	Title     string
-	Body      string
-	Head      string
-	Base      string
-	State     string // open | closed
+	Number int
+	Title  string
+	Body   string
+	Head   string
+	Base   string
+	State  string // open | closed
+	// Author è il login di chi l'ha aperta (vuoto: regia-finto[bot], la App).
+	Author    string
 	Merged    bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -99,7 +101,11 @@ func (s *Server) mayWrite(w http.ResponseWriter, r *http.Request, perm string) b
 	tok := bearer(r)
 	s.mu.Lock()
 	_, inst := s.tokens[tok]
-	ok := s.PATs[tok] || (inst && s.Permissions[perm] == "write")
+	perms := s.Permissions
+	if p, ok := s.tokenPerms[tok]; ok {
+		perms = p // token di una App creata con il manifest (apps.go)
+	}
+	ok := s.PATs[tok] || (inst && perms[perm] == "write")
 	s.mu.Unlock()
 	if !ok {
 		jsonError(w, http.StatusForbidden, "Resource not accessible by integration")
@@ -216,7 +222,48 @@ func (s *Server) pullJSON(rp *Repo, p *PullRequest) map[string]any {
 	full := rp.Owner + "/" + rp.Name
 	return map[string]any{"number": p.Number, "title": p.Title, "body": p.Body, "state": p.State, "merged": p.Merged,
 		"html_url": fmt.Sprintf("https://github.example.test/%s/pull/%d", full, p.Number), "created_at": p.CreatedAt, "updated_at": p.UpdatedAt,
-		"closed_at": p.ClosedAt, "merged_at": p.MergedAt, "head": map[string]any{"ref": p.Head}, "base": map[string]any{"ref": p.Base}}
+		"closed_at": p.ClosedAt, "merged_at": p.MergedAt, "head": map[string]any{"ref": p.Head}, "base": map[string]any{"ref": p.Base},
+		"user": map[string]any{"login": cmpOr(p.Author, "regia-finto[bot]")}}
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// AddPull apre una pull request a nome di author (per esempio renovate[bot]) dal branch head
+// verso il ramo principale, senza controlli sui branch; restituisce il numero.
+func (s *Server) AddPull(full, author, title, head, body string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rp := s.repos[full]
+	now := s.Now().UTC()
+	p := &PullRequest{Number: len(rp.Pulls) + 1, Title: title, Body: body, Head: head, Base: rp.DefaultBranch, State: "open", Author: author, CreatedAt: now, UpdatedAt: now}
+	rp.Pulls = append(rp.Pulls, p)
+	return p.Number
+}
+
+// listPulls: GET /pulls?state=open|closed|all (dalla più recente).
+func (s *Server) listPulls(w http.ResponseWriter, r *http.Request) {
+	rp := s.find(w, r)
+	if rp == nil {
+		return
+	}
+	state := cmpOr(r.URL.Query().Get("state"), "open")
+	s.mu.Lock()
+	var out []map[string]any
+	for i := len(rp.Pulls) - 1; i >= 0; i-- {
+		if p := rp.Pulls[i]; state == "all" || p.State == state {
+			out = append(out, s.pullJSON(rp, p))
+		}
+	}
+	s.mu.Unlock()
+	if out == nil {
+		out = []map[string]any{}
+	}
+	paginate(w, r, out)
 }
 
 // createPull: POST /pulls.

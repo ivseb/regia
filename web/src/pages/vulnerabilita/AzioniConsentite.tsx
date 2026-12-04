@@ -33,15 +33,21 @@ const STATE_HINT: Record<ActionState, (n: number) => string> = {
 const ENGINE_NAME: Record<string, string> = {
   github: "GitHub Actions", // i18n-ok: nome del prodotto
   gitlab: "GitLab CI", // i18n-ok: nome del prodotto
+  get gitea() { return tr("gitea.operazioni.motore"); },
   get simulated() { return tr("vulnerabilita.op.motore.simulated"); },
 };
 const FILE_ESEMPIO: Record<string, string> = {
   github: ".github/workflows/regia.yml", // i18n-ok: percorso di file
   gitlab: ".gitlab-ci.yml", // i18n-ok: percorso di file
+  gitea: ".gitea/workflows/regia-rescan.yml", // i18n-ok: percorso di file
   simulated: "regia.yml",
 };
 
 const KEY = ["ops-catalog"];
+
+/** La spiegazione della credenziale di avvio: su Gitea un token con scrittura sul repository. */
+const credenzialeHint = (engine: string | undefined) =>
+  engine === "gitea" ? tr("gitea.operazioni.credenziale_hint") : tr("vulnerabilita.op.azione.credenziale_hint");
 
 export function AzioniConsentite() {
   const q = useQuery({ queryKey: KEY, queryFn: opsApi.catalog });
@@ -113,7 +119,8 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
         <dd className="m-0 font-mono">{a.ref}</dd>
         <dt className="label text-muted">{tr("vulnerabilita.op.azione.credenziale")}</dt>
         <dd className="m-0" data-testid="credenziale">
-          {a.trigger_set ? tr("vulnerabilita.op.azione.credenziale_si", { when: a.trigger_set_at ? ago(a.trigger_set_at) : "" }) : tr("vulnerabilita.op.azione.credenziale_no")}
+          {a.trigger_set ? tr("vulnerabilita.op.azione.credenziale_si", { when: a.trigger_set_at ? ago(a.trigger_set_at) : "" })
+            : a.trigger_via === "app" ? tr("gitea.operazioni.credenziale_app") : tr("vulnerabilita.op.azione.credenziale_no")}
         </dd>
       </dl>
 
@@ -156,7 +163,8 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
             <label className="flex max-w-md flex-col gap-1">
               <span className="label">{a.trigger_set ? tr("vulnerabilita.op.azione.sostituisci_credenziale") : tr("vulnerabilita.op.azione.imposta_credenziale")}</span>
               <input className="field font-mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
-              <span className="text-[12px] text-muted">{tr("vulnerabilita.op.azione.credenziale_hint")}</span>
+              <span className="text-[12px] text-muted">{credenzialeHint(a.engine)}</span>
+              {a.trigger_via === "app" && !a.trigger_set && <span className="text-[12px] text-muted">{tr("gitea.operazioni.credenziale_app_hint")}</span>}
             </label>
             {a.engine === "simulated" && (
               <label className="flex max-w-xs flex-col gap-1">
@@ -240,7 +248,7 @@ function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="label">{tr("vulnerabilita.op.azione.imposta_credenziale")}</span>
           <input className="field font-mono" type="password" autoComplete="off" value={x.trigger_token} onChange={(e) => set({ trigger_token: e.target.value })} />
-          <span className="text-[12px] text-muted">{tr("vulnerabilita.op.azione.credenziale_hint")}</span>
+          <span className="text-[12px] text-muted">{credenzialeHint(x.engine)}</span>
         </label>
       </div>
       <ErrorNote error={m.error} />

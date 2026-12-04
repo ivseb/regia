@@ -253,6 +253,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: GTIntegration; 
   const [priv, setPriv] = useState(c?.private_network ?? false);
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [archived, setArchived] = useState(c?.include_archived ?? false);
+  const [authors, setAuthors] = useState((c?.update_authors ?? []).join("\n"));
   const [active, setActive] = useState(it?.active ?? true);
   const [byRepo, setByRepo] = useState((c?.repositories ?? []).length > 0 && (c?.owners ?? []).length === 0);
   const save = useInvioUnico({
@@ -261,6 +262,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: GTIntegration; 
         name, active, base_url: baseURL, owners: byRepo ? [] : lines(owners), repositories: byRepo ? lines(repos) : [],
         token: token || undefined, webhook_secret: hook || undefined, interval_minutes: Number(interval) || 30, profile_id: profileID,
         verdict_check: verdict, release_environment: env, private_network: priv, ca_certificate: ca, include_archived: archived,
+        update_authors: lines(authors),
       };
       if (it) {
         await giteaApi.update(it.id, body);
@@ -354,6 +356,17 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: GTIntegration; 
           <input className="field font-mono" placeholder="prod" /* i18n-ok: valore d'esempio */ value={env} aria-invalid={bad("release_environment")} onChange={(e) => setEnv(e.target.value)} />
         </label>
       </div>
+      <label className="flex flex-col gap-1.5">
+        <span className="label">{t("aggiornamenti.robot.authors")}</span>
+        <textarea
+          className="field min-h-12 font-mono text-[12px]"
+          placeholder={t("aggiornamenti.robot.authorsPh")}
+          value={authors}
+          aria-invalid={bad("update_authors")}
+          onChange={(e) => setAuthors(e.target.value)}
+        />
+        <span className="text-[12px] text-muted">{t("aggiornamenti.robot.authorsHelp")}</span>
+      </label>
       <details className="flex flex-col gap-3">
         <summary className="cursor-pointer text-muted">{t("altro.gitea.advanced")}</summary>
         <div className="mt-3 flex flex-col gap-3">

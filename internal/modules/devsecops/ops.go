@@ -68,7 +68,8 @@ type OpsCall struct {
 	Workflow      string
 	Ref           string
 	Revision      int
-	// Token è la credenziale di avvio (solo per Dispatch).
+	// Token è la credenziale di avvio (solo per Dispatch). Vuoto: il motore usa la credenziale di
+	// avvio dell'integrazione (la GitHub App «azioni»), se c'è.
 	Token  string
 	Inputs map[string]string
 }
@@ -95,7 +96,7 @@ type Ops struct {
 	engines map[string]OpsEngine
 }
 
-// NewOps prepara le operazioni con i motori disponibili (github, gitlab, simulated).
+// NewOps prepara le operazioni con i motori disponibili (github, gitlab, gitea, simulated).
 func (s *Service) NewOps(box *secretbox.Box, engines map[string]OpsEngine) *Ops {
 	if box == nil {
 		box = secretbox.Random()
@@ -106,7 +107,7 @@ func (s *Service) NewOps(box *secretbox.Box, engines map[string]OpsEngine) *Ops 
 // Engines sono i motori disponibili, in ordine.
 func (o *Ops) Engines() []string {
 	out := []string{}
-	for _, e := range []string{"github", "gitlab", "simulated"} {
+	for _, e := range []string{"github", "gitlab", "gitea", "simulated"} {
 		if o.engines[e] != nil {
 			out = append(out, e)
 		}
@@ -228,6 +229,9 @@ func (o *Ops) cleanAction(ctx context.Context, tx pgx.Tx, in *OpsActionInput) er
 	}
 	if in.Engine == "github" && !strings.HasPrefix(in.Workflow, ".github/workflows/") {
 		return engine.InvalidCode("validation.devsecops.ops_workflow", "workflow", "su GitHub il workflow sta in .github/workflows/")
+	}
+	if in.Engine == "gitea" && !strings.HasPrefix(in.Workflow, ".gitea/workflows/") && !strings.HasPrefix(in.Workflow, ".github/workflows/") {
+		return engine.InvalidCode("validation.devsecops.ops_workflow", "workflow", "su Gitea il workflow sta in .gitea/workflows/ (o .github/workflows/)")
 	}
 	in.Ref = strings.TrimSpace(in.Ref)
 	if !refRe.MatchString(in.Ref) || strings.Contains(in.Ref, "..") {
@@ -407,14 +411,25 @@ type opsAction struct {
 	Enabled                               bool
 	Sealed                                []byte
 	Approved                              []string
+	// AppTrigger: l'integrazione ha la sua credenziale di avvio (la GitHub App «azioni»), che vale
+	// quando l'azione non ha un token suo.
+	AppTrigger bool
 }
+
+// canTrigger dice se l'azione ha una credenziale per avviare: il suo token o quella dell'integrazione.
+func (a *opsAction) canTrigger() bool { return len(a.Sealed) > 0 || a.AppTrigger }
+
+// integrationTriggerSQL dice se l'integrazione i ha una credenziale di avvio sua (la GitHub App
+// «azioni», nella configurazione del connettore: internal/modules/devsecops/connectors/github).
+const integrationTriggerSQL = `coalesce(i.config->>'actions_installation_id', '') <> ''`
 
 func (o *Ops) loadAction(ctx context.Context, tx pgx.Tx, id string) (*opsAction, error) {
 	var a opsAction
-	err := tx.QueryRow(ctx, `select id::text, kind, name, engine, workflow, ref, integration_id::text, revision, enabled, trigger_secret_enc,
-		coalesce((select array_agg(sha order by sha) from ops_action_shas s where s.tenant_id = a.tenant_id and s.action_id = a.id), '{}')
-		from ops_actions a where id::text = $1`, id).
-		Scan(&a.ID, &a.Kind, &a.Name, &a.Engine, &a.Workflow, &a.Ref, &a.IntegrationID, &a.Revision, &a.Enabled, &a.Sealed, &a.Approved)
+	err := tx.QueryRow(ctx, `select a.id::text, a.kind, a.name, a.engine, a.workflow, a.ref, a.integration_id::text, a.revision, a.enabled, a.trigger_secret_enc,
+		coalesce((select array_agg(sha order by sha) from ops_action_shas s where s.tenant_id = a.tenant_id and s.action_id = a.id), '{}'),
+		coalesce(`+integrationTriggerSQL+`, false)
+		from ops_actions a left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id where a.id::text = $1`, id).
+		Scan(&a.ID, &a.Kind, &a.Name, &a.Engine, &a.Workflow, &a.Ref, &a.IntegrationID, &a.Revision, &a.Enabled, &a.Sealed, &a.Approved, &a.AppTrigger)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -694,7 +709,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 		if t.action, err = o.loadAction(ctx, tx, t.actionID); err != nil {
 			return err
 		}
-		if len(t.action.Sealed) == 0 {
+		if !t.action.canTrigger() {
 			return engine.InvalidCode("validation.devsecops.ops_read_only", "kind", "Regia qui può solo leggere: manca la credenziale per avviare")
 		}
 		if len(t.action.Approved) == 0 {

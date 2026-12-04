@@ -94,6 +94,11 @@ func (s *Service) ProposeRenovate(ctx context.Context, a Actor, repository, path
 	if err != nil {
 		return nil, err
 	}
+	// Si legge con la App di lettura, si scrive con la App «azioni» se c'è.
+	wc, err := s.writeClient(it, sec)
+	if err != nil {
+		return nil, err
+	}
 	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	wrap := func(err error) error {
@@ -117,17 +122,17 @@ func (s *Service) ProposeRenovate(ctx context.Context, a Actor, repository, path
 		return nil, wrap(err)
 	}
 	branch := "regia/renovate-" + s.o.Now().UTC().Format("20060102") + "-" + randHex(2)
-	if err := cl.CreateBranch(cctx, r.fullName, branch, head); err != nil {
+	if err := wc.CreateBranch(cctx, r.fullName, branch, head); err != nil {
 		return nil, wrap(err)
 	}
 	msg := "Regia: aggiunge " + path
 	if old != nil {
 		msg = "Regia: aggiorna " + path
 	}
-	if err := cl.PutFile(cctx, r.fullName, branch, path, msg, content, sha); err != nil {
+	if err := wc.PutFile(cctx, r.fullName, branch, path, msg, content, sha); err != nil {
 		return nil, wrap(err)
 	}
-	pr, err := cl.CreatePull(cctx, r.fullName, title, branch, r.branch, body)
+	pr, err := wc.CreatePull(cctx, r.fullName, title, branch, r.branch, body)
 	if err != nil {
 		return nil, wrap(err)
 	}

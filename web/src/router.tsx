@@ -352,6 +352,8 @@ const devsecopsRoutes = [
 // DevSecOps, fase 2 (vulnerabilità governate): cruscotto e configurazione di SLA ed escalation.
 const VulnerabilitiesPage = lazyRouteComponent(() => import("./pages/Vulnerabilities"), "VulnerabilitiesPage");
 const VulnerabilityConfigPage = lazyRouteComponent(() => import("./pages/VulnerabilityConfig"), "VulnerabilityConfigPage");
+// «Prepara le vulnerabilità»: per ogni applicazione i passi perché Regia veda e governi le vulnerabilità.
+const PreparaVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilita/Prepara"), "PreparaPage");
 const vulnerabilityRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
@@ -371,6 +373,7 @@ const vulnerabilityRoutes = [
     component: VulnerabilitiesPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/vulnerabilita", component: VulnerabilityConfigPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/vulnerabilita/prepara", component: PreparaVulnPage }),
 ];
 
 // DevSecOps fase 3: politica centrale della pipeline (Configurazione) e aderenza (Governo).
@@ -1096,14 +1099,22 @@ const GITHUB_TAB_KEYS: GitHubTabKey[] = ["integrazioni", "repository", "profili"
 export const githubRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/integrazioni/github",
-  validateSearch: (s: Record<string, unknown>): { tab?: GitHubTabKey; sel?: string; integrazione?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: GitHubTabKey; sel?: string; integrazione?: string; app?: string; motivo?: string; tipo?: string } => ({
     tab: GITHUB_TAB_KEYS.includes(s.tab as GitHubTabKey) ? (s.tab as GitHubTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
     integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    // Ritorno da GitHub dopo la creazione o l'installazione di una App (manifest.go).
+    app: s.app === "installata" || s.app === "errore" ? s.app : undefined,
+    motivo: typeof s.motivo === "string" && s.motivo ? s.motivo.slice(0, 300) : undefined,
+    tipo: s.tipo === "read" || s.tipo === "actions" ? s.tipo : undefined,
   }),
   component: function GitHubRoute() {
-    const { tab, sel, integrazione } = githubRoute.useSearch();
-    return <GitHubPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+    const { tab, sel, integrazione, app, motivo, tipo } = githubRoute.useSearch();
+    // Al ritorno da GitHub si apre il pannello dell'integrazione appena collegata.
+    const open = sel ?? (app && tab === undefined ? integrazione : undefined);
+    return <GitHubPage tab={tab ?? "integrazioni"} sel={open} integration={integrazione} ret={{ app, motivo, tipo }} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 

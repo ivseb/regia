@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	gtconn "regia/internal/modules/devsecops/connectors/gitea"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	glconn "regia/internal/modules/devsecops/connectors/gitlab"
 	"regia/internal/platform/auth"
@@ -67,6 +68,12 @@ func (s *Server) newOps() *devsecops.Ops {
 	if s.gl != nil {
 		engines["gitlab"] = glOpsEngine{s.gl}
 	}
+	if s.gt != nil {
+		engines["gitea"] = gtOpsEngine{s.gt}
+		if box == nil {
+			box = s.gt.SecretBox()
+		}
+	}
 	if s.dev {
 		engines["simulated"] = devsecops.SimulatedEngine{}
 	}
@@ -93,6 +100,17 @@ func (e glOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, 
 func (e glOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
 	id, u, err := e.gl.TriggerPipeline(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Ref, c.Token, c.Inputs)
 	return devsecops.OpsRun{ID: id, URL: u}, err
+}
+
+type gtOpsEngine struct{ gt *gtconn.Service }
+
+func (e gtOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
+	return e.gt.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+}
+
+func (e gtOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
+	u, err := e.gt.DispatchWorkflow(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref, c.Token, c.Inputs)
+	return devsecops.OpsRun{URL: u}, err
 }
 
 // opsRunner apre le transazioni della richiesta nel tenant di chi chiama.

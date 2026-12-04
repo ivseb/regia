@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -95,11 +96,22 @@ func (s *Server) dsoDependencyUpdates(w http.ResponseWriter, r *http.Request, p 
 func (s *Server) dsoRenovateService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		v, err := s.dso.RenovateForService(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
-		if v != nil && s.gh == nil {
-			v.PullRequestRepo = nil
+		if v != nil && !s.renovateConnected(v.PullRequestVia) {
+			v.PullRequestRepo, v.PullRequestVia = nil, ""
 		}
 		return v, err
 	})
+}
+
+// renovateConnected dice se il connettore che apre la pull request (github o gitea) è attivo.
+func (s *Server) renovateConnected(via string) bool {
+	switch via {
+	case "github":
+		return s.gh != nil
+	case "gitea":
+		return s.gt != nil
+	}
+	return false
 }
 
 // renovateView legge la configurazione del servizio per un'azione dell'utente: serve un
@@ -118,7 +130,7 @@ func (s *Server) renovateView(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	case !v.CanPropose:
 		s.engineError(w, r, engine.ErrForbidden)
 		return nil
-	case s.gh == nil || v.PullRequestRepo == nil:
+	case v.PullRequestRepo == nil || !s.renovateConnected(v.PullRequestVia):
 		writeProblem(w, r, http.StatusConflict, "renovate.no_connector", "nessun connettore sa leggere o scrivere questo repository: copia il file e apri la pull request a mano")
 		return nil
 	}
@@ -131,7 +143,14 @@ func (s *Server) dsoRenovateRead(w http.ResponseWriter, r *http.Request, p *auth
 	if v == nil {
 		return
 	}
-	path, content, found, err := s.gh.RenovateFile(r.Context(), p.TenantID, *v.PullRequestRepo)
+	var path, content string
+	var found bool
+	var err error
+	if v.PullRequestVia == "gitea" {
+		path, content, found, err = s.gt.RenovateFile(r.Context(), p.TenantID, *v.PullRequestRepo)
+	} else {
+		path, content, found, err = s.gh.RenovateFile(r.Context(), p.TenantID, *v.PullRequestRepo)
+	}
 	if err != nil {
 		s.ghError(w, r, err)
 		return
@@ -168,7 +187,13 @@ func (s *Server) dsoRenovatePropose(w http.ResponseWriter, r *http.Request, p *a
 		body += " e i pacchetti bloccati dalle correzioni delle vulnerabilità in corso"
 	}
 	body += ".\n\nLa pull request non si unisce da sola: rivedila e uniscila tu."
-	pr, err := s.gh.ProposeRenovate(r.Context(), ghActor(r, p), *v.PullRequestRepo, v.Path, []byte(v.Content), title, body)
+	var pr *ghconn.RenovatePR
+	var err error
+	if v.PullRequestVia == "gitea" {
+		pr, err = s.gt.ProposeRenovate(r.Context(), gtActor(r, p), *v.PullRequestRepo, v.Path, []byte(v.Content), title, body)
+	} else {
+		pr, err = s.gh.ProposeRenovate(r.Context(), ghActor(r, p), *v.PullRequestRepo, v.Path, []byte(v.Content), title, body)
+	}
 	if err != nil {
 		s.ghError(w, r, err)
 		return

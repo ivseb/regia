@@ -1,6 +1,6 @@
 # Connettore Gitea (self-hosted, anche in rete locale)
 
-Regia legge da Gitea (e da Forgejo, che ne ha la stessa API) quello che le pipeline producono già (repository, release con i loro allegati, stati dei commit) e lo collega alle applicazioni del catalogo. **Non scrive mai su Gitea** e non esegue pipeline. È il fratello dei connettori [GitHub](devsecops-github.md) e [GitLab](devsecops-gitlab.md): stesso contratto, stesso `Ingestor`, stessi profili di pipeline, stessa politica di rete. Serve al pilota «repository pubblici su GitHub e quelli di un Gitea locale» nella stessa piattaforma.
+Regia legge da Gitea (e da Forgejo, che ne ha la stessa API) quello che le pipeline producono già (repository, release con i loro allegati, stati dei commit) e lo collega alle applicazioni del catalogo. **Di norma non scrive su Gitea** e non esegue pipeline: le sole eccezioni, facoltative e da attivare a parte, sono le operazioni fuori produzione e la proposta della configurazione di Renovate (§7). È il fratello dei connettori [GitHub](devsecops-github.md) e [GitLab](devsecops-gitlab.md): stesso contratto, stesso `Ingestor`, stessi profili di pipeline, stessa politica di rete. Serve al pilota «repository pubblici su GitHub e quelli di un Gitea locale» nella stessa piattaforma.
 
 Dove: **Configurazione → Gitea** (serve il permesso «Amministrare l'organizzazione»). Nella scheda dell'integrazione un elenco in cinque passi dice a che punto sei (token, prova, repository scoperti, repository associati, prima sincronizzazione) e indica il prossimo.
 
@@ -86,3 +86,31 @@ Se un repository pubblica più tag per versione (chart e applicazione), alla sco
 - Ogni creazione, modifica, cancellazione, prova, scoperta, associazione e sincronizzazione è nel registro di audit (`devsecops.gitea.*`), senza segreti.
 - Al massimo 20 integrazioni Gitea per organizzazione, 20 proprietari e 100 repository singoli per integrazione.
 - Gitea di norma non ha limiti di velocità; un `429` con `Retry-After` si rispetta, altrimenti la sincronizzazione si ferma con lo stato «limite di velocità» e riprende dopo.
+
+## 7. Operazioni e Renovate
+
+Due funzioni di Vulnerabilità usano Gitea anche per scrivere, come con GitHub. Sono facoltative: senza i token qui sotto, Regia continua a leggere soltanto.
+
+### Operazioni fuori produzione (Gitea Actions)
+
+Regia può avviare nel CI solo le azioni del suo catalogo («Rilancia l'analisi», «Prepara la correzione»), mai in produzione. Su Gitea l'avvio è un `workflow_dispatch` di Gitea Actions: serve **Gitea 1.23 o successivo**, con Actions attivo sul repository.
+
+Cosa serve:
+
+1. **Il workflow nel repository**, in `.gitea/workflows/` (va bene anche `.github/workflows/`), per esempio `.gitea/workflows/regia-rescan.yml`, con `on: workflow_dispatch` e gli input che Regia passa (`regia_operation` e gli altri dell'azione).
+2. **Un token di avvio**, diverso da quello di lettura dell'integrazione. Su Gitea non ci sono App: è un token di un utente (meglio un utente di servizio, per esempio `regia-ci`) con il permesso `repository`: *lettura e scrittura*, e l'utente deve poter **scrivere** sui repository dove l'azione gira. Senza scrittura Gitea rifiuta l'avvio e l'operazione si chiude con «la credenziale di avvio non può avviare i workflow: le serve il permesso di scrittura sul repository».
+
+Dove si mette: **Configurazione → Vulnerabilità → Azioni consentite → Aggiungi un'azione**. Scegli il motore **Gitea Actions**, l'integrazione Gitea, il file del workflow e il ramo (per esempio `main`), e incolla il token nel campo della credenziale di avvio. Regia lo conserva cifrato e non lo mostra più; si può sostituire o togliere (senza token l'azione resta in sola lettura).
+
+Poi la sicurezza preme **Verifica i file** e **Approva** il contenuto: Regia legge lo SHA del file con il token di lettura dell'integrazione e avvia solo se il file è ancora quello approvato. Se qualcuno lo cambia, l'azione si ferma finché non viene riapprovato. L'avvio usa solo il token di avvio, mai quello di lettura. Gitea non dice quale esecuzione ha creato: nella cronologia c'è il link alla pagina delle esecuzioni del workflow (`…/actions?workflow=regia-rescan.yml`) e il CI aggiorna lo stato con un token API di Regia (`devsecops.write`).
+
+### Renovate: lettura e proposta della configurazione
+
+Nel dettaglio di un'applicazione, la sezione **Renovate** di un servizio confronta il file di configurazione di Renovate del repository con quello che Regia genera dalla politica. Se il repository del servizio è tra quelli scoperti da un'integrazione Gitea attiva (stesso `proprietario/nome`), Regia:
+
+- **rilegge** il file dal ramo principale («Rileggi dal repository») (cerca `renovate.json`, `.gitea/renovate.json`, `.github/renovate.json`, `.renovaterc.json`, `.renovaterc`): basta il token di lettura;
+- **propone** la configurazione con una pull request («Proponi la configurazione»): un ramo nuovo `regia/renovate-AAAAMMGG-xxxx` con un solo commit e la pull request verso il ramo principale. Mai scritture sul ramo principale, mai unioni: la pull request la rivede e la unisce una persona. Serve **Gitea 1.20 o successivo**.
+
+Per proporre, il **token dell'integrazione** deve poter scrivere: `repository`: *lettura e scrittura*, e l'utente deve avere la scrittura sul repository. Se non può, Regia lo dice e propone di copiare il file e aprire la pull request a mano: è la scelta giusta se preferisci tenere il token di lettura davvero in sola lettura. Se il repository ha già la stessa configurazione, Regia risponde «già allineato» e non scrive niente.
+
+Se lo stesso repository è sia su GitHub sia su Gitea, la pull request si apre sul connettore indicato come provider del servizio (poi GitHub); l'interfaccia dice dove.

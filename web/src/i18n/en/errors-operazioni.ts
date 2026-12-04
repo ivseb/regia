@@ -3,7 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "errors.validation.devsecops.ops_engine": "This engine is not available.",
-  "errors.validation.devsecops.ops_workflow": "Enter the workflow or pipeline file (on GitHub it lives in .github/workflows/ and ends with .yml).",
+  "errors.validation.devsecops.ops_workflow": "Enter the workflow or pipeline file (on GitHub it lives in .github/workflows/, on Gitea in .gitea/workflows/ or .github/workflows/, and ends with .yml).",
   "errors.validation.devsecops.ops_ref": "Enter the branch the action runs on (for example main).",
   "errors.validation.devsecops.ops_integration": "Choose the engine's integration.",
   "errors.validation.devsecops.ops_sha": "Write the full file SHA (40 or 64 hexadecimal characters).",

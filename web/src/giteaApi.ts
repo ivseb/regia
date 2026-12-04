@@ -17,6 +17,8 @@ export type GTConfig = {
   private_network?: boolean;
   ca_certificate?: string;
   include_archived?: boolean;
+  // Autori in più delle pull request lette come aggiornamenti delle dipendenze (oltre a renovate[bot] e dependabot[bot]).
+  update_authors?: string[];
 };
 export type GTIntegration = {
   id: string;
@@ -58,6 +60,7 @@ export type GTIntegrationInput = {
   private_network: boolean;
   ca_certificate: string;
   include_archived: boolean;
+  update_authors: string[];
 };
 export type GTTestResult = { ok: boolean; message: string; details: string[]; warnings: string[]; server: string; scopes: string[]; rate_limit?: RateLimit };
 
@@ -73,6 +76,7 @@ export type GTRunStats = {
   vuln_reports: number;
   check_runs: number;
   attachments: number;
+  dependency_updates?: number;
   requests: number;
   profile_version?: number;
   duration_ms: number;

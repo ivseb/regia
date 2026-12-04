@@ -24,6 +24,7 @@ import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { TagSchemeQuestions } from "./TagSchemes";
+import { ActionsAppSection, AppReturnNotice, AppWizard, ReadAppStatus } from "./GitHubApp";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
@@ -49,9 +50,12 @@ const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "m
 };
 const TRIGGER: Record<Run["trigger"], Key> = { schedule: "altro.github.trigger.schedule", manual: "altro.github.trigger.manual", webhook: "altro.github.trigger.webhook" };
 
-type Search = { tab?: GitHubTab; sel?: string; integrazione?: string };
+type Search = { tab?: GitHubTab; sel?: string; integrazione?: string; app?: string; motivo?: string; tipo?: string };
 
-export function GitHubPage({ tab, sel, integration }: { tab: GitHubTab; sel?: string; integration?: string }) {
+/** L'esito del ritorno da GitHub dopo la creazione o l'installazione di una App. */
+export type AppReturn = { app?: string; motivo?: string; tipo?: string };
+
+export function GitHubPage({ tab, sel, integration, ret }: { tab: GitHubTab; sel?: string; integration?: string; ret?: AppReturn }) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
@@ -96,6 +100,7 @@ export function GitHubPage({ tab, sel, integration }: { tab: GitHubTab; sel?: st
           {t("altro.github.notStoring")}
         </p>
       )}
+      <AppReturnNotice app={ret?.app} reason={ret?.motivo} kind={ret?.tipo} onClose={() => navigate({ to: PATH, search: { tab, integrazione: integration, sel } })} />
       <ErrorNote error={list.error} />
       {tab === "integrazioni" && list.data && <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />}
       {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
@@ -206,7 +211,15 @@ function IntegrationsTab({ data, selected, onSelect }: { data: IntegrationList; 
         <div ref={panel} className="flex min-w-0 scroll-mt-14 flex-[1_1_460px]">
           <SidePanel label={t("altro.github.panelLabel")} onClose={() => onSelect(undefined)}>
             {selected === NEW ? (
-              <IntegrationForm data={data} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
+              <div className="flex flex-col gap-6">
+                <AppWizard />
+                <details>
+                  <summary className="cursor-pointer text-muted">{t("github.app.wizard.manual")}</summary>
+                  <div className="mt-4">
+                    <IntegrationForm data={data} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
+                  </div>
+                </details>
+              </div>
             ) : it ? (
               <IntegrationPanel key={it.id} it={it} data={data} onSecret={setSecret} onDeleted={() => onSelect(undefined)} />
             ) : (
@@ -269,6 +282,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: Integration; da
   const [priv, setPriv] = useState(c?.private_network ?? false);
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [archived, setArchived] = useState(c?.include_archived ?? false);
+  const [authors, setAuthors] = useState((c?.update_authors ?? []).join("\n"));
   const [active, setActive] = useState(it?.active ?? true);
   const save = useInvioUnico({
     mutationFn: async () => {
@@ -277,6 +291,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: Integration; da
         token: token || undefined, private_key: key || undefined, webhook_secret: hook || undefined,
         interval_minutes: Number(interval) || 30, profile_id: profileID, verdict_check: verdict, release_environment: env,
         gitops_repositories: lines(gitops), private_network: priv, ca_certificate: ca, include_archived: archived,
+        update_authors: lines(authors),
       };
       if (it) {
         await githubApi.update(it.id, body);
@@ -425,6 +440,17 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: Integration; da
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> {t("altro.github.archived")}
           </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="label">{t("aggiornamenti.robot.authors")}</span>
+            <textarea
+              className="field min-h-12 font-mono text-[12px]"
+              placeholder={t("aggiornamenti.robot.authorsPh")}
+              value={authors}
+              aria-invalid={bad("update_authors")}
+              onChange={(e) => setAuthors(e.target.value)}
+            />
+            <span className="text-[12px] text-muted">{t("aggiornamenti.robot.authorsHelp")}</span>
+          </label>
         </div>
       </details>
       <label className="flex items-center gap-2">
@@ -484,6 +510,7 @@ function IntegrationPanel({ it, data, onSecret, onDeleted }: { it: Integration; 
         </div>
       )}
       <MutError errors={[test.error, secret.error, del.error]} />
+      <ReadAppStatus it={it} />
       <dl className="m-0">
         <KV label={t("altro.github.secrets")}>
           {it.config.auth_mode === "app" ? (it.has_private_key ? t("altro.github.keyOk") : t("altro.github.keyMissing")) : it.has_token ? t("altro.github.tokOk") : t("altro.github.tokMissing")}
@@ -509,6 +536,7 @@ function IntegrationPanel({ it, data, onSecret, onDeleted }: { it: Integration; 
         />
         <ConfirmButton label={t("altro.github.delete")} confirm={t("altro.github.deleteIntegration")} danger pending={del.isPending} onConfirm={() => del.mutate()} />
       </div>
+      <ActionsAppSection it={it} />
       <IntegrationForm key={it.updated_at} it={it} data={data} onSaved={() => undefined} />
     </div>
   );

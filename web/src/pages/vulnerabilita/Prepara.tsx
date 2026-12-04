@@ -1,0 +1,293 @@
+// «Prepara le vulnerabilità» (internal/modules/devsecops/prepare.go): per ogni applicazione con
+// servizi, la lista di controllo dei cinque passi perché Regia veda e governi le sue vulnerabilità
+// (repository collegato, SBOM e scansione al rilascio, scansione settimanale, azioni consentite,
+// Renovate), con lo stato del servizio più indietro, una frase su cosa vuol dire, il pulsante verso
+// la pagina dove si fa il passo e i dettagli tecnici ripiegati. I pulsanti verso la configurazione
+// compaiono solo a chi può usarla.
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { PageHeader } from "../../shell";
+import { crumbs } from "../../crumbs";
+import { Select } from "../../select";
+import { tr, type Key } from "../../i18n/core";
+import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { PREP_STEPS, paginaIntegrazione, prepareApi, riepilogo, type PrepApp, type PrepFacts, type PrepService, type PrepState, type PrepStep, type PrepStepKey, type PrepView } from "../../prepareApi";
+import { day } from "./parti";
+
+const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "bg-flag", na: "bg-hair" };
+
+const KIND_NAME: Record<string, string> = { github: "GitHub", gitea: "Gitea", gitlab: "GitLab" }; // i18n-ok: nomi di prodotto
+
+/** Il nome di un passo. */
+export function nomePasso(k: PrepStepKey | ""): string {
+  return k ? tr(`prepara.passo.${k}`) : "";
+}
+
+// Esempio del job settimanale (comandi, non testo dell'interfaccia).
+const ESEMPIO_SETTIMANALE = `grype "$IMAGE" -o json > grype.json
+jq -n --slurpfile r grype.json --arg s "$SERVICE" --arg v "$VERSION" \\
+  '{format:"regia.devsecops/v1", service:{name:$s}, version:$v, scanner:"grype",
+    scanned_at:(now|todate), report:$r[0]}' \\
+| curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/vuln-reports" \\
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-`; // i18n-ok: comandi
+
+/** Lo stato di un passo: un quadratino colorato e la parola. */
+function Stato({ state }: { state: PrepState }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-semibold" data-stato={state}>
+      <span aria-hidden="true" className={`inline-block size-2.5 ${STATE_MARK[state]}`} />
+      {tr(`prepara.stato.${state}`)}
+    </span>
+  );
+}
+
+/** Il servizio da cui viene lo stato del passo (il più indietro). */
+function servizioDel(app: PrepApp, s: PrepStep): PrepService {
+  return app.services.find((x) => x.name === s.service) ?? app.services[0];
+}
+
+/** Il perché dello stato, a parole. */
+function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
+  const repo = f.connector_repository || "—";
+  const periodic = f.last_periodic_scan_at;
+  // Il motivo viene dal server (prepare.go, PrepareStep.Reason): le chiavi sono nel catalogo.
+  return tr(`prepara.motivo.${s.key}.${s.reason}` as Key, { repo, day: day(periodic), days: recentDays });
+}
+
+/** Il collegamento alla pagina di un'integrazione, sulla scheda dei repository. */
+function LinkIntegrazione({ kind, id, children }: { kind: string; id?: string | null; children: ReactNode }) {
+  const search = { tab: "repository" as const, ...(id ? { integrazione: id } : {}) };
+  const to = paginaIntegrazione(kind);
+  if (to === "/configurazione/integrazioni/gitlab") return <Link to={to} search={{ tab: "progetti", ...(id ? { integrazione: id } : {}) }} className="btn no-underline">{children}</Link>;
+  return <Link to={to} search={search} className="btn no-underline">{children}</Link>;
+}
+
+/** Il pulsante (o la nota per chi non può) del passo da fare. */
+function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
+  if (s.state !== "todo") return null;
+  const f = servizioDel(app, s).facts;
+  const nota = (k: "connected" | "release_scan" | "weekly_scan" | "actions") => <p className="m-0 text-[12.5px] text-muted">{tr(`prepara.chiedi.${k}`)}</p>;
+  switch (s.key) {
+    case "connected": {
+      if (!v.can_connect) return nota("connected");
+      if (f.integration_id) return <LinkIntegrazione kind={f.integration_kind} id={f.integration_id}>{tr("prepara.azione.collega_repository")}</LinkIntegrazione>;
+      const kinds = [...new Set(v.integrations.map((i) => i.kind))];
+      if (kinds.length === 0) {
+        return (
+          <span className="flex flex-wrap gap-2">
+            <Link to="/configurazione/integrazioni/github" className="btn no-underline">{tr("prepara.collega_github")}</Link>
+            <Link to="/configurazione/integrazioni/gitea" className="btn no-underline">{tr("prepara.collega_gitea")}</Link>
+          </span>
+        );
+      }
+      return (
+        <span className="flex flex-wrap gap-2">
+          {kinds.map((k) => (
+            <LinkIntegrazione key={k} kind={k}>{kinds.length > 1 ? tr("prepara.azione.collega_su", { name: KIND_NAME[k] ?? k }) : tr("prepara.azione.collega_repository")}</LinkIntegrazione>
+          ))}
+        </span>
+      );
+    }
+    case "release_scan":
+      if (s.reason === "profile_ready") return null;
+      if (!v.can_policy) return nota("release_scan");
+      return <Link to="/configurazione/devsecops/politica" search={{ tab: "adozione" }} className="btn self-start no-underline">{tr("prepara.azione.pipeline")}</Link>;
+    case "weekly_scan":
+      if (!v.can_token) return nota("weekly_scan");
+      return <Link to="/profilo" className="btn self-start no-underline">{tr("prepara.azione.token")}</Link>;
+    case "actions":
+      if (!v.can_actions) return nota("actions");
+      return <Link to="/configurazione/vulnerabilita" className="btn self-start no-underline">{tr("prepara.azione.azioni")}</Link>;
+    case "renovate":
+      return <Link to="/e/$key" params={{ key: app.application_key }} search={{ scheda: "produzione" }} className="btn self-start no-underline">{tr("prepara.azione.renovate")}</Link>;
+  }
+}
+
+type TecKey = "integrazione" | "repository" | "associazione" | "profilo" | "legge" | "ultimo_rilascio" | "ricevuti" | "ultima_scansione" | "ultima_periodica" | "rescan" | "prepare_fix" | "renovate" | "pull_request";
+
+/** I dati tecnici dietro un passo, ripiegati. */
+function Tecnici({ s, f }: { s: PrepStep; f: PrepFacts }) {
+  const yes = (b: boolean) => tr(b ? "prepara.tec.si" : "prepara.tec.no");
+  const legge = [f.profile_reads_sbom && tr("prepara.tec.legge_sbom"), f.profile_reads_vulns && tr("prepara.tec.legge_scansione")].filter(Boolean).join(", ");
+  const rows: [string, ReactNode][] = [];
+  const add = (k: TecKey, val: ReactNode) => rows.push([tr(`prepara.tec.${k}`), val]);
+  switch (s.key) {
+    case "connected":
+      add("integrazione", f.integration_name ? `${f.integration_name} (${KIND_NAME[f.integration_kind] ?? f.integration_kind})` : "—");
+      add("repository", f.connector_repository ? <span className="font-mono">{f.connector_repository}</span> : "—");
+      add("associazione", f.mapping_status ? <span className="font-mono">{f.mapping_status}</span> : "—");
+      break;
+    case "release_scan":
+      add("profilo", f.profile || tr("prepara.tec.profilo_nessuno"));
+      add("legge", legge || tr("prepara.tec.legge_niente"));
+      add("ultimo_rilascio", f.last_release_at ? day(f.last_release_at) : tr("prepara.tec.mai"));
+      add("ricevuti", `${tr("prepara.tec.legge_sbom")}: ${yes(f.release_sbom)} · ${tr("prepara.tec.legge_scansione")}: ${yes(f.release_report)}`);
+      break;
+    case "weekly_scan":
+      add("ultima_scansione", f.last_scan_at ? day(f.last_scan_at) : tr("prepara.tec.mai"));
+      add("ultima_periodica", f.last_periodic_scan_at ? day(f.last_periodic_scan_at) : tr("prepara.tec.mai"));
+      break;
+    case "actions":
+      add("rescan", <span className="font-mono">{f.rescan}</span>);
+      add("prepare_fix", <span className="font-mono">{f.prepare_fix}</span>);
+      break;
+    case "renovate":
+      add("renovate", <span className="font-mono">{f.renovate}</span>);
+      add("pull_request", tr(f.renovate_pull_request ? "prepara.tec.pull_request_si" : "prepara.tec.pull_request_no"));
+      break;
+  }
+  return (
+    <details className="text-[12.5px]">
+      <summary className="cursor-pointer text-muted">{tr("prepara.tecnici")}</summary>
+      <dl className="m-0 mt-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {rows.map(([k, val]) => (
+          <div key={k} className="contents">
+            <dt className="label text-muted">{k}</dt>
+            <dd className="m-0 break-all">{val}</dd>
+          </div>
+        ))}
+      </dl>
+      {s.key === "weekly_scan" && (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <p className="m-0 text-muted">{tr("prepara.tec.periodica_spiega")}</p>
+          <p className="m-0 text-muted">{tr("prepara.tec.esempio")}</p>
+          <pre className="m-0 overflow-x-auto border border-hair px-2 py-1.5 font-mono text-[11.5px]">{ESEMPIO_SETTIMANALE}</pre>
+        </div>
+      )}
+    </details>
+  );
+}
+
+/** Un passo dell'applicazione: stato, titolo, a cosa serve, perché, pulsante, dettagli. */
+function Passo({ app, s, n, v }: { app: PrepApp; s: PrepStep; n: number; v: PrepView }) {
+  const f = servizioDel(app, s).facts;
+  const next = app.next_step === s.key;
+  return (
+    <li className={`flex flex-col gap-1.5 border-l-2 py-1 pl-3 ${next ? "border-accent" : "border-hair"}`} data-testid="prepara-passo" data-passo={s.key} data-stato={s.state}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-semibold"><span className="font-mono text-muted tabular">{n}.</span> {nomePasso(s.key)}</span>
+        <Stato state={s.state} />
+      </div>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr(`prepara.serve.${s.key}`)}</p>
+      <p className="m-0 max-w-3xl text-[13px]">
+        {motivo(s, f, v.recent_days)}
+        {s.service && s.state !== "done" && <> {tr("prepara.nel_servizio", { service: s.service })}</>}
+      </p>
+      <Azione app={app} s={s} v={v} />
+      <Tecnici s={s} f={f} />
+    </li>
+  );
+}
+
+/** Il dettaglio per servizio, ripiegato: un servizio per riga, lo stato di ogni passo. */
+function PerServizio({ app }: { app: PrepApp }) {
+  if (app.services.length < 2) return null;
+  return (
+    <details className="text-[12.5px]">
+      <summary className="cursor-pointer text-muted">{tr("prepara.per_servizio")}</summary>
+      <div className="mt-1.5 overflow-x-auto">
+        <table className="w-full border-collapse text-[12.5px]">
+          <thead>
+            <tr className="label h-8 text-left text-muted">
+              <th scope="col" className="border-b-2 border-rule pr-3 font-semibold">{tr("prepara.col.servizio")}</th>
+              {PREP_STEPS.map((k) => <th key={k} scope="col" className="border-b-2 border-rule px-2 font-semibold">{nomePasso(k)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {app.services.map((sv) => (
+              <tr key={sv.id} className="border-b border-hair">
+                <th scope="row" className="py-2 pr-3 text-left font-medium">{sv.name}</th>
+                {sv.steps.map((st) => <td key={st.key} className="px-2 py-2"><Stato state={st.state} /></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+/** Un'applicazione: nome, team, pronta o prossimo passo, i cinque passi. */
+function Applicazione({ app, v }: { app: PrepApp; v: PrepView }) {
+  const titleId = `prepara-${app.application_id}`;
+  return (
+    <section className="flex flex-col gap-3 border border-hair px-3 py-3 md:px-4" aria-labelledby={titleId} data-testid="prepara-app" data-app={app.application_key} data-pronta={app.ready}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id={titleId} className="m-0 text-[16px] font-bold">
+          <Link to="/e/$key" params={{ key: app.application_key }}>{app.application}</Link>
+        </h2>
+        <span className="text-[12.5px] text-muted">{app.team ?? tr("prepara.senza_team")} · {tr("prepara.servizi", { count: app.services.length })}</span>
+        <span className="ml-auto text-[12.5px] font-semibold">
+          {app.ready ? <Stato state="done" /> : tr("prepara.prossimo", { step: nomePasso(app.next_step) })}
+        </span>
+      </div>
+      <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label={tr("prepara.passi", { app: app.application })}>
+        {app.steps.map((s, i) => <Passo key={s.key} app={app} s={s} n={i + 1} v={v} />)}
+      </ol>
+      <PerServizio app={app} />
+    </section>
+  );
+}
+
+export function PreparaPage() {
+  const [team, setTeam] = useState("");
+  const [soloDaFare, setSoloDaFare] = useState(false);
+  const q = useQuery({ queryKey: ["vuln-prepare", team], queryFn: () => prepareApi.view(team) });
+  const v = q.data;
+  const items = useMemo(() => (v?.items ?? []).filter((a) => !soloDaFare || !a.ready), [v, soloDaFare]);
+  const r = useMemo(() => riepilogo(v?.items ?? []), [v]);
+  return (
+    <>
+      <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("prepara.titolo")} actions={
+        <Link to="/devsecops/vulnerabilita" className="btn no-underline">{tr("prepara.torna")}</Link>
+      } />
+      <div className="flex max-w-5xl flex-col gap-6 px-4 pb-24 md:px-7" data-testid="prepara-vulnerabilita">
+        <p className="m-0 max-w-3xl text-muted">{tr("prepara.intro")}</p>
+        <ErrorNote error={q.error} />
+        {q.isPending && <Loading rows={4} />}
+        {v && (
+          <>
+            <section className="flex flex-col gap-2" aria-label={tr("prepara.riepilogo.titolo")} data-testid="prepara-riepilogo">
+              <SectionTitle>{tr("prepara.riepilogo.titolo")}</SectionTitle>
+              <p className="m-0 border-l-2 border-rule pl-3 text-[15px] font-semibold tabular">{tr("prepara.riepilogo.pronte", { ready: r.ready, count: r.total })}</p>
+              {r.total > 0 && (
+                <p className="m-0 border-l-2 border-rule pl-3 text-[13.5px]">
+                  {r.most ? tr("prepara.riepilogo.manca", { step: nomePasso(r.most), count: r.mostCount }) : tr("prepara.riepilogo.tutto_fatto")}
+                </p>
+              )}
+              {v.truncated && <p className="m-0 text-[12.5px] text-flag">{tr("prepara.troncato", { max: v.items.length })}</p>}
+            </section>
+            <section className="flex flex-wrap items-end gap-x-5 gap-y-2 border-b border-hair pb-4" aria-label={tr("prepara.filtri")}>
+              <label className="flex min-w-[220px] flex-col gap-1">
+                <span className="label text-muted">{tr("prepara.filtro.team")}</span>
+                <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
+                  <option value="">{tr("prepara.filtro.tutti")}</option>
+                  <option value="none">{tr("prepara.filtro.senza_team")}</option>
+                  {v.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </Select>
+              </label>
+              <label className="flex items-center gap-2 pb-1.5 text-[13px]">
+                <input type="checkbox" className="size-4" checked={soloDaFare} onChange={(e) => setSoloDaFare(e.target.checked)} />
+                {tr("prepara.filtro.da_fare")}
+              </label>
+            </section>
+            {v.items.length === 0 && !team && (
+              <div className="flex flex-col gap-2">
+                <p className="m-0 max-w-3xl text-muted">{tr("prepara.vuoto")}</p>
+                {v.can_connect && (
+                  <span className="flex flex-wrap gap-2">
+                    <Link to="/configurazione/integrazioni/github" className="btn no-underline">{tr("prepara.collega_github")}</Link>
+                    <Link to="/configurazione/integrazioni/gitea" className="btn no-underline">{tr("prepara.collega_gitea")}</Link>
+                  </span>
+                )}
+              </div>
+            )}
+            {(v.items.length > 0 || team) && items.length === 0 && <p className="m-0 text-muted">{tr("prepara.vuoto_filtro")}</p>}
+            {items.map((a) => <Applicazione key={a.application_id} app={a} v={v} />)}
+          </>
+        )}
+      </div>
+    </>
+  );
+}

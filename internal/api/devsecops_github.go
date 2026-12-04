@@ -53,6 +53,8 @@ func (s *Server) githubRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/integrations/{id}/preview", adminOnly(s.ghPreview))
 	// Webhook di GitHub: niente sessione né token, vale la firma HMAC.
 	mux.HandleFunc("POST "+b+"/webhook/{integration}", s.ghWebhook)
+	// GitHub App con un clic (devsecops_github_app.go).
+	s.githubAppRoutes(mux)
 
 	const p = "/api/v1/devsecops/pipeline-profiles"
 	mux.HandleFunc("GET "+p, adminOnly(s.profList))

@@ -1,11 +1,13 @@
 // Package giteaapi è un client minimo dell'API REST v1 di Gitea (e Forgejo), scritto con la
 // sola libreria standard: token di accesso (Authorization: token …), paginazione con
 // page/limit, rispetto di 429 e Retry-After, protezione SSRF e CA interna come il
-// connettore GitHub (stessa politica e stesso client HTTP di ghapi). Legge soltanto:
-// nessuna chiamata modifica Gitea. Il token non compare mai nei messaggi d'errore.
+// connettore GitHub (stessa politica e stesso client HTTP di ghapi). Le sole chiamate che
+// modificano Gitea stanno in write.go (avvio dei workflow e pull request di Renovate). Il token
+// non compare mai nei messaggi d'errore.
 package giteaapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -215,11 +217,51 @@ func (c *Client) Get(ctx context.Context, path string, q url.Values, dst any) er
 	return nil
 }
 
+// Send manda una richiesta con metodo e corpo JSON (body nil: senza corpo) e legge la risposta
+// in dst (nil, o risposta vuota come il 204: niente da leggere). Stessa gestione di errori, 429
+// e SSRF di Get; dopo un errore del server una scrittura non si ripete da sola (non è
+// idempotente), dopo un 429 sì (Gitea non l'ha eseguita).
+func (c *Client) Send(ctx context.Context, method, path string, q url.Values, body, dst any) error {
+	full := c.resolve(path, q)
+	var raw []byte
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		raw = b
+	}
+	resp, err := c.do(ctx, c.o.HTTP, method, full, "application/json", raw, true)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if dst == nil || resp.StatusCode == http.StatusNoContent {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		return nil
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(dst); err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("risposta di Gitea non leggibile (%s): %v", pathOf(full), err)
+	}
+	return nil
+}
+
 func (c *Client) send(ctx context.Context, hc *http.Client, full, accept string, withToken bool) (*http.Response, error) {
+	return c.do(ctx, hc, http.MethodGet, full, accept, nil, withToken)
+}
+
+func (c *Client) do(ctx context.Context, hc *http.Client, method, full, accept string, body []byte, withToken bool) (*http.Response, error) {
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
+		var rd io.Reader
+		if body != nil {
+			rd = bytes.NewReader(body)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, full, rd)
 		if err != nil {
 			return nil, err
+		}
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
 		}
 		req.Header.Set("Accept", accept)
 		req.Header.Set("User-Agent", "regia-connector")
@@ -256,7 +298,7 @@ func (c *Client) send(ctx context.Context, hc *http.Client, full, accept string,
 			return nil, &Error{Status: resp.StatusCode, Path: pathOf(full), RateLimited: true, Reset: reset,
 				Msg: fmt.Sprintf("limite di velocità di Gitea raggiunto: si riprende dopo le %s", reset.Local().Format("15:04"))}
 		}
-		if resp.StatusCode >= 500 && attempt < 2 {
+		if resp.StatusCode >= 500 && attempt < 2 && method == http.MethodGet {
 			if err := c.o.Sleep(ctx, time.Duration(attempt+1)*time.Second); err != nil {
 				return nil, err
 			}

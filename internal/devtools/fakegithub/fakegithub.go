@@ -23,8 +23,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"regia/internal/modules/devsecops/connectors/github/ghapi"
 )
 
 // Server è lo stato del finto GitHub.
@@ -57,13 +55,18 @@ type Server struct {
 
 	Now func() time.Time
 
-	owners   map[string]string // login → Organization | User
-	repos    map[string]*Repo  // org/nome
-	tokens   map[string]time.Time
-	issued   int
-	nextID   int64
-	requests []string
-	failNext []injected
+	owners map[string]string // login → Organization | User
+	repos  map[string]*Repo  // org/nome
+	tokens map[string]time.Time
+	// Le App create con il manifest (apps.go) e i permessi dei loro token di installazione.
+	extra      map[string]*ExtraApp
+	codes      map[string]string
+	tokenPerms map[string]map[string]string
+	dispatches []Dispatch
+	issued     int
+	nextID     int64
+	requests   []string
+	failNext   []injected
 }
 
 type injected struct {
@@ -145,6 +148,7 @@ func New() *Server {
 		Limit:       5000, ResetEvery: time.Hour,
 		Now:    time.Now,
 		owners: map[string]string{}, repos: map[string]*Repo{}, tokens: map[string]time.Time{}, nextID: 1000,
+		extra: map[string]*ExtraApp{}, codes: map[string]string{}, tokenPerms: map[string]map[string]string{},
 	}
 }
 
@@ -348,6 +352,8 @@ func (s *Server) Handler() http.Handler {
 	b := s.BasePath
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+b+"/app/installations/{id}/access_tokens", s.accessToken)
+	mux.HandleFunc("POST "+b+"/app-manifests/{code}/conversions", s.manifestConversion)
+	mux.HandleFunc("POST "+b+"/repos/{owner}/{repo}/actions/workflows/{wf}/dispatches", s.authed(true, s.dispatch))
 	mux.HandleFunc("GET "+b+"/app", s.appOnly(s.app))
 	mux.HandleFunc("GET "+b+"/app/installations/{id}", s.appOnly(s.installation))
 	mux.HandleFunc("GET "+b+"/rate_limit", s.authed(false, s.rateLimit))
@@ -374,6 +380,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT "+b+"/repos/{owner}/{repo}/contents/{path...}", s.authed(true, s.putContents))
 	mux.HandleFunc("POST "+b+"/repos/{owner}/{repo}/pulls", s.authed(true, s.createPull))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/pulls/{n}", s.authed(true, s.getPull))
+	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/pulls", s.authed(true, s.listPulls))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusNotFound, "Not Found")
 	})
@@ -431,11 +438,10 @@ func bearer(r *http.Request) string {
 	return strings.TrimSpace(t)
 }
 
-// appOnly richiede il JWT della App.
+// appOnly richiede il JWT di una App (quella principale o una creata con il manifest).
 func (s *Server) appOnly(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		iss, err := ghapi.VerifyAppJWT(bearer(r), &s.Key.PublicKey, s.Now())
-		if err != nil || iss != s.AppID {
+		if _, ok := s.jwtApp(r); !ok {
 			jsonError(w, http.StatusUnauthorized, "A JSON web token could not be decoded")
 			return
 		}
@@ -486,12 +492,13 @@ func (s *Server) authed(count bool, h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) accessToken(w http.ResponseWriter, r *http.Request) {
-	iss, err := ghapi.VerifyAppJWT(bearer(r), &s.Key.PublicKey, s.Now())
-	if err != nil || iss != s.AppID {
+	appID, ok := s.jwtApp(r)
+	if !ok {
 		jsonError(w, http.StatusUnauthorized, "A JSON web token could not be decoded")
 		return
 	}
-	if r.PathValue("id") != s.InstallationID {
+	perms, found := s.installationOf(appID, r.PathValue("id"))
+	if !found {
 		jsonError(w, http.StatusNotFound, "Not Found")
 		return
 	}
@@ -501,26 +508,40 @@ func (s *Server) accessToken(w http.ResponseWriter, r *http.Request) {
 	tok := "ghs_" + hex.EncodeToString(b)
 	exp := s.Now().Add(s.TokenTTL).UTC().Truncate(time.Second)
 	s.tokens[tok] = exp
+	if appID != s.AppID {
+		s.tokenPerms[tok] = perms
+	}
 	s.issued++
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{"token": tok, "expires_at": exp, "permissions": s.Permissions})
+	_ = json.NewEncoder(w).Encode(map[string]any{"token": tok, "expires_at": exp, "permissions": perms})
 }
 
 func (s *Server) app(w http.ResponseWriter, r *http.Request) {
-	id, _ := strconv.ParseInt(s.AppID, 10, 64)
-	writeJSON(w, map[string]any{"id": id, "slug": "regia-finto", "name": s.AppName, "owner": map[string]string{"login": "esempio", "type": "Organization"}})
+	appID, _ := s.jwtApp(r)
+	slug, name := "regia-finto", s.AppName
+	if x := s.ExtraApp(appID); x != nil {
+		slug, name = x.Slug, x.Name
+	}
+	id, _ := strconv.ParseInt(appID, 10, 64)
+	writeJSON(w, map[string]any{"id": id, "slug": slug, "name": name, "owner": map[string]string{"login": "esempio", "type": "Organization"}})
 }
 
 func (s *Server) installation(w http.ResponseWriter, r *http.Request) {
-	if r.PathValue("id") != s.InstallationID {
+	appID, _ := s.jwtApp(r)
+	perms, ok := s.installationOf(appID, r.PathValue("id"))
+	if !ok {
 		jsonError(w, http.StatusNotFound, "Not Found")
 		return
 	}
-	id, _ := strconv.ParseInt(s.InstallationID, 10, 64)
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	sel := "all"
+	if appID != s.AppID {
+		sel = "selected"
+	}
 	writeJSON(w, map[string]any{"id": id, "account": map[string]string{"login": "esempio", "type": "Organization"},
-		"repository_selection": "all", "permissions": s.Permissions})
+		"repository_selection": sel, "permissions": perms})
 }
 
 func (s *Server) rateLimit(w http.ResponseWriter, r *http.Request) {

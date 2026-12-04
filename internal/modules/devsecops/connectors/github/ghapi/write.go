@@ -64,7 +64,9 @@ func (c *Client) write(ctx context.Context, method, path string, body, dst any) 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-GitHub-Api-Version", APIVersion)
 	req.Header.Set("User-Agent", "regia-connector")
-	req.Header.Set("Authorization", auth)
+	if auth != "" {
+		req.Header.Set("Authorization", auth)
+	}
 	c.mu.Lock()
 	c.requests++
 	c.mu.Unlock()

@@ -717,6 +717,7 @@ export function VulnerabilitiesPage() {
     <>
       <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("governance.vulnerabilities.vulnerabilita")} actions={
         <>
+          <Link to="/devsecops/vulnerabilita/prepara" className="btn no-underline" data-testid="vai-prepara">{tr("prepara.link")}</Link>
           <Link to="/devsecops" className="btn no-underline">{tr("governance.vulnerabilities.pannello_devsecops")}</Link>
           {d?.can_configure && <Link to="/configurazione/vulnerabilita" className="btn no-underline">{tr("governance.vulnerabilities.politica_e_sla")}</Link>}
         </>

@@ -279,7 +279,22 @@ func (s *Service) canOpenPR(ctx context.Context, tenantID, integrationID string)
 	}
 	var can *bool
 	reason := ""
-	if it.Config.AuthMode != "app" {
+	if it.Config.ActionsReady() {
+		// La App «azioni» scrive al posto di quella di lettura (manifest.go).
+		if cl, err := s.actionsClient(it, sec); err == nil {
+			cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			if inst, err := cl.Installation(cctx); err == nil {
+				ok := ghapi.HasWrite(inst.Permissions)
+				can = &ok
+				if !ok {
+					reason = "La App «Regia (azioni)» non ha i permessi «Contents» e «Pull requests» in scrittura: i file si scaricano."
+				}
+			} else {
+				reason = "Permessi della App «Regia (azioni)» non leggibili: " + err.Error()
+			}
+		}
+	} else if it.Config.AuthMode != "app" {
 		reason = "Con un token non si può sapere prima se la scrittura è permessa: si prova al momento di aprire la pull request."
 	} else if cl, err := s.client(integrationID, it.Config, sec); err == nil {
 		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -594,6 +609,11 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 	if err != nil {
 		return nil, err
 	}
+	// Si legge con la App di lettura, si scrive con la App «azioni» se c'è.
+	wc, err := s.writeClient(p.it, p.sec)
+	if err != nil {
+		return nil, err
+	}
 	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	wrap := func(err error) error {
@@ -607,7 +627,7 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 		return nil, wrap(err)
 	}
 	branch := "regia/pipeline-" + s.o.Now().UTC().Format("20060102") + "-" + randHex(2)
-	if err := cl.CreateBranch(cctx, p.pv.Repository, branch, head); err != nil {
+	if err := wc.CreateBranch(cctx, p.pv.Repository, branch, head); err != nil {
 		return nil, wrap(err)
 	}
 	for _, f := range changed {
@@ -621,12 +641,12 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 		if f.Status == "changed" {
 			msg = "Regia: aggiorna " + f.Path
 		}
-		if err := cl.PutFile(cctx, p.pv.Repository, branch, f.Path, msg, []byte(f.Content), sha); err != nil {
+		if err := wc.PutFile(cctx, p.pv.Repository, branch, f.Path, msg, []byte(f.Content), sha); err != nil {
 			return nil, wrap(err)
 		}
 	}
 	title := fmt.Sprintf("Pipeline: allinea %s alla politica (classe %s)", p.pol.AppKey, p.pv.Class)
-	pr, err := cl.CreatePull(cctx, p.pv.Repository, title, branch, p.pv.DefaultBranch, prBody(p))
+	pr, err := wc.CreatePull(cctx, p.pv.Repository, title, branch, p.pv.DefaultBranch, prBody(p))
 	if err != nil {
 		return nil, wrap(err)
 	}
