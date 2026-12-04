@@ -2,7 +2,7 @@
 
 Regia segue una richiesta dall'idea alla produzione. Ogni oggetto nasce dal precedente e ne tiene il collegamento: da qualunque pagina risali alla richiesta che l'ha fatto nascere. Questa pagina mostra lo schema, dice chi usa cosa e spiega le parole.
 
-Nell'app la stessa storia si vede dal vivo: **Come funziona Regia**, in fondo al menu o nel pannello «?», avvia una visita guidata in dieci passi su una richiesta vera della demo, DEM-3 «Portale clienti B2B, seconda fase».
+Nell'app la stessa storia si vede dal vivo: **Come funziona Regia**, in fondo al menu o nel pannello «?», avvia una visita guidata in undici passi su una richiesta vera della demo, DEM-3 «Portale clienti B2B, seconda fase».
 
 ## Lo schema
 

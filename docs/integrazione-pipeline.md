@@ -123,7 +123,7 @@ Vedi [API dei test automatici](api-test.md).
 
 Regia può avviare nel CI due azioni, e solo quelle: **Rilancia l'analisi** (`rescan`) e **Prepara la correzione** (`prepare_fix`). Mai in produzione: la produzione passa solo dal gate.
 
-In Regia, chi fa sicurezza va in **Configurazione → Vulnerabilità e SLA → Azioni consentite**:
+In Regia, chi fa sicurezza va in **Configurazione → Regole delle vulnerabilità → Azioni consentite**:
 
 1. **Aggiungi un'azione:** l'azione, il **motore** (GitHub Actions, Gitea Actions o GitLab CI), l'**integrazione** del connettore, il **file del workflow** (per esempio `.github/workflows/regia-vulnerabilita.yml`) e il **ramo** (`main`). **Crea l'azione.**
 2. **Credenziale di avvio**, separata da quella di lettura:

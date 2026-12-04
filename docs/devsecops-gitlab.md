@@ -138,7 +138,7 @@ Il finto GitLab ha un gruppo `esempio` con un sottogruppo `esempio/negozio` e da
 
 1. In GitLab, nel progetto: *Impostazioni* → *CI/CD* → *Token di trigger della pipeline* → **Aggiungi un nuovo token**. Copialo. È la **credenziale di avvio**, separata dal token di lettura dell'integrazione.
 2. Nella pipeline (`.gitlab-ci.yml`), i job che devono girare per Regia leggono le variabili che Regia passa: `REGIA_OPERATION` (il numero della richiesta, sempre), `REGIA_CVE`, `REGIA_PACKAGE`, `REGIA_FIX_BRANCH` e `REGIA_ENVIRONMENT`. Si possono filtrare con `rules: - if: $CI_PIPELINE_SOURCE == "trigger"`.
-3. In Regia: **Configurazione → Vulnerabilità e SLA → Azioni consentite → Aggiungi un'azione**. Motore **GitLab CI**, l'integrazione, il file della pipeline (per esempio `.gitlab-ci.yml`) e il ramo (per esempio `main`); incolla il trigger token nella credenziale di avvio. Regia lo conserva cifrato e non lo mostra più.
+3. In Regia: **Configurazione → Regole delle vulnerabilità → Azioni consentite → Aggiungi un'azione**. Motore **GitLab CI**, l'integrazione, il file della pipeline (per esempio `.gitlab-ci.yml`) e il ramo (per esempio `main`); incolla il trigger token nella credenziale di avvio. Regia lo conserva cifrato e non lo mostra più.
 4. La sicurezza preme **Verifica i file** e **Approva**: Regia legge lo SHA del file con il token di lettura (files API) e avvia solo se il file è ancora quello approvato. L'avvio usa solo il trigger token, mai quello di lettura.
 
 A fine esecuzione la pipeline aggiorna lo stato della richiesta con un token API di Regia (`devsecops.write`): vedi [l'API DevSecOps](devsecops-api.md), § 4 ter.

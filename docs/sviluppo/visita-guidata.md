@@ -4,7 +4,7 @@ Per chi vede Regia la prima volta: le funzioni sono collegate, ma l'app è divis
 
 ## Visita guidata «La storia di una richiesta»
 
-Dieci passi che portano di pagina in pagina seguendo una richiesta vera: richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit e produzione, rilascio, certificazione, riepilogo.
+Undici passi che portano di pagina in pagina seguendo una richiesta vera: richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit e produzione, rilascio, vulnerabilità, certificazione, riepilogo. Il passo delle vulnerabilità apre il cruscotto `/devsecops/vulnerabilita` se DevSecOps è acceso. L'elenco dei passi è `VISITA_STEPS` in `web/src/visita.ts`: l'invito «Una visita in N passi» lo conta da lì.
 
 - **Stato:** `web/src/visita.ts`, piccolo e caricato subito (`startVisita`, `goVisita`, `stopVisita`, `useVisita` con `useSyncExternalStore`). Il passo sta in `sessionStorage` (`regia.visita`): un ricaricamento non lo perde.
 - **Fumetto:** `web/src/pages/VisitaGuidata.tsx`, caricato da `shell.tsx` solo a visita aperta. È un `role="dialog"` **non modale** (`aria-modal="false"`): la pagina sotto resta leggibile e usabile. Il fuoco va sul titolo a navigazione finita, se non è già nel fumetto; il titolo è `aria-live`. Esc esce, le frecce cambiano passo. Sul telefono è un riquadro in basso alto al massimo metà schermo; da 768 px sta in basso a destra.

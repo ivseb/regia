@@ -34,7 +34,7 @@ export default {
   "ondata.compiti.ruolo.continuity.next": "Keep BIAs and continuity plans up to date and organize the exercises.",
   "ondata.compiti.ruolo.continuity.link": "Open continuity",
   "ondata.compiti.ruolo.security.name": "Security operations",
-  "ondata.compiti.ruolo.security.next": "Follow the vulnerabilities assigned to you and the teams' overdue ones, and report the risks you see.",
+  "ondata.compiti.ruolo.security.next": "Follow the vulnerabilities assigned to you and the teams' overdue ones, approve the actions allowed in CI and report the risks you see.",
   "ondata.compiti.ruolo.security.link": "Open vulnerabilities",
   "ondata.compiti.ruolo.incident.name": "Incident manager",
   "ondata.compiti.ruolo.incident.next": "Classify incidents and meet the deadlines for notifying the authorities.",

@@ -70,7 +70,7 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	// Checklist calcolata: un tenant appena creato ha l'organizzazione già sistemata dalla creazione ma non le persone,
 	// le norme, gli organi né la prima richiesta.
 	st := adm.do("GET", "/api/v1/avvio", nil, http.StatusOK)
-	if st["total"].(float64) != 10 || step(st, "norme")["done"] != false || step(st, "richiesta")["done"] != false || step(st, "moduli")["done"] != false {
+	if st["total"].(float64) != 11 || step(st, "norme")["done"] != false || step(st, "richiesta")["done"] != false || step(st, "moduli")["done"] != false {
 		t.Fatalf("passi iniziali: %v", st)
 	}
 	if step(st, "persone")["done"] != true { // admin + ed

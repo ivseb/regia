@@ -241,13 +241,13 @@ function AppHelp() {
         <Trans
           k="altro.github.appHelp"
           slots={{
-            contents: <span className="font-mono text-[12px]">Contents</span>, // i18n-ok: nome tecnico
-            metadata: <span className="font-mono text-[12px]">Metadata</span>, // i18n-ok: nome tecnico
-            deployments: <span className="font-mono text-[12px]">Deployments</span>, // i18n-ok: nome tecnico
-            checks: <span className="font-mono text-[12px]">Checks</span>, // i18n-ok: nome tecnico
+            new: <strong>{t("altro.github.newIntegration")}</strong>,
+            create: <strong>{t("github.app.wizard.go")}</strong>,
           }}
         />
       </p>
+      <p className="m-0">{t("altro.github.appHelpActions")}</p>
+      <p className="m-0 text-muted">{t("altro.github.appHelpManual")}</p>
       <p className="m-0 text-muted">{t("altro.github.appHelpGuide")}</p>
     </section>
   );

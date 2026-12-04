@@ -14,7 +14,7 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
   await expect(page).toHaveURL(/\/configurazione\/avvio/);
   await expect(page.getByRole("heading", { name: "Inizia da qui", level: 1 })).toBeVisible();
   const api = await call<{ steps: { key: string }[]; done: number; total: number }>(page.request, "GET", "/api/v1/avvio");
-  expect(api.steps.map((t) => t.key)).toEqual(["organizzazione", "moduli", "persone", "team", "spazi", "processo", "valutazioni", "organi", "norme", "richiesta"]);
+  expect(api.steps.map((t) => t.key)).toEqual(["organizzazione", "moduli", "persone", "team", "spazi", "processo", "valutazioni", "organi", "norme", "codice", "richiesta"]);
   for (const t of api.steps) await expect(page.getByTestId(`passo-${t.key}`)).toBeVisible();
   // Un solo conteggio: lo stesso della striscia.
   await expect(page.getByTestId("avvio-progress")).toContainText(`${api.done} di ${api.total}`);

@@ -11,7 +11,7 @@ Vale anche per **Dependabot**: le sue pull request si leggono allo stesso modo, 
 
 ## 1. In Regia: le regole
 
-**Configurazione → Vulnerabilità e SLA → Renovate**, per chi fa sicurezza (`devsecops.vuln`). Le regole valgono per criticità dell'applicazione:
+**Configurazione → Regole delle vulnerabilità → Renovate**, per chi fa sicurezza (`devsecops.vuln`). Le regole valgono per criticità dell'applicazione:
 
 | Regola | Cosa decide |
 |---|---|

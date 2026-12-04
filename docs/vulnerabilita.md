@@ -1,6 +1,6 @@
 # Vulnerabilità: dal triage al rilascio
 
-Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità vale una volta per servizio e componente, qualunque scanner l'abbia trovata, e ha una scadenza che dipende dalla gravità e dalla criticità dell'applicazione (le regole sono in **Configurazione → Vulnerabilità e SLA**).
+Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità vale una volta per servizio e componente, qualunque scanner l'abbia trovata, e ha una scadenza che dipende dalla gravità e dalla criticità dell'applicazione (le regole sono in **Configurazione → Regole delle vulnerabilità**).
 
 Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (correzioni giudicate) → **farlo fare al CI** (azioni consentite) → **tenere le dipendenze in ordine** (Renovate) → **la stessa CVE su tanti servizi** (campagne). Per mettere in condizione un parco di applicazioni c'è [Prepara le vulnerabilità](prepara-vulnerabilita.md).
 
@@ -40,7 +40,7 @@ Regia non rifà il lavoro. Applica la **politica delle correzioni** e dà un **v
 - **verde**: passa da solo;
 - **giallo** e **rosso**: aspettano una firma. Finché manca, il gate di rilascio non lascia passare quella versione.
 
-La politica sta in **Configurazione → Vulnerabilità e SLA → Correzioni: quando serve una firma**. Il verdetto parte da una tabella, strada della correzione per criticità dell'applicazione (in partenza: aggiornare è verde; una nuova versione principale è gialla, tranne sulle applicazioni a bassa criticità; un override è giallo, rosso sulle applicazioni alte e critiche). Poi sale se:
+La politica sta in **Configurazione → Regole delle vulnerabilità → Correzioni: quando serve una firma**. Il verdetto parte da una tabella, strada della correzione per criticità dell'applicazione (in partenza: aggiornare è verde; una nuova versione principale è gialla, tranne sulle applicazioni a bassa criticità; un override è giallo, rosso sulle applicazioni alte e critiche). Poi sale se:
 
 - la copertura scende oltre la soglia (rosso);
 - il codice dell'applicazione cambiato supera le righe ammesse (almeno giallo);
@@ -56,7 +56,7 @@ Nella vista **Correzioni**, aperta una correzione (`FX-12`): i motivi del verdet
 
 ## 3. Azioni consentite: lo fa il CI
 
-Regia può avviare nel CI due azioni, solo fuori produzione: **Rilancia l'analisi** e **Prepara la correzione**. Le sceglie e le approva la sicurezza in **Configurazione → Vulnerabilità e SLA → Azioni consentite**: file del workflow, ramo, credenziale di avvio, contenuto del file approvato. Come si prepara il CI: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
+Regia può avviare nel CI due azioni, solo fuori produzione: **Rilancia l'analisi** e **Prepara la correzione**. Le sceglie e le approva la sicurezza in **Configurazione → Regole delle vulnerabilità → Azioni consentite**: file del workflow, ramo, credenziale di avvio, contenuto del file approvato. Come si prepara il CI: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
 
 I pulsanti compaiono nel dettaglio della vulnerabilità, nella vista per CVE, nelle campagne e nell'elenco dei servizi di DevSecOps. Li usano il team dell'applicazione, la sicurezza e il fornitore sulle applicazioni che gli sono affidate (dal portale del fornitore). La vista **Operazioni** tiene la cronologia: in verifica, in corso, riuscita, fallita, bloccata, respinta, con il motivo e il link all'esecuzione.
 
@@ -64,7 +64,7 @@ La stessa richiesta ripetuta mentre è in corso, o poco dopo una riuscita, ritro
 
 ## 4. Renovate governato
 
-Le regole di Renovate (giorni di stabilità, cosa si unisce da sé, orari, versioni principali con un sì, niente override, pacchetti sotto correzione fermi) stanno in **Configurazione → Vulnerabilità e SLA → Renovate**. Da lì Regia genera il `renovate.json` di ogni servizio e lo propone con una pull request. La guida completa: [Renovate](integrazione-renovate.md).
+Le regole di Renovate (giorni di stabilità, cosa si unisce da sé, orari, versioni principali con un sì, niente override, pacchetti sotto correzione fermi) stanno in **Configurazione → Regole delle vulnerabilità → Renovate**. Da lì Regia genera il `renovate.json` di ogni servizio e lo propone con una pull request. La guida completa: [Renovate](integrazione-renovate.md).
 
 La vista **Aggiornamenti** raccoglie le pull request aperte da Renovate, Dependabot e dagli autori configurati nei connettori, in tutti i servizi: applicazione, servizio, robot, tipo, pacchetti, età e rischio. In rosso quelle **da guardare** prima di unirle: toccano un pacchetto fermo per una correzione in corso, o introducono un override. Si filtrano per applicazione e per «solo quelle da guardare».
 

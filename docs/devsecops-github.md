@@ -354,7 +354,7 @@ Tre funzioni di Vulnerabilità usano GitHub oltre alla lettura dei rilasci. Gli 
 **Azioni consentite.** Regia può avviare nel CI solo le azioni del suo catalogo, «Rilancia l'analisi» e «Prepara la correzione», mai in produzione. Su GitHub l'avvio è un `workflow_dispatch`.
 
 1. Nel repository: un workflow in `.github/workflows/` (per esempio `.github/workflows/regia-rescan.yml`) con `on: workflow_dispatch` e gli input che Regia passa (`regia_operation` e gli altri: vedi [l'API DevSecOps](devsecops-api.md), § 4 ter).
-2. In Regia: **Configurazione → Vulnerabilità e SLA → Azioni consentite → Aggiungi un'azione**. Motore **GitHub Actions**, l'integrazione, il file del workflow e il ramo (per esempio `main`).
+2. In Regia: **Configurazione → Regole delle vulnerabilità → Azioni consentite → Aggiungi un'azione**. Motore **GitHub Actions**, l'integrazione, il file del workflow e il ramo (per esempio `main`).
 3. La credenziale di avvio: la App «azioni» installata su quel repository (consigliato), oppure un token con il solo permesso *Actions* in scrittura, incollato nell'azione. Il token dell'azione, se c'è, vale al posto della App.
 4. La sicurezza preme **Verifica i file** e **Approva** il contenuto. Se il file cambia, l'azione si ferma finché non viene riapprovato.
 

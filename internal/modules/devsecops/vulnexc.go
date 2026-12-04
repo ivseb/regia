@@ -310,7 +310,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 		if reqID == "" {
-			return nil, engine.InvalidCode("validation.devsecops.exception_no_policy", "approval", "nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Vulnerabilità")
+			return nil, engine.InvalidCode("validation.devsecops.exception_no_policy", "approval", "nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Regole delle vulnerabilità")
 		}
 		if _, err := tx.Exec(ctx, "update vuln_exceptions set approval_request_id = $2 where id = $1", excID, reqID); err != nil {
 			return nil, err
