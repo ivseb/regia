@@ -61,7 +61,7 @@ export default {
   "prepara.motivo.weekly_scan.never": "Finora sono arrivate solo le scansioni fatte al rilascio.",
   "prepara.motivo.weekly_scan.no_scan": "Non è ancora arrivata nessuna scansione, né al rilascio né settimanale.",
   "prepara.motivo.actions.ready": "Le due azioni sono pronte.",
-  "prepara.motivo.actions.none": "Nel catalogo manca ancora {azioni} per questo servizio.",
+  "prepara.motivo.actions.none": "Da aggiungere al catalogo per questo servizio: {azioni}.",
   "prepara.motivo.actions.e": " e ",
   "prepara.motivo.actions.read_only": "Per {azioni} Regia può solo leggere: manca la credenziale per avviare (su GitHub è la App «Regia (azioni)»).",
   "prepara.motivo.actions.unapproved": "La sicurezza non ha ancora approvato il file del workflow di {azioni}.",
