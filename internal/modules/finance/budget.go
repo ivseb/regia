@@ -581,7 +581,10 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	switch outcome {
 	case "approved", "approved_with_conditions":
-		return s.approve(ctx, tx, actor, id)
+		if err := s.approve(ctx, tx, actor, id); err != nil {
+			return err
+		}
+		return s.closeTogether(ctx, tx, actor, id) // una catena sola (catena.go)
 	}
 	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2 where id = $1", id, nullable(comment)); err != nil {
 		return err

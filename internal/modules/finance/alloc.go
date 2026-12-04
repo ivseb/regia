@@ -42,12 +42,15 @@ type BudgetSettings struct {
 	TransferBodyKind       string `json:"transfer_body_kind"`
 	FreeAllocation         bool   `json:"free_allocation"`
 	WarnDays               int    `json:"warn_days"`
+	// ApprovalMode: «together» = chi approva il budget approva anche la richiesta, una volta sola;
+	// «separate» = due approvazioni distinte (catena.go).
+	ApprovalMode string `json:"approval_mode"`
 }
 
 func GetBudgetSettings(ctx context.Context, tx pgx.Tx) (BudgetSettings, error) {
-	st := BudgetSettings{PeriodGranularity: "year", EndPolicy: "return", TransferBodyKind: "investment_committee", FreeAllocation: true, WarnDays: 30}
-	err := tx.QueryRow(ctx, `select period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days
-		from finance_settings`).Scan(&st.PeriodGranularity, &st.EndPolicy, &st.TransferThresholdCents, &st.TransferBodyKind, &st.FreeAllocation, &st.WarnDays)
+	st := BudgetSettings{PeriodGranularity: "year", EndPolicy: "return", TransferBodyKind: "investment_committee", FreeAllocation: true, WarnDays: 30, ApprovalMode: ApprovalTogether}
+	err := tx.QueryRow(ctx, `select period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days, approval_mode
+		from finance_settings`).Scan(&st.PeriodGranularity, &st.EndPolicy, &st.TransferThresholdCents, &st.TransferBodyKind, &st.FreeAllocation, &st.WarnDays, &st.ApprovalMode)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
@@ -62,6 +65,7 @@ type BudgetSettingsInput struct {
 	TransferBodyKind       *string `json:"transfer_body_kind"`
 	FreeAllocation         *bool   `json:"free_allocation"`
 	WarnDays               *int    `json:"warn_days"`
+	ApprovalMode           *string `json:"approval_mode"`
 }
 
 var (
@@ -114,17 +118,24 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, tx pgx.Tx, a engine.
 		}
 		st.WarnDays = *in.WarnDays
 	}
-	if _, err := tx.Exec(ctx, `insert into finance_settings (tenant_id, period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, now())
+	if in.ApprovalMode != nil {
+		if *in.ApprovalMode != ApprovalTogether && *in.ApprovalMode != ApprovalSeparate {
+			return st, engine.InvalidValue("approval_mode", "valore non ammesso (together, separate)")
+		}
+		st.ApprovalMode = *in.ApprovalMode
+	}
+	if _, err := tx.Exec(ctx, `insert into finance_settings (tenant_id, period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days, approval_mode, updated_by, updated_at)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $8, $7, now())
 		on conflict (tenant_id) do update set period_granularity = excluded.period_granularity, end_policy = excluded.end_policy,
 			transfer_threshold_cents = excluded.transfer_threshold_cents, transfer_body_kind = excluded.transfer_body_kind,
-			free_allocation = excluded.free_allocation, warn_days = excluded.warn_days, updated_by = excluded.updated_by, updated_at = now()`,
-		st.PeriodGranularity, st.EndPolicy, st.TransferThresholdCents, st.TransferBodyKind, st.FreeAllocation, st.WarnDays, nullable(a.MemberID)); err != nil {
+			free_allocation = excluded.free_allocation, warn_days = excluded.warn_days, approval_mode = excluded.approval_mode,
+			updated_by = excluded.updated_by, updated_at = now()`,
+		st.PeriodGranularity, st.EndPolicy, st.TransferThresholdCents, st.TransferBodyKind, st.FreeAllocation, st.WarnDays, nullable(a.MemberID), st.ApprovalMode); err != nil {
 		return st, err
 	}
 	return st, s.aud(ctx, tx, a, "budget.settings", "finance_settings", "", map[string]any{"period_granularity": st.PeriodGranularity,
 		"end_policy": st.EndPolicy, "transfer_threshold_cents": st.TransferThresholdCents, "transfer_body_kind": st.TransferBodyKind,
-		"free_allocation": st.FreeAllocation, "warn_days": st.WarnDays})
+		"free_allocation": st.FreeAllocation, "warn_days": st.WarnDays, "approval_mode": st.ApprovalMode})
 }
 
 // ---------------------------------------------------------------------

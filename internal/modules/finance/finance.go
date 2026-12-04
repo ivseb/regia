@@ -59,6 +59,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := New(eng, ap)
 	ap.OnClose(subjectBudget, s.closeBudget)
 	ap.OnClose(subjectTrans, s.closeTransfer)
+	ap.Together(s.togetherNote)
 	eng.Facts(requestType, s.facts)
 	return s
 }

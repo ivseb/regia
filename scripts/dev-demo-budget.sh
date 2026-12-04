@@ -16,6 +16,10 @@ DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T
 for u in admin dm sponsor pmo finanza; do call $u POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null; done
 req_key() { call dm GET "/api/v1/elements?q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote("tipo: business_request " + sys.argv[1]))' "$1")" | py 'd["items"][0]["key"]'; }
 
+# I dati di esempio mostrano le due approvazioni distinte (budget, poi richiesta): le organizzazioni nuove
+# approvano «insieme» (una catena sola), quindi qui si sceglie «separatamente» in modo esplicito.
+call admin PUT /api/v1/budget/settings '{"approval_mode":"separate"}' > /dev/null
+
 OV=$(call admin GET /api/v1/finance/overview)
 # Non è ripetibile (gli esercizi si sovrapporrebbero): se ci sono già, si ferma.
 if [ "$(echo "$OV" | py 'len(d.get("fiscal_years") or [])')" != "0" ]; then

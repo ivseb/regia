@@ -2,7 +2,7 @@
 // granularità dei periodi, politica di fine periodo, soglia dei trasferimenti, ripartizione libera, giorni di avviso.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { budgetApi, type BudgetGranularity, type BudgetSettings, type EndPolicy } from "../../api";
+import { budgetApi, type BudgetGranularity, type BudgetSettings, type BudgetSettingsInput, type EndPolicy } from "../../api";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
 import { ErrorNote, SectionTitle } from "../../ui";
@@ -12,17 +12,24 @@ const GRAN: BudgetGranularity[] = ["year", "semester", "quarter", "month"];
 const POLICIES: EndPolicy[] = ["return", "carry", "lapse"];
 const BODIES: BudgetSettings["transfer_body_kind"][] = ["investment_committee", "steering", "architecture_board", "cab", "other"];
 
+// Budget e richiesta si approvano insieme (una catena sola) o separatamente (due approvazioni). Il campo arriva
+// dalle impostazioni del budget; il tipo condiviso non lo dichiara ancora, quindi qui lo si aggiunge.
+type ApprovalMode = "together" | "separate";
+type SettingsWithMode = BudgetSettings & { approval_mode?: ApprovalMode };
+const MODES: ApprovalMode[] = ["together", "separate"];
+
 export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; currency: string }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["budget", "settings"], queryFn: budgetApi.settings });
-  const s = q.data;
+  const s = q.data as SettingsWithMode | undefined;
   const [gran, setGran] = useState<BudgetGranularity>("year");
   const [policy, setPolicy] = useState<EndPolicy>("return");
   const [threshold, setThreshold] = useState("");
   const [body, setBody] = useState<BudgetSettings["transfer_body_kind"]>("investment_committee");
   const [free, setFree] = useState(true);
   const [warn, setWarn] = useState("30");
+  const [mode, setMode] = useState<ApprovalMode>("together");
   useEffect(() => {
     if (!s) return;
     setGran(s.period_granularity);
@@ -31,25 +38,28 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
     setBody(s.transfer_body_kind);
     setFree(s.free_allocation);
     setWarn(String(s.warn_days));
+    setMode(s.approval_mode ?? "together");
   }, [s]);
   const save = useMutation({
     mutationFn: () => {
       const cents = fromInput(threshold);
-      return budgetApi.saveSettings({
+      const input: BudgetSettingsInput & { approval_mode: ApprovalMode } = {
         period_granularity: gran,
         end_policy: policy,
         transfer_body_kind: body,
         free_allocation: free,
         warn_days: Math.max(0, Math.min(365, Number(warn) || 0)),
+        approval_mode: mode,
         ...(cents == null ? { clear_threshold: true } : { transfer_threshold_cents: cents }),
-      });
+      };
+      return budgetApi.saveSettings(input);
     },
     onSuccess: (r) => {
       qc.setQueryData(["budget", "settings"], r);
       qc.invalidateQueries({ queryKey: ["finance"] });
     },
   });
-  const dirty = !!s && (gran !== s.period_granularity || policy !== s.end_policy || body !== s.transfer_body_kind || free !== s.free_allocation || warn !== String(s.warn_days) || fromInput(threshold) !== s.transfer_threshold_cents);
+  const dirty = !!s && (gran !== s.period_granularity || policy !== s.end_policy || body !== s.transfer_body_kind || free !== s.free_allocation || mode !== (s.approval_mode ?? "together") || warn !== String(s.warn_days) || fromInput(threshold) !== s.transfer_threshold_cents);
   return (
     <section className="flex flex-col gap-3" aria-label={t("budget.settings.title")}>
       <SectionTitle>{t("budget.settings.title")}</SectionTitle>
@@ -75,6 +85,10 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
           </Field>
           <Field label={t("budget.settings.body")}>
             <OptionSelect disabled={!canWrite} value={body} onChange={(v) => setBody(v as BudgetSettings["transfer_body_kind"])} options={BODIES.map((b) => ({ value: b, label: t(`budget.settings.bodyKind.${b}`) }))} />
+          </Field>
+          <Field label={t("budget.catena.label")}>
+            <OptionSelect disabled={!canWrite} value={mode} onChange={(v) => setMode(v as ApprovalMode)} options={MODES.map((m) => ({ value: m, label: t(`budget.catena.${m}`) }))} />
+            <span className="text-[11.5px] text-muted">{t("budget.catena.help")}</span>
           </Field>
           <label className="flex items-start gap-2 text-[13px] sm:col-span-2 lg:col-span-1">
             <input type="checkbox" className="mt-1" disabled={!canWrite} checked={free} onChange={(e) => setFree(e.target.checked)} />

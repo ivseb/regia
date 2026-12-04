@@ -79,6 +79,9 @@ type Service struct {
 	// separate: soggetti in cui chi ha chiesto l'approvazione non può deciderla
 	// (separazione dei compiti, es. le deroghe ai requisiti).
 	separate map[string]bool
+	// together: se la richiesta di un processo che si apre si approva già insieme a un'altra catena
+	// (il budget, insieme.go); restituisce la nota da scrivere, vuota se la richiesta segue la sua strada.
+	together TogetherFunc
 }
 
 // CloseFunc reagisce all'esito (approved, approved_with_conditions, rejected, deferred)
@@ -159,8 +162,18 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent
 	if !ok {
 		return engine.InvalidCode("validation.approval.no_matching_rule", "approval", "nessuna regola della politica si applica a questa richiesta")
 	}
-	_, err = s.create(ctx, tx, ev.Actor, el, policyID, ev.To, ev.Transition.Approval, facts.AmountCents, rule)
-	return err
+	note := ""
+	if s.together != nil && ev.Transition.Approval == "stage_gate" && len(rule.Steps) > 0 {
+		if note, err = s.together(ctx, tx, el); err != nil {
+			return err
+		}
+	}
+	reqID, err := s.createReq(ctx, tx, ev.Actor, el, policyID, ev.To, ev.Transition.Approval, facts.AmountCents, rule, note)
+	if err != nil || note == "" {
+		return err
+	}
+	// Chiusa subito: la richiesta prosegue come dopo un'approvazione normale (insieme.go).
+	return s.finish(ctx, tx, ev.Actor, reqID, el.ID, policyID, ev.Transition.Approval, "approved", note)
 }
 
 // OpenSubject apre una richiesta di approvazione che non nasce da un cambio di stato
@@ -227,6 +240,13 @@ func (s *Service) OpenSubjectWith(ctx context.Context, tx pgx.Tx, actor engine.A
 // create scrive la richiesta e i suoi passi, risolve gli assegnatari e avvisa i primi.
 func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
 	amount *int64, rule Rule) (string, error) {
+	return s.createReq(ctx, tx, actor, el, policyID, stage, subject, amount, rule, "")
+}
+
+// createReq è create con, in più, la nota di chiusura automatica: se c'è, i passi nascono «saltati» con la
+// nota come commento, la richiesta nasce approvata e nessuno viene avvisato (insieme.go).
+func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
+	amount *int64, rule Rule, autoNote string) (string, error) {
 	reqID := db.NewID()
 	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
 	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version)
@@ -234,8 +254,10 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 		reqID, el.ID, nullable(policyID), stage, subject, amount, nullable(actor.MemberID)); err != nil {
 		return "", err
 	}
-	if err := setDue(ctx, tx, reqID, policyID); err != nil {
-		return "", err
+	if autoNote == "" {
+		if err := setDue(ctx, tx, reqID, policyID); err != nil {
+			return "", err
+		}
 	}
 	for i, st := range rule.Steps {
 		for _, a := range st.Approvers {
@@ -277,6 +299,9 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 				return "", err
 			}
 		}
+	}
+	if autoNote != "" {
+		return reqID, s.markTogether(ctx, tx, actor, el, reqID, stage, autoNote, len(rule.Steps))
 	}
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
 		return "", err
@@ -613,9 +638,15 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
 		return err
 	}
+	return s.finish(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, in.Comment)
+}
+
+// finish applica l'esito di una richiesta già chiusa: la reazione del modulo (budget, trasferimenti…) oppure
+// il passaggio di fase previsto dalla politica.
+func (s *Service) finish(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, elementID, policyID, subject, outcome, comment string) error {
 	// Budget e trasferimenti: l'esito lo applica il modulo, lo stato dell'elemento non cambia.
 	if fn, ok := s.closers[subject]; ok {
-		return fn(ctx, tx, actor, reqID, outcome, in.Comment)
+		return fn(ctx, tx, actor, reqID, outcome, comment)
 	}
 	var p Policy
 	if policyID != "" {
@@ -633,7 +664,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if to == "" {
 		return nil
 	}
-	_, err = s.eng.Transition(ctx, tx, actor, elementID, to, in.Comment, engine.TransitionOpts{System: true})
+	_, err := s.eng.Transition(ctx, tx, actor, elementID, to, comment, engine.TransitionOpts{System: true})
 	return err
 }
 

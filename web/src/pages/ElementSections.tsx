@@ -243,10 +243,14 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
   });
   const withConds = mode === "approved_with_conditions";
   const done = step.decision !== "pending";
+  // Un passo «non necessario» (approvata insieme al budget, ritirata) non è un rifiuto: segno neutro.
+  const skipped = step.decision === "skipped";
   const mark = done
     ? step.decision.startsWith("approved")
       ? "bg-fg text-bg border-fg"
-      : "border-danger text-danger"
+      : skipped
+        ? "border-muted text-muted"
+        : "border-danger text-danger"
     : step.can_decide
       ? "border-accent text-accent"
       : "border-muted text-muted";
@@ -254,7 +258,7 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2.5">
         <span className={`flex size-[18px] items-center justify-center border-[1.5px] text-[11px] font-bold ${mark}`} aria-hidden="true">
-          {done ? (step.decision.startsWith("approved") ? "✓" : "×") : step.ordinal}
+          {done ? (step.decision.startsWith("approved") ? "✓" : skipped ? "–" : "×") : step.ordinal}
         </span>
         <span className="flex-1">{step.approver}</span>
         <span className="text-[12.5px] text-muted">

@@ -31,6 +31,7 @@ func gateOf(t *testing.T, u *user, key, to, gate string) map[string]any {
 // Sintesi avvisa «budget non approvato»; chi amministra il processo cambia o toglie il controllo.
 func TestBudgetNelleCondizioni(t *testing.T) {
 	e := newOndataEnv(t, "budgetcond")
+	catenaSeparata(t, e) // qui la richiesta ha la sua approvazione dopo quella del budget
 	key, id := e.request("Gestione documentale", 4_000_000)
 
 	// Budget in bozza: «Chiedi l'approvazione» è bloccato, con il rimedio che porta al budget.
