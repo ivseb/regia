@@ -70,6 +70,8 @@ export type ActionView = {
   enabled: boolean;
   trigger_set: boolean;
   trigger_set_at: string | null;
+  /** Da dove viene la credenziale di avvio: il token dell'azione, la GitHub App «azioni» dell'integrazione, nessuna. */
+  trigger_via: "token" | "app" | "";
   approved: ShaView[];
   files: FileView[];
   state: ActionState;

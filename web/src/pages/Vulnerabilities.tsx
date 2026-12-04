@@ -717,6 +717,7 @@ export function VulnerabilitiesPage() {
     <>
       <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("governance.vulnerabilities.vulnerabilita")} actions={
         <>
+          <Link to="/devsecops/vulnerabilita/prepara" className="btn no-underline" data-testid="vai-prepara">{tr("prepara.link")}</Link>
           <Link to="/devsecops" className="btn no-underline">{tr("governance.vulnerabilities.pannello_devsecops")}</Link>
           {d?.can_configure && <Link to="/configurazione/vulnerabilita" className="btn no-underline">{tr("governance.vulnerabilities.politica_e_sla")}</Link>}
         </>
@@ -840,7 +841,7 @@ export function VulnerabilitiesPage() {
           </div>
         )}
 
-        <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex gap-1 border-b-2 border-rule">
+        <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1 border-b-2 border-rule">
           {VISTE.map(({ key, label }) => (
             <button key={key} role="tab" aria-selected={view === key} type="button" onClick={() => setView(key)}
               className={`-mb-0.5 cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13.5px] font-semibold ${view === key ? "border-accent text-accent" : "border-transparent text-muted"}`}>

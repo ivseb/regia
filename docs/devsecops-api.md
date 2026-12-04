@@ -209,6 +209,10 @@ jq -n --arg repo "$CI_PROJECT_PATH" --rawfile cfg renovate.json \
 
 Il riepilogo dice quanti aggiornamenti sono aperti e quanti da guardare. In lettura: `GET /api/v1/devsecops/dependency-updates?application=…&service=…&risky=1`.
 
+#### Senza job nel CI: le PR dei robot lette dai connettori
+
+Se il repository è associato a un connettore GitHub o Gitea, lo step non serve: a ogni sincronizzazione (insieme ai commit) il connettore legge le pull request **aperte** (fino a 200: oltre, la lettura si salta con un avviso, per non chiudere per errore gli aggiornamenti che non si vedono) e tiene quelle di `renovate[bot]`, `dependabot[bot]` e degli autori in più dell'integrazione («Autori degli aggiornamenti», `update_authors`: su Gitea di solito l'utente del Renovate self-hosted). Da titolo, corpo e branch ricava i pacchetti (la tabella di Renovate, colonna «Type» compresa; le righe «Updates `x` from … to …» di Dependabot) e il tipo, confrontando le versioni da/a (altrimenti dal titolo: `digest`, `pin`, `lockfile`; `other` se non si capisce). Il `ref` è il nome del branch della pull request, lo stesso che manderebbe il CI: niente doppioni. Il connettore manda un elenco completo **per motore** (`renovate`, oppure `dependabot` se l'autore o il branch lo dicono) e chiude solo gli aggiornamenti dello stesso motore: quelli mandati dal CI con un altro `engine` restano aperti. Consegna solo quando l'insieme è cambiato dall'ultima volta (un'impronta nei cursori del repository), quindi il registro non si riempie a ogni giro; un errore nella lettura delle pull request è un avviso e non ferma il resto della sincronizzazione.
+
 ## 4. Uno step di pipeline completo
 
 Al rilascio in produzione: SBOM, scansione, rilascio. Con `set -e` un errore di Regia ferma lo step: se Regia non deve fermare il rilascio, aggiungi `|| echo "Regia non raggiungibile"` alle chiamate.

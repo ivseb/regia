@@ -149,6 +149,9 @@ type Config struct {
 	PrivateNetwork     bool     `json:"private_network,omitempty"`
 	CACertificate      string   `json:"ca_certificate,omitempty"`
 	IncludeArchived    bool     `json:"include_archived,omitempty"`
+	// UpdateAuthors: autori in più (oltre a renovate[bot] e dependabot[bot]) delle pull request
+	// che diventano aggiornamenti delle dipendenze, per esempio l'utente del Renovate self-hosted.
+	UpdateAuthors []string `json:"update_authors,omitempty"`
 }
 
 type secrets struct {
@@ -175,6 +178,7 @@ type Input struct {
 	PrivateNetwork     bool     `json:"private_network"`
 	CACertificate      string   `json:"ca_certificate"`
 	IncludeArchived    bool     `json:"include_archived"`
+	UpdateAuthors      []string `json:"update_authors"`
 }
 
 var (
@@ -259,6 +263,9 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	}
 	if c.ProfileID != "" && !validID(c.ProfileID) {
 		return c, prev, invalid("profile_id", "profilo inesistente")
+	}
+	if c.UpdateAuthors, err = ghconn.CleanUpdateAuthors(in.UpdateAuthors); err != nil {
+		return c, prev, err
 	}
 	sec := prev
 	if t := strings.TrimSpace(in.Token); t != "" {

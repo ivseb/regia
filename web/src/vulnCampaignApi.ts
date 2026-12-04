@@ -157,6 +157,8 @@ export type RenovateServiceView = {
   updates: DependencyUpdate[];
   proposals: { repository: string; path: string; branch: string; number: number | null; url: string | null; by: string | null; at: string }[];
   pull_request_repository: string | null;
+  /** Il connettore che apre la pull request (vuoto: nessuno, si copia il file). */
+  pull_request_via: "github" | "gitea" | "";
   can_propose: boolean;
 };
 

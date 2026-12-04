@@ -20,6 +20,11 @@ const CONFRONTO: Record<string, string> = {
   get different() { return tr("vulnerabilita.rnv.confronto.different"); },
   get invalid() { return tr("vulnerabilita.rnv.confronto.invalid"); },
 };
+/** Il servizio su cui si apre la pull request di Renovate. */
+const VIA_NAME: Record<string, string> = {
+  github: "GitHub", // i18n-ok: nome del prodotto
+  gitea: "Gitea", // i18n-ok: nome del prodotto
+};
 const CONFRONTO_MARK: Record<string, string> = { unknown: "border-hair", aligned: "border-ok", different: "border-flag", invalid: "border-danger" };
 
 /** La sezione «Renovate» per i servizi di un'applicazione. */
@@ -140,6 +145,9 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
           <button type="button" className="btn" disabled={read.isPending} onClick={() => read.mutate()}>{tr("vulnerabilita.rnv.rileggi")}</button>
         )}
         {!v.pull_request_repository && <span className="text-[12.5px] text-muted">{tr("vulnerabilita.rnv.copia_spiega", { path: v.path })}</span>}
+        {v.pull_request_repository && v.can_propose && v.pull_request_via && (
+          <span className="text-[12.5px] text-muted" data-testid="renovate-via">{tr("gitea.operazioni.rnv.via", { via: VIA_NAME[v.pull_request_via] ?? v.pull_request_via })}</span>
+        )}
         <button type="button" className="btn" onClick={() => void copy()}>{tr("vulnerabilita.rnv.copia")}</button>
         {copied && <span className="text-[12.5px] text-ok" role="status">{tr("vulnerabilita.rnv.copiato")}</span>}
       </div>

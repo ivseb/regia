@@ -106,7 +106,9 @@ type Service struct {
 	mu      sync.Mutex
 	clients map[string]*http.Client // politica + CA → client HTTP condiviso
 	caps    map[string]capEntry     // integrazione → può aprire pull request (adopt.go)
-	wg      sync.WaitGroup
+	// manifests: le App in creazione con il manifest (manifest.go), per un'ora.
+	manifests map[string]*manifestState
+	wg        sync.WaitGroup
 }
 
 func New(o Options) *Service {
@@ -152,11 +154,14 @@ func (s *Service) WaitIdle() { s.wg.Wait() }
 
 // Config è la configurazione salvata in integrations.config (mai segreti).
 type Config struct {
-	BaseURL            string   `json:"base_url"`
-	Owners             []string `json:"owners"`
-	AuthMode           string   `json:"auth_mode"` // app | token
-	AppID              string   `json:"app_id,omitempty"`
-	InstallationID     string   `json:"installation_id,omitempty"`
+	BaseURL        string   `json:"base_url"`
+	Owners         []string `json:"owners"`
+	AuthMode       string   `json:"auth_mode"` // app | token
+	AppID          string   `json:"app_id,omitempty"`
+	InstallationID string   `json:"installation_id,omitempty"`
+	// AppSlug è il nome breve della App nell'URL di GitHub (App create con il manifest): serve al
+	// collegamento «Installa la App».
+	AppSlug            string   `json:"app_slug,omitempty"`
 	IntervalMinutes    int      `json:"interval_minutes"`
 	ProfileID          string   `json:"profile_id,omitempty"`
 	VerdictCheck       string   `json:"verdict_check,omitempty"`
@@ -165,13 +170,29 @@ type Config struct {
 	PrivateNetwork     bool     `json:"private_network,omitempty"`
 	CACertificate      string   `json:"ca_certificate,omitempty"`
 	IncludeArchived    bool     `json:"include_archived,omitempty"`
+	// UpdateAuthors sono gli autori, oltre a renovate[bot] e dependabot[bot], delle cui pull
+	// request aperte il connettore fa aggiornamenti delle dipendenze (per esempio il bot di un
+	// Renovate self-hosted).
+	UpdateAuthors []string `json:"update_authors,omitempty"`
+	// La GitHub App facoltativa «Regia (azioni)» (manifest.go): «Actions», «Contents», «Pull
+	// requests» e «Workflows» in scrittura, installata solo sui repository scelti. Avvia le
+	// operazioni e apre le pull request di adozione e di Renovate; la App di lettura resta com'è.
+	// La chiave privata sta tra i segreti. Installation ID vuoto: creata ma non ancora installata.
+	ActionsAppID          string `json:"actions_app_id,omitempty"`
+	ActionsAppSlug        string `json:"actions_app_slug,omitempty"`
+	ActionsInstallationID string `json:"actions_installation_id,omitempty"`
 }
+
+// ActionsReady dice se la App «azioni» è creata e installata.
+func (c Config) ActionsReady() bool { return c.ActionsAppID != "" && c.ActionsInstallationID != "" }
 
 // secrets sono i segreti, cifrati insieme in integrations.secret_enc.
 type secrets struct {
 	Token         string `json:"token,omitempty"`
 	PrivateKey    string `json:"private_key,omitempty"`
 	WebhookSecret string `json:"webhook_secret,omitempty"`
+	// ActionsPrivateKey è la chiave della App «azioni».
+	ActionsPrivateKey string `json:"actions_private_key,omitempty"`
 }
 
 func secretContext(id string) string { return "integration:" + id }
@@ -197,6 +218,9 @@ type Input struct {
 	PrivateNetwork     bool     `json:"private_network"`
 	CACertificate      string   `json:"ca_certificate"`
 	IncludeArchived    bool     `json:"include_archived"`
+	UpdateAuthors      []string `json:"update_authors"`
+	// pendingInstall: App appena creata con il manifest, installation ID in arrivo (manifest.go).
+	pendingInstall bool
 }
 
 var (
@@ -285,6 +309,9 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	if c.ProfileID != "" && !validID(c.ProfileID) {
 		return c, prev, invalid("profile_id", "profilo inesistente")
 	}
+	if c.UpdateAuthors, err = CleanUpdateAuthors(in.UpdateAuthors); err != nil {
+		return c, prev, err
+	}
 
 	sec := prev
 	if t := strings.TrimSpace(in.Token); t != "" {
@@ -316,7 +343,7 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 		if !numRe.MatchString(c.AppID) {
 			return c, prev, invalid("app_id", "serve l'App ID (un numero, nella pagina della App)")
 		}
-		if !numRe.MatchString(c.InstallationID) {
+		if !numRe.MatchString(c.InstallationID) && !(in.pendingInstall && c.InstallationID == "") {
 			return c, prev, invalid("installation_id", "serve l'installation ID (un numero, nell'URL dell'installazione)")
 		}
 		if sec.PrivateKey == "" {
@@ -337,20 +364,27 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 
 // Integration è un'integrazione come appare nella configurazione (mai i segreti).
 type Integration struct {
-	ID               string     `json:"id"`
-	Name             string     `json:"name"`
-	Active           bool       `json:"active"`
-	Config           Config     `json:"config"`
-	HasToken         bool       `json:"has_token"`
-	HasPrivateKey    bool       `json:"has_private_key"`
-	HasWebhookSecret bool       `json:"has_webhook_secret"`
-	WebhookPath      string     `json:"webhook_path"`
-	ProfileName      *string    `json:"profile_name"`
-	ProfileVersion   *int       `json:"profile_version"`
-	Repositories     RepoCounts `json:"repositories"`
-	Sync             SyncState  `json:"sync"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Active           bool   `json:"active"`
+	Config           Config `json:"config"`
+	HasToken         bool   `json:"has_token"`
+	HasPrivateKey    bool   `json:"has_private_key"`
+	HasWebhookSecret bool   `json:"has_webhook_secret"`
+	// AppPending: la App di lettura è creata (manifest) ma non ancora installata.
+	AppPending bool `json:"app_pending"`
+	// Actions: stato della App «azioni»: none, pending (da installare), ready.
+	Actions string `json:"actions_app"`
+	// Indirizzi per installare le App create da Regia (vuoti se non ce ne sono).
+	AppInstallURL     string     `json:"app_install_url,omitempty"`
+	ActionsInstallURL string     `json:"actions_install_url,omitempty"`
+	WebhookPath       string     `json:"webhook_path"`
+	ProfileName       *string    `json:"profile_name"`
+	ProfileVersion    *int       `json:"profile_version"`
+	Repositories      RepoCounts `json:"repositories"`
+	Sync              SyncState  `json:"sync"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 // RepoCounts riassume i repository scoperti.
@@ -417,6 +451,21 @@ func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
 		_ = json.Unmarshal(plain, &sec)
 	}
 	it.HasToken, it.HasPrivateKey, it.HasWebhookSecret = sec.Token != "", sec.PrivateKey != "", sec.WebhookSecret != ""
+	it.AppPending = it.Config.AppID != "" && it.Config.InstallationID == "" && sec.PrivateKey != ""
+	switch {
+	case it.Config.ActionsReady() && sec.ActionsPrivateKey != "":
+		it.Actions = "ready"
+	case it.Config.ActionsAppID != "" && sec.ActionsPrivateKey != "":
+		it.Actions = "pending"
+	default:
+		it.Actions = "none"
+	}
+	if it.Config.AuthMode == "app" || it.AppPending {
+		it.AppInstallURL = InstallURL(it.Config, ManifestRead)
+	}
+	if it.Actions != "none" {
+		it.ActionsInstallURL = InstallURL(it.Config, ManifestActions)
+	}
 	it.WebhookPath = "/api/v1/devsecops/github/webhook/" + it.ID
 	return &it, sec, nil
 }
@@ -525,7 +574,8 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 func auditConfig(c Config, sec secrets) map[string]any {
 	return map[string]any{"base_url": c.BaseURL, "owners": c.Owners, "auth_mode": c.AuthMode, "app_id": c.AppID,
 		"installation_id": c.InstallationID, "interval_minutes": c.IntervalMinutes, "profile_id": c.ProfileID,
-		"private_network": c.PrivateNetwork, "webhook": sec.WebhookSecret != "", "ca": c.CACertificate != ""}
+		"private_network": c.PrivateNetwork, "webhook": sec.WebhookSecret != "", "ca": c.CACertificate != "", "actions_app_id": c.ActionsAppID,
+		"actions_installation_id": c.ActionsInstallationID}
 }
 
 // Update modifica un'integrazione; i segreti non indicati restano.
@@ -541,6 +591,11 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 		}
 		if err := s.checkProfile(ctx, tx, c.ProfileID); err != nil {
 			return err
+		}
+		// La App «azioni» e il nome breve della App si cambiano solo con il manifest (manifest.go).
+		c.ActionsAppID, c.ActionsAppSlug, c.ActionsInstallationID = cur.Config.ActionsAppID, cur.Config.ActionsAppSlug, cur.Config.ActionsInstallationID
+		if c.AuthMode == "app" && c.AppID == cur.Config.AppID {
+			c.AppSlug = cur.Config.AppSlug
 		}
 		sealed, err := s.seal(id, sec)
 		if err != nil {

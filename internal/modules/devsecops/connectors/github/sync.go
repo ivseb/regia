@@ -80,21 +80,24 @@ func (sc Scope) label() string {
 
 // Stats sono i numeri di una sincronizzazione.
 type Stats struct {
-	Repositories   int      `json:"repositories"`
-	Discovered     int      `json:"discovered,omitempty"`
-	NewRepos       int      `json:"new_repositories,omitempty"`
-	Releases       int      `json:"releases"`
-	SBOMs          int      `json:"sboms"`
-	VulnReports    int      `json:"vuln_reports"`
-	Deployments    int      `json:"deployments"`
-	GitOpsDeploys  int      `json:"gitops_deployments"`
-	CheckRuns      int      `json:"check_runs"`
-	Commits        int      `json:"commits"`
-	Requests       int      `json:"requests"`
-	ProfileVersion int      `json:"profile_version,omitempty"`
-	DurationMS     int64    `json:"duration_ms"`
-	Errors         []string `json:"errors,omitempty"`
-	Warnings       []string `json:"warnings,omitempty"`
+	Repositories  int `json:"repositories"`
+	Discovered    int `json:"discovered,omitempty"`
+	NewRepos      int `json:"new_repositories,omitempty"`
+	Releases      int `json:"releases"`
+	SBOMs         int `json:"sboms"`
+	VulnReports   int `json:"vuln_reports"`
+	Deployments   int `json:"deployments"`
+	GitOpsDeploys int `json:"gitops_deployments"`
+	CheckRuns     int `json:"check_runs"`
+	Commits       int `json:"commits"`
+	// DependencyUpdates: aggiornamenti delle dipendenze aperti consegnati (pull request dei robot),
+	// solo quando l'elenco di un repository è cambiato.
+	DependencyUpdates int      `json:"dependency_updates,omitempty"`
+	Requests          int      `json:"requests"`
+	ProfileVersion    int      `json:"profile_version,omitempty"`
+	DurationMS        int64    `json:"duration_ms"`
+	Errors            []string `json:"errors,omitempty"`
+	Warnings          []string `json:"warnings,omitempty"`
 }
 
 func (st *Stats) warn(msg string) {
@@ -126,6 +129,9 @@ type repoCursors struct {
 	Deployments map[string]string `json:"deployments,omitempty"`
 	ChecksSHA   string            `json:"checks_sha,omitempty"`
 	Commits     commitsync.Cursor `json:"commits,omitzero"`
+	// Updates sono le impronte, per motore, delle pull request aperte dei robot delle dipendenze
+	// consegnate l'ultima volta: uguale, quel motore non si consegna di nuovo.
+	Updates map[string]string `json:"updates,omitempty"`
 }
 
 type gitopsCursor struct {
@@ -449,6 +455,9 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 				st.CheckRuns++
 			}
 			st.Commits += linked
+			for _, u := range objs.updates {
+				st.DependencyUpdates += len(u.Updates)
+			}
 		}
 		if sc.GitOps && len(in.gitRepos) > 0 {
 			if in.def == nil || in.def.GitOps == nil {
@@ -588,6 +597,8 @@ type repoObjects struct {
 	deployments []contract.Deployment
 	checkRun    *contract.CheckRun
 	commits     []contract.Commit
+	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
+	updates []contract.DependencyUpdates
 }
 
 const maxReleasesPerSync = 50
@@ -665,7 +676,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 	var warns []string
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
-	next := repoCursors{Releases: map[string]string{}, Deployments: map[string]string{}, ChecksSHA: cur.ChecksSHA, Commits: cur.Commits}
+	next := repoCursors{Releases: map[string]string{}, Deployments: map[string]string{}, ChecksSHA: cur.ChecksSHA, Commits: cur.Commits, Updates: cur.Updates}
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
@@ -806,6 +817,28 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 			next.Commits = res.Next
 			warns = append(warns, res.Warnings...)
 		}
+		// Le pull request aperte dei robot delle dipendenze, con la stessa regola: un errore è un
+		// avviso e l'impronta non avanza.
+		pulls, truncated, err := cl.OpenPulls(ctx, r.FullName, 0)
+		switch {
+		case err != nil:
+			if _, ok := ghapi.IsRateLimited(err); ok || ctx.Err() != nil {
+				return objs, cur, warns, err
+			}
+			warns = append(warns, "pull request aperte: "+err.Error())
+		// Con l'elenco troncato non si consegna: l'elenco di un motore è completo e chiuderebbe
+		// per errore gli aggiornamenti oltre la soglia.
+		case truncated:
+			warns = append(warns, fmt.Sprintf("più di %d pull request aperte: gli aggiornamenti delle dipendenze non si leggono, perché l'elenco non sarebbe completo", ghapi.MaxOpenPulls))
+		default:
+			batches, fp := BuildDependencyUpdates(svc, pulls, in.it.Config.UpdateAuthors)
+			for _, b := range batches {
+				if sc.Full || fp[b.Engine] != cur.Updates[b.Engine] {
+					objs.updates = append(objs.updates, b)
+				}
+			}
+			next.Updates = fp
+		}
 	}
 	return objs, next, warns, nil
 }
@@ -860,6 +893,13 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 				return err
 			}
 			linked = n
+		}
+		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
+			for _, u := range objs.updates {
+				if err := di.IngestDependencyUpdates(ctx, tx, act, u); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set cursors = $2, last_synced_at = now(), last_error = null, updated_at = now()
 			where id = $1`, r.ID, curJSON); err != nil {

@@ -29,7 +29,20 @@ export type GHConfig = {
   private_network?: boolean;
   ca_certificate?: string;
   include_archived?: boolean;
+  /** Autori in più delle pull request che diventano aggiornamenti delle dipendenze. */
+  update_authors?: string[];
+  /** Nome breve della App creata con il manifest (indirizzo di GitHub). */
+  app_slug?: string;
+  /** La GitHub App facoltativa «Regia (azioni)». */
+  actions_app_id?: string;
+  actions_app_slug?: string;
+  actions_installation_id?: string;
 };
+/** Stato della App «azioni»: nessuna, creata ma da installare, pronta. */
+export type ActionsAppState = "none" | "pending" | "ready";
+/** Richiesta di creare una GitHub App con il manifest. */
+export type ManifestInput = { kind: "read" | "actions"; integration_id?: string; name?: string; base_url?: string; owner?: string; owner_type?: "organization" | "user" };
+export type ManifestStart = { start_url: string; state: string; app_name: string; owner: string; owner_type: "organization" | "user"; webhook: boolean };
 export type Integration = {
   id: string;
   name: string;
@@ -38,6 +51,11 @@ export type Integration = {
   has_token: boolean;
   has_private_key: boolean;
   has_webhook_secret: boolean;
+  /** La App di lettura è creata ma non ancora installata. */
+  app_pending: boolean;
+  actions_app: ActionsAppState;
+  app_install_url?: string;
+  actions_install_url?: string;
   webhook_path: string;
   profile_name: string | null;
   profile_version: number | null;
@@ -75,6 +93,7 @@ export type IntegrationInput = {
   private_network: boolean;
   ca_certificate: string;
   include_archived: boolean;
+  update_authors?: string[];
 };
 export type TestResult = { ok: boolean; message: string; details: string[]; warnings: string[]; server: string; rate_limit?: RateLimit };
 
@@ -180,6 +199,9 @@ export const githubApi = {
   remove: (id: string) => call<void>("DELETE", `${G}/integrations/${q(id)}`),
   test: (id: string) => call<TestResult>("POST", `${G}/integrations/${q(id)}/test`),
   webhookSecret: (id: string) => call<{ secret: string }>("POST", `${G}/integrations/${q(id)}/webhook-secret`),
+  /** GitHub App con un clic: prepara il manifest; poi si apre start_url (pagina che lo manda a GitHub). */
+  startManifest: (i: ManifestInput) => call<ManifestStart>("POST", `${G}/app-manifest`, i),
+  removeActionsApp: (id: string) => call<void>("DELETE", `${G}/integrations/${q(id)}/actions-app`),
   repos: (id: string) => call<{ items: Repository[] }>("GET", `${G}/integrations/${q(id)}/repositories`),
   discover: (id: string) => call<DiscoverResult>("POST", `${G}/integrations/${q(id)}/discover`),
   tagFilter: (id: string, repo: string, pattern: string) => call<TagFilterResult>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}/tag-filter`, { pattern }),

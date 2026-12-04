@@ -8,6 +8,26 @@ Dove: **Configurazione → GitHub** (serve il permesso «Amministrare l'organizz
 
 Una GitHub App è il modo consigliato: i permessi sono minimi e in sola lettura, il token dura un'ora e si rinnova da solo, nessuna persona presta il proprio account. Il token personale va bene solo per le prove.
 
+### Con un clic (consigliato)
+
+**Configurazione → GitHub → Nuova integrazione → Crea la App su GitHub.** Si scrive solo l'account o l'organizzazione dei repository; il resto lo prepara Regia (flusso *manifest* di GitHub):
+
+1. Regia prepara la App «Regia lettura <organizzazione>» con i permessi in sola lettura della tabella qui sotto (più *Pull requests*, *Actions* e *Commit statuses*, che servono a leggere le pull request dei robot e gli esiti dei controlli), l'indirizzo del webhook e gli indirizzi di ritorno, e manda il browser su GitHub.
+2. Su GitHub si controllano nome e permessi e si preme **Create GitHub App**.
+3. GitHub torna a Regia con un codice monouso: Regia lo scambia con App ID, chiave privata e segreto del webhook e li salva cifrati, come quelli scritti a mano. La chiave non passa mai dal browser.
+4. Regia apre la pagina d'installazione: si scelgono i repository (quelli delle applicazioni e il repository GitOps). Al ritorno Regia legge l'installation ID, verifica che l'installazione sia davvero della sua App e attiva l'integrazione.
+
+Note:
+
+- Gli indirizzi di ritorno si costruiscono da `REGIA_BASE_URL`: impostalo all'indirizzo pubblico di Regia. Il webhook nella App si attiva solo se quell'indirizzo è `https` e non locale; altrimenti la App nasce senza webhook e vale il job periodico.
+- Un'integrazione esistente con un token mostra **Passa alla GitHub App**: lo stesso flusso, e il token resta in uso finché la App non è installata.
+- Una App creata ma non ancora installata compare come «La App è creata ma non è ancora installata», con il pulsante per installarla. Le richieste di creazione valgono un'ora e sono legate alla persona e all'organizzazione di Regia che le ha avviate.
+- Per GitHub Enterprise Server si scrive l'indirizzo dell'istanza in *Altre opzioni*: la App si crea sull'istanza.
+
+Le stesse cose si possono fare a mano, come sotto.
+
+### A mano
+
 1. Su GitHub (o GitHub Enterprise Server): *Settings dell'organizzazione* → *Developer settings* → *GitHub Apps* → **New GitHub App**.
 2. **Nome**: per esempio «Regia (lettura)». **Homepage URL**: l'indirizzo di Regia.
 3. **Webhook**: lascialo disattivato per cominciare. Si attiva dopo, se GitHub riesce a raggiungere Regia (vedi il §4).
@@ -240,9 +260,27 @@ Con `--dev` la protezione SSRF è spenta, quindi `http://127.0.0.1` è ammesso.
 
 Dall'applicazione (scheda **Produzione → Pipeline e politica → Proponi la pipeline**, oppure da **Aderenza pipeline**) Regia genera i file per il repository e, se può, apre la pull request. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §3.4 e §7.
 
-### Permessi facoltativi della GitHub App
+### La App «azioni» (facoltativa)
 
-Servono solo per **aprire la pull request**. Senza, tutto il resto funziona e i file si **scaricano** (un archivio zip) per aprirla a mano.
+La App di lettura resta in sola lettura. Per aprire le pull request di adozione e di Renovate e per avviare nel CI le azioni consentite («Rilancia l'analisi», «Prepara la correzione», vedi Vulnerabilità → Azioni consentite) Regia usa una **seconda App**, separata, da installare solo sui repository scelti.
+
+Nel pannello dell'integrazione: **App per le azioni → Crea la App per le azioni**. Il flusso è lo stesso del §1 («Regia azioni <organizzazione>»), con questi permessi e senza webhook:
+
+| Permesso | Livello | Serve per |
+|---|---|---|
+| Metadata | Read-only | obbligatorio |
+| Actions | Read and write | avviare un workflow (`workflow_dispatch`) |
+| Contents | Read and write | creare il branch delle pull request di Regia |
+| Pull requests | Read and write | aprire le pull request e leggerne lo stato |
+| Workflows | Read and write | proporre file in `.github/workflows/` |
+
+- Le azioni del catalogo **senza un token proprio** partono con questa App; quelle con un token continuano a usare il token. Nella pagina delle azioni consentite la colonna dice con quale credenziale parte ogni azione.
+- Le pull request di adozione e di Renovate le apre questa App; se manca, Regia usa la App di lettura (che allora deve avere i permessi qui sotto).
+- **Scollega** toglie la App da Regia ma non da GitHub: per eliminarla del tutto si disinstalla là.
+
+### Permessi facoltativi della GitHub App di lettura
+
+Senza la App «azioni», servono solo per **aprire la pull request**. Senza, tutto il resto funziona e i file si **scaricano** (un archivio zip) per aprirla a mano.
 
 | Permesso | Livello | Serve per |
 |---|---|---|

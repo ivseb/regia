@@ -95,4 +95,7 @@ export default {
   "configurazione.audit.action.devsecops.servicenow.incident_decide": "ServiceNow incident reviewed",
   "configurazione.audit.action.devsecops.servicenow.incident_link": "ServiceNow incident linked",
   "configurazione.audit.action.devsecops.servicenow.webhook_secret": "ServiceNow webhook secret renewed",
+  "configurazione.audit.action.devsecops.github.app_created": "GitHub App created in one click",
+  "configurazione.audit.action.devsecops.github.app_installed": "GitHub App installed",
+  "configurazione.audit.action.devsecops.github.actions_app_removed": "GitHub App for actions disconnected",
 } satisfies Translation<typeof it>;

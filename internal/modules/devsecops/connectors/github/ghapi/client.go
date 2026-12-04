@@ -151,6 +151,8 @@ func New(o Options) (*Client, error) {
 		if strings.TrimSpace(o.Auth.Token) == "" {
 			return nil, errors.New("manca il token")
 		}
+	case "none":
+		// Senza credenziali: solo lo scambio del codice del manifest (manifest.go).
 	default:
 		return nil, errors.New("modalità di autenticazione sconosciuta")
 	}
@@ -266,8 +268,11 @@ func (c *Client) installationToken(ctx context.Context, refresh bool) (string, e
 }
 
 func (c *Client) authorization(ctx context.Context, refresh bool) (string, error) {
-	if c.o.Auth.Mode == "token" {
+	switch c.o.Auth.Mode {
+	case "token":
 		return "Bearer " + strings.TrimSpace(c.o.Auth.Token), nil
+	case "none":
+		return "", nil
 	}
 	t, err := c.installationToken(ctx, refresh)
 	if err != nil {

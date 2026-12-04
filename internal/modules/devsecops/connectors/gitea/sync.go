@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/modules/devsecops/connectors/commitsync"
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
+	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
@@ -72,20 +73,23 @@ func (sc Scope) label() string {
 
 // Stats sono i numeri di una sincronizzazione.
 type Stats struct {
-	Repos          int      `json:"repos"`
-	Discovered     int      `json:"discovered,omitempty"`
-	NewRepos       int      `json:"new_repos,omitempty"`
-	Releases       int      `json:"releases"`
-	SBOMs          int      `json:"sboms"`
-	VulnReports    int      `json:"vuln_reports"`
-	CheckRuns      int      `json:"check_runs"`
-	Commits        int      `json:"commits"`
-	Attachments    int      `json:"attachments"`
-	Requests       int      `json:"requests"`
-	ProfileVersion int      `json:"profile_version,omitempty"`
-	DurationMS     int64    `json:"duration_ms"`
-	Errors         []string `json:"errors,omitempty"`
-	Warnings       []string `json:"warnings,omitempty"`
+	Repos       int `json:"repos"`
+	Discovered  int `json:"discovered,omitempty"`
+	NewRepos    int `json:"new_repos,omitempty"`
+	Releases    int `json:"releases"`
+	SBOMs       int `json:"sboms"`
+	VulnReports int `json:"vuln_reports"`
+	CheckRuns   int `json:"check_runs"`
+	Commits     int `json:"commits"`
+	// DependencyUpdates: aggiornamenti delle dipendenze aperti consegnati (pull request dei robot),
+	// solo quando l'elenco di un repository è cambiato.
+	DependencyUpdates int      `json:"dependency_updates,omitempty"`
+	Attachments       int      `json:"attachments"`
+	Requests          int      `json:"requests"`
+	ProfileVersion    int      `json:"profile_version,omitempty"`
+	DurationMS        int64    `json:"duration_ms"`
+	Errors            []string `json:"errors,omitempty"`
+	Warnings          []string `json:"warnings,omitempty"`
 }
 
 func (st *Stats) warn(msg string) {
@@ -116,6 +120,9 @@ type repoCursors struct {
 	Releases   map[string]string `json:"releases,omitempty"`
 	ChecksMark string            `json:"checks_mark,omitempty"`
 	Commits    commitsync.Cursor `json:"commits,omitzero"`
+	// Updates sono le impronte, per motore, delle pull request aperte dei robot delle dipendenze
+	// consegnate l'ultima volta: uguale, quel motore non si consegna di nuovo.
+	Updates map[string]string `json:"updates,omitempty"`
 }
 
 type claim struct {
@@ -403,6 +410,9 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 				st.CheckRuns++
 			}
 			st.Commits += linked
+			for _, u := range objs.updates {
+				st.DependencyUpdates += len(u.Updates)
+			}
 		}
 	}()
 
@@ -502,9 +512,11 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 // ---------------------------------------------------------------------
 
 type repoObjects struct {
-	releases    []profile.ReleaseOutput
-	checkRun    *contract.CheckRun
-	commits     []contract.Commit
+	releases []profile.ReleaseOutput
+	checkRun *contract.CheckRun
+	commits  []contract.Commit
+	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
+	updates     []contract.DependencyUpdates
 	warnings    []string
 	attachments int
 	// per l'anteprima
@@ -597,7 +609,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 	var objs repoObjects
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
-	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits}
+	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits, Updates: cur.Updates}
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
@@ -682,6 +694,31 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 			objs.warnings = append(objs.warnings, res.Warnings...)
 		}
 	}
+	if sc.Commits {
+		// Le pull request aperte dei robot delle dipendenze (renovate[bot], dependabot[bot] e gli
+		// autori in più, di solito l'utente del Renovate self-hosted). Un errore è un avviso e
+		// l'impronta non avanza.
+		pulls, truncated, err := cl.OpenPulls(ctx, r.FullName, 0)
+		switch {
+		case err != nil:
+			if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
+				return objs, cur, err
+			}
+			objs.warnings = append(objs.warnings, "pull request aperte: "+err.Error())
+		// Con l'elenco troncato non si consegna: l'elenco di un motore è completo e chiuderebbe
+		// per errore gli aggiornamenti oltre la soglia.
+		case truncated:
+			objs.warnings = append(objs.warnings, fmt.Sprintf("più di %d pull request aperte: gli aggiornamenti delle dipendenze non si leggono, perché l'elenco non sarebbe completo", ghapi.MaxOpenPulls))
+		default:
+			batches, fp := ghconn.BuildDependencyUpdates(svc, pulls, in.it.Config.UpdateAuthors)
+			for _, b := range batches {
+				if sc.Full || fp[b.Engine] != cur.Updates[b.Engine] {
+					objs.updates = append(objs.updates, b)
+				}
+			}
+			next.Updates = fp
+		}
+	}
 	return objs, next, nil
 }
 
@@ -725,6 +762,13 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 				return err
 			}
 			linked = n
+		}
+		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
+			for _, u := range objs.updates {
+				if err := di.IngestDependencyUpdates(ctx, tx, act, u); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set cursors = $2, last_synced_at = now(), last_error = null, updated_at = now()
 			where id = $1`, r.ID, curJSON); err != nil {

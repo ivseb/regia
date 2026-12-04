@@ -3,7 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "errors.validation.devsecops.ops_engine": "Questo motore non è disponibile.",
-  "errors.validation.devsecops.ops_workflow": "Indica il file del workflow o della pipeline (su GitHub sta in .github/workflows/ e finisce con .yml).",
+  "errors.validation.devsecops.ops_workflow": "Indica il file del workflow o della pipeline (su GitHub sta in .github/workflows/, su Gitea in .gitea/workflows/ o .github/workflows/, e finisce con .yml).",
   "errors.validation.devsecops.ops_ref": "Indica il ramo su cui gira l'azione (per esempio main).",
   "errors.validation.devsecops.ops_integration": "Scegli l'integrazione del motore.",
   "errors.validation.devsecops.ops_sha": "Scrivi lo SHA del file per intero (40 o 64 caratteri esadecimali).",
