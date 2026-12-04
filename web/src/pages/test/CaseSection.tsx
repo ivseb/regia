@@ -9,6 +9,7 @@ import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { cleanSteps, folderPathOf, testingApi, type CaseView, type Step } from "../../testingApi";
 import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
+import { Markdown } from "../../markdown";
 
 const EMPTY: Step = { action: "", expected: "", data: "" };
 
@@ -189,10 +190,10 @@ function StepsEditor({ v }: { v: CaseView }) {
       <section className="flex flex-col gap-2" aria-label={t("testing.steps.title")}>
         <SectionTitle aside={<span className="text-[12px] text-muted">{t("testing.steps.version", { n: v.steps_version })}</span>}>{t("testing.steps.title")}</SectionTitle>
         {v.preconditions && (
-          <p className="m-0 whitespace-pre-wrap">
-            <span className="label mr-2">{t("testing.steps.preconditions")}</span>
-            {v.preconditions}
-          </p>
+          <div className="flex items-baseline gap-2">
+            <span className="label">{t("testing.steps.preconditions")}</span>
+            <div className="min-w-0 flex-1"><Markdown text={v.preconditions} /></div>
+          </div>
         )}
         <StepList steps={v.step_list} />
       </section>

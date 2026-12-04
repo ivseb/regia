@@ -125,7 +125,7 @@ function EntryCard({ entry, draft }: { entry: EntryView; draft?: PortalDraft }) 
         <span className="mt-0.5 text-accent"><CatalogIcon name={entry.icon} /></span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h4 className="m-0 text-[16px] font-semibold">{entry.label}</h4>
-          {entry.description && <span className="text-[13.5px] text-muted">{entry.description}</span>}
+          {entry.description && <div className="text-[13.5px] text-muted"><Markdown text={entry.description} /></div>}
         </div>
       </div>
       {draft ? (
@@ -341,7 +341,7 @@ function ResumeOrNew({ entry, drafts, onNew }: { entry: EntryView; drafts: Porta
   return (
     <>
       <PortalHeader path={`${t("lavoro.portal.path")} / ${entry.label.toLowerCase()}`} title={entry.label}>
-        {entry.description && <p className="m-0 max-w-2xl text-muted">{entry.description}</p>}
+        {entry.description && <div className="max-w-2xl text-muted"><Markdown text={entry.description} /></div>}
       </PortalHeader>
       <section className="flex max-w-3xl flex-col gap-4 px-4 pb-12 md:px-7" aria-label={t("ondata.compiti.c.portal.chooseTitle", { count: drafts.length })} data-testid="riprendi-o-nuova">
         <h2 className="m-0 text-[20px] font-bold">{t("ondata.compiti.c.portal.chooseTitle", { count: drafts.length })}</h2>
@@ -496,7 +496,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
         </PortalHeader>
       ) : (
         <PortalHeader path={`${t("lavoro.portal.path")} / ${entry.label.toLowerCase()}`} title={entry.label}>
-          {entry.description && <p className="m-0 max-w-2xl text-muted">{entry.description}</p>}
+          {entry.description && <div className="max-w-2xl text-muted"><Markdown text={entry.description} /></div>}
         </PortalHeader>
       )}
       <div className="flex max-w-3xl flex-col gap-6 px-4 pb-12 md:px-7">
@@ -624,7 +624,7 @@ function ReturnedBox({ note, editing = false }: { note: NonNullable<PortalReques
   return (
     <section aria-label={title} className="flex flex-col gap-2 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4">
       <h2 className="m-0 text-[17px] font-bold">{title}</h2>
-      <blockquote className="m-0 text-[15px] leading-relaxed whitespace-pre-line">{note.comment}</blockquote>
+      <blockquote className="m-0 text-[15px]"><Markdown text={note.comment} /></blockquote>
       <span className="text-[12.5px] text-muted">
         {note.by ? t("portale.ritorno.byWhen", { name: note.by, when: date(note.at), from: note.from }) : t("portale.ritorno.when", { when: date(note.at), from: note.from })}
       </span>

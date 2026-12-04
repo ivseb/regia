@@ -132,6 +132,10 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
   const propose = useMutation({ mutationFn: () => campaignApi.proposeRenovate(v.service_id), onSuccess: done });
   const cmp = v.comparison;
   const last = v.proposals[0];
+  // Una proposta ancora aperta non se ne apre un'altra; mai letto: prima si legge il file.
+  const openProposal = !!last && !last.closed_at;
+  const canPropose = !!v.pull_request_repository && v.can_propose && (cmp.status === "different" || cmp.status === "missing" || cmp.status === "invalid") && !openProposal;
+  const proposalState = !last ? "" : !last.closed_at ? "aperta" : cmp.status === "aligned" ? "unita" : "chiusa";
   const crit = CRIT_NAME[v.criticality as Crit] ?? v.criticality;
   const copy = async () => {
     try {
@@ -155,19 +159,27 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
         {v.dependabot && cmp.status !== "aligned" && cmp.status !== "different" && <span className="block" data-testid="usa-dependabot">{tr("vulnerabilita.rnv.usa_dependabot")}</span>}
         {cmp.missing_locks.length > 0 && <span className="block text-danger">{tr("vulnerabilita.rnv.mancano_blocchi", { pkg: cmp.missing_locks.join(", ") })}</span>}
         {cmp.overrides_allowed && <span className="block text-danger">{tr("vulnerabilita.rnv.override_permessi")}</span>}
+        {cmp.status === "different" && cmp.differences.length > 0 && (
+          <span className="block" data-testid="renovate-diverso">{tr("vulnerabilita.rnv.diverso_in", { keys: cmp.differences.map((d) => d.key).join(", ") })}</span>
+        )}
+        {cmp.status === "unknown" && v.pull_request_repository && <span className="block text-muted">{tr("vulnerabilita.rnv.mai_letto")}</span>}
       </p>
       {last && (
         <p className="m-0 text-[12.5px]">
           {tr("vulnerabilita.rnv.proposta", { who: last.by ?? "—", when: ago(last.at) })}{" "}
           {last.url ? <a href={last.url} target="_blank" rel="noreferrer">{last.number ? `#${last.number}` : last.branch}</a> : <span className="font-mono">{last.branch}</span>}
+          {" · "}
+          <span data-testid="proposta-stato" data-stato={proposalState}>{tr(`vulnerabilita.rnv.proposta_${proposalState}` as "vulnerabilita.rnv.proposta_aperta")}</span>
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {v.pull_request_repository && v.can_propose && cmp.status !== "aligned" && (
+        {canPropose && (
           <button type="button" className="btn btn-primary" disabled={propose.isPending} onClick={() => propose.mutate()}>{tr("vulnerabilita.rnv.proponi")}</button>
         )}
         {v.pull_request_repository && v.can_propose && (
-          <button type="button" className="btn" disabled={read.isPending} onClick={() => read.mutate()}>{tr("vulnerabilita.rnv.rileggi")}</button>
+          <button type="button" className={`btn${cmp.status === "unknown" ? " btn-primary" : ""}`} disabled={read.isPending} onClick={() => read.mutate()}>
+            {tr(cmp.status === "unknown" ? "vulnerabilita.rnv.leggi" : "vulnerabilita.rnv.rileggi")}
+          </button>
         )}
         {!v.pull_request_repository && <span className="text-[12.5px] text-muted">{tr("vulnerabilita.rnv.copia_spiega", { path: v.path })}</span>}
         {v.pull_request_repository && v.can_propose && v.pull_request_via && (

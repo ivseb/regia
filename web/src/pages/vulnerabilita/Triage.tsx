@@ -10,6 +10,7 @@ import { Dialog } from "../work-ui";
 import { vulnApi, type CVEDetail, type Statement, type StatementResult } from "../../vulnApi";
 import { GIORNI_PREDEFINITI, corpoDichiarazione, mancaNelModulo, piuGiorni, type Modulo } from "../../vulnTriage";
 import { JUSTIFICATION, day, testoAmbito, testoRisposta } from "./parti";
+import { Markdown } from "../../markdown";
 
 /** Dopo una modifica: tutte le viste delle vulnerabilità si ricaricano. */
 function useRicarica() {
@@ -152,7 +153,7 @@ function StatementLine({ st, onRevoke, showCve }: { st: Statement; onRevoke: (st
         <span className={`font-semibold ${st.status === "not_affected" ? "text-ok" : ""}`}>{testoRisposta(st.status)}</span>
         <span className="block"><span className="text-muted">{tr("vulnerabilita.triage.vale_per")}</span>{" "}{testoAmbito(st)}</span>
         {st.justification && <span className="block text-muted">{JUSTIFICATION[st.justification] ?? st.justification}</span>}
-        <span className="block">{st.note}</span>
+        {st.note && <Markdown text={st.note} />}
         <span className="block text-muted">{tr("vulnerabilita.dichiarazione.da", { who: st.created_by ?? "—", when: ago(st.created_at) })}</span>
       </span>
       <span className="md:text-right">

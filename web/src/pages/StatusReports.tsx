@@ -667,7 +667,7 @@ function ReportBody({ report }: { report: StatusReport }) {
             <tr key={d.key} className="border-b border-hair align-top">
               <td className={`py-2 pr-3 ${d.key === "overall" ? "font-semibold" : ""}`}>{d.label}</td>
               <td className="py-2 pr-3"><Rag value={report[d.key]} /></td>
-              <td className="py-2 text-muted">{report.sections.notes[d.key] ?? ""}</td>
+              <td className="py-2 text-muted">{report.sections.notes[d.key] ? <Markdown text={report.sections.notes[d.key]!} /> : null}</td>
             </tr>
           ))}
         </tbody>

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
 )
 
@@ -62,16 +63,25 @@ func (s *Service) RenovateFile(ctx context.Context, tenantID, repository string)
 	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	f, err := readRenovateFile(cctx, cl, r.fullName, r.branch)
+	if err != nil {
+		return "", "", false, &Error{Status: 502, Code: "renovate.github", Msg: err.Error()}
+	}
+	return f.Path, f.Content, f.Found, nil
+}
+
+// readRenovateFile cerca il file di Renovate nei posti noti del ramo; Found falso: nessuno.
+func readRenovateFile(ctx context.Context, cl *ghapi.Client, full, branch string) (*contract.RenovateFile, error) {
 	for _, p := range renovatePaths {
-		b, _, err := cl.FileOrNil(cctx, r.fullName, p, r.branch)
+		b, _, err := cl.FileOrNil(ctx, full, p, branch)
 		if err != nil {
-			return "", "", false, &Error{Status: 502, Code: "renovate.github", Msg: err.Error()}
+			return nil, err
 		}
 		if b != nil {
-			return p, string(b), true, nil
+			return &contract.RenovateFile{Path: p, Content: string(b), Found: true}, nil
 		}
 	}
-	return "", "", false, nil
+	return &contract.RenovateFile{}, nil
 }
 
 // RenovatePR è la pull request aperta.

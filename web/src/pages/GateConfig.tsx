@@ -39,6 +39,7 @@ import { BozzaBar, useBozza } from "../casa/Bozza";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { diffFields, diffList, type Change } from "../casa/differenze";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { Markdown } from "../markdown";
 
 const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
   { key: "warn", get name() { return tr("configurazione.gate.mode.warn"); }, get help() { return tr("configurazione.gate.mode.warnHelp"); } },
@@ -760,7 +761,7 @@ function Preview({ env, draft }: { env: string; draft: GatePolicy }) {
             <ResultBadge result={o.result} overridden={o.overridden} />
             {o.raw_result !== o.result && !o.overridden && <span className="text-[12px] text-muted">{o.raw_result === "fail" ? t("configurazione.gate.wouldBeBlocked") : t("configurazione.gate.wouldBe", { result: o.raw_result })}</span>}
           </div>
-          <p className="m-0 text-[13px]">{o.summary}</p>
+          <div className="text-[13px]"><Markdown text={o.summary} /></div>
           <ReasonList reasons={o.reasons} />
         </div>
       )}

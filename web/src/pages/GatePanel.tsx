@@ -14,6 +14,7 @@ import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
+import { Markdown } from "../markdown";
 
 // ---------------------------------------------------------------------
 // Pezzi comuni
@@ -214,7 +215,7 @@ function Cell({ cell }: { cell: GateCell }) {
           {open ? tr("governance.gatepanel.nascondi_i_motivi") : tr("governance.gatepanel.mostra_i_motivi_n", { count: o.reasons.length, extra: bad ? tr("governance.gatepanel.da_guardare", { bad }) : "" })}
         </button>
       </div>
-      <p className="m-0 text-[13px] text-muted">{o.summary}</p>
+      <div className="text-[13px] text-muted"><Markdown text={o.summary} /></div>
       {open && <ReasonList reasons={o.reasons} requestKey={o.request?.key} />}
     </div>
   );
@@ -401,7 +402,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
                 <button className="ml-auto text-[12px] text-muted underline" disabled={revoke.isPending} onClick={() => revoke.mutate(o.id)}>{tr("governance.gatepanel.ritira")}</button>
               )}
             </span>
-            <span className="text-[13px]">{o.reason}</span>
+            <div className="text-[13px]"><Markdown text={o.reason} /></div>
             {o.status === "pending" && (
               <Link to="/e/$key" params={{ key: o.application.key }} search={{ scheda: "approvazioni" }} className="self-start text-[12px]">{tr("governance.gatepanel.vedi_l_approvazione")}</Link>
             )}

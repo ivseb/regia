@@ -17,6 +17,7 @@ import { C4Editor } from "./c4";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
+import { Markdown } from "../../markdown";
 
 // Etichette lette al momento dell'uso, nella lingua corrente.
 const KINDS = {
@@ -616,7 +617,7 @@ function DiagramEditor({ diagram, onReload }: { diagram: DiagramView; onReload: 
         ) : (
           <>
             <SectionTitle>{t("altro.ea.diag.single")}</SectionTitle>
-            {diagram.description && <p className="m-0 whitespace-pre-wrap">{diagram.description}</p>}
+            {diagram.description && <Markdown text={diagram.description} />}
             <p className="m-0 text-[12.5px] text-muted">
               {t("altro.ea.diag.summary", { kind: KINDS[diagram.kind] ?? diagram.kind, count: diagram.layout.nodes.length, when: ago(diagram.updated_at) })}
             </p>

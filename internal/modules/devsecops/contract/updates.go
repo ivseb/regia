@@ -54,3 +54,29 @@ type DependencyPackage struct {
 type DependencyUpdateIngestor interface {
 	IngestDependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DependencyUpdates) error
 }
+
+// RenovateConfigRead è quello che un connettore sa della configurazione di Renovate di un
+// servizio: il file del ramo principale, riletto quando il ramo cambia (File nil: non riletto),
+// e i numeri delle pull request aperte del repository quando l'elenco è completo (OpenPulls nil:
+// non noto), che dicono se le pull request della configurazione proposte da Regia sono ancora
+// aperte.
+type RenovateConfigRead struct {
+	Service   Service       `json:"service"`
+	File      *RenovateFile `json:"file"`
+	OpenPulls []int         `json:"open_pulls"`
+	// At: quando è stato letto l'elenco delle pull request (una proposta più recente non si tocca).
+	At time.Time `json:"at"`
+}
+
+// RenovateFile è il file letto. Found falso: letto, il file non c'è.
+type RenovateFile struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+	Found   bool   `json:"found"`
+}
+
+// RenovateConfigIngestor salva quello che il connettore ha letto. Facoltativa come
+// DependencyUpdateIngestor.
+type RenovateConfigIngestor interface {
+	IngestRenovateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RenovateConfigRead) error
+}

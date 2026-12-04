@@ -113,6 +113,8 @@ export type Item = {
   /** La dichiarazione di triage che la riguarda (VEX-n) e la sua risposta. */
   statement: string | null;
   statement_status: "not_affected" | "affected" | null;
+  /** Gli ambienti in cui gira adesso una versione del servizio che la contiene (solo nell'elenco). */
+  where?: { environment: string; version: string; production: boolean }[];
 };
 
 export type VEvent = { at: string; kind: string; from: string | null; to: string | null; note: string; actor: string | null };

@@ -8,6 +8,7 @@ import { Select } from "../select";
 import { ErrorNote, SectionTitle, date, Loading } from "../ui";
 import { auditApi, type AuditComment, type AuditRequest, type Finding, type Outcome, type Sample, type Severity } from "../auditApi";
 import { tr } from "../i18n/core";
+import { Markdown } from "../markdown";
 
 export const severityName = (s: Severity | string): string => {
   switch (s) {
@@ -86,11 +87,11 @@ export function RequestItem({ r, showControl = true }: { r: AuditRequest; showCo
         {r.due && <span>{tr("governance.auditor.req_due", { date: date(r.due) })}</span>}
       </div>
       {r.evidence && <p className="m-0 text-[12.5px] text-muted">{tr("governance.auditor.req_about", { key: r.evidence.key, title: r.evidence.title })}</p>}
-      {r.body && <p className="m-0 whitespace-pre-wrap">{r.body}</p>}
+      {r.body && <Markdown text={r.body} />}
       {r.status !== "open" && (
         <div className="flex flex-col gap-1 border-l-2 border-rule pl-3" data-testid="audit-response">
           <span className="label text-muted">{tr("governance.auditor.response_by", { name: r.answered_by || "—", date: date(r.answered_at) })}</span>
-          {r.response && <p className="m-0 whitespace-pre-wrap">{r.response}</p>}
+          {r.response && <Markdown text={r.response} />}
           {r.response_url && <a className="touch-44 inline-flex items-center break-all text-accent underline" href={r.response_url} target="_blank" rel="noreferrer noopener">{r.response_url}</a>}
           {r.response_evidence && <ControlLink k={r.response_evidence.key} title={r.response_evidence.title} />}
         </div>
@@ -163,18 +164,18 @@ export function FindingItem({ f, showControl = true }: { f: Finding; showControl
         {showControl && <ControlLink k={f.control.key} />}
         <span>{tr("governance.auditor.finding_opened", { name: f.opened_by || "—", date: date(f.opened_at) })}</span>
       </div>
-      {f.description && <p className="m-0 whitespace-pre-wrap">{f.description}</p>}
+      {f.description && <Markdown text={f.description} />}
       {f.action_plan && (
         <div className="flex flex-col gap-0.5 border-l-2 border-rule pl-3" data-testid="finding-plan">
           <span className="label text-muted">{tr("governance.auditor.plan_by", { name: f.plan_by || "—", date: date(f.plan_at) })}</span>
-          <p className="m-0 whitespace-pre-wrap">{f.action_plan}</p>
+          <Markdown text={f.action_plan} />
           {f.action_due && <span className="text-[12.5px] text-muted">{tr("governance.auditor.plan_due", { date: date(f.action_due) })}</span>}
         </div>
       )}
       {f.status === "closed" && (
         <div className="flex flex-col gap-0.5 border-l-2 border-ok pl-3">
           <span className="label text-muted">{tr("governance.auditor.closed_by", { name: f.closed_by || "—", date: date(f.closed_at) })}</span>
-          <p className="m-0 whitespace-pre-wrap">{f.closure_note}</p>
+          {f.closure_note && <Markdown text={f.closure_note} />}
         </div>
       )}
       {mode === "plan" && (
@@ -306,7 +307,7 @@ export function CommentsBox({ refKey, comments, canWrite, engagement }: { refKey
                 {tr("governance.auditor.comment_by", { name: c.author || "—", date: date(c.created_at) })}
                 {c.evidence && <> · {tr("governance.auditor.comment_on", { key: c.evidence.key })}</>}
               </span>
-              <p className="m-0 whitespace-pre-wrap">{c.body}</p>
+              <Markdown text={c.body} />
             </li>
           ))}
         </ul>

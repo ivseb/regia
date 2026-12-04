@@ -272,7 +272,13 @@ function ServiceName({ s, multiApp }: { s: ServiceRow; multiApp: boolean }) {
       {multiApp && s.application_key && (
         <Link to="/e/$key" params={{ key: s.application_key }} className="text-[12px] text-muted no-underline hover:text-accent">{s.application}</Link>
       )}
-      {s.stale && <span className="text-[12px] font-semibold">{tr("governance.devsecops.fermo_da_giorni", { days_since_release: s.days_since_release ?? "" })}</span>}
+      {s.stale && (s.cves_today?.fixable_critical ?? 0) > 0 ? (
+        <span className="text-[12px] font-semibold text-danger" data-testid="fermo">
+          {tr("governance.devsecops.fermo_con_critiche", { days: s.days_since_release ?? "", count: s.cves_today?.fixable_critical ?? 0 })}
+        </span>
+      ) : s.stale ? (
+        <span className="text-[12px] text-muted" data-testid="fermo">{tr("governance.devsecops.ultimo_rilascio_giorni", { days: s.days_since_release ?? "" })}</span>
+      ) : null}
       {s.on_pipeline && <AvviaOperazione kind="rescan" service={s.id} compact />}
     </span>
   );

@@ -9,6 +9,7 @@ export default {
   "vulnerabilita.op.spiega": "Le azioni che Regia ha avviato nel CI su richiesta: solo quelle consentite dalla sicurezza, mai in produzione. Ogni richiesta resta qui, anche quelle respinte o fermate.",
   "vulnerabilita.op.n_operazioni": { one: "{count} operazione", other: "{count} operazioni" },
   "vulnerabilita.op.nessuna": "Nessuna operazione con questi filtri.",
+  "vulnerabilita.op.nessuna_mai": "Nessuna operazione ancora. Qui resta la storia di quello che Regia avvia nel CI su richiesta: «Rilancia l'analisi» dalla tabella dei servizi, «Prepara la correzione» da una vulnerabilità.",
   "vulnerabilita.op.filtro.titolo": "Stato delle operazioni",
   "vulnerabilita.op.filtro.all": "Tutte",
   "vulnerabilita.op.filtro.active": "In corso",

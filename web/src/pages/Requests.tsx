@@ -22,6 +22,7 @@ import { FaseChip, Persona } from "../faseChip";
 import { DRIVERS, ElementTitle, ErrorNote, SectionTitle, StageGate, ago, date, euroRange, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
+import { Markdown } from "../markdown";
 
 /** Le richieste: barra della query, filtri visuali, viste salvate, lista o tabella con
  *  raggruppamento (views/ElementList.tsx, piano passo 16) e anteprima a destra. */
@@ -352,7 +353,7 @@ function LastComments({ refKey }: { refKey: string }) {
             <span>
               <span className="font-semibold">{c.author_name}</span> <span className="text-muted">{ago(c.created_at)}</span>
             </span>
-            <span className="break-words text-fg">{c.body}</span>
+            <div className="text-fg"><Markdown text={c.body} /></div>
           </li>
         ))}
       </ol>

@@ -11,6 +11,7 @@ import { ErrorNote, SectionTitle, ago } from "../../ui";
 import { OP_KINDS, daApprovare, limitiNonValidi, shaBreve, type ActionState, type Limiti, type OpKind } from "../../vulnOps";
 import { opsApi, type ActionInput, type ActionView, type Catalog } from "../../vulnOpsApi";
 import { OP_KIND_NAME } from "./Operazioni";
+import { Markdown } from "../../markdown";
 
 const STATE_NAME: Record<ActionState, string> = {
   get ready() { return tr("vulnerabilita.op.azione.stato.ready"); },
@@ -130,8 +131,9 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
         {a.approved.map((s) => (
           <span key={s.sha} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
             <span className="font-mono font-semibold" title={s.sha}>{shaBreve(s.sha)}</span>
-            <span className="text-muted">{ago(s.approved_at)}{s.note ? ` · ${s.note}` : ""}</span>
+            <span className="text-muted">{ago(s.approved_at)}</span>
             {!ro && <button type="button" className="text-[12px] text-muted underline" disabled={revoke.isPending} onClick={() => revoke.mutate(s.sha)}>{tr("vulnerabilita.op.azione.togli")}</button>}
+            {s.note && <div className="basis-full text-muted"><Markdown text={s.note} /></div>}
           </span>
         ))}
       </div>

@@ -17,6 +17,7 @@ import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { EntitySelect } from "../select";
 import { Markdown } from "../markdown";
+import { PageMarkdown } from "../kbMarkdown";
 import { useT } from "../i18n/react";
 import { crumbs } from "../crumbs";
 import { fmtDateTime } from "../i18n/format";
@@ -416,12 +417,17 @@ function Notes({ d }: { d: ReleaseDetail }) {
   const st = status.data;
   const canRewrite = !!st?.enabled && !!st.features?.bozze && st.budget.state !== "blocked" && d.items.length > 0;
   const [hint, setHint] = useState("");
+  // Le note si leggono formattate; il Markdown (quello che si copia e si scarica) a richiesta.
+  const [source, setSource] = useState(false);
   const rewrite = useMutation({ mutationFn: () => rilasciApi.businessNotes(d.release.id, hint) });
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("rilasci.note.titolo")} data-testid="note-rilascio">
       <SectionTitle
         aside={
           <span className="flex flex-wrap gap-2">
+            <button type="button" className="btn" aria-pressed={source} onClick={() => setSource((v) => !v)} data-testid="note-sorgente">
+              {t(source ? "rilasci.note.formattate" : "rilasci.note.sorgente")}
+            </button>
             <CopyButton text={md} testId="copia-note" />
             <button type="button" className="btn" onClick={() => download(fileName(d), md)}>
               {t("rilasci.scarica")}
@@ -431,9 +437,15 @@ function Notes({ d }: { d: ReleaseDetail }) {
       >
         {t("rilasci.note.titolo")}
       </SectionTitle>
-      <pre className="m-0 max-h-[420px] overflow-auto whitespace-pre-wrap break-words border border-hair bg-side p-3 font-mono text-[12.5px]" data-testid="note-markdown">
-        {md}
-      </pre>
+      {source ? (
+        <pre className="m-0 max-h-[420px] overflow-auto whitespace-pre-wrap break-words border border-hair bg-side p-3 font-mono text-[12.5px]" data-testid="note-markdown">
+          {md}
+        </pre>
+      ) : (
+        <div className="max-h-[420px] overflow-auto border border-hair p-3 text-[13.5px]" data-testid="note-markdown">
+          <PageMarkdown text={md} compact />
+        </div>
+      )}
       {canRewrite && (
         <div className="flex flex-col gap-2" data-testid="note-business">
           <div className="flex flex-wrap items-end gap-2">

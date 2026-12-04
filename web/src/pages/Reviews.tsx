@@ -27,6 +27,7 @@ import { tr } from "../i18n/core";
 import { fmtDateTime, fmtTime } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { ProposalBox, SectionAI } from "./ReviewsAI";
+import { Markdown } from "../markdown";
 
 // Valutazioni con questionari (piano, passo 4): inbox «Le mie valutazioni», pagina di
 // compilazione ed esame, questionario condiviso con l'anteprima della configurazione.
@@ -1236,7 +1237,7 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
         <p className="m-0 text-[17px]">
           <Outcome label={r.outcome_label} polarity={r.outcome_polarity} />
         </p>
-        {r.decision_note && <p className="m-0 whitespace-pre-line">{r.decision_note}</p>}
+        {r.decision_note && <Markdown text={r.decision_note} />}
         <p className="m-0 text-[12.5px] text-muted">
           {r.decided_by ?? "—"} · {r.decided_at ? fmtDateTime(r.decided_at, { dateStyle: "medium", timeStyle: "short" }) : ""}
         </p>

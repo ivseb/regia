@@ -12,6 +12,7 @@ import { PageHeader } from "../../shell";
 import { Dialog } from "../work-ui";
 import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } from "../../testingApi";
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
+import { Markdown } from "../../markdown";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },
@@ -40,10 +41,10 @@ export function RunPage({ id }: { id: string }) {
           <>
             <RunHeader d={d} done={done} />
             {d.preconditions && (
-              <p className="m-0 max-w-3xl whitespace-pre-wrap border-l-4 border-rule pl-3">
-                <span className="label mr-2">{t("testing.steps.preconditions")}</span>
-                {d.preconditions}
-              </p>
+              <div className="flex max-w-3xl items-baseline gap-2 border-l-4 border-rule pl-3">
+                <span className="label">{t("testing.steps.preconditions")}</span>
+                <div className="min-w-0 flex-1"><Markdown text={d.preconditions} /></div>
+              </div>
             )}
             <ol className="m-0 flex max-w-3xl list-none flex-col gap-3 p-0" aria-label={t("testing.steps.title")}>
               {d.steps.map((st) => (
@@ -275,7 +276,7 @@ function Concluded({ d }: { d: RunView }) {
             .join(" · ")}
         </span>
       </p>
-      {d.notes && <p className="m-0 whitespace-pre-wrap">{d.notes}</p>}
+      {d.notes && <Markdown text={d.notes} />}
       {d.origin === "import" && <p className="m-0 text-[12px] text-muted">{t("testing.run.imported")}</p>}
     </section>
   );

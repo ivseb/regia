@@ -619,6 +619,8 @@ type RenovateProposal struct {
 	URL        *string   `json:"url"`
 	By         *string   `json:"by"`
 	At         time.Time `json:"at"`
+	// ClosedAt: la sincronizzazione del connettore non la trova più tra le aperte (unita o chiusa).
+	ClosedAt *time.Time `json:"closed_at"`
 }
 
 // RenovateServiceView è la configurazione di Renovate di un servizio.
@@ -708,13 +710,13 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	if v.Updates, err = s.openUpdates(ctx, tx, []string{si.ID}); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select p.repository, p.path, p.branch, p.pr_number, p.pr_url, m.display_name, p.created_at from renovate_proposals p
+	rows, err := tx.Query(ctx, `select p.repository, p.path, p.branch, p.pr_number, p.pr_url, m.display_name, p.created_at, p.closed_at from renovate_proposals p
 		left join members m on m.tenant_id = p.tenant_id and m.id = p.created_by where p.service_id = $1 order by p.created_at desc limit 10`, si.ID)
 	if err != nil {
 		return nil, err
 	}
 	var pr RenovateProposal
-	if _, err := pgx.ForEachRow(rows, []any{&pr.Repository, &pr.Path, &pr.Branch, &pr.Number, &pr.URL, &pr.By, &pr.At}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&pr.Repository, &pr.Path, &pr.Branch, &pr.Number, &pr.URL, &pr.By, &pr.At, &pr.ClosedAt}, func() error {
 		v.Proposals = append(v.Proposals, pr)
 		return nil
 	}); err != nil {

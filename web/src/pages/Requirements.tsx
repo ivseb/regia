@@ -28,6 +28,7 @@ import { CreateAssistant } from "./CreateAssistant";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
+import { Markdown } from "../markdown";
 
 // ---------------------------------------------------------------------
 // Stato di una cella: quadratino e parola, mai solo il colore.
@@ -909,7 +910,7 @@ function Verifications({ v }: { v: RequirementView }) {
                 {new Date(x.at).toLocaleString(loc(), { dateStyle: "short", timeStyle: "short" })}
               </time>
             </span>
-            {x.note && <span className="whitespace-pre-wrap">{x.note}</span>}
+            {x.note && <Markdown text={x.note} />}
             {(x.links.length > 0 || x.attachments.length > 0 || x.evidence_key) && (
               <span className="flex flex-col gap-0.5 text-[12.5px]">
                 {x.links.map((l) => (
@@ -1017,10 +1018,10 @@ export function ExceptionDetail({ refKey }: { refKey: string }) {
             {e.stage === "approved" && <span className="text-[12.5px] text-muted tabular">{tr("governance.requirements.tra_giorni", { count: e.days_left })}</span>}
           </Fact>
           <Fact k={tr("governance.requirements.motivazione")}>
-            <span className="whitespace-pre-wrap">{e.reason}</span>
+            <Markdown text={e.reason} />
           </Fact>
           <Fact k={tr("governance.requirements.misure_compensative")}>
-            <span className="whitespace-pre-wrap">{e.compensating || "—"}</span>
+            {e.compensating ? <Markdown text={e.compensating} /> : "—"}
           </Fact>
           <Fact k={tr("governance.requirements.chiesta_da")}>{e.requested_by ?? "—"}</Fact>
         </dl>

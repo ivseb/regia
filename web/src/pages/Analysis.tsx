@@ -8,6 +8,7 @@ import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
 import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
+import { Markdown } from "../markdown";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -268,7 +269,7 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
               </div>
             ))}
           </dl>
-          {impact.technical_note && <p className="m-0 leading-relaxed whitespace-pre-line">{impact.technical_note}</p>}
+          {impact.technical_note && <Markdown text={impact.technical_note} />}
         </>
       ) : (
         <form

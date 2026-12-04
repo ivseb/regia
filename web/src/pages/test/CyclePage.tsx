@@ -13,6 +13,7 @@ import { executedPct, folderPathOf, testingApi, type CycleView } from "../../tes
 import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
 import { RegressionProposals } from "./RegressionProposals";
+import { Markdown } from "../../markdown";
 
 export function CyclePage({ id }: { id: string }) {
   const t = useT();
@@ -192,7 +193,7 @@ function CycleFacts({ d }: { d: CycleView }) {
         {d.description && (
           <>
             <dt className="text-muted">{t("testing.cycle.description")}</dt>
-            <dd className="m-0 whitespace-pre-wrap">{d.description}</dd>
+            <dd className="m-0"><Markdown text={d.description} /></dd>
           </>
         )}
       </dl>

@@ -16,6 +16,7 @@ import { AvviaOperazione } from "./Operazioni";
 import { STRADE, giorniAllaScadenza, ordinaBersagli, percentuale, scadenzaPredefinita } from "../../vulnCampaign";
 import { SevBadge, day } from "./parti";
 import { VerdettoBadge } from "./Correzioni";
+import { Markdown } from "../../markdown";
 
 export const STATO_BERSAGLIO: Record<string, string> = {
   get late() { return tr("vulnerabilita.cmp.stato.late"); },
@@ -149,7 +150,7 @@ function RicettaTesto({ r }: { r: Recipe }) {
         {r.parent ? tr("vulnerabilita.cmp.ricetta.come_padre", { strada: STRADA[r.strategy] ?? r.strategy, parent: r.parent })
           : tr("vulnerabilita.cmp.ricetta.come", { strada: STRADA[r.strategy] ?? r.strategy })}
       </span>
-      {r.notes && <span className="text-muted">{r.notes}</span>}
+      {r.notes && <div className="text-muted"><Markdown text={r.notes} /></div>}
     </div>
   );
 }

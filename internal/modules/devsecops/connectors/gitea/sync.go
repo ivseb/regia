@@ -123,6 +123,9 @@ type repoCursors struct {
 	// Updates sono le impronte, per motore, delle pull request aperte dei robot delle dipendenze
 	// consegnate l'ultima volta: uguale, quel motore non si consegna di nuovo.
 	Updates map[string]string `json:"updates,omitempty"`
+	// RenovateSHA è la testa del ramo principale all'ultima lettura del file di Renovate: il file
+	// si rilegge solo quando il ramo cambia.
+	RenovateSHA string `json:"renovate_sha,omitempty"`
 }
 
 type claim struct {
@@ -516,7 +519,9 @@ type repoObjects struct {
 	checkRun *contract.CheckRun
 	commits  []contract.Commit
 	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
-	updates     []contract.DependencyUpdates
+	updates []contract.DependencyUpdates
+	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
+	renovate    *contract.RenovateConfigRead
 	warnings    []string
 	attachments int
 	// per l'anteprima
@@ -609,7 +614,8 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 	var objs repoObjects
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
-	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits, Updates: cur.Updates}
+	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits, Updates: cur.Updates,
+		RenovateSHA: cur.RenovateSHA}
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
@@ -657,11 +663,13 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 		}
 	}
 
+	head := ""
 	if sc.Checks && r.DefaultBranch != "" {
 		cs, err := cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
 		if err != nil {
 			return objs, cur, fmt.Errorf("stati del branch %s: %w", r.DefaultBranch, err)
 		}
+		head = cs.SHA
 		if cs.SHA != "" && len(cs.Statuses) > 0 {
 			runs := statusInputs(cs.Statuses)
 			cr, ready := def.BuildCheckRun(svc, cs.SHA, r.DefaultBranch, runs, in.verdict)
@@ -718,6 +726,43 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 			}
 			next.Updates = fp
 		}
+		rn := &contract.RenovateConfigRead{Service: svc, At: s.o.Now().UTC()}
+		if err == nil && !truncated {
+			rn.OpenPulls = make([]int, 0, len(pulls))
+			for _, p := range pulls {
+				rn.OpenPulls = append(rn.OpenPulls, p.Number)
+			}
+		}
+		// Il file di Renovate si rilegge quando cambia il ramo principale (una pull request unita,
+		// la proposta di Regia compresa); un errore è un avviso e la volta dopo si riprova.
+		if head == "" && r.DefaultBranch != "" {
+			cs, err := cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
+			switch {
+			case err != nil:
+				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
+					return objs, cur, err
+				}
+				objs.warnings = append(objs.warnings, "file di Renovate non riletto: "+err.Error())
+			default:
+				head = cs.SHA
+			}
+		}
+		if head != "" && (sc.Full || head != cur.RenovateSHA) {
+			f, err := readRenovateFile(ctx, cl, r.FullName, r.DefaultBranch)
+			switch {
+			case err != nil:
+				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
+					return objs, cur, err
+				}
+				objs.warnings = append(objs.warnings, "file di Renovate non riletto: "+err.Error())
+			default:
+				rn.File = f
+				next.RenovateSHA = head
+			}
+		}
+		if rn.File != nil || rn.OpenPulls != nil {
+			objs.renovate = rn
+		}
 	}
 	return objs, next, nil
 }
@@ -768,6 +813,11 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 				if err := di.IngestDependencyUpdates(ctx, tx, act, u); err != nil {
 					return err
 				}
+			}
+		}
+		if ri, ok := ing.(contract.RenovateConfigIngestor); ok && objs.renovate != nil {
+			if err := ri.IngestRenovateConfig(ctx, tx, act, *objs.renovate); err != nil {
+				return err
 			}
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set cursors = $2, last_synced_at = now(), last_error = null, updated_at = now()

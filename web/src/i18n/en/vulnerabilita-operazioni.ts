@@ -9,6 +9,7 @@ export default {
   "vulnerabilita.op.spiega": "The actions Regia started in CI on request: only those allowed by security, never in production. Every request stays here, including rejected or stopped ones.",
   "vulnerabilita.op.n_operazioni": { one: "{count} operation", other: "{count} operations" },
   "vulnerabilita.op.nessuna": "No operations with these filters.",
+  "vulnerabilita.op.nessuna_mai": "No operations yet. This is the history of what Regia starts in the CI on request: «Run the analysis again» from the services table, «Prepare the fix» from a vulnerability.",
   "vulnerabilita.op.filtro.titolo": "Operation status",
   "vulnerabilita.op.filtro.all": "All",
   "vulnerabilita.op.filtro.active": "Running",

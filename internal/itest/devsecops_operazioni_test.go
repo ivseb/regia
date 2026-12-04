@@ -120,8 +120,18 @@ func TestDevsecopsOperazioni(t *testing.T) {
 	push("vuln-reports", map[string]any{"service": payments, "version": "2.0.0", "scanner": "grype", "scanned_at": now().Format(time.RFC3339),
 		"vulnerabilities": []any{vuln(cveC, "high", "axios")}}, http.StatusAccepted)
 	finding := map[string]string{}
+	where := map[string]string{}
 	for _, it := range list(admin.do("GET", "/api/v1/devsecops/vuln/items?stage=all&limit=50", nil, http.StatusOK)["items"]) {
 		finding[obj(it)["cve"].(string)] = obj(it)["id"].(string)
+		var ws []string
+		for _, w := range list(obj(it)["where"]) {
+			ws = append(ws, obj(w)["environment"].(string)+" "+obj(w)["version"].(string))
+		}
+		where[obj(it)["cve"].(string)] = strings.Join(ws, ", ")
+	}
+	// Dove gira: gli ambienti in cui gira una versione che la contiene, in ordine (staging prima di prod).
+	if where[cveA] != "staging 1.0.0, prod 1.0.0" || where[cveC] != "staging 2.0.0" {
+		t.Fatalf("dove gira: %v", where)
 	}
 	if len(finding) != 3 {
 		t.Fatalf("vulnerabilità di partenza: %v", finding)

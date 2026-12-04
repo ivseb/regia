@@ -12,6 +12,7 @@ import { api } from "../../api";
 import { accessApi, OPEN_OUTCOMES, progress, type Campaign, type Item, type ItemFilter } from "../../accessApi";
 import { ConfirmButton, KV } from "../adminUi";
 import { DecideButtons, DecisionChip, DueText, ItemHints, OutcomeChip, ReviewsNav, StatusChip, itemTitle } from "./ui";
+import { Markdown } from "../../markdown";
 
 export function CampaignPage({ number }: { number: string }) {
   const t = useT();
@@ -52,7 +53,7 @@ function CampaignBody({ c }: { c: Campaign }) {
           <StatusChip c={c} />
           <span className="text-[12.5px] text-muted">{t(`accessi.kind.${c.kind}`)}</span>
         </span>
-        {c.description && <p className="m-0 max-w-3xl whitespace-pre-line">{c.description}</p>}
+        {c.description && <div className="max-w-3xl"><Markdown text={c.description} /></div>}
       </div>
       <section className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <dl className="m-0">

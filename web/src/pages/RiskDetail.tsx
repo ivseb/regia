@@ -31,6 +31,7 @@ import { fmtMinutes } from "../continuityModel";
 import { DurationInput } from "./continuita/ui";
 import { ViolazioneIncidente } from "./ViolazioneIncidente";
 import { REMEDY_EVENT, RISK_FORM_HASH, takeRemedy, type RemedyEvent } from "./Rimedio";
+import { Markdown } from "../markdown";
 
 export default function GrcDetail({ refKey, type }: { refKey: string; type: string }) {
   if (type === "risk") return <RiskDetail refKey={refKey} />;
@@ -120,7 +121,7 @@ function RiskDetail({ refKey }: { refKey: string }) {
             </Fact>
             <Fact k={tr("governance.riskdetail.trattamento")}>{r.treatment_name || "—"}</Fact>
             <Fact k={tr("governance.riskdetail.piano")}>
-              <span className="whitespace-pre-wrap">{r.treatment_plan || "—"}</span>
+              {r.treatment_plan ? <Markdown text={r.treatment_plan} /> : "—"}
             </Fact>
             <Fact k={tr("governance.riskdetail.scadenza_del_trattamento")}>{date(r.treatment_due)}</Fact>
             <Fact k={tr("governance.riskdetail.prossima_revisione")}>{date(r.review_due)}</Fact>
@@ -744,7 +745,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
       {done && n.content && (
         <details className="text-[13px]">
           <summary className="cursor-pointer text-muted">{tr("governance.riskdetail.contenuto_inviato")}</summary>
-          <p className="m-0 mt-1 whitespace-pre-wrap">{n.content}</p>
+          <div className="mt-1"><Markdown text={n.content} /></div>
         </details>
       )}
       {open && (
@@ -900,7 +901,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
   );
   const show = (label: string, v: string): ReactNode => (
     <Fact k={label}>
-      <span className="whitespace-pre-wrap">{v || "—"}</span>
+      {v ? <Markdown text={v} /> : "—"}
     </Fact>
   );
   return (
@@ -1177,7 +1178,7 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
         <Fact k={tr("governance.riskdetail.dati_trattati_in")}>{c.processing_locations.join(", ") || "—"}</Fact>
         <Fact k={tr("governance.riskdetail.subappalti")}>{c.subcontractors.length ? c.subcontractors.map((s) => `${s.name}${s.country ? ` (${s.country})` : ""}${s.service ? `: ${s.service}` : ""}`).join("; ") : "—"}</Fact>
         <Fact k={tr("governance.riskdetail.strategia_di_uscita")}>
-          <span className="whitespace-pre-wrap">{c.exit_strategy || "—"}</span>
+          {c.exit_strategy ? <Markdown text={c.exit_strategy} /> : "—"}
           {c.exit_tested_on && <span className="block text-[12px] text-muted">{tr("governance.riskdetail.provata_il", { date: date(c.exit_tested_on) })}</span>}
         </Fact>
         <Fact k={tr("governance.riskdetail.legge_applicabile")}>{c.governing_law ?? "—"}</Fact>

@@ -15,6 +15,7 @@ import { ControlLink, FindingList, RequestList, SampleBlock, useRefreshAudit } f
 import { tr } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { GrcTabs } from "./portafoglio-ui";
+import { Markdown } from "../markdown";
 
 function Stat({ label, value, sub, tone, testId }: { label: string; value: string; sub?: string; tone?: "danger"; testId?: string }) {
   return (
@@ -297,7 +298,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
                   {h.current.apps.length > 0 && <> · {tr("governance.auditor.scope_apps", { apps: h.current.apps.map((a) => a.title).join(", ") })}</>}
                   {h.current.status === "closed" && <> · {tr("governance.auditor.closed")}</>}
                 </p>
-                {h.current.note && <p className="m-0 mt-1 whitespace-pre-wrap">{h.current.note}</p>}
+                {h.current.note && <div className="mt-1"><Markdown text={h.current.note} /></div>}
               </div>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                 <Stat testId="stat-progress" label={tr("governance.auditor.stat_progress")} value={`${h.current.reviewed} / ${h.current.controls}`}

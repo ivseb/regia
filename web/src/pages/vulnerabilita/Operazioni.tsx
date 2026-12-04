@@ -279,7 +279,9 @@ export function Operazioni({ base, openOp, onOpen }: { base: Pick<OpsFilters, "a
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.op.n_operazioni", { count: list.data.total }) : ""}</span>
       </div>
       <ErrorNote error={list.error} />
-      {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{tr("vulnerabilita.op.nessuna")}</p>}
+      {list.data && items.length === 0 && (
+        <p className="m-0 py-6 text-muted" data-testid="operazioni-vuote">{tr(filtro || kind ? "vulnerabilita.op.nessuna" : "vulnerabilita.op.nessuna_mai")}</p>
+      )}
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
         {items.map((x) => <OpLine key={x.id} op={x} open={isOpen(x)} onOpen={() => onOpen(isOpen(x) ? "" : x.code)} />)}
       </ul>

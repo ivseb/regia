@@ -19,6 +19,8 @@ import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/Seduta
 import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import { NonSposta } from "./comitati/NonSposta";
+import { Markdown } from "../markdown";
+import { PageMarkdown } from "../kbMarkdown";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -667,11 +669,11 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
         )}
       </div>
       {it.outcome && (it.conditions || it.note) && (
-        <p className="m-0 pl-9 text-[12.5px] text-muted">
-          {it.conditions && t("lavoro.governance.conditionsIs", { conditions: it.conditions })}
-          {it.note}
-          {it.decided_by && t("lavoro.governance.recordedBy", { name: it.decided_by })}
-        </p>
+        <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
+          {it.conditions && <span>{t("lavoro.governance.conditionsIs", { conditions: it.conditions }).trim()}</span>}
+          {it.note && <Markdown text={it.note} />}
+          {it.decided_by && <span>{t("lavoro.governance.recordedBy", { name: it.decided_by }).replace(/^\s*·\s*/, "")}</span>}
+        </div>
       )}
       {it.outcome && (
         <div className="flex flex-col gap-1.5 pl-9">
@@ -865,7 +867,7 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
     return (
       <section className="flex flex-col gap-2">
         <SectionTitle aside={<span className="text-[12px] font-semibold">{t("lavoro.governance.minutesApproved")}</span>}>{t("lavoro.governance.minutes")}</SectionTitle>
-        <pre className="m-0 font-sans text-[13px] leading-relaxed whitespace-pre-wrap">{m.minutes}</pre>
+        <div className="text-[13px]"><PageMarkdown text={m.minutes ?? ""} compact /></div>
         <p className="m-0 border-t border-hair pt-2 text-[12px] text-muted">
           {t("lavoro.governance.approvedBy", { name: m.minutes_approved_by ?? "—", date: m.minutes_approved_at ? new Date(m.minutes_approved_at).toLocaleString(loc()) : "—" })}
           <br />
@@ -889,7 +891,7 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
                 ? t("accordatura.b.minutes.notStarted")
                 : t("lavoro.governance.minutesDraftInfo")}
           </p>
-          {m.status !== "cancelled" && !notStarted && <pre className="m-0 max-h-72 overflow-auto border-l-2 border-hair pl-3 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">{m.minutes_draft}</pre>}
+          {m.status !== "cancelled" && !notStarted && <div className="max-h-72 overflow-auto border-l-2 border-hair pl-3 text-[12.5px] text-muted"><PageMarkdown text={m.minutes_draft} compact /></div>}
         </>
       ) : (
         <>

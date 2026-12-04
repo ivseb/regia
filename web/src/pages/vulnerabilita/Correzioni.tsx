@@ -13,6 +13,7 @@ import { Dialog } from "../work-ui";
 import { STAGE_NAME, vulnApi, type FixDetail, type FixFilters, type FixItem, type FixReason, type FixStatus, type Verdict } from "../../vulnApi";
 import { controlli, copertura, motiviInOrdine, peggiorato, statoFirma } from "../../vulnFix";
 import { Due, SevBadge, day, num } from "./parti";
+import { Markdown } from "../../markdown";
 
 const PAGE = 50;
 
@@ -171,7 +172,7 @@ function DettagliTecnici({ d }: { d: FixDetail }) {
           <Riga label={tr("vulnerabilita.fx.tecnici.ramo")}><span className="font-mono">{d.branch || d.ref || "—"}</span></Riga>
           {d.engine && <Riga label={tr("vulnerabilita.fx.tecnici.correttore")}>{d.engine}</Riga>}
           {d.url && <Riga label={tr("vulnerabilita.fx.tecnici.proposta")}><a href={d.url} target="_blank" rel="noreferrer">{tr("vulnerabilita.fx.tecnici.apri_proposta")}</a></Riga>}
-          {d.summary && <Riga label={tr("vulnerabilita.fx.tecnici.riassunto")}>{d.summary}</Riga>}
+          {d.summary && <Riga label={tr("vulnerabilita.fx.tecnici.riassunto")}><Markdown text={d.summary} /></Riga>}
           <Riga label={tr("vulnerabilita.fx.tecnici.prove")}>
             {d.tests_before == null && d.tests_after == null ? <span className="text-muted">{tr("vulnerabilita.fx.tecnici.non_misurate")}</span> : (
               <span className={`tabular ${(d.tests_after ?? 0) < (d.tests_before ?? 0) ? "font-semibold text-danger" : ""}`}>{tr("vulnerabilita.fx.tecnici.prima_dopo", { before: num(d.tests_before), after: num(d.tests_after) })}</span>
@@ -318,7 +319,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
                     <span className={`font-semibold ${x.decision === "rejected" ? "text-danger" : "text-ok"}`}>{x.decision === "rejected" ? tr("vulnerabilita.fx.firme.respinta") : tr("vulnerabilita.fx.firme.firmata")}</span>
                     {" "}{tr("vulnerabilita.fx.firme.da", { who: x.member ?? "—", when: ago(x.at) })}
                     {VERDICT_NAME[x.level as Verdict] && <span className="text-muted"> · {tr("vulnerabilita.fx.firme.livello", { level: VERDICT_NAME[x.level as Verdict] })}</span>}
-                    {x.note && <span className="block text-muted">{x.note}</span>}
+                    {x.note && <div className="text-muted"><Markdown text={x.note} /></div>}
                   </li>
                 ))}
                 {d.status === "withdrawn" && (

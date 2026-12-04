@@ -9,6 +9,7 @@ import { riskApi, type Entity, type EntityInput } from "../riskApi";
 import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import { EmptyState } from "../emptyState";
 import { tr } from "../i18n/core";
+import { Markdown } from "../markdown";
 
 export default function EntitiesTab() {
   const view = useQuery({ queryKey: ["risk", "entities"], queryFn: riskApi.entities });
@@ -120,7 +121,7 @@ function EntityRow({ e, canEdit, onEdit }: { e: Entity; canEdit: boolean; onEdit
           </div>
         )}
       </dl>
-      {e.notes && <p className="m-0 whitespace-pre-wrap text-muted">{e.notes}</p>}
+      {e.notes && <div className="text-muted"><Markdown text={e.notes} /></div>}
       <ErrorNote error={del.error} />
     </li>
   );

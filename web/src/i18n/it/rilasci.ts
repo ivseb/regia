@@ -23,6 +23,8 @@ export default {
   "rilasci.note.meta": "Rilasciato in {ambiente} il {data}.",
   "rilasci.note.change": "Change {change}.",
   "rilasci.note.vuote": "Nessun elemento collegato.",
+  "rilasci.note.sorgente": "Mostra il Markdown",
+  "rilasci.note.formattate": "Mostra formattate",
   "rilasci.copia": "Copia",
   "rilasci.copiato": "Copiato",
   "rilasci.scarica": "Scarica .md",

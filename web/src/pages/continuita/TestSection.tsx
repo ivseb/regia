@@ -9,6 +9,7 @@ import { useT } from "../../i18n/react";
 import { ProblemActions } from "../ProblemActions";
 import { OUTCOMES, continuityApi, withinLimit, type Outcome, type TestInput, type TestView } from "../../continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
+import { Markdown } from "../../markdown";
 
 export function TestSection({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: ["continuity", "test", refKey], queryFn: () => continuityApi.test(refKey) });
@@ -195,7 +196,7 @@ function TestEditor({ view, refKey, types }: { view: TestView; refKey: string; t
                       onChange={(e) => setFinding(i, e.target.value)}
                     />
                   ) : (
-                    <p className="m-0 min-w-0 flex-1 pt-1 whitespace-pre-wrap">{f}</p>
+                    <div className="min-w-0 flex-1 pt-1"><Markdown text={f} /></div>
                   )}
                   {edit && (
                     <button

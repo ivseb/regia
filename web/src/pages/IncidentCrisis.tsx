@@ -16,6 +16,7 @@ import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
 import { moneyExact } from "../money";
 import { fmtDateTime, fmtDuration, fmtNumber } from "../i18n/format";
+import { Markdown } from "../markdown";
 
 type T = ReturnType<typeof useT>;
 
@@ -419,7 +420,7 @@ function Decisions({ x, manage, onRecord }: { x: CrisisView; manage: boolean; on
         {items.map((e) => (
           <li key={e.id} className="flex flex-col text-[13px]">
             <span className="font-mono text-[11.5px] text-muted tabular">{dateTime(e.at)}{e.created_by ? ` · ${e.created_by}` : ""}</span>
-            <span className="whitespace-pre-wrap">{e.text}</span>
+            <Markdown text={e.text} />
           </li>
         ))}
       </ol>
@@ -488,9 +489,13 @@ function Draft({ x, refKey, manage, open, onOpen }: { x: CrisisView; refKey: str
   const fieldRow = (f: DraftField) => (
     <div key={f.key} className={`grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 border-l-2 py-1 pl-2 text-[13px] ${f.missing && f.required ? "border-flag bg-sel" : "border-transparent"}`} data-missing={f.missing ? "true" : undefined}>
       <span className="label text-muted">{t(`crisi.draft.field.${f.key as "incident"}`)}</span>
-      <span className="min-w-0 whitespace-pre-wrap">
-        {f.missing ? <span className={f.required ? "font-semibold text-flag" : "text-muted"}>{f.required ? t("crisi.draft.missing") : t("crisi.draft.optional")}</span> : fieldValue(f)}
-      </span>
+      {!f.missing && f.kind === "text" ? (
+        <div className="min-w-0"><Markdown text={f.value} /></div>
+      ) : (
+        <span className="min-w-0 whitespace-pre-wrap">
+          {f.missing ? <span className={f.required ? "font-semibold text-flag" : "text-muted"}>{f.required ? t("crisi.draft.missing") : t("crisi.draft.optional")}</span> : fieldValue(f)}
+        </span>
+      )}
     </div>
   );
   return (

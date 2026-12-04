@@ -10,6 +10,7 @@ import type { EntryView, NamedKey, StepField, StepView } from "../portalCatalogA
 import type { PortalDraft } from "../reportApi";
 import { DRIVERS, date } from "../ui";
 import { useT } from "../i18n/react";
+import { Markdown } from "../markdown";
 
 export type Form = {
   title: string;
@@ -109,7 +110,7 @@ export function FirstStep({ entry, f, set, extra }: { entry: EntryView; f: Form;
   const t = useT();
   return (
     <>
-      {entry.intro && <p className="m-0 max-w-2xl whitespace-pre-line text-muted">{entry.intro}</p>}
+      {entry.intro && <div className="max-w-2xl text-muted"><Markdown text={entry.intro} /></div>}
       <Field label={entry.title_label || t("lavoro.portal.whatLabel")} hint={entry.title_label ? undefined : t("lavoro.portal.whatHint")} required>
         <input className="field text-[16px] font-semibold" maxLength={500} value={f.title} onChange={set("title")} />
       </Field>
@@ -149,7 +150,7 @@ export function StepBody({
   const label = (s: StepField, def: string) => s.label || def;
   return (
     <>
-      {step.intro && <p className="m-0 max-w-2xl whitespace-pre-line text-muted">{step.intro}</p>}
+      {step.intro && <div className="max-w-2xl text-muted"><Markdown text={step.intro} /></div>}
       {std.map((s) => {
         switch (s.key) {
           case "requesting_unit_id":

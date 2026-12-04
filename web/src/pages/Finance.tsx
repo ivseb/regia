@@ -31,6 +31,7 @@ import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, versionLabel, methodLab
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
+import { Markdown } from "../markdown";
 
 // Pagina Finanza (demand.md §9-10, schermate D08 e D09): esercizi, budget e trasferimenti;
 // voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
@@ -455,10 +456,10 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
         <button className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={onClose}>{t("budget.fin.chiudi")}</button>
       </div>
       {d.decision_note && d.status === "draft" && (
-        <p className="m-0 border-l-2 border-danger pl-3 text-[13px]">
-          <span className="font-semibold">{d.approval_status === "cancelled" ? t("ritiro.budgetWithdrawn") : t("budget.fin.respinto")} </span>
-          {d.decision_note}
-        </p>
+        <div className="flex flex-col gap-0.5 border-l-2 border-danger pl-3 text-[13px]">
+          <span className="font-semibold">{d.approval_status === "cancelled" ? t("ritiro.budgetWithdrawn") : t("budget.fin.respinto")}</span>
+          <Markdown text={d.decision_note} />
+        </div>
       )}
       {d.status === "submitted" && (
         <div className="flex flex-col gap-2">

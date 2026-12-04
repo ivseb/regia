@@ -162,7 +162,9 @@ export type RenovateServiceView = {
   dependabot: boolean;
   comparison: RenovateComparison;
   updates: DependencyUpdate[];
-  proposals: { repository: string; path: string; branch: string; number: number | null; url: string | null; by: string | null; at: string }[];
+  proposals: { repository: string; path: string; branch: string; number: number | null; url: string | null; by: string | null; at: string;
+    /** La sincronizzazione del connettore non la trova più tra le aperte (unita o chiusa). */
+    closed_at: string | null }[];
   pull_request_repository: string | null;
   /** Il connettore che apre la pull request (vuoto: nessuno, si copia il file). */
   pull_request_via: "github" | "gitea" | "";

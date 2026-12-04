@@ -161,6 +161,17 @@ type VulnItem struct {
 	// Triage: la dichiarazione che la riguarda (VEX-n), «not_affected» o «affected».
 	Statement       *string `json:"statement"`
 	StatementStatus *string `json:"statement_status"`
+	// Where: gli ambienti in cui gira adesso una versione del servizio che la contiene (l'ultimo
+	// report per scanner di quella versione), in ordine. Vuoto: nessuna versione in esercizio
+	// la contiene. Solo nell'elenco.
+	Where []VulnWhere `json:"where,omitempty"`
+}
+
+// VulnWhere è un ambiente in cui la vulnerabilità gira, con la versione del servizio.
+type VulnWhere struct {
+	Environment string `json:"environment"`
+	Version     string `json:"version"`
+	Production  bool   `json:"production"`
 }
 
 const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.stage, f.first_seen, f.due_at, f.sla_days,
@@ -236,7 +247,57 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		out.Items = append(out.Items, v)
 	}
 	rows.Close()
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, vulnWhere(ctx, tx, out.Items)
+}
+
+// vulnWhere riempie Where per le vulnerabilità della pagina: per ogni servizio, la versione che
+// gira in ogni ambiente (l'ultimo deploy riuscito o in corso) e l'ultimo report per scanner di
+// quella versione; la vulnerabilità gira dove quel report la contiene.
+func vulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
+	ids, svcs := make([]string, 0, len(items)), []string{}
+	at := map[string]int{}
+	for i, it := range items {
+		ids = append(ids, it.ID)
+		at[it.ID] = i
+		if it.ServiceID != nil && !slices.Contains(svcs, *it.ServiceID) {
+			svcs = append(svcs, *it.ServiceID)
+		}
+	}
+	if len(svcs) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `
+		with run as (
+			select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, e.name, e.ordinal, e.is_production, d.version
+			from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+			where d.service_id = any($1::uuid[]) and d.status in ('succeeded', 'running')
+			order by d.service_id, d.environment_id, d.started_at desc
+		), rep as (
+			select distinct on (run.service_id, run.environment_id, r.scanner) r.id, run.name, run.ordinal, run.is_production, run.version
+			from run join vuln_reports r on r.service_id = run.service_id and lower(r.version) = lower(run.version)
+			order by run.service_id, run.environment_id, r.scanner, r.scanned_at desc
+		)
+		select distinct l.finding_id::text, rep.name, rep.version, rep.is_production, rep.ordinal
+		from rep join vuln_report_findings l on l.report_id = rep.id
+		where l.finding_id = any($2::uuid[])
+		order by rep.ordinal, rep.name`, svcs, ids)
+	if err != nil {
+		return err
+	}
+	var id string
+	var w VulnWhere
+	var ord int
+	_, err = pgx.ForEachRow(rows, []any{&id, &w.Environment, &w.Version, &w.Production, &ord}, func() error {
+		it := &items[at[id]]
+		if !slices.ContainsFunc(it.Where, func(x VulnWhere) bool { return strings.EqualFold(x.Environment, w.Environment) }) {
+			it.Where = append(it.Where, w)
+		}
+		return nil
+	})
+	return err
 }
 
 // VulnEvent è un passaggio nella storia di una vulnerabilità.

@@ -8,6 +8,7 @@
 import { Select } from "../select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Markdown } from "../markdown";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   SEVERITIES,
@@ -260,10 +261,10 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">{tr("governance.vulnerabilities.eccezioni")}</span>
                 {x.exceptions.map((e) => (
-                  <span key={e.id} className="text-[12.5px]">
+                  <div key={e.id} className="text-[12.5px]">
                     <span className="font-mono font-semibold">{e.key}</span>{" "}{tr("governance.vulnerabilities.fino_al", { p: EXC_STATUS[e.status], day: day(e.until) })}{e.risk_key && <>{" "}{tr("governance.vulnerabilities.rischio")}{" "}<Link to="/e/$key" params={{ key: e.risk_key }}>{e.risk_key}</Link></>}
-                    <span className="block text-muted">{e.reason}</span>
-                  </span>
+                    <div className="text-muted"><Markdown text={e.reason} /></div>
+                  </div>
                 ))}
               </div>
             )}
@@ -292,11 +293,11 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               {x.events.map((e, i) => (
                 <li key={i} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 text-[12.5px]">
                   <span className="text-muted tabular">{day(e.at)}</span>
-                  <span>
+                  <div>
                     {EVENT_TEXT[e.kind] ?? e.kind}
                     {e.actor && <span className="text-muted"> · {e.actor}</span>}
-                    {e.note && <span className="block text-muted">{e.note}</span>}
-                  </span>
+                    {e.note && <div className="text-muted"><Markdown text={e.note} /></div>}
+                  </div>
                 </li>
               ))}
             </ol>
@@ -314,6 +315,23 @@ const EXC_STATUS: Record<string, string> = { get pending() { return tr("governan
 
 // ---------------------------------------------------------------------
 // Elenco
+
+/** Dove gira: gli ambienti con la versione del servizio che contiene la vulnerabilità. */
+function DoveGira({ where }: { where?: Item["where"] }) {
+  if (!where) return null;
+  if (where.length === 0) return <span className="block text-muted" data-testid="dove-gira">{tr("governance.vulnerabilities.non_in_esercizio")}</span>;
+  return (
+    <span className="block" data-testid="dove-gira">
+      {tr("governance.vulnerabilities.gira_in")}{" "}
+      {where.map((w, i) => (
+        <span key={w.environment}>
+          {i > 0 && " · "}
+          <span className={w.production ? "font-semibold" : ""}>{w.environment}</span> <span className="font-mono tabular">{w.version}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, onOpen }: { it: Item; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; canSecure: boolean; narrow: boolean; open: boolean; onOpen: () => void }) {
   return (
@@ -340,12 +358,14 @@ function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, on
             <>
               <Link to="/e/$key" params={{ key: it.application_key }} search={{ scheda: "produzione" }} className="font-medium no-underline">{it.application}</Link>
               <span className="block text-muted">
-                <Criticality value={it.criticality} critical={it.dora} /> · {it.service}
+                {tr("governance.vulnerabilities.servizio", { servizio: it.service ?? "—" })}
+                {it.criticality && <> · <Criticality value={it.criticality} critical={it.dora} /></>}
               </span>
             </>
           ) : (
             <span className="text-muted">{it.service ?? "—"}{" "}{tr("governance.vulnerabilities.senza_applicazione")}</span>
           )}
+          <DoveGira where={it.where} />
         </div>
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
@@ -572,16 +592,16 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
               <span className="block text-muted">{tr("governance.vulnerabilities.n_vulnerabilita", { count: e.findings })}{" "}{tr("governance.vulnerabilities.la_piu_grave", { p: SEV_NAME[e.worst] ?? e.worst })}</span>
               <span className="block text-muted">{tr("governance.vulnerabilities.chiesta_da")}{" "}{e.requested_by ?? "—"} · {ago(e.requested_at)}</span>
             </span>
-            <span className="min-w-0 text-[12.5px]">
-              {e.reason}
-              {e.compensating && <span className="block text-muted">{tr("governance.vulnerabilities.misure", { compensating: e.compensating })}</span>}
+            <div className="min-w-0 text-[12.5px]">
+              <Markdown text={e.reason} />
+              {e.compensating && <div className="text-muted"><Markdown text={tr("governance.vulnerabilities.misure", { compensating: e.compensating })} /></div>}
               <span className="block">
                 {e.risk_key ? <>{tr("governance.vulnerabilities.rischio_2")}{" "}<Link to="/e/$key" params={{ key: e.risk_key }}>{e.risk_key}</Link> <span className="text-muted">{e.risk_title}</span></> : <span className="text-muted">{tr("governance.vulnerabilities.nessun_rischio_collegato")}</span>}
                 {canAct && ["pending", "approved"].includes(e.status) && (
                   <>{" "}<button type="button" className="ml-2 text-[12px] text-accent underline" onClick={() => setLink(e)}>{e.risk_key ? tr("governance.vulnerabilities.cambia") : tr("governance.vulnerabilities.collega")}</button></>
                 )}
               </span>
-            </span>
+            </div>
             <span className="text-[12.5px] md:text-right">
               <span className={`font-semibold ${e.status === "approved" ? "text-ok" : e.status === "pending" ? "text-flag" : "text-muted"}`}>{EXC_STATUS[e.status]}</span>
               <span className="block text-muted tabular">{tr("governance.vulnerabilities.fino_al_2", { day: day(e.until) })}{e.status === "approved" && e.days_left >= 0 ? tr("governance.vulnerabilities.giorni", { count: e.days_left }) : ""}</span>

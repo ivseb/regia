@@ -89,9 +89,12 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
     await expect(elementi.getByRole("link", { name: key })).toBeVisible();
     await expect(page.getByTestId("finestra-rilascio")).toContainText("Primo rilascio del servizio");
     const md = page.getByTestId("note-markdown");
-    await expect(md).toContainText("## Correzioni");
+    await expect(md.getByRole("heading", { name: "Correzioni" })).toBeVisible();
     await expect(md).toContainText(`(${key})`);
     await expect(md).toContainText(`Change ${change}.`);
+    // Il Markdown grezzo, quello che si copia, a richiesta.
+    await page.getByTestId("note-sorgente").click();
+    await expect(page.getByTestId("note-markdown")).toContainText("## Correzioni");
 
     // La certificazione del change, dal link della pagina.
     await page.getByTestId("link-certificazione").click();

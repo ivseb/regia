@@ -14,6 +14,7 @@ import { EaPage } from "./tabs";
 import { ContinuityBlock } from "../continuita/ContinuityBlock";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
+import { Markdown } from "../../markdown";
 
 type Mode = "copertura" | "criticita";
 
@@ -490,7 +491,7 @@ function CapDetail({
           <ErrorNote error={save.error} />
         </form>
       ) : (
-        cap.description && <p className="m-0 whitespace-pre-wrap">{cap.description}</p>
+        cap.description && <Markdown text={cap.description} />
       )}
     </aside>
   );

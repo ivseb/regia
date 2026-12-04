@@ -8,6 +8,7 @@ import { ModuleChip } from "../moduleIcon";
 import { Trans } from "../i18n/Trans";
 import { fmtNumber } from "../i18n/format";
 import { describeCondition, humanFact } from "./processEditor/model";
+import { Markdown } from "../markdown";
 
 // Valutazione della richiesta con la scorecard del portafoglio (demand.md §6): un voto e
 // una nota per criterio, punteggio pesato da 0 a 100. Votano solo i ruoli configurati
@@ -155,10 +156,10 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
                   </span>
                   <Pips c={c} value={v?.value} />
                 </div>
-                <span className="text-[12px] text-muted">
-                  {lvl ? lvl.label : "—"}
-                  {v?.note ? ` · ${v.note}` : ""}
-                </span>
+                <div className="flex flex-col text-[12px] text-muted">
+                  <span>{lvl ? lvl.label : "—"}</span>
+                  {v?.note && <Markdown text={v.note} />}
+                </div>
               </li>
             );
           })}
@@ -249,10 +250,10 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
               <li key={h.id} className="grid grid-cols-[48px_36px_minmax(0,1fr)_auto] items-baseline gap-2">
                 <span className="font-mono font-semibold tabular">{fmtScore(h.total)}</span>
                 <span className="font-mono text-muted">v{h.version}</span>
-                <span className="min-w-0 break-words">
-                  {h.scored_by ?? "—"}
-                  {h.comment ? <span className="text-muted"> · {h.comment}</span> : null}
-                </span>
+                <div className="min-w-0 break-words">
+                  <span>{h.scored_by ?? "—"}</span>
+                  {h.comment && <div className="text-muted"><Markdown text={h.comment} /></div>}
+                </div>
                 <span className="text-muted tabular">{ago(h.scored_at)}</span>
               </li>
             ))}

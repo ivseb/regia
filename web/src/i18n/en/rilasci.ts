@@ -24,6 +24,8 @@ export default {
   "rilasci.note.meta": "Released to {ambiente} on {data}.",
   "rilasci.note.change": "Change {change}.",
   "rilasci.note.vuote": "No linked items.",
+  "rilasci.note.sorgente": "Show Markdown",
+  "rilasci.note.formattate": "Show formatted",
   "rilasci.copia": "Copy",
   "rilasci.copiato": "Copied",
   "rilasci.scarica": "Download .md",
