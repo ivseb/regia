@@ -294,7 +294,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 <Azioni ids={[id]} canSecure={canSecure} stage={CHIUSE.includes(x.stage) ? "closed" : "open"} current={x.stage} onDone={setMsg} />
               </div>
             )}
-            <ProblemActions kind="finding" refKey={id} actions={canAct ? ["work_item"] : ["work_item", "exception"]} />
+            <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="label text-muted">{tr("governance.vulnerabilities.storia")}</span>
@@ -483,7 +483,8 @@ function Azioni({ ids, canSecure, stage, current, onDone, lead, trail }: { ids: 
               <button type="button" className={`btn py-1.5 ${current === "taken" ? "btn-primary" : ""}`} disabled={act.isPending} onClick={() => act.mutate("start")}>{tr("governance.vulnerabilities.in_correzione")}</button>
             )}
             <button type="button" className="btn py-1.5" onClick={() => setPanel("assign")}>{tr("governance.vulnerabilities.assegna")}</button>
-            <button type="button" className="btn py-1.5" onClick={() => setPanel("exception")}>{tr("governance.vulnerabilities.chiedi_eccezione")}</button>
+            {/* Nel dettaglio l'eccezione si chiede da «Lavoro e azioni collegate», col motivo già avviato: qui resta solo per più vulnerabilità insieme. */}
+            {current === undefined && <button type="button" className="btn py-1.5" onClick={() => setPanel("exception")}>{tr("governance.vulnerabilities.chiedi_eccezione")}</button>}
             <button type="button" className="btn py-1.5" onClick={() => setPanel("resolve")}>{tr("governance.vulnerabilities.risolta")}</button>
             <button type="button" className="btn py-1.5" onClick={() => setPanel("false_positive")}>{tr("governance.vulnerabilities.falso_positivo")}</button>
           </>
