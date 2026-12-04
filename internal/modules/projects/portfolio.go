@@ -66,7 +66,7 @@ func signalsOf(n *Numbers, p *Plan) Signals {
 	case b == nil:
 	case n.BudgetOverTolerance, b.OverrunCents != nil:
 		sg.Budget = "red"
-	case b.ApprovedCents != nil && b.ForecastCents != nil && *b.ForecastCents > *b.ApprovedCents:
+	case b.ApprovedCents != nil && b.ForecastCents != nil && *b.ForecastCents > *b.ApprovedCents, hasAny(n.Reasons, "spend_ahead"):
 		sg.Budget = "amber"
 	default:
 		sg.Budget = "green"

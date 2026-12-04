@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"math"
 	"sort"
 	"time"
 
@@ -241,12 +242,35 @@ type Numbers struct {
 	// impegnato; nil per chi non lo vede. BudgetVisible dice se l'attore vede il budget, anche vuoto.
 	Budget        *Budget `json:"budget"`
 	BudgetVisible bool    `json:"budget_visible"`
+	// SpendAhead: le percentuali del motivo spend_ahead (consumo del budget molto più avanti del lavoro).
+	SpendAhead *SpendAhead `json:"spend_ahead,omitempty"`
 	// Signal: green | amber | red | none (piano vuoto); Reasons sono i codici del perché.
 	Signal  string   `json:"signal"`
 	Reasons []string `json:"reasons"`
 	// Coherence: ciò che non torna tra progetto, work package, richieste e date (G28, coerenza.go).
 	// Solo nella Panoramica (Numbers); altrove resta vuoto.
 	Coherence []Coherence `json:"coherence"`
+}
+
+// spendAheadPoints: di quanti punti il consumo del budget può superare l'avanzamento prima del giallo.
+const spendAheadPoints = 25
+
+// SpendAhead: percentuale di budget speso e di lavoro fatto, per dire il motivo con i numeri.
+type SpendAhead struct {
+	ConsumptionPct int `json:"consumption_pct"`
+	ProgressPct    int `json:"progress_pct"`
+}
+
+// applySpendAhead: si è speso molto più di quanto il lavoro sia avanzato (F60): giallo, mai rosso.
+func applySpendAhead(n *Numbers) {
+	if n.Budget == nil || n.Budget.ConsumptionPct == nil || *n.Budget.ConsumptionPct-n.Progress <= spendAheadPoints {
+		return
+	}
+	n.Reasons = append(n.Reasons, "spend_ahead")
+	n.SpendAhead = &SpendAhead{ConsumptionPct: int(math.Round(*n.Budget.ConsumptionPct)), ProgressPct: int(math.Round(n.Progress))}
+	if n.Signal == "green" {
+		n.Signal = "amber"
+	}
 }
 
 // ModeStat: quanti work package per modo di consegna e il loro avanzamento.
@@ -461,6 +485,20 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 		}
 		n.MarginDays = &m
 	}
+	// Scadenza già passata e nessuna fine di piano da confrontare (F58): senza date di piano il
+	// margine non si calcola, ma la scadenza è scaduta lo stesso. Il margine dice quanti giorni
+	// lavorativi di ritardo rispetto a oggi.
+	pastTarget := false
+	if cat := p.Project.StateCategory; cat != "done" && cat != "cancelled" && n.MarginDays == nil {
+		if t := parse(n.Target); t != nil && t.Before(now) {
+			m := -calendar.Workdays(t.AddDate(0, 0, 1), now)
+			if m == 0 {
+				m = -1
+			}
+			n.MarginDays = &m
+			pastTarget = true
+		}
+	}
 	// Baseline: scostamento della fine e milestone oltre la tolleranza.
 	if b := p.Baseline; b != nil {
 		num := b.Number
@@ -494,6 +532,10 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 	switch {
 	case len(p.Items) == 0:
 		n.Signal = "none"
+		if pastTarget {
+			n.Reasons = append(n.Reasons, "past_target")
+			n.Signal = "red"
+		}
 	default:
 		n.Signal = "green"
 		lateMilestone := false
@@ -633,6 +675,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		n.Reasons = append(n.Reasons, "budget_overrun")
 		n.Signal = "red"
 	}
+	applySpendAhead(&n)
 	if p.Baseline != nil && n.Budget != nil {
 		if pct := budgetVariance(p.Baseline.budget, n.Budget); pct != nil {
 			n.BudgetVariancePct = pct

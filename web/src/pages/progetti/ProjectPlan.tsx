@@ -16,6 +16,7 @@ import { ErrorNote, Loading } from "../../ui";
 import { useT } from "../../i18n/react";
 import { Markers, NonWorkdays, PX_PER_DAY, TimeHeader, ZoomSwitch, useNarrow, type Zoom } from "../timeline";
 import { BaselinePanel } from "./ProjectBaseline";
+import { ConfirmStep } from "./ConfirmStep";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";
 import { ConflictChip, PendingChip, useConflictText } from "./shared";
 import { PhaseMenu, PhasesPanel } from "./PhaseControls";
@@ -111,9 +112,15 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
           </label>
         )}
         {plan.can_edit && undated > 0 && !narrow && (
-          <button className="btn btn-primary ml-auto" disabled={busy} onClick={() => run(() => projectsApi.autoPlan(refKey))}>
-            {t("progetti.piano.autoPlan", { count: undated })}
-          </button>
+          <ConfirmStep
+            className="ml-auto"
+            testId="piano-auto"
+            label={t("progetti.piano.autoPlan", { count: undated })}
+            question={t("progetti.governo.autoPlan.question", { count: undated })}
+            confirmLabel={t("progetti.governo.autoPlan.go")}
+            disabled={busy}
+            onConfirm={() => void run(() => projectsApi.autoPlan(refKey))}
+          />
         )}
       </div>
       <ErrorNote error={err} />

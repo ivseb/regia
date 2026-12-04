@@ -303,4 +303,5 @@ export default {
   "errors.validation.risk.waive_reason": "Spiega perché la notifica non è dovuta.",
   "errors.validation.scheda.summary_of_request": "La sintesi è di una richiesta.",
   "errors.validation.scheda.view360_application": "La vista 360 è di un'applicazione.",
+  "errors.validation.projects.cr_budget": "Il nuovo budget non può essere negativo.",
 } satisfies Source;

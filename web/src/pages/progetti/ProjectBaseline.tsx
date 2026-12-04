@@ -10,8 +10,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectKeys, projectsApi, type Baseline, type ChangeRequest, type Deviation, type ProjectPlan } from "../../projectsApi";
 import { errorText } from "../../i18n/core";
 import { useT } from "../../i18n/react";
-import { ErrorNote, SectionTitle, date } from "../../ui";
+import { ErrorNote, SectionTitle, date, euro } from "../../ui";
 import { ItemLink } from "./shared";
+import { ConfirmStep } from "./ConfirmStep";
 import { Lucchetto } from "../Blocchi";
 
 export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
@@ -73,9 +74,14 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
                 <span className="label">{t("progetti.baseline.noteLabel")}</span>
                 <input className="field" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
               </label>
-              <button className="btn btn-primary touch-44" disabled={busy || plan.items.length === 0} onClick={() => run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))}>
-                {t("progetti.baseline.set")}
-              </button>
+              <ConfirmStep
+                testId="baseline-fissa"
+                label={t("progetti.baseline.set")}
+                question={t("progetti.governo.baseline.question")}
+                confirmLabel={t("progetti.governo.baseline.go")}
+                disabled={busy || plan.items.length === 0}
+                onConfirm={() => void run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))}
+              />
             </div>
           )}
         </div>
@@ -93,7 +99,7 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
 
       {b && plan.can_edit && !open && (
         asking ? (
-          <AskForm busy={busy} onCancel={() => setAsking(false)} onSubmit={(title, reason) => run(() => projectsApi.createChangeRequest(refKey, { title, reason })).then((ok) => ok && setAsking(false))} />
+          <AskForm busy={busy} onCancel={() => setAsking(false)} onSubmit={(body) => run(() => projectsApi.createChangeRequest(refKey, body)).then((ok) => ok && setAsking(false))} />
         ) : (
           <button className="btn touch-44 self-start" onClick={() => setAsking(true)}>
             {t("progetti.baseline.ask")}
@@ -143,7 +149,13 @@ function CRRow({ cr, busy, run }: { cr: ChangeRequest; busy: boolean; run: (fn: 
         <span className="text-[12px] text-muted">{t(`progetti.baseline.origin.${cr.origin}`)}</span>
         <span className="ml-auto text-[12px] text-muted">{date(cr.created_at)}</span>
       </div>
-      {cr.reason && <p className="m-0 text-[13px]">{cr.reason}</p>}
+      {cr.reason && (
+        <p className="m-0 text-[13px]" data-testid="cr-motivo">
+          <span className="label mr-1.5 text-muted">{t("progetti.governo.cr.reason")}</span>
+          {cr.reason}
+        </p>
+      )}
+      <CRProposal cr={cr} />
       {cr.deviations.length > 0 && (
         <ul className="m-0 list-none p-0 text-[13px]">
           {cr.deviations.map((d) => (
@@ -235,7 +247,8 @@ function ToleranceRow({ plan, refKey, busy, run }: { plan: ProjectPlan; refKey: 
     return (
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted" data-testid="tolleranze-progetto">
         <span>{custom ? t("progetti.passo5.tol.own") : t("progetti.passo5.tol.tenant")}</span>
-        {plan.can_edit_tolerance && (
+        {/* Il link solo a chi modifica il piano: chi ha la sola lettura (anche uno sponsor «Lettore») non lo vede. */}
+        {plan.can_edit_tolerance && plan.can_edit && (
           <button type="button" className="btn btn-quiet px-0 text-[12.5px] underline" onClick={() => setEditing(true)}>
             {t("progetti.passo5.tol.edit")}
           </button>
@@ -272,17 +285,53 @@ function ToleranceRow({ plan, refKey, busy, run }: { plan: ProjectPlan; refKey: 
   );
 }
 
-function AskForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () => void; onSubmit: (title: string, reason: string) => void }) {
+/** Scadenza e budget chiesti dalla change request: «dal … al …», «da … a …» e il rimando alla Finanza. */
+export function CRProposal({ cr }: { cr: ChangeRequest }) {
+  const t = useT();
+  const end = cr.proposed_end;
+  const budget = cr.proposed_budget_cents;
+  if (!end && budget == null) return null;
+  return (
+    <ul className="m-0 list-none p-0 text-[13px]" aria-label={t("progetti.baseline.changeRequests")} data-testid="cr-proposta">
+      {end && (
+        <li data-testid="cr-scadenza" className="tabular">
+          {cr.current_target ? t("progetti.governo.cr.deadline", { from: date(cr.current_target), to: date(end) }) : t("progetti.governo.cr.deadlineNew", { to: date(end) })}
+          {cr.status === "approved" && <span className="ml-2 text-muted">{t("progetti.governo.cr.deadlineApplied")}</span>}
+        </li>
+      )}
+      {budget != null && (
+        <li data-testid="cr-budget" className="flex flex-col">
+          <span className="tabular">
+            {cr.current_budget_cents != null ? t("progetti.governo.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) }) : t("progetti.governo.cr.budgetNew", { to: euro(budget) })}
+          </span>
+          <span className="text-[12.5px] text-muted">{t("progetti.governo.cr.budgetViaFinance")}</span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function AskForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () => void; onSubmit: (body: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number }) => void }) {
   const t = useT();
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
+  const [end, setEnd] = useState("");
+  const [budget, setBudget] = useState("");
+  const euros = budget.trim() === "" ? null : Number(budget.replace(",", "."));
+  const budgetOk = euros == null || (Number.isFinite(euros) && euros >= 0);
   return (
     <form
       className="flex flex-col gap-2 border border-hair p-3"
       aria-label={t("progetti.baseline.ask")}
       onSubmit={(e) => {
         e.preventDefault();
-        if (reason.trim()) onSubmit(title.trim(), reason.trim());
+        if (!reason.trim() || !budgetOk) return;
+        onSubmit({
+          title: title.trim(),
+          reason: reason.trim(),
+          ...(end ? { proposed_end: end } : {}),
+          ...(euros != null ? { proposed_budget_cents: Math.round(euros * 100) } : {}),
+        });
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">{t("progetti.baseline.askHelp")}</p>
@@ -294,8 +343,20 @@ function AskForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () => 
         <span className="label">{t("progetti.baseline.reasonLabel")}</span>
         <textarea className="field min-h-20" required value={reason} maxLength={4000} onChange={(e) => setReason(e.target.value)} />
       </label>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="label">{t("progetti.governo.cr.proposedEnd")}</span>
+          <input type="date" className="field" value={end} onChange={(e) => setEnd(e.target.value)} aria-describedby="cr-end-help" />
+          <span id="cr-end-help" className="text-[12px] text-muted">{t("progetti.governo.cr.endHelp")}</span>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="label">{t("progetti.governo.cr.proposedBudget")}</span>
+          <input type="number" inputMode="decimal" min={0} step="0.01" className="field tabular" value={budget} onChange={(e) => setBudget(e.target.value)} aria-describedby="cr-budget-help" aria-invalid={!budgetOk} />
+          <span id="cr-budget-help" className="text-[12px] text-muted">{t("progetti.governo.cr.budgetHelp")}</span>
+        </label>
+      </div>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary touch-44" disabled={busy || !reason.trim()}>
+        <button type="submit" className="btn btn-primary touch-44" disabled={busy || !reason.trim() || !budgetOk}>
           {t("progetti.baseline.askGo")}
         </button>
         <button type="button" className="btn touch-44" onClick={onCancel}>

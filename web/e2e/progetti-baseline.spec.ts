@@ -20,6 +20,7 @@ test("Piano: fissa la baseline, la milestone slitta oltre la tolleranza e nasce 
   await expect(panel.getByText(/non ha ancora una baseline/)).toBeVisible();
   await panel.getByRole("textbox", { name: "Nota (facoltativa)" }).fill("Piano approvato");
   await panel.getByRole("button", { name: "Fissa la baseline" }).click();
+  await panel.getByRole("button", { name: "Sì, fissa la baseline" }).click(); // conferma in pagina
   await expect(panel.getByTestId("baseline-corrente")).toContainText("baseline n. 1");
   await expect(page.getByRole("checkbox", { name: "Mostra la baseline n. 1" })).toBeChecked();
 

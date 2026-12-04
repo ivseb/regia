@@ -224,7 +224,7 @@ export type Budget = {
 };
 
 /** Codici del semaforo: milestone_late, past_target, over_tolerance, budget_over_tolerance, budget_overrun (rosso);
- * work_package_late, blocked, conflicts, scope_changed, missing_roles (giallo). */
+ * work_package_late, blocked, conflicts, scope_changed, missing_roles, spend_ahead (giallo). */
 export type Reason =
   | "milestone_late"
   | "past_target"
@@ -236,6 +236,7 @@ export type Reason =
   | "conflicts"
   | "scope_changed"
   | "missing_roles"
+  | "spend_ahead"
   | "external_late";
 
 export type Numbers = {
@@ -284,6 +285,8 @@ export type Numbers = {
   /** Budget del progetto (null per chi non lo vede o se non c'è); budget_visible anche se è vuoto. */
   budget: Budget | null;
   budget_visible: boolean;
+  /** Le percentuali del motivo «spend_ahead»: budget speso e lavoro fatto. */
+  spend_ahead?: { consumption_pct: number; progress_pct: number } | null;
   signal: Signal;
   reasons: Reason[];
   /** Solo nella Panoramica (G28). */
@@ -399,6 +402,12 @@ export type ChangeRequest = {
   can_submit: boolean;
   /** Chi pianifica ritira la change request da inviare o in approvazione (passo 5). */
   can_withdraw: boolean;
+  /** Nuova scadenza chiesta (diventa quella del progetto all'approvazione) e quella in vigore alla nascita. */
+  proposed_end?: string | null;
+  current_target?: string | null;
+  /** Nuovo budget dichiarato (non cambia da qui: serve una revisione in Finanza) e quello in vigore; solo a chi vede il budget. */
+  proposed_budget_cents?: number | null;
+  current_budget_cents?: number | null;
 };
 
 // ---- Fornitori (passo 4): contratto, SAL e deliverable del work package in modo «fornitore».
@@ -697,7 +706,7 @@ export const projectsApi = {
   createBaseline: (ref: string, note = "") => call<Baseline>("POST", `/projects/${q(ref)}/baselines`, { note }),
   changeRequests: (ref: string) =>
     call<{ items: ChangeRequest[] }>("GET", `/projects/${q(ref)}/change-requests`).then((r) => ({ items: r.items.map(veilCR) })),
-  createChangeRequest: (ref: string, c: { title?: string; reason: string }) => call<ChangeRequest>("POST", `/projects/${q(ref)}/change-requests`, c),
+  createChangeRequest: (ref: string, c: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number }) => call<ChangeRequest>("POST", `/projects/${q(ref)}/change-requests`, c),
   submitChangeRequest: (id: string, reason = "") => call<ChangeRequest>("POST", `/change-requests/${q(id)}/submit`, { reason }),
   withdrawChangeRequest: (id: string) => call<ChangeRequest>("POST", `/change-requests/${q(id)}/withdraw`, {}),
 

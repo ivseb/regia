@@ -300,4 +300,5 @@ export default {
   "errors.validation.risk.waive_reason": "Explain why the notification isn't due.",
   "errors.validation.scheda.summary_of_request": "The summary belongs to a request.",
   "errors.validation.scheda.view360_application": "The 360 view belongs to an application.",
+  "errors.validation.projects.cr_budget": "The new budget cannot be negative.",
 } satisfies Translation<typeof it>;

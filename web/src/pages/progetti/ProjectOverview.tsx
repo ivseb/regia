@@ -20,6 +20,7 @@ import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { statusLabel, versionLabel } from "../finance-ui";
 import { ProjectFrame } from "./Coerenza";
+import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../help";
 
 // «Attinge da» (docs/sviluppo/budget-collegamento.md) per chi vede la finanza: lo stesso componente della richiesta.
@@ -122,6 +123,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
             </Block>}
             {!emptyBlocks.changes && <Block title={t("progetti.overview.changes")}>
               {n.open_change_requests === 0 ? <None text={t("progetti.overview.changesNone")} /> : <p className="m-0 font-semibold">{t("progetti.overview.changesCount", { count: n.open_change_requests })}</p>}
+              {n.open_change_requests > 0 && <OpenChangeRequests refKey={refKey} />}
               {(n.scope_added.length > 0 || n.scope_removed.length > 0) && (
                 <ul className="m-0 list-none p-0" aria-label={t("progetti.passo5.scope.title")} data-testid="panoramica-perimetro">
                   {n.scope_added.map((i) => (
@@ -358,6 +360,10 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                   {t("ruoli.missingReason", { roles: n.missing_roles.map((m) => m.name).join(", ") })}
                   <AssignRoleButton refKey={refKey} role={n.missing_roles[0].key} name={n.missing_roles[0].name} />
                 </li>
+              ) : r === "spend_ahead" && n.spend_ahead ? (
+                <li key={r} data-testid="motivo-spesa-avanti">{t("progetti.governo.reason.spendAhead", { spent: n.spend_ahead.consumption_pct, done: n.spend_ahead.progress_pct })}</li>
+              ) : r === "past_target" && !n.end && n.margin_days != null ? (
+                <li key={r} data-testid="motivo-scadenza-passata">{t("progetti.governo.reason.pastTargetNoPlan", { days: Math.abs(n.margin_days) })}</li>
               ) : (
                 <li key={r}>{t(`progetti.overview.reason.${r}`)}</li>
               ),
@@ -438,6 +444,31 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
         </Stat>
       </dl>
     </section>
+  );
+}
+
+/** Le change request da decidere con il loro motivo, scadenza e budget chiesti: chi decide li legge qui, senza aprire il piano. */
+function OpenChangeRequests({ refKey }: { refKey: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: projectKeys.changeRequests(refKey), queryFn: () => projectsApi.changeRequests(refKey) });
+  const open = (q.data?.items ?? []).filter((c) => c.status === "draft" || c.status === "pending");
+  if (open.length === 0) return null;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("progetti.governo.cr.openTitle")} data-testid="panoramica-change-request">
+      {open.map((c) => (
+        <li key={c.id} className="flex flex-col gap-1 border-b border-hair py-1.5">
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <ItemLink itemKey={c.key} />
+            <span className="min-w-0 break-words font-semibold">{c.title}</span>
+          </span>
+          <span className="min-w-0 break-words text-[13px]" data-testid="panoramica-cr-motivo">
+            <span className="label mr-1.5 text-muted">{t("progetti.governo.cr.reason")}</span>
+            {c.reason || <span className="text-muted">{t("progetti.governo.cr.noReason")}</span>}
+          </span>
+          <CRProposal cr={c} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

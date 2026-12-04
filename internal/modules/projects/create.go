@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 )
@@ -308,11 +309,44 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, false, err
 	}
 	// Ruoli ereditati dalla richiesta (impostazioni dei progetti).
-	if _, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id, org_unit_id)
-		select sh.tenant_id, $2, sh.role_id, sh.member_id, sh.group_id, sh.org_unit_id from stakeholders sh
-		join project_roles pr on pr.tenant_id = sh.tenant_id and pr.role_id = sh.role_id and pr.inherit_from_request
-		where sh.element_id = $1 on conflict do nothing`, req.ID, proj.ID); err != nil {
+	// Chi riceve un ruolo così lo deve sapere come chi lo riceve dall'editor dei ruoli (F51): per
+	// ogni titolare nuovo parte la notifica di ruolo, come in engine.SetStakeholder.
+	inh, err := tx.Query(ctx, `with ins as (
+			insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id, org_unit_id)
+			select sh.tenant_id, $2, sh.role_id, sh.member_id, sh.group_id, sh.org_unit_id from stakeholders sh
+			join project_roles pr on pr.tenant_id = sh.tenant_id and pr.role_id = sh.role_id and pr.inherit_from_request
+			where sh.element_id = $1 on conflict do nothing
+			returning role_id, member_id, group_id)
+		select r.key, r.name, coalesce(ins.member_id::text, ''), coalesce(ins.group_id::text, '')
+		from ins join stakeholder_roles r on r.id = ins.role_id`, req.ID, proj.ID)
+	if err != nil {
 		return nil, false, err
+	}
+	type inherited struct{ key, name, member, group string }
+	given, err := pgx.CollectRows(inh, func(r pgx.CollectableRow) (inherited, error) {
+		var h inherited
+		err := r.Scan(&h.key, &h.name, &h.member, &h.group)
+		return h, err
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	for _, h := range given {
+		if h.member == "" && h.group == "" {
+			continue
+		}
+		var members, groups []string
+		if h.member != "" {
+			members = []string{h.member}
+		}
+		if h.group != "" {
+			groups = []string{h.group}
+		}
+		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRole, ElementID: proj.ID, ActorID: actor.MemberID,
+			Members: members, Groups: groups,
+			Payload: map[string]any{"role": h.key, "role_name": h.name, "group": h.group != ""}}); err != nil {
+			return nil, false, err
+		}
 	}
 	if err := s.impactsToWorkPackages(ctx, tx, actor, proj.ID, req.ID); err != nil {
 		return nil, false, err

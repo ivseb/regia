@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/calendar"
 )
 
 // Change request (progetti.md §3 «Baseline e variazioni», passo 3).
@@ -75,10 +77,18 @@ type ChangeRequest struct {
 	// BudgetPct: scostamento del budget alla nascita, solo a chi vede il budget.
 	BudgetPct *float64  `json:"budget_pct"`
 	Tolerance Tolerance `json:"tolerance"`
-	CreatedAt string    `json:"created_at"`
-	CreatedBy *string   `json:"created_by"`
-	DecidedAt *string   `json:"decided_at"`
-	CanSubmit bool      `json:"can_submit"`
+	// Scadenza e budget chiesti dal PM (G14): ProposedEnd è la nuova scadenza del progetto, che
+	// all'approvazione prende il posto della precedente (CurrentTarget, quella in vigore alla
+	// nascita); ProposedBudgetCents è il nuovo importo, solo dichiarato (CurrentBudgetCents è
+	// quello in vigore): il budget cambia con una revisione in Finanza. I budget solo a chi lo vede.
+	ProposedEnd         *string `json:"proposed_end"`
+	CurrentTarget       *string `json:"current_target"`
+	ProposedBudgetCents *int64  `json:"proposed_budget_cents"`
+	CurrentBudgetCents  *int64  `json:"current_budget_cents"`
+	CreatedAt           string  `json:"created_at"`
+	CreatedBy           *string `json:"created_by"`
+	DecidedAt           *string `json:"decided_at"`
+	CanSubmit           bool    `json:"can_submit"`
 	// CanWithdraw: chi pianifica ritira la change request da inviare o in approvazione (passo 5).
 	CanWithdraw bool `json:"can_withdraw"`
 	Restricted  bool `json:"restricted,omitempty"`
@@ -88,6 +98,16 @@ type ChangeRequest struct {
 type ChangeRequestInput struct {
 	Title  string `json:"title"`
 	Reason string `json:"reason"`
+	// ProposedEnd: nuova scadenza del progetto (AAAA-MM-GG), facoltativa; ProposedBudgetCents: nuovo
+	// importo del budget, facoltativo e solo dichiarato.
+	ProposedEnd         string `json:"proposed_end"`
+	ProposedBudgetCents *int64 `json:"proposed_budget_cents"`
+}
+
+// crAsk è ciò che la change request chiede oltre al piano: scadenza e budget.
+type crAsk struct {
+	End         *time.Time
+	BudgetCents *int64
 }
 
 // deviationsOf: milestone e fine del progetto oltre la tolleranza in giorni.
@@ -167,7 +187,7 @@ func (s *Service) checkTolerances(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len(devs) == 0 {
 		return nil
 	}
-	_, err = s.newChangeRequest(ctx, tx, actor, proj, p, "tolerance", "", "", devs)
+	_, err = s.newChangeRequest(ctx, tx, actor, proj, p, "tolerance", "", "", devs, crAsk{})
 	return err
 }
 
@@ -221,7 +241,7 @@ func crTitle(devs []Deviation) string {
 
 // newChangeRequest crea la change request con il piano proposto e prova ad avviarne l'approvazione.
 func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, p *Plan,
-	origin, title, reason string, devs []Deviation) (string, error) {
+	origin, title, reason string, devs []Deviation, ask crAsk) (string, error) {
 	sn := snapshotOf(p)
 	var err error
 	if sn.Budget, err = s.budgetSnapshot(ctx, tx, p); err != nil {
@@ -251,10 +271,15 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	if p.Baseline != nil {
 		baselineID = &p.Baseline.ID
 	}
+	var curTarget *time.Time
+	if t, err := calendar.Parse(deref(p.Project.Target)); err == nil {
+		curTarget = &t
+	}
 	if _, err := tx.Exec(ctx, `insert into ext_change_request (tenant_id, element_id, project_id, origin, reason, baseline_id,
-		proposal, deviations, budget_pct, tolerance_days, tolerance_budget_pct)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		el.ID, proj.ID, origin, strings.TrimSpace(reason), baselineID, proposal, devRaw, budgetPct, p.Tolerance.Days, p.Tolerance.BudgetPct); err != nil {
+		proposal, deviations, budget_pct, tolerance_days, tolerance_budget_pct, proposed_end, current_target, proposed_budget_cents, current_budget_cents)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+		el.ID, proj.ID, origin, strings.TrimSpace(reason), baselineID, proposal, devRaw, budgetPct, p.Tolerance.Days, p.Tolerance.BudgetPct,
+		ask.End, curTarget, ask.BudgetCents, cost(sn.Budget)); err != nil {
 		return "", err
 	}
 	if _, err := s.eng.StartProcess(ctx, tx, sysActor(actor), el); err != nil {
@@ -362,6 +387,20 @@ func (s *Service) CreateChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if len(reason) > 4000 {
 		return nil, engine.TooLong("reason", 4000, "motivo troppo lungo (massimo 4000 caratteri)")
 	}
+	var ask crAsk
+	if e := strings.TrimSpace(in.ProposedEnd); e != "" {
+		v, err := calendar.Parse(e)
+		if err != nil {
+			return nil, engine.DateInvalid("proposed_end", "data non valida, formato AAAA-MM-GG")
+		}
+		ask.End = &v
+	}
+	if in.ProposedBudgetCents != nil {
+		if *in.ProposedBudgetCents < 0 {
+			return nil, engine.InvalidCode("validation.projects.cr_budget", "proposed_budget_cents", "il nuovo budget non può essere negativo")
+		}
+		ask.BudgetCents = in.ProposedBudgetCents
+	}
 	if _, err := tx.Exec(ctx, "select 1 from elements where id = $1 for update", proj.ID); err != nil {
 		return nil, err
 	}
@@ -378,7 +417,7 @@ func (s *Service) CreateChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 		return nil, engine.InvalidCode("validation.projects.baseline_missing", "baseline", "il piano non ha ancora una baseline: fissala prima di chiedere una variazione")
 	}
 	n := computeNumbers(p, today())
-	id, err := s.newChangeRequest(ctx, tx, actor, proj, p, "manual", title, reason, deviationsOf(p, &n))
+	id, err := s.newChangeRequest(ctx, tx, actor, proj, p, "manual", title, reason, deviationsOf(p, &n), ask)
 	if err != nil {
 		return nil, err
 	}
@@ -473,8 +512,9 @@ func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor en
 func (s *Service) changeRequestClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
 	var crID, projectID string
 	var raw []byte
-	err := tx.QueryRow(ctx, "select element_id::text, project_id::text, proposal from ext_change_request where approval_request_id = $1 and status = 'pending' for update",
-		requestID).Scan(&crID, &projectID, &raw)
+	var proposedEnd *time.Time
+	err := tx.QueryRow(ctx, "select element_id::text, project_id::text, proposal, proposed_end::timestamptz from ext_change_request where approval_request_id = $1 and status = 'pending' for update",
+		requestID).Scan(&crID, &projectID, &raw, &proposedEnd)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -495,6 +535,21 @@ func (s *Service) changeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 		var sn snapshot
 		if err := json.Unmarshal(raw, &sn); err != nil {
 			return err
+		}
+		// La nuova scadenza vale prima della baseline: così la nuova baseline nasce già con quella.
+		if proposedEnd != nil {
+			d := proposedEnd.Format("2006-01-02")
+			if _, err := tx.Exec(ctx, "update ext_project set deadline = $2 where element_id = $1", projectID, proposedEnd); err != nil {
+				return err
+			}
+			if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "project", "deadline", map[string]any{"deadline": d, "change_request": crID}, nil); err != nil {
+				return err
+			}
+			if err := audit.Append(ctx, tx, audit.Event{Action: "project.deadline", EntityType: TypeProject, EntityID: projectID,
+				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+				Payload: map[string]any{"deadline": d, "change_request": crID}}); err != nil {
+				return err
+			}
 		}
 		id, _, err := writeBaseline(ctx, tx, actor, projectID, crID, comment, sn)
 		if err != nil {
@@ -551,7 +606,8 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		x.status, x.origin, x.reason, b.number, nb.number, x.new_baseline_id::text, x.approval_request_id::text, x.blocked_code, x.blocked_params,
 		x.deviations, x.budget_pct::float8, x.tolerance_days, x.tolerance_budget_pct::float8,
 		to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), m.display_name,
-		to_char(x.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+		to_char(x.decided_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+		to_char(x.proposed_end, 'YYYY-MM-DD'), to_char(x.current_target, 'YYYY-MM-DD'), x.proposed_budget_cents, x.current_budget_cents
 		from ext_change_request x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -570,7 +626,7 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		var params, devs []byte
 		err := r.Scan(&c.ID, &c.Key, &c.Title, &c.State, &c.StateCategory, &c.Status, &c.Origin, &c.Reason, &c.Baseline, &c.NewBaseline,
 			&c.NewBaselineID, &c.ApprovalRequestID, &code, &params, &devs, &c.BudgetPct, &c.Tolerance.Days, &c.Tolerance.BudgetPct,
-			&c.CreatedAt, &c.CreatedBy, &c.DecidedAt)
+			&c.CreatedAt, &c.CreatedBy, &c.DecidedAt, &c.ProposedEnd, &c.CurrentTarget, &c.ProposedBudgetCents, &c.CurrentBudgetCents)
 		if err != nil {
 			return c, err
 		}
@@ -642,7 +698,7 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			}
 		}
 		if !budgetOK {
-			c.BudgetPct = nil
+			c.BudgetPct, c.ProposedBudgetCents, c.CurrentBudgetCents = nil, nil, nil
 		}
 		c.CanSubmit = canPlanIt && c.Status == "draft"
 		c.CanWithdraw = canPlanIt && (c.Status == "draft" || c.Status == "pending")

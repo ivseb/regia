@@ -153,6 +153,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
             </span>
           </Row>
         )}
+        {item.kind !== "milestone" && <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />}
         {item.kind === "milestone" && <MilestoneRows item={item} busy={busy} onDate={(d) => run(() => projectsApi.schedule(item.id, d, d))} onContractual={(v) => patch({ contractual: v })} />}
       </section>
 
@@ -273,6 +274,49 @@ function AddActivity({ busy, onAdd }: { busy: boolean; onAdd: (title: string) =>
       <input className="field min-w-0 flex-1" maxLength={200} aria-label={t("progetti.voci.activities.newTitle")} placeholder={t("progetti.voci.activities.newTitle")} value={title} onChange={(e) => setTitle(e.target.value)} />
       <button type="submit" className="btn touch-44" disabled={busy || !title.trim()}>{t("progetti.voci.activities.add")}</button>
     </form>
+  );
+}
+
+/** Inizio e fine della voce, scritti a mano (anche nel passato): salvano con la stessa chiamata del Gantt. */
+function DatesRow({ item, busy, onSave }: { item: PlanItemView; busy: boolean; onSave: (start: string, end: string) => void }) {
+  const t = useT();
+  const [start, setStart] = useState(item.start ?? "");
+  const [end, setEnd] = useState(item.end ?? "");
+  useEffect(() => {
+    setStart(item.start ?? "");
+    setEnd(item.end ?? "");
+  }, [item.start, item.end]);
+  const can = item.can_edit || item.can_update;
+  const unchanged = start === (item.start ?? "") && end === (item.end ?? "");
+  const half = (start === "") !== (end === "");
+  const inverted = start !== "" && end !== "" && end < start;
+  const msg = half ? t("progetti.governo.dates.both") : inverted ? t("progetti.governo.dates.order") : null;
+  return (
+    <Row label={`${t("progetti.governo.dates.start")} / ${t("progetti.governo.dates.end")}`} help={can ? t("progetti.governo.dates.help") : undefined}>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        data-testid="date-voce"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!msg && start && end && !unchanged) onSave(start, end);
+        }}
+      >
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("progetti.governo.dates.start")}</span>
+          <input type="date" className="field w-44" disabled={!can || busy} value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("progetti.governo.dates.end")}</span>
+          <input type="date" className="field w-44" disabled={!can || busy} value={end} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+        {can && (
+          <button type="submit" className="btn touch-44" disabled={busy || unchanged || !!msg || !start || !end}>
+            {t("progetti.governo.dates.save")}
+          </button>
+        )}
+        {msg && <span role="status" className="basis-full text-[12.5px] text-danger">{msg}</span>}
+      </form>
+    </Row>
   );
 }
 
