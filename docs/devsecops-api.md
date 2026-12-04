@@ -258,6 +258,44 @@ Con `curl -fsS` (senza `-o`) lo step si ferma al primo `409`, ma non stampa i mo
 - `GET /api/v1/devsecops/gate/decisions?result=fail&limit=20`; `GET /api/v1/devsecops/elements/{ARC-3|DEM-12}/gate` (scheda dell'applicazione o della richiesta);
 - `POST /api/v1/devsecops/gate/overrides` (`decision`, `reason`, `hours`) e `POST /api/v1/devsecops/gate/overrides/{id}/revoke`.
 
+## 4 ter. Le operazioni avviate da Regia
+
+Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Vulnerabilità → Azioni consentite): «Rilancia l'analisi» (`rescan`) e «Prepara la correzione» (`prepare_fix`). Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
+
+Come il CI deve essere pronto:
+- **Il file e il ramo li fissa la sicurezza** nel catalogo, non chi chiede. Su GitHub è un workflow in `.github/workflows/` con l'evento `workflow_dispatch`; su GitLab la pipeline del progetto avviata con un *trigger token*.
+- **Il file si approva per contenuto**: Regia legge lo SHA del blob al ramo configurato (contents API di GitHub, files API di GitLab) con la credenziale di lettura dell'integrazione. Se il file cambia, la richiesta si blocca finché la sicurezza non approva il nuovo SHA.
+- **La credenziale di avvio è separata** da quella di lettura e facoltativa: su GitHub un token con il solo permesso «Actions» in scrittura sul repository, su GitLab un trigger token. Regia la conserva cifrata e non la restituisce mai; senza, Regia lì può solo leggere.
+- **Idempotenza e limiti**: la stessa azione con gli stessi parametri sullo stesso servizio, se è in corso o è riuscita da poco (finestra configurabile, 30 minuti in partenza), restituisce la richiesta esistente. Oltre il limite per servizio (6 all'ora) o per organizzazione (60 all'ora) la richiesta è respinta con il motivo.
+
+Gli input che il workflow riceve (su GitLab come variabili `REGIA_OPERATION`, `REGIA_CVE`, `REGIA_PACKAGE`, `REGIA_FIX_BRANCH`, `REGIA_ENVIRONMENT`):
+- `regia_operation`: il numero della richiesta (`OP-12`), sempre;
+- `cve`, `package` e `fix_branch` per `prepare_fix`. `fix_branch` (`regia/op-12`) è il ramo su cui preparare la correzione: il resoconto `POST /api/v1/devsecops/fix-attempts` con quel `ref` (o `branch`) si collega da solo alla richiesta e la chiude;
+- `environment`: l'ambiente indicato nella richiesta, se c'è (mai uno di produzione).
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      regia_operation: { required: true, type: string }
+      cve: { required: false, type: string }
+      package: { required: false, type: string }
+      fix_branch: { required: false, type: string }
+      environment: { required: false, type: string }
+```
+
+### Stato dell'esecuzione — `POST /api/v1/devsecops/ops/requests/{OP-12}/status`
+
+Il workflow dice com'è andata (permesso `devsecops.write`, lo stesso token degli invii). Corpo: `status` (`running`, `succeeded`, `failed`), `url` dell'esecuzione e `detail` facoltativi. Uno stato finale non cambia più (422 `validation.devsecops.ops_closed`); lo stesso stato ripetuto non fa nulla. Una richiesta avviata e senza notizie da sei ore non blocca più quelle uguali.
+
+```bash
+curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/ops/requests/$REGIA_OPERATION/status" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" \
+  --data "{\"status\":\"succeeded\",\"url\":\"$RUN_URL\"}"
+```
+
+Dall'interfaccia (sessione): `GET /api/v1/devsecops/ops/availability?kind=rescan&service=…` (o `finding=…`), `POST /api/v1/devsecops/ops/requests` (`kind`, `service` o `finding`, `environment` facoltativo: 202 se nuova, 200 se era già in corso), `GET /api/v1/devsecops/ops/requests?status=active|succeeded|failed|stopped&kind=…&application=…` e `GET …/ops/requests/{OP-12}`. Può chiedere il team dell'applicazione (permesso di modifica e appartenenza al team) e la sicurezza ovunque; il fornitore solo sulle applicazioni affidate, da `GET /api/v1/supplier-portal/ops/availability` e `GET`/`POST /api/v1/supplier-portal/ops/requests`. Il catalogo lo gestisce solo la sicurezza (`devsecops.vuln` o `tenant.admin`): `GET`/`POST /api/v1/devsecops/ops/catalog`, `PATCH …/catalog/{id}`, `POST …/catalog/{id}/check` (legge gli SHA), `POST …/catalog/{id}/approve` e `…/revoke` (`sha`), `PUT /api/v1/devsecops/ops/settings` (`per_service_hour`, `per_tenant_hour`, `window_minutes`).
+
 ## 5. Letture (interfaccia)
 
 Con una sessione o un token con `element.read`:

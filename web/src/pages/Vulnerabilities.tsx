@@ -38,6 +38,7 @@ import { BarraFasi, TempoPerFase } from "./vulnerabilita/Fasi";
 import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
 import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
+import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import type { CVEFilters } from "../vulnApi";
 
 // ---------------------------------------------------------------------
@@ -264,6 +265,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               </div>
             )}
             {x.fixes && <CorrezioniDellaVulnerabilita fixes={x.fixes} />}
+            <AvviaOperazione kind="prepare_fix" finding={id} />
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">{tr("governance.vulnerabilities.stessa_vulnerabilita_altrove")}</span>
@@ -622,15 +624,16 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 const PAGE = 50;
 const CHIAVE_CRUSCOTTO = "regia.vulnerabilita.cruscotto";
 
-type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni";
+type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni" | "operazioni";
 /** Indirizzo della pagina: q (filtro iniziale), vista (per CVE, correzioni o eccezioni), la CVE e la correzione aperte. */
-type PageSearch = { q?: string; vista?: "cve" | "correzioni" | "eccezioni"; cve?: string; fx?: string };
+type PageSearch = { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni"; cve?: string; fx?: string; op?: string };
 
 const VISTE: { key: Vista; label: string }[] = [
   { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
   { key: "cve", get label() { return tr("vulnerabilita.vista.per_cve"); } },
   { key: "correzioni", get label() { return tr("vulnerabilita.fx.titolo"); } },
   { key: "eccezioni", get label() { return tr("accordatura3.vulnerabilita.vista.eccezioni_triage"); } },
+  { key: "operazioni", get label() { return tr("vulnerabilita.op.vista"); } },
 ];
 
 export function VulnerabilitiesPage() {
@@ -642,8 +645,8 @@ export function VulnerabilitiesPage() {
   const openFx = search.fx ?? "";
   // La vista, la CVE e la correzione aperte stanno nell'indirizzo: si condividono e tornano con «indietro».
   const go = (v: Vista, open = "") =>
-    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v === "vulnerabilita" ? undefined : v, cve: v === "cve" && open ? open : undefined, fx: v === "correzioni" && open ? open : undefined } });
-  const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : v === "correzioni" ? openFx : ""); };
+    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v === "vulnerabilita" ? undefined : v, cve: v === "cve" && open ? open : undefined, fx: v === "correzioni" && open ? open : undefined, op: v === "operazioni" && open ? open : undefined } });
+  const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : v === "correzioni" ? openFx : v === "operazioni" ? (search.op ?? "") : ""); };
   const [fixStage, setFixStage] = useState<FixStage>("open");
   const toFixes = (s: FixStage) => { setFixStage(s); setView("correzioni"); };
   const [team, setTeam] = useState("");
@@ -852,6 +855,8 @@ export function VulnerabilitiesPage() {
         {view === "correzioni" && (
           <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />
         )}
+
+        {view === "operazioni" && <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />}
 
         {view === "cve" && (
           <PerCVE base={{ ...base, kev }} stage={cveStage} setStage={setCveStage} due={cveDue} setDue={setCveDue} sort={cveSort} setSort={setCveSort}

@@ -220,5 +220,62 @@ fixes = [
 ]
 withdrawn = call("POST", "/api/v1/devsecops/vuln/fixes/" + fixes[3]["id"] + "/withdraw",
                  {"note": "Con la nuova immagine il proxy rifiuta le intestazioni lunghe: tornati alla 3.9.0."}, ok=(200, 422))
-print(f"DevSecOps: {len(services)} servizi, {count} rilasci in produzione, 2 servizi non ancora sulla pipeline, {len(fixes)} correzioni giudicate.")
+
+# --- Operazioni fuori produzione (passo 4) -------------------------------------------------
+# La rete in uscita della demo è chiusa: le azioni usano il motore simulato del server di
+# sviluppo (serve --dev), che non chiama nessuno. «Prepara la correzione» è approvata;
+# «Rilancia l'analisi» è ferma perché il suo file è cambiato (la revisione simulata) e aspetta
+# la sicurezza. In cronologia: una in corso, una riuscita (stato dal CI), una fallita, una
+# collegata al resoconto del correttore, una respinta verso la produzione, una respinta per
+# il limite e una bloccata dal file cambiato. Rilanciare lo script riusa le azioni per nome.
+def ops(method, path, body=None, ok=(200, 201, 202, 204)):
+    return call(method, "/api/v1/devsecops/ops" + path, body, ok=ok)
+def finding_of(cve):
+    return call("GET", "/api/v1/devsecops/vuln/items?stage=all&q=" + urllib.parse.quote(cve))["items"][0]["id"]
+def allowed(name, kind, workflow):
+    known = {a["name"]: a for a in ops("GET", "/catalog")["items"]}
+    a = known.get(name) or ops("POST", "/catalog", {"kind": kind, "name": name, "engine": "simulated", "workflow": workflow, "ref": "main",
+                                                     "trigger_token": "credenziale-di-avvio-dimostrativa"})
+    a = ops("PATCH", "/catalog/" + a["id"], {"revision": 1, "enabled": True})
+    a = ops("POST", "/catalog/" + a["id"] + "/check")
+    for sha in sorted({f["sha"] for f in a["files"] if f["sha"] and not f["approved"]}):
+        a = ops("POST", "/catalog/" + a["id"] + "/approve", {"sha": sha, "note": "Workflow rivisto dalla sicurezza: solo scansione e ramo di correzione."})
+    return a
+def ask(body, ok=(200, 202)):
+    return ops("POST", "/requests", body, ok=ok)
+def ci_status(op, status, **kw):
+    return call("POST", "/api/v1/devsecops/ops/requests/" + op["id"] + "/status", dict(kw, status=status), token=tok, ok=(200, 422))
+
+def demo_ops():
+    ops("PUT", "/settings", {"per_service_hour": 6, "per_tenant_hour": 60, "window_minutes": 30})
+    rescan = allowed("Rilancia l'analisi", "rescan", ".github/workflows/regia-rescan.yml")
+    allowed("Prepara la correzione", "prepare_fix", ".github/workflows/regia-fix.yml")
+    ask({"kind": "prepare_fix", "finding": finding_of("CVE-2026-42118")})  # resta in corso
+    ok_run = ask({"kind": "rescan", "service": "clienti-api"})
+    ci_status(ok_run, "succeeded", url="https://git.example.test/digitale/clienti-api/actions/runs/7311")
+    ko_run = ask({"kind": "rescan", "service": "dwh-etl"})
+    ci_status(ko_run, "failed", url="https://git.example.test/dati/dwh-etl/actions/runs/7312", detail="Lo scanner non ha raggiunto il registro delle immagini.")
+    linked = ask({"kind": "prepare_fix", "finding": finding_of("CVE-2026-43390")})
+    if linked.get("expected_ref"):
+        push("fix-attempts", {"service": svc_of("identity-broker"), "ref": linked["expected_ref"], "branch": linked["expected_ref"], "engine": "correttore CI",
+                              "url": "https://git.example.test/piattaforma/identity-broker/pull/318", "base_version": "4.2.0", "version": "4.2.1",
+                              "status": "proposed", "at": at(0, 9), "summary": "Aggiornata keycloak-core alla 24.0.6 (stessa versione principale).",
+                              "changes": [{"package": "keycloak-core", "from": "24.0.5", "to": "24.0.6", "strategy": "direct"}],
+                              "checks": [{"name": "test", "before": "passed", "after": "passed"}], "tests": {"before": 188, "after": 188},
+                              "fixed": ["CVE-2026-43390"]})
+    ask({"kind": "rescan", "service": "area-clienti-web", "environment": "prod"}, ok=(422,))
+    # Il limite per servizio abbassato per un momento: la seconda richiesta su pagamenti-gateway è respinta.
+    ops("PUT", "/settings", {"per_service_hour": 1, "per_tenant_hour": 60, "window_minutes": 30})
+    ask({"kind": "rescan", "service": "pagamenti-gateway"}, ok=(200, 202, 422))
+    ops("PUT", "/settings", {"per_service_hour": 6, "per_tenant_hour": 60, "window_minutes": 30})
+    # Il file di «Rilancia l'analisi» cambia: la richiesta si blocca e l'azione aspetta la sicurezza.
+    ops("PATCH", "/catalog/" + rescan["id"], {"revision": 2})
+    ask({"kind": "rescan", "service": "cruscotti-web"}, ok=(200, 422))
+    ops("POST", "/catalog/" + rescan["id"] + "/check")
+    return ops("GET", "/requests?limit=1")["total"]
+
+# Senza il motore simulato (server non di sviluppo) la demo delle operazioni si salta.
+op_count = demo_ops() if "simulated" in ops("GET", "/catalog")["engines"] else 0
+
+print(f"DevSecOps: {len(services)} servizi, {count} rilasci in produzione, 2 servizi non ancora sulla pipeline, {len(fixes)} correzioni giudicate, {op_count} operazioni.")
 PY

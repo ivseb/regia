@@ -588,6 +588,8 @@ func (s *Server) Handler() http.Handler {
 	s.vulnRoutes(mux)
 	// DevSecOps, correzioni giudicate: resoconto del correttore, verdetto, firma, ritiro (devsecops_fix.go).
 	s.devsecopsFixRoutes(mux)
+	// DevSecOps, operazioni idempotenti fuori produzione: catalogo, SHA approvati, richieste (devsecops_ops.go).
+	s.devsecopsOpsRoutes(mux)
 	// DevSecOps: fornitori delegati, affidamenti e portale del fornitore (fornitori.go).
 	s.supplierRoutes(mux)
 	// DevSecOps fase 3: politica centrale della pipeline, aderenza e adozione guidata (devsecops_policy.go).

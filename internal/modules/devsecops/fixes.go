@@ -409,6 +409,10 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
+	// Operazioni (passo 4): il tentativo avviato da Regia si collega alla sua richiesta.
+	if err := linkFixAttempt(ctx, tx, ref2.ID, ref, in.Branch, id, status, at); err != nil {
+		return nil, err
+	}
 	if err := s.evaluateFix(ctx, tx, id); err != nil {
 		return nil, err
 	}

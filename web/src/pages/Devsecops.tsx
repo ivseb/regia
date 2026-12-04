@@ -35,6 +35,7 @@ import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portafoglio-ui";
+import { AvviaOperazione } from "./vulnerabilita/Operazioni";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
@@ -270,6 +271,7 @@ function ServiceName({ s, multiApp }: { s: ServiceRow; multiApp: boolean }) {
         <Link to="/e/$key" params={{ key: s.application_key }} className="text-[12px] text-muted no-underline hover:text-accent">{s.application}</Link>
       )}
       {s.stale && <span className="text-[12px] font-semibold">{tr("governance.devsecops.fermo_da_giorni", { days_since_release: s.days_since_release ?? "" })}</span>}
+      {s.on_pipeline && <AvviaOperazione kind="rescan" service={s.id} compact />}
     </span>
   );
 }

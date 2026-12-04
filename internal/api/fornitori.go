@@ -66,6 +66,9 @@ var supplierExact = map[string][]string{
 	"/api/v1/supplier-portal":                         {http.MethodGet},
 	"/api/v1/supplier-portal/vulnerabilities":         {http.MethodGet},
 	"/api/v1/supplier-portal/vulnerabilities/actions": {http.MethodPost},
+	// Operazioni fuori produzione sulle applicazioni affidate (devsecops_ops.go).
+	"/api/v1/supplier-portal/ops/availability": {http.MethodGet},
+	"/api/v1/supplier-portal/ops/requests":     {http.MethodGet, http.MethodPost},
 }
 
 // supplierAllowed dice se un fornitore può chiamare il percorso. Tutto ciò che non è qui

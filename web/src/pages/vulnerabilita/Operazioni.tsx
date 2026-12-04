@@ -1,0 +1,291 @@
+// Operazioni fuori produzione (DevSecOps, passo 4; internal/modules/devsecops/ops.go e opsview.go):
+// Regia avvia nel CI solo le azioni del catalogo approvate dalla sicurezza («Rilancia l'analisi»,
+// «Prepara la correzione»), mai in produzione. Qui il pulsante che le avvia (nel dettaglio della
+// vulnerabilità, nella vista per CVE e sul servizio) e la cronologia con i filtri.
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Select } from "../../select";
+import { tr } from "../../i18n/core";
+import { ErrorNote, ago } from "../../ui";
+import { Dialog } from "../work-ui";
+import { OP_KINDS, dettagli, gruppoStato, pulsante, statoDelTipo, type OpAvailability, type OpGroup, type OpKind } from "../../vulnOps";
+import { opsApi, type OpItem, type OpsFilters } from "../../vulnOpsApi";
+import { day } from "./parti";
+
+const PAGE = 50;
+
+export const OP_KIND_NAME: Record<OpKind, string> = {
+  get rescan() { return tr("vulnerabilita.op.tipo.rescan"); },
+  get prepare_fix() { return tr("vulnerabilita.op.tipo.prepare_fix"); },
+};
+
+const STATUS_NAME: Record<string, string> = {
+  get checking() { return tr("vulnerabilita.op.stato.checking"); },
+  get running() { return tr("vulnerabilita.op.stato.running"); },
+  get succeeded() { return tr("vulnerabilita.op.stato.succeeded"); },
+  get failed() { return tr("vulnerabilita.op.stato.failed"); },
+  get blocked() { return tr("vulnerabilita.op.stato.blocked"); },
+  get rejected() { return tr("vulnerabilita.op.stato.rejected"); },
+};
+
+const REASON_NAME: Record<string, string> = {
+  get production() { return tr("vulnerabilita.op.motivo.production"); },
+  get rate_service() { return tr("vulnerabilita.op.motivo.rate_service"); },
+  get rate_tenant() { return tr("vulnerabilita.op.motivo.rate_tenant"); },
+  get sha_changed() { return tr("vulnerabilita.op.motivo.sha_changed"); },
+  get engine_error() { return tr("vulnerabilita.op.motivo.engine_error"); },
+  get ci() { return tr("vulnerabilita.op.motivo.ci"); },
+};
+
+const VIA_NAME: Record<string, string> = {
+  get team() { return tr("vulnerabilita.op.via.team"); },
+  get security() { return tr("vulnerabilita.op.via.security"); },
+  get supplier() { return tr("vulnerabilita.op.via.supplier"); },
+};
+
+/** Perché il pulsante è spento, a parole. */
+export const SPENTO: Partial<Record<OpAvailability, string>> = {
+  get read_only() { return tr("vulnerabilita.op.spento.read_only"); },
+  get unapproved() { return tr("vulnerabilita.op.spento.unapproved"); },
+  get blocked() { return tr("vulnerabilita.op.spento.blocked"); },
+  get forbidden() { return tr("vulnerabilita.op.spento.forbidden"); },
+};
+
+const GROUP_MARK: Record<OpGroup, string> = { active: "bg-accent", succeeded: "bg-ok", failed: "bg-danger", stopped: "bg-flag" };
+
+type Filtro = "" | OpGroup;
+const FILTRI: { key: Filtro; label: string }[] = [
+  { key: "", get label() { return tr("vulnerabilita.op.filtro.all"); } },
+  { key: "active", get label() { return tr("vulnerabilita.op.filtro.active"); } },
+  { key: "succeeded", get label() { return tr("vulnerabilita.op.filtro.succeeded"); } },
+  { key: "failed", get label() { return tr("vulnerabilita.op.filtro.failed"); } },
+  { key: "stopped", get label() { return tr("vulnerabilita.op.filtro.stopped"); } },
+];
+
+function useRicarica() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ["vuln-ops"] });
+    qc.invalidateQueries({ queryKey: ["ops-availability"] });
+  };
+}
+
+/** Lo stato: un quadratino colorato e la parola; sotto, il motivo se c'è. */
+export function StatoOperazione({ op }: { op: OpItem }) {
+  const g = gruppoStato(op.status);
+  return (
+    <span className="inline-flex flex-col" data-stato={op.status}>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
+        <span aria-hidden="true" className={`inline-block size-2.5 ${GROUP_MARK[g]}`} />
+        {STATUS_NAME[op.status] ?? op.status}
+        {op.stale && <span className="font-normal text-muted">{tr("vulnerabilita.op.senza_notizie")}</span>}
+      </span>
+      {op.reason && <span className="text-[12px] text-muted">{REASON_NAME[op.reason] ?? op.reason}</span>}
+    </span>
+  );
+}
+
+const TECH_KEYS = ["action", "engine", "environment", "sha", "run_id", "expected_ref", "detail"];
+
+/** I dettagli tecnici, ripiegati: motore, SHA del file, esecuzione, ramo atteso, messaggio. */
+export function DettagliTecnici({ op }: { op: OpItem }) {
+  const rows = dettagli(op, TECH_KEYS);
+  const label: Record<string, string> = {
+    get action() { return tr("vulnerabilita.op.tech.action"); },
+    get engine() { return tr("vulnerabilita.op.tech.engine"); },
+    get environment() { return tr("vulnerabilita.op.tech.environment"); },
+    get sha() { return tr("vulnerabilita.op.tech.sha"); },
+    get run_id() { return tr("vulnerabilita.op.tech.run_id"); },
+    get expected_ref() { return tr("vulnerabilita.op.tech.expected_ref"); },
+    get detail() { return tr("vulnerabilita.op.tech.detail"); },
+  };
+  return (
+    <details className="text-[12.5px]">
+      <summary className="cursor-pointer text-muted">{tr("vulnerabilita.op.tech.titolo")}</summary>
+      <dl className="m-0 mt-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="label text-muted">{label[k] ?? k}</dt>
+            <dd className={`m-0 break-all ${k === "sha" || k === "run_id" || k === "expected_ref" ? "font-mono" : ""}`}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+/** Il collegamento all'esecuzione nel CI e alla correzione nata dall'operazione. */
+function Collegamenti({ op }: { op: OpItem }) {
+  if (!op.run_url && !op.fix_code) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 text-[12.5px]">
+      {op.run_url && <a href={op.run_url} target="_blank" rel="noreferrer">{tr("vulnerabilita.op.apri_esecuzione")}</a>}
+      {op.fix_code && <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni", fx: op.fix_code }} className="font-mono font-semibold">{op.fix_code}</Link>}
+    </span>
+  );
+}
+
+type Target = { kind: OpKind; service?: string; finding?: string };
+
+/**
+ * Il pulsante che avvia un'azione consentita. «compact» (righe di tabelle): lo stato viene dal
+ * catalogo, una sola chiamata per pagina, e il controllo per il servizio lo fa il server alla
+ * richiesta. Altrimenti (dettaglio) chiede al server lo stato per quel servizio e mostra
+ * l'ultima operazione.
+ */
+export function AvviaOperazione({ kind, service, finding, compact }: Target & { compact?: boolean }) {
+  const cat = useQuery({ queryKey: ["ops-catalog"], queryFn: opsApi.catalog, enabled: !!compact, staleTime: 60_000, retry: false });
+  const av = useQuery({ queryKey: ["ops-availability", kind, service ?? "", finding ?? ""], queryFn: () => opsApi.availability({ kind, service, finding }), enabled: !compact, retry: false });
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState("");
+  const state = compact ? (cat.data ? statoDelTipo(cat.data.items, kind) : undefined) : av.data?.state;
+  const p = pulsante(state);
+  const last = av.data?.last;
+  if (!p.show && !last) return null;
+  return (
+    <span className={`flex flex-col gap-1 ${compact ? "mt-1" : ""}`} data-testid={`operazione-${kind}`}>
+      {p.show && (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <button type="button" className={`btn ${compact ? "px-2 py-0.5 text-[12px]" : ""}`} disabled={!p.enabled} onClick={() => setOpen(true)}
+            aria-describedby={!p.enabled ? `spento-${kind}-${service ?? finding ?? ""}` : undefined}>
+            {OP_KIND_NAME[kind]}
+          </button>
+          {!p.enabled && <span id={`spento-${kind}-${service ?? finding ?? ""}`} className="text-[12px] text-muted">{SPENTO[p.reason]}</span>}
+        </span>
+      )}
+      {!compact && last && (
+        <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+          <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: last.code }} className="font-mono font-semibold">{last.code}</Link>
+          <StatoOperazione op={last} />
+          <span className="text-muted">{ago(last.updated_at)}</span>
+        </span>
+      )}
+      {msg && <span role="status" className="text-[12.5px]">{msg}</span>}
+      {open && <Conferma t={{ kind, service, finding }} onClose={() => setOpen(false)} onDone={(m) => { setOpen(false); setMsg(m); }} />}
+    </span>
+  );
+}
+
+function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDone: (msg: string) => void }) {
+  const ricarica = useRicarica();
+  const av = useQuery({ queryKey: ["ops-availability", t.kind, t.service ?? "", t.finding ?? ""], queryFn: () => opsApi.availability(t), retry: false });
+  const m = useMutation({
+    mutationFn: () => opsApi.request(t),
+    onSuccess: (r) => {
+      ricarica();
+      onDone(r.deduplicated ? tr("vulnerabilita.op.esito.gia", { code: r.code }) : tr("vulnerabilita.op.esito.avviata", { code: r.code }));
+    },
+    onError: () => ricarica(),
+  });
+  const a = av.data;
+  const p = pulsante(a?.state);
+  return (
+    <Dialog title={OP_KIND_NAME[t.kind]} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <ErrorNote error={av.error} />
+        {a && (
+          <p className="m-0 text-[13px]">
+            {tr(t.kind === "prepare_fix" ? "vulnerabilita.op.conferma.prepare_fix" : "vulnerabilita.op.conferma.rescan", { service: a.service, action: a.action })}
+          </p>
+        )}
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.op.conferma.fuori_produzione")}</p>
+        {a?.running && (
+          <p className="m-0 text-[12.5px]">{tr("vulnerabilita.op.conferma.in_corso", { code: a.running.code })}</p>
+        )}
+        {p.show && !p.enabled && <p className="m-0 text-[12.5px] font-semibold text-flag">{SPENTO[p.reason]}</p>}
+        <ErrorNote error={m.error} />
+        <div className="flex gap-2">
+          <button className="btn btn-primary" disabled={m.isPending || !p.show || !p.enabled}>{tr("vulnerabilita.op.conferma.avvia")}</button>
+          <button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () => void }) {
+  return (
+    <li className="border-b border-hair" data-testid="riga-operazione">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-1 px-1 py-2.5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)_170px]">
+        <div className="min-w-0">
+          <button type="button" aria-expanded={open} onClick={onOpen} className="flex cursor-pointer flex-wrap items-baseline gap-x-2 border-0 bg-transparent p-0 text-left text-fg">
+            <span className="font-mono text-[13px] font-semibold text-accent">{op.code}</span>
+            <span className="font-medium">{OP_KIND_NAME[op.kind] ?? op.kind}</span>
+          </button>
+          {op.cve && <span className="block text-[12.5px] text-muted"><span className="font-mono">{op.cve}</span>{op.package ? ` · ${op.package}` : ""}</span>}
+        </div>
+        <div className="min-w-0 text-[12.5px]">
+          {op.application_key ? (
+            <Link to="/e/$key" params={{ key: op.application_key }} search={{ scheda: "produzione" }} className="font-medium">{op.application}</Link>
+          ) : (
+            <span className="text-muted">{tr("governance.vulnerabilities.senza_applicazione")}</span>
+          )}
+          <span className="block text-muted">{op.service}{op.environment ? ` · ${op.environment}` : ""}</span>
+        </div>
+        <div className="min-w-0 text-[12.5px]"><StatoOperazione op={op} /></div>
+        <div className="text-[12.5px] md:text-right">
+          <span>{op.requested_by ?? "—"}</span>
+          <span className="block text-muted">{VIA_NAME[op.via] ?? op.via} · {ago(op.created_at)}</span>
+        </div>
+      </div>
+      {open && (
+        <div className="flex flex-col gap-2 border-t border-hair bg-sel/40 px-3 py-3 md:px-4">
+          <span className="text-[12.5px]">
+            {tr("vulnerabilita.op.richiesta_il", { day: day(op.created_at) })}
+            {op.finished_at && <>{" · "}{tr("vulnerabilita.op.chiusa_il", { day: day(op.finished_at) })}</>}
+          </span>
+          <Collegamenti op={op} />
+          <DettagliTecnici op={op} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** La vista «Operazioni»: cronologia di tutte le richieste, con i filtri per stato e tipo. */
+export function Operazioni({ base, openOp, onOpen }: { base: Pick<OpsFilters, "application" | "q">; openOp: string; onOpen: (op: string) => void }) {
+  const [filtro, setFiltro] = useState<Filtro>("");
+  const [kind, setKind] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const f: OpsFilters = { ...base, status: filtro, kind, limit };
+  const list = useQuery({ queryKey: ["vuln-ops", f], queryFn: () => opsApi.list(f), placeholderData: keepPreviousData });
+  const baseKey = JSON.stringify(base);
+  useEffect(() => setLimit(PAGE), [baseKey, filtro, kind]);
+  const items = list.data?.items ?? [];
+  const counts = list.data?.counts;
+  const isOpen = (x: OpItem) => openOp !== "" && (openOp.toUpperCase() === x.code || openOp === x.id);
+  const title = tr("vulnerabilita.op.elenco");
+  return (
+    <section className="flex min-w-0 flex-col gap-2" aria-label={title} data-testid="operazioni">
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.op.spiega")}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="group" aria-label={tr("vulnerabilita.op.filtro.titolo")} className="flex flex-wrap gap-1">
+          {FILTRI.map((t) => (
+            <button key={t.key || "all"} type="button" aria-pressed={filtro === t.key} onClick={() => setFiltro(t.key)}
+              className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${filtro === t.key ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
+              {t.label}
+              {counts && <span className="ml-1.5 font-normal text-muted tabular">{counts[t.key || "all"]}</span>}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-[12.5px]">
+          <span className="label text-muted">{tr("vulnerabilita.op.filtro.tipo")}</span>
+          <Select className="field w-auto py-1" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">{tr("governance.risks.tutte")}</option>
+            {OP_KINDS.map((k) => <option key={k} value={k}>{OP_KIND_NAME[k]}</option>)}
+          </Select>
+        </label>
+        <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("vulnerabilita.op.n_operazioni", { count: list.data.total }) : ""}</span>
+      </div>
+      <ErrorNote error={list.error} />
+      {list.data && items.length === 0 && <p className="m-0 py-6 text-muted">{tr("vulnerabilita.op.nessuna")}</p>}
+      <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">
+        {items.map((x) => <OpLine key={x.id} op={x} open={isOpen(x)} onOpen={() => onOpen(isOpen(x) ? "" : x.code)} />)}
+      </ul>
+      {list.data && list.data.total > items.length && (
+        <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
+      )}
+    </section>
+  );
+}
