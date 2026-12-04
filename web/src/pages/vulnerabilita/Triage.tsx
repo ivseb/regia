@@ -20,6 +20,15 @@ function useRicarica() {
   };
 }
 
+/** Il nome di ciò che manca nel modulo, per dire perché «Dichiara» è spento. */
+const MANCA: Record<ReturnType<typeof mancaNelModulo>[number], () => string> = {
+  status: () => tr("accordatura3.vulnerabilita.triage.manca_status"),
+  scope: () => tr("accordatura3.vulnerabilita.triage.manca_scope"),
+  justification: () => tr("accordatura3.vulnerabilita.triage.manca_justification"),
+  note: () => tr("accordatura3.vulnerabilita.triage.manca_note"),
+  until: () => tr("accordatura3.vulnerabilita.triage.manca_until"),
+};
+
 const STATE_NAME: Record<Statement["state"], string> = {
   get active() { return tr("vulnerabilita.stato.active"); },
   get expired() { return tr("vulnerabilita.stato.expired"); },
@@ -62,7 +71,9 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
       onDone(esito(r));
     },
   });
-  if (!d.can_declare_all && apps.length === 0) return null;
+  if (!d.can_declare_all && apps.length === 0) {
+    return <p className="m-0 max-w-md text-[12.5px] text-muted" data-testid="triage-non-puoi">{tr("accordatura3.vulnerabilita.triage.non_puoi")}</p>;
+  }
   const missing = mancaNelModulo(m, d.max_days);
   const app = apps.find((a) => a.id === m.scope);
   const preview = m.scope ? testoAmbito({ application: app?.name, application_key: app?.key, package: pkg }) : null;
@@ -121,7 +132,10 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
         </label>
         {preview && <p className="m-0 text-[12.5px]"><span className="label text-muted">{tr("vulnerabilita.triage.vale_per")}</span>{" "}{preview}</p>}
         <ErrorNote error={mut.error} />
-        <div><button className="btn btn-primary" disabled={mut.isPending || missing.length > 0}>{tr("vulnerabilita.triage.dichiara")}</button></div>
+        <div className="flex flex-col items-start gap-1.5">
+          <button className="btn btn-primary" disabled={mut.isPending || missing.length > 0} aria-describedby={missing.length > 0 ? `manca-${d.cve}` : undefined}>{tr("vulnerabilita.triage.dichiara")}</button>
+          {missing.length > 0 && <span id={`manca-${d.cve}`} className="text-[12px] text-muted" data-testid="triage-manca">{tr("accordatura3.vulnerabilita.triage.manca", { cosa: missing.map((x) => MANCA[x]()).join(", ") })}</span>}
+        </div>
       </form>
     </section>
   );

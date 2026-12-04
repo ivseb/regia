@@ -60,7 +60,7 @@ export default {
   "vulnerabilita.fx.firma.signed": "signed off",
   "vulnerabilita.fx.firma.none": "no sign-off needed",
   "vulnerabilita.fx.firma.titolo": "Sign off {code}",
-  "vulnerabilita.fx.firma.spiega": "By signing off you say the fix ({verdict}) can go ahead: the release of the new version is no longer blocked by it.",
+  "vulnerabilita.fx.firma.spiega": "By signing off you say the fix ({verdict}) can go ahead: the release of the new version is no longer blocked by this fix.",
   "vulnerabilita.fx.firma.nota": "Note (optional)",
   "vulnerabilita.fx.firma.conferma": "Sign off",
   "vulnerabilita.fx.respingi.titolo": "Reject {code}",

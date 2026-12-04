@@ -102,6 +102,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   const form = det.getByRole("region", { name: "Triage: ci riguarda?" });
   const dichiara = form.getByRole("button", { name: "Dichiara", exact: true });
   await expect(dichiara).toBeDisabled();
+  await expect(form.getByTestId("triage-manca")).toContainText("Per dichiarare manca");
   await scegli(form.getByRole("combobox", { name: /Applicazione/ }), nameA);
   await scegli(form.getByRole("combobox", { name: /Perché non ci riguarda/ }), "il codice vulnerabile non viene mai eseguito");
   await form.getByLabel("Come lo sai").fill("La ricerca JNDI non è mai chiamata: verificato sul codice e sulla configurazione.");
@@ -136,6 +137,13 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   const voce = voci.filter({ hasText: nameB });
   await expect(voce).toContainText("Sfruttata davvero");
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
+  // Il dettaglio ha le stesse azioni della barra di selezione, applicate a questa sola vulnerabilità,
+  // e le etichette non sono attaccate ai valori.
+  await expect(voce.getByTestId("azioni-dettaglio").getByRole("button", { name: "Prendi in carico" })).toBeVisible();
+  await expect(voce.getByTestId("azioni-dettaglio").getByRole("button", { name: "Assegna…" })).toBeVisible();
+  const etichetta = voce.getByText("Strato", { exact: true });
+  const margine = await etichetta.evaluate((el) => parseFloat(getComputedStyle(el).marginRight));
+  expect(margine).toBeGreaterThan(0);
   const fasi = voce.getByRole("region", { name: "Tempo per fase" });
   await expect(fasi).toContainText("Smistamento");
   await expect(fasi).toContainText("5 giorni");

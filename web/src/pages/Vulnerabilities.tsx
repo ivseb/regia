@@ -84,7 +84,7 @@ function AgingChart({ rows }: { rows: Aging[] }) {
             </div>
             <span className="min-w-[70px] text-right text-[12.5px] tabular">
               <span className="font-mono font-semibold">{r.total}</span>
-              {r.overdue > 0 && <span className="text-danger">{tr("governance.vulnerabilities.scadute", { overdue: r.overdue })}</span>}
+              {r.overdue > 0 && <span className="ml-1 text-danger">{tr("governance.vulnerabilities.scadute", { count: r.overdue })}</span>}
             </span>
           </div>
         ))}
@@ -221,7 +221,8 @@ const EVENT_TEXT: Record<string, string> = {
   get fix_withdrawn() { return tr("vulnerabilita.evento.fix_withdrawn"); },
 };
 
-function DetailPanel({ id }: { id: string }) {
+function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; canSecure: boolean }) {
+  const [msg, setMsg] = useState("");
   const d = useQuery({ queryKey: ["vuln-item", id], queryFn: () => vulnApi.item(id) });
   const x: Detail | undefined = d.data;
   return (
@@ -232,15 +233,15 @@ function DetailPanel({ id }: { id: string }) {
         <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-2 text-[13px]">
             <div className="flex flex-wrap gap-x-5 gap-y-1">
-              <span><span className="label text-muted">{tr("governance.devsecops.servizio")}</span>{x.service ?? "—"}</span>
-              <span><span className="label text-muted">{tr("governance.vulnerabilities.strato")}</span>{x.layer === "image" ? "immagine" : x.layer === "app" ? "applicazione" : "—"}</span>
-              <span><span className="label text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>{day(x.first_seen)}</span>
-              {x.sla_days != null && <span><span className="label text-muted">SLA </span>{tr("governance.vulnerabilities.sla_giorni", { count: x.sla_days })}</span>}
+              <span><span className="label mr-1.5 text-muted">{tr("governance.devsecops.servizio")}</span>{x.service ?? "—"}</span>
+              <span><span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.strato")}</span>{x.layer === "image" ? tr("accordatura3.vulnerabilita.dettaglio.strato_immagine") : x.layer === "app" ? tr("accordatura3.vulnerabilita.dettaglio.strato_applicazione") : "—"}</span>
+              <span><span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>{day(x.first_seen)}</span>
+              {x.sla_days != null && <span><span className="label mr-1.5 text-muted">SLA</span>{tr("governance.vulnerabilities.sla_giorni", { count: x.sla_days })}</span>}
             </div>
             {(x.kev || x.epss != null) && (
               <div className="flex flex-wrap gap-x-5 gap-y-1">
                 {x.kev && <span className="font-semibold text-danger" title={tr("vulnerabilita.kev.title")}>{tr("vulnerabilita.kev.label")}</span>}
-                {x.epss != null && <span title={tr("vulnerabilita.epss.title")}><span className="label text-muted">{tr("vulnerabilita.epss.etichetta")}</span>{" "}{testoEpss(x.epss)}</span>}
+                {x.epss != null && <span title={tr("vulnerabilita.epss.title")}><span className="label mr-1.5 text-muted">{tr("vulnerabilita.epss.etichetta")}</span>{testoEpss(x.epss)}</span>}
               </div>
             )}
             {x.statement && (
@@ -271,6 +272,12 @@ function DetailPanel({ id }: { id: string }) {
                 ))}
               </div>
             )}
+            {canAct && (
+              <div className="flex flex-col gap-2 border-t border-hair pt-2" role="group" aria-label={tr("accordatura3.vulnerabilita.dettaglio.azioni")} data-testid="azioni-dettaglio">
+                {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
+                <Azioni ids={[id]} canSecure={canSecure} stage={CHIUSE.includes(x.stage) ? "closed" : "open"} onDone={setMsg} />
+              </div>
+            )}
             <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -295,12 +302,15 @@ function DetailPanel({ id }: { id: string }) {
   );
 }
 
+/** Gli stadi di una vulnerabilità chiusa: per loro l'unica azione è riaprirla (gli stessi dell'elenco «Chiuse e risolte»). */
+const CHIUSE: string[] = ["resolved", "closed", "false_positive", "not_affected"];
+
 const EXC_STATUS: Record<string, string> = { get pending() { return tr("governance.vulnerabilities.in_approvazione"); }, get approved() { return tr("governance.vulnerabilities.in_vigore"); }, get rejected() { return tr("governance.vulnerabilities.non_approvata"); }, get expired() { return tr("governance.vulnerabilities.scaduta"); }, get revoked() { return tr("governance.vulnerabilities.revocata"); } };
 
 // ---------------------------------------------------------------------
 // Elenco
 
-function Row({ it, soon, selected, onSelect, canAct, narrow, open, onOpen }: { it: Item; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; narrow: boolean; open: boolean; onOpen: () => void }) {
+function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, onOpen }: { it: Item; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; canSecure: boolean; narrow: boolean; open: boolean; onOpen: () => void }) {
   return (
     <li className={`border-b border-hair ${selected ? "bg-sel" : ""}`}>
       <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2 gap-y-1 px-1 py-2.5 md:grid-cols-[22px_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1fr)_150px] md:gap-x-4">
@@ -342,7 +352,7 @@ function Row({ it, soon, selected, onSelect, canAct, narrow, open, onOpen }: { i
         </div>
         <div className={`text-[12.5px] md:text-right ${narrow ? "col-start-2" : ""}`}><Due it={it} soon={soon} /></div>
       </div>
-      {open && <DetailPanel id={it.id} />}
+      {open && <DetailPanel id={it.id} canAct={canAct} canSecure={canSecure} />}
     </li>
   );
 }
@@ -360,20 +370,24 @@ const STAGE_TABS: { key: StageTab; label: string }[] = [
 type Panel = null | "assign" | "exception" | "false_positive" | "resolve" | "reopen";
 type BulkDone = { changed: number; skipped: number; notes: string[]; reserved?: number };
 
-function BulkBar({ ids, canAct, canSecure, stage, onDone, onClear }: { ids: string[]; canAct: boolean; canSecure: boolean; stage: StageTab; onDone: (msg: string) => void; onClear: () => void }) {
+/** I pulsanti delle azioni e le finestre che aprono: servono alla barra di selezione e al dettaglio di una vulnerabilità. */
+function Azioni({ ids, canSecure, stage, onDone, lead, trail }: { ids: string[]; canSecure: boolean; stage: StageTab; onDone: (msg: string) => void; lead?: ReactNode; trail?: ReactNode }) {
   const qc = useQueryClient();
   const [panel, setPanel] = useState<Panel>(null);
-  const done = (r: BulkDone) => {
+  const refresh = () => {
     qc.invalidateQueries({ queryKey: ["vuln"] });
+    qc.invalidateQueries({ queryKey: ["vuln-item"] });
+  };
+  const done = (r: BulkDone) => {
+    refresh();
     const notes = [...r.notes, ...(r.reserved ? [tr("governance.vulnerabilities.riservate", { count: r.reserved })] : [])];
     onDone(tr("governance.vulnerabilities.n_cambiate", { count: r.changed, extra: r.skipped ? tr("governance.vulnerabilities.no", { skipped: r.skipped, notes: notes.join(" ") }) : "" }));
   };
   const act = useMutation({ mutationFn: (action: string) => vulnApi.bulk({ ids, action }), onSuccess: done });
-  if (ids.length === 0 || !canAct) return null;
   return (
-    <div className="sticky bottom-0 z-20 flex flex-col gap-2 border-t-2 border-rule bg-bg px-3 py-3 md:px-4" role="region" aria-label={tr("governance.vulnerabilities.azioni_sulle_vulnerabilita_selezionate")}>
+    <>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-[13px] font-semibold tabular">{tr("governance.vulnerabilities.n_selezionate", { count: ids.length })}</span>
+        {lead}
         {stage === "closed" ? (
           <button type="button" className="btn btn-primary py-1.5" onClick={() => setPanel("reopen")}>{tr("governance.vulnerabilities.riapri")}</button>
         ) : (
@@ -386,14 +400,25 @@ function BulkBar({ ids, canAct, canSecure, stage, onDone, onClear }: { ids: stri
             <button type="button" className="btn py-1.5" onClick={() => setPanel("false_positive")}>{tr("governance.vulnerabilities.falso_positivo")}</button>
           </>
         )}
-        <button type="button" className="ml-auto text-[12.5px] text-muted underline hover:text-fg" onClick={onClear}>{tr("governance.vulnerabilities.deseleziona")}</button>
+        {trail}
       </div>
       <ErrorNote error={act.error} />
       {panel === "assign" && <AssignDialog ids={ids} onClose={() => setPanel(null)} onDone={(r) => { setPanel(null); done(r); }} />}
-      {panel === "exception" && <ExceptionDialog ids={ids} onClose={() => setPanel(null)} onDone={(msg) => { setPanel(null); qc.invalidateQueries({ queryKey: ["vuln"] }); onDone(msg); }} />}
+      {panel === "exception" && <ExceptionDialog ids={ids} onClose={() => setPanel(null)} onDone={(msg) => { setPanel(null); refresh(); onDone(msg); }} />}
       {(panel === "false_positive" || panel === "resolve" || panel === "reopen") && (
         <NoteDialog ids={ids} action={panel} canSecure={canSecure} onClose={() => setPanel(null)} onDone={(r) => { setPanel(null); done(r); }} />
       )}
+    </>
+  );
+}
+
+function BulkBar({ ids, canAct, canSecure, stage, onDone, onClear }: { ids: string[]; canAct: boolean; canSecure: boolean; stage: StageTab; onDone: (msg: string) => void; onClear: () => void }) {
+  if (ids.length === 0 || !canAct) return null;
+  return (
+    <div className="sticky bottom-0 z-20 flex flex-col gap-2 border-t-2 border-rule bg-bg px-3 py-3 md:px-4" role="region" aria-label={tr("governance.vulnerabilities.azioni_sulle_vulnerabilita_selezionate")}>
+      <Azioni ids={ids} canSecure={canSecure} stage={stage} onDone={onDone}
+        lead={<span className="mr-1 text-[13px] font-semibold tabular">{tr("governance.vulnerabilities.n_selezionate", { count: ids.length })}</span>}
+        trail={<button type="button" className="ml-auto text-[12.5px] text-muted underline hover:text-fg" onClick={onClear}>{tr("governance.vulnerabilities.deseleziona")}</button>} />
     </div>
   );
 }
@@ -543,7 +568,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
               <span className="block">
                 {e.risk_key ? <>{tr("governance.vulnerabilities.rischio_2")}{" "}<Link to="/e/$key" params={{ key: e.risk_key }}>{e.risk_key}</Link> <span className="text-muted">{e.risk_title}</span></> : <span className="text-muted">{tr("governance.vulnerabilities.nessun_rischio_collegato")}</span>}
                 {canAct && ["pending", "approved"].includes(e.status) && (
-                  <button type="button" className="ml-2 text-[12px] text-accent underline" onClick={() => setLink(e)}>{e.risk_key ? tr("governance.vulnerabilities.cambia") : tr("governance.vulnerabilities.collega")}</button>
+                  <>{" "}<button type="button" className="ml-2 text-[12px] text-accent underline" onClick={() => setLink(e)}>{e.risk_key ? tr("governance.vulnerabilities.cambia") : tr("governance.vulnerabilities.collega")}</button></>
                 )}
               </span>
             </span>
@@ -590,6 +615,7 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 // La pagina
 
 const PAGE = 50;
+const CHIAVE_CRUSCOTTO = "regia.vulnerabilita.cruscotto";
 
 type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni";
 /** Indirizzo della pagina: q (filtro iniziale), vista (per CVE, correzioni o eccezioni), la CVE e la correzione aperte. */
@@ -599,7 +625,7 @@ const VISTE: { key: Vista; label: string }[] = [
   { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
   { key: "cve", get label() { return tr("vulnerabilita.vista.per_cve"); } },
   { key: "correzioni", get label() { return tr("vulnerabilita.fx.titolo"); } },
-  { key: "eccezioni", get label() { return tr("governance.vulnerabilities.eccezioni"); } },
+  { key: "eccezioni", get label() { return tr("accordatura3.vulnerabilita.vista.eccezioni_triage"); } },
 ];
 
 export function VulnerabilitiesPage() {
@@ -634,6 +660,14 @@ export function VulnerabilitiesPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+  // Il cruscotto (indicatori secondari e grafici) è chiuso in partenza; la scelta resta nel browser.
+  const [dashOpen, setDashOpen] = useState(() => {
+    try { return localStorage.getItem(CHIAVE_CRUSCOTTO) === "1"; } catch { return false; }
+  });
+  const toggleDash = () => setDashOpen((v) => {
+    try { localStorage.setItem(CHIAVE_CRUSCOTTO, v ? "0" : "1"); } catch { /* memoria del browser non disponibile */ }
+    return !v;
+  });
   useEffect(() => {
     const t = setTimeout(() => setText(typed), 300);
     return () => clearTimeout(t);
@@ -657,6 +691,15 @@ export function VulnerabilitiesPage() {
   };
   const toList = (s: StageTab, dd: string) => { setView("vulnerabilita"); setStage(s); setDue(dd); };
   const k = d?.kpis;
+  const verso = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  const toDebts = () => { setView("correzioni"); verso("override-da-togliere"); };
+  const toUntriaged = () => { setCveStage("untriaged"); setView("cve"); };
+  const toOwnerless = () => { if (!dashOpen) toggleDash(); verso("senza-padrone"); };
+  const richiami = [
+    { key: "senza-triage", n: k?.untriaged ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.senza_triage", { count: n }), onClick: toUntriaged },
+    { key: "da-firmare", n: d?.fixes?.pending ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.da_firmare", { count: n }), onClick: () => toFixes("pending") },
+    { key: "override", n: d?.fixes?.override_debts ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.override", { count: n }), onClick: toDebts },
+  ].filter((r) => r.n > 0).map((r) => ({ key: r.key, label: r.label(r.n), onClick: r.onClick }));
   const sevName = useMemo(() => SEVERITIES.map((s) => ({ key: s, label: SEV_NAME[s] })), []);
   return (
     <>
@@ -728,13 +771,36 @@ export function VulnerabilitiesPage() {
             <Kpi i={2} label={tr("governance.vulnerabilities.in_scadenza_giorni", { soon_days: k.soon_days })} value={k.soon} tone={k.soon > 0 ? "text-flag" : "text-muted"}
               onClick={() => toList("open", "soon")} active={view === "vulnerabilita" && stage === "open" && due === "soon"} />
             <Kpi i={3} label={tr("governance.vulnerabilities.eccezioni_in_vigore")} value={k.exceptions} note={k.exceptions_pending > 0 ? tr("governance.vulnerabilities.in_approvazione_2", { exceptions_pending: k.exceptions_pending }) : tr("governance.vulnerabilities.nessuna_in_attesa")} onClick={() => setView("eccezioni")} active={view === "eccezioni"} />
-            <Kpi i={4} label={tr("governance.vulnerabilities.tempo_di_correzione")} value={k.mttr_days == null ? "—" : tr("governance.vulnerabilities.gg", { days: num(k.mttr_days, 0) })} note={tr("governance.vulnerabilities.chiuse_in_30_giorni", { resolved_30d: k.resolved_30d })} />
+            <Kpi i={4} label={tr("governance.vulnerabilities.tempo_di_correzione")} value={k.mttr_days == null ? "—" : tr("governance.vulnerabilities.gg", { days: num(k.mttr_days, 0) })} note={tr("governance.vulnerabilities.chiuse_in_30_giorni", { count: k.resolved_30d })} />
             <Kpi i={5} label={tr("vulnerabilita.kpi.kev")} title={tr("vulnerabilita.kev.title")} value={k.kev_open ?? 0} tone={(k.kev_open ?? 0) > 0 ? "text-danger" : "text-muted"} note={tr("vulnerabilita.kpi.kev_nota")}
               onClick={() => { if (kev && view === "vulnerabilita") setKev(false); else { setKev(true); toList("open", ""); } }} active={kev && view === "vulnerabilita"} />
+          </section>
+        )}
+
+        {k && (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 max-md:order-[-3]" data-testid="barra-cruscotto">
+            <button type="button" className="btn py-1.5" aria-expanded={dashOpen} aria-controls="cruscotto-vulnerabilita" onClick={toggleDash}>
+              {dashOpen ? tr("accordatura3.vulnerabilita.cruscotto.nascondi") : tr("accordatura3.vulnerabilita.cruscotto.mostra")}
+            </button>
+            {richiami.length > 0 && (
+              <ul className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-[12.5px]" aria-label={tr("accordatura3.vulnerabilita.cruscotto.richiami")}>
+                {richiami.map((r) => (
+                  <li key={r.key} className="tabular">
+                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-flag underline" onClick={r.onClick}>{r.label}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {d && k && dashOpen && (
+          <div id="cruscotto-vulnerabilita" className="flex flex-col gap-7 max-md:order-[-2]" role="region" aria-label={tr("accordatura3.vulnerabilita.cruscotto.titolo")}>
+            <section aria-label={tr("accordatura3.vulnerabilita.cruscotto.titolo")} className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
             <Kpi i={6} label={tr("vulnerabilita.kpi.untriaged")} value={k.untriaged ?? 0} tone={(k.untriaged ?? 0) > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.kpi.untriaged_nota")}
-              onClick={() => { setCveStage("untriaged"); setView("cve"); }} active={view === "cve" && cveStage === "untriaged"} />
+              onClick={toUntriaged} active={view === "cve" && cveStage === "untriaged"} />
             <Kpi i={7} label={tr("vulnerabilita.kpi.ownerless")} value={k.ownerless ?? 0} tone={(k.ownerless ?? 0) > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.kpi.ownerless_nota")}
-              onClick={(d?.ownerless?.length ?? 0) > 0 ? () => document.getElementById("senza-padrone")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
+              onClick={(d?.ownerless?.length ?? 0) > 0 ? toOwnerless : undefined} />
             <Kpi i={8} label={tr("vulnerabilita.kpi.not_affected")} value={k.not_affected ?? 0} tone={(k.not_affected ?? 0) > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.kpi.not_affected_nota")}
               onClick={() => { setCveStage(""); setView("cve"); }} active={view === "cve" && cveStage === ""} />
             {d?.fixes && (
@@ -744,14 +810,11 @@ export function VulnerabilitiesPage() {
                 <Kpi i={10} label={tr("vulnerabilita.fx.kpi.withdrawn")} value={d.fixes.withdrawn} tone={d.fixes.withdrawn > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.fx.kpi.withdrawn_nota", { count: d.fixes.total })}
                   onClick={() => toFixes("withdrawn")} active={view === "correzioni" && fixStage === "withdrawn"} />
                 <Kpi i={11} label={tr("vulnerabilita.fx.kpi.debts")} value={d.fixes.override_debts} tone={d.fixes.override_debts > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.fx.kpi.debts_nota")}
-                  onClick={() => { setView("correzioni"); setTimeout(() => document.getElementById("override-da-togliere")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />
+                  onClick={toDebts} />
               </>
             )}
-          </section>
-        )}
-
-        {d && (
-          <div className="grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-2">
+            </section>
+            <div className="grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-2">
             <AgingChart rows={d.aging} />
             <TrendChart points={d.trend} />
             <GroupTable title={tr("governance.vulnerabilities.per_team")} rows={d.teams} kind="team" narrow={narrow} onPick={(g) => pickGroup("team", g)} active={team} />
@@ -761,6 +824,7 @@ export function VulnerabilitiesPage() {
                 rows={d.ownerless ?? []} kind="app" narrow={narrow} onPick={(g) => g.key && navigate({ to: "/e/$key", params: { key: g.key } })} />
             )}
             {d.phases && <TempoPerFase all={d.phases} teams={d.phase_teams ?? []} days={d.phase_days ?? 90} />}
+          </div>
           </div>
         )}
 
@@ -837,7 +901,7 @@ export function VulnerabilitiesPage() {
             )}
             <ul className="m-0 flex list-none flex-col p-0">
               {items.map((it) => (
-                <Row key={it.id} it={it} soon={soon} selected={sel.includes(it.id)} onSelect={() => toggle(it.id)} canAct={!!d?.can_act} narrow={narrow}
+                <Row key={it.id} it={it} soon={soon} selected={sel.includes(it.id)} onSelect={() => toggle(it.id)} canAct={!!d?.can_act} canSecure={!!d?.can_secure} narrow={narrow}
                   open={openId === it.id} onOpen={() => setOpenId((o) => (o === it.id ? null : it.id))} />
               ))}
             </ul>
