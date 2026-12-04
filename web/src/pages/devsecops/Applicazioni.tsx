@@ -1,7 +1,7 @@
 // DevSecOps, scheda «Applicazioni» (/devsecops/applicazioni): dove gira ogni versione di ogni
 // servizio, applicazione per applicazione, con le CVE della versione che gira e le analisi dei
 // rami. Filtri: solo i team di chi guarda (in partenza), team, testo. Il selettore «Stai
-// guardando» evidenzia la colonna dell'ambiente scelto, ricordato per persona (ambienti.tsx).
+// guardando» evidenzia la colonna dell'ambiente scelto, ricordato per la sessione (ambienti.tsx).
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

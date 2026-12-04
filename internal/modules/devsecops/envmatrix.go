@@ -61,6 +61,15 @@ type MatrixCell struct {
 	KEV             int           `json:"kev"`
 	FixableCritical int           `json:"fixable_critical"`
 	Failed          *FailedDeploy `json:"failed"`
+	// OtherScan c'è solo se questa versione non è mai stata analizzata ma un'altra sì: l'ultima
+	// analisi del servizio, di una versione diversa (per esempio un tag senza rilascio).
+	OtherScan *OtherScan `json:"other_scan"`
+}
+
+// OtherScan è l'ultima analisi di un servizio fatta su una versione diversa da quella che gira.
+type OtherScan struct {
+	Version   string    `json:"version"`
+	ScannedAt time.Time `json:"scanned_at"`
 }
 
 // FailedDeploy è un deploy fallito dopo quello che gira: nell'ambiente gira ancora la versione
@@ -249,6 +258,29 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			cell.Failed = &FailedDeploy{Version: *failV, At: *failAt}
 		}
 		svc(sid).Cells[env] = &cell
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Versioni mai analizzate: se il servizio ha un'analisi di un'altra versione lo si dice, perché
+	// «mai analizzata» accanto a un elenco di vulnerabilità di quel servizio sembra un errore.
+	rows, err = tx.Query(ctx, `
+		select distinct on (r.service_id) r.service_id::text, r.version, r.scanned_at
+		from vuln_reports r where r.service_id = any($1::uuid[]) and r.branch = ''
+		order by r.service_id, r.scanned_at desc`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var o OtherScan
+	_, err = pgx.ForEachRow(rows, []any{&sid, &o.Version, &o.ScannedAt}, func() error {
+		for _, cell := range svc(sid).Cells {
+			if !cell.Analyzed && !strings.EqualFold(cell.Version, o.Version) {
+				other := o
+				cell.OtherScan = &other
+			}
+		}
 		return nil
 	})
 	if err != nil {

@@ -1,6 +1,6 @@
 // Viste per ambiente di DevSecOps: tipi e chiamate della matrice applicazioni × ambienti
 // (GET /devsecops/env-matrix), della sicurezza per ambiente (GET /devsecops/vuln/by-env) e il
-// selettore «Stai guardando», ricordato per persona (internal/modules/devsecops/envmatrix.go).
+// selettore «Stai guardando», ricordato solo per la sessione del browser (internal/modules/devsecops/envmatrix.go).
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call } from "./api";
@@ -23,6 +23,8 @@ export type MatrixCell = {
   fixable_critical: number;
   /** Un deploy fallito dopo quello che gira: lì gira ancora la versione precedente. */
   failed: { version: string; at: string } | null;
+  /** Solo se questa versione non è mai stata analizzata ma un'altra sì: l'ultima analisi del servizio. */
+  other_scan?: { version: string; scanned_at: string } | null;
 };
 
 /** L'ultima analisi di un ramo: cosa sta arrivando, fuori dai numeri degli ambienti. */
@@ -93,32 +95,33 @@ export const envApi = {
 export const ALL_ENVS = "*";
 const KEY = "regia.devsecops.ambiente";
 
+// Solo per la sessione: a ogni nuova visita si riparte da «tutti gli ambienti», perché il numero
+// di partenza sia quello completo e non quello di un ambiente scelto giorni prima.
 function stored(): string {
   try {
-    return localStorage.getItem(KEY) || ALL_ENVS;
+    return sessionStorage.getItem(KEY) || ALL_ENVS;
   } catch {
     return ALL_ENVS;
   }
 }
 
 /**
- * L'ambiente che la persona sta guardando, ricordato tra le pagine e le visite. Se l'ambiente
- * ricordato non c'è più si torna a «tutti gli ambienti».
+ * L'ambiente che la persona sta guardando, ricordato tra le pagine finché la scheda resta aperta.
+ * Se l'ambiente ricordato non c'è più si torna a «tutti gli ambienti».
  */
 export function useAmbiente(): { env: string; setEnv: (e: string) => void; envs: EnvColumn[] } {
   const [env, setState] = useState(stored);
   const q = useQuery({ queryKey: ["devsecops", "envs"], queryFn: envApi.envs, staleTime: 60_000 });
   const envs = q.data?.items ?? [];
+  // La scelta rimasta nel browser dalle versioni precedenti non vale più: si toglie.
   useEffect(() => {
-    const on = (e: StorageEvent) => { if (e.key === KEY) setState(stored()); };
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
+    try { localStorage.removeItem(KEY); } catch { /* memoria del browser non disponibile */ }
   }, []);
   const known = env === ALL_ENVS || !q.data || envs.some((e) => e.name.toLowerCase() === env.toLowerCase());
   const setEnv = (e: string) => {
     setState(e);
     try {
-      localStorage.setItem(KEY, e);
+      sessionStorage.setItem(KEY, e);
     } catch {
       /* senza memoria vale per la pagina */
     }

@@ -361,13 +361,15 @@ type PreviewApp struct {
 	Now     int    `json:"now"`
 }
 
+// Le «info» restano fuori, come nel cruscotto: senza riga nella tabella contavano come «senza SLA»
+// e il totale non tornava con quello delle vulnerabilità da correggere.
 func (s *Service) previewTotals(ctx context.Context, tx pgx.Tx, p VulnPolicy) (map[[2]string]*PreviewCell, PreviewTotals, error) {
 	args := p.dueArgs("", s.now())
 	args = append(args, p.SoonDays)
 	rows, err := tx.Query(ctx, dueCalc+`
 		select severity, crit, count(*), count(*) filter (where due_at is null),
 		       count(*) filter (where due_at < $8), count(*) filter (where due_at >= $8 and due_at < $8 + $9::int * interval '1 day')
-		from due group by 1, 2`, args...)
+		from due where severity <> 'info' group by 1, 2`, args...)
 	if err != nil {
 		return nil, PreviewTotals{}, err
 	}

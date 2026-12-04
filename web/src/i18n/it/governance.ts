@@ -1320,6 +1320,7 @@ export default {
   "governance.vulnerabilities.collega": "collega",
   "governance.vulnerabilities.conferma": "Conferma",
   "governance.vulnerabilities.correggi_con": "correggi con",
+  "governance.vulnerabilities.critiche_di_cui_in_produzione": "{critical_open} critiche, di cui {p} sulla versione in produzione",
   "governance.vulnerabilities.critiche_di_cui_sulla_versione": "{critical_open} critiche, di cui {p} sulla versione in produzione (stesso numero del pannello DevSecOps)",
   "governance.vulnerabilities.critiche_e_alte": "Critiche e alte",
   "governance.vulnerabilities.cve_pacchetto_servizio": "CVE, pacchetto, servizio…",

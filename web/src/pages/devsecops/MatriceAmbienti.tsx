@@ -92,6 +92,9 @@ function CellBody({ c }: { c: MatrixCell }) {
       ) : (
         <span className="text-[12px] font-semibold text-danger" title={tr("ambienti.matrice.mai_analizzata_title")} data-testid="mai-analizzata">{tr("ambienti.matrice.mai_analizzata")}</span>
       )}
+      {!c.analyzed && c.other_scan && (
+        <span className="text-[11.5px] text-muted" data-testid="altra-analisi">{tr("ambienti.matrice.altra_analisi", { version: c.other_scan.version, quando: ago(c.other_scan.scanned_at) })}</span>
+      )}
       {c.failed && (
         <span className="text-[11.5px] text-flag" data-testid="deploy-fallito">{tr("ambienti.matrice.fallito", { version: c.failed.version, day: day(c.failed.at) })}</span>
       )}

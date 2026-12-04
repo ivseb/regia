@@ -134,7 +134,7 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 	if c := cell("orders-api", "int"); num(c["critical"]) != 2 || num(c["fixable_critical"]) != 1 || c["analyzed"] != true {
 		t.Fatalf("int di orders-api: %s", jsonString(c))
 	}
-	if c := cell("stock-api", "prod"); c["analyzed"] != false || c["version"] != "3.0.0" {
+	if c := cell("stock-api", "prod"); c["analyzed"] != false || c["version"] != "3.0.0" || c["other_scan"] != nil {
 		t.Fatalf("prod di stock-api: %s", jsonString(c))
 	}
 	if b := list(svc["orders-api"]["branches"]); len(b) != 1 || obj(b[0])["branch"] != "develop" || num(obj(b[0])["critical"]) != 1 {
@@ -155,5 +155,14 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 	}
 	if tm := list(be["teams"]); len(tm) != 1 || obj(tm[0])["team"] != "Ordini" || num(obj(obj(obj(tm[0])["cells"])["int"])["critical"]) != 2 {
 		t.Fatalf("mappa team × ambiente: %s", jsonString(tm))
+	}
+	// Un'analisi di un'altra versione di stock-api: la 3.0.0 resta «mai analizzata», ma la matrice
+	// dice quale versione è stata analizzata invece.
+	push("vuln-reports", map[string]any{"service": stock, "version": "3.1.0", "scanner": "grype",
+		"scanned_at": time.Now().UTC().Format(time.RFC3339), "vulnerabilities": []any{}})
+	m = admin.do("GET", "/api/v1/devsecops/env-matrix?q=stock", nil, http.StatusOK)
+	sc := obj(obj(obj(list(obj(list(m["apps"])[0])["services"])[0])["cells"])["prod"])
+	if sc["analyzed"] != false || obj(sc["other_scan"])["version"] != "3.1.0" {
+		t.Fatalf("altra versione analizzata di stock-api: %s", jsonString(sc))
 	}
 }

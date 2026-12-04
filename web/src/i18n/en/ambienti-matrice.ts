@@ -23,6 +23,7 @@ export default {
   "ambienti.matrice.analizzata": "scanned {quando}",
   "ambienti.matrice.ramo_analizzato": "scanned {quando}",
   "ambienti.matrice.mai_analizzata": "never scanned",
+  "ambienti.matrice.altra_analisi": "{version} was analysed instead, {quando}: not seen in this environment",
   "ambienti.matrice.mai_analizzata_title": "This version has never been scanned: that does not mean it is clean.",
   "ambienti.matrice.fallito": "deployment of {version} failed on {day}: this one is still running",
   "ambienti.matrice.non_gira": "not running in any environment",

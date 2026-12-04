@@ -23,6 +23,7 @@ export default {
   "ambienti.matrice.analizzata": "analizzata {quando}",
   "ambienti.matrice.ramo_analizzato": "analizzato {quando}",
   "ambienti.matrice.mai_analizzata": "mai analizzata",
+  "ambienti.matrice.altra_analisi": "analizzata invece la {version}, {quando}: non risulta in questo ambiente",
   "ambienti.matrice.mai_analizzata_title": "Nessuna analisi di questa versione: non vuol dire che sia pulita.",
   "ambienti.matrice.fallito": "deploy della {version} fallito il {day}: gira ancora questa",
   "ambienti.matrice.non_gira": "non gira in nessun ambiente",

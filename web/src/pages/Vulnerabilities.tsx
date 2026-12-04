@@ -733,7 +733,7 @@ export function VulnerabilitiesPage() {
   const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : v === "correzioni" ? openFx : v === "operazioni" ? (search.op ?? "") : v === "campagne" ? openCmp : ""); };
   const [fixStage, setFixStage] = useState<FixStage>("open");
   const toFixes = (s: FixStage) => { setFixStage(s); setView("correzioni"); };
-  // L'ambiente guardato: ricordato per persona, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
+  // L'ambiente guardato: ricordato per la sessione, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
   const { env, setEnv, envs } = useAmbiente();
   const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
   const [team, setTeam] = useState("");
@@ -885,7 +885,7 @@ export function VulnerabilitiesPage() {
 
         {k && (
           <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-6">
-            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={tr("governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
+            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={tr(filtered || (env !== ALL_ENVS && !envProd) ? "governance.vulnerabilities.critiche_di_cui_in_produzione" : "governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
             <Kpi i={1} className="max-md:order-first" label={tr("governance.vulnerabilities.oltre_la_scadenza_2")} value={k.overdue} tone={k.overdue > 0 ? "text-danger" : "text-muted"} note={k.no_sla > 0 ? tr("governance.vulnerabilities.senza_sla", { no_sla: k.no_sla }) : tr("governance.vulnerabilities.rispetto_allo_sla")}
               onClick={() => toList("open", "overdue")} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
             <Kpi i={2} label={tr("governance.vulnerabilities.in_scadenza_giorni", { soon_days: k.soon_days })} value={k.soon} tone={k.soon > 0 ? "text-flag" : "text-muted"}
