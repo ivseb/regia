@@ -321,16 +321,23 @@ func TestDevsecopsOperazioniGiteaRenovate(t *testing.T) {
 	if v["pull_request_repository"] != "acme/ordini" || v["pull_request_via"] != "gitea" {
 		t.Fatalf("connettore della pull request: %s", jsonString(v))
 	}
-	// Nessun file di configurazione nel repository.
+	// Mai letto: il file non è noto.
+	if obj(v["comparison"])["status"] != "unknown" || v["missing_read_at"] != nil {
+		t.Fatalf("prima della lettura: %s", jsonString(v))
+	}
+	// Nessun file di configurazione nel repository: letto, il file non c'è (non «non noto»).
 	v = admin.do("POST", R+"/read", nil, http.StatusOK)
-	if v["current"] != nil || obj(v["comparison"])["status"] != "unknown" {
+	if v["current"] != nil || obj(v["comparison"])["status"] != "missing" || v["missing_read_at"] == nil {
 		t.Fatalf("lettura senza file: %s", jsonString(v))
+	}
+	if again := admin.do("GET", R, nil, http.StatusOK); obj(again["comparison"])["status"] != "missing" {
+		t.Fatalf("lettura senza file, riletta: %s", jsonString(again))
 	}
 	// Il file c'è (in .gitea): si legge dal ramo principale.
 	fake.set("main", ".gitea/renovate.json", `{"extends":["config:recommended"]}`)
 	v = admin.do("POST", R+"/read", nil, http.StatusOK)
 	cur := obj(v["current"])
-	if cur["path"] != ".gitea/renovate.json" || cur["source"] != "connector" || obj(v["comparison"])["status"] != "different" {
+	if cur["path"] != ".gitea/renovate.json" || cur["source"] != "connector" || obj(v["comparison"])["status"] != "different" || v["missing_read_at"] != nil {
 		t.Fatalf("lettura del file: %s", jsonString(v))
 	}
 

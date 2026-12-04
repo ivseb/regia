@@ -40,6 +40,7 @@ import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
 import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import { Campagne } from "./vulnerabilita/Campagne";
+import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
 import type { CVEFilters } from "../vulnApi";
 
 // ---------------------------------------------------------------------
@@ -626,9 +627,9 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 const PAGE = 50;
 const CHIAVE_CRUSCOTTO = "regia.vulnerabilita.cruscotto";
 
-type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne";
+type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti";
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
-type PageSearch = { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne"; cve?: string; fx?: string; op?: string; cmp?: string };
+type PageSearch = { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string };
 
 const VISTE: { key: Vista; label: string }[] = [
   { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
@@ -637,6 +638,7 @@ const VISTE: { key: Vista; label: string }[] = [
   { key: "campagne", get label() { return tr("vulnerabilita.cmp.titolo"); } },
   { key: "eccezioni", get label() { return tr("accordatura3.vulnerabilita.vista.eccezioni_triage"); } },
   { key: "operazioni", get label() { return tr("vulnerabilita.op.vista"); } },
+  { key: "aggiornamenti", get label() { return tr("vulnerabilita.agg.titolo"); } },
 ];
 
 export function VulnerabilitiesPage() {
@@ -863,6 +865,7 @@ export function VulnerabilitiesPage() {
 
         {view === "operazioni" && <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />}
         {view === "campagne" && <Campagne openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
+        {view === "aggiornamenti" && <AggiornamentiDipendenze application={app} />}
 
         {view === "cve" && (
           <PerCVE base={{ ...base, kev }} stage={cveStage} setStage={setCveStage} due={cveDue} setDue={setCveDue} sort={cveSort} setSort={setCveSort}

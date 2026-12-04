@@ -27,6 +27,8 @@ export type PrepFacts = {
   prepare_fix: string;
   renovate: string;
   renovate_pull_request: boolean;
+  renovate_read_at: string | null;
+  dependabot: boolean;
 };
 
 export type PrepService = { id: string; name: string; repository: string; steps: PrepStep[]; done: number; facts: PrepFacts };

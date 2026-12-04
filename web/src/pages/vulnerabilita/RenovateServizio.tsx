@@ -4,6 +4,7 @@
 // configurazione del repository e quella che Regia genera dalla politica, e la proposta della
 // configurazione con una pull request (mai sul ramo principale) o il file da copiare.
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
@@ -16,6 +17,7 @@ import { UNIONE } from "./PoliticaRenovate";
 
 const CONFRONTO: Record<string, string> = {
   get unknown() { return tr("vulnerabilita.rnv.confronto.unknown"); },
+  get missing() { return tr("vulnerabilita.rnv.confronto.missing"); },
   get aligned() { return tr("vulnerabilita.rnv.confronto.aligned"); },
   get different() { return tr("vulnerabilita.rnv.confronto.different"); },
   get invalid() { return tr("vulnerabilita.rnv.confronto.invalid"); },
@@ -25,7 +27,7 @@ const VIA_NAME: Record<string, string> = {
   github: "GitHub", // i18n-ok: nome del prodotto
   gitea: "Gitea", // i18n-ok: nome del prodotto
 };
-const CONFRONTO_MARK: Record<string, string> = { unknown: "border-hair", aligned: "border-ok", different: "border-flag", invalid: "border-danger" };
+const CONFRONTO_MARK: Record<string, string> = { unknown: "border-hair", missing: "border-flag", aligned: "border-ok", different: "border-flag", invalid: "border-danger" };
 
 /** La sezione «Renovate» per i servizi di un'applicazione. */
 export function RenovateSection({ services }: { services: { id: string; name: string; on_pipeline: boolean }[] }) {
@@ -40,7 +42,10 @@ export function RenovateSection({ services }: { services: { id: string; name: st
           {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
       ) : undefined}>{title}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.rnv.servizio.spiega")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">
+        {tr("vulnerabilita.rnv.servizio.spiega")}{" "}
+        <Link to="/devsecops/vulnerabilita" search={{ vista: "aggiornamenti" }}>{tr("vulnerabilita.rnv.tutti")}</Link>
+      </p>
       {sel && <ServiceRenovate id={sel} />}
     </section>
   );
@@ -60,10 +65,28 @@ function ServiceRenovate({ id }: { id: string }) {
   );
 }
 
-function Aggiornamento({ u }: { u: DependencyUpdate }) {
+/** Il robot che ha aperto la pull request, per nome (i motori noti; gli altri autori così come sono). */
+export function nomeRobot(engine: string): string {
+  return ROBOT[engine] ?? engine;
+}
+const ROBOT: Record<string, string> = { renovate: "Renovate", dependabot: "Dependabot" }; // i18n-ok: nomi di prodotto
+
+/**
+ * Un aggiornamento in attesa. Con contesto (la vista «Aggiornamenti» della pagina Vulnerabilità)
+ * dice anche applicazione, servizio e robot.
+ */
+export function Aggiornamento({ u, contesto = false }: { u: DependencyUpdate; contesto?: boolean }) {
   const red = u.risk !== "ok";
   return (
     <li className={`border-b border-hair py-2 pl-3 ${red ? "border-l-4 border-l-danger" : "border-l-4 border-l-transparent"}`} data-testid="aggiornamento" data-rischio={u.risk}>
+      {contesto && (
+        <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="aggiornamento-contesto">
+          {u.application_key ? <Link to="/e/$key" params={{ key: u.application_key }} search={{ scheda: "produzione" }}>{u.application ?? u.application_key}</Link>
+            : <span>{tr("governance.vulnerabilities.senza_applicazione")}</span>}
+          <span>· {u.service}</span>
+          <span>· {tr("vulnerabilita.agg.robot", { robot: nomeRobot(u.engine) })}</span>
+        </span>
+      )}
       <span className="flex flex-wrap items-baseline gap-x-2">
         {u.url ? <a href={u.url} target="_blank" rel="noreferrer" className="font-semibold">{u.title}</a> : <span className="font-semibold">{u.title}</span>}
         <span className="text-[12px] text-muted">{tr(`vulnerabilita.rnv.tipo.${u.update_type}` as "vulnerabilita.rnv.tipo.other")}</span>
@@ -128,6 +151,8 @@ function Configurazione({ v }: { v: RenovateServiceView }) {
       <p className={`m-0 border-l-2 pl-3 text-[12.5px] ${CONFRONTO_MARK[cmp.status] ?? "border-hair"}`} data-testid="confronto" data-stato={cmp.status}>
         <span className="font-semibold">{CONFRONTO[cmp.status] ?? cmp.status}</span>
         {v.current && <span className="text-muted">{" · "}{tr(v.current.source === "ci" ? "vulnerabilita.rnv.letto_ci" : "vulnerabilita.rnv.letto_connettore", { path: v.current.path, when: ago(v.current.read_at) })}</span>}
+        {!v.current && v.missing_read_at && <span className="text-muted">{" · "}{tr("vulnerabilita.rnv.letto_senza_file", { when: ago(v.missing_read_at) })}</span>}
+        {v.dependabot && cmp.status !== "aligned" && cmp.status !== "different" && <span className="block" data-testid="usa-dependabot">{tr("vulnerabilita.rnv.usa_dependabot")}</span>}
         {cmp.missing_locks.length > 0 && <span className="block text-danger">{tr("vulnerabilita.rnv.mancano_blocchi", { pkg: cmp.missing_locks.join(", ") })}</span>}
         {cmp.overrides_allowed && <span className="block text-danger">{tr("vulnerabilita.rnv.override_permessi")}</span>}
       </p>

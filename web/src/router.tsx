@@ -361,10 +361,11 @@ const vulnerabilityRoutes = [
     // q: filtro iniziale (la palette ⌘K apre la pagina sulla vulnerabilità cercata).
     // vista: «cve» (vista per CVE), «correzioni» o «eccezioni»; cve: la CVE aperta nella vista per
     // CVE; fx: la correzione aperta (FX-n) nella vista delle correzioni; op: l'operazione aperta
-    // (OP-n) nella vista «operazioni»; cmp: la campagna aperta (CMP-n) nella vista «campagne».
-    validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne"; cve?: string; fx?: string; op?: string; cmp?: string } => ({
+    // (OP-n) nella vista «operazioni»; cmp: la campagna aperta (CMP-n) nella vista «campagne»;
+    // «aggiornamenti»: le pull request aperte dai robot delle dipendenze.
+    validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string } => ({
       ...(typeof s.q === "string" && s.q ? { q: s.q } : {}),
-      ...(s.vista === "cve" || s.vista === "correzioni" || s.vista === "eccezioni" || s.vista === "operazioni" || s.vista === "campagne" ? { vista: s.vista } : {}),
+      ...(s.vista === "cve" || s.vista === "correzioni" || s.vista === "eccezioni" || s.vista === "operazioni" || s.vista === "campagne" || s.vista === "aggiornamenti" ? { vista: s.vista } : {}),
       ...(s.vista === "cve" && typeof s.cve === "string" && s.cve ? { cve: s.cve } : {}),
       ...(s.vista === "correzioni" && typeof s.fx === "string" && s.fx ? { fx: s.fx } : {}),
       ...(s.vista === "operazioni" && typeof s.op === "string" && s.op ? { op: s.op } : {}),

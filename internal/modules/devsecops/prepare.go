@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/rbac"
 )
 
@@ -66,7 +67,8 @@ const (
 //     prossimo rilascio) | pipeline_missing (la pipeline non pubblica SBOM e scansione);
 //   - weekly_scan: recent | stale (l'ultima è più vecchia) | never (solo scansioni al rilascio) | no_scan (nessuna scansione);
 //   - actions: ready | none | read_only | unapproved | blocked | needs_repository;
-//   - renovate: aligned | unknown | different | invalid | needs_repository.
+//   - renovate: aligned | unknown (mai letto) | missing (letto: il repository non ha il file) |
+//     different | invalid | needs_repository.
 type PrepareStep struct {
 	Key    string `json:"key"`
 	State  string `json:"state"`
@@ -99,6 +101,10 @@ type PrepareFacts struct {
 	// Renovate: il confronto e se un connettore può aprire la pull request.
 	Renovate         string `json:"renovate"`
 	RenovatePullRepo bool   `json:"renovate_pull_request"`
+	// RenovateReadAt: quando Regia ha letto il repository l'ultima volta (con o senza file).
+	RenovateReadAt *time.Time `json:"renovate_read_at"`
+	// Dependabot: dal repository sono arrivate pull request di Dependabot (aperte o chiuse).
+	Dependabot bool `json:"dependabot"`
 }
 
 // PrepareService è un servizio con i suoi passi.
@@ -337,14 +343,32 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}); err != nil {
 		return nil, err
 	}
-	current := map[string]string{}
-	rows, err = tx.Query(ctx, "select service_id::text, content from renovate_repo_configs where service_id = any($1::uuid[])", ids)
+	// L'ultima lettura del file: found = false se il repository non lo ha.
+	type repoRead struct {
+		content string
+		found   bool
+		at      time.Time
+	}
+	current := map[string]repoRead{}
+	rows, err = tx.Query(ctx, "select service_id::text, content, found, read_at from renovate_repo_configs where service_id = any($1::uuid[])", ids)
 	if err != nil {
 		return nil, err
 	}
-	var content string
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &content}, func() error {
-		current[sid] = content
+	var rr repoRead
+	if _, err := pgx.ForEachRow(rows, []any{&sid, &rr.content, &rr.found, &rr.at}, func() error {
+		current[sid] = rr
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// I servizi da cui sono arrivate pull request di Dependabot.
+	dependabot := map[string]bool{}
+	rows, err = tx.Query(ctx, "select distinct service_id::text from dependency_updates where engine = $2 and service_id = any($1::uuid[])", ids, contract.EngineDependabot)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := pgx.ForEachRow(rows, []any{&sid}, func() error {
+		dependabot[sid] = true
 		return nil
 	}); err != nil {
 		return nil, err
@@ -441,11 +465,19 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			si := serviceInfo{Criticality: x.crit}
 			names := lockedNames(locks[sv.ID])
 			var cur *string
-			if c, ok := current[sv.ID]; ok {
-				cur = &c
+			c, read := current[sv.ID]
+			if read {
+				f.RenovateReadAt = &c.at
+				if c.found {
+					cur = &c.content
+				}
 			}
 			cmp := CompareRenovate(RenderRenovate(pol, si.crit(), names), cur, pol, names)
+			if read && !c.found {
+				cmp.Status = "missing"
+			}
 			f.Renovate = cmp.Status
+			f.Dependabot = dependabot[sv.ID]
 			f.RenovatePullRepo = it != nil && (it.Kind == "github" || it.Kind == "gitea")
 			if cmp.Status == "aligned" {
 				s5 = step(StepRenovate, PrepDone, "aligned")
