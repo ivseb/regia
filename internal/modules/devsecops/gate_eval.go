@@ -416,15 +416,52 @@ func summarize(o *GateOutcome, mode string) string {
 	}
 	switch {
 	case o.Overridden:
-		return fmt.Sprintf("Superato con un override approvato (%d regole non soddisfatte).", bad)
+		return fmt.Sprintf("Superato con un override approvato (%s).", regoleNonSoddisfatte(bad))
 	case o.Result == "pass":
 		return fmt.Sprintf("Tutte le regole dell'ambiente %s sono soddisfatte.", o.Environment)
 	case o.Result == "warn" && mode == "warn" && o.RawResult == "fail":
-		return fmt.Sprintf("%d regole non soddisfatte: il gate è in modalità avviso e non blocca.", bad)
+		return fmt.Sprintf("%s: il gate è in modalità avviso e non blocca.", capFirst(regoleNonSoddisfatte(bad)))
 	case o.Result == "warn":
+		if bad == 1 {
+			return "1 regola con un avviso: il rilascio può procedere."
+		}
 		return fmt.Sprintf("%d regole con un avviso: il rilascio può procedere.", bad)
 	}
-	return fmt.Sprintf("Il rilascio è bloccato: %d regole non soddisfatte.", bad)
+	return fmt.Sprintf("Il rilascio è bloccato: %s.", regoleNonSoddisfatte(bad))
+}
+
+// regoleNonSoddisfatte scrive «1 regola non soddisfatta» o «N regole non soddisfatte».
+func regoleNonSoddisfatte(n int) string {
+	if n == 1 {
+		return "1 regola non soddisfatta"
+	}
+	return fmt.Sprintf("%d regole non soddisfatte", n)
+}
+
+func capFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// cveDescr scrive «1 CVE critica o alta» o «N CVE critiche o alte», con il suffisso della correzione.
+func cveDescr(n int, onlyCritical, fixable bool) string {
+	sev := "critiche o alte"
+	if n == 1 {
+		sev = "critica o alta"
+	}
+	if onlyCritical {
+		sev = "critiche"
+		if n == 1 {
+			sev = "critica"
+		}
+	}
+	out := fmt.Sprintf("%d CVE %s", n, sev)
+	if fixable {
+		out += " con correzione disponibile"
+	}
+	return out
 }
 
 // ---------------------------------------------------------------------------
@@ -464,7 +501,7 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	out := []GateReason{}
 	for i, im := range open {
 		if i == 4 && len(open) > 5 {
-			out = append(out, g.reason(r, "fail", fmt.Sprintf("… e altri %d impatti con requisiti da completare.", len(open)-4), s.elementLink(g.app.Key, "requisiti")))
+			out = append(out, g.reason(r, "fail", altriImpatti(len(open)-4), s.elementLink(g.app.Key, "requisiti")))
 			break
 		}
 		text := fmt.Sprintf("%s · %s, impatto «%s» · %s: %s", im.RequestTtl, im.Request, im.ImpactTtl, im.Impact, requirements.MissingMessage(im.Summary.Missing))
@@ -478,14 +515,21 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	return out, nil
 }
 
+func altriImpatti(n int) string {
+	if n == 1 {
+		return "… e un altro impatto con requisiti da completare."
+	}
+	return fmt.Sprintf("… e altri %d impatti con requisiti da completare.", n)
+}
+
 func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
 	var p vulnParams
 	if err := strictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
-	what := "critiche o alte"
+	what := "critica o alta"
 	if p.Severity == "critical" {
-		what = "critiche"
+		what = "critica"
 	}
 	if p.OnlyFixable {
 		what += " con correzione disponibile"
@@ -553,7 +597,7 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 			}
 		}
 		if n > p.Max {
-			msg := fmt.Sprintf("%s: %d CVE %s", name, n, what)
+			msg := fmt.Sprintf("%s: %s", name, cveDescr(n, p.Severity == "critical", p.OnlyFixable))
 			if p.Max > 0 {
 				msg += fmt.Sprintf(" (se ne tollerano %d)", p.Max)
 			}
@@ -848,7 +892,7 @@ func (s *Service) ruleCondition(ctx context.Context, tx pgx.Tx, g *gateCtx, r Ga
 	}
 	msg := fmt.Sprintf("La condizione «%s» non è vera per %s.", p.When, what)
 	if label != "" {
-		msg = fmt.Sprintf("%s: la condizione «%s» non è vera per %s.", label, p.When, what)
+		msg = fmt.Sprintf("%s: non soddisfatta per %s (condizione: %s).", label, what, p.When)
 	}
 	return []GateReason{g.reason(r, "fail", msg, link)}, nil
 }
