@@ -19,6 +19,7 @@ export default {
   "configurazione.audit.action.devsecops.releases_pruned": "Rilasci vecchi eliminati",
   "configurazione.audit.action.devsecops.deployment": "Distribuzione registrata",
   "configurazione.audit.action.devsecops.environment.update": "Ambiente modificato",
+  "configurazione.audit.action.devsecops.branches.update": "Regole dei rami modificate",
   "configurazione.audit.action.devsecops.certification": "Certificazione del rilascio registrata",
   "configurazione.audit.action.devsecops.check_run": "Controllo eseguito",
   "configurazione.audit.action.devsecops.sbom": "Distinta del software caricata",
