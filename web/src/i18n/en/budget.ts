@@ -670,6 +670,8 @@ export default {
   "budget.notif.requested": "{actor} asks for the budget of {key}: prepare it in Finance",
   "budget.notif.overrunLabel": "Budget exceeded:",
   "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and committed against {approved} approved.",
+  "budget.notif.transferDoneLabel": "Transfer without approval:",
+  "budget.notif.transferDone": "{amount} moved from “{from}” to “{to}”: no threshold is set and no manager sits above the two areas.",
   "budget.fin.overrunSaved": "Entry saved. Warning: on {key} spent and committed reach {exposure}, {over} over the approved budget of {approved}. Project manager and sponsor have been notified.",
   "budget.reqfin.overrun": "Spent and committed exceed the approved budget by {amount}.",
   "budget.notif.text": {

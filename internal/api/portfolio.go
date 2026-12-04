@@ -165,6 +165,7 @@ func (s *Server) rankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, bu
 					if budget == nil {
 						b := sc.ResidualCents
 						budget = &b
+						f.ResidualAllocationID = n.ID
 					}
 				} else if !errors.Is(err, engine.ErrNotFound) {
 					return nil, err
