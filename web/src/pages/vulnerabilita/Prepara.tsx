@@ -231,24 +231,72 @@ function PerServizio({ app }: { app: PrepApp }) {
   );
 }
 
-/** Un'applicazione: nome, team, pronta o prossimo passo, i cinque passi. */
-function Applicazione({ app, v }: { app: PrepApp; v: PrepView }) {
-  const titleId = `prepara-${app.application_id}`;
+const idApp = (app: PrepApp) => `prepara-${app.application_id}`;
+
+/**
+ * Il colpo d'occhio: un'applicazione per riga, un passo per colonna. Con molte applicazioni i
+ * passi di ognuna sono ripiegati più sotto: dal nome qui si apre il dettaglio.
+ */
+function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => void }) {
   return (
-    <section className="flex flex-col gap-3 border border-hair px-3 py-3 md:px-4" aria-labelledby={titleId} data-testid="prepara-app" data-app={app.application_key} data-pronta={app.ready}>
+    <div className="overflow-x-auto" data-testid="prepara-matrice">
+      <table className="w-full border-collapse text-[12.5px]">
+        <thead>
+          <tr className="label h-8 text-left align-bottom text-muted">
+            <th scope="col" className="border-b-2 border-rule pr-3 pb-1 font-semibold">{tr("prepara.col.applicazione")}</th>
+            {PREP_STEPS.map((k, i) => (
+              <th key={k} scope="col" className="border-b-2 border-rule px-2 pb-1 font-semibold" title={nomePasso(k)}>
+                <span className="font-mono tabular">{i + 1}.</span> <span className="max-md:sr-only">{nomePasso(k)}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((a) => (
+            <tr key={a.application_id} className="border-b border-hair" data-app={a.application_key}>
+              <th scope="row" className="py-1.5 pr-3 text-left font-medium">
+                <a href={`#${idApp(a)}`} onClick={() => apri(a)}>{a.application}</a>
+              </th>
+              {a.steps.map((st) => (
+                <td key={st.key} className="px-2 py-1.5" data-stato={st.state}>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${nomePasso(st.key)}: ${tr(`prepara.stato.${st.state}`)}`}>
+                    <span aria-hidden="true" className={`inline-block size-2.5 ${STATE_MARK[st.state]}`} />
+                    <span className={st.state === "todo" ? "font-semibold" : "text-muted"}>{tr(`prepara.stato_breve.${st.state}`)}</span>
+                  </span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Un'applicazione: nome, team, pronta o prossimo passo, i cinque passi (ripiegabili). */
+function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; aperta: boolean; cambia: () => void }) {
+  const titleId = idApp(app);
+  const bodyId = `${titleId}-passi`;
+  return (
+    <section className="flex scroll-mt-4 flex-col gap-3 border border-hair px-3 py-3 md:px-4" aria-labelledby={titleId} data-testid="prepara-app" data-app={app.application_key} data-pronta={app.ready}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={titleId} className="m-0 text-[16px] font-bold">
+        <h2 id={titleId} className="m-0 scroll-mt-4 text-[16px] font-bold">
           <Link to="/e/$key" params={{ key: app.application_key }}>{app.application}</Link>
         </h2>
         <span className="text-[12.5px] text-muted">{app.team ?? tr("prepara.senza_team")} · {tr("prepara.servizi", { count: app.services.length })}</span>
-        <span className="ml-auto text-[12.5px] font-semibold">
+        <span className="ml-auto flex flex-wrap items-baseline gap-x-3 text-[12.5px] font-semibold">
           {app.ready ? <Stato state="done" /> : tr("prepara.prossimo", { step: nomePasso(app.next_step) })}
+          <button type="button" className="font-normal text-accent underline" aria-expanded={aperta} aria-controls={bodyId} onClick={cambia} data-testid="prepara-apri">
+            {tr(aperta ? "prepara.chiudi_passi" : "prepara.apri_passi")}
+          </button>
         </span>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label={tr("prepara.passi", { app: app.application })}>
-        {app.steps.map((s, i) => <Passo key={s.key} app={app} s={s} n={i + 1} v={v} />)}
-      </ol>
-      <PerServizio app={app} />
+      <div id={bodyId} hidden={!aperta} className="flex flex-col gap-3">
+        <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label={tr("prepara.passi", { app: app.application })}>
+          {app.steps.map((s, i) => <Passo key={s.key} app={app} s={s} n={i + 1} v={v} />)}
+        </ol>
+        <PerServizio app={app} />
+      </div>
     </section>
   );
 }
@@ -292,6 +340,18 @@ export function PreparaPage() {
   const v = q.data;
   const items = useMemo(() => (v?.items ?? []).filter((a) => !soloDaFare || !a.ready), [v, soloDaFare]);
   const r = useMemo(() => riepilogo(v?.items ?? []), [v]);
+  // Con poche applicazioni i passi restano aperti; con tante si parte dalla matrice e si apre
+  // quella che interessa (null = nessuna scelta ancora: vale la regola delle poche).
+  const [aperte, setAperte] = useState<Set<string> | null>(null);
+  const POCHE = 3;
+  const eAperta = (id: string) => (aperte ? aperte.has(id) : items.length <= POCHE);
+  const cambia = (id: string, on?: boolean) =>
+    setAperte((cur) => {
+      const next = new Set(cur ?? (items.length <= POCHE ? items.map((a) => a.application_id) : []));
+      if (on ?? !next.has(id)) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   // La configurazione degli ambienti: chi non la può leggere non vede la sezione.
   const cfg = useQuery({ queryKey: ["dso-config"], queryFn: dsoApi.config, retry: false });
   return (
@@ -343,7 +403,8 @@ export function PreparaPage() {
               </div>
             )}
             {(v.items.length > 0 || team) && items.length === 0 && <p className="m-0 text-muted">{tr("prepara.vuoto_filtro")}</p>}
-            {items.map((a) => <Applicazione key={a.application_id} app={a} v={v} />)}
+            {items.length > 1 && <Matrice items={items} apri={(a) => cambia(a.application_id, true)} />}
+            {items.map((a) => <Applicazione key={a.application_id} app={a} v={v} aperta={eAperta(a.application_id)} cambia={() => cambia(a.application_id)} />)}
           </>
         )}
       </div>

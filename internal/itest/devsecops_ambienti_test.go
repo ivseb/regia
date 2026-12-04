@@ -55,7 +55,8 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Ordini"}, http.StatusCreated)
 	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n" +
-		"ORD;Gestione ordini;alta;no;pubblici;Ordini;Commercio elettronico\n"}, http.StatusOK)
+		"ORD;Gestione ordini;alta;no;pubblici;Ordini;Commercio elettronico\n" +
+		"MAG;Magazzino;media;no;pubblici;Ordini;Logistica\n"}, http.StatusOK)
 	tok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
 	push := func(path string, body map[string]any) {
 		t.Helper()
@@ -119,6 +120,10 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 	if strings.Join(envs, ",") != "int,pre,prod" || m["has_branches"] != true {
 		t.Fatalf("ambienti della matrice: %s", jsonString(m))
 	}
+	// Un'applicazione senza deploy né analisi non ha righe, ma la matrice la nomina.
+	if nd := list(m["no_data"]); len(nd) != 1 || obj(nd[0])["title"] != "Magazzino" {
+		t.Fatalf("applicazioni senza dati: %s", jsonString(m["no_data"]))
+	}
 	apps := list(m["apps"])
 	if len(apps) != 1 || obj(apps[0])["title"] != "Gestione ordini" || len(list(obj(apps[0])["services"])) != 2 {
 		t.Fatalf("applicazioni: %s", jsonString(apps))
@@ -155,6 +160,12 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 	}
 	if tm := list(be["teams"]); len(tm) != 1 || obj(tm[0])["team"] != "Ordini" || num(obj(obj(obj(tm[0])["cells"])["int"])["critical"]) != 2 {
 		t.Fatalf("mappa team × ambiente: %s", jsonString(tm))
+	}
+	// «Da fare» di chi decide da sicurezza: niente è assegnato, ma le vulnerabilità senza
+	// assegnatario si contano (una critica? no: la sola aperta in produzione è alta).
+	todo := admin.do("GET", "/api/v1/todo", nil, http.StatusOK)
+	if u := obj(todo["unowned_vulns"]); num(u["open"]) != 1 || num(u["critical"]) != 0 {
+		t.Fatalf("vulnerabilità senza assegnatario in Da fare: %s", jsonString(todo["unowned_vulns"]))
 	}
 	// Un'analisi di un'altra versione di stock-api: la 3.0.0 resta «mai analizzata», ma la matrice
 	// dice quale versione è stata analizzata invece.

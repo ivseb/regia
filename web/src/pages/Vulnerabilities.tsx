@@ -818,6 +818,8 @@ export function VulnerabilitiesPage() {
       <DevsecopsTabs />
       <div className="flex max-w-[1400px] flex-col gap-7 px-4 pb-24 md:px-7">
         <p className="m-0 max-w-3xl text-muted max-md:hidden">{tr("governance.vulnerabilities.le_vulnerabilita_che_le_pipeline")}</p>
+        {/* Il cruscotto è lungo: chi viene per l'elenco ci salta senza scorrere. */}
+        <a href="#vulnerabilita-schede" className="self-start text-[12.5px] text-accent underline" data-testid="vai-elenco">{tr("vulnerabilita.schede.vai_elenco")}</a>
         <ErrorNote error={dash.error} />
 
         {/* L'ambiente guardato sta fuori dal pannello dei filtri: sul telefono è la prima cosa. */}
@@ -949,7 +951,7 @@ export function VulnerabilitiesPage() {
         )}
 
         {/* La riga delle schede; «Tutte le operazioni» sta a destra, fuori dalla tablist. */}
-        <div className="flex flex-wrap items-end justify-between gap-x-4 border-b-2 border-rule">
+        <div id="vulnerabilita-schede" className="flex scroll-mt-16 flex-wrap items-end justify-between gap-x-4 border-b-2 border-rule md:sticky md:top-0 md:z-20 md:bg-bg">
           <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-x-1">
             {schede.map(({ key, label }) => (
               <button key={key} role="tab" aria-selected={scheda === key} type="button" onClick={() => { if (scheda !== key) setView(key); }}

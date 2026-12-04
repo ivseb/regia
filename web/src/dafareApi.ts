@@ -150,6 +150,8 @@ export type Todo = {
   /** Condizioni delle approvazioni da soddisfare (G12, comitatiApi.ts). */
   conditions?: ConditionTodo[];
   next_meeting: { at: string; body: string; title: string } | null;
+  /** Vulnerabilità da correggere senza assegnatario: solo per chi decide da sicurezza. */
+  unowned_vulns?: { open: number; critical: number } | null;
   silenced: string[];
   can_time: boolean;
 };

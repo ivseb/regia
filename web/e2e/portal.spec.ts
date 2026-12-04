@@ -52,6 +52,13 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
 
 test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e non doppiano la bozza", async ({ page }) => {
   await login(page, "richiedente");
+  // Con una bozza aperta (i dati demo ne hanno una) la voce del catalogo offre «Riprendi la bozza»
+  // al posto di «Inizia»: si parte senza bozze, come nel test qui sopra.
+  const portal = await call(page.request, "GET", "/api/v1/portal");
+  for (const d of portal.drafts) {
+    const r = await page.request.delete(`/api/v1/portal/drafts/${d.id}`);
+    expect([200, 204, 404], `DELETE bozza ${d.id}: ${r.status()}`).toContain(r.status());
+  }
   await page.goto("/portale");
   await page.getByRole("region", { name: "Nuova richiesta" }).getByRole("link", { name: "Inizia" }).first().click();
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();

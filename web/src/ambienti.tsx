@@ -32,7 +32,7 @@ export type BranchCell = { branch: string; version: string; scanned_at: string; 
 export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[] };
 /** id vuoto: i servizi senza applicazione (in fondo). */
 export type MatrixApp = { id: string; ref: string | null; title: string; team_id: string | null; team: string | null; services: MatrixService[] };
-export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; truncated: boolean };
+export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; truncated: boolean; no_data?: { ref: string; title: string }[] };
 export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string };
 
 export type EnvSevCount = { critical: number; high: number };

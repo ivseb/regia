@@ -181,6 +181,9 @@ type KPIs struct {
 	Services       int   `json:"services"`
 	OnPipeline     int   `json:"on_pipeline"`
 	Unscanned      int   `json:"unscanned"` // servizi la cui versione in produzione non ha mai avuto una scansione
+	// NoChecks: servizi il cui rilascio in produzione non ha nessun esito dei controlli. Lo zero
+	// dei controlli falliti non li riguarda: senza esiti non vuol dire «tutto passato».
+	NoChecks int `json:"no_checks"`
 }
 
 // EnvView è un ambiente.
@@ -455,6 +458,9 @@ func (s *Service) kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []Serv
 		}
 		if r.Release != nil && blocking(r.Release.Checks) {
 			k.BlockingChecks.Now++
+		}
+		if r.Release != nil && len(r.Release.Checks) == 0 {
+			k.NoChecks++
 		}
 		if r.Stale {
 			k.Stale.Now++

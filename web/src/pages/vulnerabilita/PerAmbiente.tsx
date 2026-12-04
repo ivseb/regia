@@ -247,7 +247,7 @@ function MaiAnalizzate({ rows, envs, narrow }: { rows: EnvSecurity["never_analyz
                       <td className={`py-1.5 pr-3 ${prod.has(r.environment) ? "font-semibold" : ""}`}>{r.environment}</td>
                       <td className="px-2 py-1.5 font-medium">{r.service}</td>
                       <td className="px-2 py-1.5 font-mono tabular">{r.version}</td>
-                      <td className="py-1.5 pl-2 tabular">{day(r.since)} <span className="text-muted">· {ago(r.since)}</span></td>
+                      <td className="py-1.5 pl-2 tabular">{day(r.since)}{ago(r.since) !== day(r.since) && <span className="text-muted"> · {ago(r.since)}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

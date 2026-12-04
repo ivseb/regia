@@ -87,7 +87,9 @@ function Kpis({ k }: { k: KPIs }) {
           </>
         }
       />
-      <KpiNumber i={1} label={tr("governance.devsecops.controlli_bloccanti_falliti_o_in")} t={k.blocking_checks} note={tr("governance.devsecops.servizi_sul_rilascio_in_produzione")} />
+      <KpiNumber i={1} label={tr("governance.devsecops.controlli_bloccanti_falliti_o_in")} t={k.blocking_checks}
+        note={<>{tr("governance.devsecops.servizi_sul_rilascio_in_produzione")}{!!k.no_checks && <> · <span data-testid="senza-esiti">{tr("governance.devsecops.senza_esiti", { count: k.no_checks })}</span></>}</>}
+      />
       <KpiNumber i={2}
         label={tr("governance.devsecops.non_rilasciati_da_piu_di", { stale_days: k.stale_days })}
         t={k.stale}

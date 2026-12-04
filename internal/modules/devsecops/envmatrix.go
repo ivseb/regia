@@ -28,7 +28,19 @@ type EnvMatrix struct {
 	Apps        []MatrixApp `json:"apps"`
 	HasBranches bool        `json:"has_branches"`
 	Truncated   bool        `json:"truncated"`
+	// NoData sono le applicazioni del catalogo (negli stessi filtri) senza deploy né analisi:
+	// non hanno righe nella matrice, ma chi guarda deve sapere che esistono.
+	NoData []MatrixAppRef `json:"no_data"`
 }
+
+// MatrixAppRef è un'applicazione nominata fuori dalla matrice.
+type MatrixAppRef struct {
+	Ref   string `json:"ref"`
+	Title string `json:"title"`
+}
+
+// maxNoData: oltre, l'elenco delle applicazioni senza dati si ferma.
+const maxNoData = 50
 
 // MatrixApp è un'applicazione con i suoi servizi. ID vuoto: servizi senza applicazione.
 type MatrixApp struct {
@@ -149,11 +161,11 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name`+envServiceFrom+`
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
 		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
-		order by ae.title nulls last, sv.name limit `+strconv.Itoa(maxMatrixServices+1), args...)
+		order by lower(ae.title) nulls last, lower(sv.name) limit `+strconv.Itoa(maxMatrixServices+1), args...)
 	if err != nil {
 		return nil, err
 	}
-	out := &EnvMatrix{Envs: []EnvColumn{}, Apps: []MatrixApp{}}
+	out := &EnvMatrix{Envs: []EnvColumn{}, Apps: []MatrixApp{}, NoData: []MatrixAppRef{}}
 	type pos struct{ app, svc int }
 	at := map[string]pos{}
 	var ids []string
@@ -204,6 +216,11 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for i := range out.Apps {
 		for j, sv := range out.Apps[i].Services {
 			at[sv.ID] = pos{i, j}
+		}
+	}
+	if fl.Application == "" && !out.Truncated {
+		if err := s.matrixNoData(ctx, tx, actor, fl, out); err != nil {
+			return nil, err
 		}
 	}
 	if len(ids) == 0 {
@@ -321,6 +338,48 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil
 	})
 	return out, err
+}
+
+// matrixNoData elenca le applicazioni del catalogo che la matrice non mostra perché nessun loro
+// servizio ha un deploy o un'analisi, con gli stessi filtri di team e di ricerca.
+func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter, out *EnvMatrix) error {
+	shown := []string{}
+	for _, a := range out.Apps {
+		if a.ID != "" {
+			shown = append(shown, a.ID)
+		}
+	}
+	args := []any{shown}
+	arg := func(v any) string {
+		args = append(args, v)
+		return "$" + strconv.Itoa(len(args))
+	}
+	cond := "ae.deleted_at is null and ae.id <> all($1::uuid[])"
+	switch {
+	case fl.Team == "none":
+		cond += " and a.owner_team_id is null"
+	case fl.Team != "":
+		cond += " and a.owner_team_id::text = " + arg(fl.Team)
+	}
+	if fl.Mine && actor.MemberID != "" {
+		cond += " and a.owner_team_id in (select tm.team_id from team_members tm where tm.member_id::text = " + arg(actor.MemberID) + ")"
+	}
+	if q := strings.TrimSpace(fl.Q); q != "" {
+		p := arg("%" + strings.ToLower(q) + "%")
+		cond += " and (lower(ae.title) like " + p + " or lower(ae.ref) like " + p + ")"
+	}
+	rows, err := tx.Query(ctx, `select ae.ref, ae.title from elements ae
+		join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
+		where `+cond+` order by lower(ae.title) limit `+strconv.Itoa(maxNoData), args...)
+	if err != nil {
+		return err
+	}
+	var r MatrixAppRef
+	_, err = pgx.ForEachRow(rows, []any{&r.Ref, &r.Title}, func() error {
+		out.NoData = append(out.NoData, r)
+		return nil
+	})
+	return err
 }
 
 // EnvSecurity è la sicurezza per ambiente: team × ambiente e il riepilogo di ogni ambiente.

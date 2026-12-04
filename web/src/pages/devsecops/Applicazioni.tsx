@@ -92,6 +92,18 @@ export function ApplicazioniPage() {
             <MatriceAmbienti data={d} env={env === ALL_ENVS ? undefined : env} />
           </div>
         )}
+        {d && !empty && (d.no_data?.length ?? 0) > 0 && (
+          <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="senza-dati">
+            {tr("ambienti.matrice.senza_dati", { count: d.no_data!.length })}{" "}
+            {d.no_data!.map((a, i) => (
+              <span key={a.ref}>
+                {i > 0 && ", "}
+                <Link to="/e/$key" params={{ key: a.ref }} search={{ scheda: "produzione" }}>{a.title || a.ref}</Link>
+              </span>
+            ))}
+            .
+          </p>
+        )}
       </div>
     </>
   );

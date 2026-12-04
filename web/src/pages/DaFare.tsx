@@ -76,6 +76,14 @@ export function DaFare() {
           <>
             {total > 0 && <JumpBar data={data} hasToday={todayItems.length > 0} />}
             {total === 0 && <EmptyDone data={data} />}
+            {data.unowned_vulns && (
+              <p className="m-0 max-w-2xl border-l-2 border-flag pl-4 text-[13.5px]" data-testid="vulnerabilita-senza-assegnatario">
+                {t("dafare.unowned.text", { count: data.unowned_vulns.open })}
+                {data.unowned_vulns.critical > 0 && <> <span className="font-semibold text-danger">{t("dafare.unowned.critical", { count: data.unowned_vulns.critical })}</span></>}
+                {" "}
+                <Link to="/devsecops/vulnerabilita" className="text-accent underline">{t("dafare.unowned.link")}</Link>
+              </p>
+            )}
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
             <Decisions items={data.decisions} onDone={setMsg} />
             <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
@@ -189,9 +197,12 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
 function EmptyDone({ data }: { data: Todo }) {
   const t = useT();
   const m = data.next_meeting;
+  const u = data.unowned_vulns;
+  // Con vulnerabilità senza assegnatario «Hai finito» sarebbe falso: niente è tuo, ma c'è da fare.
+  const title = u ? t("dafare.empty.titleUnowned") : t("dafare.empty.title");
   return (
-    <section aria-label={t("dafare.empty.title")} className="flex max-w-2xl flex-col gap-2 border-l-2 border-ok pl-4">
-      <h2 className="m-0 text-[22px] font-bold">{t("dafare.empty.title")}</h2>
+    <section aria-label={title} className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-4 ${u ? "border-flag" : "border-ok"}`}>
+      <h2 className="m-0 text-[22px] font-bold">{title}</h2>
       <p className="m-0">
         {m ? t("dafare.empty.next", { body: m.body, when: fmtDateTime(m.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : t("dafare.empty.noMeeting")}
       </p>

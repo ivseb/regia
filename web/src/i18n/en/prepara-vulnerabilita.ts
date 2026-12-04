@@ -122,5 +122,11 @@ export default {
   "prepara.tec.periodica_spiega": "A scan counts as weekly when it was taken more than 12 hours after the release of the same version.",
 
   "prepara.per_servizio": "Detail by service",
+  "prepara.col.applicazione": "Application",
+  "prepara.stato_breve.done": "done",
+  "prepara.stato_breve.todo": "to do",
+  "prepara.stato_breve.na": "not needed",
+  "prepara.apri_passi": "show the steps",
+  "prepara.chiudi_passi": "hide the steps",
   "prepara.col.servizio": "Service",
 } satisfies Translation<typeof it>;

@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/portfolio"
 	"regia/internal/modules/report"
 	"regia/internal/modules/reviews"
@@ -208,8 +209,11 @@ type todoResponse struct {
 	Meetings    []todoItem   `json:"meetings"`
 	AuditWatch  []todoItem   `json:"audit_watch"`
 	NextMeeting *todoMeeting `json:"next_meeting"`
-	Silenced    []string     `json:"silenced"`
-	CanTime     bool         `json:"can_time"`
+	// UnownedVulns: vulnerabilità da correggere senza assegnatario, per chi decide da sicurezza.
+	// Non entrano nei conteggi: non sono «tue», ma «Hai finito» non deve nasconderle.
+	UnownedVulns *devsecops.UnownedVulns `json:"unowned_vulns"`
+	Silenced     []string                `json:"silenced"`
+	CanTime      bool                    `json:"can_time"`
 
 	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
 	Conditions []approval.ConditionTodo `json:"conditions"`
@@ -390,6 +394,11 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		}
 		if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {
 			return nil, err
+		}
+		if s.dso != nil {
+			if out.UnownedVulns, err = s.dso.Unowned(ctx, tx, actor); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return out, nil

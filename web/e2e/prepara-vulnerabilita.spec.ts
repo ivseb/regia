@@ -61,6 +61,9 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   const app = page.getByTestId("prepara-app").filter({ hasText: name });
   await expect(app).toHaveCount(1);
   await expect(app.getByTestId("prepara-passo")).toHaveCount(5);
+  // Con molte applicazioni i passi sono ripiegati: si aprono dalla matrice in cima (o sono già aperti).
+  if (!(await app.locator('[data-passo="release_scan"]').isVisible())) await app.getByTestId("prepara-apri").click();
+  await expect(app.locator('[data-passo="release_scan"]')).toBeVisible();
   await expect(app.locator('[data-passo="release_scan"]')).toHaveAttribute("data-stato", "done");
   const settimanale = app.locator('[data-passo="weekly_scan"]');
   await expect(settimanale).toHaveAttribute("data-stato", "todo");

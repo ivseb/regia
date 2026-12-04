@@ -11,6 +11,7 @@ export default {
   "vulnerabilita.schede.decisioni": "Decisions",
   "vulnerabilita.schede.campagne": "Campaigns",
   "vulnerabilita.schede.tutte_operazioni": "All operations",
+  "vulnerabilita.schede.vai_elenco": "Go to the list, below the dashboard ↓",
   "vulnerabilita.schede.operazioni_titolo": "Operations",
   "vulnerabilita.schede.torna": "← back to vulnerabilities",
   "vulnerabilita.schede.sezione": "Section",

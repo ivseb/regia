@@ -121,5 +121,11 @@ export default {
   "prepara.tec.periodica_spiega": "Conta come settimanale una scansione fatta più di 12 ore dopo il rilascio della stessa versione.",
 
   "prepara.per_servizio": "Dettaglio per servizio",
+  "prepara.col.applicazione": "Applicazione",
+  "prepara.stato_breve.done": "fatto",
+  "prepara.stato_breve.todo": "da fare",
+  "prepara.stato_breve.na": "non serve",
+  "prepara.apri_passi": "mostra i passi",
+  "prepara.chiudi_passi": "nascondi i passi",
   "prepara.col.servizio": "Servizio",
 } satisfies Source;

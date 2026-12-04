@@ -37,5 +37,6 @@ export default {
   "ambienti.matrice.mostra_tutti": "Mostra tutti i team",
   "ambienti.matrice.solo_miei": "Solo i miei team",
   "ambienti.matrice.cerca_placeholder": "Applicazione o servizio",
-  "ambienti.matrice.nessun_tuo_team": "I tuoi team non hanno servizi con deploy o analisi: vedi tutti i team.",
+  "ambienti.matrice.nessun_tuo_team": "Nei tuoi team non c'è nessun servizio con deploy o analisi: qui sotto ci sono quelli di tutti i team.",
+  "ambienti.matrice.senza_dati": { one: "Non compare qui, perché non ha né deploy né analisi:", other: "Non compaiono qui, perché non hanno né deploy né analisi:" },
 } satisfies Source;

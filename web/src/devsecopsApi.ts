@@ -101,6 +101,7 @@ export type KPIs = {
   services: number;
   on_pipeline: number;
   unscanned?: number;
+  no_checks?: number;
 };
 export type Env = { id: string; name: string; production: boolean; ordinal: number };
 /** Che cosa è un ambiente, detto da chi configura ("" = non ancora detto). */

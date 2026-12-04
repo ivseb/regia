@@ -11,6 +11,7 @@ export default {
   "vulnerabilita.schede.decisioni": "Decisioni",
   "vulnerabilita.schede.campagne": "Campagne",
   "vulnerabilita.schede.tutte_operazioni": "Tutte le operazioni",
+  "vulnerabilita.schede.vai_elenco": "Vai all'elenco, sotto il cruscotto ↓",
   "vulnerabilita.schede.operazioni_titolo": "Operazioni",
   "vulnerabilita.schede.torna": "← torna alle vulnerabilità",
   "vulnerabilita.schede.sezione": "Sezione",

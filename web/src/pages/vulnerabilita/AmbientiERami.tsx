@@ -18,8 +18,12 @@ import { useNarrow } from "../timeline";
 /** I rami duraturi predefiniti (envconfig.go, DefaultDurableBranches). */
 const RAMI_PREDEFINITI = ["main", "master", "develop", "release/*", "hotfix/*"];
 
-/** Un nome che di solito non è un ambiente applicativo (pagine statiche, documentazione, anteprime). */
-const NON_APPLICATIVO = /^(github-pages|gh-pages|pages|docs|preview|preview-.+)$/i;
+/**
+ * Un nome che di solito non è un ambiente applicativo: pagine statiche, documentazione, anteprime,
+ * e gli «environment» che GitHub usa per proteggere la pubblicazione di un pacchetto o di una
+ * Release (release, npm, pypi…): lì non gira nessuna versione.
+ */
+const NON_APPLICATIVO = /^(github-pages|gh-pages|pages|docs|preview|preview-.+|releases?|publish|npm|pypi|crates-io|crates\.io|maven-central|docker-hub|dockerhub|ghcr|registry|packages?)$/i;
 
 /** Gli ambienti nell'ordine delle colonne; gli ignorati in fondo. */
 export function ordinati(envs: EnvConfig[]): EnvConfig[] {

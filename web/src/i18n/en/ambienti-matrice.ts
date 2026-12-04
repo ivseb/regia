@@ -37,5 +37,6 @@ export default {
   "ambienti.matrice.mostra_tutti": "Show all teams",
   "ambienti.matrice.solo_miei": "Only my teams",
   "ambienti.matrice.cerca_placeholder": "Application or service",
-  "ambienti.matrice.nessun_tuo_team": "Your teams have no services with deployments or scans: showing all teams.",
+  "ambienti.matrice.nessun_tuo_team": "No service in your teams has deployments or scans: the ones below belong to all teams.",
+  "ambienti.matrice.senza_dati": { one: "Not listed here, because it has no deployments or scans:", other: "Not listed here, because they have no deployments or scans:" },
 } satisfies Source;
