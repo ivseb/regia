@@ -41,6 +41,8 @@ import (
 type recIngestor struct {
 	mu    sync.Mutex
 	calls []ingested
+	// extra: registro dei commit e workflow, a parte perché non fanno parte di take().
+	extra []ingested
 }
 
 type ingested struct {
@@ -76,6 +78,31 @@ func (r *recIngestor) IngestVulnReport(ctx context.Context, tx pgx.Tx, _ engine.
 }
 func (r *recIngestor) IngestService(ctx context.Context, tx pgx.Tx, _ engine.Actor, s contract.Service) error {
 	return r.add(ctx, tx, "service", s)
+}
+
+func (r *recIngestor) IngestCommitLog(_ context.Context, _ pgx.Tx, _ engine.Actor, s contract.Service, c []contract.Commit) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.extra = append(r.extra, ingested{kind: "commit_log", obj: struct {
+		S contract.Service
+		C []contract.Commit
+	}{s, c}})
+	return len(c), nil
+}
+func (r *recIngestor) IngestWorkflows(_ context.Context, _ pgx.Tx, _ engine.Actor, set contract.WorkflowSet) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.extra = append(r.extra, ingested{kind: "workflows", obj: set})
+	return nil
+}
+
+// takeExtra restituisce i workflow e i registri dei commit ricevuti dall'ultima volta.
+func (r *recIngestor) takeExtra() []ingested {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := r.extra
+	r.extra = nil
+	return out
 }
 
 // take restituisce le chiamate dall'ultima volta, escluse quelle dei servizi.

@@ -33,6 +33,8 @@ type Server struct {
 	BasePath string
 	// Enterprise, se valorizzato, è la versione dichiarata in X-GitHub-Enterprise-Version.
 	Enterprise string
+	// NoActions: l'elenco dei workflow risponde 403, come con un token senza il permesso «Actions».
+	NoActions bool
 
 	AppID          string
 	AppName        string
@@ -91,6 +93,7 @@ type Repo struct {
 	Files         map[string]map[string][]byte
 	FileCommits   map[string]time.Time // branch\x00path → ultimo commit
 	Commits       []*Commit            // commit con messaggio e file cambiati (AddCommit), dal più recente
+	Workflows     []*Workflow          // workflow di GitHub Actions (AddWorkflow)
 	Tags          []*TagRef            // tag (AddTag e quelli delle Release), dal più recente
 }
 
@@ -380,6 +383,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/deployments", s.authed(true, s.deployments))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/deployments/{id}/statuses", s.authed(true, s.deploymentStatuses))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits/{ref}/check-runs", s.authed(true, s.checkRuns))
+	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/actions/workflows", s.authed(true, s.listWorkflows))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits", s.authed(true, s.commits))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits/{ref}", s.authed(true, s.commit))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/branches/{branch}", s.authed(true, s.branch))

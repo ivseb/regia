@@ -44,6 +44,7 @@ import { CosaPortaLaPromozione } from "./devsecops/Promozione";
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
 // Rilasci: chiusura con le parole chiave e sezioni della certificazione (ReleaseSettings.tsx).
 const ReleaseSettingsSection = lazy(() => import("./ReleaseSettings").then((m) => ({ default: m.ReleaseSettingsSection })));
+const ServicePipelinesSection = lazy(() => import("./PipelineServizi").then((m) => ({ default: m.ServicePipelinesSection })));
 const RenovateSection = lazy(() => import("./vulnerabilita/RenovateServizio").then((m) => ({ default: m.RenovateSection })));
 
 // ---------------------------------------------------------------------
@@ -210,6 +211,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {!isAsset && <CosaPortaLaPromozione application={refKey} />}
       <ProductionTable panel={p} />
       {isAsset && <Environments services={p.services} envs={p.environments} />}
+      {!isAsset && <Suspense fallback={null}><ServicePipelinesSection refKey={refKey} /></Suspense>}
       <Suspense fallback={null}><RenovateSection services={p.services} /></Suspense>
       {enterprise && <Changes groups={p.changes} />}
       <Suspense fallback={null}><PipelineSection refKey={refKey} /></Suspense>

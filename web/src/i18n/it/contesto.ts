@@ -39,4 +39,21 @@ export default {
   // --- Elenco dei rilasci: filtro per applicazione ---
   "contesto.filtro.applicazione": "Applicazione",
   "contesto.filtro.tutte": "Tutte le applicazioni",
+
+  // --- Pipeline dei servizi (scheda produzione dell'applicazione) ---
+  "contesto.pipeline.titolo": "Pipeline dei servizi",
+  "contesto.pipeline.aiuto": "Per ogni servizio i workflow del repository, cosa li avvia e quali job eseguono, e gli ultimi esiti dei controlli che le pipeline hanno riportato a Regia.",
+  "contesto.pipeline.workflow": "Workflow",
+  "contesto.pipeline.esiti": "Ultimi esiti dei controlli",
+  "contesto.pipeline.si_avvia": "Si avvia con:",
+  "contesto.pipeline.job": "Job:",
+  "contesto.pipeline.senza_dettagli": "Workflow generato da GitHub, senza un file da leggere.",
+  "contesto.pipeline.disattivato": "disattivato",
+  "contesto.pipeline.non_leggibili": "Elenco dei workflow non leggibile con questo collegamento.",
+  "contesto.pipeline.non_leggibili_permesso": "Al collegamento GitHub serve il permesso «Actions» in lettura.",
+  "contesto.pipeline.non_leggibili_repo": "Il repository non è visibile al collegamento.",
+  "contesto.pipeline.non_letti": "L'elenco dei workflow non è ancora stato letto: serve un collegamento GitHub attivo e una sincronizzazione.",
+  "contesto.pipeline.nessun_workflow": "Nessun workflow nel repository.",
+  "contesto.pipeline.nessun_esito": "Nessun controllo riportato dalle pipeline negli ultimi 90 giorni.",
+  "contesto.pipeline.aderenza_rimando": "Le pipeline osservate si vedono servizio per servizio nella scheda «Servizi e rilasci» di ogni applicazione, sezione «Pipeline dei servizi».",
 } satisfies Source;

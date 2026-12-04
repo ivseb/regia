@@ -232,6 +232,7 @@ export function AdherencePage() {
             <Trans k="governance.pipelineadherence.non_c_e_ancora_una_politica" slots={{ matrix: <Link to="/configurazione/devsecops/politica" search={{ tab: "matrice" }}>{tr("governance.pipelineadherence.matrice_dei_controlli")}</Link> }} />
           </p>
         )}
+        {d && !d.configured && <p className="m-0 max-w-2xl text-[13px] text-muted" data-testid="aderenza-rimando-pipeline">{tr("contesto.pipeline.aderenza_rimando")}</p>}
         {d && !d.configured && d.observed && <ObservedSection obs={d.observed} configured={false} />}
         {d?.configured && (
           <>

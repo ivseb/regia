@@ -136,6 +136,8 @@ type repoCursors struct {
 	// RenovateSHA è la testa del ramo principale all'ultima lettura del file di Renovate: il file
 	// si rilegge solo quando il ramo cambia.
 	RenovateSHA string `json:"renovate_sha,omitempty"`
+	// Workflows è l'impronta dell'elenco dei workflow consegnato l'ultima volta (workflows.go).
+	Workflows string `json:"workflows,omitempty"`
 }
 
 type gitopsCursor struct {
@@ -601,7 +603,8 @@ type repoObjects struct {
 	deployments []contract.Deployment
 	checkRun    *contract.CheckRun
 	commits     []contract.Commit
-	commitLog   []contract.Commit // registro di tutti i commit letti (commitlog.go)
+	commitLog   []contract.Commit     // registro di tutti i commit letti (commitlog.go)
+	workflows   *contract.WorkflowSet // i workflow del repository, se cambiati (workflows.go)
 	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
 	updates []contract.DependencyUpdates
 	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
@@ -742,7 +745,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
 	next := repoCursors{Releases: map[string]string{}, Deployments: map[string]string{}, ChecksSHA: cur.ChecksSHA, Commits: cur.Commits, Updates: cur.Updates,
-		RenovateSHA: cur.RenovateSHA}
+		RenovateSHA: cur.RenovateSHA, Workflows: cur.Workflows}
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
@@ -956,6 +959,13 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 			objs.renovate = rn
 		}
 	}
+	if sc.Checks && r.DefaultBranch != "" {
+		ws, err := s.stepWorkflows(ctx, cl, r, svc, cur, &next, &objs, sc.Full)
+		warns = append(warns, ws...)
+		if err != nil {
+			return objs, cur, warns, err
+		}
+	}
 	return objs, next, warns, nil
 }
 
@@ -1017,6 +1027,9 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 			linked = n
 		}
 		if err := ingestCommitLog(ctx, tx, ing, act, r.service(), objs.commitLog); err != nil {
+			return err
+		}
+		if err := ingestWorkflows(ctx, tx, ing, act, objs.workflows); err != nil {
 			return err
 		}
 		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {

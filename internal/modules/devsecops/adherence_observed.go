@@ -117,6 +117,12 @@ func controlKeyOf(name string) string {
 
 // observedPipelines compone la vista. def è la politica salvata (nil se non c'è).
 func observedPipelines(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *PolicyDef) (*ObservedPipelines, error) {
+	return observedPipelinesOf(ctx, tx, actor, def, nil)
+}
+
+// observedPipelinesOf è observedPipelines ristretta ai servizi delle applicazioni indicate
+// (appIDs nil: tutti).
+func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *PolicyDef, appIDs []string) (*ObservedPipelines, error) {
 	out := &ObservedPipelines{Services: []ObservedService{}, Controls: []ObservedControl{}, Catalog: "policy", CanConfigure: CanConfigure(actor)}
 	catalog := def
 	if catalog == nil {
@@ -137,8 +143,8 @@ func observedPipelines(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *
 		from services s
 		left join (select e.id, e.ref, e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))) ae on ae.id = s.application_element_id
-		where s.application_element_id is null or ae.id is not null
-		order by ae.title nulls last, s.name`)
+		where (s.application_element_id is null or ae.id is not null) and ($1::uuid[] is null or s.application_element_id = any($1::uuid[]))
+		order by ae.title nulls last, s.name`, appIDs)
 	if err != nil {
 		return nil, err
 	}
