@@ -867,6 +867,8 @@ export default {
   "configurazione.audit.azione": "Action",
   "configurazione.audit.autore": "Author",
   "configurazione.audit.filtra": "Filter",
+  "configurazione.audit.esporta": "Export to CSV",
+  "configurazione.audit.esportaAiuto": "Download the results with the chosen filters (up to 20,000 rows, newest first).",
   "configurazione.audit.nessunEventoConQuesti": "No events match these filters.",
   "configurazione.audit.caricamento": "Loading…",
   "configurazione.audit.eventiPrecedenti": "Earlier events",

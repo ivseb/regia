@@ -19,6 +19,7 @@ import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/Seduta
 import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import { NonSposta } from "./comitati/NonSposta";
+import { AvvisoConflitto, ContestoPunto, roleName } from "./comitati/ContestoPunto";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
 
@@ -622,14 +623,19 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
   const [conditions, setConditions] = useState<ConditionInput[]>([emptyCondition()]);
   // Decisa qui senza un passo dell'organo: dopo il clic si ricorda che la richiesta non si è mossa.
   const [noStepDecided, setNoStepDecided] = useState(false);
+  // Un membro del comitato ha un ruolo sulla richiesta: prima di registrare si chiede conferma (F24); non blocca.
+  const [ask, setAsk] = useState<string | null>(null);
+  const conflicts = it.conflicts ?? [];
   const decide = useMutation({
-    mutationFn: (decision: string) => comitatiApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : []),
+    mutationFn: (decision: string) => comitatiApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : [], conflicts.length > 0),
     onSuccess: (data) => {
       setMode(null);
+      setAsk(null);
       setNoStepDecided(!it.step_active);
       onDone(data);
     },
   });
+  const attempt = (decision: string) => (conflicts.length > 0 ? setAsk(decision) : decide.mutate(decision));
   const remove = useMutation({ mutationFn: () => portfolioApi.removeItem(m.id, it.key), onSuccess: onDone });
   const canDecide = m.can_decide && m.status === "held" && !it.outcome;
   // Dopo il verbale vale l'ultima rettifica (G11): il punto del verbale resta com'era.
@@ -668,6 +674,8 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
           )
         )}
       </div>
+      <AvvisoConflitto it={it} />
+      <ContestoPunto it={it} />
       {it.outcome && (it.conditions || it.note) && (
         <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
           {it.conditions && <span>{t("lavoro.governance.conditionsIs", { conditions: it.conditions }).trim()}</span>}
@@ -685,9 +693,23 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
       {canDecide && (
         <div className="flex flex-col gap-2 pl-9">
           <NonSposta it={it} />
-          {!mode ? (
+          {ask ? (
+            <div className="flex flex-col gap-2 border border-flag p-2" role="alertdialog" aria-label={t("governance.sedute.conflict.title")} data-testid="conferma-conflitto">
+              <p className="m-0 text-[12.5px]">
+                {t("governance.sedute.conflict.confirmText", { names: conflicts.map((c) => `${c.name} (${roleName(c, t)})`).join(", ") })}
+              </p>
+              <div className="flex gap-2">
+                <button className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(ask)}>
+                  {t("governance.sedute.conflict.confirm")}
+                </button>
+                <button className="btn" onClick={() => setAsk(null)}>
+                  {t("governance.sedute.conflict.back")}
+                </button>
+              </div>
+            </div>
+          ) : !mode ? (
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary py-1.5" disabled={decide.isPending || !m.quorum.reached} onClick={() => decide.mutate("approved")}>
+              <button className="btn btn-primary py-1.5" disabled={decide.isPending || !m.quorum.reached} onClick={() => attempt("approved")}>
                 {t("lavoro.governance.approve")}
               </button>
               <button className="btn py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("approved_with_conditions")}>
@@ -710,7 +732,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
               className="flex flex-col gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                decide.mutate(mode);
+                attempt(mode);
               }}
             >
               {mode === "approved_with_conditions" && <CondizioniInput value={conditions} onChange={setConditions} />}
@@ -861,6 +883,8 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
       onDone(d);
     },
   });
+  // Dopo l'approvazione il verbale è immutabile: un clic non basta, serve la conferma in pagina (F41).
+  const [confirming, setConfirming] = useState(false);
   const changedFromDraft = useMemo(() => m.minutes != null && m.minutes !== m.minutes_draft, [m.minutes, m.minutes_draft]);
 
   if (m.status === "minuted") {
@@ -917,12 +941,26 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
             >
               {t("lavoro.governance.regenerate")}
             </button>
-            {m.can_approve && (
-              <button className="btn btn-primary" disabled={approve.isPending} onClick={() => approve.mutate()}>
+            {m.can_approve && !confirming && (
+              <button className="btn btn-primary" disabled={approve.isPending} onClick={() => setConfirming(true)}>
                 {t("lavoro.governance.approveMinutes")}
               </button>
             )}
           </div>
+          {m.can_approve && confirming && (
+            <div className="flex flex-col gap-2 border border-flag p-2" role="alertdialog" aria-label={t("governance.sedute.minutes.confirmTitle")} data-testid="conferma-verbale">
+              <span className="font-semibold">{t("governance.sedute.minutes.confirmTitle")}</span>
+              <p className="m-0 text-[12.5px]">{t("governance.sedute.minutes.confirmText")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-primary" disabled={approve.isPending} onClick={() => approve.mutate()}>
+                  {t("governance.sedute.minutes.confirm")}
+                </button>
+                <button className="btn" onClick={() => setConfirming(false)}>
+                  {t("governance.sedute.minutes.back")}
+                </button>
+              </div>
+            </div>
+          )}
           {!m.can_approve && <p className="m-0 text-[12px] text-muted">{m.chair ? t("lavoro.governance.chairApprovesNamed", { chair: m.chair }) : t("lavoro.governance.chairApproves")}</p>}
           <ErrorNote error={save.error ?? approve.error} />
         </>

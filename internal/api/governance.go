@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
+	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
 	"regia/internal/platform/auth"
 )
@@ -13,8 +16,14 @@ import (
 // Governance (demand.md §7; piano, passo 9): organi, sedute, ordine del giorno,
 // decisioni che chiudono i passi di approvazione, presenze e verbale.
 
+// govJSON è tenantJSON con la visibilità di chi guarda sui numeri della finanza (stesse opzioni di budgetJSON): la
+// seduta mostra a chi decide lo stanziamento residuo dell'area del budget solo se chi guarda vede quel nodo.
+func govJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, status int, fn func(tx pgx.Tx) (T, error)) {
+	budgetJSON(s, w, r, p, readOnly, status, fn)
+}
+
 func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.gov.Bodies(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("archived") == "true")
 		if err != nil {
 			return nil, err
@@ -35,7 +44,7 @@ func (s *Server) createBody(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.Body, error) {
+	govJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.Body, error) {
 		return s.gov.CreateBody(r.Context(), tx, actorOf(r, p), in)
 	})
 }
@@ -45,7 +54,7 @@ func (s *Server) updateBody(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Body, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Body, error) {
 		return s.gov.UpdateBody(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
@@ -72,7 +81,7 @@ func (s *Server) listMeetings(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !ok {
 		return
 	}
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.gov.Meetings(r.Context(), tx, actorOf(r, p), from, to, q.Get("body"))
 		return map[string]any{"items": items}, err
 	})
@@ -83,13 +92,13 @@ func (s *Server) createMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.CreateMeeting(r.Context(), tx, actorOf(r, p), in)
 	})
 }
 
 func (s *Server) getMeeting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.Meeting(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
 	})
 }
@@ -99,7 +108,7 @@ func (s *Server) updateMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.UpdateMeeting(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
@@ -112,7 +121,7 @@ func (s *Server) meetingStatus(w http.ResponseWriter, r *http.Request, p *auth.P
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.SetStatus(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Status, in.Reason)
 	})
 }
@@ -124,13 +133,13 @@ func (s *Server) addMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.AddItem(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Element)
 	})
 }
 
 func (s *Server) removeMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.RemoveItem(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("element"))
 	})
 }
@@ -142,7 +151,7 @@ func (s *Server) meetingAttendance(w http.ResponseWriter, r *http.Request, p *au
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.SetAttendance(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Attendance)
 	})
 }
@@ -152,7 +161,7 @@ func (s *Server) meetingDecision(w http.ResponseWriter, r *http.Request, p *auth
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.Decide(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("element"), in)
 	})
 }
@@ -164,13 +173,45 @@ func (s *Server) saveMinutes(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.SaveMinutes(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Text)
 	})
 }
 
 func (s *Server) approveMinutes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.ApproveMinutes(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
 	})
+}
+
+// govBudgets dà al pacchetto della seduta il budget in decisione e quanto resta nell'area da cui attinge,
+// con le funzioni di sola lettura della finanza (le stesse della revisione del budget per chi decide).
+type govBudgets struct{ fin *finance.Service }
+
+func (g govBudgets) ForApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) (*governance.ItemBudget, error) {
+	rev, err := g.fin.BudgetForApproval(ctx, tx, actor, requestID)
+	if err != nil {
+		return nil, err
+	}
+	b := rev.Budget
+	out := &governance.ItemBudget{Kind: b.Kind, Version: b.Version, FiscalYear: b.FiscalYear, TotalCents: b.TotalCents}
+	if b.AllocationID == nil {
+		return out, nil
+	}
+	out.HasNode = true
+	res, err := g.fin.ElementAllocations(ctx, tx, finance.ElementAllocationQuery{BudgetID: b.ID})
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range res.Items {
+		if o.ID != *b.AllocationID {
+			continue
+		}
+		out.Known, out.AllocCents, out.AvailCents, out.OthersCents, out.PendingCents = true, o.Allocated, o.Available, o.Others, o.Pending
+		out.Area = o.Label
+		if out.Area == "" && len(o.Path) > 0 {
+			out.Area = o.Path[len(o.Path)-1]
+		}
+	}
+	return out, nil
 }

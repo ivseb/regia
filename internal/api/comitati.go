@@ -25,7 +25,7 @@ func (s *Server) meetingCorrection(w http.ResponseWriter, r *http.Request, p *au
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
+	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.gov.CorrectDecision(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("element"), in)
 	})
 }

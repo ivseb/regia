@@ -22,6 +22,7 @@ import (
 type Service struct {
 	eng       *engine.Service
 	approvals *approval.Service
+	budgets   BudgetReader
 }
 
 func New(eng *engine.Service, ap *approval.Service) *Service {

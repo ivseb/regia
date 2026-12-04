@@ -101,6 +101,7 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
   let i = 0;
   for (const m of text.matchAll(re)) {
     const at = m.index ?? 0;
+    if (at < last) continue; // dentro il titolo già assorbito dal collegamento che precede
     if (at > last) out.push(text.slice(last, at));
     const key = `${k}-${i++}`;
     const [all, mention, code, image, bold, strike, italic, link, url, elKey, extraCode] = m;
@@ -161,7 +162,20 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
         </a>,
       );
     } else if (elKey) {
-      out.push(<ElementRef key={key} k={elKey} info={ctx.refs.get(elKey)} bare={ctx.compact} />);
+      const info = ctx.refs.get(elKey);
+      out.push(<ElementRef key={key} k={elKey} info={info} bare={ctx.compact} />);
+      // «MS-1 Rate attive»: se il testo che segue è già il titolo dell'elemento, il collegamento lo mostra e non lo si ripete (F80).
+      if (info?.title && !ctx.compact) {
+        const rest = text.slice(at + all.length);
+        const lead = /^[\s\-–—:]+/.exec(rest)?.[0] ?? "";
+        if (lead && rest.slice(lead.length).toLowerCase().startsWith(info.title.toLowerCase())) {
+          const end = at + all.length + lead.length + info.title.length;
+          if (!/^[\p{L}\p{N}]/u.test(text.slice(end))) {
+            last = end;
+            continue;
+          }
+        }
+      }
     } else if (extraCode) {
       out.push(<ElementRef key={key} k={extraCode} info={ctx.refs.get(extraCode)} bare={ctx.compact} />);
     } else out.push(all);

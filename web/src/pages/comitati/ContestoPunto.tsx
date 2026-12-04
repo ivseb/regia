@@ -1,0 +1,97 @@
+// Il contesto di un punto all'ordine del giorno per chi decide (verifica Voltaria, F40/F38/F50 e F24):
+// le decisioni già prese nei passi precedenti, il budget in decisione con quanto resta nell'area e gli avvisi di
+// conflitto d'interesse (internal/modules/governance/contesto.go).
+import { useT } from "../../i18n/react";
+import type { Key } from "../../i18n/core";
+import { fmtDate } from "../../i18n/format";
+import { moneyExact } from "../../money";
+import { Markdown } from "../../markdown";
+import type { AgendaItemMore, Conflict } from "../../comitatiApi";
+
+const OUTCOME: Record<string, Key> = {
+  approved: "lavoro.governance.outcome.approved",
+  approved_with_conditions: "lavoro.governance.outcome.approved_with_conditions",
+  rejected: "lavoro.governance.outcome.rejected",
+  deferred: "lavoro.governance.outcome.deferred",
+};
+const ROLE: Record<string, Key> = {
+  sponsor: "common.role.sponsor",
+  requester: "common.role.requester",
+  project_manager: "common.role.project_manager",
+};
+
+export function ContestoPunto({ it }: { it: AgendaItemMore }) {
+  const t = useT();
+  const prior = it.prior_decisions ?? [];
+  const b = it.budget;
+  if (prior.length === 0 && !b) return null;
+  const exceeds = b?.numbers_known ? b.total_cents - b.available_cents : 0;
+  return (
+    <div className="flex flex-col gap-2 pl-9 text-[12.5px]" data-testid="punto-contesto">
+      {b && (
+        <div className="flex flex-col gap-0.5 border-l-2 border-accent pl-2" data-testid="punto-budget">
+          <span>
+            <span className="font-semibold">{t("governance.sedute.budget.total", { amount: moneyExact(b.total_cents) })}</span>{" "}
+            <span className="text-muted">{t("governance.sedute.budget.version", { version: b.version, year: b.fiscal_year })}</span>
+          </span>
+          {b.numbers_known ? (
+            <>
+              <span className="tabular">
+                {b.area
+                  ? t("governance.sedute.budget.room", { area: b.area, available: moneyExact(b.available_cents), allocated: moneyExact(b.allocated_cents) })
+                  : t("governance.sedute.budget.roomNoName", { available: moneyExact(b.available_cents), allocated: moneyExact(b.allocated_cents) })}
+              </span>
+              {exceeds > 0 && <span className="font-semibold text-danger">{t("governance.sedute.budget.exceeds", { amount: moneyExact(exceeds) })}</span>}
+            </>
+          ) : (
+            !b.has_node && <span className="text-muted">{t("governance.sedute.budget.noNode")}</span>
+          )}
+        </div>
+      )}
+      {prior.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="punto-precedenti">
+          <span className="label text-muted">{t("governance.sedute.prior.title")}</span>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {prior.map((p, i) => (
+              <li key={i} className="flex flex-col gap-0.5 border-l-2 border-hair pl-2">
+                <span className="flex flex-wrap gap-x-2">
+                  <span className="font-semibold">{p.approver || p.stage}</span>
+                  <span className={p.outcome === "rejected" ? "text-danger" : ""}>{t(OUTCOME[p.outcome] ?? "lavoro.governance.outcome.approved")}</span>
+                  {p.decided_by && <span className="text-muted">{t("governance.sedute.prior.by", { name: p.decided_by })}</span>}
+                  {p.decided_at && <span className="text-muted">{fmtDate(new Date(p.decided_at), { day: "numeric", month: "short" })}</span>}
+                </span>
+                {p.conditions && <span>{t("governance.sedute.prior.conditions", { text: p.conditions })}</span>}
+                {p.note && (
+                  <span className="text-muted">
+                    <Markdown text={t("governance.sedute.prior.note", { text: p.note })} />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function roleName(c: Conflict, t: ReturnType<typeof useT>): string {
+  const k = ROLE[c.role];
+  return k ? t(k) : c.role_name.toLowerCase();
+}
+
+/** L'avviso visibile a tutti i membri: chi del comitato ha un ruolo sulla richiesta e il suggerimento di astenersi. */
+export function AvvisoConflitto({ it }: { it: AgendaItemMore }) {
+  const t = useT();
+  const cs = it.conflicts ?? [];
+  if (cs.length === 0) return null;
+  return (
+    <div role="note" className="ml-9 flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]" data-testid="avviso-conflitto">
+      <span className="font-semibold">{t("governance.sedute.conflict.title")}</span>
+      {cs.map((c) => (
+        <span key={`${c.member_id}-${c.role}`}>{t(c.is_chair ? "governance.sedute.conflict.chair" : "governance.sedute.conflict.line", { name: c.name, role: roleName(c, t) })}</span>
+      ))}
+      <span className="text-muted">{t("governance.sedute.conflict.advice")}</span>
+    </div>
+  );
+}

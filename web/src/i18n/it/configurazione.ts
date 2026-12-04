@@ -868,6 +868,8 @@ export default {
   "configurazione.audit.azione": "Azione",
   "configurazione.audit.autore": "Autore",
   "configurazione.audit.filtra": "Filtra",
+  "configurazione.audit.esporta": "Esporta in CSV",
+  "configurazione.audit.esportaAiuto": "Scarica i risultati con i filtri scelti (fino a 20.000 righe, dal più recente).",
   "configurazione.audit.nessunEventoConQuesti": "Nessun evento con questi filtri.",
   "configurazione.audit.caricamento": "Caricamento…",
   "configurazione.audit.eventiPrecedenti": "Eventi precedenti",

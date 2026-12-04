@@ -10,7 +10,7 @@
     "phases": [
       {"name": "Bozza", "category": "todo", "color": "#6B7280", "description": "Il caso si sta scrivendo."},
       {"name": "In revisione", "category": "in_progress", "color": "#0B6E8E", "description": "Passi e risultati attesi da rivedere."},
-      {"name": "Pronto", "category": "done", "color": "#3A7A1C", "description": "Il caso si può pianificare nei cicli."},
+      {"name": "Pronto", "category": "in_progress", "color": "#3A7A1C", "description": "Pronto per essere eseguito: si può pianificare nei cicli e resta modificabile."},
       {"name": "Obsoleto", "category": "cancelled", "color": "#1F2937", "off_path": true, "description": "Il caso non si esegue più; le esecuzioni passate restano."}
     ],
     "initial": "Bozza",

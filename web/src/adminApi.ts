@@ -149,6 +149,12 @@ export const adminApi = {
   memberAccess: (id: string) => call<AccessExplain>("GET", `/admin/members/${q(id)}/access`),
   setSecurity: (mfa_policy: Security["mfa_policy"]) => call<{ security: Security; sessions_closed: number }>("PUT", "/admin/security", { mfa_policy }),
 
+  /** Indirizzo del CSV dei risultati filtrati (GET /audit/export, stessi filtri e permessi della lista). */
+  auditExportUrl: (f: AuditFilter) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
+    return `/api/v1/audit/export?${p.toString()}`;
+  },
   audit: (f: AuditFilter, before?: number) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);

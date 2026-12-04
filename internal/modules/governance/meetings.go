@@ -97,6 +97,10 @@ type Item struct {
 	DecidedAt     *time.Time `json:"decided_at"`
 	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (G11, correzioni.go).
 	Corrections []Correction `json:"corrections" db:"-"`
+	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (contesto.go).
+	PriorDecisions []PriorDecision `json:"prior_decisions" db:"-"`
+	Budget         *ItemBudget     `json:"budget,omitempty" db:"-"`
+	Conflicts      []Conflict      `json:"conflicts" db:"-"`
 	// OpenApproval: senza un passo attivo dell'organo, l'approvazione in corso sulla richiesta e chi
 	// la decide (passi_aperti.go): la decisione della seduta non sposta la richiesta.
 	OpenApproval *OpenApproval `json:"open_approval,omitempty" db:"-"`
@@ -172,6 +176,7 @@ type Meeting struct {
 	CancelledBy   *string    `json:"cancelled_by"`
 	quorumSetting *int
 	localTime     time.Time
+	actor         engine.Actor
 }
 
 // head legge la seduta con l'organo e i ruoli dell'attore.
@@ -195,7 +200,7 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	if lock {
 		q += " for update of m"
 	}
-	m := &Meeting{}
+	m := &Meeting{actor: actor}
 	err := tx.QueryRow(ctx, q, id).Scan(&m.ID, &m.BodyID, &m.Body, &m.BodyKind, &m.Title, &m.ScheduledAt, &m.Location, &m.Link, &m.Status,
 		&m.ConvenedAt, &m.HeldAt, &m.ChairID, &m.Chair, &m.SecretaryID, &m.Secretary, &m.Minutes, &m.MinutesApprovedAt, &m.MinutesApprovedBy,
 		&m.MinutesHash, &m.quorumSetting, &m.localTime, &m.CancelReason, &m.CancelledAt, &m.CancelledBy)
@@ -301,6 +306,9 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 	}
 	m.Quorum.Required = quorumRequired(m.quorumSetting, m.Quorum.Voting)
 	m.Quorum.Reached = m.Quorum.Voting > 0 && m.Quorum.Present >= m.Quorum.Required
+	if err := s.fillContext(ctx, tx, m); err != nil {
+		return err
+	}
 	m.MinutesDraft = draftMinutes(m)
 	return nil
 }
@@ -672,6 +680,8 @@ type DecisionInput struct {
 	Decision   string `json:"decision"` // approved | approved_with_conditions | rejected | deferred | informational
 	Note       string `json:"note"`
 	Conditions string `json:"conditions"`
+	// ConflictConfirmed: chi registra ha confermato dopo l'avviso di conflitto d'interesse (F24): resta nell'audit.
+	ConflictConfirmed bool `json:"conflict_confirmed"`
 	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12). Senza, ogni riga
 	// di Conditions diventa una voce.
 	ConditionItems []approval.ConditionInput `json:"condition_items"`
@@ -768,7 +778,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.decision", EntityType: "meeting", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": el.ID, "decision": in.Decision, "step_id": stepID, "present": m.Quorum.Present, "required": m.Quorum.Required}}); err != nil {
+		Payload: map[string]any{"element_id": el.ID, "decision": in.Decision, "step_id": stepID, "present": m.Quorum.Present, "required": m.Quorum.Required,
+			"conflicts": conflictsOf(m, el.ID), "conflict_confirmed": in.ConflictConfirmed}}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)

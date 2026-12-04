@@ -21,7 +21,39 @@ export type Correction = {
 
 /** L'approvazione in corso sulla richiesta quando l'organo non ha un passo attivo (governance/passi_aperti.go). */
 export type OpenApproval = { stage: string; approvers: string[] };
-export type AgendaItemMore = AgendaItem & { corrections?: Correction[]; open_approval?: OpenApproval };
+/** Una decisione già presa su un passo precedente della stessa approvazione (governance/contesto.go). */
+export type PriorDecision = {
+  stage: string;
+  approver: string;
+  decided_by: string | null;
+  outcome: string;
+  note: string | null;
+  conditions: string | null;
+  decided_at: string | null;
+};
+/** Il budget in decisione e quanto resta nell'area da cui attinge. */
+export type ItemBudget = {
+  kind: string;
+  version: number;
+  fiscal_year: string;
+  total_cents: number;
+  has_node: boolean;
+  numbers_known: boolean;
+  area?: string;
+  allocated_cents: number;
+  available_cents: number;
+  others_cents: number;
+  pending_cents: number;
+};
+/** Un membro del comitato che è sponsor, richiedente o project manager del punto. */
+export type Conflict = { member_id: string; name: string; role: string; role_name: string; is_chair: boolean };
+export type AgendaItemMore = AgendaItem & {
+  corrections?: Correction[];
+  open_approval?: OpenApproval;
+  prior_decisions?: PriorDecision[];
+  budget?: ItemBudget;
+  conflicts?: Conflict[];
+};
 
 export type MeetingMore = MeetingDetail & {
   items: AgendaItemMore[];
@@ -81,8 +113,8 @@ export const comitatiApi = {
   update: (id: string, m: { body_id: string; title: string; scheduled_at: string; location: string; link: string }) => call<MeetingMore>("PATCH", mp(id), m),
   start: (id: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "held" }),
   cancel: (id: string, reason: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "cancelled", reason }),
-  decide: (id: string, element: string, decision: string, note: string, conditions: ConditionInput[]) =>
-    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, condition_items: cleanConditions(conditions) }),
+  decide: (id: string, element: string, decision: string, note: string, conditions: ConditionInput[], conflictConfirmed = false) =>
+    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, condition_items: cleanConditions(conditions), conflict_confirmed: conflictConfirmed }),
   correct: (id: string, element: string, input: CorrectionInput) => call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/correction`, input),
   conditions: (ref: string) => call<{ items: Condition[] }>("GET", `/elements/${q(ref)}/approval-conditions`),
   updateCondition: (id: string, patch: { owner_id?: string; due?: string }) => call<Condition>("PATCH", `/approval-conditions/${q(id)}`, patch),

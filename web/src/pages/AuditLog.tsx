@@ -148,6 +148,12 @@ export function AuditLog() {
           )}
         </form>
 
+        <div className="flex flex-wrap items-center gap-3">
+          <a className="btn no-underline" href={adminApi.auditExportUrl(filter)} download data-testid="esporta-audit">
+            {t("configurazione.audit.esporta")}
+          </a>
+          <span className="text-[12.5px] text-muted">{t("configurazione.audit.esportaAiuto")}</span>
+        </div>
         <ErrorNote error={page.error} />
         <ol className="m-0 flex list-none flex-col p-0">
           {items.map((it) => (
@@ -194,6 +200,7 @@ function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem
         {it.entity_id && (
           <button type="button" className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent" title={t("configurazione.audit.mostraSoloQuestaEntita")} onClick={onEntity}>
             {entityText(it.entity_type, it.entity_id, entities)}
+            <span className="text-muted/70"> · {it.entity_type}</span>
           </button>
         )}
         {payload && (

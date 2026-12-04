@@ -516,6 +516,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Governance: organi e sedute (piano, passo 9).
 	s.gov = governance.New(s.eng, s.approvals)
+	s.gov.SetBudgets(govBudgets{s.fin})
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", inTenant(s.updateBody))

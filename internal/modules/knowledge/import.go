@@ -85,7 +85,69 @@ type importNode struct {
 
 func isIndexName(base string) bool {
 	b := strings.ToLower(base)
-	return b == "index.md" || b == "readme.md"
+	return b == "index.md" || b == "readme.md" || b == "_index.md" || b == "indice.md"
+}
+
+// isFolderIndex: il file che fa da contenuto della propria cartella: index.md, README.md, indice.md o un file che
+// ha lo stesso nome della cartella («PRJ-22-casse/PRJ-22-casse.md»). Se la cartella ha già un file così, l'altro
+// resta una pagina figlia (simulazione Voltaria, F82).
+func isFolderIndex(name string) bool {
+	if path.Dir(name) == "." {
+		return false
+	}
+	base := path.Base(name)
+	return isIndexName(base) || strings.EqualFold(strings.TrimSuffix(base, path.Ext(base)), path.Base(path.Dir(name)))
+}
+
+// folderTitle è il titolo di una cartella senza pagina: conserva i trattini del nome («PRJ-22-casse»), che spesso
+// sono parte di una sigla; i trattini bassi diventano spazi.
+func folderTitle(name string) string {
+	name = strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
+	if name == "" {
+		return "Senza titolo"
+	}
+	r := []rune(name)
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
+}
+
+// naturalLess ordina «PRJ-4» prima di «PRJ-10»: le cifre contano come numeri, il resto senza badare alle maiuscole.
+func naturalLess(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	for a != "" && b != "" {
+		da, db := a[0] >= '0' && a[0] <= '9', b[0] >= '0' && b[0] <= '9'
+		if da && db {
+			i, j := 0, 0
+			for i < len(a) && a[i] >= '0' && a[i] <= '9' {
+				i++
+			}
+			for j < len(b) && b[j] >= '0' && b[j] <= '9' {
+				j++
+			}
+			na, nb := strings.TrimLeft(a[:i], "0"), strings.TrimLeft(b[:j], "0")
+			if len(na) != len(nb) {
+				return len(na) < len(nb)
+			}
+			if na != nb {
+				return na < nb
+			}
+			a, b = a[i:], b[j:]
+			continue
+		}
+		if a[0] != b[0] {
+			return a[0] < b[0]
+		}
+		a, b = a[1:], b[1:]
+	}
+	return len(a) < len(b)
+}
+
+// nodeTitle: il titolo senza intestazione: per una cartella (pagina-indice) il nome con i trattini, per un file il nome leggibile.
+func nodeTitle(n *importNode, logical string) string {
+	if n.file != "" && path.Dir(n.file) != "." && logical == path.Dir(n.file) {
+		return folderTitle(path.Base(logical))
+	}
+	return humanize(path.Base(logical))
 }
 
 func humanize(name string) string {
@@ -248,7 +310,7 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for _, name := range mdNames {
 		logical := strings.TrimSuffix(name, path.Ext(name))
 		dir := path.Dir(name)
-		if isIndexName(path.Base(name)) && dir != "." {
+		if isFolderIndex(name) {
 			if _, taken := nodes[dir]; !taken {
 				logical = dir
 			}
@@ -262,7 +324,7 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		nodes[logical] = n
 		if err != nil || !utf8.Valid(raw) {
 			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: file troppo grande o non in UTF-8, importata una pagina vuota", name))
-			n.title = humanize(path.Base(logical))
+			n.title = nodeTitle(n, logical)
 			n.skipBody = true
 			continue
 		}
@@ -274,7 +336,7 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 		}
 		if title == "" {
-			title = humanize(path.Base(logical))
+			title = nodeTitle(n, logical)
 		}
 		if o, err := strconv.Atoi(firstNonEmpty(meta["ordine"], meta["order"])); err == nil && o > 0 {
 			n.order = o
@@ -295,7 +357,7 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if n := nodes[logical]; n != nil {
 			return n
 		}
-		n := &importNode{logical: logical, title: humanize(path.Base(logical)), synth: true}
+		n := &importNode{logical: logical, title: folderTitle(path.Base(logical)), synth: true}
 		nodes[logical] = n
 		return n
 	}
@@ -337,7 +399,7 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			case a.order > 0 != (b.order > 0):
 				return a.order > 0
 			}
-			return strings.ToLower(a.logical) < strings.ToLower(b.logical)
+			return naturalLess(a.logical, b.logical)
 		})
 	}
 	var order []*importNode

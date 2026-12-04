@@ -315,7 +315,7 @@ func (s *Server) sedutaOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*gover
 }
 
 func (s *Server) getSedutaPackage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sedutaPackage, error) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sedutaPackage, error) {
 		_, pk, err := s.sedutaOf(r, p, tx)
 		return pk, err
 	})

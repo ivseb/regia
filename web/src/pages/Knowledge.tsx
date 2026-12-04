@@ -1,3 +1,4 @@
+import { proposeSpaceKey } from "../kbKey";
 import { Select } from "../select";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
@@ -279,13 +280,7 @@ function NewSpaceDialog({ onClose }: { onClose: () => void }) {
   const [touched, setTouched] = useState(false);
   const [description, setDescription] = useState("");
   const [access, setAccess] = useState<"open" | "restricted">("open");
-  const proposed = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase()
-    .split(/[^A-Z0-9]+/)
-    .filter(Boolean);
-  const auto = (proposed.length > 1 ? proposed.map((w) => w[0]).join("") : (proposed[0] ?? "").slice(0, 3)).slice(0, 10);
+  const auto = proposeSpaceKey(name);
   const create = useMutation({
     mutationFn: () => kb.createSpace({ key: touched ? key : auto, name, description, access }),
     onSuccess: (s) => {

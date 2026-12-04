@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,8 @@ import { OptionSelect } from "../select";
 import { ErrorNote } from "../ui";
 import { moneyExact } from "../money";
 import { Field } from "./budget/budget-ui";
+import { AvvisoConflitto, ContestoPunto } from "./comitati/ContestoPunto";
+import type { AgendaItemMore } from "../comitatiApi";
 import "../cabina-print.css";
 
 // Pacchetto della seduta: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle
@@ -101,6 +103,12 @@ function Reviews({ it }: { it: SedutaItem }) {
   );
 }
 
+/** Il punto ha decisioni precedenti, un budget o un avviso di conflitto da mostrare sotto la riga. */
+function hasContext(it: SedutaItem): boolean {
+  const x = it as unknown as AgendaItemMore;
+  return (x.prior_decisions?.length ?? 0) > 0 || !!x.budget || (x.conflicts?.length ?? 0) > 0;
+}
+
 function Agenda({ d }: { d: SedutaPackage }) {
   const t = useT();
   return (
@@ -121,7 +129,8 @@ function Agenda({ d }: { d: SedutaPackage }) {
         </thead>
         <tbody>
           {d.items.map((it, i) => (
-            <tr key={it.element_id} className="border-b border-hair align-top text-[13px]">
+            <Fragment key={it.element_id}>
+            <tr className={`align-top text-[13px] ${hasContext(it) ? "" : "border-b border-hair"}`}>
               <td className="py-2 pr-2 font-mono">{i + 1}</td>
               <td className="px-2 py-2">
                 <Link to="/e/$key" params={{ key: it.key }} className="font-medium text-fg no-underline hover:underline">
@@ -143,6 +152,18 @@ function Agenda({ d }: { d: SedutaPackage }) {
                 {it.outcome ? <span className="font-semibold">{t(`lavoro.governance.outcome.${it.outcome}` as Key)}</span> : <span className="text-muted">{t("lavoro.cabina.pack.pending")}</span>}
               </td>
             </tr>
+            {hasContext(it) && (
+              <tr className="border-b border-hair">
+                <td />
+                <td colSpan={7} className="pb-3">
+                  <div className="sticky left-0 -ml-9 flex max-w-[min(56rem,calc(100vw-2.5rem))] flex-col gap-2">
+                    <AvvisoConflitto it={it as unknown as AgendaItemMore} />
+                    <ContestoPunto it={it as unknown as AgendaItemMore} />
+                  </div>
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
           {d.items.length === 0 && (
             <tr>

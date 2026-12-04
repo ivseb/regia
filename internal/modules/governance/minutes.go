@@ -75,6 +75,9 @@ func draftMinutes(m *Meeting) string {
 			amount = " (" + euro(it.AmountCents) + ")"
 		}
 		fmt.Fprintf(&b, "%d. %s %s%s\n", i+1, it.Key, it.Title, amount)
+		if len(it.Conflicts) > 0 {
+			fmt.Fprintf(&b, "   Avviso di conflitto d'interesse: %s.\n", conflictLine(it.Conflicts))
+		}
 		if it.Outcome == nil {
 			b.WriteString("   Non discusso: torna alla prossima seduta.\n")
 			continue

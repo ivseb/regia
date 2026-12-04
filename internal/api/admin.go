@@ -107,6 +107,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/admin/security", adminSession(s.adminSetSecurity))
 
 	mux.HandleFunc("GET /api/v1/audit/verify", can(rbac.AuditRead, s.auditVerify))
+	mux.HandleFunc("GET /api/v1/audit/export", can(rbac.AuditRead, s.auditExport))
 
 	s.mfaRoutes(mux)
 	s.webhookRoutes(mux)
