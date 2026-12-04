@@ -59,7 +59,7 @@ export default {
   "scheda.req.rankBudget": "budget {budget}, cumulato fin qui {cumulative}",
   "scheda.req.rankOut": "fuori graduatoria",
   "scheda.req.rankPinned": "posizione forzata a mano",
-  "scheda.req.openRanking": "Apri la graduatoria",
+  "scheda.req.openRanking": "Apri il Portafoglio",
   "scheda.req.area": "Area e stanziamento",
   "scheda.req.areaPos": "{unit}: {position} di {total}",
   "scheda.req.areaPeriod": "periodo {period}",

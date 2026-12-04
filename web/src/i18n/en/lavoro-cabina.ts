@@ -17,11 +17,11 @@ export default {
   "lavoro.cabina.plafond": "Fiscal-year budget {name}: {envelope} · allocated {allocated} · remaining {residual}",
   "lavoro.cabina.src.allocation": "Remaining allocation of {unit}, {period}: {amount}.",
   "lavoro.cabina.src.fiscalYear": "Budget of fiscal year {name}, linked to Finance.",
-  "lavoro.cabina.src.plafond": "Starting from the remaining budget of fiscal year {name} ({amount}): the ranking isn't linked to Finance yet.",
+  "lavoro.cabina.src.plafond": "Starting from the remaining budget of fiscal year {name} ({amount}): the Portfolio isn't linked to Finance yet.",
   "lavoro.cabina.src.manual": "Value set by hand.",
   "lavoro.cabina.src.simulation": "Simulation: the saved budget doesn't change.",
   "lavoro.cabina.src.none": "No budget: type one or link a fiscal year in Finance.",
-  "lavoro.cabina.src.link": "Link the ranking to the budget",
+  "lavoro.cabina.src.link": "Link the Portfolio to the budget",
   "lavoro.cabina.src.usePlafond": "Use the remaining budget ({amount})",
 
   "lavoro.cabina.stat.inside": "Inside",

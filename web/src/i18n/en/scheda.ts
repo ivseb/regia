@@ -58,7 +58,7 @@ export default {
   "scheda.req.rankBudget": "budget {budget}, {cumulative} cumulative so far",
   "scheda.req.rankOut": "not in the ranking",
   "scheda.req.rankPinned": "position set by hand",
-  "scheda.req.openRanking": "Open the ranking",
+  "scheda.req.openRanking": "Open the Portfolio",
   "scheda.req.area": "Area and allocation",
   "scheda.req.areaPos": "{unit}: {position} of {total}",
   "scheda.req.areaPeriod": "period {period}",

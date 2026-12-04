@@ -29,6 +29,19 @@ FIRMA=$(req_key "firma digitale"); NIS2=$(req_key "incidenti significativi"); DO
 FY26=$(call admin POST /api/v1/finance/fiscal-years '{"name":"2026","start_date":"2026-01-01","end_date":"2026-12-31","envelope_cents":120000000}' | py 'd["id"]')
 FY27=$(call admin POST /api/v1/finance/fiscal-years '{"name":"2027","start_date":"2027-01-01","end_date":"2027-12-31","envelope_cents":60000000}' | py 'd["id"]')
 
+# Un nodo di budget per l'unità «IT Operations» in ogni esercizio: le sue richieste senza budget (es. il data
+# warehouse) ricevono il nodo proposto dall'unità richiedente, e «Prepara il budget» mostra «Attinge da…».
+UNIT_IT=$(call admin GET /api/v1/org/units | py 'next((u["id"] for u in d["items"] if u["name"]=="IT Operations"), "")')
+if [ -n "$UNIT_IT" ]; then
+  for fy in "$FY26 15000000" "$FY27 10000000"; do
+    set -- $fy
+    PER=$(call admin GET "/api/v1/budget/periods?fiscal_year_id=$1" | py 'd["items"][0]["id"]+" "+d["items"][0]["status"]+" "+str(d["items"][0]["root_id"])')
+    set -- $1 $2 $PER
+    [ "$4" = "planning" ] && call admin POST /api/v1/budget/periods/$3/open >/dev/null
+    call admin POST /api/v1/budget/allocations "{\"period_id\":\"$3\",\"parent_id\":\"$5\",\"org_unit_id\":\"$UNIT_IT\",\"amount_cents\":$2}" >/dev/null
+  done
+fi
+
 # Budget: bozza → invio (politica @budget) → decisioni: sponsor fino a 50 k€, poi PMO, oltre 250 k€ il comitato.
 budget() { # $1 chiave, $2 esercizio, $3 righe JSON → id della bozza
   call admin POST /api/v1/finance/budgets "{\"element\":\"$1\",\"fiscal_year_id\":\"$2\",\"note\":\"Proposta iniziale\",\"lines\":$3}" | py 'd["id"]'

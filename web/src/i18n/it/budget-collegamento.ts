@@ -40,5 +40,5 @@ export default {
   "budget.reqlink.title": "Budget e nodo da cui attinge",
   "budget.reqlink.budget": "Budget {year} · {version}",
   "budget.reqlink.open": "Apri in Finanza",
-  "budget.reqlink.empty": "Questa richiesta non ha ancora un budget: si crea in Finanza, e lì si sceglie anche il nodo da cui attinge.",
+  "budget.reqlink.empty": "Questa richiesta non ha ancora un budget: con «Prepara il budget» lo crei, e il nodo da cui attinge viene proposto dall'unità richiedente (si può cambiare).",
 } satisfies Source;

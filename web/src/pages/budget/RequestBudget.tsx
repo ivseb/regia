@@ -10,7 +10,8 @@ import { ErrorNote } from "../../ui";
 import { useRefreshElement } from "../ElementSections";
 import { Field, mny, useCurrency } from "./budget-ui";
 
-export function RequestBudget({ detail }: { detail: ElementDetail }) {
+/** `hasBudget`: la richiesta ha già un budget in vigore, che mostra il suo «Attinge da»: la proposta non si ripete. */
+export function RequestBudget({ detail, hasBudget }: { detail: ElementDetail; hasBudget?: boolean }) {
   const t = useT();
   const cur = useCurrency();
   const d = detail.demand;
@@ -55,7 +56,7 @@ export function RequestBudget({ detail }: { detail: ElementDetail }) {
           )}
         </Field>
       </div>
-      {unit && period && (
+      {unit && period && !hasBudget && (
         <p className="m-0 text-[12.5px] text-muted" data-proposed={proposed ? "yes" : "no"}>
           {proposed
             ? t("budget.request.proposed", { name: proposed.label, amount: mny(proposed.residual_cents, cur) })
