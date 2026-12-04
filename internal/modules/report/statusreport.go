@@ -277,7 +277,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	for _, r := range out.Items {
 		r.CanEdit = out.CanEdit && r.Status == "draft"
-		r.CanAcknowledge = ack && r.Status == "submitted" && r.AcknowledgedAt == nil && (r.AuthorID == nil || *r.AuthorID != actor.MemberID)
+		r.CanAcknowledge = ack && r.Status == "submitted" && r.AcknowledgedAt == nil && (r.AuthorID == nil || *r.AuthorID != actor.MemberID || engine.ActsAsAdmin(actor))
 		if err := s.redactProject(ctx, tx, actor, r); err != nil {
 			return nil, err
 		}
@@ -343,7 +343,7 @@ func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	if err != nil {
 		return nil, err
 	}
-	r.CanAcknowledge = ack && r.Status == "submitted" && r.AcknowledgedAt == nil && (r.AuthorID == nil || *r.AuthorID != actor.MemberID)
+	r.CanAcknowledge = ack && r.Status == "submitted" && r.AcknowledgedAt == nil && (r.AuthorID == nil || *r.AuthorID != actor.MemberID || engine.ActsAsAdmin(actor))
 	return r, s.redactProject(ctx, tx, actor, r)
 }
 
@@ -725,6 +725,13 @@ func (s *Service) Acknowledge(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, engine.InvalidCode("validation.report.status_not_awaiting", "status", "il report non è in attesa di presa visione")
 		}
 		return nil, engine.ErrForbidden
+	}
+	// Chi amministra l'organizzazione prende visione d'ufficio anche del report che ha scritto lui (engine/ufficio.go).
+	if r.AuthorID != nil && *r.AuthorID == actor.MemberID {
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "status_report.acknowledge_own", ElementID: r.ElementID,
+			InPlaceOf: "lo sponsor o il PMO", NeedReason: true}); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `update status_reports set acknowledged_by = $2, acknowledged_at = now() where id = $1`, id, actor.MemberID); err != nil {
 		return nil, err

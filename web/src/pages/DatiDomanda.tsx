@@ -122,7 +122,10 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   });
   if (!d) return null;
   // Dati bloccati nella fase della richiesta (blocchi per fase): in sola lettura, con il motivo e il rimedio.
-  const locks: Record<string, FieldLock> = (d as typeof d & { locks?: Record<string, FieldLock> }).locks ?? {};
+  // Chi amministra li modifica lo stesso, d'ufficio (engine/ufficio.go): non sono bloccati per lui, una nota lo dice.
+  const allLocks: Record<string, FieldLock> = (d as typeof d & { locks?: Record<string, FieldLock> }).locks ?? {};
+  const locks = Object.fromEntries(Object.entries(allLocks).filter(([, l]) => !l.by_admin)) as Record<string, FieldLock>;
+  const adminLocks = Object.values(allLocks).filter((l) => l.by_admin);
   const lk = (...keys: string[]) => keys.map((k) => locks[k]).find(Boolean);
   const notes = [...new Map(Object.values(locks).map((l) => [l.until, l])).values()];
   const refKey = detail.element.key || detail.element.id;
@@ -210,6 +213,11 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
       <SectionTitle aside={<EditLink on={canEdit && !editing} onClick={open} />}>
         {t("lavoro.elementsections.demandData")}
       </SectionTitle>
+      {adminLocks.length > 0 && canEdit && (
+        <p className="m-0 border-l-[3px] border-flag pl-3 text-[12.5px]" data-testid="dati-ufficio">
+          {t("ufficio.campo.notes", { names: adminLocks.map((l) => l.name).join(", ") })}
+        </p>
+      )}
       {detail.element.type === "business_request" && (
         <PropostaBlocchiElemento elementKey={refKey} typeKey={detail.element.type} typeName={detail.element.type_name} />
       )}

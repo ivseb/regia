@@ -266,7 +266,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	}); err != nil {
 		return nil, err
 	}
-	reader := Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}
+	reader := readBack(actor)
 	if actor.MemberID == "" {
 		reader = SystemReader // creato da un'automazione a tempo: nessun membro
 	}
@@ -315,7 +315,19 @@ func (s *Service) CheckEditableByID(ctx context.Context, tx pgx.Tx, actor Actor,
 	if err != nil {
 		return err
 	}
-	return s.CheckEditable(ctx, tx, el)
+	return s.checkEditableFor(ctx, tx, actor, el)
+}
+
+// checkEditableFor è CheckEditable per una persona: chi amministra l'organizzazione modifica d'ufficio anche
+// un elemento chiuso o una richiesta in approvazione (ufficio.go); la storia lo segna una volta.
+func (s *Service) checkEditableFor(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) error {
+	err := s.CheckEditable(ctx, tx, el)
+	var ve *ValidationError
+	if err == nil || !ActsAsAdmin(actor) || !errors.As(err, &ve) {
+		return err
+	}
+	return RecordByAdmin(ctx, tx, actor, ByAdmin{Action: "element.edit_locked", ElementID: el.ID, Once: true,
+		Extra: map[string]any{"why": ve.Code}})
 }
 
 func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput) (*Element, error) {
@@ -349,7 +361,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 			return nil, ErrConflict
 		}
 		if in.Manual {
-			if err := s.CheckEditable(ctx, tx, el); err != nil {
+			if err := s.checkEditableFor(ctx, tx, actor, el); err != nil {
 				return nil, err
 			}
 		}
@@ -386,10 +398,11 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields); err != nil {
 			return nil, err
 		}
-		// Campi bloccati dopo la fase (fields_blocchi.go): per tutti, amministratore compreso; le regole
-		// del processo invece scrivono.
+		// Campi bloccati dopo la fase (fields_blocchi.go): per tutti tranne chi amministra, che li modifica
+		// d'ufficio (LockedByAdmin); le regole del processo invece scrivono.
 		if !byRule {
-			if err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields))); err != nil {
+			err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))
+			if err := LockedByAdmin(ctx, tx, actor, el, err, false); err != nil {
 				return nil, err
 			}
 		}
@@ -481,7 +494,8 @@ func (s *Service) CheckUpdate(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 	if err != nil {
 		return err
 	}
-	if err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields))); err != nil {
+	err = s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))
+	if err := LockedByAdmin(ctx, tx, actor, el, err, true); err != nil {
 		return err
 	}
 	return s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields)

@@ -289,7 +289,15 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, engine.InvalidCode("validation.grc.evidence_only_draft", "status", "si valida solo un'evidenza in bozza")
 	}
 	if r.createdBy != "" && r.createdBy == actor.MemberID {
-		return nil, engine.Required("validated_by", "chi ha caricato l'evidenza non la può validare: serve un'altra persona")
+		if !engine.ActsAsAdmin(actor) {
+			return nil, engine.Required("validated_by", "chi ha caricato l'evidenza non la può validare: serve un'altra persona")
+		}
+		// Chi amministra l'organizzazione valida d'ufficio anche la sua evidenza, con la motivazione
+		// (engine/ufficio.go): la separazione dei compiti cede, la storia lo dice.
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "evidence.validate_own", ElementID: id,
+			InPlaceOf: "un'altra persona (chi carica non valida)", NeedReason: true}); err != nil {
+			return nil, err
+		}
 	}
 	if r.kind == "attachment" && len(r.attachments) == 0 {
 		return nil, engine.InvalidCode("validation.grc.evidence_no_attachments", "attachments", "allega almeno un file prima di validare")
@@ -622,7 +630,7 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		ValidFrom: r.validFrom, ValidUntil: r.validUntil, ValidatedBy: validatedBy, ValidatedAt: r.validatedAt, Signature: r.signature}
 	v := &EvidenceView{EvidenceRef: m.evRef(ev), Note: r.body, URL: r.url, Source: r.source, Collector: r.collector, ValidFrom: r.validFrom,
 		ValidatedAt: r.validatedAt, Signature: r.signature, CreatedBy: createdBy, Linked: linked, Attachments: len(r.attachments),
-		Can: EvidenceCan{Validate: actor.Has(PermAdmin) && r.status == "draft" && r.createdBy != actor.MemberID,
+		Can: EvidenceCan{Validate: actor.Has(PermAdmin) && r.status == "draft" && (r.createdBy != actor.MemberID || engine.ActsAsAdmin(actor)),
 			Reject: actor.Has(PermAdmin) && r.status == "draft", Revoke: actor.Has(PermAdmin) && r.status == "valid"}}
 	var ext *string
 	if err := tx.QueryRow(ctx, "select external_ref, status_note from ext_evidence where element_id = $1", id).Scan(&ext, &v.StatusNote); err != nil {

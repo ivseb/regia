@@ -140,7 +140,7 @@ func isRequestApprover(ctx context.Context, tx pgx.Tx, actor, memberID, week str
 // mayDecideWeek: chi può approvare o respingere la settimana inviata.
 func mayDecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor, memberID, week string) (bool, error) {
 	if actor.MemberID == memberID {
-		return false, nil
+		return engine.ActsAsAdmin(actor), nil // la propria: solo d'ufficio, da amministratore
 	}
 	if canAdminTime(actor) {
 		return true, nil

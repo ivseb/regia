@@ -403,6 +403,14 @@ export function describe(
     case "created":
       return hn(`created.${s(added?.type)}`) ?? h("created.element");
     case "state":
+      // Scavalcati d'ufficio i controlli non superati (engine/transitions.go).
+      if (added?.by_admin && Array.isArray(added?.gates_overridden))
+        return t("ufficio.history.state", {
+          from: s(removed?.name ?? "?"),
+          to: s(added?.name ?? "?"),
+          gates: (added.gates_overridden as unknown[]).map(s).join("; "),
+          comment: s(added?.comment ?? ""),
+        });
       if (added?.withdrawn) return t("ritiro.stateWithdrawn", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       if (added?.corrected) return h("stateCorrected", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
       return added?.comment
@@ -597,9 +605,20 @@ export function describe(
       return h("release", { env: s(added?.environment ?? h("production")), service: s(added?.service ?? ""), version: s(added?.version ?? "") }).trim();
     case "schedule":
       return h("schedule");
+    case "by_admin":
+      return byAdminLine(t, field, added);
     case "import":
       return h("import", { sprint: s(added?.sprint ?? ""), source: s(added?.source ?? h("otherTool")) }).trim();
     default:
       return words(kind);
   }
+}
+
+/** Un'azione d'ufficio di chi amministra (engine/ufficio.go): cosa ha fatto, al posto di chi, e perché. */
+function byAdminLine(t: ReturnType<typeof useT>, action: string | null, added: Record<string, unknown> | null): string {
+  const a = (action ?? "").startsWith("field.locked.") ? "field.locked" : action ?? "";
+  const what = lookup(`ufficio.azione.${a}`) ?? t("ufficio.azione.generic");
+  const who = typeof added?.in_place_of === "string" ? added.in_place_of : "";
+  const line = who ? t("ufficio.history.line", { action: what, who }) : t("ufficio.history.lineNoWho", { action: what });
+  return typeof added?.reason === "string" && added.reason ? t("ufficio.history.reason", { line, reason: added.reason }) : line;
 }

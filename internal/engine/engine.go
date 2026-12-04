@@ -102,6 +102,8 @@ type Hooks struct {
 	Actions         map[string]actionDef // azioni delle regole registrate dai moduli
 	// Warnings: avvisi dei moduli sui passaggi delle persone (avvisi_passaggio.go).
 	Warnings []TransitionWarningFunc
+	// GateItems: chi sa dire cosa blocca un cancello e chi deve agire (cancelli_chi.go).
+	GateItems []GateItemsFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione

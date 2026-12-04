@@ -88,6 +88,14 @@ type Can struct {
 	IsTeam      bool     `json:"is_team"`
 	IsOwner     bool     `json:"is_owner"`
 	ReadOnlyWhy string   `json:"read_only_reason,omitempty"`
+	// Who: chi agisce nello stadio attuale, in parole («il team Sicurezza: Giulia Sala»), per spiegare a chi
+	// non può agire chi lo fa.
+	Who string `json:"who,omitempty"`
+	// ByAdmin: chi guarda amministra l'organizzazione e i suoi poteri qui vengono solo da quello: agisce
+	// d'ufficio al posto di Who (o del team, per l'esito). La scheda lo avvisa.
+	ByAdmin bool `json:"by_admin,omitempty"`
+	// TeamWho: il team che esamina e decide, in parole (per «decidi d'ufficio al posto di …»).
+	TeamWho string `json:"team_who,omitempty"`
 }
 
 // View è tutto ciò che serve alla pagina della valutazione.
@@ -126,6 +134,19 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	v := &View{Element: el, Outcomes: r.Outcomes}
 	if v.Transitions, err = s.eng.Available(ctx, tx, actor, el); err != nil {
 		return nil, err
+	}
+	// Chi amministra vede anche i passaggi riservati agli altri ruoli («Invia al team», «Prendi in carico»):
+	// li forza d'ufficio con la motivazione (engine/riservati.go).
+	if engine.ActsAsAdmin(actor) {
+		held, err := s.eng.Reserved(ctx, tx, actor, el)
+		if err != nil {
+			return nil, err
+		}
+		for _, h := range held {
+			if h.Override {
+				v.Transitions = append(v.Transitions, h)
+			}
+		}
 	}
 	if v.Phases, v.Process, err = s.eng.Phases(ctx, tx, el); err != nil {
 		return nil, err
@@ -268,8 +289,31 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	case StageCancelled:
 		v.Can.ReadOnlyWhy = "valutazione annullata"
 	}
-	if r.Stage == StageExam && !p.team && v.Can.ReadOnlyWhy == "" {
+	if r.Stage == StageExam && !p.team && !p.admin && v.Can.ReadOnlyWhy == "" {
 		v.Can.ReadOnlyWhy = "in esame dal team " + r.Team
+	}
+	// Chi agisce, e l'amministratore che lo fa d'ufficio.
+	if r.Stage != StageConcluded && r.Stage != StageCancelled {
+		who, err := s.stageActors(ctx, tx, r)
+		if err != nil {
+			return nil, err
+		}
+		team, err := s.teamActors(ctx, tx, r)
+		if err != nil {
+			return nil, err
+		}
+		v.Can.Who, v.Can.TeamWho = who.Who, team.Who
+		if p.admin {
+			own := p.owner || p.team || p.lead || len(p.sections) > 0
+			v.Can.ByAdmin = !own
+			v.Can.AnswerAll, v.Can.Sections, v.Can.Assign = true, []string{}, true
+			if r.Stage == StageExam {
+				v.Can.Prescribe, v.Can.Decide = true, true
+			}
+			if r.Stage == StageSubmitted {
+				v.Can.ReadOnlyWhy = ""
+			}
+		}
 	}
 	v.Highlights = def.Highlights()
 	if v.AIProposals, err = aiProposals(ctx, tx, r.ID, actor.MemberID); err != nil {

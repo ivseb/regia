@@ -183,4 +183,5 @@ export default {
   "configurazione.audit.action.exception.rejected": "Exception rejected",
   "configurazione.audit.action.exception.expired": "Exception expired",
   "configurazione.audit.action.exception.revoked": "Exception revoked",
+  "configurazione.audit.action.admin.by_admin": "Administrator action on someone's behalf",
 } satisfies Translation<typeof it>;

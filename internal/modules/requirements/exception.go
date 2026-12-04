@@ -532,13 +532,26 @@ func (s *Service) UpdateException(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{RoleRequester}); err != nil {
+	ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{RoleRequester})
+	if err != nil {
 		return nil, err
-	} else if !ok {
+	}
+	if !ok && !engine.ActsAsAdmin(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if x.Stage != "draft" {
 		return nil, engine.InvalidCode("validation.requirements.waiver_only_draft", "stage", "si modifica solo una deroga in bozza")
+	}
+	if !ok {
+		// Chi amministra l'organizzazione modifica d'ufficio la deroga di un altro (engine/ufficio.go).
+		ids, names, err := engine.RoleHolders(ctx, tx, el.ID, []string{RoleRequester})
+		if err != nil {
+			return nil, err
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "exception.edit", ElementID: el.ID, Once: true,
+			InPlaceOf: engine.InPlaceOfRole(names, "chi ha chiesto la deroga"), Members: ids}); err != nil {
+			return nil, err
+		}
 	}
 	st, err := loadSettings(ctx, tx)
 	if err != nil {
@@ -623,7 +636,7 @@ func (s *Service) ExceptionView(ctx context.Context, tx pgx.Tx, actor engine.Act
 		Reason: x.Reason, RiskLevel: x.RiskLevel, RiskName: riskName(st, x.RiskLevel), RiskScore: x.RiskScore, Compensating: x.Compensating,
 		ExpiresOn: x.ExpiresOn.Format(time.DateOnly), DaysLeft: int(x.ExpiresOn.Sub(s.today()).Hours() / 24), Stage: x.Stage, Phase: x.Phase,
 		RequestedBy: x.RequestedByName, ApprovedAt: x.ApprovedAt, ClosedAt: x.ClosedAt, Settings: st,
-		Can: map[string]bool{"edit": requester && x.Stage == "draft"}}, nil
+		Can: map[string]bool{"edit": (requester || engine.ActsAsAdmin(actor)) && x.Stage == "draft", "by_admin": !requester && engine.ActsAsAdmin(actor)}}, nil
 }
 
 func (s *Service) exceptionFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {

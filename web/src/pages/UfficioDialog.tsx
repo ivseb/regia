@@ -1,0 +1,60 @@
+// Il dialogo unico della motivazione d'ufficio (web/src/ufficio.ts, internal/engine/ufficio.go): quando chi
+// amministra agisce al posto di qualcuno e il server chiede perché, lo dice in chiaro («stai agendo d'ufficio
+// al posto di …») e raccoglie la motivazione, che resta nella storia e arriva a chi avrebbe dovuto agire.
+import { useEffect, useRef, useState } from "react";
+import { setByAdminAsker } from "../ufficio";
+import { useT } from "../i18n/react";
+import { Dialog } from "./work-ui";
+
+export function UfficioDialog() {
+  const t = useT();
+  const [who, setWho] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const resolver = useRef<((r: string | null) => void) | null>(null);
+  useEffect(() => {
+    setByAdminAsker(
+      (w) =>
+        new Promise<string | null>((resolve) => {
+          resolver.current?.(null);
+          resolver.current = resolve;
+          setReason("");
+          setWho(w);
+        }),
+    );
+    return () => setByAdminAsker(null);
+  }, []);
+  const close = (r: string | null) => {
+    resolver.current?.(r);
+    resolver.current = null;
+    setWho(null);
+  };
+  if (who === null) return null;
+  return (
+    <Dialog title={t("ufficio.dialog.title")} onClose={() => close(null)}>
+      <form
+        className="flex flex-col gap-3"
+        data-testid="ufficio-dialogo"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (reason.trim()) close(reason.trim());
+        }}
+      >
+        <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]">
+          {who ? t("ufficio.dialog.inPlaceOf", { who }) : t("ufficio.dialog.generic")}
+        </p>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("ufficio.dialog.reason")}</span>
+          <textarea className="field min-h-20" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary touch-44" disabled={!reason.trim()}>
+            {t("ufficio.dialog.go")}
+          </button>
+          <button type="button" className="btn touch-44" onClick={() => close(null)}>
+            {t("ufficio.dialog.cancel")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

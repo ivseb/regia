@@ -833,7 +833,8 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if in.Member == actor.MemberID {
+	own := in.Member == actor.MemberID
+	if own && !engine.ActsAsAdmin(actor) {
 		return nil, engine.InvalidCode("validation.work.own_timesheet", "member", "non puoi decidere il tuo stesso timesheet")
 	}
 	w := week.Format(time.DateOnly)
@@ -871,6 +872,19 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	comment := strings.TrimSpace(in.Comment)
 	if !in.Approve && comment == "" {
 		return nil, engine.Required("comment", "per respingere indica il motivo")
+	}
+	// Chi amministra l'organizzazione decide d'ufficio anche la propria settimana, con la motivazione
+	// (engine/ufficio.go); la stessa motivazione passa al motore delle approvazioni.
+	if own {
+		reason := comment
+		if reason == "" {
+			reason = engine.ByAdminReasonOf(ctx)
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "timesheet.decide_own", InPlaceOf: "chi approva i timesheet",
+			Reason: reason, NeedReason: true, Extra: map[string]any{"week": w, "approve": in.Approve}}); err != nil {
+			return nil, err
+		}
+		ctx = engine.WithByAdminReason(ctx, reason)
 	}
 	status := "approved"
 	if !in.Approve {

@@ -84,7 +84,7 @@ func params(m map[string]any) map[string]any {
 }
 
 // Blocchi per fase dei dati della richiesta (processo di partenza): dall'Approvazione in poi stima,
-// obbligo, scadenza normativa, driver e unità sono bloccati per tutti, amministratore compreso; il
+// obbligo, scadenza normativa, driver e unità sono bloccati per tutti (l'amministratore li cambia d'ufficio); il
 // rifiuto dice perché e che cosa fare. Dopo «Correggi la fase» in Prioritizzazione si cambiano di nuovo,
 // e la richiesta ripassa dall'approvazione. I ruoli restano modificabili.
 func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
@@ -104,11 +104,22 @@ func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
 	if d, _ := got["detail"].(string); !strings.Contains(d, "Correggi la fase") || !strings.Contains(d, "Prioritizzazione") {
 		t.Fatalf("il messaggio non dice che cosa fare: %q", d)
 	}
-	// L'amministratore non scavalca il blocco.
-	if got := patch(e.admin, map[string]any{"driver": "risk"}, http.StatusUnprocessableEntity); got["code"] != "validation.field_locked" || got["field"] != "driver" {
-		t.Fatalf("driver cambiato dall'amministratore: %v", got)
+	// Chi non amministra resta fermo anche sugli altri dati; l'amministratore li cambia d'ufficio
+	// (engine/ufficio.go): la storia lo dice, una volta per dato.
+	if got := patch(e.dm, map[string]any{"driver": "risk"}, http.StatusUnprocessableEntity); got["code"] != "validation.field_locked" || got["field"] != "driver" {
+		t.Fatalf("driver cambiato dal demand manager: %v", got)
 	}
-	patch(e.admin, map[string]any{"is_mandatory": true, "reason": "norma"}, http.StatusUnprocessableEntity)
+	patch(e.admin, map[string]any{"driver": "risk"}, http.StatusNoContent)
+	patch(e.admin, map[string]any{"driver": "efficiency"}, http.StatusNoContent)
+	byAdmin := 0
+	for _, a := range e.dm.do("GET", "/api/v1/elements/"+id+"/activity", nil, http.StatusOK)["items"].([]any) {
+		if m := a.(map[string]any); m["kind"] == "by_admin" && m["field_key"] == "field.locked.driver" {
+			byAdmin++
+		}
+	}
+	if byAdmin != 1 {
+		t.Fatalf("driver cambiato d'ufficio: %d voci nella storia, attesa una", byAdmin)
+	}
 	// Lo stesso valore non è una modifica; la data desiderata non è bloccata.
 	patch(e.dm, map[string]any{"estimate_high_cents": 4_000_000, "desired_date": "2027-05-01"}, http.StatusNoContent)
 
@@ -176,7 +187,7 @@ func TestBlocchiFaseCampoPersonalizzato(t *testing.T) {
 	version := func() any {
 		return e.admin.do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)["element"].(map[string]any)["version"]
 	}
-	got := e.admin.do("PATCH", "/api/v1/elements/"+id, map[string]any{"version": version(), "fields": map[string]any{"fornitore_preferito": "Acme"}}, http.StatusUnprocessableEntity)
+	got := e.dm.do("PATCH", "/api/v1/elements/"+id, map[string]any{"version": version(), "fields": map[string]any{"fornitore_preferito": "Acme"}}, http.StatusUnprocessableEntity)
 	if got["code"] != "validation.field_locked" || got["field"] != "fornitore_preferito" || params(got)["until"] != "Valutazione" {
 		t.Fatalf("campo bloccato: %v", got)
 	}

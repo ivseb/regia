@@ -21,6 +21,10 @@ type TransitionOpts struct {
 	// motivazione come sempre) ma con l'autorità della versione pubblicata del processo: non
 	// servono i ruoli del passaggio né i permessi di chi ha causato l'evento.
 	Rule bool
+	// Override: chi amministra l'organizzazione scavalca d'ufficio i controlli non superati (cancelli,
+	// campi obbligatori della fase, blocchi dei moduli) con la motivazione (ufficio.go). Senza, anche
+	// l'amministratore riceve l'errore del cancello: scavalcarlo è una scelta esplicita.
+	Override bool
 }
 
 // Transition porta l'elemento nello stato "to" se il workflow lo consente.
@@ -146,8 +150,19 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 			failed = append(failed, msg)
 		}
 	}
+	// Scavalcare i controlli d'ufficio (ufficio.go): solo chi amministra, solo una persona, con la motivazione.
+	var overridden []string
 	if len(failed) > 0 {
-		return nil, invalid("gate", "%s", strings.Join(failed, "; "))
+		if !o.Override || o.System || o.Rule || !ActsAsAdmin(actor) {
+			return nil, invalid("gate", "%s", strings.Join(failed, "; "))
+		}
+		if comment == "" {
+			comment = ByAdminReasonOf(ctx)
+		}
+		if comment == "" {
+			return nil, ErrByAdminReason("")
+		}
+		overridden = failed
 	}
 	if err := writeState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
 		return nil, err
@@ -160,6 +175,12 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if override {
 		added["override"] = true // forzato da chi amministra: il passaggio spettava a un ruolo che non ha
 	}
+	if override || len(overridden) > 0 {
+		added["by_admin"] = true // d'ufficio (ufficio.go)
+	}
+	if len(overridden) > 0 {
+		added["gates_overridden"] = overridden
+	}
 	if run, ok := RunOf(ctx); ok && o.Rule {
 		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola
 	}
@@ -170,13 +191,19 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if override {
 		payload["override"] = true
 	}
+	if override || len(overridden) > 0 {
+		payload["by_admin"] = true
+	}
+	if len(overridden) > 0 {
+		payload["gates_overridden"] = overridden
+	}
 	if o.System {
 		payload["system"] = true
 	}
 	if len(gates) > 0 {
 		payload["gates"] = gates
 	}
-	if (len(warnings) > 0 || override) && comment != "" {
+	if (len(warnings) > 0 || override || len(overridden) > 0) && comment != "" {
 		payload["reason"] = comment
 	}
 	if o.Rule {
@@ -185,6 +212,12 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if err := audit.Append(ctx, tx, audit.Event{Action: "element.transition", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
+	}
+	// Cancelli scavalcati d'ufficio: chi doveva sbloccarli (le voci dei cancelli, cancelli_chi.go) lo sa.
+	if len(overridden) > 0 {
+		if err := notifyGateOverride(ctx, tx, actor, el.ID, gates, comment); err != nil {
+			return nil, err
+		}
 	}
 	// Gli osservatori sanno del cambio di fase (chi lo fa escluso). Categoria della fase di arrivo e
 	// ritorno alla prima fase servono al portale per dire «È tornata da te», «Approvata», «Respinta».
@@ -215,7 +248,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if o.Rule {
 		return s.Get(ctx, tx, SystemReader, el.ID)
 	}
-	return s.Get(ctx, tx, Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, el.ID)
+	return s.Get(ctx, tx, readBack(actor), el.ID)
 }
 
 // writeState scrive la fase dell'elemento: la data di chiusura si fissa entrando in una fase finale
@@ -266,6 +299,9 @@ type TransitionView struct {
 	// Override: chi amministra lo forza, con motivazione. Roles: a chi spetta, da leggere.
 	Override bool   `json:"override,omitempty"`
 	Roles    string `json:"roles,omitempty"`
+	// CanOverride: il passaggio è bloccato (Blocked) ma chi guarda amministra l'organizzazione e può
+	// scavalcare i controlli d'ufficio, con la motivazione (TransitionOpts.Override, ufficio.go).
+	CanOverride bool `json:"can_override,omitempty"`
 }
 
 // Available elenca i passaggi che l'attore può avviare dallo stato attuale, con l'esito dei gate.
@@ -342,6 +378,7 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 				v.Blocked = append(v.Blocked, msg)
 			}
 		}
+		v.CanOverride = len(v.Blocked) > 0 && ActsAsAdmin(actor)
 		return v, nil
 	}
 	type heldTr struct {

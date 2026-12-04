@@ -491,7 +491,8 @@ func mayScore(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Ele
 	if v == nil || el.StateCategory == "done" || el.StateCategory == "cancelled" {
 		return false, nil
 	}
-	return engine.HasRole(ctx, tx, el.ID, actor.MemberID, v.Definition.ScorerRoles)
+	ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, v.Definition.ScorerRoles)
+	return ok || engine.ActsAsAdmin(actor), err // chi amministra valuta d'ufficio (engine/ufficio.go)
 }
 
 // Evaluation restituisce scorecard, punteggio corrente, proposte e storia della richiesta.
@@ -650,6 +651,18 @@ func (s *Service) Score(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	}
 	if !ok {
 		return nil, engine.ErrForbidden
+	}
+	if own, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, v.Definition.ScorerRoles); err != nil {
+		return nil, err
+	} else if !own {
+		ids, names, err := engine.RoleHolders(ctx, tx, el.ID, v.Definition.ScorerRoles)
+		if err != nil {
+			return nil, err
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "portfolio.score", ElementID: el.ID, Once: true,
+			InPlaceOf: engine.InPlaceOfRole(names, "chi valuta la richiesta"), Members: ids}); err != nil {
+			return nil, err
+		}
 	}
 	if in.VersionID != "" && in.VersionID != v.ID {
 		return nil, engine.InvalidParams("validation.portfolio.scorecard_new_version", "version_id", map[string]any{"version": v.Version}, "nel frattempo è stata pubblicata la versione %d della scorecard: ricarica e rivaluta", v.Version)

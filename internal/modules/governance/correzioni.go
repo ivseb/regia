@@ -132,6 +132,13 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len([]rune(in.Reason)) > 2000 {
 		return nil, engine.TooLong("reason", 2000, "motivazione troppo lunga")
 	}
+	// Chi amministra l'organizzazione corregge d'ufficio al posto di chi presiede (engine/ufficio.go).
+	if m.ByAdmin || (kind == "rectification" && (m.ChairID == nil || *m.ChairID != actor.MemberID)) {
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "meeting.correct", InPlaceOf: m.Officers, Members: m.officers(),
+			Reason: in.Reason, NeedReason: true, Extra: map[string]any{"meeting_id": m.ID, "body": m.Body, "kind": kind}}); err != nil {
+			return nil, err
+		}
+	}
 	if err := in.check(); err != nil {
 		return nil, err
 	}

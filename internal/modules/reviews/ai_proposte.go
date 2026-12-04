@@ -229,6 +229,11 @@ func (s *Service) DecideAIProposals(ctx context.Context, tx pgx.Tx, actor engine
 			}
 			return nil, nil, engine.InvalidCode("validation.reviews.not_fillable", "decisions", "la valutazione non si compila in questa fase")
 		}
+		if !p.ownAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
+			if err := s.recordByAdmin(ctx, tx, actor, r, "review.answer", false, "", false); err != nil {
+				return nil, nil, err
+			}
+		}
 		var proposed any
 		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &proposed); err != nil {

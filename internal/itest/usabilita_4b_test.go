@@ -274,8 +274,12 @@ func TestUsabilita4B(t *testing.T) {
 	}
 	closed := admin.do("GET", "/api/v1/elements/"+rkKey, nil, http.StatusOK)
 	cv := obj(closed["element"])
-	if got := admin.do("PATCH", "/api/v1/elements/"+cv["id"].(string), map[string]any{"version": cv["version"], "title": "Da riaprire"}, http.StatusUnprocessableEntity); got["code"] != "validation.element.closed" {
-		t.Fatalf("un elemento chiuso non si modifica: %v", got)
+	// Chiuso: si modifica solo d'ufficio, da amministratore (engine/ufficio.go), e la storia lo dice.
+	admin.do("PATCH", "/api/v1/elements/"+cv["id"].(string), map[string]any{"version": cv["version"], "title": "Da riaprire"}, http.StatusOK)
+	if !slices.ContainsFunc(list(admin.do("GET", "/api/v1/elements/"+rkKey+"/activity", nil, http.StatusOK)["items"]), func(a any) bool {
+		return obj(a)["kind"] == "by_admin" && obj(a)["field_key"] == "element.edit_locked"
+	}) {
+		t.Fatal("modifica d'ufficio di un elemento chiuso senza traccia nella storia")
 	}
 	tm := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Team doppio"}, http.StatusCreated)
 	tmID := tm["id"].(string)

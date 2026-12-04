@@ -1,4 +1,5 @@
 // Client dell'API. Sarà sostituito dal client generato da OpenAPI; i tipi rispecchiano le risposte del backend.
+import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./ufficio";
 import type { QDefinition, QEvaluation } from "./condition";
 import type { FieldView } from "./fieldsApi";
 import type { Confidentiality } from "./riservatezzaApi";
@@ -93,7 +94,9 @@ export type ProcessRef = { id: string; key: string; name: string; version_id: st
 export type TypeInfo = { key: string; name: string; states: State[]; process?: ProcessRef };
 
 export type Stakeholder = { role: string; role_name: string; member_id: string | null; group_id: string | null; name: string };
-export type GateResult = { key: string; name: string; passed: boolean; message?: string };
+/** Una voce che blocca un cancello, con chi deve agire (engine/cancelli_chi.go): «VAL-8 Security review: la compila…». */
+export type GateItem = { key?: string; title: string; who?: string; link?: string };
+export type GateResult = { key: string; name: string; passed: boolean; message?: string; items?: GateItem[] };
 export type TransitionView = {
   to: string;
   label: string;
@@ -105,6 +108,8 @@ export type TransitionView = {
   override?: boolean;
   /** A chi spetta il passaggio riservato: i ruoli con chi li ricopre. */
   roles?: string;
+  /** Bloccato, ma chi guarda amministra e scavalca i controlli d'ufficio con la motivazione (engine/ufficio.go). */
+  can_override?: boolean;
 };
 
 export type DemandView = {
@@ -451,15 +456,22 @@ export class ApiError extends Error {
   }
 }
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, reason?: string): Promise<T> {
+  const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" };
+  if (reason) headers[REASON_HEADER] = encodeURIComponent(reason);
   const res = await fetch(`/api/v1${path}`, {
     method,
     credentials: "same-origin",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
+  // Azione d'ufficio senza motivazione (ufficio.ts): il dialogo unico la chiede e la chiamata si ripete.
+  if (res.status === 422 && data.code === BY_ADMIN_REASON && !reason) {
+    const given = await askByAdminReason(String(data.params?.who ?? ""));
+    if (given) return call<T>(method, path, body, given);
+  }
   if (!res.ok)
     throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field, data.problems,
       typeof data.pos === "number" ? { pos: data.pos, end: data.end } : undefined, data.params);
@@ -483,7 +495,9 @@ export const api = {
       `/elements?q=${q(query)}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}`,
     ).then((r) => ({ ...r, items: r.demand ? r.items.map((el) => (r.demand![el.id] ? { ...el, demand: r.demand![el.id] } : el)) : r.items })),
   element: (ref: string) => call<ElementDetail>("GET", `/elements/${q(ref)}`),
-  transition: (id: string, to: string, comment?: string) => call<Element>("POST", `/elements/${id}/transitions`, { to, comment }),
+  /** override: chi amministra scavalca d'ufficio i controlli non superati, con la motivazione in comment. */
+  transition: (id: string, to: string, comment?: string, override?: boolean) =>
+    call<Element>("POST", `/elements/${id}/transitions`, override ? { to, comment, override } : { to, comment }),
   activity: (id: string) => call<{ items: Activity[] }>("GET", `/elements/${id}/activity`),
 
   createRequest: (r: NewRequest) => call<Element>("POST", "/demand/requests", r),
@@ -617,7 +631,9 @@ export type NotificationKind = "mention" | "comment" | "role" | "phase" | "appro
   // Modifiche sensibili alla configurazione che aspettano una seconda approvazione (quattro occhi).
   | "config_change"
   // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (avvisiOrgApi.ts).
-  | "org";
+  | "org"
+  // Azioni d'ufficio di chi amministra, a chi avrebbe dovuto agire (engine/ufficio.go).
+  | "by_admin";
 export type Notification = {
   id: string;
   kind: NotificationKind;
@@ -1620,6 +1636,12 @@ export type ReviewView = {
     is_team: boolean;
     is_owner: boolean;
     read_only_reason?: string;
+    /** Chi agisce nello stadio («il team Sicurezza: Giulia Sala»), per chi non può agire. */
+    who?: string;
+    /** Chi guarda agisce solo d'ufficio, da amministratore (internal/modules/reviews/ufficio.go). */
+    by_admin?: boolean;
+    /** Il team che esamina e decide, in parole. */
+    team_who?: string;
   };
   /** Domande da guardare con attenzione: score (cambiano il punteggio), rules (generano prescrizioni o requisiti). */
   highlights?: Record<string, ("score" | "rules")[]>;

@@ -759,7 +759,7 @@ func (f *FourEyes) Reject(ctx context.Context, tx pgx.Tx, actor Actor, id, note 
 	return f.ProposalByID(ctx, tx, actor, id)
 }
 
-// Withdraw ritira la proposta: solo chi l'ha preparata.
+// Withdraw ritira la proposta: chi l'ha preparata, o d'ufficio chi amministra l'organizzazione.
 func (f *FourEyes) Withdraw(ctx context.Context, tx pgx.Tx, actor Actor, id string) (*Proposal, error) {
 	x, err := f.load(ctx, tx, id, true)
 	if err != nil {
@@ -769,7 +769,18 @@ func (f *FourEyes) Withdraw(ctx context.Context, tx pgx.Tx, actor Actor, id stri
 		return nil, ErrProposalClosed
 	}
 	if x.ProposedByID == nil || *x.ProposedByID != actor.MemberID {
-		return nil, ErrForbidden
+		// Chi amministra l'organizzazione ritira d'ufficio anche la proposta di un altro (ufficio.go).
+		if !ActsAsAdmin(actor) {
+			return nil, ErrForbidden
+		}
+		var by []string
+		if x.ProposedByID != nil {
+			by = []string{*x.ProposedByID}
+		}
+		if err := RecordByAdmin(ctx, tx, actor, ByAdmin{Action: "config.proposal.withdraw", InPlaceOf: "chi ha preparato la proposta",
+			Members: by, Extra: map[string]any{"proposal_id": x.ID}}); err != nil {
+			return nil, err
+		}
 	}
 	if err := f.finish(ctx, tx, actor, x, "withdrawn", "", "withdrawn"); err != nil {
 		return nil, err

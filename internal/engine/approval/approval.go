@@ -526,12 +526,15 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		denied = ErrSelfApproval
 	}
 	// Decisione d'ufficio: chi amministra l'organizzazione decide il passo attivo anche se non è tra
-	// chi lo decide e anche su una richiesta sua. Storia e audit lo segnano (by_admin). In seduta no:
-	// lì la decisione è dell'organo e la registra chi lo presiede.
+	// chi lo decide e anche su una richiesta sua; anche in seduta, al posto di chi presiede (il modulo delle
+	// sedute registra la decisione d'ufficio sull'organo). Storia e audit lo segnano (by_admin).
 	byAdmin := false
 	if denied != nil {
-		if in.MeetingID != "" || !AdminDecides(actor) {
+		if !AdminDecides(actor) {
 			return denied
+		}
+		if in.Comment == "" {
+			in.Comment = engine.ByAdminReasonOf(ctx)
 		}
 		// La motivazione è obbligatoria e chi avrebbe deciso il passo riceve l'avviso (ufficio.go).
 		if in.Comment == "" {
