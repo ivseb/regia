@@ -510,8 +510,11 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
                         </svg>
                       )}
                     </span>
-                    <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${selected ? "font-semibold" : ""} ${o.value === "" ? "text-muted" : ""}`}>{o.label}</span>
-                    {o.detail && <span className="shrink-0 text-[12px] text-muted">{o.detail}</span>}
+                    {/* Il nome non si schiaccia mai: un dettaglio lungo (la descrizione di un ruolo) va a capo sotto il nome. */}
+                    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                      <span className={`min-w-[min(100%,12ch)] flex-1 [overflow-wrap:anywhere] ${selected ? "font-semibold" : ""} ${o.value === "" ? "text-muted" : ""}`}>{o.label}</span>
+                      {o.detail && <span className="max-w-full min-w-0 text-[12px] text-muted [overflow-wrap:anywhere]">{o.detail}</span>}
+                    </span>
                   </div>
                 );
               })}
