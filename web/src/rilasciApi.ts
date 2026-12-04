@@ -73,6 +73,8 @@ export type ReleaseRow = {
   request_title: string | null;
   plan_id: string | null;
   manual_items: number;
+  /** È la versione che gira adesso nel suo ambiente (l'ultima del servizio). */
+  current?: boolean;
 };
 
 export type ReleaseList = {

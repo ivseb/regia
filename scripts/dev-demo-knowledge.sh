@@ -13,6 +13,8 @@ PW=${REGIA_DEV_PASSWORD:-}   # sull'istanza di prova la password è quella dell'
 login() { curl -s -c $T/$1 -H 'Content-Type: application/json' -d "{\"email\":\"$1@demo.test\",\"password\":\"$PW\"}" $B/api/v1/auth/login > $T/$1.me; }
 call() { local who=$1 m=$2 p=$3 body=${4:-} o=$T/.risposta c; if [ -n "$body" ]; then c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m -H 'Content-Type: application/json' -d "$body" "$B$p"); else c=$(curl -s -o $o -w '%{http_code}' -b $T/$who -X $m "$B$p"); fi; [ "$c" -lt 400 ] 2>/dev/null || echo "ATTENZIONE: $m $p ha risposto HTTP $c: $(head -c 300 $o)" >&2; cat $o; }
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+# «Esiste già?»: un 404 è la risposta prevista, quindi niente avviso (a differenza di call).
+space_exists() { [ "$(curl -s -o /dev/null -w '%{http_code}' -b $T/$1 "$B/api/v1/kb/spaces/$2")" = 200 ]; }
 for u in admin arch dm sicurezza compliance dev; do login $u; done
 DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T/admin.me)
 call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null
@@ -22,7 +24,7 @@ q() { python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1])
 
 # Export dello spazio e import in uno spazio nuovo (pagine, sottopagine e collegamenti).
 plus_import() {
-  if ! call admin GET /api/v1/kb/spaces/ARCH | grep -q '"space"'; then
+  if ! space_exists admin ARCH; then
     call admin POST /api/v1/kb/spaces '{"key":"ARCH","name":"Archivio importato","description":"Pagine importate da uno zip di Markdown"}' > /dev/null
     curl -s -b $T/admin "$B/api/v1/kb/spaces/DOC/export" -o $T/doc.zip
     curl -s -b $T/admin -F file=@$T/doc.zip "$B/api/v1/kb/spaces/ARCH/import" | py '"Import in ARCH: " + str(d["pages"]) + " pagine, " + str(d["attachments"]) + " allegati"'
@@ -58,7 +60,7 @@ plus() {
   plus_import
 }
 
-if call arch GET /api/v1/kb/spaces/DOC | grep -q '"space"'; then echo "Documenti di esempio già presenti."; plus; rm -rf $T; exit 0; fi
+if space_exists arch DOC; then echo "Documenti di esempio già presenti."; plus; rm -rf $T; exit 0; fi
 
 # Chiavi degli elementi da citare: la richiesta B2B e le applicazioni dell'area riservata.
 B2B=$(call dm GET "/api/v1/elements?q=$(q 'tipo: business_request portale clienti B2B')" | py 'd["items"][0]["key"]')

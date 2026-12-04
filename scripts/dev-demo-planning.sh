@@ -27,7 +27,10 @@ B2B=$(req_id "portale clienti B2B")
 app_id() { call admin GET "/api/v1/architecture/applications?q=$1" | py "d['items'][0]['id']"; }
 for spec in "PAY|8" "IAM|4" "API-CLI|18" "WEB-AR|25"; do
   IFS='|' read -r code days <<< "$spec"
-  call dm POST /api/v1/demand/requests/$B2B/impacts "{\"application_id\":\"$(app_id $code)\",\"change_kind\":\"change\",\"estimate_effort_days\":$days}" >/dev/null
+  # Se l'impatto c'è già (lo crea lo script del catalogo) il 422 «impact_exists» è previsto: niente avviso.
+  c=$(curl -s -o $T/.impatto -w '%{http_code}' -b $T/dm -X POST -H 'Content-Type: application/json' \
+    -d "{\"application_id\":\"$(app_id $code)\",\"change_kind\":\"change\",\"estimate_effort_days\":$days}" "$B/api/v1/demand/requests/$B2B/impacts")
+  [ "$c" -lt 400 ] || grep -q impact_exists $T/.impatto || echo "ATTENZIONE: POST impatto $code ha risposto HTTP $c: $(head -c 300 $T/.impatto)" >&2
 done
 IAM=$(impact_of $B2B "IAM / SSO"); API=$(impact_of $B2B "Backend API clienti")
 WEB=$(impact_of $B2B "Frontend area riservata"); PAY=$(impact_of $B2B "Modulo pagamenti")

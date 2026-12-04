@@ -157,6 +157,9 @@ type ReleaseRow struct {
 	RequestTitle *string    `json:"request_title"`
 	PlanID       *string    `json:"plan_id"`
 	ManualItems  int        `json:"manual_items"`
+	// Current: è la versione che gira adesso (l'ultima del servizio in quell'ambiente). Le
+	// versioni superate da una più recente restano «released», non «production».
+	Current bool `json:"current"`
 }
 
 // ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
@@ -199,11 +202,14 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	rows, err := tx.Query(ctx, `with x as (
 			select 'release' as kind, r.id::text as id, r.version, sv.name as service, coalesce(ap.title, '') as application, coalesce(xa.code, '') as app_code,
 				coalesce(ap.ref, '') as app_key, '' as space, en.name as environment, en.is_production as production,
-				case when en.is_production then 'production' else 'released' end as status, r.released_at as at, to_char(p.planned_for, 'YYYY-MM-DD') as planned_for,
+				case when en.is_production and cur.is_current then 'production' else 'released' end as status, r.released_at as at, to_char(p.planned_for, 'YYYY-MM-DD') as planned_for,
 				c.number as change_number, re.ref as request_key, re.title as request_title, p.id::text as plan_id,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and (mi.release_id = r.id or mi.plan_id = p.id)) as manual_items,
-				r.released_at as sort_at
+				r.released_at as sort_at, cur.is_current as is_cur
 			from releases r
+			cross join lateral (select not exists (
+				select 1 from releases r2 where r2.tenant_id = r.tenant_id and r2.service_id = r.service_id and r2.environment_id = r.environment_id
+				  and (r2.released_at, r2.id) > (r.released_at, r.id)) as is_current) cur
 			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id and ap.deleted_at is null
@@ -219,7 +225,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 				p.status, null::timestamptz, to_char(p.planned_for, 'YYYY-MM-DD'),
 				c.number, re.ref, re.title, p.id::text,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
-				coalesce(p.planned_for::timestamptz, p.created_at)
+				coalesce(p.planned_for::timestamptz, p.created_at), false
 			from release_plans p
 			left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
 			left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
@@ -233,7 +239,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			where p.release_id is null
 		)
 		select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
-			change_number, request_key, request_title, plan_id, manual_items
+			change_number, request_key, request_title, plan_id, manual_items, is_cur
 		from x
 		where ($1 = '' or strpos(upper(coalesce(change_number, '')), upper($1)) > 0 or upper(coalesce(request_key, '')) = upper($1))
 		  and ($2 = '' or lower(environment) = lower($2))
@@ -247,7 +253,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseRow, error) {
 		var x ReleaseRow
 		err := r.Scan(&x.Kind, &x.ID, &x.Version, &x.Service, &x.Application, &x.AppCode, &x.AppKey, &x.Space, &x.Environment, &x.Production,
-			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems)
+			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems, &x.Current)
 		if x.At != nil {
 			t := x.At.UTC()
 			x.At = &t
