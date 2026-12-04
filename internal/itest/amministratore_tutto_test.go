@@ -228,6 +228,23 @@ func TestAmministratoreValutazioniECancello(t *testing.T) {
 		t.Fatalf("storia del progetto senza lo scavalcamento: %v", hist)
 	}
 
+	// Il cancello di una fase del piano: il work package della fase dopo si avvia d'ufficio, e il controllo
+	// dei progetti dopo il passaggio non lo respinge di nuovo.
+	phases := list(admin.do("GET", "/api/v1/projects/"+pk+"/plan", nil, http.StatusOK)["phases"])
+	admin.do("PATCH", "/api/v1/plan-phases/"+obj(phases[0])["id"].(string), map[string]any{"gate_enabled": true}, http.StatusOK)
+	wp2 := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Portale",
+		"delivery_mode": "waterfall", "phase_id": obj(phases[1])["id"].(string)}, http.StatusCreated)
+	var start map[string]any
+	for _, tv := range list(admin.do("GET", "/api/v1/elements/"+wp2["key"].(string), nil, http.StatusOK)["transitions"]) {
+		if obj(tv)["can_override"] == true && obj(tv)["to"] == "In corso" {
+			start = obj(tv)
+		}
+	}
+	if start == nil {
+		t.Fatal("il work package dietro il cancello di fase non si avvia d'ufficio")
+	}
+	move(admin, wp2["id"].(string), "In corso", "partenza decisa dal comitato", true, http.StatusOK)
+
 	// --- 4. Nessuna API respinge l'amministratore per un permesso ----------------------------------
 	// Ogni rotta dell'API, con gli identificativi veri di questo scenario (progetto, work package,
 	// valutazioni, applicazione, team, una persona): un rifiuto di permesso all'amministratore è un

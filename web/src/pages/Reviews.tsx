@@ -786,7 +786,10 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               {t("ufficio.review.banner", { who: v.can.who })}
             </p>
           )}
-          {v.can.read_only_reason && !anyEditable && <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyReason", { reason: v.can.read_only_reason })}</p>}
+          {/* Chi agisce, con i nomi, dice già perché qui non si scrive: il motivo generico solo senza. */}
+          {v.can.read_only_reason && !anyEditable && !v.can.who && (
+            <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyReason", { reason: v.can.read_only_reason })}</p>
+          )}
           {!anyEditable && v.can.who && (
             <p className="m-0 text-[13px] text-muted" data-testid="valutazione-chi">
               {t(r.stage === "submitted" || r.stage === "exam" ? "ufficio.review.whoExam" : "ufficio.review.whoCompile", { who: v.can.who })}
@@ -1255,7 +1258,7 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
   const accepted = v.prescriptions.filter((p) => p.status === "accepted").length;
   const sel = v.outcomes.find((o) => o.key === outcome);
   // D'ufficio: chi amministra decide al posto del team, con la motivazione (internal/modules/reviews/ufficio.go).
-  const byAdmin = !v.can.is_team && !!v.can.team_who;
+  const byAdmin = !!v.can.by_admin && !v.can.is_team;
   const hint =
     proposed > 0
       ? t("lavoro.reviews.hintProposed", { n: proposed })

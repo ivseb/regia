@@ -365,7 +365,8 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 			}
 			return nil
 		}
-		if ev.System || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
+		// Scavalcato d'ufficio da chi amministra (engine/ufficio.go): il cancello era tra i controlli.
+		if ev.System || ev.Overridden || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
 			return nil
 		}
 		return checkGate(ctx, tx, el)

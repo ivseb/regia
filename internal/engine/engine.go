@@ -91,6 +91,9 @@ type TransitionEvent struct {
 	Actor      Actor
 	Comment    string
 	System     bool
+	// Overridden: chi amministra ha scavalcato d'ufficio i controlli non superati (ufficio.go); i
+	// controlli dei moduli dopo il passaggio non li ripetono.
+	Overridden bool
 }
 
 // Hooks sono i punti di estensione per i moduli.

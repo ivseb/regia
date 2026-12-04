@@ -11,7 +11,7 @@ export default {
   "ufficio.dialog.cancel": "Cancel",
 
   "ufficio.passaggio.line": "You do it as administrator: the checks are not met.",
-  "ufficio.passaggio.warning": "You are acting as administrator: “{label}” goes past the checks that are not met ({blocked}). Whoever had to act gets a notice.",
+  "ufficio.passaggio.warning": "You are acting as administrator: “{label}” goes past the checks that are not met, listed above. The reason stays in the history and reaches whoever had to act, if the check belongs to someone.",
   "ufficio.passaggio.reason": "Why you do “{label}” as administrator (it stays in the history)",
   "ufficio.passaggio.go": "Confirm “{label}” as administrator",
 

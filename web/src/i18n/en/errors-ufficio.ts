@@ -3,5 +3,5 @@ import type { Translation } from "../types";
 import type it from "../it/errors-ufficio";
 
 export default {
-  "errors.validation.by_admin_reason": "You are acting as administrator: write why. It stays in the history and whoever had to act reads it ({who}).",
+  "errors.validation.by_admin_reason": "You are acting as administrator: write why. It stays in the history and whoever had to act reads it.",
 } satisfies Translation<typeof it>;

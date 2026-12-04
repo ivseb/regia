@@ -178,13 +178,13 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               </ul>
             </>
           )}
+          {pending.force && (
+            <p className="m-0 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="ufficio-scavalca">
+              {tr("ufficio.passaggio.warning", { label: pending.label })}
+            </p>
+          )}
           {pending.comment_required && (
             <label className="flex flex-col gap-1">
-              {pending.force && (
-                <span className="border-l-[3px] border-flag pl-3 text-[13px]" data-testid="ufficio-scavalca">
-                  {tr("ufficio.passaggio.warning", { label: pending.label, blocked: pending.blocked.join("; ") })}
-                </span>
-              )}
               <span className="label">
                 {pending.force
                   ? tr("ufficio.passaggio.reason", { label: pending.label })

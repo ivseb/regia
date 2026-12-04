@@ -2,5 +2,5 @@
 import type { Source } from "../types";
 
 export default {
-  "errors.validation.by_admin_reason": "Stai agendo d'ufficio, da amministratore: scrivi perché. Resta nella storia e lo legge chi doveva agire ({who}).",
+  "errors.validation.by_admin_reason": "Stai agendo d'ufficio, da amministratore: scrivi perché. Resta nella storia e lo legge chi doveva agire.",
 } satisfies Source;

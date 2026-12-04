@@ -408,7 +408,7 @@ export function describe(
         return t("ufficio.history.state", {
           from: s(removed?.name ?? "?"),
           to: s(added?.name ?? "?"),
-          gates: (added.gates_overridden as unknown[]).map(s).join("; "),
+          gates: (added.gates_overridden as unknown[]).map((g) => s(g).replace(/\.$/, "")).join("; "),
           comment: s(added?.comment ?? ""),
         });
       if (added?.withdrawn) return t("ritiro.stateWithdrawn", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });

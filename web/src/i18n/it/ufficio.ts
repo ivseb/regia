@@ -11,7 +11,7 @@ export default {
   "ufficio.dialog.cancel": "Annulla",
 
   "ufficio.passaggio.line": "Lo fai d'ufficio, da amministratore: i controlli non sono superati.",
-  "ufficio.passaggio.warning": "Stai agendo d'ufficio: «{label}» passa oltre i controlli non superati ({blocked}). Chi doveva agire riceve un avviso.",
+  "ufficio.passaggio.warning": "Stai agendo d'ufficio, da amministratore: «{label}» passa oltre i controlli non superati, elencati qui sopra. La motivazione resta nella storia e arriva a chi doveva agire, se il controllo ha qualcuno a cui spetta.",
   "ufficio.passaggio.reason": "Perché fai «{label}» d'ufficio (resta nella storia)",
   "ufficio.passaggio.go": "Conferma «{label}» d'ufficio",
 
