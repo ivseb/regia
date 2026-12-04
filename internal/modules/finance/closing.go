@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
 )
 
@@ -1195,6 +1196,7 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 	id := db.NewID()
 	kind, approver := "none", ""
 	var rule *approval.Rule
+	noOwner := false // senza soglia e senza responsabile sopra le due aree: vale subito
 	switch {
 	case st.TransferThresholdCents != nil && in.AmountCents > *st.TransferThresholdCents:
 		kind = "body"
@@ -1209,6 +1211,7 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 			if !sc.finance {
 				return nil, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessun responsabile può approvare il trasferimento: chiedilo alla finanza")
 			}
+			noOwner = st.TransferThresholdCents == nil
 		case approver == a.MemberID:
 			if !sc.free && !sc.finance {
 				return nil, engine.InvalidCode("validation.finance.free_allocation_off", "approval", "la ripartizione libera è disattivata: serve l'approvazione della finanza")
@@ -1246,8 +1249,26 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 		if err := s.applyAllocTransfer(ctx, tx, a, id, "approved", ""); err != nil {
 			return nil, err
 		}
+		if noOwner {
+			// Nessuno ha approvato: il responsabile dell'unità che cede lo viene a sapere.
+			if err := s.notifyTransferDone(ctx, tx, a, from, to, in.AmountCents, in.Reason, ancestors(from, byID)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return s.allocTransfer(ctx, tx, id)
+}
+
+// notifyTransferDone avvisa il responsabile (il più vicino) dell'unità che cede un trasferimento valso subito, senza
+// approvazione: evento «transfer_done» del tipo budget. Non avvisa chi l'ha chiesto.
+func (s *Service) notifyTransferDone(ctx context.Context, tx pgx.Tx, a engine.Actor, from, to *Node, amount int64, reason string, fromChain []*Node) error {
+	mgr, err := s.approverOf(ctx, tx, fromChain)
+	if err != nil || mgr == "" || mgr == a.MemberID {
+		return err
+	}
+	_, err = notify.EmitDirect(ctx, tx, notify.KindBudget, []string{mgr}, map[string]any{"event": "transfer_done", "from": from.Label, "to": to.Label,
+		"amount_cents": amount, "reason": reason, "by_member_id": a.MemberID})
+	return err
 }
 
 // chainFrom: il nodo e i suoi antenati (per cercare il responsabile dal basso).

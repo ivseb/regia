@@ -46,6 +46,8 @@ type Budget struct {
 	AllocationID *string `json:"allocation_id"`
 	// AllocationAuto: il collegamento è stato proposto dall'unità richiedente, non scelto a mano.
 	AllocationAuto bool `json:"allocation_auto"`
+	// LastOutcome: come si è chiusa l'ultima richiesta di una bozza: rejected | deferred | withdrawn (vuoto per una bozza nuova).
+	LastOutcome *string `json:"last_outcome"`
 }
 
 // Line è una riga del budget: categoria, centro di costo, fonte, periodo (mese) e importo
@@ -75,10 +77,16 @@ const budgetSelect = `
 	                     where l.budget_id = b.id and t.status = 'approved'), 0)
 	         - coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.from_line_id
 	                     where l.budget_id = b.id and t.status = 'approved'), 0),
-	       b.approval_request_id, ar.status, m.display_name, b.approved_at, b.submitted_at, b.created_at,
+	       b.approval_request_id, ar.status,
+	       coalesce((select gb.name from approval_steps st join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
+	                 where st.tenant_id = b.tenant_id and st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions')
+	                   and st.decided_at = (select max(x.decided_at) from approval_steps x where x.tenant_id = st.tenant_id and x.request_id = st.request_id
+	                                          and x.decision in ('approved', 'approved_with_conditions'))
+	                 limit 1), m.display_name), b.approved_at, b.submitted_at, b.created_at,
 	       exists (select 1 from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and (l.id = t.from_line_id or l.id = t.to_line_id)
 	               where l.budget_id = b.id and t.status = 'pending'),
-	       b.allocation_id, b.allocation_auto
+	       b.allocation_id, b.allocation_auto,
+	       case when b.status = 'draft' then case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end
 	from budgets b
 	join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -91,7 +99,7 @@ func scanBudgets(rows pgx.Rows) ([]Budget, error) {
 		var b Budget
 		err := r.Scan(&b.ID, &b.ElementID, &b.ElementKey, &b.ElementTitle, &b.FiscalYearID, &b.FiscalYear, &b.Kind, &b.Version, &b.Status,
 			&b.Note, &b.DecisionNote, &b.BasedOnID, &b.TotalCents, &b.EffectiveCents, &b.ApprovalID, &b.ApprovalStatus, &b.ApprovedBy,
-			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto)
+			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto, &b.LastOutcome)
 		return b, err
 	})
 	if out == nil {

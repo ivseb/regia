@@ -123,6 +123,8 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // Item è una riga della graduatoria.
 type Item struct {
+	// BudgetApproved: il budget della richiesta è già approvato e già tolto dal budget disponibile (base «residuo»).
+	BudgetApproved     bool       `json:"budget_approved,omitempty"`
 	Position           int        `json:"position"`
 	ID                 string     `json:"id"`
 	Key                string     `json:"key"`
@@ -177,6 +179,9 @@ type Ranking struct {
 type RankFilter struct {
 	UnitID   string
 	PeriodID string
+	// ResidualAllocationID: il budget della graduatoria è il residuo di questo nodo (da cui i budget approvati sono già
+	// stati tolti): le richieste con un budget approvato su quel nodo non entrano nel cumulato.
+	ResidualAllocationID string
 }
 
 // Scope descrive l'area e il periodo scelti e lo stanziamento da cui viene il budget (compilato dall'API).
@@ -342,14 +347,24 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		out.Items = append(out.Items, placePins(g)...)
 	}
 
+	// Con il budget «residuo» gli approvati sono già stati tolti dal budget: non si contano due volte nel cumulato e
+	// non possono mai stare sotto la linea di taglio.
+	approved, err := s.approvedBudgetOf(ctx, tx, out, budget, f)
+	if err != nil {
+		return nil, err
+	}
+
 	// Posizioni, stime cumulate e linea di taglio.
 	var cum int64
 	over := false
 	for i, it := range out.Items {
 		it.Position = i + 1
 		it.EstimateCents = basis(st.EstimateBasis, it.EstimateLowCents, it.EstimateHighCents)
+		it.BudgetApproved = approved[it.ID]
 		if it.EstimateCents != nil {
-			cum += *it.EstimateCents
+			if !it.BudgetApproved {
+				cum += *it.EstimateCents
+			}
 			if it.Score != nil && *it.EstimateCents > 0 {
 				v := math.Round(*it.Score/(float64(*it.EstimateCents)/10_000_000)*10) / 10
 				it.ValuePerCost = &v
@@ -357,7 +372,7 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		it.CumulativeCents = cum
 		if out.BudgetCents != nil {
-			funded := !over && cum <= *out.BudgetCents
+			funded := it.BudgetApproved || (!over && cum <= *out.BudgetCents)
 			if !funded {
 				over = true
 			}
@@ -375,6 +390,39 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if err := s.markMovable(ctx, tx, actor, st, out.Items); err != nil {
 		return nil, err
+	}
+	return out, nil
+}
+
+// approvedBudgetOf: gli elementi della graduatoria il cui budget è già approvato e già tolto dal budget disponibile
+// (residuo del nodo dell'area, o residuo dell'esercizio che alimenta il portafoglio). Vuoto con un budget simulato o a
+// base «plafond».
+func (s *Service) approvedBudgetOf(ctx context.Context, tx pgx.Tx, rk *Ranking, simulated *int64, f RankFilter) (map[string]bool, error) {
+	out := map[string]bool{}
+	if rk.BudgetCents == nil || len(rk.Items) == 0 {
+		return out, nil
+	}
+	var rows pgx.Rows
+	var err error
+	switch {
+	case f.ResidualAllocationID != "":
+		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
+			where b.allocation_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast'`, f.ResidualAllocationID)
+	case simulated == nil && f.UnitID == "" && rk.BudgetSource.Kind == "fiscal_year" && rk.BudgetSource.Basis == "residual":
+		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
+			where b.fiscal_year_id = (select portfolio_fiscal_year_id from finance_settings) and b.status = 'approved' and b.kind <> 'forecast'`)
+	default:
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		out[id] = true
 	}
 	return out, nil
 }

@@ -258,6 +258,19 @@ export function TransferForm({ node, items, cur, onDone }: { node: AllocationNod
   for (let i = start + 1; i < items.length && items[i].depth > node.depth; i++) blocked.add(items[i].id);
   const options = items.filter((x) => !blocked.has(x.id) && x.kind !== "root" && !x.archived).map((x) => ({ value: x.id, label: x.label, detail: x.unit_code ?? undefined }));
   const available = Math.max(Math.min(node.reserve_cents, node.residual_cents), 0);
+  // Senza soglia e senza un responsabile sopra le due aree il trasferimento vale subito: lo si dice prima della conferma.
+  const settings = useQuery({ queryKey: ["budget", "settings"], queryFn: budgetApi.settings, retry: false });
+  const byId = new Map(items.map((x) => [x.id, x]));
+  const chainOf = (id: string) => {
+    const out: AllocationNode[] = [];
+    for (let n = byId.get(id); n; n = n.parent_id ? byId.get(n.parent_id) : undefined) out.push(n);
+    return out;
+  };
+  const toChain = to ? new Set(chainOf(to).map((x) => x.id)) : null;
+  const common = toChain ? chainOf(node.id).findIndex((x) => toChain.has(x.id)) : -1;
+  const immediate =
+    !!settings.data && settings.data.transfer_threshold_cents == null && common >= 0 &&
+    !chainOf(node.id).slice(common).some((x) => !!x.manager_name);
   const send = useMutation({
     mutationFn: () => budgetApi.requestTransfer({ from_allocation_id: node.id, to_allocation_id: to, amount_cents: fromInput(amount) ?? 0, reason }),
     onSuccess: () => {
@@ -277,6 +290,7 @@ export function TransferForm({ node, items, cur, onDone }: { node: AllocationNod
       <Field label={t("budget.transfer.reason")}>
         <input className="field" required value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
+      {immediate && <p role="note" className="m-0 text-[13px] font-semibold sm:col-span-2 lg:col-span-4" data-testid="transfer-immediate">{t("budget.tetti.noThreshold")}</p>}
       <button className="btn btn-primary" disabled={send.isPending || !to || !reason.trim() || !amount.trim()}>{t("budget.transfer.send")}</button>
       <p className="m-0 text-[12.5px] text-muted sm:col-span-2 lg:col-span-4">{t("budget.transfer.available", { amount: mny(available, cur) })} {t("budget.transfer.help")}</p>
       <div className="sm:col-span-2 lg:col-span-4"><ErrorNote error={send.error} /></div>

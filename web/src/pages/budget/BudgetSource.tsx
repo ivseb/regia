@@ -4,7 +4,7 @@
 import { useId, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { budgetApi, type AllocationNode, type BudgetKind, type ElementAllocation } from "../../api";
+import { budgetApi, type AllocationNode, type BudgetKind, type ElementAllocation as ElementAllocationBase } from "../../api";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { OptionSelect } from "../../select";
@@ -12,6 +12,9 @@ import { ErrorNote } from "../../ui";
 import { ConfirmButton } from "../adminUi";
 import { statusLabel, versionLabel } from "../finance-ui";
 import { mny } from "./budget-ui";
+
+/** Il nodo con i budget degli altri già inviati ma non ancora decisi (pending_cents, non ancora nel tipo condiviso). */
+type ElementAllocation = ElementAllocationBase & { pending_cents?: number };
 
 /** Nel modulo di un budget nuovo: «nessun nodo» scelto a mano (vuoto = si segue il nodo proposto dall'unità richiedente). */
 export const NO_NODE = "__nessuno";
@@ -54,7 +57,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
     qc.invalidateQueries({ queryKey: ["finance"] });
   };
   const link = useMutation({ mutationFn: (id: string | null) => budgetApi.linkBudget(budget!.id, id), onSuccess: refresh });
-  const items = opts.data?.items ?? [];
+  const items: ElementAllocation[] = opts.data?.items ?? [];
   const proposed = items.find((o) => o.proposed);
   // In creazione, «vuoto» segue la proposta dell'unità richiedente; «NO_NODE» è la scelta a mano di non collegare.
   const selectedId = edit ? (opts.data?.linked_id ?? "") : value === NO_NODE ? "" : value ? value : (proposed?.id ?? "");
@@ -72,6 +75,9 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
   const use = sel ? usedInPeriod(lines, sel) : 0;
   const counts = kind !== "forecast";
   const over = sel && counts ? use - sel.available_cents : 0;
+  const pending = sel?.pending_cents ?? 0;
+  // Con i budget in approvazione l'area andrebbe oltre lo stanziamento? Avviso che non blocca.
+  const overPending = sel && counts && over <= 0 && pending > 0 ? use + pending - sel.available_cents : 0;
 
   return (
     <section className="flex flex-col gap-2" aria-label={t("budget.link.label")} data-linked={selectedId ? "yes" : "no"}>
@@ -142,6 +148,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
             [
               ["allocated", t("budget.link.allocated"), mny(sel.allocated_cents, cur)],
               ["others", t("budget.link.others"), mny(sel.others_cents, cur)],
+              ...(pending > 0 ? ([["pending", t("budget.tetti.pending"), mny(pending, cur)]] as const) : []),
               ...(sel.distributed_cents > 0 ? ([["distributed", t("accordatura2.b.link.distributed"), mny(sel.distributed_cents, cur)]] as const) : []),
               ["available", t("budget.link.available"), mny(sel.available_cents, cur)],
               ["uses", t("budget.link.uses"), counts ? mny(use, cur) : "—"],
@@ -159,6 +166,11 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
       {over > 0 && (
         <p role="alert" className="m-0 text-[13px] font-semibold text-danger" data-testid="link-exceeds">
           {t("budget.link.exceeds", { amount: mny(over, cur) })}
+        </p>
+      )}
+      {overPending > 0 && (
+        <p className="m-0 text-[13px] font-semibold text-flag" data-testid="link-pending-exceeds">
+          {t("budget.tetti.pendingExceeds", { amount: mny(overPending, cur) })}
         </p>
       )}
       <ErrorNote error={link.error} />

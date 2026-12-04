@@ -421,7 +421,8 @@ func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]
 		       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)
 		from budget_allocations a
 		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-		left join members mg on mg.tenant_id = u.tenant_id and mg.id = u.manager_id
+		left join members mg on mg.tenant_id = u.tenant_id and mg.id = coalesce(u.manager_id,
+		       (select x.member_id from org_unit_members x where x.org_unit_id = u.id and x.role = 'manager' order by x.created_at, x.member_id limit 1))
 		left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where a.period_id::text = $1`, periodID)
@@ -1448,6 +1449,9 @@ type ElementAllocation struct {
 	// Others: impegnato dagli altri budget approvati sul nodo; Available = stanziato - altri (può essere negativo).
 	Others    int64 `json:"others_cents"`
 	Available int64 `json:"available_cents"`
+	// Pending: budget di altri elementi sul nodo inviati e non ancora decisi (non previsioni): non impegnano, ma se
+	// venissero approvati prima ridurrebbero il disponibile.
+	Pending int64 `json:"pending_cents"`
 	// Mine: il totale del budget indicato nel periodo del nodo (0 senza budget); Linked: il budget è già collegato qui.
 	Mine   int64 `json:"mine_cents"`
 	Linked bool  `json:"linked"`
@@ -1519,7 +1523,11 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 			a.id::text = $4, a.kind, coalesce(u.name, ''),
 			coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
 			          where c.parent_id = a.id), 0),
-			coalesce((select c.depth from chain c where c.id = a.org_unit_id), -1)
+			coalesce((select c.depth from chain c where c.id = a.org_unit_id), -1),
+			coalesce((select sum(`+effLine+`) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+			          where b.allocation_id = a.id and b.status = 'submitted' and b.kind <> 'forecast' and b.id::text <> $3
+			            and not exists (select 1 from budgets me where me.id::text = $3 and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
+			            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)
 		from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 		join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
 		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
@@ -1536,7 +1544,7 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 		var ps, pe time.Time
 		var depth int
 		if err := rows.Scan(&o.ID, &o.PeriodID, &o.Period, &o.Allocated, &o.FiscalYear, &o.FiscalYearI, &o.PeriodStatus, &ps, &pe, &o.Others, &o.Mine, &o.Linked,
-			&o.Kind, &o.Label, &o.Distributed, &depth); err != nil {
+			&o.Kind, &o.Label, &o.Distributed, &depth, &o.Pending); err != nil {
 			return nil, err
 		}
 		o.StartDate, o.EndDate = ps.Format("2006-01-02"), pe.Format("2006-01-02")

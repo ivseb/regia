@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/portfolio"
 	"regia/internal/modules/risk"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -539,6 +540,17 @@ func (s *Server) requestArea(r *http.Request, p *auth.Principal, tx pgx.Tx, requ
 		return nil, e
 	} else if !ok || rk.Scope == nil {
 		return nil, nil
+	}
+	// Il budget dell'area è il residuo del nodo, da cui i budget approvati sono già stati tolti: la graduatoria si
+	// ricalcola senza ricontarli (altrimenti «sotto la linea» confronta il cumulato intero con il residuo).
+	if rk.Scope.HasAllocation && rk.BudgetCents != nil {
+		res := rk.Scope.ResidualCents
+		rk2, err := s.portfolio.RankingFor(ctx, tx, actorOf(r2, p), &res, portfolio.RankFilter{UnitID: unitID, PeriodID: period, ResidualAllocationID: rk.Scope.AllocationID})
+		if err != nil {
+			return nil, err
+		}
+		rk2.Scope, rk2.BudgetSource = rk.Scope, rk.BudgetSource
+		rk = rk2
 	}
 	a := &sumRankArea{UnitID: unitID, Unit: rk.Scope.Unit, PeriodID: rk.Scope.PeriodID, Period: rk.Scope.Period, Total: len(rk.Items), Cut: rk.Cut,
 		HasAllocation: rk.Scope.HasAllocation, Allocated: rk.Scope.AllocatedCents, Residual: rk.Scope.ResidualCents}

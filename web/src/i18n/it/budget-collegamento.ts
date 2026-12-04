@@ -20,7 +20,7 @@ export default {
   "budget.link.forecastNote": "Una previsione a finire non impegna il nodo.",
   "budget.link.unlink": "Scollega",
   "budget.link.unlinkConfirm": "Sì, scollega",
-  "budget.link.unlinkHelp": "Scollegare il budget dal nodo? Non impegnerà più lo stanziamento.",
+  "budget.link.unlinkHelp": "Scollegare il budget dal nodo? Non impegnerà più lo stanziamento. Se l'unità ha uno stanziamento nell'esercizio, il budget scollegato non si potrà inviare finché non si sceglie un nodo.",
   "budget.link.hidden": "Nodo non visibile",
   "budget.link.hiddenHelp": "Il budget attinge da un nodo che non vedi: ne resta l'effetto, non i numeri.",
   "budget.link.readOnly": "Solo la finanza collega un budget a un nodo.",

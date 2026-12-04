@@ -19,7 +19,7 @@ export default {
   "budget.link.forecastNote": "A forecast to complete doesn't commit the node.",
   "budget.link.unlink": "Unlink",
   "budget.link.unlinkConfirm": "Yes, unlink",
-  "budget.link.unlinkHelp": "Unlink the budget from the node? It will no longer commit the allocation.",
+  "budget.link.unlinkHelp": "Unlink the budget from the node? It will no longer commit the allocation. If the unit has an allocation in the fiscal year, the unlinked budget cannot be submitted until a node is chosen.",
   "budget.link.hidden": "Node not visible",
   "budget.link.hiddenHelp": "The budget draws from a node you can't see: its effect remains, the figures don't.",
   "budget.link.readOnly": "Only finance links a budget to a node.",

@@ -43,6 +43,13 @@ func describeBudget(lang string, it Item) string {
 			return fmt.Sprintf("Budget exceeded on %s: %s spent and committed against %s approved", str("key"), euroEn(int64(ex)), euroEn(int64(ap)))
 		}
 		return fmt.Sprintf("Budget superato su %s: speso e impegnato %s su %s approvati", str("key"), euro(int64(ex)), euro(int64(ap)))
+	case "transfer_done":
+		// Trasferimento tra aree valso subito, senza approvazione (finance.CreateAllocTransfer).
+		amt, _ := it.Payload["amount_cents"].(float64)
+		if en {
+			return fmt.Sprintf("%s moved from “%s” to “%s” without approval: no threshold is set and no manager sits above the two areas", euroEn(int64(amt)), str("from"), str("to"))
+		}
+		return fmt.Sprintf("%s trasferiti da «%s» a «%s» senza approvazione: nessuna soglia configurata e nessun responsabile sopra le due aree", euro(int64(amt)), str("from"), str("to"))
 	case "period_closing":
 		days, _ := it.Payload["days"].(float64)
 		cents, _ := it.Payload["residual_cents"].(float64)

@@ -732,7 +732,7 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			                   order by x.valid_on desc limit 1) fx on p.currency <> $5
 			where p.rate_id is not null
 		)`
-	_, err = tx.Exec(ctx, calc+`
+	rows, err := tx.Query(ctx, calc+`
 		insert into cost_entries (tenant_id, id, element_id, cost_category_id, source, source_ref, work_log_id, entry_date, kind,
 			amount_cents, currency, amount_base_cents, fx_rate, capitalizable, rate_id, description, created_by)
 		select c.tenant_id, gen_random_uuid(), c.element_id, $6::uuid, 'work_log', c.work_log_id::text, c.work_log_id, c.work_date, 'actual',
@@ -745,7 +745,12 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		where (cost_entries.element_id, cost_entries.cost_category_id, cost_entries.entry_date, cost_entries.amount_cents, cost_entries.currency,
 		       cost_entries.amount_base_cents, cost_entries.capitalizable, cost_entries.rate_id)
 		      is distinct from (excluded.element_id, excluded.cost_category_id, excluded.entry_date, excluded.amount_cents, excluded.currency,
-		       excluded.amount_base_cents, excluded.capitalizable, excluded.rate_id)`, args...)
+		       excluded.amount_base_cents, excluded.capitalizable, excluded.rate_id)
+		returning element_id::text`, args...)
+	if err != nil {
+		return res, fmt.Errorf("calcolo dei costi delle ore: %w", err)
+	}
+	touched, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return res, fmt.Errorf("calcolo dei costi delle ore: %w", err)
 	}
@@ -758,5 +763,19 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	err = tx.QueryRow(ctx, `select count(c.id), count(*) - count(c.id) from work_logs w
 		left join cost_entries c on c.tenant_id = w.tenant_id and c.work_log_id = w.id where `+scope, sc.ids, sc.memberIDs, sc.roles, sc.all).
 		Scan(&res.Costed, &res.WithoutRate)
-	return res, err
+	if err != nil {
+		return res, err
+	}
+	// Le ore diventano costo: lo sforamento del budget si segnala, una volta per elemento toccato.
+	done := map[string]bool{}
+	for _, id := range touched {
+		if done[id] {
+			continue
+		}
+		done[id] = true
+		if _, err := s.noteOverrun(ctx, tx, actor, id); err != nil {
+			return res, err
+		}
+	}
+	return res, nil
 }

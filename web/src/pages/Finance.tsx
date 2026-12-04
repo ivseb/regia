@@ -122,6 +122,16 @@ function Table({ head, children, empty }: { head: ReactNode; children: ReactNode
   );
 }
 
+/** L'ultimo esito di una bozza (respinto, rinviato, ritirato): last_outcome non è ancora nel tipo condiviso. */
+type WithOutcome = { last_outcome?: "rejected" | "deferred" | "withdrawn" | null };
+
+/** Accanto a «bozza»: un budget respinto, rinviato o ritirato non sembra più una bozza nuova. */
+function OutcomeTag({ b }: { b: WithOutcome }) {
+  const t = useT();
+  if (!b.last_outcome) return null;
+  return <span className="ml-1.5 whitespace-nowrap text-[12px] text-muted" data-testid="last-outcome" data-outcome={b.last_outcome}>({t(`budget.tetti.outcome.${b.last_outcome}`)})</span>;
+}
+
 function Status({ s }: { s: string }) {
   const strong = s === "approved" || s === "done";
   const weak = s === "superseded" || s === "rolled_back" || s === "rejected";
@@ -265,7 +275,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                   </span>
                 </Td>
                 <Td mono>{versionLabel(b.version, b.kind)}</Td>
-                <Td><Status s={b.status} /></Td>
+                <Td><Status s={b.status} /><OutcomeTag b={b as WithOutcome} /></Td>
                 <Td right mono>{money(b.total_cents, cur)}</Td>
                 <Td right mono hide="hidden md:table-cell">{b.effective_cents !== b.total_cents ? money(b.effective_cents, cur) : "—"}</Td>
                 <Td hide="hidden xl:table-cell">{b.approved_by ? `${b.approved_by} · ${date(b.approved_at)}` : "—"}</Td>
@@ -454,7 +464,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
           <Link to="/e/$key" params={{ key: d.element_key }} className="font-mono text-accent no-underline hover:underline">{d.element_key}</Link>{" "}
           {versionLabel(d.version, d.kind)}
         </h3>
-        <Status s={d.status} />
+        <Status s={d.status} /><OutcomeTag b={d as WithOutcome} />
         <button className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={onClose}>{t("budget.fin.chiudi")}</button>
       </div>
       {d.decision_note && d.status === "draft" && (
