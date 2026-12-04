@@ -11,6 +11,7 @@ import { vulnApi, type CVEDetail, type Statement, type StatementResult } from ".
 import { GIORNI_PREDEFINITI, corpoDichiarazione, mancaNelModulo, piuGiorni, type Modulo } from "../../vulnTriage";
 import { JUSTIFICATION, day, testoAmbito, testoRisposta } from "./parti";
 import { Markdown } from "../../markdown";
+import { Avviso } from "./Avviso";
 
 /** Dopo una modifica: tutte le viste delle vulnerabilità si ricaricano. */
 function useRicarica() {
@@ -49,7 +50,8 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
   const ricarica = useRicarica();
   const apps = d.declarable_applications;
   const empty = (): Modulo => ({
-    status: "not_affected",
+    // Nessuna risposta preselezionata: chi dichiara la sceglie dopo aver letto la descrizione.
+    status: "",
     // Con una sola applicazione possibile l'ambito è già scelto; altrimenti si sceglie apposta.
     scope: !d.can_declare_all && apps.length === 1 ? apps[0].id : "",
     justification: "",
@@ -78,10 +80,12 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
   const missing = mancaNelModulo(m, d.max_days);
   const app = apps.find((a) => a.id === m.scope);
   const preview = m.scope ? testoAmbito({ application: app?.name, application_key: app?.key, package: pkg }) : null;
+  const esempioNota = m.status === "not_affected" ? tr("vulnerabilita.triage.nota_esempio_na") : m.status === "affected" ? tr("vulnerabilita.triage.nota_esempio_a") : "";
   const title = tr("vulnerabilita.triage.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
       <SectionTitle>{title}</SectionTitle>
+      <Avviso items={d.items} />
       <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.triage.spiega")}</p>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (missing.length === 0) mut.mutate(); }}>
         <fieldset className="m-0 flex flex-wrap gap-x-5 gap-y-1.5 border-0 p-0">
@@ -124,7 +128,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.triage.nota")}</span>
           <textarea className="field min-h-20" required value={m.note} onChange={(e) => set({ note: e.target.value })}
-            placeholder={m.status === "not_affected" ? tr("vulnerabilita.triage.nota_esempio_na") : tr("vulnerabilita.triage.nota_esempio_a")} />
+            placeholder={esempioNota} />
         </label>
         <label className="flex flex-col gap-1 sm:max-w-[16rem]">
           <span className="label">{tr("vulnerabilita.triage.fino_al")}</span>

@@ -191,14 +191,16 @@ const vulnFrom = `
 
 // VulnItem è una vulnerabilità nell'elenco.
 type VulnItem struct {
-	ID          string     `json:"id"`
-	CVE         string     `json:"cve"`
-	Severity    string     `json:"severity"`
-	Package     *string    `json:"package"`
-	Version     *string    `json:"version"`
-	FixedIn     *string    `json:"fixed_in"`
-	Layer       *string    `json:"layer"`
-	URL         *string    `json:"url"`
+	ID       string  `json:"id"`
+	CVE      string  `json:"cve"`
+	Severity string  `json:"severity"`
+	Package  *string `json:"package"`
+	Version  *string `json:"version"`
+	FixedIn  *string `json:"fixed_in"`
+	Layer    *string `json:"layer"`
+	URL      *string `json:"url"`
+	// Description: il titolo o il riassunto dell'avviso, se lo scanner lo ha riportato.
+	Description *string    `json:"description"`
 	Stage       string     `json:"stage"`
 	StageName   string     `json:"stage_name"`
 	FirstSeen   time.Time  `json:"first_seen"`
@@ -257,13 +259,13 @@ const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version,
 	f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
 	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason,
-	f.kev, round(f.epss::numeric, 4)::float8, case when vst.id is null then null else 'VEX-' || vst.number end, vst.status`
+	f.kev, round(f.epss::numeric, 4)::float8, case when vst.id is null then null else 'VEX-' || vst.number end, vst.status, f.summary`
 
 func scanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 	var v VulnItem
 	err := row.Scan(&v.ID, &v.CVE, &v.Severity, &v.Package, &v.Version, &v.FixedIn, &v.Layer, &v.URL, &v.Stage, &v.FirstSeen, &v.DueAt, &v.SLADays,
 		&v.ServiceID, &v.Service, &v.AppID, &v.AppKey, &v.App, &v.Criticality, &v.DORA, &v.TeamID, &v.Team, &v.TeamManual, &v.AssigneeID, &v.Assignee,
-		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus)
+		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus, &v.Description)
 	v.StageName = StageNames[v.Stage]
 	if v.DueAt != nil && (v.Stage == "open" || v.Stage == "taken" || v.Stage == "in_progress") {
 		d := int(v.DueAt.Sub(now).Hours() / 24)

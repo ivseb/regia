@@ -76,7 +76,7 @@ jq -n --slurpfile doc sbom.cdx.json --arg v "$VERSION" --arg d "$DIGEST" \
 
 Due modi:
 - `report`: l'output JSON di **grype** (`-o json`) o di **trivy** (`--format json`) così com'è;
-- `vulnerabilities`: l'elenco del contratto (`id`, `aliases`, `package`, `purl`, `version`, `fixed_in`, `severity`, `layer`: `image` o `app`).
+- `vulnerabilities`: l'elenco del contratto (`id`, `aliases`, `package`, `purl`, `version`, `fixed_in`, `severity`, `layer`: `image` o `app`; facoltativi `url` dell'avviso e `summary`, il titolo o riassunto dell'avviso che Regia mostra nel triage).
 
 L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la mostra come «in arrivo», senza scadenze e senza contarla negli ambienti. Nella colonna Rami delle applicazioni compaiono solo i rami duraturi (predefiniti: `main`, `master`, `develop`, `release/*`, `hotfix/*`; si cambiano in **Prepara → Ambienti e rami**). Gli ambienti contano l'ultima analisi della versione che ci gira.
 

@@ -120,6 +120,8 @@ type Vulnerability struct {
 	Severity string   `json:"severity"`        // critical | high | medium | low | unknown
 	Layer    string   `json:"layer,omitempty"` // image (base e runtime) | app (dipendenze del codice)
 	URL      string   `json:"url,omitempty"`
+	// Summary: il titolo o il riassunto dell'avviso, se lo scanner lo riporta (facoltativo).
+	Summary string `json:"summary,omitempty"`
 	// Exploited: la vulnerabilità è nel catalogo KEV (sfruttata davvero). EPSS: probabilità di
 	// sfruttamento nei prossimi 30 giorni, da 0 a 1. Facoltativi: li danno alcuni scanner (grype).
 	Exploited bool     `json:"exploited,omitempty"`

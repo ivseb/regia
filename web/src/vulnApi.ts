@@ -84,6 +84,8 @@ export type Item = {
   fixed_in: string | null;
   layer: string | null;
   url: string | null;
+  /** Il titolo o il riassunto dell'avviso, se lo scanner lo ha riportato. */
+  description?: string | null;
   stage: string;
   stage_name: string;
   first_seen: string;

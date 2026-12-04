@@ -103,6 +103,10 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   const dichiara = form.getByRole("button", { name: "Dichiara", exact: true });
   await expect(dichiara).toBeDisabled();
   await expect(form.getByTestId("triage-manca")).toContainText("Per dichiarare manca");
+  // Nessuna risposta è preselezionata: va scelta.
+  await expect(form.getByRole("radio", { name: "Non ci riguarda", exact: true })).not.toBeChecked();
+  await expect(form.getByRole("radio", { name: /^Ci riguarda/ })).not.toBeChecked();
+  await form.getByRole("radio", { name: "Non ci riguarda", exact: true }).check();
   await scegli(form.getByRole("combobox", { name: /Applicazione/ }), nameA);
   await scegli(form.getByRole("combobox", { name: /Perché non ci riguarda/ }), "il codice vulnerabile non viene mai eseguito");
   await form.getByLabel("Come lo sai").fill("La ricerca JNDI non è mai chiamata: verificato sul codice e sulla configurazione.");
