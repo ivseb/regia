@@ -438,6 +438,9 @@ type VulnDetail struct {
 	Fixes []FixItem `json:"fixes"`
 	// Manual: presente solo per i rilievi inseriti a mano (penetration test, audit).
 	Manual *ManualInfo `json:"manual,omitempty"`
+	// Path: come il pacchetto arriva nel servizio (diretta, transitiva o non disponibile), dallo SBOM.
+	// Vuoto per i pacchetti dell'immagine e per le vulnerabilità senza servizio.
+	Path *DepPath `json:"path"`
 }
 
 // VulnDetail legge una vulnerabilità.
@@ -464,6 +467,9 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if d.Manual, err = manualInfo(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	if d.Path, err = findingPath(ctx, tx, d.VulnItem); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select e.at, e.kind, e.from_stage, e.to_stage, e.note, m.display_name

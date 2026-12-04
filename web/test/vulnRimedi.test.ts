@@ -2,7 +2,7 @@
 // delle dipendenze e la scheda d'impatto. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accorpaStessaCVE, altroveRaggruppato, avvisoDellaCVE, perApplicazione, riepilogoRimedi } from "../src/vulnRimedi.ts";
+import { accorpaStessaCVE, altriServiziConPacchetto, altroveRaggruppato, ambitoDelPacchetto, avvisoDellaCVE, perApplicazione, restanoSenzaCorrezione, riepilogoRimedi } from "../src/vulnRimedi.ts";
 
 const r = (kind: "image" | "library" | "no_fix", findings: number, service: string, application?: string | null) =>
   ({ kind, findings, service, application_key: application ? application.toLowerCase() : null, application: application ?? null });
@@ -61,4 +61,34 @@ test("la stessa vulnerabilità altrove: una riga per applicazione, pacchetti sen
     { nome: "web", packages: ["busybox"] },
     { nome: "—", packages: [] },
   ]);
+});
+
+const pk = (id: string, kind: "image" | "library" | "no_fix", pkg: string, current: string, service_id: string, findings = 1) =>
+  ({ id, kind, package: pkg, current, service: service_id.toUpperCase(), service_id, findings });
+
+test("scheda d'impatto: gli altri servizi con lo stesso pacchetto e le vulnerabilità che restano senza correzione", () => {
+  const items = [
+    pk("1", "library", "go-jose", "4.1.4", "s1"),
+    pk("2", "library", "go-jose", "4.1.2", "s2"),
+    pk("3", "library", "go-jose", "4.1.4", "s1"),
+    pk("4", "no_fix", "go-jose", "4.1.4", "s1", 2),
+    pk("5", "no_fix", "go-jose", "4.0.0", "s1"),
+    pk("6", "library", "lodash", "4.17.20", "s3"),
+    pk("7", "image", "go-jose", "", "s4"),
+  ];
+  assert.deepEqual(altriServiziConPacchetto(items, items[0]), ["S2"]);
+  assert.deepEqual(altriServiziConPacchetto(null, items[0]), []);
+  assert.equal(restanoSenzaCorrezione(items, items[0]), 2);
+  assert.equal(restanoSenzaCorrezione(items, items[5]), 0);
+});
+
+test("ambito dello SBOM: si dice solo ciò che lo SBOM dichiara", () => {
+  assert.equal(ambitoDelPacchetto("development"), "development");
+  assert.equal(ambitoDelPacchetto("excluded"), "excluded");
+  assert.equal(ambitoDelPacchetto("optional"), "optional");
+  // «required» o niente: nessuna frase, e mai una deduzione («solo nei test»).
+  assert.equal(ambitoDelPacchetto("required"), null);
+  assert.equal(ambitoDelPacchetto(""), null);
+  assert.equal(ambitoDelPacchetto(null), null);
+  assert.equal(ambitoDelPacchetto("test"), null);
 });

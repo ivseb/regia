@@ -138,4 +138,70 @@ func TestDevsecopsRimedi(t *testing.T) {
 	if r := admin.do("GET", V+"/remedies?env=prod", nil, http.StatusOK); num(r["findings"]) != 5 {
 		t.Fatalf("ambiente di produzione: %s", jsonString(r))
 	}
+
+	// --- Percorso della dipendenza, dallo SBOM. orders-api: go-jose è portata da go-oidc (transitiva);
+	// shop-web: lo SBOM non riporta le dipendenze; legacy: nessuno SBOM.
+	web := map[string]any{"name": "shop-web", "repository": "shop/shop-web", "application": "ORD"}
+	legacy := map[string]any{"name": "legacy", "repository": "shop/legacy", "application": "ORD"}
+	for _, s := range []map[string]any{web, legacy} {
+		push("releases", map[string]any{"service": s, "version": "1.0.0", "environment": "prod", "at": "2026-11-30T09:00:00Z"})
+	}
+	qs := "pkg:npm/qs@6.11.0"
+	for _, s := range []map[string]any{web, legacy} {
+		push("vuln-reports", map[string]any{"service": s, "version": "1.0.0", "scanned_at": "2026-12-01T08:00:00Z", "report": map[string]any{"matches": []any{
+			match("CVE-2026-50005", "High", "Prototype pollution in qs", "qs", "6.11.0", "npm", qs, "6.11.2"),
+		}}})
+	}
+	root := "pkg:golang/example.com/orders@1.0.0"
+	oidc := "pkg:golang/github.com/coreos/go-oidc/v3@v3.9.0"
+	push("sboms", map[string]any{"service": orders, "version": "1.0.0", "format": "cyclonedx", "document": map[string]any{
+		"bomFormat": "CycloneDX", "specVersion": "1.5",
+		"metadata": map[string]any{"component": map[string]any{"bom-ref": "root", "name": "orders", "purl": root}},
+		"components": []any{
+			map[string]any{"bom-ref": "oidc", "name": "github.com/coreos/go-oidc/v3", "version": "v3.9.0", "purl": oidc},
+			map[string]any{"bom-ref": "jose", "name": "github.com/go-jose/go-jose/v4", "version": "v4.1.4", "purl": jose, "scope": "optional"},
+		},
+		"dependencies": []any{
+			map[string]any{"ref": "root", "dependsOn": []any{"oidc"}},
+			map[string]any{"ref": "oidc", "dependsOn": []any{"jose"}},
+		},
+	}})
+	push("sboms", map[string]any{"service": web, "version": "1.0.0", "format": "cyclonedx", "document": map[string]any{
+		"bomFormat": "CycloneDX", "specVersion": "1.5",
+		"components": []any{map[string]any{"bom-ref": "qs", "name": "qs", "version": "6.11.0", "purl": qs}},
+	}})
+	path := func(service, pkg string) map[string]any {
+		t.Helper()
+		for _, x := range list(admin.do("GET", V+"/remedies", nil, http.StatusOK)["items"]) {
+			if r := obj(x); r["service"] == service && r["package"] == pkg && r["kind"] == "library" {
+				return obj(r["path"])
+			}
+		}
+		t.Fatalf("rimedio di %s su %s non trovato", pkg, service)
+		return nil
+	}
+	if p := path("orders-api", "github.com/go-jose/go-jose/v4"); p["kind"] != "transitive" || p["scope"] != "optional" ||
+		len(list(p["via"])) != 1 || !strings.Contains(list(p["via"])[0].(string), "go-oidc") {
+		t.Fatalf("percorso transitivo: %s", jsonString(p))
+	}
+	if p := path("shop-web", "qs"); p["kind"] != "unknown" || p["reason"] != "no_graph" {
+		t.Fatalf("SBOM senza dipendenze: %s", jsonString(p))
+	}
+	if p := path("legacy", "qs"); p["kind"] != "unknown" || p["reason"] != "no_sbom" {
+		t.Fatalf("senza SBOM: %s", jsonString(p))
+	}
+	// Anche nel dettaglio della vulnerabilità.
+	if det := admin.do("GET", V+"/items/"+jid, nil, http.StatusOK); obj(det["path"])["kind"] != "transitive" {
+		t.Fatalf("percorso nel dettaglio: %s", jsonString(det["path"]))
+	}
+	// Una dipendenza diretta: lo SBOM con qs dichiarata dalla radice.
+	push("sboms", map[string]any{"service": web, "version": "1.0.0", "format": "cyclonedx", "document": map[string]any{
+		"bomFormat": "CycloneDX", "specVersion": "1.5",
+		"metadata":     map[string]any{"component": map[string]any{"bom-ref": "root", "name": "shop-web"}},
+		"components":   []any{map[string]any{"bom-ref": "qs", "name": "qs", "version": "6.11.0", "purl": qs}},
+		"dependencies": []any{map[string]any{"ref": "root", "dependsOn": []any{"qs"}}},
+	}})
+	if p := path("shop-web", "qs"); p["kind"] != "direct" {
+		t.Fatalf("dipendenza diretta (stesso SBOM rimandato con le dipendenze): %s", jsonString(p))
+	}
 }

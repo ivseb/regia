@@ -8,7 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
 import { ErrorNote } from "../../ui";
 import { vulnApi, type Filters, type Remedy } from "../../vulnApi";
-import { perApplicazione, riepilogoRimedi } from "../../vulnRimedi";
+import { altriServiziConPacchetto, perApplicazione, restanoSenzaCorrezione, riepilogoRimedi } from "../../vulnRimedi";
+import { Percorso } from "./Percorso";
 import { SevBadge, day } from "./parti";
 
 /** Il titolo di un rimedio, a parole: cosa si fa. */
@@ -43,7 +44,7 @@ export function BadgeSalto({ jump }: { jump: Remedy["jump"] }) {
   );
 }
 
-function Riga({ r, open, onOpen }: { r: Remedy; open: boolean; onOpen: () => void }) {
+function Riga({ r, tutti, open, onOpen }: { r: Remedy; tutti: Remedy[]; open: boolean; onOpen: () => void }) {
   return (
     <li className="border-b border-hair" data-testid="riga-rimedio" data-kind={r.kind}>
       <div className="grid grid-cols-1 gap-x-4 gap-y-1 px-1 py-2.5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_150px]">
@@ -77,13 +78,13 @@ function Riga({ r, open, onOpen }: { r: Remedy; open: boolean; onOpen: () => voi
           )}
         </div>
       </div>
-      {open && <Dettaglio r={r} />}
+      {open && <Dettaglio r={r} tutti={tutti} />}
     </li>
   );
 }
 
-/** Il dettaglio di un rimedio aperto: le CVE che chiude e dove gira il servizio. */
-function Dettaglio({ r }: { r: Remedy }) {
+/** Il dettaglio di un rimedio aperto: le CVE che chiude e, per una libreria, la scheda d'impatto. */
+function Dettaglio({ r, tutti }: { r: Remedy; tutti: Remedy[] }) {
   return (
     <div className="flex flex-col gap-3 border-t border-hair bg-sel/40 px-3 py-3 text-[12.5px] md:px-4" data-testid="dettaglio-rimedio">
       <div className="flex flex-col gap-1">
@@ -98,10 +99,61 @@ function Dettaglio({ r }: { r: Remedy }) {
       {r.kind === "image" && r.packages.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="label text-muted">{tr("rimedi.pacchetti_di_sistema")}</span>
-          <span className="font-mono">{r.packages.join(", ")}{r.package_count > r.packages.length ? ` …` : ""}</span>
+          <span className="font-mono">{r.packages.join(", ")}{r.package_count > r.packages.length ? " …" : ""}</span>
+          <span className="text-muted">{tr("rimedi.image.nota")}</span>
         </div>
       )}
+      {r.kind === "no_fix" && <p className="m-0 max-w-3xl">{tr("rimedi.no_fix.nota")}</p>}
+      {r.kind === "library" && <SchedaImpatto r={r} tutti={tutti} />}
     </div>
+  );
+}
+
+/**
+ * La scheda d'impatto di un aggiornamento: da quale versione a quale e di che salto si tratta, cosa
+ * chiude, come il pacchetto arriva nel servizio, dove leggere le note di rilascio e cosa ritestare.
+ * Solo ciò che Regia sa: del codice non sa nulla, e lo dice.
+ */
+export function SchedaImpatto({ r, tutti }: { r: Remedy; tutti: Remedy[] }) {
+  const altri = altriServiziConPacchetto(tutti, r);
+  const senza = restanoSenzaCorrezione(tutti, r);
+  return (
+    <section className="flex min-w-0 flex-col gap-3 border border-hair bg-bg px-3 py-3" aria-label={tr("rimedi.impatto.titolo")} data-testid="scheda-impatto">
+      <h4 className="label m-0 text-muted">{tr("rimedi.impatto.titolo")}</h4>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-mono text-[13px]" data-testid="impatto-versioni">{r.package} {r.current || "?"} → {r.target}</span>
+        <BadgeSalto jump={r.jump} />
+      </div>
+      {r.jump === "major" && <p className="m-0 max-w-3xl border-l-2 border-flag pl-3 font-semibold text-flag" data-testid="avviso-major">{tr("rimedi.impatto.major")}</p>}
+      {r.jump !== "major" && r.jump_unstable && <p className="m-0 max-w-3xl border-l-2 border-flag pl-3" data-testid="avviso-zero">{tr("rimedi.impatto.zero")}</p>}
+      {r.jump === "unknown" && <p className="m-0 max-w-3xl text-muted">{tr("rimedi.impatto.salto_ignoto")}</p>}
+      <Percorso path={r.path} />
+      {senza > 0 && <p className="m-0 max-w-3xl text-flag" data-testid="restano-senza-correzione">{tr("rimedi.impatto.restano", { count: senza })}</p>}
+      <div className="flex flex-col gap-0.5">
+        <span className="label text-muted">{tr("rimedi.impatto.note")}</span>
+        {r.release ? (
+          <a href={r.release.url} target="_blank" rel="noopener noreferrer" className="break-all" data-testid="note-di-rilascio">
+            {r.release.kind === "releases" ? tr("rimedi.impatto.note_rilasci") : tr("rimedi.impatto.note_pacchetto")}
+          </a>
+        ) : (
+          <span className="text-muted">{tr("rimedi.impatto.note_assenti")}</span>
+        )}
+      </div>
+      <div className="flex flex-col gap-0.5" data-testid="da-ritestare">
+        <span className="label text-muted">{tr("rimedi.impatto.ritestare")}</span>
+        <span>
+          <span className="font-medium">{r.service}</span>
+          {": "}
+          {r.where.length > 0
+            ? r.where.map((w, i) => (
+                <span key={w.environment}>{i > 0 && " · "}<span className={w.production ? "font-semibold" : ""}>{w.environment}</span> <span className="font-mono tabular text-muted">{w.version}</span></span>
+              ))
+            : <span className="text-muted">{tr("rimedi.impatto.non_gira")}</span>}
+        </span>
+        {altri.length > 0 && <span>{tr("rimedi.impatto.altri_servizi")}{" "}<span className="font-medium">{altri.join(", ")}</span></span>}
+        <span className="text-muted">{tr("rimedi.impatto.non_so_test")}</span>
+      </div>
+    </section>
   );
 }
 
@@ -128,7 +180,7 @@ export function Rimedi({ filtri }: { filtri: Filters }) {
         <div key={g.key} className="flex min-w-0 flex-col" data-testid="gruppo-rimedi">
           <h4 className="m-0 border-b-2 border-rule pb-1 text-[13px] font-semibold">{g.nome}</h4>
           <ul className="m-0 flex list-none flex-col p-0">
-            {g.items.map((x) => <Riga key={x.id} r={x} open={aperto === x.id} onOpen={() => setAperto((a) => (a === x.id ? "" : x.id))} />)}
+            {g.items.map((x) => <Riga key={x.id} r={x} tutti={items} open={aperto === x.id} onOpen={() => setAperto((a) => (a === x.id ? "" : x.id))} />)}
           </ul>
         </div>
       ))}

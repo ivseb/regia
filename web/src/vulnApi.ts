@@ -146,7 +146,7 @@ export type Exception = {
   decided_at: string | null;
   waiting: string[];
 };
-export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[] };
+export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null };
 
 export type KPIs = {
   open: number;

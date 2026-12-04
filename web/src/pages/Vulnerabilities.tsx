@@ -42,6 +42,7 @@ import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulne
 import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import { Avviso } from "./vulnerabilita/Avviso";
 import { Rimedi } from "./vulnerabilita/Rimedi";
+import { Percorso } from "./vulnerabilita/Percorso";
 import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRimedi";
 import { Campagne } from "./vulnerabilita/Campagne";
 import { campaignApi } from "../vulnCampaignApi";
@@ -259,6 +260,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               <span className="text-[12.5px]"><span className="label text-muted">{tr("vulnerabilita.dettaglio.triage")}</span>{" "}<span className="font-mono font-semibold">{x.statement}</span>{" · "}{x.statement_status === "not_affected" ? tr("vulnerabilita.risposta.not_affected") : tr("vulnerabilita.risposta.affected")}</span>
             )}
             <Avviso items={[x]} />
+            <Percorso path={x.path} />
             {x.phases && <BarraFasi p={x.phases} />}
             {x.aliases.length > 0 && <span className="text-[12.5px] text-muted">{tr("governance.vulnerabilities.anche")}{" "}<span className="font-mono">{x.aliases.join(", ")}</span></span>}
             {x.application_key && (

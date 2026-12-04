@@ -18,16 +18,25 @@ import (
 	"regia/internal/platform/db"
 )
 
-// SBOM: CycloneDX (JSON, 1.4-1.6) e SPDX (JSON, 2.2-2.3). Si tengono purl, nome, versione e
-// licenza di ogni componente; il documento non si conserva (resta nella pipeline), se ne
-// tiene lo SHA-256 per riconoscere un invio ripetuto.
+// SBOM: CycloneDX (JSON, 1.4-1.6) e SPDX (JSON, 2.2-2.3). Si tengono purl, nome, versione,
+// licenza e ambito dichiarato di ogni componente, e il grafo delle dipendenze (chi dipende da chi,
+// a partire dalla radice) se il documento lo riporta; il documento non si conserva (resta nella
+// pipeline), se ne tiene lo SHA-256 per riconoscere un invio ripetuto.
 
 // MaxComponents è il limite di componenti per SBOM (un'immagine grande ne ha qualche migliaio).
 const MaxComponents = 50000
 
 type comp struct {
 	PURL, Name, Version, License string
+	// Scope: l'ambito dichiarato dallo SBOM (required, optional, excluded, development); vuoto se non c'è.
+	Scope string
+	// Ref: l'identificativo del componente dentro il documento (bom-ref, SPDXID), per le dipendenze.
+	// Non si salva.
+	Ref string
 }
+
+// depEdge è «from dipende da to», con gli identificativi del documento; from vuoto è la radice.
+type depEdge struct{ From, To string }
 
 // purlType è il tipo del package URL (pkg:npm/... → npm).
 func purlType(p string) string {
@@ -83,6 +92,12 @@ func detectFormat(doc []byte) string {
 }
 
 type cdxComponent struct {
+	BOMRef string `json:"bom-ref"`
+	Scope  string `json:"scope"`
+	Props  []struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	} `json:"properties"`
 	Type     string `json:"type"`
 	Name     string `json:"name"`
 	Group    string `json:"group"`
@@ -96,6 +111,69 @@ type cdxComponent struct {
 		Expression string `json:"expression"`
 	} `json:"licenses"`
 	Components []cdxComponent `json:"components"`
+}
+
+// cdxScope è l'ambito che il documento dichiara per un componente: lo scope di CycloneDX
+// (required, optional, excluded) o «development» se il generatore lo segna come dipendenza di
+// sviluppo (cyclonedx-npm: cdx:npm:package:development). Vuoto se non lo dice.
+func cdxScope(c cdxComponent) string {
+	for _, p := range c.Props {
+		if strings.EqualFold(p.Name, "cdx:npm:package:development") && strings.EqualFold(p.Value, "true") {
+			return "development"
+		}
+	}
+	switch sc := strings.ToLower(strings.TrimSpace(c.Scope)); sc {
+	case "required", "optional", "excluded":
+		return sc
+	}
+	return ""
+}
+
+// cdxEdges legge il grafo di un CycloneDX: metadata.component è la radice e «dependencies» dice chi
+// dipende da chi. Senza la radice dichiarata, la radice è chi dipende da altri senza che altri dipendano da lui.
+// has è falso se il documento non ha l'elenco delle dipendenze.
+func cdxEdges(doc []byte) (edges []depEdge, has bool) {
+	var bom struct {
+		Metadata struct {
+			Component struct {
+				BOMRef string `json:"bom-ref"`
+			} `json:"component"`
+		} `json:"metadata"`
+		Dependencies []struct {
+			Ref       string   `json:"ref"`
+			DependsOn []string `json:"dependsOn"`
+		} `json:"dependencies"`
+	}
+	if json.Unmarshal(doc, &bom) != nil || len(bom.Dependencies) == 0 {
+		return nil, false
+	}
+	root := bom.Metadata.Component.BOMRef
+	if root == "" {
+		targets := map[string]bool{}
+		for _, d := range bom.Dependencies {
+			for _, t := range d.DependsOn {
+				targets[t] = true
+			}
+		}
+		for _, d := range bom.Dependencies {
+			if !targets[d.Ref] && len(d.DependsOn) > 0 {
+				root = d.Ref
+				break
+			}
+		}
+	}
+	for _, d := range bom.Dependencies {
+		from := d.Ref
+		if from == root {
+			from = ""
+		}
+		for _, t := range d.DependsOn {
+			if t != "" && t != root {
+				edges = append(edges, depEdge{From: from, To: t})
+			}
+		}
+	}
+	return edges, len(edges) > 0
 }
 
 func parseCycloneDX(doc []byte) ([]comp, string, error) {
@@ -131,7 +209,7 @@ func parseCycloneDX(doc []byte) ([]comp, string, error) {
 					break
 				}
 			}
-			out = append(out, comp{PURL: c.PURL, Name: name, Version: c.Version, License: lic})
+			out = append(out, comp{PURL: c.PURL, Name: name, Version: c.Version, License: lic, Scope: cdxScope(c), Ref: c.BOMRef})
 			walk(c.Components)
 		}
 	}
@@ -143,6 +221,7 @@ func parseSPDX(doc []byte) ([]comp, string, error) {
 	var d struct {
 		SPDXVersion string `json:"spdxVersion"`
 		Packages    []struct {
+			SPDXID           string `json:"SPDXID"`
 			Name             string `json:"name"`
 			VersionInfo      string `json:"versionInfo"`
 			LicenseConcluded string `json:"licenseConcluded"`
@@ -159,7 +238,7 @@ func parseSPDX(doc []byte) ([]comp, string, error) {
 	}
 	out := make([]comp, 0, len(d.Packages))
 	for _, p := range d.Packages {
-		c := comp{Name: p.Name, Version: p.VersionInfo}
+		c := comp{Name: p.Name, Version: p.VersionInfo, Ref: p.SPDXID}
 		for _, r := range p.ExternalRefs {
 			if strings.EqualFold(r.Type, "purl") {
 				c.PURL = r.Locator
@@ -177,24 +256,81 @@ func parseSPDX(doc []byte) ([]comp, string, error) {
 	return out, strings.TrimPrefix(d.SPDXVersion, "SPDX-"), nil
 }
 
+// spdxEdges legge il grafo di un SPDX: «A DEPENDS_ON B» e «B DEPENDENCY_OF A» dicono che A dipende
+// da B; la radice è ciò che il documento descrive (DESCRIBES, documentDescribes).
+func spdxEdges(doc []byte) (edges []depEdge, has bool) {
+	var d struct {
+		Describes     []string `json:"documentDescribes"`
+		Relationships []struct {
+			From string `json:"spdxElementId"`
+			Type string `json:"relationshipType"`
+			To   string `json:"relatedSpdxElement"`
+		} `json:"relationships"`
+	}
+	if json.Unmarshal(doc, &d) != nil || len(d.Relationships) == 0 {
+		return nil, false
+	}
+	roots := map[string]bool{}
+	for _, r := range d.Describes {
+		roots[r] = true
+	}
+	for _, r := range d.Relationships {
+		if strings.EqualFold(r.Type, "DESCRIBES") {
+			roots[r.To] = true
+		}
+	}
+	for _, r := range d.Relationships {
+		var from, to string
+		switch strings.ToUpper(r.Type) {
+		case "DEPENDS_ON":
+			from, to = r.From, r.To
+		case "DEPENDENCY_OF":
+			from, to = r.To, r.From
+		default:
+			continue
+		}
+		if roots[to] {
+			continue
+		}
+		if roots[from] {
+			from = ""
+		}
+		edges = append(edges, depEdge{From: from, To: to})
+	}
+	return edges, len(edges) > 0
+}
+
+// normComp normalizza un componente; senza purl se ne costruisce uno generico. Falso se non
+// ha né purl né nome.
+func normComp(c comp) (comp, bool) {
+	c.Name, c.Version, c.License, c.PURL = clip(c.Name, 300), clip(c.Version, 120), clip(c.License, 200), clip(c.PURL, 1000)
+	if c.PURL == "" {
+		if c.Name == "" {
+			return c, false
+		}
+		c.PURL = genericPURL(c.Name, c.Version)
+	}
+	if c.Name == "" {
+		c.Name = clip(purlName(c.PURL), 300)
+	}
+	return c, true
+}
+
 // cleanComps normalizza e deduplica per purl; senza purl se ne costruisce uno generico.
 func cleanComps(in []comp) []comp {
 	seen := map[string]int{}
 	out := make([]comp, 0, len(in))
 	for _, c := range in {
-		c.Name, c.Version, c.License, c.PURL = clip(c.Name, 300), clip(c.Version, 120), clip(c.License, 200), clip(c.PURL, 1000)
-		if c.PURL == "" {
-			if c.Name == "" {
-				continue
-			}
-			c.PURL = genericPURL(c.Name, c.Version)
-		}
-		if c.Name == "" {
-			c.Name = clip(purlName(c.PURL), 300)
+		c, ok := normComp(c)
+		if !ok {
+			continue
 		}
 		if i, ok := seen[c.PURL]; ok {
 			if out[i].License == "" {
 				out[i].License = c.License
+			}
+			if out[i].Scope == "" {
+				out[i].Scope = c.Scope
 			}
 			continue
 		}
@@ -254,16 +390,26 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	var cs []comp
 	var spec string
 	var err error
+	var edges []depEdge
 	switch format {
 	case "cyclonedx":
 		cs, spec, err = parseCycloneDX(doc)
+		edges, _ = cdxEdges(doc)
 	case "spdx":
 		cs, spec, err = parseSPDX(doc)
+		edges, _ = spdxEdges(doc)
 	default:
 		return nil, engine.InvalidValue("format", "formato della SBOM non riconosciuto (cyclonedx, spdx)")
 	}
 	if err != nil {
 		return nil, engine.InvalidParams("validation.devsecops.sbom_invalid", "document", map[string]any{"detail": err.Error()}, "%s", err.Error())
+	}
+	// Dagli identificativi del documento ai purl normalizzati: servono a scrivere le dipendenze.
+	refPURL := map[string]string{}
+	for _, c := range cs {
+		if n, ok := normComp(c); ok && c.Ref != "" {
+			refPURL[c.Ref] = n.PURL
+		}
 	}
 	cs = cleanComps(cs)
 	if len(cs) > MaxComponents {
@@ -289,17 +435,22 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	hash := hex.EncodeToString(sum[:])
 	rc := &Receipt{Kind: "sbom", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Components: len(cs)}
 	var id, oldHash string
-	err = tx.QueryRow(ctx, "select id::text, document_sha256 from sboms where service_id = $1 and lower(version) = lower($2) and digest = $3 and format = $4",
-		ref.ID, version, digest, format).Scan(&id, &oldHash)
+	var hadGraph bool
+	err = tx.QueryRow(ctx, "select id::text, document_sha256, has_graph from sboms where service_id = $1 and lower(version) = lower($2) and digest = $3 and format = $4",
+		ref.ID, version, digest, format).Scan(&id, &oldHash, &hadGraph)
 	switch {
-	case err == nil && oldHash == hash:
+	// Lo stesso documento non cambia nulla, salvo uno ricevuto prima che si tenesse il grafo: si rilegge.
+	case err == nil && oldHash == hash && (hadGraph || len(edges) == 0):
 		rc.ID, rc.Summary = id, fmt.Sprintf("SBOM %s di %s %s già ricevuta", format, ref.Name, version)
 		return rc, nil
 	case err == nil:
 		if _, err := tx.Exec(ctx, "delete from sbom_components where sbom_id = $1", id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update sboms set document_sha256 = $2, spec_version = $3, components = $4, received_at = now() where id = $1",
+		if _, err := tx.Exec(ctx, "delete from sbom_edges where sbom_id = $1", id); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, "update sboms set document_sha256 = $2, spec_version = $3, components = $4, received_at = now(), has_graph = false where id = $1",
 			id, hash, nullable(spec), len(cs)); err != nil {
 			return nil, err
 		}
@@ -316,12 +467,15 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	compIDs := make([]string, 0, len(ids))
+	compIDs, scopes := make([]string, 0, len(ids)), make([]string, 0, len(ids))
 	for _, c := range cs {
-		compIDs = append(compIDs, ids[c.PURL])
+		compIDs, scopes = append(compIDs, ids[c.PURL]), append(scopes, c.Scope)
 	}
-	if _, err := tx.Exec(ctx, `insert into sbom_components (tenant_id, sbom_id, component_id)
-		select app_tenant(), $1, c from unnest($2::uuid[]) c on conflict do nothing`, id, compIDs); err != nil {
+	if _, err := tx.Exec(ctx, `insert into sbom_components (tenant_id, sbom_id, component_id, scope)
+		select app_tenant(), $1, c, nullif(sc, '') from unnest($2::uuid[], $3::text[]) as t(c, sc) on conflict do nothing`, id, compIDs, scopes); err != nil {
+		return nil, err
+	}
+	if err := saveSBOMEdges(ctx, tx, id, edges, refPURL, ids); err != nil {
 		return nil, err
 	}
 	if ref.AppID != "" {
@@ -357,4 +511,40 @@ func versionOfDigest(ctx context.Context, tx pgx.Tx, svc contract.Service, diges
 		return "", nil
 	}
 	return v, err
+}
+
+// maxSBOMEdges: oltre questo numero di dipendenze il grafo non si salva (non si salva a metà:
+// un grafo parziale darebbe percorsi sbagliati).
+const maxSBOMEdges = 500000
+
+// saveSBOMEdges salva il grafo delle dipendenze dello SBOM. Le dipendenze che puntano a componenti
+// che il documento non elenca si scartano. Se il grafo non c'è o è troppo grande, has_graph resta falso:
+// il pannello dirà «percorso non disponibile» invece di inventarlo.
+func saveSBOMEdges(ctx context.Context, tx pgx.Tx, sbomID string, edges []depEdge, refPURL, compIDs map[string]string) error {
+	if len(edges) == 0 || len(edges) > maxSBOMEdges {
+		return nil
+	}
+	froms, tos := make([]string, 0, len(edges)), make([]string, 0, len(edges))
+	for _, e := range edges {
+		to := compIDs[refPURL[e.To]]
+		from := ""
+		if e.From != "" {
+			if from = compIDs[refPURL[e.From]]; from == "" {
+				continue
+			}
+		}
+		if to == "" || to == from {
+			continue
+		}
+		froms, tos = append(froms, from), append(tos, to)
+	}
+	if len(tos) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `insert into sbom_edges (tenant_id, sbom_id, from_component_id, to_component_id)
+		select app_tenant(), $1, nullif(f, '')::uuid, t::uuid from unnest($2::text[], $3::text[]) as x(f, t) on conflict do nothing`, sbomID, froms, tos); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "update sboms set has_graph = true where id = $1", sbomID)
+	return err
 }

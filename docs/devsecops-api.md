@@ -62,7 +62,7 @@ Se `verdict` manca, si calcola: `failed` se un controllo `block` è fallito senz
 
 ### SBOM — `POST /api/v1/devsecops/sboms`
 
-Il documento CycloneDX (JSON, 1.4-1.6) o SPDX (JSON, 2.2-2.3) va in `document` così com'è; il formato si riconosce da solo (o `"sbom_format": "cyclonedx" | "spdx"`). Si tengono purl, nome, versione e licenza dei componenti, non il documento. Senza `version` serve il `digest` di un artefatto già rilasciato.
+Il documento CycloneDX (JSON, 1.4-1.6) o SPDX (JSON, 2.2-2.3) va in `document` così com'è; il formato si riconosce da solo (o `"sbom_format": "cyclonedx" | "spdx"`). Si tengono purl, nome, versione, licenza e ambito dichiarato dei componenti e, se il documento li riporta, le dipendenze (CycloneDX `dependencies`, SPDX `relationships`), non il documento. Le dipendenze permettono a Regia di dire se un pacchetto vulnerabile è diretto o transitivo e chi lo porta: senza, il percorso risulta «non disponibile» (gli SBOM ricevuti prima di questa funzione non le hanno: basta rimandarli). Senza `version` serve il `digest` di un artefatto già rilasciato.
 
 ```bash
 syft "$IMAGE" -o cyclonedx-json > sbom.cdx.json

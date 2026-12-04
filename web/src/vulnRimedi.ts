@@ -65,6 +65,43 @@ export function altroveRaggruppato<T extends { application?: string | null; serv
   return out;
 }
 
+/** Il minimo di un rimedio per cercare gli altri che toccano lo stesso pacchetto. */
+export type RimedioPacchetto = { id: string; kind: "image" | "library" | "no_fix"; package: string; current: string; service: string; service_id: string; findings: number };
+
+/**
+ * I servizi, oltre a questo, dove gira lo stesso pacchetto con vulnerabilità da correggere: anche lì,
+ * dopo l'aggiornamento, va ritestato. Solo ciò che si vede nell'elenco: se un servizio ha il
+ * pacchetto senza vulnerabilità, Regia non lo sa da qui.
+ */
+export function altriServiziConPacchetto(items: RimedioPacchetto[] | null | undefined, r: RimedioPacchetto): string[] {
+  const out: string[] = [];
+  for (const x of items ?? []) {
+    if (x.id !== r.id && x.kind !== "image" && x.package === r.package && x.service_id !== r.service_id && !out.includes(x.service)) out.push(x.service);
+  }
+  return out;
+}
+
+/**
+ * Le vulnerabilità dello stesso pacchetto, nello stesso servizio e alla stessa versione, che nessuna
+ * versione corregge: l'aggiornamento non le chiude e vanno decise a parte.
+ */
+export function restanoSenzaCorrezione(items: RimedioPacchetto[] | null | undefined, r: RimedioPacchetto): number {
+  let n = 0;
+  for (const x of items ?? []) {
+    if (x.kind === "no_fix" && x.service_id === r.service_id && x.package === r.package && x.current === r.current) n += x.findings;
+  }
+  return n;
+}
+
+/**
+ * Cosa dice lo SBOM dell'ambito di un pacchetto, se lo dice: solo «development» ed «excluded»
+ * dicono che non finisce nel prodotto, «optional» che potrebbe non servire. Mai una deduzione
+ * dal nome del pacchetto: se lo SBOM non lo dice, non c'è nulla da scrivere.
+ */
+export function ambitoDelPacchetto(scope: string | null | undefined): "development" | "excluded" | "optional" | null {
+  return scope === "development" || scope === "excluded" || scope === "optional" ? scope : null;
+}
+
 /** Il minimo di un rimedio per riassumere e raggruppare l'elenco. */
 export type RimedioBreve = {
   kind: "image" | "library" | "no_fix";

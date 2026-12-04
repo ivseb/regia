@@ -1,0 +1,36 @@
+// Il percorso di un pacchetto vulnerabile nel servizio: diretta o transitiva, e chi la porta
+// (internal/modules/devsecops/deppath.go). Lo dice solo il grafo dello SBOM: senza, il percorso non
+// c'è e lo si scrive, con quello che servirebbe. Niente deduzioni.
+import { tr } from "../../i18n/core";
+import type { DepPath } from "../../vulnApi";
+import { ambitoDelPacchetto } from "../../vulnRimedi";
+
+const MOTIVO: Record<string, () => string> = {
+  no_sbom: () => tr("rimedi.percorso.no_sbom"),
+  no_graph: () => tr("rimedi.percorso.no_graph"),
+  not_reachable: () => tr("rimedi.percorso.not_reachable"),
+};
+
+export function Percorso({ path }: { path: DepPath | null | undefined }) {
+  if (!path) return null;
+  const ambito = ambitoDelPacchetto(path.scope);
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 text-[12.5px]" data-testid="percorso" data-percorso={path.kind}>
+      <span className="label text-muted">{tr("rimedi.percorso.titolo")}</span>
+      {path.kind === "direct" && <span>{tr("rimedi.percorso.diretta")}</span>}
+      {path.kind === "transitive" && (
+        <span className="break-words">
+          {tr("rimedi.percorso.transitiva")}{" "}
+          <span className="font-mono">{path.via.join(" → ")}</span>
+        </span>
+      )}
+      {path.kind === "unknown" && (
+        <>
+          <span>{(MOTIVO[path.reason ?? ""] ?? MOTIVO.no_graph)()}</span>
+          {path.reason !== "not_reachable" && <span className="text-muted">{tr("rimedi.percorso.serve")}</span>}
+        </>
+      )}
+      {ambito && <span className="text-muted" data-testid="ambito-sbom">{tr(`rimedi.ambito.${ambito}`)}</span>}
+    </div>
+  );
+}
