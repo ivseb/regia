@@ -353,7 +353,8 @@ type RenovateDiff struct {
 
 // RenovateComparison confronta il file del repository con quello generato.
 type RenovateComparison struct {
-	// Status: unknown (il file del repository non è noto), aligned, different, invalid (non è JSON).
+	// Status: unknown (il file del repository non è noto), missing (letto: il repository non ha il
+	// file; lo imposta chi conosce la lettura, non CompareRenovate), aligned, different, invalid (non è JSON).
 	Status      string         `json:"status"`
 	Differences []RenovateDiff `json:"differences"`
 	// MissingLocks: pacchetti bloccati da una correzione che il file lascia aggiornare.
@@ -548,6 +549,9 @@ type DependencyUpdate struct {
 	Locked []FixLock `json:"locked"`
 	// Risk: ok, locked (litiga con una correzione in corso), override (introduce un override).
 	Risk string `json:"risk"`
+	// L'applicazione del servizio (nil se il servizio non ne ha una).
+	ApplicationKey *string `json:"application_key"`
+	Application    *string `json:"application"`
 }
 
 // openUpdates legge gli aggiornamenti aperti dei servizi e li confronta con i blocchi.
@@ -556,9 +560,10 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select u.id::text, u.service_id::text, sv.name, u.ref, u.engine, u.title, u.url, u.update_type, u.packages, u.override,
+	rows, err := tx.Query(ctx, `select u.id::text, u.service_id::text, sv.name, ae.ref, ae.title, u.ref, u.engine, u.title, u.url, u.update_type, u.packages, u.override,
 		u.automerge, u.opened_at, u.seen_at
 		from dependency_updates u join services sv on sv.tenant_id = u.tenant_id and sv.id = u.service_id
+		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
 		where u.closed_at is null and u.service_id = any($1::uuid[]) order by u.opened_at, u.ref limit 500`, serviceIDs)
 	if err != nil {
 		return nil, err
@@ -567,7 +572,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 	out := []DependencyUpdate{}
 	var u DependencyUpdate
 	var raw []byte
-	_, err = pgx.ForEachRow(rows, []any{&u.ID, &u.ServiceID, &u.Service, &u.Ref, &u.Engine, &u.Title, &u.URL, &u.UpdateType, &raw, &u.Override, &u.Automerge,
+	_, err = pgx.ForEachRow(rows, []any{&u.ID, &u.ServiceID, &u.Service, &u.ApplicationKey, &u.Application, &u.Ref, &u.Engine, &u.Title, &u.URL, &u.UpdateType, &raw, &u.Override, &u.Automerge,
 		&u.OpenedAt, &u.SeenAt}, func() error {
 		x := u
 		x.Packages = []DepPackage{}
@@ -625,8 +630,13 @@ type RenovateServiceView struct {
 	Config      json.RawMessage `json:"config"`
 	Content     string          `json:"content"`
 	Locks       []FixLock       `json:"locks"`
-	// Current: il file del repository, l'ultimo letto (nil: non noto).
-	Current    *RepoConfig        `json:"current"`
+	// Current: il file del repository, l'ultimo letto (nil: non noto o assente).
+	Current *RepoConfig `json:"current"`
+	// MissingReadAt: l'ultima lettura ha trovato il repository senza file di Renovate (nil: il
+	// file c'è o il repository non è mai stato letto).
+	MissingReadAt *time.Time `json:"missing_read_at"`
+	// Dependabot: dal repository sono arrivate pull request di Dependabot (aperte o chiuse).
+	Dependabot bool               `json:"dependabot"`
 	Comparison RenovateComparison `json:"comparison"`
 	Updates    []DependencyUpdate `json:"updates"`
 	Proposals  []RenovateProposal `json:"proposals"`
@@ -664,20 +674,31 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 		App: si.App, Criticality: si.crit(), Class: pol.Classes[si.crit()], Path: RenovatePath, Config: json.RawMessage(bytes.TrimSpace(content)),
 		Content: string(content), Locks: locks, Updates: []DependencyUpdate{}, Proposals: []RenovateProposal{}}
 	var rc RepoConfig
-	err = tx.QueryRow(ctx, "select path, content, source, read_at from renovate_repo_configs where service_id = $1", si.ID).Scan(&rc.Path, &rc.Content, &rc.Source, &rc.ReadAt)
+	var found bool
+	err = tx.QueryRow(ctx, "select path, content, source, read_at, found from renovate_repo_configs where service_id = $1", si.ID).
+		Scan(&rc.Path, &rc.Content, &rc.Source, &rc.ReadAt, &found)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return nil, err
-	default:
+	case found:
 		v.Current = &rc
 		v.Path = rc.Path
+	default:
+		v.MissingReadAt = &rc.ReadAt
 	}
 	var cur *string
 	if v.Current != nil {
 		cur = &v.Current.Content
 	}
 	v.Comparison = CompareRenovate(content, cur, pol, names)
+	if v.MissingReadAt != nil {
+		v.Comparison.Status = "missing"
+	}
+	if err := tx.QueryRow(ctx, "select exists (select 1 from dependency_updates where service_id = $1 and engine = $2)", si.ID, contract.EngineDependabot).
+		Scan(&v.Dependabot); err != nil {
+		return nil, err
+	}
 	if v.Updates, err = s.openUpdates(ctx, tx, []string{si.ID}); err != nil {
 		return nil, err
 	}
@@ -740,15 +761,20 @@ func (s *Service) SaveRepoConfig(ctx context.Context, tx pgx.Tx, serviceID, path
 	if path == "" {
 		path = RenovatePath
 	}
-	_, err := tx.Exec(ctx, `insert into renovate_repo_configs (tenant_id, service_id, path, content, source, read_at) values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict (tenant_id, service_id) do update set path = excluded.path, content = excluded.content, source = excluded.source, read_at = excluded.read_at`,
-		serviceID, path, content, source, s.now())
-	return err
+	return s.saveRepoConfig(ctx, tx, serviceID, path, content, source, true)
 }
 
-// ForgetRepoConfig: il repository non ha (più) un file di configurazione di Renovate.
-func (s *Service) ForgetRepoConfig(ctx context.Context, tx pgx.Tx, serviceID string) error {
-	_, err := tx.Exec(ctx, "delete from renovate_repo_configs where service_id = $1", serviceID)
+// RepoConfigMissing registra che il repository, letto ora, non ha (più) un file di
+// configurazione di Renovate: «letto, il file non c'è» è diverso da «mai letto».
+func (s *Service) RepoConfigMissing(ctx context.Context, tx pgx.Tx, serviceID, source string) error {
+	return s.saveRepoConfig(ctx, tx, serviceID, RenovatePath, "", source, false)
+}
+
+func (s *Service) saveRepoConfig(ctx context.Context, tx pgx.Tx, serviceID, path, content, source string, found bool) error {
+	_, err := tx.Exec(ctx, `insert into renovate_repo_configs (tenant_id, service_id, path, content, source, read_at, found) values (app_tenant(), $1, $2, $3, $4, $5, $6)
+		on conflict (tenant_id, service_id) do update set path = excluded.path, content = excluded.content, source = excluded.source, read_at = excluded.read_at,
+		  found = excluded.found`,
+		serviceID, path, content, source, s.now(), found)
 	return err
 }
 

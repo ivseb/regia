@@ -85,6 +85,32 @@ export function daGuardare(xs: { risk: string }[]): number {
   return xs.filter((x) => x.risk === "locked" || x.risk === "override").length;
 }
 
+/** Un aggiornamento con il servizio e l'applicazione da cui viene (quanto basta per filtrare). */
+type AggConApp = { application_key: string | null; application: string | null; risk: string };
+
+/**
+ * Le applicazioni degli aggiornamenti aperti, per nome, con quanti ne hanno e quanti da guardare;
+ * chiave vuota per i servizi senza applicazione (ultima voce).
+ */
+export function applicazioniAggiornamenti(xs: AggConApp[]): { key: string; name: string; count: number; risky: number }[] {
+  const m = new Map<string, { key: string; name: string; count: number; risky: number }>();
+  for (const x of xs) {
+    const key = x.application_key ?? "";
+    const g = m.get(key) ?? { key, name: x.application ?? "", count: 0, risky: 0 };
+    g.count++;
+    if (x.risk === "locked" || x.risk === "override") g.risky++;
+    m.set(key, g);
+  }
+  return [...m.values()].sort((a, b) => (a.key === "" ? 1 : 0) - (b.key === "" ? 1 : 0) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+}
+
+/** Gli aggiornamenti di un'applicazione (chiave vuota: tutti; "-": quelli senza applicazione). */
+export function aggiornamentiDi<T extends { application_key: string | null }>(xs: T[], app: string): T[] {
+  if (app === "") return xs;
+  if (app === "-") return xs.filter((x) => !x.application_key);
+  return xs.filter((x) => x.application_key === app);
+}
+
 export type ClasseRenovate = { min_release_age_days: number; automerge: string };
 
 /**

@@ -163,7 +163,7 @@ func (s *Server) dsoRenovateRead(w http.ResponseWriter, r *http.Request, p *auth
 			if err := s.dso.SaveRepoConfig(r.Context(), tx, v.ServiceID, path, content, "connector"); err != nil {
 				return nil, err
 			}
-		} else if err := s.dso.ForgetRepoConfig(r.Context(), tx, v.ServiceID); err != nil {
+		} else if err := s.dso.RepoConfigMissing(r.Context(), tx, v.ServiceID, "connector"); err != nil {
 			return nil, err
 		}
 		return s.dso.RenovateForService(r.Context(), tx, actorOf(r, p), v.ServiceID)

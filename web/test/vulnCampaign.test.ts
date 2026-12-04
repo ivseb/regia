@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CHIUSI, STATI, contaStati, daGuardare, giorniAllaScadenza, jsonLeggibile, ordinaAggiornamenti, ordinaBersagli,
+  CHIUSI, STATI, aggiornamentiDi, applicazioniAggiornamenti, contaStati, daGuardare, giorniAllaScadenza, jsonLeggibile, ordinaAggiornamenti, ordinaBersagli,
   percentuale, pesoStrada, problemiPolitica, scadenzaPredefinita, stradaPeggiore,
 } from "../src/vulnCampaign.ts";
 
@@ -82,6 +82,23 @@ test("aggiornamenti: prima quelli bloccati, poi gli override, poi i più vecchi"
   ]);
   assert.deepEqual(xs.map((x) => x.ref), ["3", "2", "4", "1"]);
   assert.equal(daGuardare(xs), 2);
+});
+
+test("aggiornamenti: le applicazioni per nome, quelle senza applicazione in fondo, e il filtro", () => {
+  const xs = [
+    { ref: "1", application_key: "APP-2", application: "Ordini", risk: "ok" },
+    { ref: "2", application_key: null, application: null, risk: "locked" },
+    { ref: "3", application_key: "APP-1", application: "Magazzino", risk: "override" },
+    { ref: "4", application_key: "APP-2", application: "Ordini", risk: "locked" },
+  ];
+  assert.deepEqual(applicazioniAggiornamenti(xs), [
+    { key: "APP-1", name: "Magazzino", count: 1, risky: 1 },
+    { key: "APP-2", name: "Ordini", count: 2, risky: 1 },
+    { key: "", name: "", count: 1, risky: 1 },
+  ]);
+  assert.deepEqual(aggiornamentiDi(xs, "").map((x) => x.ref), ["1", "2", "3", "4"]);
+  assert.deepEqual(aggiornamentiDi(xs, "APP-2").map((x) => x.ref), ["1", "4"]);
+  assert.deepEqual(aggiornamentiDi(xs, "-").map((x) => x.ref), ["2"]);
 });
 
 test("politica di Renovate: criticità mancanti, giorni fuori scala, unione da sé sulle critiche", () => {

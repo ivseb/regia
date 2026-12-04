@@ -103,7 +103,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await call(ci, "POST", "/api/v1/devsecops/dependency-updates", {
     format: "regia.devsecops/v1", service: serviceB, engine: "renovate",
     updates: [
-      { ref: "renovate/express-4.x", title: "Aggiorna express alla 4.20.0", update_type: "minor", opened_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      { ref: "renovate/express-4.x", title: "Aggiorna express alla 4.20.0", url: `https://git.example.test/negozio/${svcB}/pull/12`, update_type: "minor", opened_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
         packages: [{ name: "express", from: "4.19.2", to: "4.20.0" }] },
       { ref: "renovate/lodash-4.x", title: "Aggiorna lodash alla 4.17.22", update_type: "patch", packages: [{ name: "lodash", from: "4.17.21", to: "4.17.22" }] },
     ],
@@ -150,6 +150,25 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await rnv.getByTestId("renovate-tecnici").getByText("Dettagli tecnici").click();
   await expect(generato).toContainText('"matchPackageNames": [');
   await expect(generato).toContainText('"express"');
+
+  // --- Tutti gli aggiornamenti in un posto: la vista «Aggiornamenti» della pagina Vulnerabilità,
+  // filtrata per applicazione, con servizio, robot e rischio; «solo quelle da guardare».
+  await rnv.getByRole("link", { name: "Gli aggiornamenti di tutte le applicazioni" }).click();
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\?vista=aggiornamenti$/);
+  await expect(page.getByRole("tab", { name: "Aggiornamenti" })).toHaveAttribute("aria-selected", "true");
+  const agg = page.getByTestId("aggiornamenti-dipendenze");
+  await scegli(agg.getByRole("combobox", { name: "Applicazione con aggiornamenti" }), new RegExp(`^${name} \\(2\\)$`));
+  const righe = agg.getByTestId("aggiornamento");
+  await expect(righe).toHaveCount(2);
+  await expect(righe.first()).toHaveAttribute("data-rischio", "locked");
+  await expect(righe.first().getByTestId("aggiornamento-contesto")).toContainText(`${name}· ${svcB}· aperta da Renovate`);
+  await expect(righe.first().getByRole("link", { name: "Aggiorna express alla 4.20.0" })).toHaveAttribute("href", `https://git.example.test/negozio/${svcB}/pull/12`);
+  await expect(righe.nth(1)).toContainText("lodash 4.17.21 → 4.17.22");
+  await expect(agg).toContainText("1 da guardare");
+  await agg.getByLabel("Solo quelle da guardare").check();
+  await expect(righe).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  expect(await axeSerious(page, '[data-testid="aggiornamenti-dipendenze"]'), "accessibilità della vista Aggiornamenti").toEqual([]);
 
   // --- La politica di Renovate in Configurazione → Vulnerabilità.
   await page.goto("/configurazione/vulnerabilita");

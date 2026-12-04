@@ -116,6 +116,9 @@ export type DependencyUpdate = {
   id: string;
   service_id: string;
   service: string;
+  /** L'applicazione del servizio (null se non ne ha una). */
+  application_key: string | null;
+  application: string | null;
   ref: string;
   engine: string;
   title: string;
@@ -132,7 +135,7 @@ export type DependencyUpdate = {
 };
 
 export type RenovateComparison = {
-  status: "unknown" | "aligned" | "different" | "invalid";
+  status: "unknown" | "missing" | "aligned" | "different" | "invalid";
   differences: { key: string; expected: string; current: string }[];
   missing_locks: string[];
   overrides_allowed: boolean;
@@ -153,6 +156,10 @@ export type RenovateServiceView = {
   content: string;
   locks: FixLockLike[];
   current: { path: string; content: string; source: "ci" | "connector"; read_at: string } | null;
+  /** L'ultima lettura ha trovato il repository senza file di Renovate (null: il file c'è o non è mai stato letto). */
+  missing_read_at: string | null;
+  /** Dal repository sono arrivate pull request di Dependabot. */
+  dependabot: boolean;
   comparison: RenovateComparison;
   updates: DependencyUpdate[];
   proposals: { repository: string; path: string; branch: string; number: number | null; url: string | null; by: string | null; at: string }[];

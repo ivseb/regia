@@ -48,17 +48,29 @@ function servizioDel(app: PrepApp, s: PrepStep): PrepService {
   return app.services.find((x) => x.name === s.service) ?? app.services[0];
 }
 
+const AZIONI = ["rescan", "prepare_fix"] as const;
+
+/** Le azioni (tra «Rilancia l'analisi» e «Prepara la correzione») in un certo stato, per nome. */
+function azioniIn(f: PrepFacts, state: string): string {
+  return AZIONI.filter((k) => f[k] === state).map((k) => `«${OP_KIND_NAME[k]}»`).join(tr("prepara.motivo.actions.e"));
+}
+
 /** Il perché dello stato, a parole. */
 function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
   const repo = f.connector_repository || "—";
   const periodic = f.last_periodic_scan_at;
   // Per le azioni il motivo è quello del tipo più indietro: si nomina quale (o quali) dei due.
-  const azioni = (["rescan", "prepare_fix"] as const)
-    .filter((k) => f[k] === s.reason)
-    .map((k) => `«${OP_KIND_NAME[k]}»`)
-    .join(tr("prepara.motivo.actions.e"));
+  const azioni = azioniIn(f, s.reason);
   // Il motivo viene dal server (prepare.go, PrepareStep.Reason): le chiavi sono nel catalogo.
-  return tr(`prepara.motivo.${s.key}.${s.reason}` as Key, { repo, day: day(periodic), days: recentDays, azioni });
+  const out = [tr(`prepara.motivo.${s.key}.${s.reason}` as Key, { repo, day: day(periodic), days: recentDays, azioni, read: day(f.renovate_read_at) })];
+  if (s.key === "actions" && s.state === "todo") {
+    // L'altra azione: se è già pronta lo si dice; se è indietro per un altro motivo, anche quello.
+    const altro = AZIONI.map((k) => f[k]).find((st) => st !== s.reason && st !== "ready");
+    if (altro) out.push(tr(`prepara.motivo.actions.${altro}` as Key, { azioni: azioniIn(f, altro) }));
+    else if (azioniIn(f, "ready")) out.push(tr("prepara.motivo.actions.gia_pronta", { azioni: azioniIn(f, "ready") }));
+  }
+  if (s.key === "renovate" && f.dependabot && (s.reason === "missing" || s.reason === "unknown")) out.push(tr("prepara.motivo.renovate.dependabot"));
+  return out.join(" ");
 }
 
 /** Il collegamento alla pagina di un'integrazione, sulla scheda dei repository. */
@@ -110,7 +122,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
   }
 }
 
-type TecKey = "integrazione" | "repository" | "associazione" | "profilo" | "legge" | "ultimo_rilascio" | "ricevuti" | "ultima_scansione" | "ultima_periodica" | "rescan" | "prepare_fix" | "renovate" | "pull_request";
+type TecKey = "integrazione" | "repository" | "associazione" | "profilo" | "legge" | "ultimo_rilascio" | "ricevuti" | "ultima_scansione" | "ultima_periodica" | "rescan" | "prepare_fix" | "renovate" | "pull_request" | "letto" | "dependabot";
 
 /** I dati tecnici dietro un passo, ripiegati. */
 function Tecnici({ s, f }: { s: PrepStep; f: PrepFacts }) {
@@ -141,6 +153,8 @@ function Tecnici({ s, f }: { s: PrepStep; f: PrepFacts }) {
     case "renovate":
       add("renovate", <span className="font-mono">{f.renovate}</span>);
       add("pull_request", tr(f.renovate_pull_request ? "prepara.tec.pull_request_si" : "prepara.tec.pull_request_no"));
+      add("letto", f.renovate_read_at ? day(f.renovate_read_at) : tr("prepara.tec.mai"));
+      add("dependabot", yes(f.dependabot));
       break;
   }
   return (

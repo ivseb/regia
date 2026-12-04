@@ -223,7 +223,21 @@ func TestDevsecopsPrepara(t *testing.T) {
 		t.Fatalf("azioni pronte: %s", jsonString(a))
 	}
 
-	// --- 5. Renovate: il file del repository diverso, poi quello generato da Regia.
+	// --- 5. Renovate: letto senza file (con le pull request di Dependabot), poi il file del
+	// repository diverso, poi quello generato da Regia.
+	if _, err := d.Owner.Exec(ctx, `insert into renovate_repo_configs (tenant_id, service_id, content, source, read_at, found)
+		select tenant_id, id, '', 'connector', now(), false from services where tenant_id = $1 and name = 'orders-api'`, ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	a = want(lettore, "renovate", "todo/missing")
+	if facts := obj(obj(list(a["services"])[0])["facts"]); facts["renovate"] != "missing" || facts["renovate_read_at"] == nil || facts["dependabot"] != false {
+		t.Fatalf("letto senza file: %s", jsonString(facts))
+	}
+	push("dependency-updates", map[string]any{"service": orders, "engine": "dependabot", "updates": []any{map[string]any{"ref": "dependabot/npm_and_yarn/lodash-4.17.21",
+		"title": "Bump lodash from 4.17.20 to 4.17.21", "update_type": "patch", "packages": []any{map[string]any{"name": "lodash", "from": "4.17.20", "to": "4.17.21"}}}}}, http.StatusAccepted)
+	if a = want(lettore, "renovate", "todo/missing"); obj(obj(list(a["services"])[0])["facts"])["dependabot"] != true {
+		t.Fatalf("pull request di Dependabot: %s", jsonString(a))
+	}
 	upd := func(content string) map[string]any {
 		return map[string]any{"service": orders, "engine": "renovate", "config": map[string]any{"path": "renovate.json", "content": content}, "updates": []any{}}
 	}
