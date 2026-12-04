@@ -76,6 +76,8 @@ Due modi:
 - `report`: l'output JSON di **grype** (`-o json`) o di **trivy** (`--format json`) così com'è;
 - `vulnerabilities`: l'elenco del contratto (`id`, `aliases`, `package`, `purl`, `version`, `fixed_in`, `severity`, `layer`: `image` o `app`).
 
+L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la mostra come «in arrivo» nella colonna Rami delle applicazioni, senza contarla negli ambienti. Gli ambienti contano l'ultima analisi della versione che ci gira.
+
 Una vulnerabilità vale una volta per servizio e componente, qualunque sia lo scanner; un GHSA con una CVE correlata vale come la CVE. Il controllo giornaliero della versione in produzione si invia allo stesso modo: diventa «CVE di oggi».
 
 ```bash

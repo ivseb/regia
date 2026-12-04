@@ -191,6 +191,28 @@ for name, app in (("pagamenti-riconciliazione", "PAY"), ("dwh-legacy-batch", "DW
 def svc_of(name):
     app, repo, _ = services[name]
     return {"name": name, "repository": repo, "provider": "github", "url": f"https://git.example.test/{repo}", "application": app}
+# Le versioni avanti negli ambienti di prova hanno le loro analisi: la rc di area-clienti-web in
+# staging ha già corretto nginx ma porta una critica nuova su vite, che c'è anche in preprod; la
+# 5.4.0-rc.1 di clienti-api in staging non è mai stata analizzata. In staging di pagamenti-gateway
+# gira ancora la 2.5.1 perché il deploy della 2.6.0-rc.1 è fallito. Le analisi dei rami dicono cosa
+# sta arrivando, fuori dai numeri degli ambienti.
+vite_cve = ("CVE-2026-44021", "vite", "critical", "5.4.12", "app")
+def scan_of(name, version, days, drop=(), extra=(), branch=""):
+    comps = services[name][2]
+    body = {"service": svc_of(name), "version": version, "scanner": "grype", "scanned_at": at(days, 7),
+            "vulnerabilities": [v for v in vulns(name, comps, extra) if v["id"] not in drop]}
+    if branch:
+        body["branch"] = branch
+    push("vuln-reports", body)
+scan_of("area-clienti-web", "3.10.0-rc.2", 2, drop=("CVE-2026-38812",), extra=(vite_cve,))
+scan_of("area-clienti-web", "3.10.0-rc.1", 3, extra=(vite_cve,))
+scan_of("app-mobile-bff", "0.20.0-rc.1", 1, extra=(("CVE-2026-44107", "fastify", "high", "4.28.2", "app"),))
+push("deployments", {"service": svc_of("pagamenti-gateway"), "environment": "staging", "version": "2.5.1", "status": "succeeded", "at": at(9, 14),
+                     "source": "gitops", "external_ref": "argocd/pagamenti-gateway-staging/2.5.1"})
+scan_of("area-clienti-web", "3.11.0-alpha.4", 0, drop=("CVE-2026-38812",), branch="develop")
+scan_of("pagamenti-gateway", "2.6.0-rc.2", 0, drop=("CVE-2026-42118",), branch="release/2.6")
+scan_of("clienti-api", "5.5.0-alpha.2", 1, drop=("CVE-2026-40877",), branch="develop")
+
 def fix(name, ref, **kw):
     return push("fix-attempts", dict(kw, service=svc_of(name), ref=ref, engine="correttore CI",
                                      url=f"https://git.example.test/{services[name][1]}/pull/{sum(map(ord, ref)) % 900 + 100}", branch=ref))

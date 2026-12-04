@@ -1,0 +1,462 @@
+package devsecops
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Viste per ambiente: dove gira ogni versione di ogni servizio, con le CVE della versione che
+// gira, e le analisi dei rami («in arrivo»). Gli ambienti sono quelli che Regia vede nei deploy,
+// con i loro nomi: Regia non impone int, pre o prod.
+
+// EnvColumn è un ambiente, nell'ordine del catalogo (ordinal) e poi per nome.
+type EnvColumn struct {
+	Name       string `json:"name"`
+	Production bool   `json:"production"`
+}
+
+// EnvMatrix è la matrice applicazioni × ambienti.
+type EnvMatrix struct {
+	Envs        []EnvColumn `json:"envs"`
+	Apps        []MatrixApp `json:"apps"`
+	HasBranches bool        `json:"has_branches"`
+	Truncated   bool        `json:"truncated"`
+}
+
+// MatrixApp è un'applicazione con i suoi servizi. ID vuoto: servizi senza applicazione.
+type MatrixApp struct {
+	ID       string          `json:"id"`
+	Ref      *string         `json:"ref"`
+	Title    string          `json:"title"`
+	TeamID   *string         `json:"team_id"`
+	Team     *string         `json:"team"`
+	Services []MatrixService `json:"services"`
+}
+
+// MatrixService è una riga della matrice: le celle sono per nome dell'ambiente.
+type MatrixService struct {
+	ID       string                 `json:"id"`
+	Name     string                 `json:"name"`
+	Cells    map[string]*MatrixCell `json:"cells"`
+	Branches []BranchCell           `json:"branches"`
+}
+
+// MatrixCell è la versione che gira in un ambiente. Senza analisi di quella versione Analyzed è
+// falso e i conteggi sono zero: «mai analizzata», non «pulita».
+type MatrixCell struct {
+	Version         string        `json:"version"`
+	Since           time.Time     `json:"since"`
+	ReleaseID       *string       `json:"release_id"`
+	Analyzed        bool          `json:"analyzed"`
+	ScannedAt       *time.Time    `json:"scanned_at"`
+	Critical        int           `json:"critical"`
+	High            int           `json:"high"`
+	KEV             int           `json:"kev"`
+	FixableCritical int           `json:"fixable_critical"`
+	Failed          *FailedDeploy `json:"failed"`
+}
+
+// FailedDeploy è un deploy fallito dopo quello che gira: nell'ambiente gira ancora la versione
+// precedente.
+type FailedDeploy struct {
+	Version string    `json:"version"`
+	At      time.Time `json:"at"`
+}
+
+// BranchCell è l'ultima analisi di un ramo: cosa sta arrivando, fuori dai numeri degli ambienti.
+type BranchCell struct {
+	Branch    string    `json:"branch"`
+	Version   string    `json:"version"`
+	ScannedAt time.Time `json:"scanned_at"`
+	Critical  int       `json:"critical"`
+	High      int       `json:"high"`
+}
+
+// MatrixFilter restringe la matrice. Mine: le applicazioni dei team di chi guarda.
+type MatrixFilter struct {
+	Team        string
+	Application string
+	Mine        bool
+	Q           string
+}
+
+// branchDays: le analisi dei rami più vecchie non si mostrano.
+const branchDays = 60
+
+// maxBranches per servizio, le più recenti.
+const maxBranches = 6
+
+// maxMatrixServices: oltre, la matrice si tronca (e lo dice).
+const maxMatrixServices = 400
+
+// envServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione.
+func envServiceScope(team, application string, mine bool, member, q string, args *[]any) string {
+	arg := func(v any) string {
+		*args = append(*args, v)
+		return "$" + strconv.Itoa(len(*args))
+	}
+	cond := []string{"true"}
+	switch {
+	case team == "none":
+		cond = append(cond, "a.owner_team_id is null")
+	case team != "":
+		cond = append(cond, "a.owner_team_id::text = "+arg(team))
+	}
+	if application != "" {
+		p := arg(application)
+		cond = append(cond, "(ae.id::text = "+p+" or ae.id = element_ref_id("+p+"))")
+	}
+	if mine && member != "" {
+		cond = append(cond, "a.owner_team_id in (select tm.team_id from team_members tm where tm.member_id::text = "+arg(member)+")")
+	}
+	if q = strings.TrimSpace(q); q != "" {
+		p := arg("%" + strings.ToLower(q) + "%")
+		cond = append(cond, "(lower(sv.name) like "+p+" or lower(coalesce(ae.title, '')) like "+p+" or lower(coalesce(ae.ref, '')) like "+p+")")
+	}
+	return strings.Join(cond, " and ")
+}
+
+const envServiceFrom = `
+	from services sv
+	left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
+	left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
+	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id`
+
+// EnvMatrix calcola la matrice applicazioni × ambienti per i servizi che hanno almeno un deploy
+// o un'analisi.
+func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter) (*EnvMatrix, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	var args []any
+	scope := envServiceScope(fl.Team, fl.Application, fl.Mine, actor.MemberID, fl.Q, &args)
+	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name`+envServiceFrom+`
+		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
+		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
+		order by ae.title nulls last, sv.name limit `+strconv.Itoa(maxMatrixServices+1), args...)
+	if err != nil {
+		return nil, err
+	}
+	out := &EnvMatrix{Envs: []EnvColumn{}, Apps: []MatrixApp{}}
+	type pos struct{ app, svc int }
+	at := map[string]pos{}
+	var ids []string
+	appAt := map[string]int{}
+	for rows.Next() {
+		var sid, sname string
+		var appID, ref, title, teamID, team *string
+		if err := rows.Scan(&sid, &sname, &appID, &ref, &title, &teamID, &team); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if len(ids) == maxMatrixServices {
+			out.Truncated = true
+			break
+		}
+		key := ""
+		if appID != nil {
+			key = *appID
+		}
+		i, ok := appAt[key]
+		if !ok {
+			app := MatrixApp{ID: key, Ref: ref, TeamID: teamID, Team: team, Services: []MatrixService{}}
+			if title != nil {
+				app.Title = *title
+			}
+			out.Apps = append(out.Apps, app)
+			i = len(out.Apps) - 1
+			appAt[key] = i
+		}
+		out.Apps[i].Services = append(out.Apps[i].Services, MatrixService{ID: sid, Name: sname, Cells: map[string]*MatrixCell{}, Branches: []BranchCell{}})
+		at[sid] = pos{i, len(out.Apps[i].Services) - 1}
+		ids = append(ids, sid)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// I servizi senza applicazione in fondo.
+	slices.SortStableFunc(out.Apps, func(a, b MatrixApp) int {
+		if (a.ID == "") != (b.ID == "") {
+			if a.ID == "" {
+				return 1
+			}
+			return -1
+		}
+		return 0
+	})
+	for i := range out.Apps {
+		for j, sv := range out.Apps[i].Services {
+			at[sv.ID] = pos{i, j}
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	svc := func(id string) *MatrixService { p := at[id]; return &out.Apps[p.app].Services[p.svc] }
+
+	// Le versioni che girano, con le CVE della versione e l'ultimo deploy fallito dopo.
+	only := "d.service_id = any($1::uuid[])"
+	rows, err = tx.Query(ctx, `
+		with run as (`+envRunningSQL(only)+`),
+		rep as (`+envReportsSQL(only)+`),
+		cnt as (
+			select rep.service_id, rep.environment_id, max(rep.scanned_at) as scanned_at,
+				count(distinct f.id) filter (where f.severity = 'critical') as critical,
+				count(distinct f.id) filter (where f.severity = 'high') as high,
+				count(distinct f.id) filter (where f.kev) as kev,
+				count(distinct f.id) filter (where f.severity = 'critical' and f.fixed_in is not null) as fixable
+			from rep
+			left join vuln_report_findings l on l.report_id = rep.report_id
+			left join findings f on f.id = l.finding_id and `+envOpenCond+`
+			group by 1, 2
+		), fail as (
+			select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, d.version, d.started_at
+			from deployments d where `+only+` and d.status = 'failed'
+			order by d.service_id, d.environment_id, d.started_at desc
+		)
+		select run.service_id::text, run.name, run.is_production, run.ordinal, run.version, run.started_at, run.release_id::text,
+			cnt.scanned_at, coalesce(cnt.critical, 0), coalesce(cnt.high, 0), coalesce(cnt.kev, 0), coalesce(cnt.fixable, 0),
+			fail.version, fail.started_at
+		from run
+		left join cnt on cnt.service_id = run.service_id and cnt.environment_id = run.environment_id
+		left join fail on fail.service_id = run.service_id and fail.environment_id = run.environment_id and fail.started_at > run.started_at
+		order by run.ordinal, run.name`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var sid, env string
+	var prod bool
+	var ord int
+	var failV *string
+	var failAt *time.Time
+	var c MatrixCell
+	_, err = pgx.ForEachRow(rows, []any{&sid, &env, &prod, &ord, &c.Version, &c.Since, &c.ReleaseID, &c.ScannedAt, &c.Critical, &c.High, &c.KEV,
+		&c.FixableCritical, &failV, &failAt}, func() error {
+		if !slices.ContainsFunc(out.Envs, func(e EnvColumn) bool { return e.Name == env }) {
+			out.Envs = append(out.Envs, EnvColumn{Name: env, Production: prod})
+		}
+		cell := c
+		cell.Analyzed = c.ScannedAt != nil
+		if failV != nil && failAt != nil {
+			cell.Failed = &FailedDeploy{Version: *failV, At: *failAt}
+		}
+		svc(sid).Cells[env] = &cell
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Le analisi dei rami: l'ultima per ramo, con le CVE ancora da decidere.
+	rows, err = tx.Query(ctx, `
+		with br as (
+			select distinct on (r.service_id, r.branch) r.id, r.service_id, r.branch, r.version, r.scanned_at
+			from vuln_reports r
+			where r.service_id = any($1::uuid[]) and r.branch <> '' and r.scanned_at > now() - $2::int * interval '1 day'
+			order by r.service_id, r.branch, r.scanned_at desc
+		)
+		select br.service_id::text, br.branch, br.version, br.scanned_at,
+			count(distinct f.id) filter (where f.severity = 'critical'), count(distinct f.id) filter (where f.severity = 'high')
+		from br
+		left join vuln_report_findings l on l.report_id = br.id
+		left join findings f on f.id = l.finding_id and `+envOpenCond+`
+		group by 1, 2, 3, 4 order by 1, 4 desc`, ids, branchDays)
+	if err != nil {
+		return nil, err
+	}
+	var b BranchCell
+	_, err = pgx.ForEachRow(rows, []any{&sid, &b.Branch, &b.Version, &b.ScannedAt, &b.Critical, &b.High}, func() error {
+		out.HasBranches = true
+		if sv := svc(sid); len(sv.Branches) < maxBranches {
+			sv.Branches = append(sv.Branches, b)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// EnvSecurity è la sicurezza per ambiente: team × ambiente e il riepilogo di ogni ambiente.
+type EnvSecurity struct {
+	Envs    []EnvColumn    `json:"envs"`
+	Teams   []EnvTeamRow   `json:"teams"`
+	Summary []EnvSummary   `json:"summary"`
+	Never   []NeverScanned `json:"never_analyzed"`
+}
+
+// EnvTeamRow è una riga della mappa di calore. TeamID vuoto: senza team.
+type EnvTeamRow struct {
+	TeamID string                 `json:"team_id"`
+	Team   string                 `json:"team"`
+	Cells  map[string]EnvSevCount `json:"cells"`
+}
+
+// EnvSevCount sono le critiche e le alte da correggere.
+type EnvSevCount struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+}
+
+// EnvSummary riassume un ambiente: CVE da correggere, sfruttate (KEV), critiche correggibili ed
+// eccezioni in vigore sulle versioni che ci girano.
+type EnvSummary struct {
+	Name            string `json:"name"`
+	Production      bool   `json:"production"`
+	Critical        int    `json:"critical"`
+	High            int    `json:"high"`
+	KEV             int    `json:"kev"`
+	FixableCritical int    `json:"fixable_critical"`
+	Exceptions      int    `json:"exceptions"`
+	Versions        int    `json:"versions"`
+	NeverAnalyzed   int    `json:"never_analyzed"`
+}
+
+// NeverScanned è una versione che gira senza nessuna analisi.
+type NeverScanned struct {
+	Environment string    `json:"environment"`
+	ServiceID   string    `json:"service_id"`
+	Service     string    `json:"service"`
+	Version     string    `json:"version"`
+	Since       time.Time `json:"since"`
+}
+
+// EnvSecurity calcola la vista «Per ambiente». Valgono i filtri del cruscotto (team,
+// applicazione, gravità, testo); l'ambiente no, perché li mostra tutti.
+func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (*EnvSecurity, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	fl.Env = ""
+	where, args := fl.where(1, actor.MemberID, true, s.now(), 0)
+	out := &EnvSecurity{Envs: []EnvColumn{}, Teams: []EnvTeamRow{}, Summary: []EnvSummary{}, Never: []NeverScanned{}}
+	rows, err := tx.Query(ctx, `
+		with er as (`+envReportsSQL("")+`)
+		select coalesce(f.team_id::text, ''), coalesce(t.name, ''), er.name,
+			count(distinct f.id) filter (where f.severity = 'critical' and `+envOpenCond+`),
+			count(distinct f.id) filter (where f.severity = 'high' and `+envOpenCond+`)
+		`+vulnFrom+`
+		join vuln_report_findings l on l.finding_id = f.id
+		join er on er.report_id = l.report_id
+		where `+where+`
+		group by 1, 2, 3`, args...)
+	if err != nil {
+		return nil, err
+	}
+	teamAt := map[string]int{}
+	var tid, tname, env string
+	var sc EnvSevCount
+	_, err = pgx.ForEachRow(rows, []any{&tid, &tname, &env, &sc.Critical, &sc.High}, func() error {
+		if sc.Critical+sc.High == 0 {
+			return nil
+		}
+		i, ok := teamAt[tid]
+		if !ok {
+			out.Teams = append(out.Teams, EnvTeamRow{TeamID: tid, Team: tname, Cells: map[string]EnvSevCount{}})
+			i = len(out.Teams) - 1
+			teamAt[tid] = i
+		}
+		out.Teams[i].Cells[env] = sc
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Il riepilogo per ambiente, sulle stesse vulnerabilità.
+	rows, err = tx.Query(ctx, `
+		with er as (`+envReportsSQL("")+`)
+		select er.name,
+			count(distinct f.id) filter (where f.severity = 'critical' and `+envOpenCond+`),
+			count(distinct f.id) filter (where f.severity = 'high' and `+envOpenCond+`),
+			count(distinct f.id) filter (where f.kev and `+envOpenCond+`),
+			count(distinct f.id) filter (where f.severity = 'critical' and f.fixed_in is not null and `+envOpenCond+`),
+			count(distinct f.id) filter (where f.stage = 'exception')
+		`+vulnFrom+`
+		join vuln_report_findings l on l.finding_id = f.id
+		join er on er.report_id = l.report_id
+		where `+where+`
+		group by 1`, args...)
+	if err != nil {
+		return nil, err
+	}
+	byEnv := map[string]EnvSummary{}
+	var es EnvSummary
+	_, err = pgx.ForEachRow(rows, []any{&env, &es.Critical, &es.High, &es.KEV, &es.FixableCritical, &es.Exceptions}, func() error {
+		byEnv[env] = es
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
+	var sargs []any
+	scope := envServiceScope(fl.Team, fl.Application, false, "", "", &sargs)
+	rows, err = tx.Query(ctx, `
+		with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
+		select run.name, run.is_production, run.service_id::text, sv.name, run.version, run.started_at,
+			exists (select 1 from vuln_reports r where r.service_id = run.service_id and lower(r.version) = lower(run.version))
+		from run join services sv on sv.id = run.service_id
+		order by run.ordinal, run.name, sv.name`, sargs...)
+	if err != nil {
+		return nil, err
+	}
+	var prod, analyzed bool
+	var n NeverScanned
+	_, err = pgx.ForEachRow(rows, []any{&env, &prod, &n.ServiceID, &n.Service, &n.Version, &n.Since, &analyzed}, func() error {
+		if !slices.ContainsFunc(out.Envs, func(e EnvColumn) bool { return e.Name == env }) {
+			out.Envs = append(out.Envs, EnvColumn{Name: env, Production: prod})
+		}
+		sum := byEnv[env]
+		sum.Name, sum.Production = env, prod
+		sum.Versions++
+		if !analyzed {
+			sum.NeverAnalyzed++
+			n.Environment = env
+			out.Never = append(out.Never, n)
+		}
+		byEnv[env] = sum
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range out.Envs {
+		out.Summary = append(out.Summary, byEnv[e.Name])
+	}
+	slices.SortFunc(out.Teams, func(a, b EnvTeamRow) int {
+		if (a.TeamID == "") != (b.TeamID == "") {
+			if a.TeamID == "" {
+				return 1
+			}
+			return -1
+		}
+		return strings.Compare(strings.ToLower(a.Team), strings.ToLower(b.Team))
+	})
+	return out, nil
+}
+
+// Envs elenca gli ambienti con almeno una versione che ci gira, per il selettore «Stai guardando».
+func (s *Service) Envs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]EnvColumn, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	rows, err := tx.Query(ctx, `select e.name, e.is_production from environments e
+		where exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id is not null
+		  and d.status in ('succeeded', 'running'))
+		order by e.ordinal, e.name`)
+	if err != nil {
+		return nil, err
+	}
+	out := []EnvColumn{}
+	var c EnvColumn
+	_, err = pgx.ForEachRow(rows, []any{&c.Name, &c.Production}, func() error { out = append(out, c); return nil })
+	return out, err
+}

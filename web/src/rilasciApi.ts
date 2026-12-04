@@ -119,6 +119,43 @@ export type ReleaseDetail = {
   grantors?: string[];
   /** Il change nello strumento esterno (ServiceNow), se c'è. */
   change_url?: string;
+  /** Sicurezza della versione rilasciata: al rilascio e oggi (nullo per un rilascio pianificato). */
+  security?: ReleaseSecurity | null;
+  /** Dove è arrivata la versione: un ambiente per riga, nell'ordine del catalogo. */
+  arrived?: ArrivedEnv[] | null;
+};
+
+/** Le CVE ancora da decidere di una versione in un momento; analyzed falso = mai analizzata. */
+export type VersionScan = {
+  analyzed: boolean;
+  scanned_at: string | null;
+  scanners: string[];
+  critical: number;
+  high: number;
+  kev: number;
+  /** Critiche e alte con una versione che le corregge. */
+  fixable: number;
+};
+
+export type ReleaseSecurity = {
+  service_id: string;
+  service: string;
+  version: string;
+  at_release: VersionScan;
+  today: VersionScan;
+  sbom: { format: string; components: number; received_at: string } | null;
+  checks_status: string;
+  declared: { critical: number; high: number; medium: number; low: number; fixable_critical: number; fixable_high: number } | null;
+};
+
+export type ArrivedEnv = {
+  environment: string;
+  production: boolean;
+  at: string;
+  release_id: string | null;
+  current: boolean;
+  replaced_by: string | null;
+  replaced_at: string | null;
 };
 
 export type ElementProduction = {

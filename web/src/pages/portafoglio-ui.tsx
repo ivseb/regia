@@ -55,10 +55,10 @@ export function FinanceTabs() {
   return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
-/** Schede di DevSecOps: Panoramica, Rilasci, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */
+/** Schede di DevSecOps: Panoramica, Applicazioni (dove gira ogni versione), Rilasci, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */
 export function DevsecopsTabs() {
   const t = useT();
-  return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("shell.menu.overview") }} />;
+  return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("shell.menu.overview"), "/devsecops/applicazioni": t("ambienti.matrice.scheda") }} />;
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */

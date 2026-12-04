@@ -170,13 +170,16 @@ func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []stri
 	// Conta solo l'ultimo check_run del branch predefinito del repository (quello del
 	// connettore, associato al servizio per nome o per repository). Se il branch non è noto,
 	// solo i check_run dello stesso commit di un rilascio del servizio: una pipeline di una
-	// pull request o di un branch di lavoro non cambia lo stato del servizio.
-	sq := `select s.id::text, s.name, s.repository, s.application_element_id::text, cr.at, cr.commit, cr.checks
+	// pull request o di un branch di lavoro non cambia lo stato del servizio. Più workflow sullo
+	// stesso commit (esecuzioni diverse) si sommano: i test in uno, l'immagine in un altro.
+	sq := `select s.id::text, s.name, s.repository, s.application_element_id::text, cr.at, cr.commit,
+		coalesce((select jsonb_agg(x order by c2.at) from check_runs c2, jsonb_array_elements(c2.checks) x
+		          where c2.service_id = s.id and c2.commit = cr.commit and coalesce(c2.ref, '') = coalesce(cr.ref, '')), cr.checks)
 		from services s
 		left join lateral (select r.default_branch from connector_repositories r
 		                   where r.mapping_status = 'confirmed' and (lower(r.service_name) = lower(s.name) or lower(r.full_name) = lower(coalesce(s.repository, '')))
 		                   order by r.last_synced_at desc nulls last limit 1) db on true
-		left join lateral (select c.at, c.commit, c.checks from check_runs c
+		left join lateral (select c.at, c.commit, c.ref, c.checks from check_runs c
 		                   where c.service_id = s.id
 		                     and (case when db.default_branch is not null
 		                               then regexp_replace(coalesce(c.ref, ''), '^refs/heads/', '') = db.default_branch
@@ -330,6 +333,8 @@ type AdherenceOverview struct {
 	Assets       []AssetAdherence `json:"assets"`
 	Applications []AppAdherence   `json:"applications"`
 	Truncated    bool             `json:"truncated"`
+	// Observed: cosa fanno oggi le pipeline, anche senza politica (adherence_observed.go).
+	Observed *ObservedPipelines `json:"observed"`
 }
 
 const overviewApps = 400
@@ -341,8 +346,14 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	}
 	o := &AdherenceOverview{Gaps: []ControlGap{}, Assets: []AssetAdherence{}, Applications: []AppAdherence{}}
 	def, v, err := LoadPolicy(ctx, tx)
-	if err != nil || def == nil {
-		return o, err
+	if err != nil {
+		return nil, err
+	}
+	if o.Observed, err = observedPipelines(ctx, tx, actor, def); err != nil {
+		return nil, err
+	}
+	if def == nil {
+		return o, nil
 	}
 	o.Configured, o.Version = true, v
 	apps, orphans, err := loadFleet(ctx, tx, def.ExposureField, nil)

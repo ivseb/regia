@@ -1,0 +1,118 @@
+// Viste per ambiente di DevSecOps: tipi e chiamate della matrice applicazioni × ambienti
+// (GET /devsecops/env-matrix), della sicurezza per ambiente (GET /devsecops/vuln/by-env) e il
+// selettore «Stai guardando», ricordato per persona (internal/modules/devsecops/envmatrix.go).
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { call } from "./api";
+import { Select } from "./select";
+import { tr } from "./i18n/core";
+
+/** Un ambiente come lo vede Regia nei deploy, con il suo nome: Regia non impone int, pre o prod. */
+export type EnvColumn = { name: string; production: boolean };
+
+/** La versione che gira in un ambiente. analyzed falso: «mai analizzata», non «pulita». */
+export type MatrixCell = {
+  version: string;
+  since: string;
+  release_id: string | null;
+  analyzed: boolean;
+  scanned_at: string | null;
+  critical: number;
+  high: number;
+  kev: number;
+  fixable_critical: number;
+  /** Un deploy fallito dopo quello che gira: lì gira ancora la versione precedente. */
+  failed: { version: string; at: string } | null;
+};
+
+/** L'ultima analisi di un ramo: cosa sta arrivando, fuori dai numeri degli ambienti. */
+export type BranchCell = { branch: string; version: string; scanned_at: string; critical: number; high: number };
+export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[] };
+/** id vuoto: i servizi senza applicazione (in fondo). */
+export type MatrixApp = { id: string; ref: string | null; title: string; team_id: string | null; team: string | null; services: MatrixService[] };
+export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; truncated: boolean };
+export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string };
+
+export type EnvSevCount = { critical: number; high: number };
+export type EnvSummary = EnvColumn & { critical: number; high: number; kev: number; fixable_critical: number; exceptions: number; versions: number; never_analyzed: number };
+export type EnvSecurity = {
+  envs: EnvColumn[];
+  /** Mappa di calore team × ambiente; team_id vuoto: senza team. */
+  teams: { team_id: string; team: string; cells: Record<string, EnvSevCount> }[];
+  summary: EnvSummary[];
+  never_analyzed: { environment: string; service_id: string; service: string; version: string; since: string }[];
+};
+
+function qs(f: Record<string, string | boolean | undefined>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) {
+    if (v === undefined || v === "" || v === false) continue;
+    p.set(k, v === true ? "1" : String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export const envApi = {
+  envs: () => call<{ items: EnvColumn[] }>("GET", "/devsecops/envs"),
+  matrix: (f: MatrixFilters = {}) => call<EnvMatrix>("GET", `/devsecops/env-matrix${qs(f)}`),
+  /** Stessi filtri del cruscotto delle vulnerabilità (team, application, severity, q, mine, kev). */
+  security: (f: Record<string, string | boolean | undefined> = {}) => call<EnvSecurity>("GET", `/devsecops/vuln/by-env${qs(f)}`),
+};
+
+/** «*»: tutti gli ambienti. */
+export const ALL_ENVS = "*";
+const KEY = "regia.devsecops.ambiente";
+
+function stored(): string {
+  try {
+    return localStorage.getItem(KEY) || ALL_ENVS;
+  } catch {
+    return ALL_ENVS;
+  }
+}
+
+/**
+ * L'ambiente che la persona sta guardando, ricordato tra le pagine e le visite. Se l'ambiente
+ * ricordato non c'è più si torna a «tutti gli ambienti».
+ */
+export function useAmbiente(): { env: string; setEnv: (e: string) => void; envs: EnvColumn[] } {
+  const [env, setState] = useState(stored);
+  const q = useQuery({ queryKey: ["devsecops", "envs"], queryFn: envApi.envs, staleTime: 60_000 });
+  const envs = q.data?.items ?? [];
+  useEffect(() => {
+    const on = (e: StorageEvent) => { if (e.key === KEY) setState(stored()); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, []);
+  const known = env === ALL_ENVS || !q.data || envs.some((e) => e.name.toLowerCase() === env.toLowerCase());
+  const setEnv = (e: string) => {
+    setState(e);
+    try {
+      localStorage.setItem(KEY, e);
+    } catch {
+      /* senza memoria vale per la pagina */
+    }
+  };
+  return { env: known ? env : ALL_ENVS, setEnv, envs };
+}
+
+/** Il nome da mostrare per un valore del selettore. */
+export function envLabel(env: string): string {
+  return env === ALL_ENVS ? tr("ambienti.tutti") : env;
+}
+
+/** Il selettore «Stai guardando»: gli ambienti con una versione che ci gira, più «tutti». */
+export function AmbienteScelto({ env, setEnv, envs, className }: { env: string; setEnv: (e: string) => void; envs: EnvColumn[]; className?: string }) {
+  return (
+    <label className={`flex items-center gap-2 ${className ?? ""}`} data-testid="ambiente-scelto">
+      <span className="label text-muted">{tr("ambienti.stai_guardando")}</span>
+      <Select className="field py-1.5" value={env} onChange={(e) => setEnv(e.target.value)} aria-label={tr("ambienti.stai_guardando")}>
+        <option value={ALL_ENVS}>{tr("ambienti.tutti")}</option>
+        {envs.map((e) => (
+          <option key={e.name} value={e.name}>{e.production ? tr("ambienti.produzione_nome", { name: e.name }) : e.name}</option>
+        ))}
+      </Select>
+    </label>
+  );
+}

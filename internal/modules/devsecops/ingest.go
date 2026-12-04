@@ -185,7 +185,7 @@ func (s *Service) RegisterService(ctx context.Context, tx pgx.Tx, actor engine.A
 
 var envOrdinals = map[string]int{
 	"dev": 10, "development": 10, "sviluppo": 10, "int": 15, "integration": 15, "test": 20, "qa": 25, "collaudo": 30, "uat": 30,
-	"staging": 30, "stage": 30, "preprod": 40, "pre-prod": 40, "preproduzione": 40, "prod": 50, "production": 50, "produzione": 50,
+	"staging": 30, "stage": 30, "pre": 40, "preprod": 40, "pre-prod": 40, "preproduzione": 40, "prod": 50, "production": 50, "produzione": 50,
 }
 
 // ensureEnv trova o crea l'ambiente; è di produzione se il nome è tra quelli delle impostazioni.

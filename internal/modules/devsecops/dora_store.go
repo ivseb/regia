@@ -215,6 +215,8 @@ type Dashboard struct {
 	OpenIncidents int          `json:"open_incidents"`
 	Settings      DoraSettings `json:"settings"`
 	CanConfigure  bool         `json:"can_configure"`
+	// Explain: cosa hanno contato le metriche del periodo (solo con ?explain=1, dora_explain.go).
+	Explain *DoraExplain `json:"explain,omitempty"`
 }
 
 // subjectName: nome leggibile del soggetto (vuoto se non esiste).

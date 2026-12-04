@@ -1,0 +1,36 @@
+// Release detail (/rilasci/$id): "Security of this version" and "Where it got to"
+// (web/src/pages/Rilascio.tsx).
+import type { Source } from "../types";
+
+export default {
+  "rilascio_sicurezza.titolo": "Security of this version",
+  "rilascio_sicurezza.al_rilascio": "At release",
+  "rilascio_sicurezza.oggi": "Today",
+  "rilascio_sicurezza.mai_analizzata": "Never analyzed: no vulnerability analysis of this version.",
+  "rilascio_sicurezza.nessuna_prima": "No analysis done before the release.",
+  "rilascio_sicurezza.critiche": { one: "{count} critical", other: "{count} critical" },
+  "rilascio_sicurezza.alte": { one: "{count} high", other: "{count} high" },
+  "rilascio_sicurezza.kev": { one: "{count} exploited (KEV)", other: "{count} exploited (KEV)" },
+  "rilascio_sicurezza.correggibili": { one: "{count} fixable", other: "{count} fixable" },
+  "rilascio_sicurezza.analisi_del": "Analysis of {data} ({scanner})",
+  "rilascio_sicurezza.solo_da_decidere": "Only vulnerabilities still to be decided count: exceptions, false positives and \"not affected\" don't.",
+  "rilascio_sicurezza.nuove_da_allora": { one: "{count} more critical or high than at release", other: "{count} more critical or high than at release" },
+  "rilascio_sicurezza.meno_da_allora": { one: "{count} fewer critical or high than at release", other: "{count} fewer critical or high than at release" },
+  "rilascio_sicurezza.sbom": { one: "{formato} SBOM with {count} component, received on {data}", other: "{formato} SBOM with {count} components, received on {data}" },
+  "rilascio_sicurezza.senza_sbom": "No SBOM for this version.",
+  "rilascio_sicurezza.controlli.ok": "Checks of the released commit: all passed.",
+  "rilascio_sicurezza.controlli.warn": "Checks of the released commit: passed with warnings.",
+  "rilascio_sicurezza.controlli.exception": "Checks of the released commit: a blocking check was skipped with an exception.",
+  "rilascio_sicurezza.controlli.failed": "Checks of the released commit: a blocking check failed.",
+  "rilascio_sicurezza.controlli.none": "The pipeline did not send the check results of this commit.",
+  "rilascio_sicurezza.dichiarate": "At release the pipeline declared {critiche} critical and {alte} high.",
+  "rilascio_sicurezza.vedi_vulnerabilita": "Vulnerabilities of {servizio}",
+  "rilascio_sicurezza.arrivata.titolo": "Where it got to",
+  "rilascio_sicurezza.arrivata.nessuna": "No successful deploy of this version.",
+  "rilascio_sicurezza.arrivata.produzione": "production",
+  "rilascio_sicurezza.arrivata.dal": "since {data}",
+  "rilascio_sicurezza.arrivata.gira": "still running",
+  "rilascio_sicurezza.arrivata.sostituita": "then replaced by {versione} on {data}",
+  "rilascio_sicurezza.arrivata.rilascio": "release",
+  "rilascio_sicurezza.arrivata.aiuto": "For each environment, the first successful deploy of {versione} of {servizio}.",
+} satisfies Source;

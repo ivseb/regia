@@ -43,6 +43,8 @@ import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import { Campagne } from "./vulnerabilita/Campagne";
 import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
 import type { CVEFilters } from "../vulnApi";
+import { ALL_ENVS, AmbienteScelto, useAmbiente } from "../ambienti";
+import { PerAmbiente } from "./vulnerabilita/PerAmbiente";
 
 // ---------------------------------------------------------------------
 // Numeri in alto
@@ -319,7 +321,7 @@ const EXC_STATUS: Record<string, string> = { get pending() { return tr("governan
 /** Dove gira: gli ambienti con la versione del servizio che contiene la vulnerabilità. */
 function DoveGira({ where }: { where?: Item["where"] }) {
   if (!where) return null;
-  if (where.length === 0) return <span className="block text-muted" data-testid="dove-gira">{tr("governance.vulnerabilities.non_in_esercizio")}</span>;
+  if (where.length === 0) return <span className="block text-muted" data-testid="dove-gira">{tr("ambienti.vuln.riga.non_gira")}</span>;
   return (
     <span className="block" data-testid="dove-gira">
       {tr("governance.vulnerabilities.gira_in")}{" "}
@@ -333,7 +335,25 @@ function DoveGira({ where }: { where?: Item["where"] }) {
   );
 }
 
-function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, onOpen }: { it: Item; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; canSecure: boolean; narrow: boolean; open: boolean; onOpen: () => void }) {
+/**
+ * Con un ambiente scelto l'elenco comprende le vulnerabilità già chiuse secondo la produzione
+ * (risolte, o chiuse da sole perché la versione in produzione non le ha più) che girano ancora
+ * lì: una nota discreta lo dice.
+ */
+function NotaAmbiente({ it, env }: { it: Item; env: string }) {
+  if (!env || env === ALL_ENVS) return null;
+  const qui = it.where?.find((w) => w.environment.toLowerCase() === env.toLowerCase());
+  if (!qui || qui.production) return null;
+  const auto = it.stage === "closed" && it.closed_reason === "auto";
+  if (!auto && it.stage !== "resolved") return null;
+  return (
+    <span className="block text-[11.5px] text-muted" data-testid="corretta-in-produzione">
+      {auto ? tr("ambienti.vuln.riga.corretta_in_prod") : tr("ambienti.vuln.riga.risolta_qui_gira")}
+    </span>
+  );
+}
+
+function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, onOpen, env }: { it: Item; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; canSecure: boolean; narrow: boolean; open: boolean; onOpen: () => void; env: string }) {
   return (
     <li className={`border-b border-hair ${selected ? "bg-sel" : ""}`}>
       <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2 gap-y-1 px-1 py-2.5 md:grid-cols-[22px_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1fr)_150px] md:gap-x-4">
@@ -366,6 +386,7 @@ function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, on
             <span className="text-muted">{it.service ?? "—"}{" "}{tr("governance.vulnerabilities.senza_applicazione")}</span>
           )}
           <DoveGira where={it.where} />
+          <NotaAmbiente it={it} env={env} />
         </div>
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
@@ -647,13 +668,16 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 const PAGE = 50;
 const CHIAVE_CRUSCOTTO = "regia.vulnerabilita.cruscotto";
 
-type Vista = "vulnerabilita" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti";
+type Vista = "vulnerabilita" | "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti";
+/** Le viste i cui numeri seguono l'ambiente scelto in «Stai guardando». */
+const VISTE_PER_AMBIENTE: Vista[] = ["vulnerabilita", "ambienti"];
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
-type PageSearch = { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string };
+type PageSearch = { q?: string; vista?: "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string };
 
 const VISTE: { key: Vista; label: string }[] = [
   { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
   { key: "cve", get label() { return tr("vulnerabilita.vista.per_cve"); } },
+  { key: "ambienti", get label() { return tr("ambienti.vuln.vista"); } },
   { key: "correzioni", get label() { return tr("vulnerabilita.fx.titolo"); } },
   { key: "campagne", get label() { return tr("vulnerabilita.cmp.titolo"); } },
   { key: "eccezioni", get label() { return tr("accordatura3.vulnerabilita.vista.eccezioni_triage"); } },
@@ -675,6 +699,9 @@ export function VulnerabilitiesPage() {
   const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : v === "correzioni" ? openFx : v === "operazioni" ? (search.op ?? "") : v === "campagne" ? openCmp : ""); };
   const [fixStage, setFixStage] = useState<FixStage>("open");
   const toFixes = (s: FixStage) => { setFixStage(s); setView("correzioni"); };
+  // L'ambiente guardato: ricordato per persona, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
+  const { env, setEnv, envs } = useAmbiente();
+  const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
   const [team, setTeam] = useState("");
   const [app, setApp] = useState("");
   const [sevs, setSevs] = useState<string[]>([]);
@@ -707,13 +734,15 @@ export function VulnerabilitiesPage() {
     return () => clearTimeout(t);
   }, [typed]);
   const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine };
-  const dash = useQuery({ queryKey: ["vuln", "dashboard", base], queryFn: () => vulnApi.dashboard(base), placeholderData: keepPreviousData });
-  const listF: Filters = { ...base, kev, stage: stage === "closed" ? "closed" : stage, due: stage === "open" ? due : "", sort, limit };
+  // Il cruscotto e l'elenco seguono l'ambiente scelto; le altre viste restano sulla produzione.
+  const dashF: Filters = { ...base, env };
+  const dash = useQuery({ queryKey: ["vuln", "dashboard", dashF], queryFn: () => vulnApi.dashboard(dashF), placeholderData: keepPreviousData });
+  const listF: Filters = { ...dashF, kev, stage: stage === "closed" ? "closed" : stage, due: stage === "open" ? due : "", sort, limit };
   const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData });
   const d: Dashboard | undefined = dash.data;
   const soon = d?.kpis.soon_days ?? 7;
-  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, stage, due, sort]);
-  useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, stage, due, sort]);
+  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
+  useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
   const items = list.data?.items ?? [];
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
@@ -724,6 +753,9 @@ export function VulnerabilitiesPage() {
     if (view === "eccezioni") setView("vulnerabilita");
   };
   const toList = (s: StageTab, dd: string) => { setView("vulnerabilita"); setStage(s); setDue(dd); };
+  // Dalla vista «Per ambiente»: l'elenco di un ambiente, o di un team in un ambiente (id vuoto: senza team).
+  const toEnvList = (e: string) => { setEnv(e); toList("open", ""); };
+  const toCell = (teamId: string, e: string) => { setTeam(teamId || "none"); toEnvList(e); };
   const k = d?.kpis;
   const verso = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   const toDebts = () => { setView("correzioni"); verso("override-da-togliere"); };
@@ -748,6 +780,20 @@ export function VulnerabilitiesPage() {
       <div className="flex max-w-[1400px] flex-col gap-7 px-4 pb-24 md:px-7">
         <p className="m-0 max-w-3xl text-muted max-md:hidden">{tr("governance.vulnerabilities.le_vulnerabilita_che_le_pipeline")}</p>
         <ErrorNote error={dash.error} />
+
+        {/* L'ambiente guardato sta fuori dal pannello dei filtri: sul telefono è la prima cosa. */}
+        <div className="flex flex-col gap-1.5 border-l-2 border-accent pl-3 max-md:order-first md:flex-row md:flex-wrap md:items-center md:gap-x-5">
+          <AmbienteScelto env={env} setEnv={setEnv} envs={envs} />
+          <p className="m-0 text-[12.5px]" data-testid="numeri-di" aria-live="polite">
+            <span className="font-semibold">
+              {env === ALL_ENVS ? tr("ambienti.vuln.numeri_di_tutti") : envProd ? tr("ambienti.vuln.numeri_di_prod", { env }) : tr("ambienti.vuln.numeri_di", { env })}
+            </span>
+            <span className="text-muted">
+              {" · "}
+              {!VISTE_PER_AMBIENTE.includes(view) ? tr("ambienti.vuln.vista_non_segue") : env === ALL_ENVS ? tr("ambienti.vuln.spiega_tutti") : tr("ambienti.vuln.spiega_env", { env })}
+            </span>
+          </p>
+        </div>
 
         {/* Sul telefono i filtri stanno dietro un pulsante e vengono dopo gli indicatori. */}
         <button type="button" className="btn max-md:order-[-5] min-h-[44px] justify-center self-start md:hidden" aria-expanded={showFilters} aria-controls="filtri-vulnerabilita" onClick={() => setShowFilters((v) => !v)}>{tr("governance.vulnerabilities.filtri")}{filtered ? tr("governance.vulnerabilities.attivi") : ""}
@@ -886,6 +932,9 @@ export function VulnerabilitiesPage() {
         {view === "operazioni" && <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />}
         {view === "campagne" && <Campagne openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
         {view === "aggiornamenti" && <AggiornamentiDipendenze application={app} />}
+        {view === "ambienti" && (
+          <PerAmbiente filtri={{ team, application: app, severity: sevs.join(","), q: text, mine, kev }} env={env} narrow={narrow} onCella={toCell} onAmbiente={toEnvList} />
+        )}
 
         {view === "cve" && (
           <PerCVE base={{ ...base, kev }} stage={cveStage} setStage={setCveStage} due={cveDue} setDue={setCveDue} sort={cveSort} setSort={setCveSort}
@@ -941,7 +990,7 @@ export function VulnerabilitiesPage() {
             <ul className="m-0 flex list-none flex-col p-0">
               {items.map((it) => (
                 <Row key={it.id} it={it} soon={soon} selected={sel.includes(it.id)} onSelect={() => toggle(it.id)} canAct={!!d?.can_act} canSecure={!!d?.can_secure} narrow={narrow}
-                  open={openId === it.id} onOpen={() => setOpenId((o) => (o === it.id ? null : it.id))} />
+                  open={openId === it.id} onOpen={() => setOpenId((o) => (o === it.id ? null : it.id))} env={env} />
               ))}
             </ul>
             {list.data && list.data.total > items.length && (

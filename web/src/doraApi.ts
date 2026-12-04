@@ -61,6 +61,27 @@ export type Dashboard = {
   computed_at: string | null;
   settings: DoraSettings;
   can_configure: boolean;
+  /** Cosa hanno contato le metriche del periodo (solo con explain). */
+  explain?: DoraExplain;
+};
+
+/** Un conteggio con il suo nome: servizio, provenienza, motivo. */
+export type ExplainCount = { key: string; name: string; count: number };
+export type ExplainMissing = "no_production_env" | "no_production_deploys" | "no_lead_start" | "some_without_start" | "no_incidents" | "open_incidents";
+/**
+ * Cosa ha contato una metrica: counted su total (frequenza: riusciti su tentativi; lead time: con un
+ * inizio su riusciti; fallimenti: falliti su tentativi; ripristino: risolti su incidenti del periodo).
+ */
+export type MetricExplain = { key: MetricKey; counted: number; total: number; sources: ExplainCount[]; services: ExplainCount[]; missing?: ExplainMissing };
+export type DoraExplain = {
+  start: string;
+  end: string;
+  metrics: MetricExplain[];
+  /** Deploy riusciti per ambiente nel periodo (informazione secondaria: DORA resta sulla produzione). */
+  environments: { name: string; production: boolean; deploys: number; services: number }[];
+  lead_time_start: DoraSettings["lead_time_start"];
+  failure_window_hours: number;
+  hotfix_words: string[];
 };
 
 export type FailReason = { kind: "status" | "incident" | "rollback" | "hotfix" | "linked"; text: string; ref?: string };
@@ -127,11 +148,11 @@ export type PreviewRow = {
   changed: boolean;
 };
 
-type Query = { period: Period; scope: Scope; subject?: string; compare?: Scope | "" };
+type Query = { period: Period; scope: Scope; subject?: string; compare?: Scope | ""; explain?: boolean };
 
 export const doraApi = {
-  dashboard: ({ period, scope, subject, compare }: Query) =>
-    call<Dashboard>("GET", `/devsecops/dora?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}${compare ? `&compare=${compare}` : ""}`),
+  dashboard: ({ period, scope, subject, compare, explain }: Query) =>
+    call<Dashboard>("GET", `/devsecops/dora?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}${compare ? `&compare=${compare}` : ""}${explain ? "&explain=1" : ""}`),
   drill: (period: Period, scope: Scope, subject: string | undefined, at: string) =>
     call<Drill>("GET", `/devsecops/dora/drilldown?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}&at=${q(at)}`),
   settings: () => call<DoraSettings>("GET", "/devsecops/dora/settings"),

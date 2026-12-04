@@ -363,9 +363,9 @@ const vulnerabilityRoutes = [
     // CVE; fx: la correzione aperta (FX-n) nella vista delle correzioni; op: l'operazione aperta
     // (OP-n) nella vista «operazioni»; cmp: la campagna aperta (CMP-n) nella vista «campagne»;
     // «aggiornamenti»: le pull request aperte dai robot delle dipendenze.
-    validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string } => ({
+    validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string } => ({
       ...(typeof s.q === "string" && s.q ? { q: s.q } : {}),
-      ...(s.vista === "cve" || s.vista === "correzioni" || s.vista === "eccezioni" || s.vista === "operazioni" || s.vista === "campagne" || s.vista === "aggiornamenti" ? { vista: s.vista } : {}),
+      ...(s.vista === "cve" || s.vista === "ambienti" || s.vista === "correzioni" || s.vista === "eccezioni" || s.vista === "operazioni" || s.vista === "campagne" || s.vista === "aggiornamenti" ? { vista: s.vista } : {}),
       ...(s.vista === "cve" && typeof s.cve === "string" && s.cve ? { cve: s.cve } : {}),
       ...(s.vista === "correzioni" && typeof s.fx === "string" && s.fx ? { fx: s.fx } : {}),
       ...(s.vista === "operazioni" && typeof s.op === "string" && s.op ? { op: s.op } : {}),
@@ -395,7 +395,10 @@ export const pipelinePolicyRoute = createRoute({
   },
 });
 const pipelineAdherenceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/aderenza", component: AdherencePage });
-const pipelineRoutes = [pipelinePolicyRoute, pipelineAdherenceRoute];
+// Viste per ambiente: dove gira ogni versione di ogni servizio, con le CVE e i rami in arrivo.
+const ApplicazioniPage = lazyRouteComponent(() => import("./pages/devsecops/Applicazioni"), "ApplicazioniPage");
+const applicazioniRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/applicazioni", component: ApplicazioniPage });
+const pipelineRoutes = [pipelinePolicyRoute, pipelineAdherenceRoute, applicazioniRoute];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
 // /richieste/CHIAVE come alias per le richieste. La scheda aperta sta nella query.

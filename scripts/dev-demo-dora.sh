@@ -72,6 +72,7 @@ plan = {
 }
 
 count, n = 0, 0
+final = {}
 for svc, (app, repo, items) in plan.items():
     service = {"name": svc, "repository": repo, "provider": "github", "url": f"https://git.example.test/{repo}", "application": app}
     for days, lead, title in items:
@@ -85,6 +86,7 @@ for svc, (app, repo, items) in plan.items():
         push("releases", {"service": service, "version": version, "commit": commit, "environment": "prod", "change_number": f"CHG004{2000 + n}",
                           "change_title": title or f"Rilascio {version}", "requested_by": "Giulia Neri", "approved_by": "Paolo Conti",
                           "approved_at": before(rel_at, 1), "at": rel_at, "checks": ok})
+        final[svc] = (service, version, rel_at)
         count += 1
 
 pay = {"name": "pagamenti-gateway", "repository": "pagamenti/gateway", "provider": "github", "application": "PAY"}
@@ -92,6 +94,32 @@ api = {"name": "clienti-api", "repository": "digitale/clienti-api", "provider": 
 # Un deploy annullato sul gateway e un ritorno alla versione precedente sulle API clienti.
 push("deployments", {"service": pay, "environment": "prod", "version": "2026.99.0", "status": "rolled_back", "at": at(17, 11), "source": "gitops", "external_ref": "argocd/pagamenti-prod/2026.99.0"})
 push("deployments", {"service": api, "environment": "prod", "version": "5.3.1", "status": "succeeded", "at": at(3, 17), "source": "gitops", "external_ref": "argocd/clienti-api-prod/5.3.1-ritorno"})
+
+# La pipeline analizza anche l'ultima versione rilasciata qui, che è quella che gira in produzione:
+# l'analisi riporta le vulnerabilità del servizio non ancora chiuse, così la produzione non risulta
+# «mai analizzata» e le vulnerabilità restano dove girano. L'ecosistema dei pacchetti è quello di
+# dev-demo-devsecops.sh: con un purl diverso nascerebbero doppioni, e il controllo sotto lo dice.
+eco = {"react": "npm", "vite": "npm", "nginx": "deb/debian", "spring-boot": "maven", "jackson-databind": "maven", "libssl3": "deb/debian",
+       "celery": "pypi", "requests": "pypi", "express": "npm", "jsonwebtoken": "npm", "zlib1g": "deb/debian", "keycloak-core": "maven",
+       "fastify": "npm", "pandas": "pypi", "sqlalchemy": "pypi", "vue": "npm", "django": "pypi", "cookie": "npm"}
+def live(svc=None):
+    rows = admin("GET", "/api/v1/devsecops/vuln/items?stage=all&limit=200")["items"]
+    return [i for i in rows if i["stage"] not in ("closed", "resolved") and (svc is None or i.get("service") == svc)]
+before_scan = len(live())
+for svc, (service, version, rel_at) in final.items():
+    if svc == "clienti-api":
+        continue  # in produzione è tornata la 5.3.1, già analizzata
+    vs = []
+    for i in live(svc):
+        pkg, ver = i.get("package") or "", i.get("version") or ""
+        v = {"id": i["cve"], "package": pkg, "version": ver, "purl": f"pkg:{eco.get(pkg, 'generic')}/{pkg}@{ver}", "fixed_in": i.get("fixed_in") or "",
+             "severity": i["severity"], "layer": i.get("layer") or "app", "exploited": bool(i.get("kev"))}
+        if i.get("epss") is not None:
+            v["epss"] = i["epss"]
+        vs.append(v)
+    push("vuln-reports", {"service": service, "version": version, "scanner": "grype", "scanned_at": after(rel_at, 1), "vulnerabilities": vs})
+if len(live()) != before_scan:
+    raise SystemExit(f"le analisi delle versioni DORA hanno cambiato le vulnerabilità aperte ({before_scan} → {len(live())}): controlla eco")
 
 def app_key(code):
     return next(a["key"] for a in admin("GET", f"/api/v1/architecture/applications?q={code}")["items"] if a["code"] == code)

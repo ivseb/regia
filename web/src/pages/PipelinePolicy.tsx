@@ -11,6 +11,7 @@ import { ApiError } from "../api";
 import {
   MODES,
   MODE_NAME,
+  PREFILL_KEY,
   STATUS_NAME,
   polApi,
   type AdoptionSpec,
@@ -220,19 +221,44 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
 // ---------------------------------------------------------------------
 // Matrice
 
+/** La politica precompilata dall'aderenza («Crea la politica da quello che vedo»), se c'è. */
+function readPrefill(): PolicyDef | null {
+  try {
+    const raw = sessionStorage.getItem(PREFILL_KEY);
+    return raw ? (JSON.parse(raw) as PolicyDef) : null;
+  } catch {
+    return null;
+  }
+}
+
 function MatrixTab({ state, fromVersion }: { state: PolicyState; fromVersion?: number }) {
   const old = useQuery({ queryKey: ["pol-version", fromVersion], queryFn: () => polApi.version(fromVersion!), enabled: !!fromVersion });
+  // La precompilazione vale una volta: si legge all'apertura e si toglie subito.
+  const [prefill] = useState(() => (fromVersion ? null : readPrefill()));
+  // Salvata la politica, l'editor torna quello normale sulla versione nuova.
+  const [baseVersion] = useState(state.version);
+  useEffect(() => {
+    if (prefill) sessionStorage.removeItem(PREFILL_KEY);
+  }, [prefill]);
   if (fromVersion && old.isPending) return <p className="m-0 text-muted">{tr("governance.pipelinepolicy.caricamento_della_versione", { fromVersion })}</p>;
+  if (prefill && state.version === baseVersion) {
+    return (
+      <>
+        <p className="m-0 max-w-3xl border-l-2 border-accent pl-3" data-testid="politica-precompilata">{tr("aderenza_osservata.precompilata")}</p>
+        <MatrixEditor key={`${state.version}-precompilata`} state={state} initial={prefill} note={tr("aderenza_osservata.nota")} />
+      </>
+    );
+  }
   const initial = (fromVersion && old.data?.definition) || state.definition;
   return <MatrixEditor key={`${state.version}-${fromVersion ?? ""}`} state={state} initial={initial} restored={fromVersion && old.data ? fromVersion : undefined} />;
 }
 
-function MatrixEditor({ state, initial, restored }: { state: PolicyState; initial: PolicyDef; restored?: number }) {
+function MatrixEditor({ state, initial, restored, note: initialNote }: { state: PolicyState; initial: PolicyDef; restored?: number; note?: string }) {
   const qc = useQueryClient();
   const narrow = useNarrow();
   const [draft, setDraft] = useState<PolicyDef>(() => structuredClone(initial));
   const [sel, setSel] = useState(0); // classe aperta nelle condizioni; classes.length = quella di ripiego
-  const [note, setNote] = useState(restored ? tr("governance.pipelinepolicy.ripristina_la_versione", { restored }) : "");
+  const [note, setNote] = useState(restored ? tr("governance.pipelinepolicy.ripristina_la_versione", { restored }) : (initialNote ?? ""));
   const edit = (fn: (d: PolicyDef) => void) =>
     setDraft((d) => {
       const n = structuredClone(d);

@@ -36,6 +36,7 @@ import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portafoglio-ui";
 import { AvviaOperazione } from "./vulnerabilita/Operazioni";
+import { DoveGiraApplicazione, type CellNote } from "./devsecops/MatriceAmbienti";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
@@ -199,8 +200,11 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-7">
       <Kpis k={p.kpis} />
+      {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
+          l'asset logico raggruppa più applicazioni e la matrice filtra per applicazione: lì resta la tabella degli ambienti. */}
+      {!isAsset && <DoveGiraApplicazione application={refKey} note={deployNote(p.services)} />}
       <ProductionTable panel={p} />
-      <Environments services={p.services} envs={p.environments} />
+      {isAsset && <Environments services={p.services} envs={p.environments} />}
       <Suspense fallback={null}><RenovateSection services={p.services} /></Suspense>
       {enterprise && <Changes groups={p.changes} />}
       <Suspense fallback={null}><PipelineSection refKey={refKey} /></Suspense>
@@ -391,6 +395,23 @@ function History({ id }: { id: string }) {
       ))}
     </ol>
   );
+}
+
+/**
+ * Lo stato dell'ultimo deploy che la matrice non dice da sola: in corso, tornato indietro, oppure
+ * fallito dove non gira ancora nessuna versione (il fallito dopo una versione che gira lo dice la cella).
+ */
+function deployNote(services: ServiceRow[]): CellNote {
+  const by = new Map(services.map((s) => [s.id, s.environments]));
+  return (id, env, cell) => {
+    const c = by.get(id)?.[env];
+    if (!c) return null;
+    const at = new Date(c.last_at).toLocaleString(loc());
+    if (c.last_status === "running") return <span className="block text-[11.5px] text-muted" title={at}>{tr("governance.devsecops.in_corso")}</span>;
+    if (c.last_status === "rolled_back") return <span className="block text-[11.5px] text-danger" title={at}>{tr("governance.devsecops.ritorno_indietro")}</span>;
+    if (c.last_status === "failed" && !cell) return <span className="block text-[11.5px] text-danger" title={at}>{tr("governance.devsecops.ultimo_deploy_fallito")}</span>;
+    return null;
+  };
 }
 
 function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] }) {

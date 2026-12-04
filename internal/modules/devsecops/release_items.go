@@ -83,6 +83,9 @@ type ReleaseDetail struct {
 	Grantors []string `json:"grantors"`
 	// ChangeURL: il change nello strumento esterno (oggi ServiceNow, se il connettore lo legge).
 	ChangeURL string `json:"change_url"`
+	// Security e Arrived: la sicurezza della versione e dove è arrivata (release_security.go).
+	Security *ReleaseSecurity `json:"security"`
+	Arrived  []ArrivedEnv     `json:"arrived"`
 }
 
 const maxReleaseItems = 500
@@ -145,7 +148,7 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		out.Items = append(out.Items, it)
 	}
-	return out, nil
+	return out, releaseSecurity(ctx, tx, out)
 }
 
 // detailCommon: permessi di chi guarda, chi concede il ruolo e il change esterno.

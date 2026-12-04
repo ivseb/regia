@@ -34,6 +34,53 @@ type VulnFilter struct {
 	// KEV: solo le vulnerabilità sfruttate davvero. CVE: solo questa CVE (anche come alias).
 	KEV bool
 	CVE string
+	// Env: solo le vulnerabilità presenti nella versione che gira in questo ambiente; «*» tutti
+	// gli ambienti. Con un ambiente, «da correggere» comprende anche quelle corrette in
+	// produzione che lì girano ancora (envOpenCond).
+	Env string
+}
+
+// openCond è la condizione «da correggere»: senza ambiente, gli stadi aperti; con un ambiente
+// envOpenCond, perché lo stadio segue la produzione e in pre o in int la CVE può esserci ancora.
+func (fl VulnFilter) openCond() string {
+	switch strings.TrimSpace(fl.Env) {
+	case "":
+		return "f.stage in " + openStages
+	case "*":
+		// Tutti gli ambienti: le aperte di sempre più quelle che girano ancora da qualche parte.
+		return "(f.stage in " + openStages + " or (" + envOpenCond + " and f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from (" +
+			envReportsSQL("") + ") er))))"
+	}
+	return envOpenCond
+}
+
+// envOpenCond: da correggere in un ambiente. Oltre agli stadi aperti, le CVE chiuse da sole
+// perché non sono più nella versione in produzione (closed_reason auto) e quelle segnate come
+// risolte: altrove possono girare ancora. Eccezioni, falsi positivi, «non ci riguarda» e
+// chiusure a mano sono decisioni sul finding e valgono ovunque.
+const envOpenCond = `(f.stage in ('open','taken','in_progress','resolved') or (f.stage = 'closed' and f.closed_reason = 'auto'))`
+
+// envRunningSQL: per ogni servizio e ambiente, la versione che gira (l'ultimo deploy riuscito o
+// in corso). cond restringe i deploy (per esempio ai servizi della pagina).
+func envRunningSQL(cond string) string {
+	if cond != "" {
+		cond = " and " + cond
+	}
+	return `select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, e.name, e.ordinal, e.is_production,
+			d.version, d.started_at, d.release_id
+		from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+		where d.service_id is not null and d.status in ('succeeded', 'running')` + cond + `
+		order by d.service_id, d.environment_id, d.started_at desc`
+}
+
+// envReportsSQL: l'ultima analisi per scanner della versione che gira in ogni ambiente, con
+// l'ambiente. Una vulnerabilità è presente in un ambiente se una di queste analisi la contiene.
+func envReportsSQL(cond string) string {
+	return `select distinct on (run.service_id, run.environment_id, r.scanner) r.id as report_id, r.scanned_at, run.service_id,
+			run.environment_id, run.name, run.ordinal, run.is_production, run.version
+		from (` + envRunningSQL(cond) + `) run
+		join vuln_reports r on r.service_id = run.service_id and lower(r.version) = lower(run.version)
+		order by run.service_id, run.environment_id, r.scanner, r.scanned_at desc`
 }
 
 // where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
@@ -78,23 +125,37 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 	if fl.Mine && member != "" {
 		cond = append(cond, "f.assignee_id::text = "+arg(member))
 	}
+	env := strings.TrimSpace(fl.Env)
+	switch env {
+	case "":
+	case "*":
+		// Tutti gli ambienti: la condizione sta in openCond.
+	default:
+		cond = append(cond, "f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
+			envReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er))")
+	}
 	if !forDashboard {
+		open := fl.openCond()
 		switch fl.Stage {
 		case "", "open":
-			cond = append(cond, "f.stage in "+openStages)
+			cond = append(cond, open)
 		case "closed":
-			cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected')")
+			if env == "" {
+				cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected')")
+			} else {
+				cond = append(cond, "f.stage in ('closed','false_positive','not_affected') and f.closed_reason is distinct from 'auto'")
+			}
 		case "all":
 		default:
 			cond = append(cond, "f.stage = "+arg(fl.Stage))
 		}
 		switch fl.Due {
 		case "overdue":
-			cond = append(cond, "f.stage in "+openStages+" and f.due_at < "+arg(now))
+			cond = append(cond, open+" and f.due_at < "+arg(now))
 		case "soon":
-			cond = append(cond, "f.stage in "+openStages+" and f.due_at >= "+arg(now)+" and f.due_at < "+arg(now)+"::timestamptz + "+arg(soon)+"::int * interval '1 day'")
+			cond = append(cond, open+" and f.due_at >= "+arg(now)+" and f.due_at < "+arg(now)+"::timestamptz + "+arg(soon)+"::int * interval '1 day'")
 		case "nosla":
-			cond = append(cond, "f.stage in "+openStages+" and f.due_at is null")
+			cond = append(cond, open+" and f.due_at is null")
 		}
 	}
 	return strings.Join(cond, " and "), args
@@ -270,18 +331,9 @@ func vulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 		return nil
 	}
 	rows, err := tx.Query(ctx, `
-		with run as (
-			select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, e.name, e.ordinal, e.is_production, d.version
-			from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-			where d.service_id = any($1::uuid[]) and d.status in ('succeeded', 'running')
-			order by d.service_id, d.environment_id, d.started_at desc
-		), rep as (
-			select distinct on (run.service_id, run.environment_id, r.scanner) r.id, run.name, run.ordinal, run.is_production, run.version
-			from run join vuln_reports r on r.service_id = run.service_id and lower(r.version) = lower(run.version)
-			order by run.service_id, run.environment_id, r.scanner, r.scanned_at desc
-		)
+		with rep as (`+envReportsSQL("d.service_id = any($1::uuid[])")+`)
 		select distinct l.finding_id::text, rep.name, rep.version, rep.is_production, rep.ordinal
-		from rep join vuln_report_findings l on l.report_id = rep.id
+		from rep join vuln_report_findings l on l.report_id = rep.report_id
 		where l.finding_id = any($2::uuid[])
 		order by rep.ordinal, rep.name`, svcs, ids)
 	if err != nil {
@@ -497,7 +549,7 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	common := append([]any{now, pol.SoonDays}, args...)
 	prodArg := "$" + strconv.Itoa(len(common)+1)
-	openish := "f.stage in " + openStages
+	openish := fl.openCond()
 
 	err = tx.QueryRow(ctx, `select count(*) filter (where `+openish+`),
 		count(*) filter (where `+openish+` and f.due_at < $1::timestamptz),

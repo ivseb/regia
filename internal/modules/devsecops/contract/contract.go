@@ -128,9 +128,12 @@ type Vulnerability struct {
 
 // VulnReport è il risultato di una scansione di un artefatto.
 type VulnReport struct {
-	Service         Service         `json:"service"`
-	Version         string          `json:"version,omitempty"`
-	Digest          string          `json:"digest,omitempty"`
+	Service Service `json:"service"`
+	Version string  `json:"version,omitempty"`
+	Digest  string  `json:"digest,omitempty"`
+	// Branch: il ramo analizzato (develop, release/1.4, la pull request), se l'analisi non è di
+	// una versione in un ambiente. Dice cosa sta arrivando.
+	Branch          string          `json:"branch,omitempty"`
 	Scanner         string          `json:"scanner"` // grype | trivy | osv | other
 	ScannedAt       time.Time       `json:"scanned_at"`
 	Vulnerabilities []Vulnerability `json:"vulnerabilities"`

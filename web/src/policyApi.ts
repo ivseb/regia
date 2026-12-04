@@ -92,7 +92,53 @@ export type Adherence = {
   assets: { id: string; key: string; name: string; applications: Counts }[];
   applications: AppAdherence[];
   truncated: boolean;
+  /** Cosa fanno oggi le pipeline, anche senza politica. */
+  observed?: ObservedPipelines | null;
 };
+
+/** Un controllo riportato da una pipeline: control è la chiave nel catalogo (vuota se sconosciuto). */
+export type ObservedCheck = {
+  name: string;
+  control?: string;
+  control_name?: string;
+  mode: Mode | "";
+  outcome: string;
+  summary?: string;
+  url?: string;
+  at: string;
+  ref?: string;
+  run_id?: string;
+  run_url?: string;
+  runs: number;
+};
+export type ObservedArtifact = { at: string; version: string; detail: string };
+export type ObservedService = {
+  id: string;
+  name: string;
+  repository: string | null;
+  application_key: string | null;
+  application: string | null;
+  last_run: { at: string; commit: string; ref?: string; run_id?: string; url?: string; verdict: string } | null;
+  runs: number;
+  checks: ObservedCheck[];
+  vuln: ObservedArtifact | null;
+  sbom: ObservedArtifact | null;
+  release: ObservedArtifact | null;
+};
+export type ObservedControl = { key: string; name: string; services: number; block: number; known: boolean };
+export type ObservedPipelines = {
+  services: ObservedService[];
+  controls: ObservedControl[];
+  silent: number;
+  catalog: "policy" | "default";
+  /** La politica precompilata da quello che si vede. */
+  draft: PolicyDef;
+  can_configure: boolean;
+  truncated: boolean;
+};
+
+/** Passaggio della politica precompilata dall'aderenza all'editor della politica (una volta sola). */
+export const PREFILL_KEY = "regia.politica.precompilata";
 
 export type ChecklistItem = { key: string; label: string; state: "ok" | "todo" | "info"; detail?: string; action?: string };
 export type AdoptionPR = {

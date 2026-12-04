@@ -31,7 +31,13 @@ func (s *Server) doraDashboard(w http.ResponseWriter, r *http.Request, p *auth.P
 		scope = devsecops.ScopeTenant
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.Dashboard(r.Context(), tx, actorOf(r, p), period, scope, q.Get("subject"), q.Get("compare"))
+		dash, err := s.dso.Dashboard(r.Context(), tx, actorOf(r, p), period, scope, q.Get("subject"), q.Get("compare"))
+		if err != nil || q.Get("explain") != "1" {
+			return dash, err
+		}
+		// La spiegazione di cosa ha contato ogni metrica, per la pagina «Metriche di consegna».
+		dash.Explain, err = s.dso.DoraExplainOf(r.Context(), tx, actorOf(r, p), period, scope, dash.Subject.ID)
+		return dash, err
 	})
 }
 

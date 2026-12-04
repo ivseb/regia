@@ -68,6 +68,8 @@ export type Filters = {
   mine?: boolean;
   /** Solo le vulnerabilità sfruttate davvero (catalogo KEV). */
   kev?: boolean;
+  /** L'ambiente guardato (nome), «*» tutti gli ambienti; vuoto: le aperte secondo la produzione. */
+  env?: string;
   sort?: string;
   limit?: number;
   offset?: number;
