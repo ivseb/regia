@@ -233,7 +233,7 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
       role="dialog"
       aria-label={t("altro.views.filterTitle", { title })}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
-      className={`z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col border-[1.5px] border-rule bg-bg max-md:fixed max-md:inset-x-4 md:absolute md:top-full md:left-0 mt-1`}
+      className={`z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col border-[1.5px] border-rule bg-bg max-md:fixed max-md:inset-x-4 max-md:top-16 max-md:max-h-[calc(100dvh-5rem)] max-md:overflow-y-auto md:absolute md:top-full md:left-0 mt-1`}
     >
       <div className="label flex items-center justify-between gap-2 border-b-2 border-rule px-3 py-2">
         <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>

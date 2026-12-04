@@ -94,7 +94,7 @@ export function PhaseEditor({ phase, phases, run, busy, onClose, floating }: { p
     <div
       role="dialog"
       aria-label={t("progetti.fasi.menuTitle", { name: phase.name })}
-      className={`${floating ? "absolute left-0 top-full mt-1 w-[min(420px,calc(100vw-32px))]" : "absolute top-0 left-0 w-[min(460px,calc(100vw-32px))]"} z-40 flex flex-col gap-3 border-2 border-rule bg-bg p-3 text-[13px] font-normal normal-case tracking-normal text-fg`}
+      className={`${floating ? "absolute right-0 top-full mt-1 w-[min(420px,calc(100vw-32px))]" : "absolute top-0 left-0 w-[min(460px,calc(100vw-32px))]"} z-40 flex flex-col gap-3 border-2 border-rule bg-bg p-3 text-[13px] font-normal normal-case tracking-normal text-fg`}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <div className="flex items-baseline gap-2">

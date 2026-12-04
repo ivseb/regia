@@ -167,7 +167,7 @@ export function TermHint({ k, className = "" }: { k: TermKey; className?: string
           setPos(null);
           setOpen((o) => !o);
         }}
-        className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-rule bg-transparent p-0 align-middle font-mono text-[12px] leading-none font-bold text-muted normal-case tracking-normal hover:border-fg hover:text-fg ${className}`}
+        className={`inline-flex size-6 max-sm:size-8 shrink-0 items-center justify-center rounded-full border border-rule bg-transparent p-0 align-middle font-mono text-[12px] leading-none font-bold text-muted normal-case tracking-normal hover:border-fg hover:text-fg ${className}`}
       >
         ?
       </button>

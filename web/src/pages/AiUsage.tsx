@@ -109,7 +109,7 @@ export function AiUsage() {
                 <p className="m-0 text-muted">{t("ai.usage.none")}</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-[12.5px]" data-testid="consumo-chiamate">
+                  <table className="w-full min-w-[720px] border-collapse text-[12.5px]" data-testid="consumo-chiamate">
                     <thead>
                       <tr className="border-b border-rule text-left">
                         <th className="py-1.5 pr-3 font-semibold">{t("ai.usage.col.when")}</th>

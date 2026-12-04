@@ -80,30 +80,38 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     proprio = proprio.replace(/\s+/g, " ").trim();
     const lh = parseFloat(cs.lineHeight) || fs * 1.35;
     if (proprio.length >= 4 && cs.display !== "inline" && !["SCRIPT", "STYLE", "OPTION"].includes(el.tagName)) {
-      // Sotto 2 volte il carattere: schiacciato davvero se il testo va a capo o è lungo (una parola breve come «Esci» sta in 21 px).
-      const aCapo = r.height > 1.6 * lh;
-      if (r.width < 2 * fs && (aCapo || proprio.length >= 7)) {
+      // Altezza del solo testo (non della cella o del riquadro, che le righe vicine possono allungare).
+      let alto = Infinity, basso = -Infinity;
+      for (const n of Array.from(el.childNodes)) {
+        if (n.nodeType !== 3 || !(n.textContent ?? "").trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const q of Array.from(range.getClientRects())) { alto = Math.min(alto, q.top); basso = Math.max(basso, q.bottom); }
+      }
+      const hTesto = basso > alto ? basso - alto : 0;
+      // Sotto 2 volte il carattere di larghezza: schiacciato se il testo va a capo (una parola breve su una riga, come «Tutti», sta).
+      if (r.width < 2 * fs && hTesto > 1.6 * lh) {
         el.setAttribute("data-cv-m", "1");
-        aggiungi("a", el, `larghezza ${Math.round(r.width)} px, carattere ${fs} px`);
+        aggiungi("a", el, `larghezza ${Math.round(r.width)} px, carattere ${fs} px, testo su ${Math.round(hTesto / lh)} righe`);
         continue;
       }
-      if (proprio.length < 25 && r.height > 4 * lh + 2 * (parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) || 0) && cs.display !== "inline") {
+      if (proprio.length < 25 && hTesto > 4 * lh + 2) {
         el.setAttribute("data-cv-m", "1");
-        aggiungi("a", el, `altezza ${Math.round(r.height)} px per ${proprio.length} caratteri`);
+        aggiungi("a", el, `testo alto ${Math.round(hTesto)} px (${Math.round(hTesto / lh)} righe) per ${proprio.length} caratteri`);
         continue;
       }
     }
 
     // d) testo tagliato senza rimedio
     if ((cs.overflowX === "hidden" || cs.overflowX === "clip") && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim().length > 0) {
-      const puntini = cs.textOverflow === "ellipsis";
       let titolo = false;
       for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) if (p.hasAttribute("title") || p.hasAttribute("aria-label") && p.tagName !== "DIV") { titolo = true; break; }
       // Un figlio con title (tipico di .truncate dentro una cella) basta.
       if (!titolo && el.querySelector("[title]")) titolo = true;
-      if (!(puntini && titolo)) {
+      // Con title l'utente può leggere il testo intero al passaggio: basta. Senza title, anche con i puntini, il resto è perso.
+      if (!titolo) {
         // Immagini/barre senza testo e contenitori di scorrimento voluto sono già esclusi: overflow hidden esplicito.
-        aggiungi("d", el, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}, text-overflow ${cs.textOverflow}${titolo ? "" : ", senza title"}`);
+        aggiungi("d", el, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}, text-overflow ${cs.textOverflow}, senza title`);
       }
     }
   }
@@ -115,7 +123,16 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     const cs = getComputedStyle(p);
     const scorre = p.scrollHeight > p.clientHeight + 1 && /(auto|scroll)/.test(cs.overflowY);
     const docH = Math.max(de.scrollHeight, document.body.scrollHeight);
-    const raggiungibile = cs.position !== "fixed" && r.bottom + window.scrollY <= docH + 1;
+    // Raggiungibile con lo scorrimento: della pagina o di un antenato a scorrimento (il pannello allunga lo spazio scorrevole).
+    let raggiungibile = cs.position !== "fixed" && r.bottom + window.scrollY <= docH + 1;
+    if (!raggiungibile && cs.position !== "fixed") {
+      for (let a: Element | null = p.parentElement; a && a !== document.body; a = a.parentElement) {
+        const sa = getComputedStyle(a);
+        if (!/(auto|scroll)/.test(sa.overflowY)) continue;
+        const ra = a.getBoundingClientRect();
+        if (r.bottom - ra.top + a.scrollTop <= a.scrollHeight + 1) { raggiungibile = true; break; }
+      }
+    }
     const motivi: string[] = [];
     if (r.left < -1) motivi.push(`esce a sinistra di ${Math.round(-r.left)} px`);
     if (r.right > vw + 1) motivi.push(`esce a destra di ${Math.round(r.right - vw)} px`);
@@ -169,6 +186,8 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     for (let j = i + 1; j < vis.length; j++) {
       const a = vis[i], b = vis[j];
       if (a.contains(b) || b.contains(a)) continue;
+      // Collegamenti in linea dentro un testo che va a capo: i rettangoli si sfiorano ma il testo non si sovrappone.
+      if ((a.tagName === "A" && getComputedStyle(a).display === "inline") || (b.tagName === "A" && getComputedStyle(b).display === "inline")) continue;
       // Un elenco o una finestra aperti stanno sopra la pagina apposta: si confrontano solo elementi dello stesso strato.
       if (strato(a) !== strato(b)) continue;
       if (a.hasAttribute("data-cv-e") && b.hasAttribute("data-cv-e")) continue;
@@ -259,10 +278,14 @@ export async function schermata(page: Page, id: number, nomeFile: string, aperto
           x0 = Math.min(x0, rt.left); y0 = Math.min(y0, rt.top); x1 = Math.max(x1, rt.right); y1 = Math.max(y1, rt.bottom);
         }
         const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-        const pad = 24;
+        const pad = 60;
         x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
         x1 = Math.min(vw, x1 + pad); y1 = Math.min(vh, y1 + pad);
-        return { x: x0, y: y0, width: Math.min(Math.max(x1 - x0, 20), 900), height: Math.min(Math.max(y1 - y0, 20), 700) };
+        // Elenchi e pannelli aperti: si mostra tutto lo schermo, per vedere dove sta il pannello.
+        if (ap) return { x: 0, y: 0, width: vw, height: vh };
+        if (x1 - x0 < 360) { const c = (x0 + x1) / 2; x0 = Math.max(0, c - 180); x1 = Math.min(vw, c + 180); }
+        if (y1 - y0 < 200) { const c = (y0 + y1) / 2; y0 = Math.max(0, c - 100); y1 = Math.min(vh, c + 100); }
+        return { x: x0, y: y0, width: Math.min(x1 - x0, 900), height: Math.min(y1 - y0, 700) };
       },
       [id, aperto] as const,
     );

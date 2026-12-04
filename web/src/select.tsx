@@ -457,7 +457,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
               className="min-h-9 w-full min-w-0 flex-1 border-0 bg-field px-2.5 py-2 text-fg placeholder:text-muted focus-visible:outline-offset-[-2px] max-sm:min-h-11"
             />
           ) : (
-            <span className="min-w-0 flex-1 truncate px-2 font-semibold">{p["aria-label"] ?? p.placeholder ?? tr("altro.select.chooseTitle")}</span>
+            <span className="min-w-0 flex-1 px-2 font-semibold [overflow-wrap:anywhere]">{p["aria-label"] ?? p.placeholder ?? tr("altro.select.chooseTitle")}</span>
           )}
           {phone && (
             <button type="button" className="btn min-h-11" onClick={() => onClose(true)}>

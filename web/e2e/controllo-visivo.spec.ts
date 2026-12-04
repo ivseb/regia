@@ -30,10 +30,12 @@ const primo = (tipo: string) => async (page: Page) => {
 const voci: Voce[] = [];
 for (const p of senzaParametri) voci.push({ path: p, etichetta: p, utenti: PERSONALI.includes(p) ? ["admin", "richiedente", "sponsor"] : ["admin"] });
 for (const k of ["DEM-4", "DEM-5", "ARC-5"]) voci.push({ path: `/e/${k}`, etichetta: `/e/${k}`, utenti: ["admin"] });
-for (const [t, e] of [["project", "progetto"], ["story", "story"], ["risk", "rischio"], ["document", "documento"], ["application", "applicazione"], ["change", "change"], ["control", "controllo"]] as const) {
+for (const [t, e] of [["project", "progetto"], ["story", "story"], ["risk", "rischio"], ["application", "applicazione"], ["control", "controllo"]] as const) {
   voci.push({ path: async (page) => { const k = await primo(t)(page); return k ? `/e/${k}` : null; }, etichetta: `/e/<${e}>`, utenti: ["admin"] });
 }
 voci.push({ path: async (page) => { const k = await primo("project")(page); return k ? `/progetti/${k}/piano` : null; }, etichetta: "/progetti/<progetto>/piano", utenti: ["admin"] });
+voci.push({ path: "/documenti/DOC-6", etichetta: "/documenti/DOC-6", utenti: ["admin"] });
+voci.push({ path: "/change/CHG0045120/certificazione", etichetta: "/change/CHG0045120/certificazione", utenti: ["admin"] });
 voci.push({ path: "/richieste/DEM-4/piano", etichetta: "/richieste/DEM-4/piano", utenti: ["admin"] });
 voci.push({ path: "/portale/richieste/DEM-4", etichetta: "/portale/richieste/DEM-4", utenti: ["admin", "richiedente"] });
 voci.push({
@@ -76,7 +78,7 @@ for (const { w, h } of larghezze) {
           if (!path) { rigaPagina({ pagina: v.etichetta, larghezza: w, utente, aperture: 0, esito: "dato demo mancante" }); return; }
           const risposte: number[] = [];
           page.on("response", (r) => { if (r.url().includes("/api/") && r.status() >= 500) risposte.push(r.status()); });
-          await page.goto(path);
+          await page.goto(path, { timeout: 25000 });
           await pronta(page);
           await page.waitForTimeout(600);
           const destinazione = new URL(page.url()).pathname;
@@ -116,7 +118,7 @@ for (const { w, h } of larghezze) {
                 const msg = (String(e).split("\n").find((x) => /intercept|not visible|outside|unstable/.test(x)) ?? String(e).split("\n")[0]).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 160);
                 if (giro === 1 || !/intercept/.test(msg)) { fallite.push(`${nome}: ${msg}`); break; }
                 // Qualcosa copre la pagina (finestra rimasta aperta dopo l'apertura precedente): si riparte dalla pagina ricaricata.
-                await page.goto(path);
+                await page.goto(path, { timeout: 25000 });
                 await pronta(page);
                 await page.evaluate(marcaTrigger, DA_NON_APRIRE.source);
                 t = page.locator(`[data-cv-t="${i}"]`).first();
@@ -142,13 +144,13 @@ for (const { w, h } of larghezze) {
             }
             if (resta > 0) {
               fallite.push(`${nome}: la finestra resta aperta dopo Esc ${(await finestre.first().evaluate((e) => e.outerHTML.slice(0, 160), undefined, { timeout: 500 }).catch(() => ""))}`);
-              await page.goto(path);
+              await page.goto(path, { timeout: 25000 });
               await pronta(page);
               await page.evaluate(marcaTrigger, DA_NON_APRIRE.source);
               continue;
             }
             if (new URL(page.url()).pathname !== destinazione) {
-              await page.goto(path);
+              await page.goto(path, { timeout: 25000 });
               await pronta(page);
               await page.evaluate(marcaTrigger, DA_NON_APRIRE.source);
             }

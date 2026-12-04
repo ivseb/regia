@@ -98,7 +98,7 @@ function Editor({ v }: { v: RenovatePolicyView }) {
                 <span className="block text-[12px] font-normal text-muted">{tr("vulnerabilita.rnv.politica.unione_hint")}</span>
               </th>
               {crits.map((k) => (
-                <td key={k} className="px-2 py-2">
+                <td key={k} className="min-w-[8.5rem] px-2 py-2">
                   <Select className="field w-full py-1.5" disabled={ro || k === "critical"} value={p.classes[k]?.automerge ?? "none"}
                     aria-label={tr("vulnerabilita.rnv.politica.unione_cella", { criticita: CRIT_NAME[k] })}
                     onChange={(e) => setClass(k, { automerge: e.target.value as "none" | "patch" | "minor" })}>

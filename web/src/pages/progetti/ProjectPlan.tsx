@@ -547,7 +547,7 @@ function LabelCell(p: LabelProps) {
       {title}
       <div className="flex items-center gap-2">
         {p.canEdit ? (
-          <div role="radiogroup" aria-label={t("progetti.piano.modeLabel")} className="flex border border-rule text-[11px]">
+          <div role="radiogroup" aria-label={t("progetti.piano.modeLabel")} className="flex shrink-0 border border-rule text-[11px]">
             {MODES.map((m) => (
               <button
                 key={m}
@@ -555,7 +555,7 @@ function LabelCell(p: LabelProps) {
                 aria-checked={mode === m}
                 disabled={p.busy || (!!lock && mode !== m)}
                 title={lock && mode !== m ? lockText : undefined}
-                className={`px-2 py-0.5 ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"} disabled:cursor-not-allowed disabled:opacity-50`}
+                className={`whitespace-nowrap px-2 py-0.5 ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"} disabled:cursor-not-allowed disabled:opacity-50`}
                 onClick={() => mode !== m && p.run(() => projectsApi.updateItem(it.id, { delivery_mode: m }))}
               >
                 {t(`progetti.piano.mode.${m}`)}
@@ -565,9 +565,9 @@ function LabelCell(p: LabelProps) {
         ) : (
           mode && <span className="border border-rule px-1.5 py-0.5 text-[11px] text-muted">{t(`progetti.piano.mode.${mode}`)}</span>
         )}
-        {p.canEdit && lock && <span className="truncate text-[10.5px] text-muted" data-testid="modo-bloccato">{lockText}</span>}
+        {p.canEdit && lock && <span className="min-w-0 truncate text-[10.5px] text-muted" title={lockText} data-testid="modo-bloccato">{lockText}</span>}
         {p.canEdit && planned && (
-          <button className="btn btn-quiet px-1.5 text-[11.5px]" disabled={p.busy} onClick={() => p.involve(it)}>
+          <button className="btn btn-quiet shrink-0 whitespace-nowrap px-1.5 text-[11.5px]" disabled={p.busy} onClick={() => p.involve(it)}>
             {t("progetti.piano.involve")}
           </button>
         )}
@@ -575,7 +575,7 @@ function LabelCell(p: LabelProps) {
         <XDepChip deps={(p.plan.external ?? []).filter((d) => d.item_id === it.id)} />
         <PendingChip count={it.claims_pending} />
         {mode === "agile" && it.epics.length > 0 && (
-          <Link to="/e/$key" params={{ key: it.epics[0].key }} className="truncate font-mono text-[11px] text-accent">
+          <Link to="/e/$key" params={{ key: it.epics[0].key }} className="shrink-0 whitespace-nowrap font-mono text-[11px] text-accent">
             {t("progetti.piano.epic", { key: it.epics[0].key })}
           </Link>
         )}
