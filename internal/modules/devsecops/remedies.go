@@ -1,0 +1,274 @@
+package devsecops
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Rimedi: le vulnerabilità da correggere raggruppate per l'intervento che le chiude, non per CVE.
+//
+// Una libreria con tre CVE si corregge una volta sola, portandola alla versione più bassa che le
+// chiude tutte; i pacchetti del sistema operativo di un'immagine si correggono ricostruendo
+// l'immagine; quelle senza correzione disponibile vanno decise (eccezione o mitigazione). Tre tipi:
+//
+//	image    ricostruire l'immagine: tutte le vulnerabilità dei pacchetti di sistema che hanno una correzione
+//	library  portare una libreria alla versione obiettivo (diretta o transitiva: vedi Path)
+//	no_fix   nessuna correzione disponibile: va deciso
+//
+// Il gruppo è per servizio: l'intervento si fa nel repository di quel servizio.
+
+// Tipi di rimedio.
+const (
+	RemedyImage   = "image"
+	RemedyLibrary = "library"
+	RemedyNoFix   = "no_fix"
+)
+
+// maxRemedyFindings: oltre questo numero di vulnerabilità aperte il resto non entra nei gruppi.
+const maxRemedyFindings = 20000
+
+// Remedy è un intervento che chiude una o più vulnerabilità di un servizio.
+type Remedy struct {
+	// ID: servizio, tipo, pacchetto e versione attuale; stabile tra una lettura e l'altra.
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	// Layer: image o app, come nei finding.
+	Layer        string  `json:"layer"`
+	Package      string  `json:"package"`
+	PURL         *string `json:"purl"`
+	Current      string  `json:"current"`
+	Target       string  `json:"target"`
+	Jump         string  `json:"jump"`
+	JumpUnstable bool    `json:"jump_unstable"`
+	// Findings: le vulnerabilità chiuse da questo intervento (finding aperti).
+	Findings     int        `json:"findings"`
+	CVEs         []string   `json:"cves"`
+	CVECount     int        `json:"cve_count"`
+	Packages     []string   `json:"packages"`
+	PackageCount int        `json:"package_count"`
+	MaxSeverity  string     `json:"max_severity"`
+	KEV          bool       `json:"kev"`
+	DueAt        *time.Time `json:"due_at"`
+	Overdue      bool       `json:"overdue"`
+	FindingIDs   []string   `json:"finding_ids"`
+	ServiceID    string     `json:"service_id"`
+	Service      string     `json:"service"`
+	AppID        *string    `json:"application_id"`
+	AppKey       *string    `json:"application_key"`
+	App          *string    `json:"application"`
+	// Where: gli ambienti dove una versione del servizio con queste vulnerabilità gira adesso: sono
+	// i posti da ritestare dopo l'intervento.
+	Where   []VulnWhere  `json:"where"`
+	Release *ReleaseLink `json:"release"`
+	// Path: come il pacchetto arriva nel servizio (diretta, transitiva, non disponibile).
+	Path *DepPath `json:"path"`
+}
+
+// RemedyList è la risposta di GET …/vuln/remedies.
+type RemedyList struct {
+	Items []Remedy `json:"items"`
+	// Findings: le vulnerabilità da correggere considerate; WithFix quelle con una correzione.
+	Findings int `json:"findings"`
+	WithFix  int `json:"with_fix"`
+	// Truncated: ce n'erano più di quante se ne leggono.
+	Truncated bool `json:"truncated"`
+}
+
+type remedyRow struct {
+	ID, CVE, Sev, Pkg, Installed, FixedIn, Layer string
+	Due                                          *time.Time
+	KEV                                          bool
+	ServiceID, Service                           string
+	AppID, AppKey, App, PURL                     *string
+}
+
+// Remedies raggruppa le vulnerabilità da correggere per rimedio, con gli stessi filtri
+// dell'elenco (applicazione, team, gravità, ambiente, ricerca).
+func (s *Service) Remedies(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (*RemedyList, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	pol, err := loadVulnPolicy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	// Si guardano solo le da correggere: un rimedio è un lavoro da fare.
+	fl.Stage, fl.Due = "open", ""
+	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
+	rows, err := tx.Query(ctx, `select f.id::text, f.cve, f.severity, coalesce(f.package, ''), coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''),
+		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl`+
+		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id
+		where f.service_id is not null and `+where+` order by f.cve, f.id limit `+strconv.Itoa(maxRemedyFindings+1), args...)
+	if err != nil {
+		return nil, err
+	}
+	var all []remedyRow
+	for rows.Next() {
+		var r remedyRow
+		if err := rows.Scan(&r.ID, &r.CVE, &r.Sev, &r.Pkg, &r.Installed, &r.FixedIn, &r.Layer, &r.Due, &r.KEV, &r.ServiceID, &r.Service, &r.AppID, &r.AppKey, &r.App, &r.PURL); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		all = append(all, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := &RemedyList{Items: []Remedy{}}
+	if len(all) > maxRemedyFindings {
+		all, out.Truncated = all[:maxRemedyFindings], true
+	}
+	out.Items, out.Findings, out.WithFix = groupRemedies(all, now)
+	if err := remedyWhere(ctx, tx, all, out.Items); err != nil {
+		return nil, err
+	}
+	if err := s.remedyPaths(ctx, tx, out.Items); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// groupRemedies raggruppa le righe per servizio e intervento e ordina i gruppi: prima le
+// vulnerabilità più gravi e sfruttate, poi quelle che ne chiudono di più.
+func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, withFix int) {
+	type acc struct {
+		r      Remedy
+		cves   map[string]bool
+		pkgs   map[string]bool
+		target string
+	}
+	byID := map[string]*acc{}
+	var order []string
+	for _, f := range rows {
+		total++
+		target := targetFor(f.Installed, f.FixedIn)
+		kind, pkg, cur := RemedyLibrary, f.Pkg, f.Installed
+		switch {
+		case target == "":
+			// Senza correzione: per le librerie un gruppo per pacchetto; per l'immagine uno solo per servizio.
+			kind = RemedyNoFix
+			if f.Layer == "image" {
+				pkg, cur = "", ""
+			}
+		case f.Layer == "image":
+			kind, pkg, cur = RemedyImage, "", ""
+		}
+		if target != "" {
+			withFix++
+		}
+		id := f.ServiceID + "|" + kind + "|" + f.Layer + "|" + pkg + "|" + cur
+		a := byID[id]
+		if a == nil {
+			a = &acc{r: Remedy{ID: id, Kind: kind, Layer: f.Layer, Package: pkg, Current: cur, MaxSeverity: "info", ServiceID: f.ServiceID, Service: f.Service,
+				AppID: f.AppID, AppKey: f.AppKey, App: f.App, PURL: f.PURL, CVEs: []string{}, Packages: []string{}, FindingIDs: []string{}, Where: []VulnWhere{}},
+				cves: map[string]bool{}, pkgs: map[string]bool{}}
+			byID[id] = a
+			order = append(order, id)
+		}
+		a.r.Findings++
+		a.r.FindingIDs = append(a.r.FindingIDs, f.ID)
+		a.cves[f.CVE] = true
+		a.pkgs[f.Pkg] = true
+		if sevRank[f.Sev] > sevRank[a.r.MaxSeverity] {
+			a.r.MaxSeverity = f.Sev
+		}
+		a.r.KEV = a.r.KEV || f.KEV
+		if f.Due != nil && (a.r.DueAt == nil || f.Due.Before(*a.r.DueAt)) {
+			d := *f.Due
+			a.r.DueAt = &d
+		}
+		// La versione obiettivo del gruppo è la più alta tra quelle che servono a ogni vulnerabilità.
+		if target != "" && kind != RemedyImage && (a.target == "" || compareVersions(target, a.target) > 0) {
+			a.target = target
+		}
+	}
+	for _, id := range order {
+		a := byID[id]
+		r := a.r
+		r.Target = a.target
+		for c := range a.cves {
+			r.CVEs = append(r.CVEs, c)
+		}
+		sort.Strings(r.CVEs)
+		r.CVECount = len(r.CVEs)
+		if len(r.CVEs) > 12 {
+			r.CVEs = r.CVEs[:12]
+		}
+		for p := range a.pkgs {
+			if p != "" {
+				r.Packages = append(r.Packages, p)
+			}
+		}
+		sort.Strings(r.Packages)
+		r.PackageCount = len(r.Packages)
+		if len(r.Packages) > 12 {
+			r.Packages = r.Packages[:12]
+		}
+		if r.Kind == RemedyLibrary {
+			r.Jump, r.JumpUnstable = versionJump(r.Current, r.Target)
+			if r.PURL != nil {
+				r.Release = releaseLink(*r.PURL, r.Target)
+			}
+		}
+		if r.Kind != RemedyLibrary {
+			r.PURL = nil
+		}
+		r.Overdue = r.DueAt != nil && r.DueAt.Before(now)
+		items = append(items, r)
+	}
+	slices.SortStableFunc(items, func(a, b Remedy) int {
+		switch {
+		case a.Kind == RemedyNoFix != (b.Kind == RemedyNoFix):
+			// I rimedi veri prima di quelli da decidere.
+			if a.Kind == RemedyNoFix {
+				return 1
+			}
+			return -1
+		case sevRank[a.MaxSeverity] != sevRank[b.MaxSeverity]:
+			return sevRank[b.MaxSeverity] - sevRank[a.MaxSeverity]
+		case a.KEV != b.KEV:
+			if a.KEV {
+				return -1
+			}
+			return 1
+		case a.Findings != b.Findings:
+			return b.Findings - a.Findings
+		}
+		return strings.Compare(a.Service+"|"+a.Package, b.Service+"|"+b.Package)
+	})
+	return items, total, withFix
+}
+
+// remedyWhere riempie Where: gli ambienti dove gira una versione con le vulnerabilità del gruppo.
+func remedyWhere(ctx context.Context, tx pgx.Tx, rows []remedyRow, items []Remedy) error {
+	vs := make([]VulnItem, len(rows))
+	at := map[string]int{}
+	for i, r := range rows {
+		sid := r.ServiceID
+		vs[i] = VulnItem{ID: r.ID, ServiceID: &sid}
+		at[r.ID] = i
+	}
+	if err := vulnWhere(ctx, tx, vs); err != nil {
+		return err
+	}
+	for i := range items {
+		for _, fid := range items[i].FindingIDs {
+			for _, w := range vs[at[fid]].Where {
+				if !slices.ContainsFunc(items[i].Where, func(x VulnWhere) bool { return strings.EqualFold(x.Environment, w.Environment) }) {
+					items[i].Where = append(items[i].Where, w)
+				}
+			}
+		}
+	}
+	return nil
+}

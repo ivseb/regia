@@ -366,6 +366,46 @@ export type FixPolicy = {
 export type FixPolicyView = { policy: FixPolicy; default: boolean; can_configure: boolean; strategies: string[]; classes: string[]; criticalities: string[] };
 export type FixFilters = { status?: "" | "open" | "pending" | "withdrawn" | "all"; verdict?: string; application?: string; service?: string; q?: string; limit?: number; offset?: number };
 
+// ---------------------------------------------------------------------
+// Rimedi: le vulnerabilità da correggere raggruppate per intervento (internal/modules/devsecops/remedies.go)
+
+export type RemedyKind = "image" | "library" | "no_fix";
+export type Jump = "patch" | "minor" | "major" | "unknown" | "";
+/** Come il pacchetto arriva nel servizio: direct, transitive, o unknown (lo SBOM non lo dice). */
+export type DepPath = { kind: "direct" | "transitive" | "unknown"; via: string[]; scope: string; reason?: string };
+export type Remedy = {
+  id: string;
+  kind: RemedyKind;
+  layer: "image" | "app";
+  package: string;
+  purl: string | null;
+  current: string;
+  target: string;
+  jump: Jump;
+  /** Con un major a 0 (0.x) anche un salto di minor può rompere la compatibilità. */
+  jump_unstable: boolean;
+  findings: number;
+  cves: string[];
+  cve_count: number;
+  packages: string[];
+  package_count: number;
+  max_severity: Sev | "info";
+  kev: boolean;
+  due_at: string | null;
+  overdue: boolean;
+  finding_ids: string[];
+  service_id: string;
+  service: string;
+  application_id: string | null;
+  application_key: string | null;
+  application: string | null;
+  /** Dove gira adesso una versione del servizio con queste vulnerabilità: i posti da ritestare. */
+  where: { environment: string; version: string; production: boolean }[];
+  release: { url: string; kind: "releases" | "package" } | null;
+  path: DepPath | null;
+};
+export type RemedyList = { items: Remedy[]; findings: number; with_fix: number; truncated: boolean };
+
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
 export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
@@ -392,6 +432,7 @@ export const vulnApi = {
   revoke: (id: string, comment: string) => call<Exception>("POST", `/devsecops/vuln/exceptions/${q(id)}/revoke`, { comment }),
   risks: (text = "") => call<{ items: IDName[] }>("GET", `/devsecops/vuln/risks?q=${q(text)}`),
   config: () => call<Config>("GET", "/devsecops/vuln/config"),
+  remedies: (f: Filters) => call<RemedyList>("GET", `/devsecops/vuln/remedies${qs(f)}`),
   cves: (f: CVEFilters) => call<{ items: CVERow[]; total: number }>("GET", `/devsecops/vuln/cves${qs(f)}`),
   cve: (cve: string, f: Filters = {}) => call<CVEDetail>("GET", `/devsecops/vuln/cves/${q(cve)}${qs(f)}`),
   statements: (cve = "", state = "") => call<{ items: Statement[] }>("GET", `/devsecops/vuln/statements${qs({ cve, state })}`),

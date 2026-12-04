@@ -21,3 +21,48 @@ export function avvisoDellaCVE(items: ConAvviso[] | null | undefined, max = 3): 
   }
   return { description, urls };
 }
+
+/** Il minimo di un rimedio per riassumere e raggruppare l'elenco. */
+export type RimedioBreve = {
+  kind: "image" | "library" | "no_fix";
+  findings: number;
+  application_key?: string | null;
+  application?: string | null;
+  service: string;
+};
+
+/**
+ * Il riassunto dell'elenco: quanti interventi servono, quante vulnerabilità chiudono, e quante
+ * restano da decidere perché nessuna versione le corregge.
+ */
+export function riepilogoRimedi(items: RimedioBreve[] | null | undefined): { interventi: number; chiuse: number; daDecidere: number; vulnDaDecidere: number } {
+  let interventi = 0, chiuse = 0, daDecidere = 0, vulnDaDecidere = 0;
+  for (const r of items ?? []) {
+    if (r.kind === "no_fix") {
+      daDecidere++;
+      vulnDaDecidere += r.findings;
+    } else {
+      interventi++;
+      chiuse += r.findings;
+    }
+  }
+  return { interventi, chiuse, daDecidere, vulnDaDecidere };
+}
+
+/**
+ * I rimedi raggruppati per applicazione (quelli senza applicazione per servizio), nell'ordine in cui
+ * compaiono: ogni gruppo tiene l'ordine di gravità dato dal server.
+ */
+export function perApplicazione<T extends RimedioBreve>(items: T[] | null | undefined): { key: string; nome: string; items: T[] }[] {
+  const out: { key: string; nome: string; items: T[] }[] = [];
+  for (const r of items ?? []) {
+    const key = r.application_key ? `app:${r.application_key}` : `svc:${r.service}`;
+    let g = out.find((x) => x.key === key);
+    if (!g) {
+      g = { key, nome: r.application ?? r.service, items: [] };
+      out.push(g);
+    }
+    g.items.push(r);
+  }
+  return out;
+}

@@ -41,6 +41,7 @@ import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
 import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import { Avviso } from "./vulnerabilita/Avviso";
+import { Rimedi } from "./vulnerabilita/Rimedi";
 import { Campagne } from "./vulnerabilita/Campagne";
 import { campaignApi } from "../vulnCampaignApi";
 import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
@@ -754,6 +755,8 @@ export function VulnerabilitiesPage() {
   const [sort, setSort] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [sel, setSel] = useState<string[]>([]);
+  // Le «da correggere» si leggono per vulnerabilità o raggruppate per rimedio (l'intervento che le chiude).
+  const [raggruppa, setRaggruppa] = useState<"vulnerabilita" | "rimedio">("vulnerabilita");
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [showFilters, setShowFilters] = useState(false);
@@ -780,6 +783,7 @@ export function VulnerabilitiesPage() {
   useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
   useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
   const items = list.data?.items ?? [];
+  const perRimedio = raggruppa === "rimedio" && stage === "open";
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
   const filtered = !!(team || app || sevs.length || text || mine || kev);
@@ -1028,6 +1032,16 @@ export function VulnerabilitiesPage() {
                 ))}
               </div>
               {stage === "open" && (
+                <div role="group" aria-label={tr("rimedi.raggruppa.titolo")} className="flex flex-wrap gap-1" data-testid="raggruppa">
+                  {(["vulnerabilita", "rimedio"] as const).map((g) => (
+                    <button key={g} type="button" aria-pressed={raggruppa === g} onClick={() => setRaggruppa(g)}
+                      className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${raggruppa === g ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
+                      {g === "rimedio" ? tr("rimedi.raggruppa.per_rimedio") : tr("rimedi.raggruppa.per_vulnerabilita")}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {stage === "open" && !perRimedio && (
                 <label className="flex items-center gap-2 text-[12.5px]">
                   <span className="label text-muted">{tr("governance.requirements.scadenza")}</span>
                   <Select className="field w-auto py-1" value={due} onChange={(e) => setDue(e.target.value)}>
@@ -1038,7 +1052,7 @@ export function VulnerabilitiesPage() {
                   </Select>
                 </label>
               )}
-              <label className="flex items-center gap-2 text-[12.5px]">
+              {!perRimedio && <label className="flex items-center gap-2 text-[12.5px]">
                 <span className="label text-muted">{tr("governance.vulnerabilities.ordina")}</span>
                 <Select className="field w-auto py-1" value={sort} onChange={(e) => setSort(e.target.value)}>
                   <option value="">{tr("governance.vulnerabilities.per_scadenza")}</option>
@@ -1046,9 +1060,11 @@ export function VulnerabilitiesPage() {
                   <option value="age">{tr("governance.vulnerabilities.per_anzianita")}</option>
                   <option value="application">{tr("governance.vulnerabilities.per_applicazione_2")}</option>
                 </Select>
-              </label>
-              <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.total }) : ""}</span>
+              </label>}
+              <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data && !perRimedio ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.total }) : ""}</span>
             </div>
+            {perRimedio && <Rimedi filtri={{ ...dashF, kev }} />}
+            {!perRimedio && <>
             <ErrorNote error={list.error} />
             {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
             {d?.can_act && items.length > 0 && (
@@ -1071,6 +1087,7 @@ export function VulnerabilitiesPage() {
             {list.data && list.data.total > items.length && (
               <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
             )}
+            </>}
           </section>
         )}
       </div>

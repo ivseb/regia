@@ -30,6 +30,7 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/config/policy/preview", inTenant(s.vulnPreviewPolicy))
 	mux.HandleFunc("PUT /api/v1/devsecops/vuln/config/exception-policy", inTenant(s.vulnSaveExceptionPolicy))
 	// Triage (dichiarazioni VEX) e vista per CVE.
+	s.remedyRoutes(mux)
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves", inTenant(s.vulnCVEs))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/cves/{cve}", inTenant(s.vulnCVE))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/statements", inTenant(s.vulnStatements))
