@@ -80,6 +80,13 @@ type OpsRun struct {
 	URL string
 }
 
+// ErrOpsFileMissing: il file del workflow non c'è nel repository (il motore ha risposto 404).
+// La verifica lo registra come «file assente», non come errore di lettura.
+var ErrOpsFileMissing = errors.New("il file del workflow non c'è nel repository")
+
+// opsFileMissing è il codice registrato in ops_file_states.error per il file assente.
+const opsFileMissing = "file_missing"
+
 // OpsEngine è un motore CI/CD: legge lo SHA del file e avvia l'esecuzione.
 type OpsEngine interface {
 	FileSHA(ctx context.Context, c OpsCall) (string, error)
@@ -516,7 +523,10 @@ func (o *Ops) CheckAction(ctx context.Context, run TxRunner, tenantID string, ac
 		}
 		sha, err := eng.FileSHA(ctx, o.call(tenantID, a, sv.Repository))
 		res[i] = seen{sha: strings.ToLower(sha)}
-		if err != nil {
+		switch {
+		case errors.Is(err, ErrOpsFileMissing):
+			res[i] = seen{err: opsFileMissing}
+		case err != nil:
 			res[i] = seen{err: clip(err.Error(), 500)}
 		}
 	}
@@ -540,7 +550,7 @@ func (o *Ops) CheckAction(ctx context.Context, run TxRunner, tenantID string, ac
 
 func upsertFileState(ctx context.Context, tx pgx.Tx, actionID, serviceID, sha, errText string, at time.Time) error {
 	_, err := tx.Exec(ctx, `insert into ops_file_states (tenant_id, action_id, service_id, sha, error, checked_at) values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict (tenant_id, action_id, service_id) do update set sha = case when excluded.error = '' then excluded.sha else ops_file_states.sha end,
+		on conflict (tenant_id, action_id, service_id) do update set sha = case when excluded.error in ('', '`+opsFileMissing+`') then excluded.sha else ops_file_states.sha end,
 		error = excluded.error, checked_at = excluded.checked_at`, actionID, serviceID, sha, errText, at)
 	return err
 }

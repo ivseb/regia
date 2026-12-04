@@ -56,7 +56,8 @@ export type Availability = {
 };
 
 export type ShaView = { sha: string; note: string; approved_by: string | null; approved_at: string };
-export type FileView = { service_id: string; service: string; sha: string; error: string; checked_at: string; approved: boolean };
+/** Lo stato del file in un repository: missing se il file non c'è (o il repository non si vede); error se non si è letto. */
+export type FileView = { service_id: string; service: string; sha: string; error: string; missing?: boolean; checked_at: string; approved: boolean };
 export type ActionView = {
   id: string;
   kind: OpKind;

@@ -298,10 +298,13 @@ type OpsSHAView struct {
 
 // OpsFileView è l'ultimo SHA visto del file su un servizio.
 type OpsFileView struct {
-	ServiceID string    `json:"service_id"`
-	Service   string    `json:"service"`
-	SHA       string    `json:"sha"`
-	Error     string    `json:"error"`
+	ServiceID string `json:"service_id"`
+	Service   string `json:"service"`
+	SHA       string `json:"sha"`
+	Error     string `json:"error"`
+	// Missing: il file del workflow non c'è nel repository (o l'integrazione non lo vede): lì
+	// l'azione non si può avviare, ma non è un errore di lettura.
+	Missing   bool      `json:"missing"`
 	CheckedAt time.Time `json:"checked_at"`
 	Approved  bool      `json:"approved"`
 }
@@ -374,6 +377,10 @@ func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionV
 	}
 	var fv OpsFileView
 	if _, err := pgx.ForEachRow(rows, []any{&fv.ServiceID, &fv.Service, &fv.SHA, &fv.Error, &fv.CheckedAt, &fv.Approved}, func() error {
+		fv.Missing = fv.Error == opsFileMissing
+		if fv.Missing {
+			fv.Error = ""
+		}
 		v.Files = append(v.Files, fv)
 		if fv.SHA != "" && !fv.Approved {
 			v.Blocked++
