@@ -77,3 +77,16 @@ test.describe("in inglese", () => {
     await expect(page.getByRole("link", { name: /^Open .* \(read-only\)$/ }).first()).toBeVisible();
   });
 });
+
+test("la palette ⌘K usa i sinonimi dell'indice: «renovate» trova le regole delle vulnerabilità", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/configurazione");
+  await page.waitForLoadState("networkidle"); // la scorciatoia si registra a pagina pronta
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
+  await dialog.getByRole("combobox").fill("renovate");
+  await expect(dialog.getByRole("option", { name: /Regole delle vulnerabilità/ })).toHaveCount(1);
+  await dialog.getByRole("combobox").fill("sbom");
+  await dialog.getByRole("option", { name: /Prepara le vulnerabilità/ }).click();
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\/prepara/);
+});

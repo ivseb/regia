@@ -43,6 +43,6 @@ test("sul telefono resta in colonna e avvia la visita guidata", async ({ page })
   await expect(box.locator('[data-profile="finance"]')).toBeVisible();
   await expectNoHorizontalScroll(page);
   await box.getByRole("button", { name: "Come funziona Regia" }).click();
-  await expect(page.getByTestId("visita-guidata")).toContainText("Passo 1 di 10");
+  await expect(page.getByTestId("visita-guidata")).toContainText("Passo 1 di 11");
   await expect(page).toHaveURL(/\/e\/DEM-3/);
 });

@@ -38,7 +38,7 @@ export default {
   "ondata.compiti.ruolo.continuity.next": "Tieni aggiornate le BIA e i piani di continuità e organizza le prove.",
   "ondata.compiti.ruolo.continuity.link": "Apri la continuità",
   "ondata.compiti.ruolo.security.name": "Sicurezza operativa",
-  "ondata.compiti.ruolo.security.next": "Segui le vulnerabilità assegnate a te e quelle scadute dei team, e segnala i rischi che vedi.",
+  "ondata.compiti.ruolo.security.next": "Segui le vulnerabilità assegnate a te e quelle scadute dei team, approva le azioni consentite nel CI e segnala i rischi che vedi.",
   "ondata.compiti.ruolo.security.link": "Apri le vulnerabilità",
   "ondata.compiti.ruolo.incident.name": "Incident manager",
   "ondata.compiti.ruolo.incident.next": "Classifica gli incidenti e rispetta le scadenze delle notifiche alle autorità.",

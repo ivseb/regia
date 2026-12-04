@@ -9,7 +9,7 @@ export default {
   "dafare.ruolo.tour": "È la prima volta?",
 
   "dafare.ruolo.admin.name": "Amministratore",
-  "dafare.ruolo.admin.next": "Configura l'organizzazione: processi, persone, moduli.",
+  "dafare.ruolo.admin.next": "Configura l'organizzazione partendo da «Inizia da qui». Quando un passo è fermo puoi agire d'ufficio, con una motivazione.",
   "dafare.ruolo.admin.link": "Apri la configurazione",
 
   "dafare.ruolo.demand.name": "Demand manager",

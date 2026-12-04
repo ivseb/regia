@@ -8,7 +8,7 @@ export default {
   "dafare.ruolo.tour": "First time here?",
 
   "dafare.ruolo.admin.name": "Administrator",
-  "dafare.ruolo.admin.next": "Set up the organization: processes, people, modules.",
+  "dafare.ruolo.admin.next": "Set up the organization starting from “Start here”. When a step is stuck you can act as administrator, with a reason.",
   "dafare.ruolo.admin.link": "Open settings",
 
   "dafare.ruolo.demand.name": "Demand manager",

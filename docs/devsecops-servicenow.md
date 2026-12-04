@@ -60,25 +60,27 @@ Regia chiede il token a `/oauth_token.do` e lo riusa fino a poco prima della sca
 
 | Campo | Valore |
 |---|---|
-| Istanza | `https://azienda.service-now.com`, oppure solo il nome `azienda` (Regia aggiunge `.service-now.com`), oppure un indirizzo con un prefisso. Serve https |
-| Autenticazione | **Utente di servizio (Basic)**: utente e password. **OAuth client credentials**: id e segreto del client |
+| Istanza di ServiceNow | `https://azienda.service-now.com`, oppure solo il nome `azienda` (Regia aggiunge `.service-now.com`), oppure un indirizzo con un prefisso. Serve https; `http://` si accetta solo con «Rete interna» |
+| Accesso | **Utente e password (Basic)**: utente di servizio e password. **OAuth con le credenziali client**: Client ID e Client secret |
 | Classe CMDB dei servizi | la tabella dei CI che rappresentano le applicazioni (§5). Predefinita `cmdb_ci_service` |
-| Filtro dei servizi | facoltativo, una *encoded query* sulla classe, per esempio `operational_status=1` o `support_group.name=Applicazioni web` (al massimo 3000 servizi) |
-| Campo del codice | facoltativo: il campo del CI con il codice dell'applicazione (per esempio `u_codice_applicazione` o `correlation_id`), usato per proporre l'associazione |
-| Priorità degli incidenti | quali leggere, da 1 a 5. Predefinite **1 e 2** |
-| Metriche DORA | **solo dopo conferma** (predefinita) oppure **contano da soli** (§6) |
-| Prima lettura | quanti giorni indietro alla prima sincronizzazione e con «Rileggi tutto» (predefinito 90) |
-| Intervallo | ogni quanti minuti leggere (da 5 a 1440, predefinito 30) |
-| Rete interna, Usa il proxy, CA interna | vedi §8 |
+| Filtro (facoltativo) | una *encoded query* sulla classe, per esempio `operational_status=1` o `support_group.name=Applicazioni web` (al massimo 3000 servizi) |
+| Campo del codice (facoltativo) | il campo del CI con il codice dell'applicazione (per esempio `u_codice_applicazione` o `correlation_id`), usato per proporre l'associazione |
+| Priorità degli incidenti da leggere | da 1 (critica) a 5 (pianificazione). Predefinite **1 e 2** |
+| Gli incidenti nelle metriche DORA | **Contano solo dopo una conferma** (predefinita) oppure **Contano da soli** (§6) |
+| Prima lettura (giorni indietro) | quanti giorni indietro alla prima sincronizzazione e con «Rileggi tutto»: da 1 a 730, predefinito 90 |
+| Intervallo (minuti) | ogni quanti minuti leggere (da 5 a 1440, predefinito 30) |
+| Rete e certificati | «Rete interna», «Usa il proxy in uscita», «Certificato della CA interna (PEM)»: vedi §8 |
 
 Poi:
 1. **Prova la connessione.**
    - Regia si autentica e legge un record da ciascuna tabella: `incident` con le priorità scelte, `change_request` e la classe CMDB.
-   - Il messaggio dice con chi ha parlato («Connessione riuscita con https://azienda.service-now.com come «regia.lettura» (utente di servizio, Basic)»). Poi elenca le tabelle con l'esito di ciascuna.
+   - Il messaggio dice con chi ha parlato: «Connessione riuscita con https://azienda.service-now.com come «regia.lettura» (utente di servizio, Basic). Tabelle leggibili: incident, change_request, cmdb_ci_service.». Sotto, la tabella **Tabelle lette** dà l'esito di ciascuna e i record visti.
    - Spiega anche i problemi: credenziali rifiutate (401), tabella senza ACL di lettura (403), classe inesistente (404), certificato TLS, rete, proxy.
    - Un'istanza di sviluppo in ibernazione risponde con una pagina HTML: il messaggio lo dice.
-2. **Servizi → Scopri i servizi** (§5).
-3. **Sincronizzazioni → Sincronizza ora**, oppure si aspetta il job periodico.
+2. **Servizi → Leggi i servizi della CMDB**, poi conferma le proposte (§5).
+3. **Sincronizzazioni → Sincronizza adesso**, oppure si aspetta il job periodico. **Rileggi tutto** riparte dalla prima lettura.
+
+Gli incidenti e le change letti si vedono nella scheda **Incidenti e change** della stessa pagina.
 
 ## 4. Quando legge
 
@@ -100,7 +102,7 @@ Un `429` con `Retry-After` si rispetta fino a un minuto. Oltre, la sincronizzazi
 - `cmdb_ci_business_app` (*business application*) è l'applicazione «logica» dell'APM: gli incidenti la citano di rado.
 - `cmdb_ci_appl` sono istanze tecniche installate.
 
-**Scopri i servizi.** Regia legge la classe (con il filtro) e propone per ogni servizio l'applicazione del catalogo con il nome o il codice più vicino, con il motivo: per esempio «codice del CI «ORD» (il nome coincide con il codice «ORD»)».
+**Leggi i servizi della CMDB.** Regia legge la classe (con il filtro) e propone per ogni servizio l'applicazione del catalogo con il nome o il codice più vicino, con il motivo: per esempio «codice del CI «ORD» (il nome coincide con il codice «ORD»)».
 - Le proposte si confermano una per una o in blocco.
 - Si può scegliere un'altra applicazione o ignorare un servizio.
 - **Solo i servizi associati si sincronizzano.**
@@ -126,13 +128,13 @@ Nella scheda dell'applicazione, la sezione ServiceNow mostra gli ultimi incident
 
 Le change lette si collegano ai **change di Regia** per numero o alias, e quindi a rilasci e richieste. Il collegamento si fa alla lettura, quindi resta giusto anche quando il change di Regia nasce dopo.
 
-Nella regola **Change approvato** del gate (Configurazione → Gate di rilascio) c'è l'opzione **Approvazione di ServiceNow**:
+Nella regola **Change approvato** del gate (Configurazione → Gate di rilascio) c'è l'opzione **Approvazione in ServiceNow**:
 
 | Valore | Effetto |
 |---|---|
-| non conta (predefinito) | come prima: conta solo la fase della richiesta di Regia collegata |
-| basta | se la change in ServiceNow è `approved` (e non annullata) la regola passa anche senza la fase; se è `rejected` blocca; altrimenti decide la fase |
-| serve | la change deve essere `approved` in ServiceNow, e in più nella fase indicata, se ce n'è una |
+| non conta (predefinita) | come prima: conta solo la fase della richiesta di Regia collegata |
+| basta l'approvazione (un rifiuto blocca) | se la change in ServiceNow è `approved` (e non annullata) la regola passa anche senza la fase; se è `rejected` blocca; altrimenti decide la fase |
+| serve sempre, insieme alla fase | la change deve essere `approved` in ServiceNow, e in più nella fase indicata, se ce n'è una |
 
 Il gate cerca la change con il numero ricevuto (`change`), con gli alias del change di Regia, oppure tra i change della richiesta indicata. Il dato è quello dell'ultima sincronizzazione. Il webhook (§10) lo tiene fresco quando una change viene approvata.
 
@@ -141,12 +143,12 @@ Il gate cerca la change con il numero ricevuto (`change`), con gli alias del cha
 - **Istanze SaaS** (`*.service-now.com`): indirizzi pubblici in https, nessuna configurazione in più.
 - **Proxy in uscita.** In molte aziende l'unica strada verso un servizio SaaS è un proxy.
   - L'operatore lo imposta in modo esplicito con `REGIA_CONNECTOR_PROXY=http://proxy.azienda.it:3128`; se servono credenziali vanno nell'URL, `http://utente:password@proxy:3128`.
-  - L'integrazione attiva **Usa il proxy**.
+  - L'integrazione attiva **Usa il proxy in uscita**.
   - Regia **non usa mai** `HTTP_PROXY`, `HTTPS_PROXY` e `NO_PROXY`.
   - Con il proxy la destinazione si controlla prima della richiesta: se il nome si risolve a un indirizzo interno la chiamata non parte. Se non si risolve localmente la risolve il proxy, che filtra la destinazione finale.
   - Le credenziali del proxy vanno solo al proxy e non compaiono nei messaggi. Un `407` dice che mancano o sono sbagliate.
 - **Istanza nella rete interna**, cioè un'istanza ospitata in casa o un reverse proxy interno: l'operatore imposta `REGIA_CONNECTOR_ALLOW_PRIVATE=true` e l'integrazione attiva **Rete interna**. Gli indirizzi link-local (i metadati del cloud) restano bloccati.
-- **CA aziendale** (proxy con ispezione TLS): incollala in **CA interna** (PEM).
+- **CA aziendale** (proxy con ispezione TLS): incollala in **Certificato della CA interna (PEM)**.
 
 ## 9. Esempio: ServiceNow chiede il gate di Regia prima del CAB
 
@@ -217,7 +219,8 @@ Il job periodico è il meccanismo principale. Se ServiceNow raggiunge Regia, un 
 ```
 
 - **Firma.** Regia ricalcola HMAC-SHA256 del corpo con il segreto e lo confronta in tempo costante. Accetta la firma in base64, che è ciò che restituisce `generateMac`, oppure in esadecimale, anche con il prefisso `sha256=`. Verifica la firma di `generateMac` sulla tua release.
-- **Errori.** Senza firma o con una firma errata risponde `401`. Un'integrazione senza segreto risponde `404`.
+- **Risposte.** Una consegna valida riceve `202` («sincronizzazione mirata avviata»); una già ricevuta, o di un'altra tabella, `200`. Senza firma o con una firma errata risponde `401`. Un'integrazione senza segreto risponde `404`.
+- **Spegnerlo.** Nel modulo dell'integrazione spunta **Togli il segreto del webhook** e salva: da quel momento il webhook risponde `404` e restano le letture a intervalli.
 - **Consegne.** Ogni consegna vale una volta sola: si riconosce da `X-Regia-Delivery`, altrimenti da `Idempotency-Key`, altrimenti dall'impronta del corpo.
 - **Contenuto.** Regia non si fida del corpo: avvia una sincronizzazione mirata della tabella indicata (`incident` o `change_request`) e rilegge da ServiceNow con le sue credenziali. Le altre tabelle si ignorano.
 
@@ -231,7 +234,41 @@ Il job periodico è il meccanismo principale. Se ServiceNow raggiunge Regia, un 
   - Ha i dati dimostrativi di ITSM e va in ibernazione dopo un periodo di inattività: risvegliala prima della prova.
   - Crea l'utente di servizio come al §2, associa un paio di servizi e confronta incidenti e change con quelli dell'istanza.
 
-## 12. Permessi, audit e limiti
+## 12. Verificare che funzioni
+
+1. **Prova la connessione** finisce con «Connessione riuscita…» e le tre tabelle sono «leggibile». Un avviso «risponde ma non restituisce record» vuol dire tabella vuota o ACL che nascondono le righe (§2).
+2. In **Servizi** i servizi delle tue applicazioni sono «associato».
+3. In **Sincronizzazioni** l'ultima è «riuscita» e la riga conta incidenti e change letti.
+4. In **Incidenti e change** confronta un paio di numeri con ServiceNow: **Apri in ServiceNow** porta al record.
+5. Nella scheda dell'applicazione, **Servizi e rilasci**, la sezione **ServiceNow** mostra gli ultimi incidenti e le change.
+6. Con il webhook: modifica una change di prova in ServiceNow. In **Sincronizzazioni** compare una sincronizzazione «webhook».
+
+Con le API (vedi [api.md](api.md)):
+- `POST /api/v1/devsecops/servicenow/integrations/{id}/sync` avvia una sincronizzazione (`?full=true` rilegge tutto; serve `tenant.admin`);
+- `GET /api/v1/devsecops/servicenow/integrations/{id}/runs` dà l'esito delle ultime;
+- `GET /api/v1/devsecops/servicenow/incidents?application=<id>` e `GET /api/v1/devsecops/servicenow/changes?application=<id>` danno i record letti (serve `element.read`).
+
+La prova di connessione, il segreto del webhook e le modifiche della configurazione vogliono una sessione: con un token API rispondono 403.
+
+## 13. Errori tipici
+
+| Messaggio | Che cosa fare |
+|---|---|
+| «ServiceNow ha rifiutato utente o password (401)» | password sbagliata, utente bloccato o senza accesso ai web service. Controlla l'utente in `sys_user` |
+| «ServiceNow non ha concesso il token OAuth» | id o segreto del client sbagliati, utente dell'applicazione OAuth non impostato, oppure la proprietà `glide.oauth.inbound.client.credential.grant_type.enabled` non è `true` (§2) |
+| «ServiceNow ha negato la lettura di «…» (403)» | all'utente manca un ruolo con l'ACL di lettura su quella tabella. Vale anche per un criterio di accesso alla REST API |
+| «non trovato su ServiceNow (404)» | nome della classe CMDB sbagliato, oppure indirizzo dell'istanza sbagliato |
+| «… risponde ma non restituisce record» | tabella vuota, oppure le ACL tolgono in silenzio le righe. Controlla i ruoli dell'utente |
+| «risposta di ServiceNow non leggibile … pagina HTML» | l'istanza è in ibernazione (istanza di sviluppo) o dietro un accesso SSO. Risvegliala, o fai passare la Table API senza SSO |
+| «destinazione non consentita dalla protezione SSRF: indirizzo interno» | l'istanza è nella rete interna: l'operatore imposta `REGIA_CONNECTOR_ALLOW_PRIVATE=true` e tu spunti «Rete interna» |
+| «l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)» | hai spuntato «Usa il proxy in uscita» ma il proxy non c'è: chiedi all'operatore di impostarlo |
+| «certificato TLS non valido» | proxy con ispezione TLS o CA aziendale: incolla la CA in **Certificato della CA interna (PEM)** |
+| «nome host non risolto» oppure «ServiceNow non ha risposto in tempo» | controlla l'indirizzo; se la rete esce solo dal proxy, spunta **Usa il proxy in uscita** |
+| «limite di velocità di ServiceNow raggiunto» | regola di rate limit dell'istanza: la sincronizzazione riprende da sola all'ora indicata |
+| «filtro non valido: una encoded query su una riga, senza ^NQ, al massimo 500 caratteri» | correggi il **Filtro**: una sola encoded query, senza `^NQ` |
+| webhook `401` «firma mancante o non valida (X-Regia-Signature)» | il segreto in ServiceNow non è quello di Regia, oppure il corpo firmato non è quello inviato. Genera un segreto nuovo e aggiornalo in ServiceNow |
+
+## 14. Permessi, audit e limiti
 
 - **Permessi:**
   - integrazioni, scoperta, sincronizzazioni: `tenant.admin`, anche con un token API; le modifiche della configurazione solo con una sessione;

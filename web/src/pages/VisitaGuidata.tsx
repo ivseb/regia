@@ -1,4 +1,4 @@
-// Visita guidata «La storia di una richiesta» (docs/sviluppo/visita-guidata.md). Dieci passi che
+// Visita guidata «La storia di una richiesta» (docs/sviluppo/visita-guidata.md). Undici passi che
 // portano di pagina in pagina seguendo una richiesta vera: nella demo DEM-3 «Portale clienti B2B,
 // seconda fase». Senza quella richiesta si usa la prima disponibile; senza richieste (o senza il
 // dato di un passo) il fumetto spiega a parole e non cambia pagina.
@@ -16,13 +16,11 @@ import { moduleOn } from "../modules";
 import { DOCS_COME_FUNZIONA } from "../help";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
-import { goVisita, stopVisita } from "../visita";
+import { goVisita, stopVisita, VISITA_STEPS, type VisitaStep } from "../visita";
 
 /** La richiesta della demo. In un'organizzazione senza demo la chiave non c'è e si usa la prima richiesta. */
 const DEMO_REQUEST = "DEM-3";
 
-export const VISITA_STEPS = ["richiesta", "valutazioni", "impatti", "approvazione", "progetto", "lavoro", "codice", "rilascio", "certificazione", "fine"] as const;
-export type VisitaStep = (typeof VISITA_STEPS)[number];
 
 /** I dati dell'esempio: ogni campo manca se nell'organizzazione non c'è (o non si può vedere). */
 export type VisitaExample = {
@@ -32,6 +30,8 @@ export type VisitaExample = {
   story?: string;
   release?: string;
   change?: string;
+  /** DevSecOps acceso: il passo delle vulnerabilità apre il loro cruscotto. */
+  vulns?: boolean;
 };
 
 /** La pagina del passo e, se serve, la parte da mettere in vista (selettore CSS). */
@@ -56,8 +56,8 @@ async function findRequest(me: Me): Promise<Element | undefined> {
 export async function loadExample(me: Me): Promise<VisitaExample> {
   const req = await findRequest(me);
   if (!req) return {};
-  const ex: VisitaExample = { request: { key: req.key, title: req.title } };
   const devsecops = moduleOn(me, "devsecops");
+  const ex: VisitaExample = { request: { key: req.key, title: req.title }, vulns: devsecops };
   const [pc, proj, prod, cert] = await Promise.all([
     percorsoApi.get(req.key).catch(() => null),
     moduleOn(me, "projects") ? projectsApi.ofRequest(req.key).catch(() => null) : null,
@@ -97,6 +97,8 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
       return el(ex.story, undefined, '[data-testid="sezione-codice"]');
     case "rilascio":
       return ex.release ? { path: `/rilasci/${encodeURIComponent(ex.release)}` } : null;
+    case "vulnerabilita":
+      return ex.vulns ? { path: "/devsecops/vulnerabilita" } : null;
     case "certificazione":
       return ex.change ? { path: `/change/${encodeURIComponent(ex.change)}/certificazione` } : null;
     case "fine":
@@ -113,6 +115,7 @@ const STEP_KEYS: Record<VisitaStep, { title: Key; body: Key; who: Key }> = {
   lavoro: { title: "visita.step.lavoro.title", body: "visita.step.lavoro.body", who: "visita.step.lavoro.who" },
   codice: { title: "visita.step.codice.title", body: "visita.step.codice.body", who: "visita.step.codice.who" },
   rilascio: { title: "visita.step.rilascio.title", body: "visita.step.rilascio.body", who: "visita.step.rilascio.who" },
+  vulnerabilita: { title: "visita.step.vulnerabilita.title", body: "visita.step.vulnerabilita.body", who: "visita.step.vulnerabilita.who" },
   certificazione: { title: "visita.step.certificazione.title", body: "visita.step.certificazione.body", who: "visita.step.certificazione.who" },
   fine: { title: "visita.step.fine.title", body: "visita.step.fine.body", who: "visita.step.fine.who" },
 };

@@ -19,7 +19,7 @@ export default {
   "blocchi.proposta.dismiss": "Dismiss the proposal",
   "blocchi.config.title": "Editable up to · {type}",
   "blocchi.config.intro":
-    "After the chosen stage the field is read-only, with a padlock and the reason. To change it, take the item back with “Correct the stage”: this applies to everyone, administrators included.",
+    "After the chosen stage the field is read-only, with a padlock and the reason. To change it, take the item back with “Correct the stage”. Only the organization administrator can still change it, as administrator: it stays in the history.",
   "blocchi.config.field": "Field",
   "blocchi.config.until": "Editable",
   "blocchi.config.always": "Always",

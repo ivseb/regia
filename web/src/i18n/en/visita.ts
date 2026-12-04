@@ -3,7 +3,7 @@ import type it from "../it/visita";
 
 export default {
   "visita.start": "How Regia works",
-  "visita.startHint": "A 10-step tour: the story of a request, from idea to production.",
+  "visita.startHint": "A {count}-step tour: the story of a request, from idea to production.",
   "visita.startButton": "Start the guided tour",
   "visita.keywords": "guided tour help how it works introduction",
   "visita.docs": "How things connect",
@@ -56,12 +56,16 @@ export default {
   "visita.step.rilascio.body": "A release is a version of a service that reached production. It gathers the stories and bugs it contains, and the notes are written from those items.",
   "visita.step.rilascio.who": "the teams and whoever manages releases.",
 
+  "visita.step.vulnerabilita.title": "Vulnerabilities",
+  "visita.step.vulnerabilita.body": "The release brings the list of components (SBOM) and the scan. Regia knows which vulnerabilities are in production, gives each one a deadline and notifies whoever has to fix it. Fixes, exceptions and bot updates are followed here too.",
+  "visita.step.vulnerabilita.who": "security and the teams that fix.",
+
   "visita.step.certificazione.title": "Certification",
   "visita.step.certificazione.body": "For the change, Regia puts the evidence in a single document: what was released, the tests, the security checks and the gate. It is generated, sealed with a fingerprint and kept in the history.",
   "visita.step.certificazione.who": "security, compliance and audit.",
 
   "visita.step.fine.title": "To sum up",
-  "visita.step.fine.body": "Request, reviews, impacts, approval, project, epics and stories, commits, release, certification: each step grows out of the previous one, and from every page you can trace back to the request.",
+  "visita.step.fine.body": "Request, reviews, impacts, approval, project, epics and stories, commits, release, vulnerabilities, certification: each step grows out of the previous one, and from every page you can trace back to the request.",
   "visita.step.fine.who": "everyone: each person works on their own stretch and sees the others.",
   "visita.step.fine.todo": "Every day, start from “To do”",
 } satisfies Translation<typeof it>;

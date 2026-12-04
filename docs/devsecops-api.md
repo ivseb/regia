@@ -1,10 +1,12 @@
-# API di push DevSecOps
+# API DevSecOps per le pipeline
 
 Come una pipeline qualunque (Jenkins, GitLab CI, Azure DevOps, GitHub Actions, script fatti in casa) invia a Regia i suoi risultati. Regia **non** esegue build né scansioni: riceve ciò che la pipeline produce già e lo collega ad applicazioni, richieste e requisiti. Disegno in [replica/devsecops.md](../replica/devsecops.md).
 
+Qui ci sono solo le rotte pensate per la pipeline e per gli strumenti del CI. L'indice di tutte le API per le integrazioni, con i token, i ruoli macchina e gli errori comuni, è in [API per le integrazioni](api.md). Una pipeline pronta da copiare, anche con il workflow riusabile, è in [Pipeline di CI](integrazione-pipeline.md).
+
 ## 1. Il token
 
-1. Crea un membro tecnico (per esempio `ci@azienda.it`) con il ruolo **Pipeline** (i permessi `devsecops.write` e `devsecops.gate`), oppure usa il tuo profilo.
+1. Crea un membro tecnico (per esempio `ci@azienda.it`) con il ruolo **Pipeline** (i permessi `devsecops.write` e `devsecops.gate`), oppure usa il tuo profilo. Come si fa: [Il token API](api.md#il-token-api).
 2. Da **Profilo → Token API** crea un token con il permesso «Inviare i dati delle pipeline» (`devsecops.write`) e, se la pipeline chiede il gate di rilascio, anche «Chiedere il gate di rilascio» (`devsecops.gate`). Durata massima 365 giorni.
 3. Salvalo nei segreti della piattaforma di CI, per esempio `REGIA_TOKEN`, insieme all'indirizzo `REGIA_URL`.
 
@@ -143,7 +145,7 @@ La risposta dice quanti commit sono arrivati e quanti collegamenti nuovi agli el
 
 ### Correzione — `POST /api/v1/devsecops/fix-attempts`
 
-Il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo strumento che la prepara (il correttore del CI, Renovate, una persona). Regia non rifà il lavoro: applica la **politica delle correzioni** (Configurazione → Vulnerabilità) e dà un verdetto **verde**, **giallo** o **rosso** con i motivi. Il giallo e il rosso aspettano una firma, e finché manca il gate di rilascio (§ 4 bis, regola «Vulnerabilità») non lascia passare quella versione.
+Il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo strumento che la prepara (il correttore del CI, Renovate, una persona). Regia non rifà il lavoro: applica la **politica delle correzioni** (Configurazione → Regole delle vulnerabilità) e dà un verdetto **verde**, **giallo** o **rosso** con i motivi. Il giallo e il rosso aspettano una firma, e finché manca il gate di rilascio (§ 4 bis, regola «Vulnerabilità») non lascia passare quella versione.
 
 - `ref`: identifica il tentativo (il ramo o la pull request). Lo stesso `ref` dello stesso servizio aggiorna lo stesso tentativo: stato, versione, controlli, e il verdetto si ricalcola.
 - `status`: `proposed`, `ready`, `merged` (unita al ramo principale), `released`, `failed`, `abandoned`. Una correzione **ritirata** dall'interfaccia resta ritirata: il CI non la rimette in gioco.
@@ -177,7 +179,7 @@ Le librerie delle correzioni in corso (proposte, pronte, unite ma non ancora ril
 
 ### Configurazione di Renovate — `GET /api/v1/devsecops/renovate-config?repository=…`
 
-Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). Lo stesso servizio con la stessa politica e gli stessi blocchi dà sempre lo stesso file, byte per byte: il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
+Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Regole delle vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). Lo stesso servizio con la stessa politica e gli stessi blocchi dà sempre lo stesso file, byte per byte: il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
 
 Con `format=file` la risposta è il solo file, pronto da salvare; senza, un JSON con `service`, `application`, `criticality`, `path`, `config`, `locks` e `comparison` (il confronto con l'ultimo file del repository noto a Regia: `unknown`, `aligned`, `different`, `invalid`).
 
@@ -187,7 +189,7 @@ curl -fsS "$REGIA_URL/api/v1/devsecops/renovate-config?repository=pagamenti/gate
 diff -q renovate.json renovate.json.regia || echo "renovate.json diverso da quello di Regia"
 ```
 
-Regia non scrive mai sul ramo principale: dove il connettore del repository lo permette (oggi GitHub), «Proponi la configurazione» nel dettaglio dell'applicazione apre un ramo `regia/renovate-…` e una pull request; altrove si copia il file.
+Regia non scrive mai sul ramo principale: dove il repository è collegato a un connettore GitHub o Gitea, «Proponi la configurazione» nel dettaglio dell'applicazione apre un ramo `regia/renovate-…` e una pull request; altrove si copia il file. Guida completa: [Renovate](integrazione-renovate.md).
 
 ### Aggiornamenti delle dipendenze — `POST /api/v1/devsecops/dependency-updates`
 
@@ -207,7 +209,7 @@ jq -n --arg repo "$CI_PROJECT_PATH" --rawfile cfg renovate.json \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
 ```
 
-Il riepilogo dice quanti aggiornamenti sono aperti e quanti da guardare. In lettura: `GET /api/v1/devsecops/dependency-updates?application=…&service=…&risky=1`.
+Il riepilogo dice quanti aggiornamenti sono aperti e quanti da guardare. In Regia si vedono nella vista **Aggiornamenti** della pagina Vulnerabilità e nella sezione Renovate del dettaglio dell'applicazione.
 
 #### Senza job nel CI: le PR dei robot lette dai connettori
 
@@ -232,7 +234,7 @@ jq -n --argjson s "$svc" --arg v "$VERSION" --arg c "$GIT_COMMIT" --arg ch "$CHA
   '{format:"regia.devsecops/v1", service:$s, version:$v, commit:$c, environment:"prod", change_number:$ch, at:(now|todate)}' | post releases
 ```
 
-Prima del rilascio la pipeline chiede il via libera al **gate di rilascio** (§ 4 bis). Esiste anche l'interrogazione più semplice dei soli requisiti (`GET /api/v1/release-gate?application=API-CLI&request=DEM-12`, permesso `release.read`): vedi [sviluppo/requisiti.md](sviluppo/requisiti.md), «Requisiti, verifica, deroghe e gate di rilascio».
+Prima del rilascio la pipeline chiede il via libera al **gate di rilascio** (§ 4 bis). Esiste anche l'interrogazione più semplice dei soli requisiti (§ 4 quater).
 
 ## 4 bis. Il gate di rilascio
 
@@ -289,21 +291,35 @@ jq -r '"Gate: \(.result) — \(.summary)", (.reasons[] | select(.status != "pass
 
 Con `curl -fsS` (senza `-o`) lo step si ferma al primo `409`, ma non stampa i motivi: per averli serve la forma sopra. Se Regia non deve fermare il rilascio quando non risponde, ignora gli errori di rete (`code.txt` vuoto) e fermati solo su `409`.
 
-**Letture e configurazione** (sessione o token con `element.read`; la configurazione richiede `devsecops.admin` o `tenant.admin`; chi ha `architecture.write` ha anche `devsecops.admin`):
-- `GET /api/v1/devsecops/gate/config`: regole per ambiente, approvatori, mappatura delle evidenze, fasi della richiesta, fatti per le condizioni;
-- `PUT /api/v1/devsecops/gate/policies/{ambiente}` (`*` = tutti gli altri) e `DELETE`; `PUT /api/v1/devsecops/gate/approvers`; `PUT /api/v1/devsecops/gate/evidence-map`;
-- `POST /api/v1/devsecops/gate/preview`: la stessa domanda del gate (più `policy` per provare una bozza) senza registrare nulla;
-- `GET /api/v1/devsecops/gate/decisions?result=fail&limit=20`; `GET /api/v1/devsecops/elements/{ARC-3|DEM-12}/gate` (scheda dell'applicazione o della richiesta);
-- `POST /api/v1/devsecops/gate/overrides` (`decision`, `reason`, `hours`) e `POST /api/v1/devsecops/gate/overrides/{id}/revoke`.
+Le regole del gate, gli approvatori degli override e la mappatura delle evidenze si configurano in **Configurazione → Gate di rilascio**; le decisioni e gli override si leggono nella scheda «Gate di rilascio» dell'applicazione e della richiesta.
+
+## 4 quater. Il gate dei soli requisiti
+
+Per una pipeline che deve solo sapere se i requisiti di progetto sono verificati, senza inviare dati e senza registrare una decisione del gate: `GET /api/v1/release-gate`, permesso `release.read` (il ruolo «Pipeline di rilascio», token in sola lettura).
+
+```bash
+curl -fsS "$REGIA_URL/api/v1/release-gate?application=API-CLI&request=DEM-12" -H "Authorization: Bearer $REGIA_TOKEN"
+```
+
+```json
+{"allowed": false,
+ "application": {"id": "…", "key": "ARC-5", "code": "API-CLI", "title": "API clienti"},
+ "impacts": [{"impact": "DEM-31", "impact_title": "…", "request": "DEM-12", "request_title": "…", "phase": "In sviluppo",
+              "summary": {"requisiti": 6, "requisiti_aperti": 2, "requisiti_da_verificare": 1, "requisiti_verificati": 3,
+                          "requisiti_in_deroga": 0, "deroghe_scadute": 0, "pronto_al_rilascio": false, "mancanti": ["…"]}}],
+ "reasons": ["…"], "checked_at": "2026-12-04T10:00:00Z"}
+```
+
+`application` è il codice o la chiave dell'applicazione; `request` è facoltativo e limita la domanda agli impatti di quella richiesta. `allowed` è la risposta; `reasons` spiega in parole perché no. Ogni chiamata finisce nel registro di audit (`release_gate.check`).
 
 ## 4 ter. Le operazioni avviate da Regia
 
-Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Vulnerabilità → Azioni consentite): «Rilancia l'analisi» (`rescan`) e «Prepara la correzione» (`prepare_fix`). Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
+Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Regole delle vulnerabilità → Azioni consentite): «Rilancia l'analisi» (`rescan`) e «Prepara la correzione» (`prepare_fix`). Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
 
 Come il CI deve essere pronto:
-- **Il file e il ramo li fissa la sicurezza** nel catalogo, non chi chiede. Su GitHub è un workflow in `.github/workflows/` con l'evento `workflow_dispatch`; su GitLab la pipeline del progetto avviata con un *trigger token*.
-- **Il file si approva per contenuto**: Regia legge lo SHA del blob al ramo configurato (contents API di GitHub, files API di GitLab) con la credenziale di lettura dell'integrazione. Se il file cambia, la richiesta si blocca finché la sicurezza non approva il nuovo SHA.
-- **La credenziale di avvio è separata** da quella di lettura e facoltativa: su GitHub un token con il solo permesso «Actions» in scrittura sul repository, su GitLab un trigger token. Regia la conserva cifrata e non la restituisce mai; senza, Regia lì può solo leggere.
+- **Il file e il ramo li fissa la sicurezza** nel catalogo, non chi chiede. Su GitHub è un workflow in `.github/workflows/` con l'evento `workflow_dispatch`; su Gitea (Gitea Actions, dalla 1.23) lo stesso, in `.gitea/workflows/` o `.github/workflows/`; su GitLab la pipeline del progetto avviata con un *trigger token*.
+- **Il file si approva per contenuto**: Regia legge lo SHA del blob al ramo configurato (contents API di GitHub e di Gitea, files API di GitLab) con la credenziale di lettura dell'integrazione. Se il file cambia, la richiesta si blocca finché la sicurezza non approva il nuovo SHA.
+- **La credenziale di avvio è separata** da quella di lettura e facoltativa: su GitHub la App «azioni» o un token con il solo permesso «Actions» in scrittura sul repository, su Gitea un token con la scrittura sul repository, su GitLab un trigger token. Regia la conserva cifrata e non la restituisce mai; senza, Regia lì può solo leggere.
 - **Idempotenza e limiti**: la stessa azione con gli stessi parametri sullo stesso servizio, se è in corso o è riuscita da poco (finestra configurabile, 30 minuti in partenza), restituisce la richiesta esistente. Oltre il limite per servizio (6 all'ora) o per organizzazione (60 all'ora) la richiesta è respinta con il motivo.
 
 Gli input che il workflow riceve (su GitLab come variabili `REGIA_OPERATION`, `REGIA_CVE`, `REGIA_PACKAGE`, `REGIA_FIX_BRANCH`, `REGIA_ENVIRONMENT`):
@@ -332,15 +348,4 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/ops/requests/$REGIA_OPERATION/sta
   --data "{\"status\":\"succeeded\",\"url\":\"$RUN_URL\"}"
 ```
 
-Dall'interfaccia (sessione): `GET /api/v1/devsecops/ops/availability?kind=rescan&service=…` (o `finding=…`), `POST /api/v1/devsecops/ops/requests` (`kind`, `service` o `finding`, `environment` facoltativo: 202 se nuova, 200 se era già in corso), `GET /api/v1/devsecops/ops/requests?status=active|succeeded|failed|stopped&kind=…&application=…` e `GET …/ops/requests/{OP-12}`. Può chiedere il team dell'applicazione (permesso di modifica e appartenenza al team) e la sicurezza ovunque; il fornitore solo sulle applicazioni affidate, da `GET /api/v1/supplier-portal/ops/availability` e `GET`/`POST /api/v1/supplier-portal/ops/requests`. Il catalogo lo gestisce solo la sicurezza (`devsecops.vuln` o `tenant.admin`): `GET`/`POST /api/v1/devsecops/ops/catalog`, `PATCH …/catalog/{id}`, `POST …/catalog/{id}/check` (legge gli SHA), `POST …/catalog/{id}/approve` e `…/revoke` (`sha`), `PUT /api/v1/devsecops/ops/settings` (`per_service_hour`, `per_tenant_hour`, `window_minutes`).
-
-## 5. Letture (interfaccia)
-
-Con una sessione o un token con `element.read`:
-- `GET /api/v1/devsecops/overview`: tre numeri con il confronto a 7 giorni, riepilogo per asset, vulnerabilità critiche in produzione (prima le applicazioni DORA), ultimi rilasci;
-- `GET /api/v1/devsecops/elements/{ARC-3}/panel`: pannello di un asset logico o di un'applicazione;
-- `GET /api/v1/devsecops/services/{id}`: un servizio con lo storico dei rilasci;
-- `GET /api/v1/devsecops/config`: impostazioni, ambienti, servizi, change.
-- `GET /api/v1/devsecops/vuln/fixes?status=open|pending|withdrawn|all` e `GET /api/v1/devsecops/vuln/fixes/{FX-12}`: le correzioni con il verdetto, i motivi e la linea del tempo; `POST …/fixes/{FX-12}/decision` (`decision`: `approved` o `rejected`, `note`) e `POST …/fixes/{FX-12}/withdraw` (`note`); `GET /api/v1/devsecops/vuln/override-debts`; la politica in `GET`/`PUT /api/v1/devsecops/vuln/config/fix-policy`.
-
-Configurazione (`devsecops.admin` o `tenant.admin`): `PUT /api/v1/devsecops/config/settings`, `PATCH /api/v1/devsecops/environments/{id}`, `PATCH /api/v1/devsecops/services/{id}` con `{"application": "API-CLI" | ""}`, `PATCH /api/v1/devsecops/changes/{id}` con `{"request": "DEM-12", "number": "CHG…"}`.
+Le richieste partono dai pulsanti «Rilancia l'analisi» e «Prepara la correzione» nella pagina Vulnerabilità e nel portale del fornitore; il catalogo delle azioni consentite lo gestisce la sicurezza in **Configurazione → Regole delle vulnerabilità**. Guida: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).

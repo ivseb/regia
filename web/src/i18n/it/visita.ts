@@ -4,7 +4,7 @@ import type { Source } from "../types";
 
 export default {
   "visita.start": "Come funziona Regia",
-  "visita.startHint": "Una visita in 10 passi: la storia di una richiesta, dall'idea alla produzione.",
+  "visita.startHint": "Una visita in {count} passi: la storia di una richiesta, dall'idea alla produzione.",
   "visita.startButton": "Inizia la visita guidata",
   "visita.keywords": "visita guidata aiuto come funziona introduzione tour",
   "visita.docs": "Come si collegano le cose",
@@ -57,12 +57,16 @@ export default {
   "visita.step.rilascio.body": "Un rilascio è una versione di un servizio arrivata in produzione. Raccoglie le story e i bug che contiene, e le note si scrivono da questi elementi.",
   "visita.step.rilascio.who": "i team e chi gestisce i rilasci.",
 
+  "visita.step.vulnerabilita.title": "Le vulnerabilità",
+  "visita.step.vulnerabilita.body": "Con il rilascio arrivano l'elenco dei componenti (SBOM) e la scansione. Regia sa quali vulnerabilità sono in produzione, dà a ognuna una scadenza e avvisa chi deve correggerla. Qui si seguono anche correzioni, eccezioni e aggiornamenti dei robot.",
+  "visita.step.vulnerabilita.who": "la sicurezza e i team che correggono.",
+
   "visita.step.certificazione.title": "La certificazione",
   "visita.step.certificazione.body": "Per il change, Regia mette in un solo documento le prove: cosa è stato rilasciato, i test, i controlli di sicurezza e il gate. Si genera, si firma con un'impronta e resta nello storico.",
   "visita.step.certificazione.who": "sicurezza, conformità e audit.",
 
   "visita.step.fine.title": "Ricapitolando",
-  "visita.step.fine.body": "Richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit, rilascio, certificazione: ogni passo nasce dal precedente, e da ogni pagina risali alla richiesta.",
+  "visita.step.fine.body": "Richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit, rilascio, vulnerabilità, certificazione: ogni passo nasce dal precedente, e da ogni pagina risali alla richiesta.",
   "visita.step.fine.who": "tutti: ognuno lavora sul proprio tratto e vede gli altri.",
   "visita.step.fine.todo": "Ogni giorno parti da «Da fare»",
 } satisfies Source;

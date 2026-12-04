@@ -24,7 +24,7 @@ async function axeSerious(page: Page): Promise<Violation[]> {
 const tour = (page: Page) => page.getByTestId("visita-guidata");
 
 async function expectStep(page: Page, n: number, title: RegExp) {
-  await expect(tour(page)).toContainText(`Passo ${n} di 10`);
+  await expect(tour(page)).toContainText(`Passo ${n} di 11`);
   await expect(tour(page).getByRole("heading", { level: 2 })).toHaveText(title);
 }
 
@@ -81,18 +81,22 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   await expect(page).toHaveURL(/\/rilasci\//);
 
   await next();
-  await expectStep(page, 9, /La certificazione/);
+  await expectStep(page, 9, /Le vulnerabilità/);
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita$/);
+
+  await next();
+  await expectStep(page, 10, /La certificazione/);
   await expect(page).toHaveURL(/\/change\/DEM-3\/certificazione/);
 
-  // Indietro torna al rilascio; un ricaricamento non perde il passo.
+  // Indietro torna alle vulnerabilità; un ricaricamento non perde il passo.
   await tour(page).getByRole("button", { name: "Indietro" }).click();
-  await expectStep(page, 8, /Il rilascio/);
-  await expect(page).toHaveURL(/\/rilasci\//);
+  await expectStep(page, 9, /Le vulnerabilità/);
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita$/);
   await page.reload();
-  await expectStep(page, 8, /Il rilascio/);
+  await expectStep(page, 9, /Le vulnerabilità/);
   await next();
   await next();
-  await expectStep(page, 10, /Ricapitolando/);
+  await expectStep(page, 11, /Ricapitolando/);
   await expect(tour(page).getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute("href", /come-funziona/);
   await tour(page).getByRole("button", { name: "Fine" }).click();
   await expect(tour(page)).toHaveCount(0);

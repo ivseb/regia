@@ -96,6 +96,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
           <span className="flex flex-wrap gap-2">
             <Link to="/configurazione/integrazioni/github" className="btn no-underline">{tr("prepara.collega_github")}</Link>
             <Link to="/configurazione/integrazioni/gitea" className="btn no-underline">{tr("prepara.collega_gitea")}</Link>
+            <Link to="/configurazione/integrazioni/gitlab" className="btn no-underline">{tr("prepara.collega_gitlab")}</Link>
           </span>
         );
       }
@@ -299,6 +300,7 @@ export function PreparaPage() {
                   <span className="flex flex-wrap gap-2">
                     <Link to="/configurazione/integrazioni/github" className="btn no-underline">{tr("prepara.collega_github")}</Link>
                     <Link to="/configurazione/integrazioni/gitea" className="btn no-underline">{tr("prepara.collega_gitea")}</Link>
+                    <Link to="/configurazione/integrazioni/gitlab" className="btn no-underline">{tr("prepara.collega_gitlab")}</Link>
                   </span>
                 )}
               </div>

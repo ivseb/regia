@@ -2,7 +2,7 @@
 // di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/avvio.go.
 import { call, type Definition } from "./api";
 
-export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "richiesta";
+export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "codice" | "richiesta";
 
 export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; count: number };
 export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string };

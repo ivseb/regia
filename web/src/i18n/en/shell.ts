@@ -28,7 +28,7 @@ export default {
   "shell.nav.types": "Types",
   "shell.nav.progress": "Status reports and portal",
   "shell.nav.gate": "Release gates",
-  "shell.nav.vulnCfg": "Vulnerabilities and SLAs",
+  "shell.nav.vulnCfg": "Vulnerability rules",
   "shell.nav.policy": "Pipeline policy",
   "shell.nav.people": "People and access",
   "shell.nav.modules": "Modules",

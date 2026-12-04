@@ -8,7 +8,11 @@ export default {
   "prepara.titolo": "Get vulnerabilities ready",
   "prepara.intro": "For each application, the five steps that let Regia see its vulnerabilities and help fix them. Take the steps in order: the button leads to where the missing step is done.",
   "prepara.torna": "Back to vulnerabilities",
-  "prepara.configurazione": "Vulnerability settings",
+  "prepara.configurazione": "Vulnerability rules",
+  "prepara.indice.d": "Application by application, what is missing for Regia to see and govern vulnerabilities, and where to do it.",
+  "prepara.indice.k": "vulnerabilities sbom scan repository github gitea gitlab renovate actions ci",
+  "prepara.cosaFare": "Get the applications' vulnerabilities into Regia",
+  "prepara.cosaFare.h": "“Get vulnerabilities ready” tells you, application by application, the missing step and takes you where it is done.",
   "prepara.config.spiega": "Not sure where to start? The \"Get vulnerabilities ready\" page tells you, application by application, what is missing and where to do it.",
 
   "prepara.riepilogo.titolo": "Summary",
@@ -26,6 +30,7 @@ export default {
   "prepara.vuoto_filtro": "No application matches these filters.",
   "prepara.collega_github": "Connect GitHub",
   "prepara.collega_gitea": "Connect Gitea",
+  "prepara.collega_gitlab": "Connect GitLab",
 
   "prepara.pronta": "Ready",
   "prepara.prossimo": "Next step: {step}",

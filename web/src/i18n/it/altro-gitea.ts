@@ -149,7 +149,7 @@ export default {
   "altro.gitea.publishedBy": "pubblicata da {name}",
   "altro.gitea.topVulns": "Prime vulnerabilità",
   "altro.gitea.tab.repository": "Repository",
-  "altro.gitea.intro": "Regia legge da un Gitea, senza mai scrivere: i repository di organizzazioni e utenti, le release con i loro allegati e gli stati dei commit del branch predefinito. Funziona anche con un Gitea locale in rete interna. Il job periodico è il meccanismo principale; i webhook di Gitea, se arrivano, anticipano la lettura.",
+  "altro.gitea.intro": "Regia legge da un Gitea: i repository di organizzazioni e utenti, le release con i loro allegati, gli stati dei commit del branch predefinito e le pull request dei robot degli aggiornamenti. Per avviare le azioni nel CI serve un token a parte, con il permesso di scrittura, che si imposta nelle azioni consentite (Configurazione → Regole delle vulnerabilità). Funziona anche con un Gitea locale in rete interna. Il job periodico è il meccanismo principale; i webhook di Gitea, se arrivano, anticipano la lettura.",
   "altro.gitea.secretTitle": "Segreto del webhook: copialo ora, non sarà più visibile.",
   "altro.gitea.secretNote": "Incollalo in Gitea come «Segreto» del webhook (Impostazioni del repository o dell'organizzazione → Webhook → Gitea, evento personalizzato: push, release, pull request).",
   "altro.gitea.summary": "{confirmed} associati su {total} repository",

@@ -321,7 +321,7 @@ export default {
   "lavoro.timesheet.modeAdmin": "An administrator",
   "lavoro.timesheet.person": "Person",
   "lavoro.timesheet.choose": "Choose…",
-  "lavoro.timesheet.approverNote": "Time administrators can always decide. Nobody approves their own timesheet.",
+  "lavoro.timesheet.approverNote": "Time administrators can always decide. Nobody approves their own timesheet, except the organization administrator, acting as administrator with a reason.",
   "lavoro.timesheet.closedPeriod": "Closed period",
   "lavoro.timesheet.noWriteUntil": "No entries allowed until",
   "lavoro.timesheet.endLastMonth": "End of last month",

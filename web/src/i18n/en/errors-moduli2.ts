@@ -61,7 +61,7 @@ export default {
   "errors.validation.devsecops.evidence_too_many": "At most 300 rows.",
   "errors.validation.devsecops.evidence_validity": "Row {row}: validity must be between 1 and 3650 days.",
   "errors.validation.devsecops.exception_closed": "The exception is already closed.",
-  "errors.validation.devsecops.exception_no_policy": "No exception approval policy: set one up in Configuration → Vulnerabilities.",
+  "errors.validation.devsecops.exception_no_policy": "No exception approval policy: set one up in Configuration → Vulnerability rules.",
   "errors.validation.devsecops.exception_none_eligible": "None of the chosen vulnerabilities is open to fix or free of a pending request.",
   "errors.validation.devsecops.exception_service_no_app": "Vulnerabilities of a service with no application cannot be given an exception: link the service to an application first.",
   "errors.validation.devsecops.exception_too_long": "An exception can last {max} at most.",
