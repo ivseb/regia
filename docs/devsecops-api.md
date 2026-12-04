@@ -78,7 +78,9 @@ Due modi:
 - `report`: l'output JSON di **grype** (`-o json`) o di **trivy** (`--format json`) così com'è;
 - `vulnerabilities`: l'elenco del contratto (`id`, `aliases`, `package`, `purl`, `version`, `fixed_in`, `severity`, `layer`: `image` o `app`).
 
-L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la mostra come «in arrivo» nella colonna Rami delle applicazioni, senza contarla negli ambienti. Gli ambienti contano l'ultima analisi della versione che ci gira.
+L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la mostra come «in arrivo», senza scadenze e senza contarla negli ambienti. Nella colonna Rami delle applicazioni compaiono solo i rami duraturi (predefiniti: `main`, `master`, `develop`, `release/*`, `hotfix/*`; si cambiano in **Prepara → Ambienti e rami**). Gli ambienti contano l'ultima analisi della versione che ci gira.
+
+L'analisi che sa in quale ambiente gira la versione (per esempio quella periodica della produzione) può dirlo con `environment`. Se Regia non ha mai visto deploy del servizio in quell'ambiente, l'analisi fa da dichiarazione: la versione risulta in quell'ambiente. Se li ha visti, valgono i deploy e `environment` non sposta nulla. Il nome si confronta anche con gli alias dell'ambiente (`production` per `prod`), e un ambiente segnato «da ignorare» (per esempio `github-pages`) non conta.
 
 Una vulnerabilità vale una volta per servizio e componente, qualunque sia lo scanner; un GHSA con una CVE correlata vale come la CVE. Il controllo giornaliero della versione in produzione si invia allo stesso modo: diventa «CVE di oggi».
 
@@ -124,7 +126,7 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/deployments" \
        \"at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
 ```
 
-Gli ambienti si creano al primo utilizzo; `prod` e `production` sono di produzione (configurabile). La versione in produzione di un servizio è l'ultimo deploy riuscito (o in corso) in un ambiente di produzione.
+Gli ambienti si creano al primo utilizzo, con i nomi che arrivano; `prod` e `production` sono di produzione (configurabile). Regia propone il tipo dal nome (sviluppo, integrazione, collaudo, preproduzione, produzione) e in **Prepara → Ambienti e rami** si correggono tipo e ordine, si aggiungono alias (un deploy su `Production` finisce in `prod`) e si segnano «da ignorare» gli ambienti che non sono applicativi (`github-pages`): non compaiono nella matrice né nei numeri. La versione in produzione di un servizio è l'ultimo deploy riuscito (o in corso) in un ambiente di produzione.
 
 ### Commit — `POST /api/v1/devsecops/commits`
 

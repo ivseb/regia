@@ -212,6 +212,12 @@ push("deployments", {"service": svc_of("pagamenti-gateway"), "environment": "sta
 scan_of("area-clienti-web", "3.11.0-alpha.4", 0, drop=("CVE-2026-38812",), branch="develop")
 scan_of("pagamenti-gateway", "2.6.0-rc.2", 0, drop=("CVE-2026-42118",), branch="release/2.6")
 scan_of("clienti-api", "5.5.0-alpha.2", 1, drop=("CVE-2026-40877",), branch="develop")
+# Un ramo di funzionalità: non è duraturo, quindi resta fuori dalla matrice (Prepara → Ambienti e rami).
+scan_of("clienti-api", "5.5.0-feat.1", 1, drop=("CVE-2026-40877",), branch="feature/export-csv")
+# Il sito della documentazione pubblicato su GitHub Pages: un ambiente che non è applicativo, che
+# Prepara propone di ignorare.
+push("deployments", {"service": svc_of("area-clienti-web"), "environment": "github-pages", "version": "docs-2026.11", "status": "succeeded",
+                     "at": at(4, 11), "source": "pipeline"})
 
 def fix(name, ref, **kw):
     return push("fix-attempts", dict(kw, service=svc_of(name), ref=ref, engine="correttore CI",

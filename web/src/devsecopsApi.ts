@@ -103,6 +103,20 @@ export type KPIs = {
   unscanned?: number;
 };
 export type Env = { id: string; name: string; production: boolean; ordinal: number };
+/** Che cosa è un ambiente, detto da chi configura ("" = non ancora detto). */
+export type EnvKind = "" | "development" | "integration" | "testing" | "preproduction" | "production";
+export const ENV_KINDS: Exclude<EnvKind, "">[] = ["development", "integration", "testing", "preproduction", "production"];
+/** Un ambiente come lo vede la configurazione: tipo, se ignorarlo, gli altri nomi, quanto è usato. */
+export type EnvConfig = Env & {
+  kind: EnvKind;
+  ignored: boolean;
+  aliases: string[];
+  services: number;
+  last_deploy: string | null;
+};
+export type EnvPatch = { production?: boolean; ordinal?: number; kind?: EnvKind; ignored?: boolean; aliases?: string[] };
+/** I rami duraturi (glob alla shell); default = valgono quelli predefiniti. */
+export type Branches = { durable_branches: string[]; default: boolean };
 export type ChangeGroup = { change: ChangeRef | null; releases: Release[]; last: string };
 
 export type AppRef = {
@@ -199,7 +213,7 @@ export type ConfigService = {
 };
 export type Config = {
   settings: Settings;
-  environments: Env[];
+  environments: EnvConfig[];
   services: ConfigService[];
   applications: { id: string; key: string; name: string; code: string | null }[];
   request_fields: { key: string; name: string }[];
@@ -213,7 +227,9 @@ export const dsoApi = {
   service: (id: string) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}`),
   config: () => call<Config>("GET", "/devsecops/config"),
   saveSettings: (s: Pick<Settings, "production_envs" | "stale_days" | "change_field" | "runtimes">) => call<Settings>("PUT", "/devsecops/config/settings", s),
-  updateEnv: (id: string, body: { production?: boolean; ordinal?: number }) => call<void>("PATCH", `/devsecops/environments/${q(id)}`, body),
+  updateEnv: (id: string, body: EnvPatch) => call<void>("PATCH", `/devsecops/environments/${q(id)}`, body),
+  branches: () => call<Branches>("GET", "/devsecops/config/branches"),
+  saveBranches: (durable_branches: string[]) => call<Branches>("PUT", "/devsecops/config/branches", { durable_branches }),
   mapService: (id: string, application: string) => call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { application }),
   createService: (name: string, application: string, repository?: string) =>
     call<ServiceHistory>("POST", "/devsecops/services", { format: "regia.devsecops/v1", name, application, repository }),

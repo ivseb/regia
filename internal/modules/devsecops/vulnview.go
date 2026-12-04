@@ -69,7 +69,7 @@ func envRunningSQL(cond string) string {
 	return `select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, e.name, e.ordinal, e.is_production,
 			d.version, d.started_at, d.release_id
 		from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.service_id is not null and d.status in ('succeeded', 'running')` + cond + `
+		where d.service_id is not null and d.status in ('succeeded', 'running') and not e.ignored` + cond + `
 		order by d.service_id, d.environment_id, d.started_at desc`
 }
 
@@ -226,6 +226,17 @@ type VulnItem struct {
 	// report per scanner di quella versione), in ordine. Vuoto: nessuna versione in esercizio
 	// la contiene. Solo nell'elenco.
 	Where []VulnWhere `json:"where,omitempty"`
+	// Updates: gli aggiornamenti delle dipendenze aperti (pull request del robot) che portano
+	// avanti il pacchetto della vulnerabilità: «c'è una PR che la chiude».
+	Updates []VulnUpdate `json:"updates,omitempty"`
+}
+
+// VulnUpdate è una pull request aperta che aggiorna il pacchetto della vulnerabilità.
+type VulnUpdate struct {
+	Ref   string  `json:"ref"`
+	Title string  `json:"title"`
+	URL   *string `json:"url"`
+	To    string  `json:"to"`
 }
 
 // VulnWhere è un ambiente in cui la vulnerabilità gira, con la versione del servizio.
@@ -311,7 +322,50 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return out, vulnWhere(ctx, tx, out.Items)
+	if err := vulnWhere(ctx, tx, out.Items); err != nil {
+		return nil, err
+	}
+	return out, vulnUpdates(ctx, tx, out.Items)
+}
+
+// vulnUpdates riempie Updates: per ogni vulnerabilità della pagina con un pacchetto, gli
+// aggiornamenti aperti dello stesso servizio che toccano quel pacchetto.
+func vulnUpdates(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
+	svcs := []string{}
+	for _, it := range items {
+		if it.ServiceID != nil && it.Package != nil && *it.Package != "" && !slices.Contains(svcs, *it.ServiceID) {
+			svcs = append(svcs, *it.ServiceID)
+		}
+	}
+	if len(svcs) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `select u.service_id::text, lower(p->>'name'), u.ref, u.title, u.url, coalesce(p->>'to', '')
+		from dependency_updates u cross join lateral jsonb_array_elements(u.packages) p
+		where u.closed_at is null and u.service_id = any($1::uuid[]) and coalesce(p->>'name', '') <> ''
+		order by u.opened_at desc`, svcs)
+	if err != nil {
+		return err
+	}
+	byKey := map[string][]VulnUpdate{}
+	var sid, pkg string
+	var u VulnUpdate
+	_, err = pgx.ForEachRow(rows, []any{&sid, &pkg, &u.Ref, &u.Title, &u.URL, &u.To}, func() error {
+		k := sid + "|" + pkg
+		if len(byKey[k]) < 3 {
+			byKey[k] = append(byKey[k], u)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for i, it := range items {
+		if it.ServiceID != nil && it.Package != nil {
+			items[i].Updates = byKey[*it.ServiceID+"|"+strings.ToLower(*it.Package)]
+		}
+	}
+	return nil
 }
 
 // vulnWhere riempie Where per le vulnerabilità della pagina: per ogni servizio, la versione che

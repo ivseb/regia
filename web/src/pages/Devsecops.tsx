@@ -36,7 +36,9 @@ import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portafoglio-ui";
 import { AvviaOperazione } from "./vulnerabilita/Operazioni";
+import { AmbientiERami } from "./vulnerabilita/AmbientiERami";
 import { DoveGiraApplicazione, type CellNote } from "./devsecops/MatriceAmbienti";
+import { CosaPortaLaPromozione } from "./devsecops/Promozione";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
@@ -203,6 +205,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
           l'asset logico raggruppa più applicazioni e la matrice filtra per applicazione: lì resta la tabella degli ambienti. */}
       {!isAsset && <DoveGiraApplicazione application={refKey} note={deployNote(p.services)} />}
+      {!isAsset && <CosaPortaLaPromozione application={refKey} />}
       <ProductionTable panel={p} />
       {isAsset && <Environments services={p.services} envs={p.environments} />}
       <Suspense fallback={null}><RenovateSection services={p.services} /></Suspense>
@@ -806,14 +809,10 @@ function SettingsForm({ c }: { c: Config }) {
 
 function EnvironmentsConfig({ c }: { c: Config }) {
   const qc = useQueryClient();
-  const upd = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: { production?: boolean; ordinal?: number } }) => dsoApi.updateEnv(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["dso-config"] }),
-  });
-  // Un solo posto per dire quali ambienti sono di produzione: la tabella per quelli già comparsi e,
-  // sotto, i nomi attesi per quelli che compariranno (prima erano un campo di testo a parte).
+  // Gli ambienti già comparsi si configurano in «Ambienti e rami» (tipo, da ignorare, ordine,
+  // altri nomi); sotto restano i nomi di produzione attesi per quelli che compariranno.
   const [name, setName] = useState("");
-  const known = new Set(c.environments.map((e) => e.name.toLowerCase()));
+  const known = new Set(c.environments.flatMap((e) => [e.name, ...e.aliases]).map((n) => n.toLowerCase()));
   const expected = c.settings.production_envs.filter((n) => !known.has(n.toLowerCase()));
   const saveNames = useMutation({
     mutationFn: (names: string[]) =>
@@ -831,39 +830,12 @@ function EnvironmentsConfig({ c }: { c: Config }) {
     else setName("");
   };
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.devsecops.ambienti_di_produzione")}>
-      <SectionTitle>{tr("governance.devsecops.ambienti_di_produzione")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.devsecops.spunta_gli_ambienti_che_sono")}</p>
-      {c.environments.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_ambiente_ancora")}</p>}
-      {c.environments.length > 0 && (
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="label h-9 text-left">
-              <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.devsecops.ambiente")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.devsecops.produzione")}</th>
-              <th scope="col" className="border-b-2 border-rule pl-3">{tr("governance.devsecops.ordine")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {c.environments.map((e) => (
-              <tr key={e.id} className="border-b border-hair">
-                <td className="py-1.5 pr-3 font-mono">{e.name}</td>
-                <td className="px-3 py-1.5">
-                  <input type="checkbox" aria-label={tr("governance.devsecops.e_di_produzione", { name: e.name })} disabled={!c.can_edit || upd.isPending} checked={e.production}
-                    onChange={(ev) => upd.mutate({ id: e.id, body: { production: ev.target.checked } })} />
-                </td>
-                <td className="py-1.5 pl-3">
-                  <input type="number" aria-label={tr("governance.devsecops.ordine_di", { name: e.name })} className="field w-24 py-1 font-mono" min={0} max={1000} disabled={!c.can_edit}
-                    defaultValue={e.ordinal} onBlur={(ev) => Number(ev.target.value) !== e.ordinal && upd.mutate({ id: e.id, body: { ordinal: Number(ev.target.value) } })} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+    <>
+      <AmbientiERami c={c} />
       {(expected.length > 0 || c.can_edit) && (
-        <div className="flex flex-col gap-1.5 pt-2">
-          <span className="label">{tr("governance.devsecops.nomi_di_produzione_attesi")}</span>
+        <section className="flex flex-col gap-1.5" aria-label={tr("governance.devsecops.ambienti_di_produzione")}>
+          <SectionTitle>{tr("governance.devsecops.ambienti_di_produzione")}</SectionTitle>
+          <span className="label pt-1">{tr("governance.devsecops.nomi_di_produzione_attesi")}</span>
           <span className="text-[12px] text-muted">{tr("governance.devsecops.ambienti_che_non_sono_ancora")}</span>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
             {expected.map((n) => (
@@ -896,10 +868,10 @@ function EnvironmentsConfig({ c }: { c: Config }) {
               <button className="btn" disabled={!name.trim() || saveNames.isPending}>{tr("governance.compliance.aggiungi")}</button>
             </form>
           )}
-        </div>
+          <ErrorNote error={saveNames.error} />
+        </section>
       )}
-      <ErrorNote error={upd.error ?? saveNames.error} />
-    </section>
+    </>
   );
 }
 

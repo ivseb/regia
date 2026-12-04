@@ -41,6 +41,7 @@ import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
 import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import { Campagne } from "./vulnerabilita/Campagne";
+import { campaignApi } from "../vulnCampaignApi";
 import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
 import type { CVEFilters } from "../vulnApi";
 import { ALL_ENVS, AmbienteScelto, useAmbiente } from "../ambienti";
@@ -318,6 +319,28 @@ const EXC_STATUS: Record<string, string> = { get pending() { return tr("governan
 // ---------------------------------------------------------------------
 // Elenco
 
+/**
+ * «C'è una PR che la chiude»: un aggiornamento delle dipendenze aperto sullo stesso servizio tocca
+ * il pacchetto della vulnerabilità. Si mostra il primo (con la versione verso cui porta, se nota),
+ * gli altri come numero; il segno sta sotto il pacchetto e non allarga la riga sul telefono.
+ */
+function PrAperta({ updates }: { updates?: Item["updates"] }) {
+  if (!updates || updates.length === 0) return null;
+  const u = updates[0];
+  const testo = u.to ? tr("vulnerabilita.schede.pr_aperta_verso", { to: u.to }) : tr("vulnerabilita.schede.pr_aperta");
+  const title = tr("vulnerabilita.schede.pr_title", { title: u.title });
+  return (
+    <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 text-[11.5px]" data-testid="pr-aperta">
+      {u.url ? (
+        <a href={u.url} target="_blank" rel="noopener noreferrer" title={title} className="min-w-0 break-words border border-ok px-1.5 font-semibold text-ok no-underline">{testo}</a>
+      ) : (
+        <span title={title} className="min-w-0 break-words border border-ok px-1.5 font-semibold text-ok">{testo}</span>
+      )}
+      {updates.length > 1 && <span className="text-muted tabular">{tr("vulnerabilita.schede.pr_altre", { count: updates.length - 1 })}</span>}
+    </span>
+  );
+}
+
 /** Dove gira: gli ambienti con la versione del servizio che contiene la vulnerabilità. */
 function DoveGira({ where }: { where?: Item["where"] }) {
   if (!where) return null;
@@ -372,6 +395,7 @@ function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, on
             {it.fixed_in ? <span className="block text-ok">{tr("governance.vulnerabilities.correggi_con")}{" "}<span className="font-mono">{it.fixed_in}</span></span> : <span className="block text-muted">{tr("governance.devsecops.nessuna_correzione_disponibile")}</span>}
           </span>
           <Segni kev={it.kev} epss={it.epss} statement={it.statement} statementStatus={it.statement_status} />
+          <PrAperta updates={it.updates} />
         </div>
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           {it.application_key ? (
@@ -674,15 +698,25 @@ const VISTE_PER_AMBIENTE: Vista[] = ["vulnerabilita", "ambienti"];
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
 type PageSearch = { q?: string; vista?: "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string };
 
-const VISTE: { key: Vista; label: string }[] = [
-  { key: "vulnerabilita", get label() { return tr("vulnerabilita.vista.per_vulnerabilita"); } },
-  { key: "cve", get label() { return tr("vulnerabilita.vista.per_cve"); } },
-  { key: "ambienti", get label() { return tr("ambienti.vuln.vista"); } },
-  { key: "correzioni", get label() { return tr("vulnerabilita.fx.titolo"); } },
-  { key: "campagne", get label() { return tr("vulnerabilita.cmp.titolo"); } },
-  { key: "eccezioni", get label() { return tr("accordatura3.vulnerabilita.vista.eccezioni_triage"); } },
-  { key: "operazioni", get label() { return tr("vulnerabilita.op.vista"); } },
-  { key: "aggiornamenti", get label() { return tr("vulnerabilita.agg.titolo"); } },
+/**
+ * Le schede: cinque fisse, più «Campagne» solo se ce n'è almeno una. Le viste dell'indirizzo restano
+ * tutte valide (link vecchi e altre pagine): «aggiornamenti» è la seconda sezione di «Correzioni in
+ * corso», «eccezioni» è la scheda «Decisioni», «operazioni» si apre da un collegamento e non ha scheda.
+ */
+type Scheda = Exclude<Vista, "aggiornamenti" | "operazioni">;
+const schedaDi = (v: Vista): Scheda | null => (v === "aggiornamenti" ? "correzioni" : v === "operazioni" ? null : v);
+const SCHEDE: { key: Scheda; label: string }[] = [
+  { key: "vulnerabilita", get label() { return tr("vulnerabilita.schede.vulnerabilita"); } },
+  { key: "cve", get label() { return tr("vulnerabilita.schede.cve"); } },
+  { key: "ambienti", get label() { return tr("vulnerabilita.schede.ambienti"); } },
+  { key: "correzioni", get label() { return tr("vulnerabilita.schede.correzioni"); } },
+  { key: "eccezioni", get label() { return tr("vulnerabilita.schede.decisioni"); } },
+  { key: "campagne", get label() { return tr("vulnerabilita.schede.campagne"); } },
+];
+/** Le due sezioni di «Correzioni in corso»: ognuna è una vista dell'indirizzo. */
+const SEZIONI_CORREZIONI: { key: "correzioni" | "aggiornamenti"; label: string }[] = [
+  { key: "correzioni", get label() { return tr("vulnerabilita.schede.sez_correzioni"); } },
+  { key: "aggiornamenti", get label() { return tr("vulnerabilita.schede.sez_aggiornamenti"); } },
 ];
 
 export function VulnerabilitiesPage() {
@@ -767,6 +801,11 @@ export function VulnerabilitiesPage() {
     { key: "override", n: d?.fixes?.override_debts ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.override", { count: n }), onClick: toDebts },
   ].filter((r) => r.n > 0).map((r) => ({ key: r.key, label: r.label(r.n), onClick: r.onClick }));
   const sevName = useMemo(() => SEVERITIES.map((s) => ({ key: s, label: SEV_NAME[s] })), []);
+  // «Campagne» compare solo se ne esiste almeno una (aperta o chiusa), o se la si sta già guardando.
+  const campagne = useQuery({ queryKey: ["vuln-campaigns", "list", "all"], queryFn: () => campaignApi.campaigns("all") });
+  const conCampagne = (campagne.data?.items.length ?? 0) > 0 || view === "campagne";
+  const scheda = schedaDi(view);
+  const schede = SCHEDE.filter((s) => s.key !== "campagne" || conCampagne);
   return (
     <>
       <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("governance.vulnerabilities.vulnerabilita")} actions={
@@ -909,29 +948,61 @@ export function VulnerabilitiesPage() {
           </div>
         )}
 
-        <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-x-1 border-b-2 border-rule">
-          {VISTE.map(({ key, label }) => (
-            <button key={key} role="tab" aria-selected={view === key} type="button" onClick={() => setView(key)}
-              className={`-mb-0.5 cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13.5px] font-semibold ${view === key ? "border-accent text-accent" : "border-transparent text-muted"}`}>
-              {label}
+        {/* La riga delle schede; «Tutte le operazioni» sta a destra, fuori dalla tablist. */}
+        <div className="flex flex-wrap items-end justify-between gap-x-4 border-b-2 border-rule">
+          <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-x-1">
+            {schede.map(({ key, label }) => (
+              <button key={key} role="tab" aria-selected={scheda === key} type="button" onClick={() => { if (scheda !== key) setView(key); }}
+                className={`-mb-0.5 cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13.5px] font-semibold ${scheda === key ? "border-accent text-accent" : "border-transparent text-muted"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {view !== "operazioni" && (
+            <button type="button" className="cursor-pointer border-0 bg-transparent px-1 py-2 text-[12.5px] text-muted underline hover:text-fg" onClick={() => setView("operazioni")} data-testid="vai-operazioni">
+              {tr("vulnerabilita.schede.tutte_operazioni")}
             </button>
-          ))}
+          )}
         </div>
 
         {view === "eccezioni" && (
           <div className="flex flex-col gap-8">
+            <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="decisioni-spiega">{tr("vulnerabilita.schede.decisioni_spiega")}</p>
             <ExceptionsRegistry canAct={!!d?.can_act} />
             <StatementsRegistry />
           </div>
         )}
 
-        {view === "correzioni" && (
-          <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />
+        {(view === "correzioni" || view === "aggiornamenti") && (
+          <div className="flex flex-col gap-3" data-testid="correzioni-in-corso">
+            <div role="group" aria-label={tr("vulnerabilita.schede.sezione")} className="flex flex-wrap gap-1">
+              {SEZIONI_CORREZIONI.map((t) => (
+                <button key={t.key} type="button" aria-pressed={view === t.key} onClick={() => setView(t.key)}
+                  className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${view === t.key ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.schede.correzioni_spiega")}</p>
+            {view === "correzioni" ? (
+              <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />
+            ) : (
+              <AggiornamentiDipendenze application={app} />
+            )}
+          </div>
         )}
 
-        {view === "operazioni" && <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />}
+        {view === "operazioni" && (
+          <div className="flex flex-col gap-3">
+            <SectionTitle aside={
+              <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-muted underline hover:text-fg" onClick={() => setView("vulnerabilita")}>
+                {tr("vulnerabilita.schede.torna")}
+              </button>
+            }>{tr("vulnerabilita.schede.operazioni_titolo")}</SectionTitle>
+            <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />
+          </div>
+        )}
         {view === "campagne" && <Campagne openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
-        {view === "aggiornamenti" && <AggiornamentiDipendenze application={app} />}
         {view === "ambienti" && (
           <PerAmbiente filtri={{ team, application: app, severity: sevs.join(","), q: text, mine, kev }} env={env} narrow={narrow} onCella={toCell} onAmbiente={toEnvList} />
         )}

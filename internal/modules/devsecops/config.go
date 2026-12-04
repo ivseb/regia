@@ -47,7 +47,7 @@ type FieldOption struct {
 
 type Config struct {
 	Settings     Settings        `json:"settings"`
-	Environments []EnvView       `json:"environments"`
+	Environments []EnvConfig     `json:"environments"`
 	Services     []ConfigService `json:"services"`
 	Applications []ConfigApp     `json:"applications"`
 	Fields       []FieldOption   `json:"request_fields"`
@@ -64,14 +64,10 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 	if c.Settings, err = loadSettings(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select id::text, name, is_production, ordinal from environments order by ordinal, name")
-	if err != nil {
+	if c.Environments, err = envConfigs(ctx, tx); err != nil {
 		return nil, err
 	}
-	if c.Environments, err = pgx.CollectRows(rows, pgx.RowToStructByPos[EnvView]); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
+	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
 		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at
 		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -124,6 +120,13 @@ func (s *Service) changes(ctx context.Context, tx pgx.Tx, where string, args ...
 type EnvInput struct {
 	Production *bool `json:"production"`
 	Ordinal    *int  `json:"ordinal"`
+	// Kind: development, integration, testing, preproduction, production o vuoto. «production»
+	// e Production vanno insieme: uno porta l'altro.
+	Kind *string `json:"kind"`
+	// Ignored: non è un ambiente applicativo (il sito del repository): fuori da viste e numeri.
+	Ignored *bool `json:"ignored"`
+	// Aliases: altri nomi con cui i deploy indicano questo ambiente (production per prod).
+	Aliases *[]string `json:"aliases"`
 }
 
 func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in EnvInput) error {
@@ -133,8 +136,62 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 	if in.Ordinal != nil && (*in.Ordinal < 0 || *in.Ordinal > 1000) {
 		return engine.OutOfRange("ordinal", 0, 1000, "ordine fuori scala (0-1000)")
 	}
-	tag, err := tx.Exec(ctx, "update environments set is_production = coalesce($2, is_production), ordinal = coalesce($3, ordinal) where id::text = $1",
-		id, in.Production, in.Ordinal)
+	if in.Kind != nil {
+		k := strings.TrimSpace(*in.Kind)
+		if k != "" && !slices.Contains(EnvKinds, k) {
+			return engine.InvalidValue("kind", "tipo di ambiente non ammesso")
+		}
+		in.Kind = &k
+		if in.Production == nil {
+			p := k == "production"
+			in.Production = &p
+		}
+	}
+	if in.Production != nil && in.Kind == nil {
+		var cur string
+		if err := tx.QueryRow(ctx, "select kind from environments where id::text = $1", id).Scan(&cur); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return engine.ErrNotFound
+			}
+			return err
+		}
+		k := cur
+		if *in.Production {
+			k = "production"
+		} else if cur == "production" {
+			k = ""
+		}
+		in.Kind = &k
+	}
+	if in.Ignored != nil && *in.Ignored {
+		f := false
+		in.Production = &f
+	}
+	var aliases []string
+	if in.Aliases != nil {
+		aliases = []string{}
+		for _, a := range *in.Aliases {
+			a = normEnv(strings.TrimSpace(a))
+			if a != "" && !slices.Contains(aliases, a) {
+				aliases = append(aliases, a)
+			}
+		}
+		if len(aliases) > 20 {
+			return engine.OutOfRange("aliases", 0, 20, "al massimo 20 alias")
+		}
+		var clash string
+		err := tx.QueryRow(ctx, `select coalesce(string_agg(x, ', '), '') from unnest($2::text[]) x
+			where exists (select 1 from environments e where e.id::text <> $1 and (lower(e.name) = x or x = any(e.aliases)))`, id, aliases).Scan(&clash)
+		if err != nil {
+			return err
+		}
+		if clash != "" {
+			return engine.InvalidValue("aliases", "già usato da un altro ambiente: %s", clash)
+		}
+	}
+	tag, err := tx.Exec(ctx, `update environments set is_production = coalesce($2, is_production), ordinal = coalesce($3, ordinal),
+		kind = coalesce($4, kind), ignored = coalesce($5, ignored), aliases = coalesce($6, aliases) where id::text = $1`,
+		id, in.Production, in.Ordinal, in.Kind, in.Ignored, aliases)
 	if err != nil {
 		return err
 	}
@@ -155,7 +212,8 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 			return err
 		}
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.environment.update", "environment", id, map[string]any{"production": in.Production, "ordinal": in.Ordinal})
+	return auditEvent(ctx, tx, actor, "devsecops.environment.update", "environment", id, map[string]any{"production": in.Production, "ordinal": in.Ordinal,
+		"kind": in.Kind, "ignored": in.Ignored, "aliases": aliases})
 }
 
 // ServiceInput associa un servizio a un'applicazione (vuoto = nessuna).

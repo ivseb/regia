@@ -196,7 +196,8 @@ func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string
 	}
 	var id string
 	var prod bool
-	err := tx.QueryRow(ctx, "select id::text, is_production from environments where lower(name) = $1", name).Scan(&id, &prod)
+	// Il nome o uno degli alias (Prepara → Ambienti e rami): «production» può essere «prod».
+	err := tx.QueryRow(ctx, "select id::text, is_production from environments where lower(name) = $1 or $1 = any(aliases) order by lower(name) = $1 desc limit 1", name).Scan(&id, &prod)
 	if err == nil {
 		return id, prod, nil
 	}
@@ -211,8 +212,8 @@ func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string
 	if prod {
 		ord = 50
 	}
-	if _, err := tx.Exec(ctx, `insert into environments (tenant_id, id, name, is_production, ordinal) values (app_tenant(), $1, $2, $3, $4)
-		on conflict do nothing`, db.NewID(), name, prod, ord); err != nil {
+	if _, err := tx.Exec(ctx, `insert into environments (tenant_id, id, name, is_production, ordinal, kind) values (app_tenant(), $1, $2, $3, $4, $5)
+		on conflict do nothing`, db.NewID(), name, prod, ord, envKind(name, prod)); err != nil {
 		return "", false, err
 	}
 	err = tx.QueryRow(ctx, "select id::text, is_production from environments where lower(name) = $1", name).Scan(&id, &prod)

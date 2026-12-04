@@ -15,6 +15,8 @@ import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { PREP_STEPS, paginaIntegrazione, prepareApi, riepilogo, type PrepApp, type PrepFacts, type PrepService, type PrepState, type PrepStep, type PrepStepKey, type PrepView } from "../../prepareApi";
 import { day } from "./parti";
 import { OP_KIND_NAME } from "./Operazioni";
+import { AmbientiERami, statoAmbienti } from "./AmbientiERami";
+import { dsoApi, type Config } from "../../devsecopsApi";
 
 const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "bg-flag", na: "bg-hair" };
 
@@ -251,6 +253,38 @@ function Applicazione({ app, v }: { app: PrepApp; v: PrepView }) {
   );
 }
 
+/** Lo stato degli ambienti in una riga: riconosciuti, da rivedere, ignorati. */
+function statoInParole(c: Config): string {
+  if (c.environments.length === 0) return tr("ambienti.rami.stato_vuoto");
+  const st = statoAmbienti(c.environments);
+  const parti = [tr("ambienti.rami.stato_riconosciuti", { count: st.riconosciuti })];
+  if (st.daRivedere) parti.push(tr("ambienti.rami.stato_da_rivedere", { count: st.daRivedere }));
+  if (st.ignorati) parti.push(tr("ambienti.rami.stato_ignorati", { count: st.ignorati }));
+  return parti.join(", ");
+}
+
+/** «Ambienti e rami» per tutta l'organizzazione: aperta se c'è un ambiente da rivedere. */
+function AmbientiOrganizzazione({ c }: { c: Config }) {
+  const [aperta, setAperta] = useState(() => statoAmbienti(c.environments).daRivedere > 0);
+  const id = "prepara-ambienti-e-rami";
+  return (
+    <section className="flex flex-col gap-2" aria-label={tr("ambienti.rami.titolo")} data-testid="prepara-ambienti">
+      <SectionTitle aside={
+        <button type="button" className="text-[12.5px] text-accent underline" aria-expanded={aperta} aria-controls={id} onClick={() => setAperta((x) => !x)}>
+          {tr(aperta ? "ambienti.rami.chiudi" : "ambienti.rami.apri")}
+        </button>
+      }>{tr("ambienti.rami.titolo")}</SectionTitle>
+      <p className="m-0 border-l-2 border-rule pl-3 text-[13.5px] tabular">
+        {statoInParole(c)}
+        <span className="text-muted"> · {tr("ambienti.rami.per_tutti")}</span>
+      </p>
+      <div id={id} hidden={!aperta}>
+        {aperta && <AmbientiERami c={c} titolo={false} />}
+      </div>
+    </section>
+  );
+}
+
 export function PreparaPage() {
   const [team, setTeam] = useState("");
   const [soloDaFare, setSoloDaFare] = useState(false);
@@ -258,6 +292,8 @@ export function PreparaPage() {
   const v = q.data;
   const items = useMemo(() => (v?.items ?? []).filter((a) => !soloDaFare || !a.ready), [v, soloDaFare]);
   const r = useMemo(() => riepilogo(v?.items ?? []), [v]);
+  // La configurazione degli ambienti: chi non la può leggere non vede la sezione.
+  const cfg = useQuery({ queryKey: ["dso-config"], queryFn: dsoApi.config, retry: false });
   return (
     <>
       <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("prepara.titolo")} actions={
@@ -265,6 +301,7 @@ export function PreparaPage() {
       } />
       <div className="flex max-w-5xl flex-col gap-6 px-4 pb-24 md:px-7" data-testid="prepara-vulnerabilita">
         <p className="m-0 max-w-3xl text-muted">{tr("prepara.intro")}</p>
+        {cfg.data && <AmbientiOrganizzazione c={cfg.data} />}
         <ErrorNote error={q.error} />
         {q.isPending && <Loading rows={4} />}
         {v && (

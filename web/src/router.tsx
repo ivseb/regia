@@ -362,7 +362,10 @@ const vulnerabilityRoutes = [
     // vista: «cve» (vista per CVE), «correzioni» o «eccezioni»; cve: la CVE aperta nella vista per
     // CVE; fx: la correzione aperta (FX-n) nella vista delle correzioni; op: l'operazione aperta
     // (OP-n) nella vista «operazioni»; cmp: la campagna aperta (CMP-n) nella vista «campagne»;
-    // «aggiornamenti»: le pull request aperte dai robot delle dipendenze.
+    // «aggiornamenti»: le pull request aperte dai robot delle dipendenze. Le schede visibili sono
+    // meno delle viste (Vulnerabilities.tsx): «correzioni» e «aggiornamenti» sono le due sezioni di
+    // «Correzioni in corso», «eccezioni» è la scheda «Decisioni», «operazioni» non ha scheda. Tutti i
+    // valori restano validi: link vecchi e altre pagine li usano ancora.
     validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string } => ({
       ...(typeof s.q === "string" && s.q ? { q: s.q } : {}),
       ...(s.vista === "cve" || s.vista === "ambienti" || s.vista === "correzioni" || s.vista === "eccezioni" || s.vista === "operazioni" || s.vista === "campagne" || s.vista === "aggiornamenti" ? { vista: s.vista } : {}),

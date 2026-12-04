@@ -117,6 +117,9 @@ export type Item = {
   statement_status: "not_affected" | "affected" | null;
   /** Gli ambienti in cui gira adesso una versione del servizio che la contiene (solo nell'elenco). */
   where?: { environment: string; version: string; production: boolean }[];
+  /** Gli aggiornamenti delle dipendenze aperti sullo stesso servizio che toccano il suo pacchetto (solo nell'elenco):
+   *  ref è il riferimento della pull request, to la versione verso cui porta il pacchetto (se nota). */
+  updates?: { ref: string; title: string; url: string | null; to: string }[];
 };
 
 export type VEvent = { at: string; kind: string; from: string | null; to: string | null; note: string; actor: string | null };

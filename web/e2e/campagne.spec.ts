@@ -155,7 +155,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   // filtrata per applicazione, con servizio, robot e rischio; «solo quelle da guardare».
   await rnv.getByRole("link", { name: "Gli aggiornamenti di tutte le applicazioni" }).click();
   await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\?vista=aggiornamenti$/);
-  await expect(page.getByRole("tab", { name: "Aggiornamenti" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Correzioni in corso" })).toHaveAttribute("aria-selected", "true");
   const agg = page.getByTestId("aggiornamenti-dipendenze");
   await scegli(agg.getByRole("combobox", { name: "Applicazione con aggiornamenti" }), new RegExp(`^${name} \\(2\\)$`));
   const righe = agg.getByTestId("aggiornamento");

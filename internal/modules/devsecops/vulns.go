@@ -234,9 +234,15 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 		"low": counts["low"], "unknown": counts["unknown"], "fixable_critical": counts["fixable_critical"], "fixable_high": counts["fixable_high"],
 		"image": layer["image"], "app": layer["app"]})
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into vuln_reports (tenant_id, id, service_id, version, digest, scanner, scanned_at, counts, total, branch)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, ref.ID, version, digest, scanner, at, rawCounts, len(vs), clip(strings.TrimSpace(in.Branch), 200)); err != nil {
+	reportEnv := normEnv(strings.TrimSpace(in.Environment))
+	if _, err := tx.Exec(ctx, `insert into vuln_reports (tenant_id, id, service_id, version, digest, scanner, scanned_at, counts, total, branch, environment)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, ref.ID, version, digest, scanner, at, rawCounts, len(vs), clip(strings.TrimSpace(in.Branch), 200), reportEnv); err != nil {
 		return nil, err
+	}
+	if reportEnv != "" {
+		if err := s.declareFromReport(ctx, tx, ref, reportEnv, version, digest, at); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_report_findings (tenant_id, report_id, finding_id)
 		select app_tenant(), $1, f from unnest($2::uuid[]) f on conflict do nothing`, id, findingIDs); err != nil {

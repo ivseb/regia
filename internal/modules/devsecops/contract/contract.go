@@ -133,7 +133,10 @@ type VulnReport struct {
 	Digest  string  `json:"digest,omitempty"`
 	// Branch: il ramo analizzato (develop, release/1.4, la pull request), se l'analisi non è di
 	// una versione in un ambiente. Dice cosa sta arrivando.
-	Branch          string          `json:"branch,omitempty"`
+	Branch string `json:"branch,omitempty"`
+	// Environment: l'ambiente in cui gira la versione analizzata (l'analisi periodica di prod).
+	// Se Regia non ha ancora visto deploy del servizio in quell'ambiente, ne prende nota.
+	Environment     string          `json:"environment,omitempty"`
 	Scanner         string          `json:"scanner"` // grype | trivy | osv | other
 	ScannedAt       time.Time       `json:"scanned_at"`
 	Vulnerabilities []Vulnerability `json:"vulnerabilities"`

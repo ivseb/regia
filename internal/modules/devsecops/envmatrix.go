@@ -256,6 +256,10 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// Le analisi dei rami: l'ultima per ramo, con le CVE ancora da decidere.
+	durable, err := durableBranches(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err = tx.Query(ctx, `
 		with br as (
 			select distinct on (r.service_id, r.branch) r.id, r.service_id, r.branch, r.version, r.scanned_at
@@ -274,6 +278,10 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var b BranchCell
 	_, err = pgx.ForEachRow(rows, []any{&sid, &b.Branch, &b.Version, &b.ScannedAt, &b.Critical, &b.High}, func() error {
+		// Solo i rami duraturi: quelli effimeri (feature/*, pull request) non stanno nella matrice.
+		if !branchIsDurable(durable, b.Branch) {
+			return nil
+		}
 		out.HasBranches = true
 		if sv := svc(sid); len(sv.Branches) < maxBranches {
 			sv.Branches = append(sv.Branches, b)
@@ -449,7 +457,7 @@ func (s *Service) Envs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]En
 		return nil, engine.ErrForbidden
 	}
 	rows, err := tx.Query(ctx, `select e.name, e.is_production from environments e
-		where exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id is not null
+		where not e.ignored and exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id is not null
 		  and d.status in ('succeeded', 'running'))
 		order by e.ordinal, e.name`)
 	if err != nil {

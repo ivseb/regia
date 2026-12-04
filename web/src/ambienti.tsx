@@ -43,6 +43,33 @@ export type EnvSecurity = {
   never_analyzed: { environment: string; service_id: string; service: string; version: string; since: string }[];
 };
 
+/** Una CVE che cambia con la promozione; fixed_in vuoto: nessuna versione corretta nota. */
+export type PromoCVE = { cve: string; severity: string; package: string; fixed_in: string; kev: boolean };
+/** Un componente dell'SBOM; from c'è solo per i cambiati (la versione di prima). */
+export type PromoComponent = { name: string; version: string; from?: string };
+/**
+ * Un passaggio del percorso di un servizio (GET /devsecops/promotion): from_version sale da `from`
+ * a `to`, dove oggi gira to_version. analyzed falso: fixed e introduced non dicono nulla;
+ * sbom falso: added, removed e changed non dicono nulla. Al più 60 voci per elenco.
+ */
+export type Promotion = {
+  service_id: string;
+  service: string;
+  from: EnvColumn;
+  to: EnvColumn;
+  from_version: string;
+  to_version: string;
+  analyzed: boolean;
+  /** Nella versione d'arrivo ma non in quella che sale: la promozione le toglie. */
+  fixed: PromoCVE[];
+  /** In quella che sale ma non nella versione d'arrivo: la promozione le porta. */
+  introduced: PromoCVE[];
+  sbom: boolean;
+  added: PromoComponent[];
+  removed: PromoComponent[];
+  changed: PromoComponent[];
+};
+
 function qs(f: Record<string, string | boolean | undefined>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) {
@@ -58,6 +85,8 @@ export const envApi = {
   matrix: (f: MatrixFilters = {}) => call<EnvMatrix>("GET", `/devsecops/env-matrix${qs(f)}`),
   /** Stessi filtri del cruscotto delle vulnerabilità (team, application, severity, q, mine, kev). */
   security: (f: Record<string, string | boolean | undefined> = {}) => call<EnvSecurity>("GET", `/devsecops/vuln/by-env${qs(f)}`),
+  /** Cosa porta la promozione, servizio per servizio, tra un ambiente e il successivo. */
+  promotion: (application: string) => call<{ items: Promotion[] }>("GET", `/devsecops/promotion${qs({ application })}`),
 };
 
 /** «*»: tutti gli ambienti. */
