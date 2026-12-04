@@ -5,6 +5,7 @@ import type { Source } from "../types";
 
 export default {
   "separazione.byAdmin": "Questo passo non è tuo: lo decidi d'ufficio, da amministratore. La decisione resta segnata così nella storia e nell'audit.",
+  "separazione.byAdmin.reason": "Perché decidi d'ufficio (lo legge chi avrebbe deciso)",
   "separazione.notYou.decided": "Hai già deciso un altro passo di questa approvazione: questo lo decidono gli altri del passo o il loro sostituto.",
   "separazione.notYou.requested": "Hai chiesto tu questa approvazione: la decidono gli altri del passo o il loro sostituto.",
 } satisfies Source;

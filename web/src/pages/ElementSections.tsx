@@ -175,7 +175,7 @@ export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean
 
 /** Vero se la persona che guarda deve decidere un passo di approvazione di questo elemento. */
 export function awaitsMyDecision(detail: ElementDetail): boolean {
-  return detail.approvals.some((r) => r.steps.some((s) => s.can_decide));
+  return detail.approvals.some((r) => r.steps.some((s) => s.can_decide && !s.by_admin)); // d'ufficio non è «tocca a te»
 }
 
 export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
@@ -281,7 +281,8 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
           {!mode ? (
             <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => decide.mutate("approved")}>{t("lavoro.elementsections.approve")}</button>
+              {/* D'ufficio serve la motivazione: «Approva» apre il modulo invece di decidere subito. */}
+              <button className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => (step.by_admin ? setMode("approved") : decide.mutate("approved"))}>{t("lavoro.elementsections.approve")}</button>
               <button className="btn touch-44" onClick={() => setMode("approved_with_conditions")}>{t("lavoro.elementsections.withConditions")}</button>
               <button className="btn touch-44" onClick={() => setMode("deferred")}>{t("lavoro.elementsections.defer")}</button>
               <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>{t("lavoro.elementsections.reject")}</button>
@@ -301,13 +302,13 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
                 <>
                   <CondizioniInput value={conds} onChange={setConds} />
                   <label className="flex flex-col gap-1">
-                    <span className="label">{t("dafare.note.optional")}</span>
-                    <textarea className="field min-h-12" value={text} onChange={(e) => setText(e.target.value)} />
+                    <span className="label">{step.by_admin ? t("separazione.byAdmin.reason") : t("dafare.note.optional")}</span>
+                    <textarea className="field min-h-12" required={step.by_admin} value={text} onChange={(e) => setText(e.target.value)} />
                   </label>
                 </>
               ) : (
                 <label className="flex flex-col gap-1">
-                  <span className="label">{t("lavoro.elementsections.reason")}</span>
+                  <span className="label">{step.by_admin ? t("separazione.byAdmin.reason") : t("lavoro.elementsections.reason")}</span>
                   <textarea className="field min-h-16" required value={text} onChange={(e) => setText(e.target.value)} />
                 </label>
               )}

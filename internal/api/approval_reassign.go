@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/approval"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -18,7 +19,22 @@ func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	// approval.Service.Withdraw e Remind (internal/engine/approval/ritira.go, solleciti.go).
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/withdraw", inTenant(s.withdrawApproval))
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/remind", inTenant(s.remindApproval))
+	// Approvazioni ferme: le richieste aperte degli iter che chi chiama amministra (approval/ferme.go).
+	mux.HandleFunc("GET /api/v1/approvals/open", inTenant(s.openApprovals))
 	s.approvalBudgetRoutes(mux) // righe del budget per chi decide (approvazioni_budget.go)
+}
+
+func (s *Server) openApprovals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var items []approval.OpenItem
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) (err error) {
+		items, err = s.approvals.Open(r.Context(), tx, actorOf(r, p))
+		return err
+	})
+	if err != nil {
+		s.engineError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

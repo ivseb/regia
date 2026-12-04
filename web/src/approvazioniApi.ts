@@ -16,7 +16,28 @@ export type ApprovalRequestMore = ApprovalRequest & {
   reminded_at?: string | null;
 };
 
+/** Una richiesta aperta vista da chi amministra l'iter (approval.OpenItem, engine/approval/ferme.go). */
+export type OpenApproval = {
+  request_id: string;
+  element_id: string;
+  element_key: string;
+  title: string;
+  stage: string;
+  subject: string;
+  amount_cents: number | null;
+  requested_at: string;
+  requested_by: string | null;
+  due_at: string | null;
+  reminded_at: string | null;
+  waiting: string;
+  deciders: number;
+  why: "nobody" | "overdue" | "waiting";
+  timesheet_member: string | null;
+  timesheet_week: string | null;
+};
+
 export const approvazioniApi = {
+  open: () => call<{ items: OpenApproval[] }>("GET", "/approvals/open"),
   withdraw: (requestId: string, reason: string) => call<void>("POST", `/approvals/requests/${q(requestId)}/withdraw`, { reason }),
   remind: (requestId: string) => call<void>("POST", `/approvals/requests/${q(requestId)}/remind`),
 };

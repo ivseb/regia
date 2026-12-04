@@ -4,6 +4,7 @@ import { scorrimentoDaGestire } from "./scorrimento";
 import { Requests } from "./pages/Requests";
 import { NewRequest } from "./pages/NewRequest";
 import { Inbox } from "./pages/Inbox";
+import { ApprovazioniFerme } from "./pages/ApprovazioniFerme";
 import { TodoBanner } from "./pages/TodoBanner";
 import { ProcessDetail, Processes } from "./pages/Processes";
 import { Architecture } from "./pages/Architecture";
@@ -56,6 +57,8 @@ export const requestsRoute = createRoute({
 
 const newRequestRoute = createRoute({ getParentRoute: () => rootRoute, path: "/richieste/nuova", component: NewRequest });
 const inboxRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approvazioni", component: () => <><TodoBanner /><Inbox /></> });
+// Approvazioni ferme: le richieste aperte degli iter che chi guarda amministra (engine/approval/ferme.go).
+const stuckApprovalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approvazioni/ferme", component: ApprovazioniFerme });
 // «Da fare» (ondata 2): la pagina unica di ciò che aspetta la persona; le vecchie code rimandano qui.
 const todoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/da-fare", component: DaFare });
 
@@ -1303,6 +1306,7 @@ export const router = createRouter({
     requestsRoute,
     newRequestRoute,
     inboxRoute,
+    stuckApprovalsRoute,
     todoRoute,
     processesRoute,
     processRoute,

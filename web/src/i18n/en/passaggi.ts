@@ -7,6 +7,9 @@ export default {
   "passaggi.confirm.close": "“{label}” moves {key} to “{to}”, a final stage: the process has no step to leave it.",
   "passaggi.confirm.cancel": "“{label}” moves {key} to “{to}”: work stops and everyone who follows {key} gets a notice.",
   "passaggi.confirm.reject": "“{label}” moves {key} to “{to}”: the decision closes the request and the requester gets a notice.",
+  "passaggi.override.line": "You force it as administrator: it belongs to {roles}.",
+  "passaggi.override.reason": "Why you force “{label}” (it stays in the history)",
+  "passaggi.reserved.line": "it belongs to {roles}.",
   "passaggi.undo": "If it is a mistake, the person in charge can go back with “Correct the stage”, from the “More” menu.",
   "passaggi.go": "Confirm “{label}”",
 } satisfies Translation<typeof it>;

@@ -18,10 +18,13 @@ func init() {
 		"notify.phase.comment":   {It: "{key} è passata da {from} a {to}: «{comment}»", En: "{key} moved from {from} to {to}: “{comment}”"},
 		"notify.phase.withdrawn": {It: "{actor} ha ritirato la richiesta di approvazione di {key}, che torna da {from} a {to}: «{comment}»", En: "{actor} withdrew the approval request of {key}, which goes back from {from} to {to}: “{comment}”"},
 
-		"notify.approval.withdrawn":  {It: "{actor} ha ritirato la richiesta di approvazione di {key} (fase {stage}): «{reason}». Non serve più la tua decisione", En: "{actor} withdrew the approval request of {key} (phase {stage}): “{reason}”. Your decision is no longer needed"},
-		"notify.approval.reminder":   {It: "{actor} sollecita la tua decisione su {key} (fase {stage})", En: "{actor} is asking for your decision on {key} (phase {stage})"},
-		"notify.approval.overdue":    {It: "Approvazione scaduta: {key} (fase {stage}) aspettava la tua decisione entro il {due}", En: "Approval overdue: {key} (phase {stage}) needed your decision by {due}"},
-		"notify.approval.escalation": {It: "Approvazione ferma oltre la scadenza: {key} (fase {stage}), attesa da {waiting}. Puoi sollecitare o riassegnare il passo", En: "Approval stuck past its deadline: {key} (phase {stage}), waiting for {waiting}. You can send a reminder or reassign the step"},
+		"notify.approval.withdrawn":         {It: "{actor} ha ritirato la richiesta di approvazione di {key} (fase {stage}): «{reason}». Non serve più la tua decisione", En: "{actor} withdrew the approval request of {key} (phase {stage}): “{reason}”. Your decision is no longer needed"},
+		"notify.approval.by_admin_approved": {It: "{actor} ha approvato d'ufficio, da amministratore, il passo di {key} che aspettava la tua decisione (fase {stage}): «{reason}»", En: "{actor} approved, as administrator, the step of {key} that was waiting for your decision (phase {stage}): “{reason}”"},
+		"notify.approval.by_admin_rejected": {It: "{actor} ha respinto d'ufficio, da amministratore, {key} che aspettava la tua decisione (fase {stage}): «{reason}»", En: "{actor} rejected, as administrator, {key} that was waiting for your decision (phase {stage}): “{reason}”"},
+		"notify.approval.by_admin_deferred": {It: "{actor} ha rinviato d'ufficio, da amministratore, {key} che aspettava la tua decisione (fase {stage}): «{reason}»", En: "{actor} deferred, as administrator, {key} that was waiting for your decision (phase {stage}): “{reason}”"},
+		"notify.approval.reminder":          {It: "{actor} sollecita la tua decisione su {key} (fase {stage})", En: "{actor} is asking for your decision on {key} (phase {stage})"},
+		"notify.approval.overdue":           {It: "Approvazione scaduta: {key} (fase {stage}) aspettava la tua decisione entro il {due}", En: "Approval overdue: {key} (phase {stage}) needed your decision by {due}"},
+		"notify.approval.escalation":        {It: "Approvazione ferma oltre la scadenza: {key} (fase {stage}), attesa da {waiting}. Puoi sollecitare o riassegnare il passo", En: "Approval stuck past its deadline: {key} (phase {stage}), waiting for {waiting}. You can send a reminder or reassign the step"},
 	})
 }
 

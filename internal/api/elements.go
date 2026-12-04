@@ -110,15 +110,16 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 }
 
 type elementDetail struct {
-	Element      *engine.Element           `json:"element"`
-	Stakeholders []engine.Stakeholder      `json:"stakeholders"`
-	Transitions  []engine.TransitionView   `json:"transitions"`
-	Demand       *demand.View              `json:"demand,omitempty"`
-	Approvals    []approval.RequestView    `json:"approvals"`
-	Impact       *architecture.Impact      `json:"impact,omitempty"`
-	Application  *architecture.Application `json:"application,omitempty"`
-	Phases       []engine.State            `json:"phases"`
-	Process      *engine.ProcessRef        `json:"process"`
+	Element             *engine.Element           `json:"element"`
+	Stakeholders        []engine.Stakeholder      `json:"stakeholders"`
+	Transitions         []engine.TransitionView   `json:"transitions"`
+	ReservedTransitions []engine.TransitionView   `json:"reserved_transitions"`
+	Demand              *demand.View              `json:"demand,omitempty"`
+	Approvals           []approval.RequestView    `json:"approvals"`
+	Impact              *architecture.Impact      `json:"impact,omitempty"`
+	Application         *architecture.Application `json:"application,omitempty"`
+	Phases              []engine.State            `json:"phases"`
+	Process             *engine.ProcessRef        `json:"process"`
 	// CustomFields: campi personalizzati del tipo con valore, visibilità e obbligatorietà.
 	CustomFields []engine.FieldView `json:"custom_fields"`
 	// Confidential: riservatezza della richiesta e chi la vede (riservatezza.go).
@@ -155,6 +156,10 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return err
 		}
 		if out.Transitions, err = s.eng.Available(ctx, tx, actor, el); err != nil {
+			return err
+		}
+		// Passaggi riservati a un ruolo che chi guarda non ha: forzabili da chi amministra, o da leggere.
+		if out.ReservedTransitions, err = s.eng.Reserved(ctx, tx, actor, el); err != nil {
 			return err
 		}
 		if out.Phases, out.Process, err = s.eng.Phases(ctx, tx, el); err != nil {

@@ -94,7 +94,18 @@ export type TypeInfo = { key: string; name: string; states: State[]; process?: P
 
 export type Stakeholder = { role: string; role_name: string; member_id: string | null; group_id: string | null; name: string };
 export type GateResult = { key: string; name: string; passed: boolean; message?: string };
-export type TransitionView = { to: string; label: string; comment_required: boolean; gates: GateResult[]; blocked: string[]; forward?: boolean };
+export type TransitionView = {
+  to: string;
+  label: string;
+  comment_required: boolean;
+  gates: GateResult[];
+  blocked: string[];
+  forward?: boolean;
+  /** Passaggio riservato a un ruolo che non hai (engine/riservati.go): lo forzi da amministratore, con motivazione. */
+  override?: boolean;
+  /** A chi spetta il passaggio riservato: i ruoli con chi li ricopre. */
+  roles?: string;
+};
 
 export type DemandView = {
   requesting_unit_id: string | null;
@@ -146,6 +157,8 @@ export type ElementDetail = {
   element: Element;
   stakeholders: Stakeholder[];
   transitions: TransitionView[];
+  /** Passaggi riservati a un ruolo che non hai: con «override» li forzi, gli altri dicono a chi spettano. */
+  reserved_transitions?: TransitionView[];
   demand?: DemandView;
   approvals: ApprovalRequest[];
   phases: State[];

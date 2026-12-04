@@ -8,4 +8,5 @@ export default {
   "errors.validation.approval.reassign_requester": "Chi ha chiesto l'approvazione non può deciderla: scegli un'altra persona.",
   "errors.validation.approval.reassign_same": "Il passo è già di questa persona.",
   "errors.validation.approval.reassign_excluded": "Questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona.",
+  "errors.validation.approval.admin_reason": "Scrivi perché decidi d'ufficio: resta nella storia della richiesta e lo legge chi avrebbe deciso.",
 } satisfies Source;

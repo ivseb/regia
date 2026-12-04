@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { PageHeader, useMe } from "../shell";
+import { ApprovazioniFermeNote } from "./ApprovazioniFerme";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { ElementTitle, ErrorNote, Loading, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
@@ -69,6 +70,7 @@ export function DaFare() {
           <DoneNote msg={msg} />
         </p>
         <ErrorNote error={todo.error} />
+        <ApprovazioniFermeNote />
         {todo.isPending && <Loading className="text-muted" />}
         {data && (
           <>

@@ -45,7 +45,11 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
   const key = detail.element.key || detail.element.id;
-  const list = detail.transitions as Passaggio[];
+  // Passaggi riservati a un ruolo che chi guarda non ha (engine/riservati.go): chi amministra li forza,
+  // con la motivazione; gli altri leggono a chi spettano.
+  const reserved = (detail.reserved_transitions ?? []) as Passaggio[];
+  const others = reserved.filter((t) => !t.override);
+  const list = [...(detail.transitions as Passaggio[]), ...reserved.filter((t) => t.override)];
   // Il passaggio in attesa: con la conferma o solo con la motivazione da scrivere.
   const [pending, setPending] = useState<Passaggio | null>(null);
   const [comment, setComment] = useState("");
@@ -58,7 +62,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
     },
   });
   const start = (t: Passaggio) => (needsConfirm(t) || t.comment_required ? setPending(t) : run.mutate(t));
-  if (list.length === 0) return null;
+  if (list.length === 0 && others.length === 0) return null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
   return (
     <div className="flex flex-col gap-2">
@@ -67,10 +71,10 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           const blocked = t.blocked.length > 0;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
           // non si promuove un'alternativa.
-          const primary = i === 0 && !blocked && t.forward !== false;
+          const primary = i === 0 && !blocked && t.forward !== false && !t.override;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
           const quiet = t.forward === false;
-          const line = backLine(t, detail, nm, tr);
+          const line = t.override ? tr("passaggi.override.line", { roles: t.roles ?? "" }) : backLine(t, detail, nm, tr);
           return (
             <span key={t.to} className={line ? "flex max-w-[17rem] flex-col gap-1" : "contents"}>
             <button
@@ -84,7 +88,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
               {t.label}
               {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
             </button>
-            {line && <span className="text-[12px] text-muted" data-testid="passaggio-spiega">{line}</span>}
+            {line && <span className={`text-[12px] ${t.override ? "font-semibold text-flag" : "text-muted"}`} data-testid={t.override ? "passaggio-forzato" : "passaggio-spiega"}>{line}</span>}
             </span>
           );
         })}
@@ -120,6 +124,15 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
             })}
         </ul>
       )}
+      {others.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] text-muted" data-testid="passaggi-riservati">
+          {others.map((t) => (
+            <li key={t.to}>
+              <span className="font-semibold text-fg">{t.label}</span>: {tr("passaggi.reserved.line", { roles: t.roles ?? "" })}
+            </li>
+          ))}
+        </ul>
+      )}
       {pending && (
         <form
           role={needsConfirm(pending) ? "alertdialog" : undefined}
@@ -148,7 +161,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           {pending.comment_required && (
             <label className="flex flex-col gap-1">
               <span className="label">
-                {tr("lavoro.elementsections.reasonFor", { label: pending.label })}
+                {pending.override ? tr("passaggi.override.reason", { label: pending.label }) : tr("lavoro.elementsections.reasonFor", { label: pending.label })}
               </span>
               <textarea className="field min-h-20" required value={comment} onChange={(e) => setComment(e.target.value)} />
             </label>

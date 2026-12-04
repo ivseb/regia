@@ -237,7 +237,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 					continue
 				}
 				d.Waiting = append(d.Waiting, st.Approver)
-				if st.CanDecide {
+				if st.CanDecide && !st.ByAdmin { // d'ufficio non è «tocca a te»
 					d.CanDecide = true
 					d.Inline = d.Inline && st.InlineDecision
 				}

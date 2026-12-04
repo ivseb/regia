@@ -481,12 +481,12 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	default:
 		return engine.InvalidValue("decision", "decisione non valida")
 	}
-	var reqID, elementID, reqStatus, stepDecision, policyID, subject, requestedBy string
+	var reqID, elementID, reqStatus, stepDecision, policyID, subject, requestedBy, stage string
 	var ordinal int
 	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision, st.ordinal, coalesce(rq.policy_id::text, ''), rq.subject,
-		coalesce(rq.requested_by::text, '')
+		coalesce(rq.requested_by::text, ''), rq.stage
 		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &stepDecision, &ordinal, &policyID, &subject, &requestedBy)
+		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &stepDecision, &ordinal, &policyID, &subject, &requestedBy, &stage)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
@@ -533,7 +533,14 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		if in.MeetingID != "" || !AdminDecides(actor) {
 			return denied
 		}
+		// La motivazione è obbligatoria e chi avrebbe deciso il passo riceve l'avviso (ufficio.go).
+		if in.Comment == "" {
+			return engine.InvalidCode("validation.approval.admin_reason", "comment", "scrivi perché decidi d'ufficio: resta nella storia della richiesta e la legge chi avrebbe deciso")
+		}
 		byAdmin, onBehalfOf = true, nil
+		if err := notifyByAdmin(ctx, tx, actor, stepID, reqID, elementID, stage, in.Decision, in.Comment); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `update approval_steps set decision = $2, comment = $3, conditions = $4, decided_by = $5, decided_at = now(), meeting_id = $6
 		where id = $1`, stepID, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID, nullable(in.MeetingID)); err != nil {

@@ -3,7 +3,9 @@ package itest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -28,8 +30,19 @@ func TestDecisioneDUfficio(t *testing.T) {
 	step := func(who *user, id string) map[string]any {
 		return who.do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)["approvals"].([]any)[0].(map[string]any)["steps"].([]any)[0].(map[string]any)
 	}
+	decideWith := func(who *user, s map[string]any, comment string, want int) map[string]any {
+		return who.do("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved", "comment": comment}, want)
+	}
 	decide := func(who *user, s map[string]any, want int) {
-		who.do("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, want)
+		decideWith(who, s, "urgenza: chi decide è assente", want)
+	}
+	open := func(who *user) map[string]map[string]any {
+		out := map[string]map[string]any{}
+		for _, x := range who.do("GET", "/api/v1/approvals/open", nil, http.StatusOK)["items"].([]any) {
+			m := x.(map[string]any)
+			out[m["element_id"].(string)] = m
+		}
+		return out
 	}
 	byAdmin := func(stepID string) string {
 		var v string
@@ -53,7 +66,28 @@ func TestDecisioneDUfficio(t *testing.T) {
 	if s["can_decide"] != true || s["by_admin"] != true || s["not_you"] != nil {
 		t.Fatalf("l'amministratore decide d'ufficio: %v", s)
 	}
+	// Approvazioni ferme: l'unica persona del passo è chi ha chiesto, quindi nessuno può decidere.
+	// La vede chi amministra l'iter; chi non amministra nulla riceve un elenco vuoto.
+	if it := open(admin)[id]; it == nil || it["why"] != "nobody" || it["deciders"] != float64(0) || it["waiting"] == "" {
+		t.Fatalf("approvazione ferma senza nessuno che decida: %v", it)
+	}
+	if got := open(u["req"]); len(got) != 0 {
+		t.Fatalf("chi non amministra non vede le approvazioni aperte: %v", got)
+	}
+	// Senza motivazione la decisione d'ufficio si rifiuta.
+	if r := decideWith(admin, s, "  ", http.StatusUnprocessableEntity); !strings.Contains(fmt.Sprint(r), "validation.approval.admin_reason") {
+		t.Fatalf("serve la motivazione: %v", r)
+	}
 	decide(admin, s, http.StatusNoContent)
+	// Chi avrebbe deciso il passo riceve l'avviso con la motivazione.
+	var avvisi int
+	if err := d.Owner.QueryRow(ctx, `select count(*) from notifications where tenant_id = $1 and member_id = $2 and kind = 'approval'
+		and payload->>'event' = 'by_admin_approved' and payload->>'reason' <> ''`, e.ten.TenantID, dm.member).Scan(&avvisi); err != nil || avvisi != 1 {
+		t.Fatalf("avviso a chi avrebbe deciso: %d (%v)", avvisi, err)
+	}
+	if it := open(admin)[id]; it != nil {
+		t.Fatalf("decisa: non è più tra le aperte: %v", it)
+	}
 	if got := byAdmin(s["id"].(string)); got != "true" {
 		t.Fatalf("audit della decisione d'ufficio: by_admin = %q", got)
 	}
@@ -72,6 +106,9 @@ func TestDecisioneDUfficio(t *testing.T) {
 	id3 := e.toPrioritization("Magazzino")
 	budgetApprovato(t, id3)
 	e.move("admin", id3, "Approvazione", "")
+	if it := open(admin)[id3]; it == nil || it["why"] != "waiting" || it["deciders"] != float64(1) {
+		t.Fatalf("approvazione in attesa con una persona che decide: %v", it)
+	}
 	s = step(dm, id3)
 	if s["can_decide"] != true || s["by_admin"] == true {
 		t.Fatalf("il passo è del demand manager: %v", s)

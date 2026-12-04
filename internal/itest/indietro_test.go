@@ -3,6 +3,7 @@ package itest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -298,5 +299,39 @@ func TestTornareIndietro(t *testing.T) {
 	setRole(ik, "incident_lead", ed)
 	if c := correction(ed, ik); targets(c) != "Rilevato,Classificato" {
 		t.Fatalf("il responsabile dell'incidente corregge la fase: %v", c)
+	}
+
+	// --- Passaggi riservati a un ruolo (engine/riservati.go) -----------------------------------------------
+	// Chi amministra non ha un ruolo sull'incidente: vede i passaggi tra i riservati e li forza, con la
+	// motivazione. Chi non amministra e non ha il ruolo legge a chi spettano.
+	reserved := func(who *user, label string) map[string]any {
+		t.Helper()
+		list, _ := who.do("GET", "/api/v1/elements/"+ik, nil, http.StatusOK)["reserved_transitions"].([]any)
+		for _, x := range list {
+			if obj(x)["label"] == label {
+				return obj(x)
+			}
+		}
+		return nil
+	}
+	if tr := passage(admin, ik, "Segna come risolto"); tr != nil {
+		t.Fatalf("il passaggio riservato non è tra quelli propri dell'amministratore: %v", tr)
+	}
+	if tr := reserved(admin, "Segna come risolto"); tr == nil || tr["override"] != true || tr["comment_required"] != true ||
+		!strings.Contains(fmt.Sprint(tr["roles"]), "·") {
+		t.Fatalf("l'amministratore forza il passaggio riservato: %v", tr)
+	}
+	if tr := reserved(pm, "Segna come risolto"); tr == nil || tr["override"] == true || tr["roles"] == "" {
+		t.Fatalf("chi non ha il ruolo legge a chi spetta: %v", tr)
+	}
+	if tr := reserved(ed, "Segna come risolto"); tr != nil {
+		t.Fatalf("per chi ha il ruolo il passaggio è suo, non riservato: %v", tr)
+	}
+	move(pm, ik, "Risolto", "ci provo", http.StatusForbidden)
+	move(admin, ik, "Risolto", "il responsabile è irraggiungibile", http.StatusOK)
+	var forced bool
+	if err := d.Owner.QueryRow(ctx, `select coalesce(bool_or((payload->>'override')::boolean and payload->>'reason' <> ''), false) from audit_log
+		where action = 'element.transition' and entity_id = $1`, obj(admin.do("GET", "/api/v1/elements/"+ik, nil, http.StatusOK)["element"])["id"]).Scan(&forced); err != nil || !forced {
+		t.Fatalf("l'audit segna la forzatura: %v (%v)", forced, err)
 	}
 }

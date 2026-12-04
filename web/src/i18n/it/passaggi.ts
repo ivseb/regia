@@ -6,6 +6,9 @@ export default {
   "passaggi.confirm.close": "«{label}» porta {key} in «{to}», una fase finale: il processo non ha passaggi per uscirne.",
   "passaggi.confirm.cancel": "«{label}» porta {key} in «{to}»: il lavoro si ferma e chi segue {key} riceve un avviso.",
   "passaggi.confirm.reject": "«{label}» porta {key} in «{to}»: la decisione chiude la richiesta e il richiedente riceve un avviso.",
+  "passaggi.override.line": "Lo forzi da amministratore: spetta a {roles}.",
+  "passaggi.override.reason": "Perché forzi «{label}» (resta nella storia)",
+  "passaggi.reserved.line": "spetta a {roles}.",
   "passaggi.undo": "Se è un errore, il responsabile può tornare indietro con «Correggi la fase», dal menu «Altro».",
   "passaggi.go": "Conferma «{label}»",
 } satisfies Source;

@@ -1486,11 +1486,14 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
   const t = useT();
   const qc = useQueryClient();
   const [reject, setReject] = useState<string | null>(null);
+  // Decisione d'ufficio dell'amministratore (engine/approval/ufficio.go): anche per approvare serve la motivazione.
+  const [office, setOffice] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const decide = useMutation({
     mutationFn: (x: { id: string; decision: string; comment?: string }) => api.decide(x.id, x.decision, x.comment),
     onSuccess: () => {
       setReject(null);
+      setOffice(null);
       setComment("");
       qc.invalidateQueries({ queryKey: ["inbox"] });
       onDone();
@@ -1512,10 +1515,10 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
             </span>
             {s.can_decide && s.decision === "pending" && (
               <span className="flex gap-2">
-                <button className="btn btn-primary py-1" disabled={decide.isPending} onClick={() => decide.mutate({ id: s.id, decision: "approved" })}>
+                <button className="btn btn-primary py-1" disabled={decide.isPending} onClick={() => (s.by_admin ? (setReject(null), setOffice(s.id)) : decide.mutate({ id: s.id, decision: "approved" }))}>
                   {t("knowledge.main.steps.approve")}
                 </button>
-                <button className="btn py-1" onClick={() => setReject(s.id)}>
+                <button className="btn py-1" onClick={() => { setOffice(null); setReject(s.id); }}>
                   {t("knowledge.main.steps.sendBack")}
                 </button>
               </span>
@@ -1523,6 +1526,25 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
           </li>
         ))}
       </ol>
+      {office && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            decide.mutate({ id: office, decision: "approved", comment });
+          }}
+        >
+          <p className="m-0 max-w-2xl text-[12.5px] font-semibold text-flag">{t("separazione.byAdmin")}</p>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("separazione.byAdmin.reason")}</span>
+            <textarea className="field min-h-[64px]" required value={comment} onChange={(e) => setComment(e.target.value)} />
+          </label>
+          <div className="flex gap-2">
+            <button className="btn btn-primary" disabled={decide.isPending}>{t("knowledge.main.steps.approve")}</button>
+            <button type="button" className="btn" onClick={() => setOffice(null)}>{t("knowledge.main.cancel")}</button>
+          </div>
+        </form>
+      )}
       {reject && (
         <form
           className="flex flex-col gap-2"

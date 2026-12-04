@@ -157,6 +157,9 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if len(warnings) > 0 {
 		added["warnings"] = warningMessages(warnings) // si è proceduto nonostante gli avvisi, con la motivazione
 	}
+	if override {
+		added["override"] = true // forzato da chi amministra: il passaggio spettava a un ruolo che non ha
+	}
 	if run, ok := RunOf(ctx); ok && o.Rule {
 		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola
 	}
@@ -173,7 +176,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if len(gates) > 0 {
 		payload["gates"] = gates
 	}
-	if len(warnings) > 0 && comment != "" {
+	if (len(warnings) > 0 || override) && comment != "" {
 		payload["reason"] = comment
 	}
 	if o.Rule {
@@ -237,7 +240,7 @@ func (s *Service) mayRun(ctx context.Context, tx pgx.Tx, actor Actor, el *Elemen
 	if err != nil || ok {
 		return ok, false, err
 	}
-	if actor.Has("*") {
+	if actor.Has(permTenantAdminKey) {
 		return true, true, nil
 	}
 	return false, false, nil
@@ -259,55 +262,54 @@ type TransitionView struct {
 	Confirm string `json:"confirm,omitempty"`
 	// Back: torna alla fase da cui l'elemento era arrivato (To è già quella fase).
 	Back bool `json:"back,omitempty"`
+	// Override e Roles: passaggio riservato a un ruolo che l'attore non ha (Reserved, riservati.go).
+	// Override: chi amministra lo forza, con motivazione. Roles: a chi spetta, da leggere.
+	Override bool   `json:"override,omitempty"`
+	Roles    string `json:"roles,omitempty"`
 }
 
 // Available elenca i passaggi che l'attore può avviare dallo stato attuale, con l'esito dei gate.
 func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]TransitionView, error) {
+	out, _, err := s.available(ctx, tx, actor, el, false)
+	return out, err
+}
+
+// Reserved elenca i passaggi riservati a un ruolo che l'attore non ha sull'elemento (riservati.go):
+// quelli che chi amministra può forzare (Override) e quelli che spettano ad altri.
+func (s *Service) Reserved(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]TransitionView, error) {
+	_, held, err := s.available(ctx, tx, actor, el, true)
+	return held, err
+}
+
+// available calcola i passaggi disponibili e, se withReserved, quelli riservati a un ruolo che l'attore non ha.
+func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, withReserved bool) (out, reserved []TransitionView, err error) {
 	fl, err := s.flowOf(ctx, tx, el)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	out, reserved = []TransitionView{}, []TransitionView{}
 	from, ok := findStateByID(fl.states, deref(el.StateID))
 	if !ok {
-		return []TransitionView{}, nil
+		return out, reserved, nil
 	}
 	lf := &lazyFacts{s: s, el: el}
-	out := []TransitionView{}
 	seen := map[string]bool{}
 	list, err := resolveBack(ctx, tx, el, fl, from)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	for _, tr := range list {
-		if tr.System || !tr.startsFrom(from) || seen[strings.ToLower(tr.To)] {
-			continue
-		}
-		if tr.When != "" {
-			f, err := lf.get(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			if !fl.w.cond(tr.When).Eval(f) {
-				continue
-			}
-		}
-		allowed, override, err := s.mayRun(ctx, tx, actor, el, tr)
-		if err != nil {
-			return nil, err
-		}
-		if !allowed || override {
-			continue
-		}
+	// build prepara il pulsante di un passaggio: gate, avvisi, campi che mancano.
+	build := func(tr Transition) (v TransitionView, err error) {
 		gates, err := s.checkGates(ctx, tx, el, fl.w, tr, lf)
 		if err != nil {
-			return nil, err
+			return v, err
 		}
-		v := TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
+		v = TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
 			Forward: movesForward(fl.states, from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
 		if target, ok := findState(fl.states, tr.To); ok {
 			ws, err := s.transitionWarnings(ctx, tx, el, TransitionStep{From: from, To: target, Label: tr.Label, Confirm: v.Confirm})
 			if err != nil {
-				return nil, err
+				return v, err
 			}
 			v.Gates = append(v.Gates, warningGates(ws)...)
 			warns, blocks := splitBlocks(ws)
@@ -324,7 +326,7 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		if target, ok := findState(fl.states, tr.To); ok {
 			missing, err := s.missingForPhase(ctx, tx, el, fl.states, target, lf)
 			if err != nil {
-				return nil, err
+				return v, err
 			}
 			if len(missing) > 0 {
 				msg := requiredMessage(target.Name, missing)
@@ -333,17 +335,69 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 			}
 			msg, err := s.approvalExitMissing(ctx, tx, el, fl, tr, target, lf)
 			if err != nil {
-				return nil, err
+				return v, err
 			}
 			if msg != "" {
 				v.Gates = append(v.Gates, GateResult{Key: "campi_esito", Name: "Campi della fase dopo l'approvazione", Message: msg})
 				v.Blocked = append(v.Blocked, msg)
 			}
 		}
+		return v, nil
+	}
+	type heldTr struct {
+		tr       Transition
+		override bool
+	}
+	var held []heldTr
+	for _, tr := range list {
+		if tr.System || !tr.startsFrom(from) || seen[strings.ToLower(tr.To)] {
+			continue
+		}
+		if tr.When != "" {
+			f, err := lf.get(ctx, tx)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !fl.w.cond(tr.When).Eval(f) {
+				continue
+			}
+		}
+		allowed, override, err := s.mayRun(ctx, tx, actor, el, tr)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !allowed || override {
+			if withReserved && len(tr.Roles) > 0 {
+				held = append(held, heldTr{tr, override})
+			}
+			continue
+		}
+		v, err := build(tr)
+		if err != nil {
+			return nil, nil, err
+		}
 		seen[strings.ToLower(tr.To)] = true
 		out = append(out, v)
 	}
-	return out, nil
+	// I riservati: solo verso fasi che l'attore non raggiunge già con un passaggio suo.
+	for _, h := range held {
+		if seen[strings.ToLower(h.tr.To)] {
+			continue
+		}
+		seen[strings.ToLower(h.tr.To)] = true
+		v := TransitionView{To: h.tr.To, Label: h.tr.Label, Gates: []GateResult{}, Blocked: []string{}}
+		if h.override {
+			if v, err = build(h.tr); err != nil {
+				return nil, nil, err
+			}
+			v.Override, v.CommentRequired = true, true
+		}
+		if v.Roles, err = reservedFor(ctx, tx, el.ID, h.tr.Roles); err != nil {
+			return nil, nil, err
+		}
+		reserved = append(reserved, v)
+	}
+	return out, reserved, nil
 }
 
 // Phases restituisce le fasi del processo dell'elemento e il riferimento alla versione.

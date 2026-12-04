@@ -1,0 +1,108 @@
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { approvazioniApi, type OpenApproval } from "../approvazioniApi";
+import { PageHeader } from "../shell";
+import { ErrorNote, ago } from "../ui";
+import { Chip } from "./DaFareParti";
+import { moneyExact } from "../money";
+import { useT } from "../i18n/react";
+import { weekLabel } from "../tempoApi";
+
+// Approvazioni ferme (internal/engine/approval/ferme.go): chi amministra un iter vede le richieste
+// aperte, prima quelle che nessuno può decidere e poi le scadute. Le azioni (sollecita, riassegna,
+// decidi d'ufficio) stanno sulla scheda dell'elemento, dove c'è anche ciò che si decide.
+
+const TONE = { nobody: "danger", overdue: "flag", waiting: "" } as const;
+
+function Row({ it }: { it: OpenApproval }) {
+  const t = useT();
+  const timesheet = it.subject === "timesheet";
+  return (
+    <tr className="border-b border-hair align-top hover:bg-sel/50" data-testid={`ferma-${it.why}`}>
+      <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">{timesheet ? t("lavoro.inbox.timesheetStage") : it.element_key}</td>
+      <td className="px-3 py-2.5">
+        {timesheet ? (
+          <Link to="/tempo" search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
+            className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline">
+            {t("lavoro.inbox.timesheetOpen", { name: it.title })}
+            {it.timesheet_week && <span className="font-normal text-muted">· {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}</span>}
+          </Link>
+        ) : (
+          <Link to="/e/$key" params={{ key: it.element_key }} search={{ scheda: "approvazioni" }} className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline">
+            {it.title}
+          </Link>
+        )}
+        <span className="block text-[12.5px] text-muted">
+          {it.stage}
+          {it.requested_by ? ` · ${t("ferme.requestedBy", { name: it.requested_by })}` : ""}
+          {it.amount_cents != null ? ` · ${moneyExact(it.amount_cents)}` : ""}
+        </span>
+      </td>
+      <td className="px-3 py-2.5">
+        {it.waiting || t("ferme.noOne")}
+        {it.why === "nobody" && <span className="block max-w-sm text-[12.5px] text-muted">{t("ferme.nobody.hint")}</span>}
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap">
+        <Chip tone={TONE[it.why]}>{t(`ferme.why.${it.why}`)}</Chip>
+        {it.due_at && <span className="block text-[12.5px] text-muted">{t("ferme.due", { date: new Date(it.due_at).toLocaleDateString() })}</span>}
+      </td>
+      <td className="py-2.5 pl-3 text-right text-[12px] whitespace-nowrap text-muted">{ago(it.requested_at)}</td>
+    </tr>
+  );
+}
+
+/**
+ * Richiamo in «Da fare» per chi amministra un iter: quante approvazioni sono ferme, con il collegamento
+ * all'elenco. Il menu resta corto (menu-snello): la pagina si apre da qui. Niente di fermo, niente richiamo.
+ */
+export function ApprovazioniFermeNote() {
+  const t = useT();
+  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
+  const items = open.data?.items ?? [];
+  const stuck = items.filter((x) => x.why !== "waiting").length;
+  if (stuck === 0) return null;
+  return (
+    <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]" data-testid="ferme-richiamo">
+      <Link to="/approvazioni/ferme" className="font-semibold text-fg">{t("ferme.note", { stuck })}</Link>
+      <span className="text-muted"> · {t("ferme.note.hint")}</span>
+    </p>
+  );
+}
+
+export function ApprovazioniFerme() {
+  const t = useT();
+  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
+  const items = open.data?.items ?? [];
+  const stuck = items.filter((x) => x.why !== "waiting").length;
+  return (
+    <>
+      <PageHeader path={t("ferme.path")} title={t("ferme.title")} />
+      <div className="flex flex-col gap-3 px-4 pb-8 md:px-7">
+        <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("ferme.intro")}</p>
+        <ErrorNote error={open.error} />
+        {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { stuck, all: items.length })}</p>}
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse tabular">
+            <thead>
+              <tr className="label h-9 text-left">
+                <th scope="col" className="border-b-2 border-rule pr-3">ID</th>
+                <th scope="col" className="border-b-2 border-rule px-3">{t("ferme.col.request")}</th>
+                <th scope="col" className="border-b-2 border-rule px-3">{t("ferme.col.waiting")}</th>
+                <th scope="col" className="border-b-2 border-rule px-3">{t("ferme.col.why")}</th>
+                <th scope="col" className="border-b-2 border-rule pl-3 text-right">{t("ferme.col.since")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((it) => <Row key={it.request_id} it={it} />)}
+              {!open.isPending && !open.error && items.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-8 text-muted">{t("ferme.empty")}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}

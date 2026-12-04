@@ -342,7 +342,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const narrow = useNarrow();
   const readOnly = useReadOnlyReason(detail);
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
-  const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide));
+  const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide && !s.by_admin));
   // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
   const correction = useQuery({
     queryKey: ["element", key, "correzione"],
