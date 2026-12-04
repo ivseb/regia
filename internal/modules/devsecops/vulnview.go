@@ -305,10 +305,10 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	order := "f.due_at nulls last, case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.first_seen"
+	order := "f.due_at nulls last, case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.first_seen, f.cve, f.service_id::text, f.package"
 	switch fl.Sort {
 	case "severity":
-		order = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.due_at nulls last, f.first_seen"
+		order = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.due_at nulls last, f.first_seen, f.cve, f.service_id::text, f.package"
 	case "age":
 		order = "f.first_seen, f.cve"
 	case "application":

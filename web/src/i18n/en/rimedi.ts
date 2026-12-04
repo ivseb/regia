@@ -40,4 +40,6 @@ export default {
   "rimedi.cve_chiuse": "Vulnerabilities closed",
   "rimedi.altre_cve": { one: "and {count} more", other: "and {count} more" },
   "rimedi.pacchetti_di_sistema": "System packages involved",
+  // The same CVE on several packages of the same service: a single row.
+  "rimedi.stessa_cve": { one: "Same CVE in another package:", other: "Same CVE in {count} other packages:" },
 } satisfies Source;

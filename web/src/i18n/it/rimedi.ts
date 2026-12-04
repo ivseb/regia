@@ -40,4 +40,6 @@ export default {
   "rimedi.cve_chiuse": "Vulnerabilità chiuse",
   "rimedi.altre_cve": { one: "e altra {count}", other: "e altre {count}" },
   "rimedi.pacchetti_di_sistema": "Pacchetti di sistema coinvolti",
+  // La stessa CVE su più pacchetti dello stesso servizio: una riga sola.
+  "rimedi.stessa_cve": { one: "Stessa CVE in un altro pacchetto:", other: "Stessa CVE in altri {count} pacchetti:" },
 } satisfies Source;

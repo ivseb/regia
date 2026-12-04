@@ -42,6 +42,7 @@ import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulne
 import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
 import { Avviso } from "./vulnerabilita/Avviso";
 import { Rimedi } from "./vulnerabilita/Rimedi";
+import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRimedi";
 import { Campagne } from "./vulnerabilita/Campagne";
 import { campaignApi } from "../vulnCampaignApi";
 import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
@@ -279,8 +280,8 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">{tr("governance.vulnerabilities.stessa_vulnerabilita_altrove")}</span>
-                {x.others.map((o) => (
-                  <span key={o.id} className="text-[12.5px]">{o.application ?? o.service ?? "—"} <span className="text-muted">· {o.package} · {STAGE_NAME[o.stage]}</span></span>
+                {altroveRaggruppato(x.others).map((o) => (
+                  <span key={o.nome} className="text-[12.5px]">{o.nome} <span className="text-muted">· {o.packages.join(", ")}</span></span>
                 ))}
               </div>
             )}
@@ -290,7 +291,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 <Azioni ids={[id]} canSecure={canSecure} stage={CHIUSE.includes(x.stage) ? "closed" : "open"} current={x.stage} onDone={setMsg} />
               </div>
             )}
-            <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} />
+            <ProblemActions kind="finding" refKey={id} actions={canAct ? ["work_item"] : ["work_item", "exception"]} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="label text-muted">{tr("governance.vulnerabilities.storia")}</span>
@@ -379,7 +380,7 @@ function NotaAmbiente({ it, env }: { it: Item; env: string }) {
   );
 }
 
-function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, onOpen, env }: { it: Item; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; canSecure: boolean; narrow: boolean; open: boolean; onOpen: () => void; env: string }) {
+function Row({ it, altri, soon, selected, onSelect, canAct, canSecure, narrow, open, onOpen, env }: { it: Item; altri: Item[]; soon: number; selected: boolean; onSelect: () => void; canAct: boolean; canSecure: boolean; narrow: boolean; open: boolean; onOpen: () => void; env: string }) {
   return (
     <li className={`border-b border-hair ${selected ? "bg-sel" : ""}`}>
       <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2 gap-y-1 px-1 py-2.5 md:grid-cols-[22px_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1fr)_150px] md:gap-x-4">
@@ -397,6 +398,12 @@ function Row({ it, soon, selected, onSelect, canAct, canSecure, narrow, open, on
             <span className="font-medium">{it.package ?? "—"}</span> <span className="font-mono tabular text-muted">{it.version}</span>
             {it.fixed_in ? <span className="block text-ok">{tr("governance.vulnerabilities.correggi_con")}{" "}<span className="font-mono">{it.fixed_in}</span></span> : <span className="block text-muted">{tr("governance.devsecops.nessuna_correzione_disponibile")}</span>}
           </span>
+          {altri.length > 0 && (
+            <span className="mt-0.5 block min-w-0 break-words text-[12.5px] text-muted" data-testid="stessa-cve-altri-pacchetti">
+              {tr("rimedi.stessa_cve", { count: altri.length })}{" "}
+              <span className="font-medium text-fg">{altri.map((a) => a.package ?? "—").join(", ")}</span>
+            </span>
+          )}
           <Segni kev={it.kev} epss={it.epss} statement={it.statement} statementStatus={it.statement_status} />
           <PrAperta updates={it.updates} />
         </div>
@@ -784,7 +791,9 @@ export function VulnerabilitiesPage() {
   useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
   const items = list.data?.items ?? [];
   const perRimedio = raggruppa === "rimedio" && stage === "open";
-  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
+  const righe = useMemo(() => accorpaStessaCVE(items), [items]);
+  const toggleGruppo = (ids: string[]) => setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
   const filtered = !!(team || app || sevs.length || text || mine || kev);
   const pickGroup = (kind: "team" | "app", g: Group) => {
@@ -1079,8 +1088,8 @@ export function VulnerabilitiesPage() {
               </p>
             )}
             <ul className="m-0 flex list-none flex-col p-0">
-              {items.map((it) => (
-                <Row key={it.id} it={it} soon={soon} selected={sel.includes(it.id)} onSelect={() => toggle(it.id)} canAct={!!d?.can_act} canSecure={!!d?.can_secure} narrow={narrow}
+              {righe.map(({ principale: it, altri }) => (
+                <Row key={it.id} it={it} altri={altri} soon={soon} selected={[it, ...altri].every((x) => sel.includes(x.id))} onSelect={() => toggleGruppo([it, ...altri].map((x) => x.id))} canAct={!!d?.can_act} canSecure={!!d?.can_secure} narrow={narrow}
                   open={openId === it.id} onOpen={() => setOpenId((o) => (o === it.id ? null : it.id))} env={env} />
               ))}
             </ul>
