@@ -14,6 +14,7 @@ import { tr, type Key } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { PREP_STEPS, paginaIntegrazione, prepareApi, riepilogo, type PrepApp, type PrepFacts, type PrepService, type PrepState, type PrepStep, type PrepStepKey, type PrepView } from "../../prepareApi";
 import { day } from "./parti";
+import { OP_KIND_NAME } from "./Operazioni";
 
 const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "bg-flag", na: "bg-hair" };
 
@@ -51,8 +52,13 @@ function servizioDel(app: PrepApp, s: PrepStep): PrepService {
 function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
   const repo = f.connector_repository || "—";
   const periodic = f.last_periodic_scan_at;
+  // Per le azioni il motivo è quello del tipo più indietro: si nomina quale (o quali) dei due.
+  const azioni = (["rescan", "prepare_fix"] as const)
+    .filter((k) => f[k] === s.reason)
+    .map((k) => `«${OP_KIND_NAME[k]}»`)
+    .join(tr("prepara.motivo.actions.e"));
   // Il motivo viene dal server (prepare.go, PrepareStep.Reason): le chiavi sono nel catalogo.
-  return tr(`prepara.motivo.${s.key}.${s.reason}` as Key, { repo, day: day(periodic), days: recentDays });
+  return tr(`prepara.motivo.${s.key}.${s.reason}` as Key, { repo, day: day(periodic), days: recentDays, azioni });
 }
 
 /** Il collegamento alla pagina di un'integrazione, sulla scheda dei repository. */
