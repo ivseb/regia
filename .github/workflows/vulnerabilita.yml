@@ -1,0 +1,42 @@
+name: vulnerabilità
+
+# SBOM e analisi delle vulnerabilità dell'immagine pubblicata (ghcr.io/ivseb/regia), inviati
+# all'istanza Home lab di Regia con il workflow riusabile di ivseb/regia-pipeline: dopo il
+# rilascio (quando release ha pubblicato l'immagine), ogni settimana sulla versione in uso (le CVE
+# nuove escono dopo il rilascio), e quando lo chiede Regia stessa («Rilancia l'analisi»: Regia
+# avvia questo workflow con la sua GitHub App e gli input qui sotto).
+on:
+  workflow_run:
+    workflows: ["release"]
+    types: [completed]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      regia_operation: { type: string, required: false }
+      cve: { type: string, required: false }
+      package: { type: string, required: false }
+      fix_branch: { type: string, required: false }
+      environment: { type: string, required: false }
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilita:
+    # Dopo release solo per un tag vX.Y.Z, non per le prove a vuoto lanciate a mano.
+    if: >-
+      github.repository == 'ivseb/regia' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch, 'v')))
+    uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@v1.1
+    with:
+      service: regia
+      regia-url: https://mytrack.sbhouse.it
+      image: ghcr.io/ivseb/regia
+      version: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || '' }}
+      regia-operation: ${{ inputs.regia_operation }}
+    secrets:
+      regia-token: ${{ secrets.REGIA_TOKEN }}
