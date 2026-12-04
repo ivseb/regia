@@ -361,6 +361,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+b+"/users/{owner}", s.authed(true, s.owner("User")))
 	mux.HandleFunc("GET "+b+"/orgs/{owner}/repos", s.authed(true, s.ownerRepos("Organization")))
 	mux.HandleFunc("GET "+b+"/users/{owner}/repos", s.authed(true, s.ownerRepos("User")))
+	mux.HandleFunc("GET "+b+"/installation/repositories", s.authed(true, s.installationRepos))
 	mux.HandleFunc("GET "+b+"/user", s.authed(true, s.user))
 	mux.HandleFunc("GET "+b+"/user/repos", s.authed(true, s.userRepos))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}", s.authed(true, s.repo))
@@ -629,6 +630,28 @@ func (s *Server) ownerRepos(kind string) http.HandlerFunc {
 		s.mu.Unlock()
 		paginate(w, r, items)
 	}
+}
+
+// installationRepos elenca i repository dell'installazione (solo con il token di una
+// installazione): qui tutti, privati compresi, come una App installata su «All repositories».
+func (s *Server) installationRepos(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	if _, ok := s.tokens[bearer(r)]; !ok {
+		s.mu.Unlock()
+		jsonError(w, http.StatusForbidden, "This endpoint requires an installation access token")
+		return
+	}
+	names := make([]string, 0, len(s.repos))
+	for full := range s.repos {
+		names = append(names, full)
+	}
+	sort.Strings(names)
+	items := make([]map[string]any, 0, len(names))
+	for _, n := range names {
+		items = append(items, s.repoJSON(s.repos[n], r.Host))
+	}
+	s.mu.Unlock()
+	writeJSON(w, map[string]any{"total_count": len(items), "repositories": items})
 }
 
 // user è l'utente del token personale; il token di una installazione non ne ha uno.

@@ -292,4 +292,16 @@ func TestUserOwnerPrivateRepos(t *testing.T) {
 	if got := strings.Join(list("ghp_terzo"), ","); got != "ivan/pubblico" {
 		t.Fatalf("token di un altro utente: %q", got)
 	}
+	// Con una GitHub App installata sull'account: l'elenco dell'installazione, privati compresi,
+	// solo di quell'account.
+	var viaApp []string
+	if err := appClient(t, fg, hs.URL, ghapi.NewTokenCache(), &sleeper{}).OwnerRepos(context.Background(), "ivan", func(r ghapi.Repo) error {
+		viaApp = append(viaApp, r.FullName)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(viaApp, ","); got != "ivan/privato,ivan/pubblico" {
+		t.Fatalf("GitHub App sull'account utente: %q", got)
+	}
 }

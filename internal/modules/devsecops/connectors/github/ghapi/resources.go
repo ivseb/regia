@@ -214,6 +214,21 @@ func (c *Client) OwnerRepos(ctx context.Context, owner string, each func(Repo) e
 		}
 		return false, each(r)
 	}
+	if c.o.Auth.Mode == "app" {
+		// Con una GitHub App l'elenco giusto è quello dell'installazione: i repository scelti,
+		// privati compresi. Su un account utente /users/{u}/repos darebbe solo i pubblici.
+		prefix := strings.ToLower(owner) + "/"
+		return c.paginate(ctx, "/installation/repositories", nil, "repositories", 100, func(raw json.RawMessage) (bool, error) {
+			var r Repo
+			if err := json.Unmarshal(raw, &r); err != nil {
+				return true, err
+			}
+			if !strings.HasPrefix(strings.ToLower(r.FullName), prefix) {
+				return false, nil
+			}
+			return false, each(r)
+		})
+	}
 	err := c.paginate(ctx, "/orgs/"+esc(owner)+"/repos", url.Values{"type": {"all"}, "sort": {"full_name"}}, "", 100, fn)
 	if IsNotFound(err) {
 		// Per un utente /users/{u}/repos dà solo i repository pubblici, anche al proprietario.
