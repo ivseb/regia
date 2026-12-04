@@ -117,7 +117,7 @@ func TestRiprendiRichiestaRitirata(t *testing.T) {
 		t.Fatalf("offerta al richiedente: %v", o)
 	}
 	// Chi può ritirare può riprendere: il richiedente e lo sponsor («Ritira»), il demand manager e il PMO
-	// («Ritira su richiesta del richiedente», seconda ondata).
+	// («Ritira» su richiesta del richiedente, seconda ondata).
 	if r := list(o["roles"]); len(r) != 4 || r[0] != "requester" || r[1] != "sponsor" || r[2] != "demand_manager" || r[3] != "pmo" {
 		t.Fatalf("ruoli di «Riprendi»: %v (attesi quelli dei passaggi verso Ritirata)", r)
 	}

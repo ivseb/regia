@@ -73,8 +73,10 @@ export async function memberId(req: APIRequestContext, name: string): Promise<st
 /** Nuova richiesta (come chi possiede req), inviata salvo send: false. */
 export async function newRequest(req: APIRequestContext, title: string, opts: { send?: boolean; fields?: Record<string, unknown>; extra?: Record<string, unknown> } = {}) {
   const sponsor = await memberId(req, "Marta Ferri");
+  // Il processo di partenza delle organizzazioni nuove chiede, per inviare, la descrizione e l'unità richiedente.
+  const units = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/org/units");
   const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-    title, description: "Richiesta creata dai test end-to-end.", sponsor_id: sponsor, fields: { urgenza: "Media", ...opts.fields }, ...opts.extra,
+    title, description: "Richiesta creata dai test end-to-end.", requesting_unit_id: units.items[0]?.id, sponsor_id: sponsor, fields: { urgenza: "Media", ...opts.fields }, ...opts.extra,
   });
   if (opts.send !== false) await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   const d = await call<{ element: { key: string } }>(req, "GET", `/api/v1/elements/${c.id}`);
@@ -124,6 +126,25 @@ export async function scegli(trigger: Locator, voce: string | RegExp | { value: 
     await o.first().click();
   }
   await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+/**
+ * Nel portale, se il passo corrente chiede l'unità richiedente (obbligatoria all'invio nelle organizzazioni
+ * nuove) e non è già scelta, sceglie la prima della lista. Nessun effetto negli altri passi.
+ */
+export async function compilaUnita(page: Page) {
+  const unita = page.getByRole("combobox", { name: /Per quale unità/ });
+  // Il passo si disegna un attimo dopo il titolo: si aspetta il selettore, se c'è.
+  const c = await unita.waitFor({ state: "visible", timeout: 2500 }).then(() => true, () => false);
+  if (!c || (await unita.getAttribute("data-value"))) return;
+  await scegli(unita, { index: 1 });
+}
+
+/** Un'unità richiedente del tenant (la crea se non ce n'è), per le richieste da inviare: serve un amministratore. */
+export async function unitaRichiedente(admin: APIRequestContext): Promise<string> {
+  const { items } = await call<{ items: { id: string }[] }>(admin, "GET", "/api/v1/org/units");
+  if (items[0]) return items[0].id;
+  return (await call<{ id: string }>(admin, "POST", "/api/v1/org/units", { name: "Area dei test" })).id;
 }
 
 /** Valore scelto di un selettore comune (al posto di `toHaveValue`/`inputValue`). */

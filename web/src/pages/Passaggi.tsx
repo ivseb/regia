@@ -29,7 +29,10 @@ function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string
   const phase = nm(t.to);
   if (t.back) return tr("accordatura2.a.back.resume", { phase });
   if (t.confirm === "reject") return tr("accordatura2.a.back.reject");
-  if (target?.category === "cancelled") return tr("accordatura2.a.back.close");
+  if (target?.category === "cancelled") {
+    // «Ritira»: la chiude su richiesta di chi l'ha chiesta (non una chiusura senza esito qualunque).
+    return /^(ritira|withdraw)$/i.test(t.label.trim()) ? tr("aperti.b.back.withdraw") : tr("accordatura2.a.back.close");
+  }
   if (target?.category === "done") return null;
   const cur = detail.element.state_category;
   if (cur === "done" || cur === "cancelled") return null;

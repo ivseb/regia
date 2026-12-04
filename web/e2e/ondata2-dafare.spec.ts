@@ -363,7 +363,8 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
     const simili = page.getByRole("region", { name: "Richieste simili già aperte" });
     await expect(simili).toBeVisible();
     await expect(simili.getByRole("link", { name: new RegExp(existing.key) })).toBeVisible();
-    // L'unità è già scelta.
+    // L'unità è già scelta; la descrizione è obbligatoria all'invio.
+    await page.getByRole("textbox", { name: /Raccontaci il bisogno/ }).fill("Un bisogno scritto dal test.");
     await page.getByRole("button", { name: "Avanti" }).click();
     await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /Per quale unità/ })).toHaveAttribute("data-value", unit.id);

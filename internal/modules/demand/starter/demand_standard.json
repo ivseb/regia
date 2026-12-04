@@ -283,7 +283,7 @@
           "Sospesa"
         ],
         "to": "Triage",
-        "label": "Riprendi",
+        "label": "Riprendi il lavoro",
         "roles": [
           "demand_manager",
           "pmo",
@@ -321,7 +321,7 @@
           "Prioritizzazione"
         ],
         "to": "Ritirata",
-        "label": "Ritira su richiesta del richiedente",
+        "label": "Ritira",
         "roles": [
           "demand_manager",
           "pmo"

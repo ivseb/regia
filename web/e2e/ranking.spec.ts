@@ -1,7 +1,7 @@
 // Portafoglio: il cursore del budget sposta la linea di taglio e aggiorna dentro, impegnato
 // e residuo; la simulazione si annulla senza salvare. Il vecchio indirizzo /graduatoria porta qui.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, uniq } from "./fixtures";
+import { apiAs, call, login, uniq, unitaRichiedente } from "./fixtures";
 
 // Le due prove usano lo stesso tenant «altro»: una dopo l'altra, per non contarsi le richieste a vicenda.
 test.describe.configure({ mode: "serial" });
@@ -13,9 +13,11 @@ const keur = (s: string) => Number(s.replace(/[^\d,]/g, "").replace(",", "."));
 // creano richieste) con tre richieste proprie, di costo noto: 100, 250 e 150 k€.
 test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwright, baseURL }) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
+  // L'unità richiedente serve per inviare nelle organizzazioni nuove.
+  const unitId = await unitaRichiedente(req);
   for (const [name, cents] of [["Prima", 10_000_000], ["Seconda", 25_000_000], ["Terza", 15_000_000]] as const) {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-      title: uniq(`${name} richiesta in classifica`), description: "Richiesta creata dai test end-to-end.", sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+      title: uniq(`${name} richiesta in classifica`), description: "Richiesta creata dai test end-to-end.", requesting_unit_id: unitId, sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
     });
     await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, { estimate_low_cents: cents, estimate_high_cents: cents });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
@@ -68,9 +70,11 @@ test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwri
 // Le richieste si spostano a mano dalla classifica del Portafoglio, con una motivazione.
 test("portafoglio: sposta una richiesta di una posizione con motivazione", async ({ page, playwright, baseURL }) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
+  // L'unità richiedente serve per inviare nelle organizzazioni nuove.
+  const unitId = (await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/org/units")).items[0]?.id;
   for (const name of ["Alfa", "Beta"]) {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-      title: uniq(`${name} da spostare`), description: "Richiesta creata dai test end-to-end.", sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+      title: uniq(`${name} da spostare`), description: "Richiesta creata dai test end-to-end.", requesting_unit_id: unitId, sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
     });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   }

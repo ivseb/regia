@@ -7,7 +7,7 @@
 // Anche a 375 px, con axe. Fornitore finto, in un'organizzazione creata apposta.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login } from "./fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, unitaRichiedente } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -27,8 +27,9 @@ let TENANT = "";
 const TEXT = "Vogliamo alzare la sicurezza informatica del modulo pagamenti contro le frodi.";
 
 /** Il richiedente invia una richiesta dal portale (bozza e invio, come il form). */
-async function submit(req: APIRequestContext, title: string): Promise<string> {
-  const d = await call<{ id: string }>(req, "POST", "/api/v1/portal/drafts", { type: "business_request", title, data: { description: TEXT } });
+async function submit(req: APIRequestContext, title: string, unit: string): Promise<string> {
+  // Nelle organizzazioni nuove l'unità richiedente è obbligatoria all'invio.
+  const d = await call<{ id: string }>(req, "POST", "/api/v1/portal/drafts", { type: "business_request", title, data: { description: TEXT, requesting_unit_id: unit } });
   return (await call<{ key: string }>(req, "POST", `/api/v1/portal/drafts/${d.id}/submit`)).key;
 }
 
@@ -77,7 +78,9 @@ test.describe("Analisi all'invio della richiesta", () => {
 
   test("dal portale: il richiedente non vede niente, chi analizza accetta la categoria", async ({ page, playwright, baseURL }) => {
     const { req: rich } = await apiAs(playwright, baseURL!, "richiedente", TENANT);
-    const key = await submit(rich, "Pagamenti più sicuri contro le frodi");
+    const { req: adm } = await apiAs(playwright, baseURL!, "admin", TENANT);
+    const key = await submit(rich, "Pagamenti più sicuri contro le frodi", await unitaRichiedente(adm));
+    await adm.dispose();
     // Il richiedente non legge l'esito né le proposte.
     expect((await rich.get(`/api/v1/demand/requests/${key}/ai-intake`)).status()).toBe(403);
     expect((await rich.get(`/api/v1/demand/requests/${key}/ai-impacts`)).status()).toBe(403);
@@ -124,7 +127,9 @@ test.describe("Analisi all'invio della richiesta", () => {
 
   test("a 375 px l'analisi all'invio non scorre in orizzontale e passa axe", async ({ page, playwright, baseURL }) => {
     const { req: rich } = await apiAs(playwright, baseURL!, "richiedente", TENANT);
-    const key = await submit(rich, "Pagamenti sicuri anche di notte");
+    const { req: adm } = await apiAs(playwright, baseURL!, "admin", TENANT);
+    const key = await submit(rich, "Pagamenti sicuri anche di notte", await unitaRichiedente(adm));
+    await adm.dispose();
     await rich.dispose();
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);

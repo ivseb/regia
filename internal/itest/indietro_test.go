@@ -158,13 +158,13 @@ func TestTornareIndietro(t *testing.T) {
 	}
 	// Sospeso da In pianificazione, «Riprendi» torna In pianificazione (non In esecuzione).
 	move(admin, pk, "Sospeso", "in attesa del budget", http.StatusOK)
-	if tr := passage(admin, pk, "Riprendi"); tr == nil || tr["to"] != "In pianificazione" || tr["back"] != true {
+	if tr := passage(admin, pk, "Riprendi il lavoro"); tr == nil || tr["to"] != "In pianificazione" || tr["back"] != true {
 		t.Fatalf("«Riprendi» deve tornare In pianificazione: %v", tr)
 	}
 	move(admin, pk, "In pianificazione", "", http.StatusOK)
 	move(admin, pk, "In esecuzione", "", http.StatusOK)
 	move(admin, pk, "Sospeso", "pausa estiva", http.StatusOK)
-	if tr := passage(admin, pk, "Riprendi"); tr == nil || tr["to"] != "In esecuzione" {
+	if tr := passage(admin, pk, "Riprendi il lavoro"); tr == nil || tr["to"] != "In esecuzione" {
 		t.Fatalf("sospeso in esecuzione, «Riprendi» torna In esecuzione: %v", tr)
 	}
 	// Non si può forzare la fase di riserva al posto di quella da cui era sospeso.
@@ -178,14 +178,14 @@ func TestTornareIndietro(t *testing.T) {
 	move(dm, rk, "Valutazione", "", http.StatusOK)
 	setRole(rk, "sponsor", sp)
 	// Il demand manager ritira su domanda del richiedente, con la motivazione (F14).
-	if tr := passage(dm, rk, "Ritira su richiesta del richiedente"); tr == nil || tr["to"] != "Ritirata" || tr["comment_required"] != true {
+	if tr := passage(dm, rk, "Ritira"); tr == nil || tr["to"] != "Ritirata" || tr["comment_required"] != true {
 		t.Fatalf("ritiro su richiesta del richiedente: %v", tr)
 	}
-	if tr := passage(req, rk, "Ritira su richiesta del richiedente"); tr != nil {
+	if tr := passage(req, rk, "Ritira"); tr != nil {
 		t.Fatalf("il richiedente non ritira da sé dopo la presa in carico: %v", tr)
 	}
 	move(sp, rk, "Sospesa", "in attesa del budget dell'anno prossimo", http.StatusOK)
-	if tr := passage(sp, rk, "Riprendi"); tr == nil || tr["to"] != "Valutazione" || tr["back"] != true {
+	if tr := passage(sp, rk, "Riprendi il lavoro"); tr == nil || tr["to"] != "Valutazione" || tr["back"] != true {
 		t.Fatalf("lo sponsor riprende e torna in Valutazione: %v", tr)
 	}
 	// La correzione del demand manager: Sospesa è fuori percorso, si torna in una fase attraversata.
@@ -202,6 +202,7 @@ func TestTornareIndietro(t *testing.T) {
 		m := obj(tr)
 		if slices.Contains(list(m["from"]), any("Sospesa")) {
 			delete(m, "back")
+			m["label"] = "Riprendi" // il nome di prima: le organizzazioni esistenti lo tengono
 			m["roles"] = []string{"demand_manager"}
 		}
 	}

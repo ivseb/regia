@@ -285,7 +285,7 @@ function StepRow({ step, withdrawn, onDone }: { step: Step; withdrawn: boolean; 
               <button className="btn touch-44" onClick={() => setMode("deferred")}>{t("lavoro.elementsections.defer")}</button>
               <button className="btn btn-danger touch-44" onClick={() => setMode("rejected")}>{t("lavoro.elementsections.reject")}</button>
             </div>
-            <p className="m-0 max-w-2xl text-[12px] text-muted">{t("accordatura2.a.deferExplain")}</p>
+            <p className="m-0 max-w-2xl text-[12px] text-muted">{t("aperti.b.rinvia.approvazione")}</p>
             </div>
           ) : (
             <form

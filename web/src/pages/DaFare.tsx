@@ -385,7 +385,14 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
 function OutcomeNote({ d, choice }: { d: TodoDecision; choice: Decision }) {
   const t = useT();
   const to = choice === "rejected" ? d.to_reject : choice === "deferred" ? d.to_defer : d.to_approve;
-  if (d.approval_subject !== "stage_gate") return null;
+  if (d.approval_subject !== "stage_gate") {
+    // Fuori dallo stage-gate «Rinvia» non dice da solo cosa succede: lo si scrive.
+    return choice === "deferred" ? (
+      <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
+        {t("aperti.b.rinvia.approvazione")}
+      </p>
+    ) : null;
+  }
   const text = to
     ? choice === "rejected"
       ? t("accordatura.c.dafare.esito.reject", { phase: to })

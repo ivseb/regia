@@ -5,10 +5,12 @@ package i18n
 // stesse righe di names_en.go.
 func init() {
 	for it, en := range map[string]string{
-		"Ritira su richiesta del richiedente": "Withdraw at the requester's request",
-		"Riapri l'incidente":                  "Reopen the incident",
-		"Riapri lo sprint":                    "Reopen the sprint",
-		"Ripristina come bozza":               "Restore as draft",
+		"Ritira":                  "Withdraw",
+		"Descrizione del bisogno": "Description of the need",
+		"Riprendi il lavoro":      "Resume the work",
+		"Riapri l'incidente":      "Reopen the incident",
+		"Riapri lo sprint":        "Reopen the sprint",
+		"Ripristina come bozza":   "Restore as draft",
 	} {
 		if _, ok := namesEn[it]; !ok {
 			namesEn[it] = en

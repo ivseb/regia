@@ -80,7 +80,7 @@ export default {
   "lavoro.governance.noStep": "There is no board approval step on this request: the decision stays in the meeting record.",
   "lavoro.governance.approve": "Approve",
   "lavoro.governance.withConditions": "With conditions",
-  "lavoro.governance.defer": "Defer",
+  "lavoro.governance.defer": "Defer to the next session",
   "lavoro.governance.reject": "Reject",
   "lavoro.governance.acknowledge": "Acknowledge",
   "lavoro.governance.noQuorum": "Quorum not reached: you can only acknowledge.",

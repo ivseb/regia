@@ -13,7 +13,7 @@ import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalRe
 import { useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
-import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
@@ -476,7 +476,10 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
   const cur = steps[step].key;
   const stepView = cur.startsWith("passo-") ? entry.steps[Number(cur.slice(6))] : undefined;
   const anyIncomplete = entry.steps.some((s) => stepIncomplete(entry, s, f, custom, facts));
-  const canNext = cur === "cosa" ? f.title.trim().length > 0 : stepView ? !stepIncomplete(entry, stepView, f, custom, facts) : true;
+  // Obbligatorie all'invio (le chiede il processo): non si invia lo stesso, si dice cosa manca e si porta al campo.
+  const blockers = requiredForSend(entry, f);
+  const blockedNow = blockers.length > 0;
+  const canNext = cur === "cosa" ? f.title.trim().length > 0 && !blockers.includes("need") : stepView ? !stepIncomplete(entry, stepView, f, custom, facts) : true;
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // Descrizione o unità mancanti non bloccano (gli obblighi sono quelli dell'organizzazione), ma prima dell'invio si chiede conferma.
   const missing = missingForSend(entry, f);
@@ -512,7 +515,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
           onSubmit={(e) => {
             e.preventDefault();
             if (cur === "invio") {
-              if (!anyIncomplete) guard(() => (edit ? update : send).mutate());
+              if (!anyIncomplete && (edit || !blockedNow)) guard(() => (edit ? update : send).mutate());
             } else if (canNext) go(step + 1);
           }}
         >
@@ -523,7 +526,22 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
           {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}
           {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} />}
-          {cur === "invio" && anyIncomplete && <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">{t("lavoro.catalogo.missing")}</p>}
+          {cur === "invio" && blockedNow && (
+            <div role="alert" className="flex flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="portale-obbligatori">
+              <p className="m-0 font-semibold">
+                {t("accordatura.c.portale.mancano", { cosa: blockers.map((m) => (m === "need" ? entry.desc_label || t("lavoro.portal.sumNeed") : t("lavoro.portal.sumUnit"))).join(", ") })}
+              </p>
+              <p className="m-0 text-muted">{t("aperti.b.portale.obbligatori")}</p>
+              <div className="flex flex-wrap gap-2">
+                {blockers.map((m) => (
+                  <button key={m} type="button" className="btn" onClick={() => go(stepOfMissing(entry, m))}>
+                    {t("aperti.b.portale.vaiAl", { cosa: m === "need" ? entry.desc_label || t("lavoro.portal.sumNeed") : t("lavoro.portal.sumUnit") })}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {cur === "invio" && anyIncomplete && !blockedNow && <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">{t("lavoro.catalogo.missing")}</p>}
           {cur === "invio" && ask && (
             <div role="alertdialog" aria-labelledby="mancano-titolo" className="flex flex-col gap-3 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4">
               <p id="mancano-titolo" className="m-0 font-semibold">
@@ -531,7 +549,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
               </p>
               <p className="m-0 text-[13px] text-muted">{t("accordatura.c.portale.chiLaRiceve")}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary" onClick={() => { setAsk(null); go(missing.includes("need") ? 0 : 1 + entry.steps.findIndex((x) => x.fields.some((y) => y.std && y.key === "requesting_unit_id"))); }}>
+                <button type="button" className="btn btn-primary" onClick={() => { setAsk(null); go(stepOfMissing(entry, missing[0])); }}>
                   {t("accordatura.c.portale.completa")}
                 </button>
                 <button type="button" className="btn" onClick={() => { const fn = ask; setAsk(null); fn(); }}>
@@ -554,7 +572,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={updateAndSend.isPending || update.isPending || !f.title.trim() || anyIncomplete}
+                    disabled={updateAndSend.isPending || update.isPending || !f.title.trim() || anyIncomplete || blockedNow}
                     onClick={() => guard(() => updateAndSend.mutate())}
                   >
                     {updateAndSend.isPending ? t("lavoro.portal.sending") : t("portale.ritorno.saveAndSend", { label: edit.send.label.toLocaleLowerCase() })}
@@ -565,7 +583,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
                 </button>
               </>
             ) : cur === "invio" ? (
-              <button className="btn btn-primary" disabled={send.isPending || !f.title.trim() || anyIncomplete}>
+              <button className="btn btn-primary" disabled={send.isPending || !f.title.trim() || anyIncomplete || blockedNow}>
                 {send.isPending ? t("lavoro.portal.sending") : t("lavoro.portal.send")}
               </button>
             ) : (

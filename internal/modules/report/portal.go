@@ -1315,6 +1315,17 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	// Descrizione e unità richiedente: obbligatorie all'invio se il processo in vigore le chiede (organizzazioni nuove).
+	need, err := s.eng.FactsRequiredOnSend(ctx, tx, d.Type)
+	if err != nil {
+		return nil, err
+	}
+	if need["descrizione"] && strings.TrimSpace(desc) == "" {
+		return nil, engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": entryDescLabel(entry)}, "il campo «%s» è obbligatorio", entryDescLabel(entry))
+	}
+	if unit, _ := d.Data["requesting_unit_id"].(string); need["unita"] && slices.Contains(pt.Standard, "requesting_unit_id") && strings.TrimSpace(unit) == "" {
+		return nil, engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": "Unità richiedente"}, "il campo «%s» è obbligatorio", "Unità richiedente")
+	}
 	var el *engine.Element
 	if d.Type == requestType {
 		if dm == nil {
