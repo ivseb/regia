@@ -10,9 +10,13 @@ import (
 // ricava dalle versioni dei finding e dal package URL del componente.
 
 // versionParts scompone una versione in numeri (1.2.3 → [1 2 3]) e in un resto di prerilascio
-// («-rc.1», «.beta»). Un prefisso «v» e i metadati di build (+…) non contano.
+// («-rc.1», «.beta»). Un prefisso «v» o «go» e i metadati di build (+…) non contano.
 func versionParts(v string) (nums []int, pre string) {
 	v = strings.TrimSpace(v)
+	// La libreria standard di Go si presenta come «go1.25.0».
+	if rest, ok := strings.CutPrefix(v, "go"); ok && rest != "" && rest[0] >= '0' && rest[0] <= '9' {
+		v = rest
+	}
 	v = strings.TrimPrefix(strings.TrimPrefix(v, "v"), "V")
 	if i := strings.IndexByte(v, '+'); i >= 0 {
 		v = v[:i]

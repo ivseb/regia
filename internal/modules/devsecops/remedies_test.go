@@ -137,3 +137,17 @@ func TestGroupRemedies(t *testing.T) {
 		t.Fatalf("ordine: %s ... %s", items[0].Kind, items[len(items)-1].Kind)
 	}
 }
+
+// La libreria standard di Go arriva come «go1.25.0»: il salto si classifica e l'obiettivo resta
+// sulla linea più vicina che chiude la vulnerabilità.
+func TestVersioniDiGo(t *testing.T) {
+	if got := targetFor("go1.25.0", "1.25.5, 1.26.2, 1.27.4"); got != "1.25.5" {
+		t.Fatalf("obiettivo per go1.25.0: %q", got)
+	}
+	if j, _ := versionJump("go1.25.0", "1.25.5"); j != JumpPatch {
+		t.Fatalf("salto da go1.25.0 a 1.25.5: %q", j)
+	}
+	if compareVersions("go1.25.0", "1.24.9") <= 0 {
+		t.Fatal("go1.25.0 deve stare sopra 1.24.9")
+	}
+}
