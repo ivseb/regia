@@ -57,7 +57,9 @@ dora = dora[0]["key"] if dora else "CHG0041011"
 
 now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 def at(days, hour=10):
-    return (now - dt.timedelta(days=days)).replace(hour=hour, minute=0, second=0).isoformat().replace("+00:00", "Z")
+    # Mai nel futuro: di mattina presto «oggi alle 7» verrebbe mostrato come «tra un'ora».
+    when = min((now - dt.timedelta(days=days)).replace(hour=hour, minute=0, second=0), now - dt.timedelta(minutes=5))
+    return when.isoformat().replace("+00:00", "Z")
 
 # servizio, applicazione (codice), repository, componenti (nome, versione, ecosistema)
 services = {
