@@ -86,3 +86,60 @@ test("portafoglio: sposta una richiesta di una posizione con motivazione", async
   const rows = page.locator("[data-cabina-ranking] tbody tr[data-pos]");
   await expect(rows.first()).toContainText(second);
 });
+
+// Riordino con il mouse: la riga si trascina dalla maniglia e porta allo stesso riquadro di conferma
+// delle frecce; un rilascio che non rispetta gli obblighi normativi non sposta nulla e dice perché.
+test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle frecce", async ({ page, playwright, baseURL }) => {
+  const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
+  const mk = async (title: string, mandatory = false) => {
+    const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
+      title: uniq(title), description: "Richiesta creata dai test end-to-end.", sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+    });
+    if (mandatory) await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, { driver: "regulatory", is_mandatory: true, reason: "Obbligo di legge per la prova" });
+    await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
+  };
+  await mk("Trascina obbligo normativo", true);
+  await mk("Trascina libera uno");
+  await mk("Trascina libera due");
+  type Item = { key: string; is_mandatory: boolean };
+  const get = async () => (await call<{ ranking: { items: Item[] } }>(req, "GET", "/api/v1/portfolio/cabina")).ranking.items;
+  const before = await get();
+  await req.dispose();
+  const mandatory = before.filter((i) => i.is_mandatory);
+  const free = before.filter((i) => !i.is_mandatory);
+  expect(mandatory.length).toBeGreaterThan(0);
+  expect(free.length).toBeGreaterThan(1);
+
+  await login(page, "admin", "altro");
+  await page.goto("/cabina");
+  const rows = page.locator("[data-cabina-ranking] tbody tr[data-pos]");
+  const order = async () => rows.evaluateAll((trs) => trs.map((r) => r.querySelector("a.font-medium")?.closest("td")?.querySelector("span.font-mono")?.textContent ?? ""));
+  const rowOf = (key: string) => rows.filter({ has: page.locator(`a[href="/e/${key}"]`) });
+  const handleOf = (key: string) => rowOf(key).locator("[data-drag-handle]");
+  await expect(rows).toHaveCount(before.length);
+  expect(await order()).toEqual(before.map((i) => i.key));
+
+  // Rilascio non permesso: una richiesta non obbligatoria sopra un obbligo normativo.
+  const mover = free[0];
+  await handleOf(mover.key).dragTo(rowOf(mandatory[mandatory.length - 1].key));
+  await expect(page.locator("[data-drag-refused]")).toContainText("non può salire sopra uno di essi");
+  await expect(page.getByLabel(/Motivazione/)).toHaveCount(0);
+  expect(await order()).toEqual(before.map((i) => i.key));
+
+  // Rilascio permesso: una posizione più in basso, tra le non obbligatorie. Il riquadro è già compilato con le due posizioni.
+  const target = free[1];
+  await handleOf(mover.key).dragTo(rowOf(target.key));
+  await expect(page.locator("[data-drag-refused]")).toHaveCount(0);
+  const fromPos = before.findIndex((i) => i.key === mover.key) + 1;
+  const toPos = before.findIndex((i) => i.key === target.key) + 1;
+  const panel = page.locator("form").filter({ has: page.getByLabel(/Motivazione/) });
+  await expect(panel).toContainText(mover.key);
+  await expect(panel).toContainText(String(fromPos));
+  await expect(panel).toContainText(String(toPos));
+  await page.getByLabel(/Motivazione/).fill("Trascinata dal comitato");
+  await page.getByRole("button", { name: /Conferma/ }).click();
+  await expect(page.getByLabel(/Motivazione/)).toHaveCount(0);
+  const after = before.map((i) => i.key).filter((k) => k !== mover.key);
+  after.splice(toPos - 1, 0, mover.key);
+  await expect.poll(order).toEqual(after);
+});

@@ -129,11 +129,11 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
                     <td className="py-1 pr-2">
                       {c.category} <span className="font-mono text-[10.5px] text-muted uppercase">{c.nature}</span>
                     </td>
-                    <td className="px-2 py-1 text-right font-mono">{money(c.budget_cents, cur)}</td>
+                    <td className="px-2 py-1 text-right font-mono">{money(c.budget_cents, cur, true)}</td>
                     <td className={`px-2 py-1 text-right font-mono ${c.budget_cents > 0 && c.actual_cents > c.budget_cents ? "text-danger" : ""}`}>
-                      {money(c.actual_cents, cur)}
+                      {money(c.actual_cents, cur, true)}
                     </td>
-                    <td className="hidden py-1 pl-2 text-right font-mono sm:table-cell">{money(c.committed_cents, cur)}</td>
+                    <td className="hidden py-1 pl-2 text-right font-mono sm:table-cell">{money(c.committed_cents, cur, true)}</td>
                   </tr>
                 ))}
               </tbody>

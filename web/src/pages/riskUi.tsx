@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import type { Band, Cell, Matrix, Ref, Score, Tone } from "../riskApi";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
+import { moneyExact } from "../money";
 
 /** Colore del tono del tema (le fasce non hanno colori propri: decide il tema attivo). */
 const TONE_VAR: Record<Tone, string> = { ok: "var(--ok)", neutral: "var(--muted)", accent: "var(--accent)", danger: "var(--danger)" };
@@ -258,6 +259,5 @@ export function hasPerm(perms: string[], p: string): boolean {
 }
 
 export function euroCents(c: number | null | undefined): string {
-  if (c == null) return "—";
-  return (c / 100).toLocaleString(loc(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  return moneyExact(c);
 }

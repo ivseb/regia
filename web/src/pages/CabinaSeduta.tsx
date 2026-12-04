@@ -7,7 +7,8 @@ import { fmtDate, fmtDateTime, fmtNumber } from "../i18n/format";
 import type { Key } from "../i18n/core";
 import { useT } from "../i18n/react";
 import { OptionSelect } from "../select";
-import { ErrorNote, euro } from "../ui";
+import { ErrorNote } from "../ui";
+import { moneyExact } from "../money";
 import { Field } from "./budget/budget-ui";
 import "../cabina-print.css";
 
@@ -131,7 +132,7 @@ function Agenda({ d }: { d: SedutaPackage }) {
                   {it.is_mandatory ? ` · ${t("budget.rank.row.mandatory")}` : ""}
                 </span>
               </td>
-              <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{euro(it.amount_cents)}</td>
+              <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{moneyExact(it.amount_cents)}</td>
               <td className="px-2 py-2 text-right font-mono">{score(it.score)}</td>
               <td className="px-2 py-2 text-right font-mono">{it.position ?? "—"}</td>
               <td className="px-2 py-2"><Reviews it={it} /></td>
@@ -153,7 +154,7 @@ function Agenda({ d }: { d: SedutaPackage }) {
           <tfoot>
             <tr className="text-[13px] font-semibold">
               <td colSpan={2} className="py-2 pr-2">{t("lavoro.cabina.pack.total")}</td>
-              <td className="px-2 py-2 text-right font-mono">{euro(d.total_cents)}</td>
+              <td className="px-2 py-2 text-right font-mono">{moneyExact(d.total_cents)}</td>
               <td colSpan={5} />
             </tr>
           </tfoot>
@@ -196,7 +197,7 @@ function PrintPackage({ d, onDone }: { d: SedutaPackage; onDone: () => void }) {
           {d.body} · {fmtDateTime(d.scheduled_at)}
           {d.location ? ` · ${d.location}` : ""}
         </p>
-        <p>{t("lavoro.cabina.pack.printHead", { count: d.items.length, total: euro(d.total_cents) })}</p>
+        <p>{t("lavoro.cabina.pack.printHead", { count: d.items.length, total: moneyExact(d.total_cents) })}</p>
       </header>
       <table>
         <thead>
@@ -218,7 +219,7 @@ function PrintPackage({ d, onDone }: { d: SedutaPackage; onDone: () => void }) {
               <td>
                 <strong>{it.key}</strong> {it.title}
               </td>
-              <td>{euro(it.amount_cents)}</td>
+              <td>{moneyExact(it.amount_cents)}</td>
               <td>{score(it.score)}</td>
               <td>{it.position ?? "—"}</td>
               <td>{it.reviews.length ? it.reviews.map((r) => `${r.type}: ${r.outcome ?? t("lavoro.cabina.pack.reviewOpen")}`).join("; ") : "—"}</td>

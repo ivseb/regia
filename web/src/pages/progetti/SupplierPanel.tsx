@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
-import { fmtCurrency } from "../../i18n/format";
+import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { useTypeNames } from "../../typesApi";
 import { projectKeys, projectsApi, type Claim, type Deliverable, type SupplierView } from "../../projectsApi";
@@ -88,7 +88,7 @@ export function SupplierPanel({ itemId, projectKey }: { itemId: string; projectK
   );
 }
 
-const money = (cents: number | null, currency: string) => (cents == null ? "—" : fmtCurrency(cents / 100, currency));
+const money = (cents: number | null, currency: string) => (cents == null ? "—" : moneyExact(cents, currency));
 
 function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }) {
   const t = useT();

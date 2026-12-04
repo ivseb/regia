@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ElementDetail } from "./api";
 import { loc } from "./i18n/format";
 import { tr } from "./i18n/core";
+import { moneyExact } from "./money";
 import { localName } from "./i18n/localName";
 import { useLang } from "./i18n/react";
 import { compiled, evalCondition, type Facts } from "./condition";
@@ -48,11 +49,7 @@ export function fmtDuration(mins: number, hoursPerDay = 8): string {
 
 export function fmtMoney(m: Money | null | undefined): string {
   if (!m || typeof m.amount !== "number") return "—";
-  try {
-    return m.amount.toLocaleString(loc(), { style: "currency", currency: m.currency || "EUR" });
-  } catch {
-    return `${m.amount.toLocaleString(loc())} ${m.currency}`;
-  }
+  return moneyExact(Math.round(m.amount * 100), m.currency || "EUR");
 }
 
 function fmtDateTime(iso: string): string {

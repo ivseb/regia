@@ -7,7 +7,8 @@ import { Fragment, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "../shell";
-import { ErrorNote, date, euro, Loading } from "../ui";
+import { ErrorNote, date, Loading } from "../ui";
+import { moneyExact } from "../money";
 import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -275,7 +276,7 @@ function Numbers({ g, r, hasCap, bold, onOpen }: { g: ReportGroup; r: { can_cost
       {hasCap && (
         <td className="hidden px-2 py-1.5 md:table-cell">{g.capacity != null ? <LoadBar minutes={g.minutes} capacity={g.capacity} label={t("lavoro.timereport.usageLabel", { label: g.label, minutes: totalText(g.minutes), capacity: totalText(g.capacity) })} /> : null}</td>
       )}
-      {r.can_cost && <td className="hidden px-2 py-1.5 font-mono tabular md:table-cell">{g.cost_cents != null ? euro(g.cost_cents) : ""}</td>}
+      {r.can_cost && <td className="hidden px-2 py-1.5 font-mono tabular md:table-cell">{g.cost_cents != null ? moneyExact(g.cost_cents) : ""}</td>}
     </>
   );
 }

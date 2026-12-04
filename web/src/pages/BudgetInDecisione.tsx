@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call, type Budget } from "../api";
-import { ErrorNote, Loading, euro } from "../ui";
+import { ErrorNote, Loading } from "../ui";
+import { moneyExact } from "../money";
 import { useT } from "../i18n/react";
 import { versionLabel } from "./finance-ui";
 
@@ -43,20 +44,20 @@ export function BudgetInDecisione({ stepId }: { stepId: string }) {
                 <tr key={l.id}>
                   <td className="border-b border-hair py-1">{l.category}{l.org_unit ? <span className="text-muted"> · {l.org_unit}</span> : null}</td>
                   <td className="hidden border-b border-hair py-1 text-muted sm:table-cell">{l.period ? l.period.slice(0, 7) : "—"}</td>
-                  <td className="border-b border-hair py-1 text-right tabular">{euro(l.amount_cents)}</td>
+                  <td className="border-b border-hair py-1 text-right tabular">{moneyExact(l.amount_cents)}</td>
                 </tr>
               ))}
               <tr>
                 <td className="py-1 font-semibold">{t("budgetDecisione.total")}</td>
                 <td className="hidden sm:table-cell" />
-                <td className="py-1 text-right font-semibold tabular">{euro(q.data.budget.total_cents)}</td>
+                <td className="py-1 text-right font-semibold tabular">{moneyExact(q.data.budget.total_cents)}</td>
               </tr>
             </tbody>
           </table>
           {q.data.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">
-                {t("budgetDecisione.vsPrevious", { version: versionLabel(q.data.previous.version, q.data.previous.kind), before: euro(q.data.previous.total_cents), after: euro(q.data.budget.total_cents) })}
+                {t("budgetDecisione.vsPrevious", { version: versionLabel(q.data.previous.version, q.data.previous.kind), before: moneyExact(q.data.previous.total_cents), after: moneyExact(q.data.budget.total_cents) })}
               </span>
               {q.data.changes.length === 0 ? (
                 <span className="text-muted">{t("budgetDecisione.noChanges")}</span>
@@ -64,7 +65,7 @@ export function BudgetInDecisione({ stepId }: { stepId: string }) {
                 <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {q.data.changes.map((c) => (
                     <li key={c.category}>
-                      {t("budgetDecisione.change", { category: c.category, before: euro(c.before_cents), after: euro(c.after_cents) })}
+                      {t("budgetDecisione.change", { category: c.category, before: moneyExact(c.before_cents), after: moneyExact(c.after_cents) })}
                     </li>
                   ))}
                 </ul>

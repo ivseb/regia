@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader } from "../shell";
-import { ErrorNote, ago, euro } from "../ui";
+import { ErrorNote, ago } from "../ui";
+import { moneyExact } from "../money";
 import { useT } from "../i18n/react";
 import { useTypeNames } from "../typesApi";
 import { weekLabel } from "../tempoApi";
@@ -61,7 +62,7 @@ export function Inbox() {
                     <td className="hidden px-3 py-2.5 sm:table-cell">{it.stage}</td>
                   </>
                 )}
-                <td className="px-3 py-2.5 text-right font-mono text-[12px]">{euro(it.amount_cents)}</td>
+                <td className="px-3 py-2.5 text-right font-mono text-[12px]">{moneyExact(it.amount_cents)}</td>
                 <td className="hidden py-2.5 pl-3 text-right text-[12px] text-muted sm:table-cell">{ago(it.requested_at)}</td>
               </tr>
             ))}

@@ -2,40 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { EVProject } from "../api";
 import { lookup, tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { GROUP_ALWAYS, fromInput } from "./budget/budget-ui";
+import { fromInput } from "./budget/budget-ui";
+import { moneyExact, moneyShort } from "../money";
 import { useT } from "../i18n/react";
 
 // Pezzi comuni di budget e costi: importi, barra consumo/budget, curva S dell'earned value.
 
 
-const fmtCache = new Map<string, Intl.NumberFormat>();
-function nf(currency: string, digits: number): Intl.NumberFormat {
-  const k = `${loc()}|${currency}|${digits}`;
-  let f = fmtCache.get(k);
-  if (!f) {
-    try {
-      f = new Intl.NumberFormat(loc(), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: GROUP_ALWAYS });
-    } catch {
-      f = new Intl.NumberFormat(loc(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: GROUP_ALWAYS });
-    }
-    fmtCache.set(k, f);
-  }
-  return f;
-}
-
-/** Importo in centesimi: compatto (k, M) per i totali, preciso per le voci. */
+/** Importo in centesimi: breve (k, M) per i totali, esatto (`precise`) per le voci. */
 export function money(cents: number | null | undefined, currency = "EUR", precise = false): string {
-  if (cents == null) return "—";
-  const v = cents / 100;
-  if (precise) return nf(currency, 2).format(v);
-  const abs = Math.abs(v);
-  if (abs >= 1_000_000) return `${(v / 1_000_000).toLocaleString(loc(), { maximumFractionDigits: 2 })} M${symbol(currency)}`;
-  if (abs >= 1000) return `${(v / 1000).toLocaleString(loc(), { maximumFractionDigits: 1 })} k${symbol(currency)}`;
-  return nf(currency, 0).format(v);
-}
-
-function symbol(currency: string): string {
-  return currency === "EUR" ? "€" : ` ${currency}`;
+  return precise ? moneyExact(cents, currency) : moneyShort(cents, currency);
 }
 
 /** Legge un importo scritto come "1.234,50", "1,234.50" o "1234.5" in centesimi; null se non valido. */

@@ -23,6 +23,7 @@ import {
   type RiskView,
 } from "../riskApi";
 import { RiskControlsPanel } from "./ControlLiving";
+import { moneyExact } from "../money";
 import { Countdown, Fact, Facts, Heatmap, RefList, ScoreBadge, dateTime, euroCents, fromLocalInput, toLocalInput } from "./riskUi";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
@@ -1171,7 +1172,7 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           {c.notice_days != null && <span className="text-muted">{tr("governance.riskdetail.preavviso_giorni", { notice_days: c.notice_days })}</span>}
           {c.auto_renewal && <span className="text-muted">{tr("governance.riskdetail.rinnovo_automatico")}</span>}
         </Fact>
-        <Fact k={tr("governance.riskdetail.costo_annuo")}>{c.annual_cost_cents != null ? `${(c.annual_cost_cents / 100).toLocaleString(loc())} ${c.currency ?? ""}` : "—"}</Fact>
+        <Fact k={tr("governance.riskdetail.costo_annuo")}>{c.annual_cost_cents != null ? moneyExact(c.annual_cost_cents, c.currency ?? "EUR") : "—"}</Fact>
         <Fact k={tr("governance.riskdetail.dati_conservati_in")}>{c.data_locations.join(", ") || "—"}</Fact>
         <Fact k={tr("governance.riskdetail.dati_trattati_in")}>{c.processing_locations.join(", ") || "—"}</Fact>
         <Fact k={tr("governance.riskdetail.subappalti")}>{c.subcontractors.length ? c.subcontractors.map((s) => `${s.name}${s.country ? ` (${s.country})` : ""}${s.service ? `: ${s.service}` : ""}`).join("; ") : "—"}</Fact>

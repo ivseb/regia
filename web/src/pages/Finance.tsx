@@ -409,7 +409,7 @@ function LinesEditor({ ov, lines, setLines }: { ov: FinOverview; lines: EditLine
         >
           {t("budget.fin.addLine")}
         </button>
-        <span className="text-[12.5px]">{t("budget.fin.totale")} <span className="font-mono font-semibold tabular">{money(total, ov.settings.base_currency)}</span></span>
+        <span className="text-[12.5px]">{t("budget.fin.totale")} <span className="font-mono font-semibold tabular">{money(total, ov.settings.base_currency, true)}</span></span>
       </div>
     </div>
   );
@@ -501,7 +501,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
               <Td right mono>{money(l.amount_cents, cur, true)}</Td>
               <Td right mono className={l.effective_cents !== l.amount_cents ? "font-semibold" : "text-muted"}>
                 {money(l.effective_cents, cur, true)}
-                {l.pending_out_cents > 0 && <span className="block text-[11px] font-normal text-accent">−{money(l.pending_out_cents, cur)} {t("budget.fin.pendingLabel")}</span>}
+                {l.pending_out_cents > 0 && <span className="block text-[11px] font-normal text-accent">−{money(l.pending_out_cents, cur, true)} {t("budget.fin.pendingLabel")}</span>}
               </Td>
             </tr>
           ))}
@@ -705,7 +705,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   const lineOpt = (b?: Budget) =>
     b?.lines?.map((l) => (
       <option key={l.id} value={l.id}>
-        {l.category}{l.period ? ` · ${l.period.slice(0, 7)}` : ""} · {t("budget.fin.available", { amount: money(l.effective_cents - l.pending_out_cents, cur) })}
+        {l.category}{l.period ? ` · ${l.period.slice(0, 7)}` : ""} · {t("budget.fin.available", { amount: money(l.effective_cents - l.pending_out_cents, cur, true) })}
       </option>
     ));
   return (

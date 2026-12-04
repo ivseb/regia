@@ -8,7 +8,8 @@ import { PageHeader, useMe } from "../shell";
 import { ElementTitle, ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup, tr, type Key, type Params } from "../i18n/core";
-import { fmtCurrency, fmtDate, fmtTime } from "../i18n/format";
+import { fmtDate, fmtTime } from "../i18n/format";
+import { moneyExact } from "../money";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { weekLabel } from "../tempoApi";
 import { AccessDescribe, AccessNotifLink } from "./access/notif";
@@ -87,7 +88,7 @@ function kindText(kind: string, part: "label" | "hint"): string {
   if (k) return tr(k[part]);
   return lookup(`ondata2.c.notif.kind.${kind}.${part}`) ?? (part === "label" ? kind : "");
 }
-const moneyText = (cents: unknown) => fmtCurrency((Number(cents) || 0) / 100, "EUR", { maximumFractionDigits: 0 });
+const moneyText = (cents: unknown) => moneyExact(Number(cents) || 0);
 
 const TONE: Record<string, string> = { b: "font-semibold", d: "font-semibold text-danger", f: "font-semibold text-flag" };
 
