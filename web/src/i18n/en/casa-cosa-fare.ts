@@ -30,7 +30,7 @@ export default {
   "casa.indice.e.bodies.k": "committee committees board who approves approver approval",
   "casa.indice.e.scorecard.k": "priority score criteria weights ranking",
   "casa.indice.e.gate.k": "release deploy block production waiver waivers",
-  "casa.indice.e.vulns.k": "security cve deadlines",
+  "casa.indice.e.vulns.k": "security cve deadlines sla renovate actions ci workflow dependencies fixes",
   "casa.indice.e.rules.k": "legal regulation laws dora nis2 gdpr compliance scope",
   "casa.indice.e.webhooks.k": "notifications events external system integration connect",
 } satisfies Translation<typeof it>;

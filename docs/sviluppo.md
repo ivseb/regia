@@ -37,7 +37,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Regole a frase](sviluppo/regole-frase.md): «Quando… solo se… allora…» nell'editor dei processi e «Quando si apre» nelle valutazioni.
 - [Automazioni](sviluppo/automazioni.md): regole su cambio di campo, a tempo e periodiche; azioni che impostano campi, notificano, commentano, creano elementi collegati e chiamano webhook; idempotenza e niente cicli ([guida](automazioni.md)).
 - [Catalogo del portale](sviluppo/catalogo-portale.md): voci di catalogo, editor visivo del modulo, instradamento, richieste simili e una bozza per voce.
-- [Visita guidata, termini e «Chi sei per Regia»](sviluppo/visita-guidata.md): la storia di una richiesta in dieci passi, il «?» dei termini, i profili in «Da fare».
+- [Visita guidata, termini e «Chi sei per Regia»](sviluppo/visita-guidata.md): la storia di una richiesta in undici passi, il «?» dei termini, i profili in «Da fare».
 - [Percorso della richiesta](sviluppo/percorso-richiesta.md): dove siamo, chi è coinvolto, catena richiesta → impatti → epic → story, cosa succede dopo, «Cosa faccio adesso» e termini spiegati.
 - [Coinvolgi un team](sviluppo/coinvolgi-team.md): procedura guidata che scrive tipo di valutazione, regola (parere e/o impatto) e nuova versione del processo, con anteprima.
 - [Configurazione delegata](sviluppo/configurazione-delegata.md): «Correggi la fase» sulla singola richiesta, pubblicazione che sposta le richieste delle fasi con le uscite cambiate, «Cosa vuoi fare?» e sola lettura nelle Impostazioni, linguaggio dei testi di configurazione.

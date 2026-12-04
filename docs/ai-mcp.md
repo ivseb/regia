@@ -11,12 +11,12 @@ Guida generale dell'AI: [ai.md](ai.md). Dettagli tecnici: [sviluppo/ai.md](svilu
 ## 1. Chi amministra: accendere il server
 
 1. **Configurazione → Intelligenza artificiale → Server MCP**: spunta **Server MCP acceso** e **Salva le impostazioni**. È spento di default ed è indipendente da «AI accesa»: non serve un fornitore del modello.
-2. Sotto l'interruttore c'è l'**indirizzo da dare ai client**, per esempio `https://regia.example.org/api/v1/mcp`.
+2. Sotto l'interruttore c'è l'**Indirizzo da dare al client**, per esempio `https://regia.example.org/api/v1/mcp`.
 3. Considera i dati: il testo che gli strumenti leggono arriva al modello del client (per esempio a Claude, tramite Claude Desktop). Regia **non può mascherarlo** come fa con i propri fornitori. Per un'organizzazione regolamentata decidi tu se è accettabile, ed eventualmente chiedi alle persone di usare token di sola lettura.
 
 Per spegnerlo togli la spunta: i client ricevono un errore (403) e il resto di Regia non cambia.
 
-**Collegamento con OAuth.** Con il server acceso, nella stessa pagina c'è la sezione **Collegamento con OAuth**: acceso di default, permette alle persone di collegare un'app con il consenso invece che con un token. Sotto c'è l'elenco delle **app collegate** da tutte le persone dell'organizzazione, con chi l'ha collegata, se legge soltanto o propone anche modifiche e quando è stata usata l'ultima volta: **Scollega** la ferma subito. Se togli la spunta, tutte le app collegate con OAuth smettono di funzionare subito; i token personali restano.
+**Collegamento con OAuth.** Sotto, nella stessa pagina, c'è la sezione **Collegamento con OAuth** con l'interruttore **Collegamento con OAuth acceso**: acceso di default, funziona solo con il server MCP acceso e si salva subito, senza «Salva le impostazioni». Permette alle persone di collegare un'app con il consenso invece che con un token. Sotto c'è l'elenco delle **app collegate** da tutte le persone dell'organizzazione, con chi l'ha collegata, se legge soltanto o propone anche modifiche e quando è stata usata l'ultima volta: **Scollega** la ferma subito. Se togli la spunta, tutte le app collegate con OAuth smettono di funzionare subito; i token personali restano.
 
 **Per chi gestisce l'istanza.**
 
@@ -237,7 +237,36 @@ In `~/.cursor/mcp.json` (per tutti i progetti) o `.cursor/mcp.json` (per uno):
 
 Imposta `REGIA_TOKEN` nel profilo della shell o nell'ambiente del sistema.
 
-## 8. Se non funziona
+## 8. Verificare che funzioni
+
+**Nell'app.** In Claude Code `claude mcp list` mostra `regia` collegato e `/mcp` elenca gli strumenti. Poi chiedi qualcosa di semplice, per esempio «Cerca su Regia l'elemento DEM-12»: la risposta cita la chiave con il link. In Claude Desktop e negli IDE il server compare tra i connettori o i server MCP, con gli strumenti.
+
+**In Regia.**
+- Nel profilo, **App collegate** mostra l'app con «usata …» (solo con OAuth).
+- In **Configurazione → Consumo dell'AI** compare una riga con la funzione «Server MCP» per ogni chiamata.
+
+**Dal terminale**, senza app (sostituisci l'indirizzo):
+
+```bash
+# Metadati OAuth della risorsa: rispondono anche senza token
+curl -s https://regia.example.org/.well-known/oauth-protected-resource/api/v1/mcp
+
+# Senza token: 401 con l'intestazione WWW-Authenticate che indica i metadati
+curl -si -X POST https://regia.example.org/api/v1/mcp | head -n 5
+
+# Con un token personale: l'elenco degli strumenti
+curl -s -X POST https://regia.example.org/api/v1/mcp \
+  -H "Authorization: Bearer ${REGIA_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Il primo comando risponde con un JSON che contiene `resource` e `authorization_servers`; se risponde 404, l'OAuth è spento nell'istanza o il proxy non lascia passare `/.well-known/…`. L'ultimo risponde 403 `ai.mcp_disabled` finché il server MCP è spento.
+
+Le rotte sono nell'indice delle API: [api.md](api.md).
+
+## 9. Se non funziona
 
 | Risposta | Causa |
 |---|---|

@@ -17,6 +17,7 @@ import { useTypeNames, useWorkTypes } from "./typesApi";
 import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
 import { startVisita } from "./visita";
+import { configEntries, entryHref, searchEntries } from "./casa/indice";
 
 const RECENT_KEY = "regia.palette.recenti";
 // Tipi cercati dalla palette, nell'ordine in cui compaiono i gruppi dei risultati.
@@ -244,6 +245,8 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     () => allPages.filter((it) => it.to && (it.to.startsWith("/configurazione") || it.to === "/processi")),
     [allPages],
   );
+  // Le voci dell'indice «Configurazione» con i loro sinonimi (casa/indice.ts): «renovate» trova le regole delle vulnerabilità.
+  const configIndex = useMemo(() => configEntries(me), [me]);
 
   const items = useMemo<Item[]>(() => {
     const q = text.trim().toLowerCase();
@@ -420,15 +423,28 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       if (match(label) && pathVisible(me, to)) out.push({ id: `p-${label}`, group: t("palette.group.pages"), label, detail: to, run: () => go(to, search) });
     }
     // Pagine della configurazione: le stesse del menu, con gli stessi permessi.
+    const shown = new Set<string>();
     for (const it of navConfig) {
-      if (match(it.label, it.to) && pathVisible(me, it.to!)) out.push({ id: `cfg-${it.to}`, group: t("tastiera.group.config"), label: it.label, detail: it.to, run: () => go(it.to!) });
+      if (match(it.label, it.to) && pathVisible(me, it.to!)) {
+        shown.add(it.to!);
+        out.push({ id: `cfg-${it.to}`, group: t("tastiera.group.config"), label: it.label, detail: it.to, run: () => go(it.to!) });
+      }
+    }
+    // Poi le voci dell'indice trovate per titolo, descrizione o sinonimi, senza ripetere le pagine già elencate.
+    if (q) {
+      for (const e of searchEntries(configIndex, q)) {
+        const href = entryHref(e);
+        if (shown.has(href)) continue;
+        shown.add(href);
+        out.push({ id: `idx-${e.id}`, group: t("tastiera.group.config"), label: e.title, detail: href, run: () => go(e.to, e.search) });
+      }
     }
     if (!q) {
       for (const r of recent) out.push({ id: `r-${r}`, group: t("palette.group.recent"), label: r, run: () => setText(r) });
     }
     return out;
     // go, move, follow, assign e openElement dipendono solo da valori già elencati.
-  }, [text, detail.data, watch.data, found.data, vulns.data, people.data, units.data, current, recent, perms.join(","), me, tn.byKey, workTypes, navConfig, hasLists, only]);
+  }, [text, detail.data, watch.data, found.data, vulns.data, people.data, units.data, current, recent, perms.join(","), me, tn.byKey, workTypes, navConfig, configIndex, hasLists, only]);
 
   const enabled = items.filter((i) => !i.disabled);
   const cur = enabled.length ? enabled[Math.min(active, enabled.length - 1)] : undefined;

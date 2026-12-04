@@ -41,6 +41,7 @@ const DEFS: Def[] = [
   { id: "avvisi", text: "casa.cosaFare.q.avvisi", hint: "casa.cosaFare.q.avvisi.h", to: "/processi", perms: ["process.admin"] },
   { id: "avvisiOrg", text: "casa.cosaFare.q.avvisiOrg", hint: "casa.cosaFare.q.avvisiOrg.h", to: "/configurazione/avvisi", perms: ["process.admin"], areas: ["processes"] },
   { id: "rilascio", text: "casa.cosaFare.q.rilascio", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"] },
+  { id: "prepara", text: "prepara.cosaFare", hint: "prepara.cosaFare.h", to: "/devsecops/vulnerabilita/prepara", perms: ["devsecops.admin", "tenant.admin"] },
   // Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande, anteprima in frasi, conferma.
   { id: "azDomanda", text: "casa.cosaFare.q.azDomanda", hint: "usabilita.c5.cosaFare.azDomanda.h", to: "/configurazione/azioni/domanda", perms: ["process.admin", "tenant.admin"], areas: ["reviews"] },
   { id: "azCampo", text: "casa.cosaFare.q.azCampo", hint: "usabilita.c5.cosaFare.azCampo.h", to: "/configurazione/azioni/campo", perms: ["process.admin", "tenant.admin", "fields.admin"], areas: ["processes"] },

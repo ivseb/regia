@@ -1,8 +1,10 @@
 # Connettore GitHub e GitHub Enterprise Server
 
-Regia legge da GitHub quello che le pipeline producono già (repository, Release con i loro allegati, deploy, esiti dei controlli) e lo collega alle applicazioni del catalogo. **Di norma non scrive su GitHub** (l'unica eccezione, facoltativa, è l'adozione guidata del §8: un branch e una pull request, mai il branch principale) e non esegue pipeline. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
+Regia legge da GitHub quello che le pipeline producono già (repository, Release con i loro allegati, deploy, esiti dei controlli, pull request dei robot delle dipendenze) e lo collega alle applicazioni del catalogo. **Di norma non scrive su GitHub** e non esegue pipeline. Le eccezioni sono facoltative e da attivare a parte: le pull request di Regia (adozione guidata del §8 e configurazione di Renovate del §9: un branch nuovo, mai il branch principale) e l'avvio nel CI delle azioni consentite, fuori produzione (§9). Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
 
-Dove: **Configurazione → GitHub** (serve il permesso «Amministrare l'organizzazione»).
+Dove: **Configurazione → GitHub** (pagina `/configurazione/integrazioni/github`, schede Integrazioni, Repository, Profili di pipeline, Sincronizzazioni; serve il permesso «Amministrare l'organizzazione»).
+
+In breve: su GitHub si crea e si installa una GitHub App (§1–2, con un clic da Regia); in Regia si prova la connessione e si associano i repository (§3); si verifica come al §10; gli errori tipici sono al §11.
 
 ## 1. Creare la GitHub App
 
@@ -10,7 +12,7 @@ Una GitHub App è il modo consigliato: i permessi sono minimi e in sola lettura,
 
 ### Con un clic (consigliato)
 
-**Configurazione → GitHub → Nuova integrazione → Crea la App su GitHub.** Si scrive solo l'account o l'organizzazione dei repository; il resto lo prepara Regia (flusso *manifest* di GitHub):
+**Configurazione → GitHub → Nuova integrazione → Crea la App su GitHub.** Si scrive solo l'account o l'organizzazione dei repository (in *Che cos'è*: «Lo scopre Regia», «Un'organizzazione» o «Il mio account personale»); il resto lo prepara Regia (flusso *manifest* di GitHub):
 
 1. Regia prepara la App «Regia lettura <organizzazione>» con i permessi in sola lettura della tabella qui sotto (più *Pull requests*, *Actions* e *Commit statuses*, che servono a leggere le pull request dei robot e gli esiti dei controlli), l'indirizzo del webhook e gli indirizzi di ritorno, e manda il browser su GitHub.
 2. Su GitHub si controllano nome e permessi e si preme **Create GitHub App**.
@@ -19,7 +21,7 @@ Una GitHub App è il modo consigliato: i permessi sono minimi e in sola lettura,
 
 Note:
 
-- Gli indirizzi di ritorno si costruiscono da `REGIA_BASE_URL`: impostalo all'indirizzo pubblico di Regia. Il webhook nella App si attiva solo se quell'indirizzo è `https` e non locale; altrimenti la App nasce senza webhook e vale il job periodico.
+- Gli indirizzi di ritorno si costruiscono da `REGIA_BASE_URL` (se manca, dall'indirizzo con cui hai aperto Regia): impostalo all'indirizzo pubblico di Regia. Il webhook nella App si attiva solo se quell'indirizzo è `https` e non locale; altrimenti la App nasce senza webhook e vale il job periodico.
 - Un'integrazione esistente con un token mostra **Passa alla GitHub App**: lo stesso flusso, e il token resta in uso finché la App non è installata.
 - Una App creata ma non ancora installata compare come «La App è creata ma non è ancora installata», con il pulsante per installarla. Le richieste di creazione valgono un'ora e sono legate alla persona e all'organizzazione di Regia che le ha avviate.
 - Per GitHub Enterprise Server si scrive l'indirizzo dell'istanza in *Altre opzioni*: la App si crea sull'istanza.
@@ -39,8 +41,11 @@ Le stesse cose si possono fare a mano, come sotto.
    | Contents | Release e allegati, file degli ambienti nel repository GitOps |
    | Deployments | Deployments API |
    | Checks | check run dell'ultimo commit |
+   | Pull requests | pull request unite e pull request dei robot (Renovate, Dependabot) |
+   | Actions | esiti dei controlli quando i check run non si leggono |
+   | Commit statuses | stati del commit, ultima scelta per i controlli |
 
-   Nessun permesso dell'organizzazione, nessun permesso in scrittura. La prova di connessione segnala sia i permessi mancanti sia quelli di scrittura che Regia non usa.
+   I primi quattro sono indispensabili; gli altri tre li chiede anche la App creata con un clic e servono a leggere le pull request dei robot e i controlli. Nessun permesso dell'organizzazione, nessun permesso in scrittura. La prova di connessione segnala sia i permessi indispensabili mancanti sia quelli di scrittura che Regia non usa.
 5. *Where can this GitHub App be installed?* **Only on this account**.
 6. **Create GitHub App**. Annota l'**App ID** in cima alla pagina.
 7. *Private keys* → **Generate a private key**: GitHub scarica un file `.pem`. È l'unica copia: va in Regia e poi si cancella dal computer.
@@ -51,20 +56,23 @@ Le stesse cose si possono fare a mano, come sotto.
 2. Scegli **All repositories**, oppure solo i repository delle applicazioni e il repository GitOps.
 3. Dopo l'installazione l'indirizzo è `…/settings/installations/<numero>`: quel numero è l'**installation ID**.
 
+Con una GitHub App Regia elenca i repository **dall'installazione**: vede esattamente quelli scelti qui, privati compresi, anche sull'account di un utente. Per aggiungere o togliere un repository si cambia l'installazione su GitHub, poi **Scopri i repository** in Regia.
+
 ## 3. Configurarla in Regia
 
-**Configurazione → GitHub → Nuova integrazione.**
+**Configurazione → GitHub → Nuova integrazione**, poi *Preferisci inserire a mano App ID, chiave o un token?* (con il flusso con un clic questi campi li compila Regia).
 
 | Campo | Valore |
 |---|---|
 | URL base | `https://api.github.com` per github.com; per GitHub Enterprise Server l'indirizzo dell'istanza (`https://github.azienda.it`): Regia aggiunge `/api/v3` |
-| Organizzazioni | una o più, separate da virgole |
-| Autenticazione | **GitHub App**: App ID, installation ID, contenuto del file `.pem`. Oppure **Token** per le prove (permessi `repo` e `read:org`, o un fine-grained token in lettura con Metadata, Contents, Deployments, Actions e Commit statuses: vedi sotto) |
+| Organizzazioni | una o più, separate da virgole (anche un account utente). Con la GitHub App contano i repository dell'installazione che appartengono a questi account. Con un token, su un account utente si vedono i privati solo se è l'utente del token; altrimenti solo i pubblici |
+| Autenticazione | **GitHub App**: App ID, installation ID, contenuto del file `.pem`. Oppure **Token** per le prove (permessi `repo` e `read:org`, o un fine-grained token in lettura con Metadata, Contents, Deployments, Pull requests, Actions e Commit statuses: vedi sotto) |
 | Profilo di pipeline | dove la pipeline deposita i suoi artefatti (vedi il §5). Senza profilo Regia usa solo i dati base delle Release: tag, data, autore |
 | Repository GitOps | `org/nome` del repository con `envs/<ambiente>/`; se vuoto valgono quelli del profilo |
 | Intervallo | ogni quanti minuti leggere (da 5 a 1440, predefinito 30) |
 | Controllo verdetto | il check run che decide l'esito di un commit (es. `Verdict`, anche come `ci / Verdict`); se vuoto vale quello del profilo, e senza nessuno conta l'insieme dei controlli |
 | Ambiente dei rilasci | l'ambiente delle Release quando il registro non lo dice (predefinito `prod`) |
+| Autori degli aggiornamenti | in *Rete, certificati e webhook*. Le pull request di `renovate[bot]` e `dependabot[bot]` si leggono sempre come aggiornamenti delle dipendenze; qui si aggiungono altri autori (uno per riga), per esempio l'utente di un Renovate self-hosted (§9) |
 
 **Token fine-grained e controlli.** GitHub non offre il permesso «Checks» ai token fine-grained: sui repository privati la lettura dei check run risponde 403. Regia allora ripiega sugli esiti delle GitHub Actions del commit (permesso «Actions» in lettura) e, se mancano anche quelli, sugli stati del commit («Commit statuses» in lettura). La sincronizzazione lo segnala come avviso, non come errore, e la prova di connessione lo dice prima, provando un repository associato.
 
@@ -216,8 +224,10 @@ Il job controlla ogni minuto le integrazioni dovute e le esegue una alla volta. 
 | Deploy | Deployments API: ultimo stato di ogni deployment recente | `Deployment` (`pipeline`) |
 | Controlli | check run dell'ultimo commit del branch predefinito, quando il verdetto (o tutto) è concluso | `CheckRun` |
 | Ambienti | file di `envs/<ambiente>/` del repository GitOps | `Deployment` (`gitops`) |
+| Commit | commit e pull request unite del branch predefinito che citano la chiave di un elemento (`HL-12`); al primo giro gli ultimi 90 giorni | commit legati agli elementi (lead time DORA, blocco «Codice») |
+| Aggiornamenti | pull request aperte di `renovate[bot]`, `dependabot[bot]` e degli *Autori degli aggiornamenti* | aggiornamenti delle dipendenze (vista Vulnerabilità → Aggiornamenti) |
 
-Il giro completo legge anche l'elenco dei repository: nuovi, scomparsi, proposte aggiornate.
+Il giro completo legge anche l'elenco dei repository: nuovi, scomparsi, proposte aggiornate. Commit e pull request dei robot si leggono nel giro completo (job periodico o «Sincronizza ora»), non con i webhook. Con più di 200 pull request aperte in un repository gli aggiornamenti non si leggono (l'elenco non sarebbe completo) e la sincronizzazione lo dice tra gli avvisi.
 
 **Incrementale.** Regia tiene dei cursori e salva gli oggetti e i cursori di un repository nella stessa transazione, così un errore non perde dati e la volta dopo si riprova.
 
@@ -262,7 +272,7 @@ Dall'applicazione (scheda **Produzione → Pipeline e politica → Proponi la pi
 
 ### La App «azioni» (facoltativa)
 
-La App di lettura resta in sola lettura. Per aprire le pull request di adozione e di Renovate e per avviare nel CI le azioni consentite («Rilancia l'analisi», «Prepara la correzione», vedi Vulnerabilità → Azioni consentite) Regia usa una **seconda App**, separata, da installare solo sui repository scelti.
+La App di lettura resta in sola lettura. Per aprire le pull request di adozione e di Renovate e per avviare nel CI le azioni consentite («Rilancia l'analisi», «Prepara la correzione», vedi il §9) Regia usa una **seconda App**, separata, da installare solo sui repository scelti.
 
 Nel pannello dell'integrazione: **App per le azioni → Crea la App per le azioni**. Il flusso è lo stesso del §1 («Regia azioni <organizzazione>»), con questi permessi e senza webhook:
 
@@ -294,7 +304,7 @@ Senza la App «azioni», servono solo per **aprire la pull request**. Senza, tut
 
 ### Cosa genera: solo file generici
 
-Nessun contenuto dei tuoi template è noto a Regia: i riferimenti li scrivi tu, nella sezione **adoption** del profilo di pipeline (Configurazione → Politica della pipeline → **Adozione**, oppure nel JSON del profilo).
+Nessun contenuto dei tuoi template è noto a Regia: i riferimenti li scrivi tu, nella sezione **adoption** del profilo di pipeline (Configurazione → Politica pipeline → **Adozione**, oppure nel JSON del profilo).
 
 ```json
 "adoption": {
@@ -329,3 +339,53 @@ Nessun contenuto dei tuoi template è noto a Regia: i riferimenti li scrivi tu, 
 Una sola pull request di Regia può essere aperta per repository. Il suo stato si aggiorna da solo: ogni dieci minuti dal job del connettore, subito con il webhook **Pull request** (aggiungi l'evento alla App) e a richiesta da «Aggiorna lo stato». Quando la pull request è unita, gli esiti dei controlli arrivano con la prima esecuzione della pipeline e l'aderenza alla politica si aggiorna.
 
 Provarla senza GitHub: `./bin/regia dev fake-github --enterprise --write` (il finto GitHub con i permessi in scrittura).
+
+## 9. Renovate, aggiornamenti dei robot e azioni consentite
+
+Tre funzioni di Vulnerabilità usano GitHub oltre alla lettura dei rilasci. Gli aggiornamenti dei robot si leggono e basta; la proposta di Renovate e le azioni consentite scrivono, e sono facoltative.
+
+**Aggiornamenti dei robot.** A ogni giro completo Regia legge le pull request aperte di `renovate[bot]` e `dependabot[bot]` (e degli *Autori degli aggiornamenti* dell'integrazione) e le trasforma in aggiornamenti delle dipendenze: pacchetti, da quale versione a quale, tipo (patch, minor, major…). Non serve nessun job nel CI. Si vedono in **DevSecOps → Vulnerabilità → Aggiornamenti** e nella scheda dell'applicazione. Serve il permesso *Pull requests* in lettura.
+
+**Renovate: lettura e proposta.** Nella scheda **Servizi e rilasci** dell'applicazione, la sezione **Renovate** di un servizio confronta la configurazione del repository con quella che Regia genera dalla politica:
+
+- **Rileggi dal repository** legge dal branch principale `renovate.json`, `.github/renovate.json`, `.renovaterc.json` o `.renovaterc`: basta la App di lettura.
+- **Proponi la configurazione** apre una pull request da un branch nuovo `regia/renovate-AAAAMMGG-xxxx`, con un solo commit. Mai scritture sul branch principale, mai unioni. Serve la App «azioni» (§8) o, senza, la App di lettura con *Contents* e *Pull requests* in scrittura.
+
+**Azioni consentite.** Regia può avviare nel CI solo le azioni del suo catalogo, «Rilancia l'analisi» e «Prepara la correzione», mai in produzione. Su GitHub l'avvio è un `workflow_dispatch`.
+
+1. Nel repository: un workflow in `.github/workflows/` (per esempio `.github/workflows/regia-rescan.yml`) con `on: workflow_dispatch` e gli input che Regia passa (`regia_operation` e gli altri: vedi [l'API DevSecOps](devsecops-api.md), § 4 ter).
+2. In Regia: **Configurazione → Regole delle vulnerabilità → Azioni consentite → Aggiungi un'azione**. Motore **GitHub Actions**, l'integrazione, il file del workflow e il ramo (per esempio `main`).
+3. La credenziale di avvio: la App «azioni» installata su quel repository (consigliato), oppure un token con il solo permesso *Actions* in scrittura, incollato nell'azione. Il token dell'azione, se c'è, vale al posto della App.
+4. La sicurezza preme **Verifica i file** e **Approva** il contenuto. Se il file cambia, l'azione si ferma finché non viene riapprovato.
+
+La pagina [Prepara le vulnerabilità](prepara-vulnerabilita.md) dice, applicazione per applicazione, quale di questi passi manca.
+
+## 10. Verificare che funziona
+
+1. **Prova la connessione** nel pannello dell'integrazione: il messaggio comincia con «Connessione riuscita con …» e dice come Regia ha parlato con GitHub («come GitHub App «Regia lettura acme»») e quali organizzazioni raggiunge. Sotto ci sono l'installazione («Installazione … su acme (repository scelti)»), le richieste rimaste e gli eventuali avvisi.
+2. **Repository**: dopo **Scopri i repository** compaiono i repository dell'installazione, con le proposte. Il riepilogo dell'integrazione dice «GitHub App · N associati su M repository».
+3. **Sincronizzazioni → Sincronizza ora**: l'esecuzione finisce «riuscita» e conta Release, SBOM, report, deploy e controlli. «con errori» vuol dire che un repository non si è letto: il motivo è nei dettagli.
+4. Nella scheda dell'applicazione compaiono i rilasci e i controlli; se ci sono pull request di Renovate o Dependabot aperte, compaiono in Vulnerabilità → Aggiornamenti.
+5. Con il webhook: in GitHub, *Recent Deliveries* della App mostra le consegne con risposta `200`; in Regia l'esecuzione ha l'origine «webhook».
+
+## 11. Errori tipici
+
+| Messaggio | Rimedio |
+|---|---|
+| «GitHub ha rifiutato le credenziali (401): token scaduto o revocato, oppure App ID o chiave privata errati» | Rigenera la chiave privata della App (o il token) e incollala nell'integrazione; controlla l'App ID. |
+| «installazione … non trovata» | L'installation ID è sbagliato o la App è stata disinstallata: reinstallala e aggiorna l'installation ID nell'integrazione, oppure ricrea la App con un clic (§1). |
+| «Permessi mancanti nella App: …» | Aggiungi i permessi in lettura nelle impostazioni della App; l'amministratore dell'organizzazione deve accettarli nell'installazione. |
+| «non trovato su GitHub (404): … Controlla il nome e che la App o il token vedano quella risorsa» | Organizzazione o repository scritti male, oppure il repository non è tra quelli dell'installazione: aggiungilo su GitHub e premi **Scopri i repository**. |
+| «Check run non leggibili su … (403)» | Token fine-grained: è un avviso, i controlli si leggono dalle Actions o dagli stati del commit. Per toglierlo usa la GitHub App. |
+| «destinazione non consentita dalla protezione SSRF. Se GitHub Enterprise Server è nella rete interna, attiva «Rete interna» nell'integrazione» | Chiedi all'operatore `REGIA_CONNECTOR_ALLOW_PRIVATE=true`, poi attiva **Rete interna**. |
+| «certificato TLS non valido: aggiungi la CA interna nell'integrazione» | Incolla la CA aziendale (PEM) in **CA interna**. |
+| «La richiesta di creazione della App è scaduta o non è tua: ricomincia da Regia.» | Il flusso con un clic vale un'ora e per la persona che l'ha avviato: ricomincia da **Crea la App su GitHub**. |
+| «L'installazione non appartiene a nessuna App creata da Regia in questa organizzazione.» | Hai installato un'altra App: installa quella proposta da Regia (pulsante **Installa la App su GitHub**). |
+| «una sincronizzazione di questa integrazione è già in corso» | Aspetta che finisca: per ogni integrazione ne gira una sola. |
+| Webhook con risposta `401` | Il segreto in GitHub non è quello di Regia: genera un nuovo segreto e copialo nella App. |
+| «le credenziali di GitHub non permettono di scrivere nel repository: …» | Per adozione e Renovate serve la App «azioni» o *Contents* e *Pull requests* in scrittura. In alternativa scarica o copia il file e apri la pull request a mano. |
+| «il repository ha già questa configurazione: non c'è niente da proporre» | Non è un errore: Renovate è già allineato. |
+| «manca la credenziale di avvio: un token dell'azione o la App «Regia (azioni)» installata» | Crea la App per le azioni (§8) o imposta un token nell'azione. |
+| «la App «Regia (azioni)» non può avviare il workflow: installala su questo repository, con «Actions» in scrittura» | Su GitHub: **Cambia i repository** dell'installazione della App «azioni» e aggiungi il repository. |
+| «su GitHub il workflow sta in .github/workflows/» | Correggi il percorso del file nell'azione. |
+| «Il file del workflow è cambiato: va riapprovato» | La sicurezza verifica i file e approva il nuovo contenuto. |

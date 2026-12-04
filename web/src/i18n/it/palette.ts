@@ -75,7 +75,7 @@ export default {
   "palette.page.gitlab": "GitLab: integrazione",
   "palette.page.devsecopsCfg": "DevSecOps: configurazione",
   "palette.page.gate": "Gate di rilascio: regole per ambiente",
-  "palette.page.vulnCfg": "Vulnerabilità: SLA ed escalation",
+  "palette.page.vulnCfg": "Regole delle vulnerabilità",
   "palette.page.policy": "Politica della pipeline",
   "palette.page.processes": "Processi",
   "palette.page.reviewCfg": "Configurazione delle valutazioni",

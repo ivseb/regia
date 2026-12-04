@@ -321,7 +321,7 @@ export default {
   "lavoro.timesheet.modeAdmin": "Un amministratore",
   "lavoro.timesheet.person": "Persona",
   "lavoro.timesheet.choose": "Scegli…",
-  "lavoro.timesheet.approverNote": "Gli amministratori del tempo possono sempre decidere. Nessuno approva il proprio timesheet.",
+  "lavoro.timesheet.approverNote": "Gli amministratori del tempo possono sempre decidere. Nessuno approva il proprio timesheet, tranne l'amministratore dell'organizzazione, d'ufficio e con una motivazione.",
   "lavoro.timesheet.closedPeriod": "Periodo chiuso",
   "lavoro.timesheet.noWriteUntil": "Non si scrive più fino al",
   "lavoro.timesheet.endLastMonth": "Fine del mese scorso",
