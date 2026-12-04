@@ -129,8 +129,8 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await page.reload();
   await expect(page.getByTestId("dettaglio-cve").getByRole("row").filter({ hasText: nameA })).toContainText("non ci riguarda");
 
-  // --- Per vulnerabilità: resta da correggere solo quella dell'applicazione B, con la barra delle fasi.
-  await page.getByRole("tab", { name: "Per vulnerabilità" }).click();
+  // --- Vulnerabilità: resta da correggere solo quella dell'applicazione B, con la barra delle fasi.
+  await page.getByRole("tab", { name: "Vulnerabilità", exact: true }).click();
   await expect(page).not.toHaveURL(/vista=/);
   const voci = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await expect(voci).toHaveCount(1);

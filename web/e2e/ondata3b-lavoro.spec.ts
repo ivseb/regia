@@ -112,7 +112,8 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   const list = await call(sec.req, "GET", "/api/v1/devsecops/vuln/items?stage=open&limit=200");
   const scelta = list.items.find((i: { severity: string; exception: string | null }) => (i.severity === "low" || i.severity === "medium") && !i.exception) ?? list.items[0];
   expect(scelta, "una vulnerabilità aperta nella demo").toBeTruthy();
-  await call(sec.req, "POST", "/api/v1/devsecops/vuln/bulk", { ids: [scelta.id], action: "resolve", note: "Prova e2e" });
+  // Un falso positivo è una decisione che vale in ogni ambiente: sta tra le chiuse anche con «Tutti gli ambienti».
+  await call(sec.req, "POST", "/api/v1/devsecops/vuln/bulk", { ids: [scelta.id], action: "false_positive", note: "Prova e2e" });
 
   await login(page, "sicurezza");
   await page.goto("/devsecops/vulnerabilita");

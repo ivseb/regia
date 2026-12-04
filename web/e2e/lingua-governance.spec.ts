@@ -90,7 +90,7 @@ test("vulnerabilità in inglese: indicatori, filtri ed elenco", async ({ page })
   await expect(page.getByText("Severity", { exact: true })).toBeVisible();
   await expect(page.getByText("Past due").first()).toBeVisible();
   await noItalian(page, "vulnerabilità");
-  await page.getByRole("tab", { name: "Exceptions" }).click();
+  await page.getByRole("tab", { name: "Decisions" }).click();
   await expect(page.getByText("Vulnerability exceptions")).toBeVisible();
   await noItalian(page, "vulnerabilità, eccezioni");
 });

@@ -140,9 +140,15 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		case "", "open":
 			cond = append(cond, open)
 		case "closed":
-			if env == "" {
+			switch env {
+			case "":
 				cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected')")
-			} else {
+			case "*":
+				// Tutti gli ambienti: chiuse sono quelle che non stanno tra le «da correggere». Una
+				// segnata come risolta che non gira più da nessuna parte resta qui, invece di sparire
+				// da tutti e due gli elenchi.
+				cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected') and not "+open)
+			default:
 				cond = append(cond, "f.stage in ('closed','false_positive','not_affected') and f.closed_reason is distinct from 'auto'")
 			}
 		case "all":
