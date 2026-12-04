@@ -250,6 +250,8 @@ export type CertDefects = {
   items: { key: string; summary: string; severity: string; raw_severity: string; status: string; project: string; url: string }[];
 };
 
+export type CertFindingKind = "tests_failed" | "defects_critical" | "defects_high" | "open_bugs" | "cves_critical" | "gate_failed" | "gate_overridden" | "sonar_failed" | "tests_not_run";
+
 export type Certification = {
   change: {
     id: string;
@@ -273,6 +275,8 @@ export type Certification = {
   security: { service: string; version: string; environment: string; cves: VulnSummary | null }[];
   gate: { service: string; environment: string; version: string; outcome: "pass" | "warn" | "fail"; overridden: boolean; at: string }[];
   approvals: { service: string; version: string; environment: string; requested_by: string | null; approved_by: string | null; approved_at: string | null }[];
+  /** I rilievi in testa al documento (assente nelle istantanee più vecchie). */
+  verdict?: { outcome: "clean" | "findings" | "incomplete"; findings: { kind: CertFindingKind; count: number }[]; missing: ("tests" | "security")[] } | null;
   /** Quando i dati sono stati letti (per un'istantanea: quando è stata generata). */
   at: string;
   /** L'istantanea mostrata; nullo = dati dal vivo. */

@@ -154,7 +154,9 @@ type CertData struct {
 	Security   []CertSecurity `json:"security"`
 	Gate       []CertGate     `json:"gate"`
 	Approvals  []CertApproval `json:"approvals"`
-	At         time.Time      `json:"at"` // quando i dati sono stati letti
+	// Verdict: i rilievi in testa al documento (assente nelle istantanee più vecchie).
+	Verdict *CertVerdict `json:"verdict,omitempty"`
+	At      time.Time    `json:"at"` // quando i dati sono stati letti
 }
 
 // CertVersion è una certificazione generata.
@@ -213,6 +215,10 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 	}
 	if reqKey != nil {
 		c.Request = &Ref{Key: *reqKey, Title: deref(reqTitle), State: deref(reqState)}
+		// Un change dichiarato dalla pipeline non ha titolo: vale quello della richiesta collegata.
+		if strings.TrimSpace(c.Title) == "" {
+			c.Title = deref(reqTitle)
+		}
 	}
 	if c.ServiceNow, err = certServiceNow(ctx, tx, c); err != nil {
 		return nil, err
@@ -360,6 +366,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	}); err != nil {
 		return nil, err
 	}
+	d.Verdict = certVerdict(d)
 	return d, nil
 }
 

@@ -76,6 +76,7 @@ export function CertificationPage({ number, version, onVersion }: Props) {
                 />
               </p>
             )}
+            <Verdetto c={c} />
             <CertBody c={c} />
             <PrintCopy c={c} title={title} />
           </>
@@ -94,6 +95,26 @@ function statusText(t: ReturnType<typeof useT>, c: Certification): string {
   return v.by
     ? t("rilasci.certificazione.statoVersione", { n: v.version, when: fmtDateTime(v.at), by: v.by })
     : t("rilasci.certificazione.statoVersioneAnonima", { n: v.version, when: fmtDateTime(v.at) });
+}
+
+/** Il verdetto in testa: rilievi, dati mancanti o nessun rilievo. Le istantanee vecchie non l'hanno. */
+function Verdetto({ c, print = false }: { c: Certification; print?: boolean }) {
+  const t = useT();
+  const v = c.verdict;
+  if (!v) return null;
+  const tone = v.outcome === "findings" ? "border-danger" : v.outcome === "incomplete" ? "border-flag" : "border-ok";
+  return (
+    <section aria-label={t("rilasci.certificazione.verdetto.titolo")} className={`flex min-w-0 flex-col gap-1 border-l-4 pl-3 ${tone} ${print ? "mb-[4mm]" : ""}`} data-testid="cert-verdetto" data-esito={v.outcome}>
+      <p className={`m-0 font-bold ${print ? "" : "text-[16px]"} ${v.outcome === "findings" ? "text-danger" : ""}`}>{t(`rilasci.certificazione.verdetto.${v.outcome}`)}</p>
+      {v.findings.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+          {v.findings.map((f) => <li key={f.kind}>{t(`rilasci.certificazione.verdetto.r.${f.kind}`, { count: f.count })}</li>)}
+        </ul>
+      )}
+      {v.missing.map((m) => <p key={m} className="m-0 text-muted">{t(`rilasci.certificazione.verdetto.manca.${m}`)}</p>)}
+      <p className={`m-0 text-muted ${print ? "" : "text-[12.5px]"}`}>{t("rilasci.certificazione.verdetto.nota")}</p>
+    </section>
+  );
 }
 
 function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
@@ -722,6 +743,7 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
         <h1 className="m-0 text-[16pt] leading-tight font-bold tracking-[-0.02em]">{title}</h1>
         <Meta c={c} print />
       </header>
+      <Verdetto c={c} print />
       <CertBody c={c} print />
       <footer className="border-t border-hair pt-[1mm] font-mono text-[7pt] break-all text-muted">
         {t("rilasci.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} · {window.location.origin + c.path}

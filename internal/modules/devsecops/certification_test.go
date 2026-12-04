@@ -44,3 +44,30 @@ func TestNoteGroup(t *testing.T) {
 		}
 	}
 }
+
+// Il verdetto: un test fallito e un bug aperto sono rilievi; senza test i dati sono incompleti.
+func TestCertVerdict(t *testing.T) {
+	one := 1
+	d := &CertData{
+		Tests:      []TestRun{{Outcome: "failed", Failed: &one}},
+		TestTotals: TestTotals{Failed: 1, Counted: true},
+		Items:      []ReleaseItem{{Type: "bug", StateCategory: "doing"}, {Type: "bug", StateCategory: "done"}, {Type: "story", StateCategory: "doing"}},
+		Gate:       []CertGate{{Outcome: "fail", Overridden: true}},
+	}
+	v := certVerdict(d)
+	got := map[string]int{}
+	for _, f := range v.Findings {
+		got[f.Kind] = f.Count
+	}
+	if v.Outcome != VerdictFindings || got["tests_failed"] != 1 || got["open_bugs"] != 1 || got["gate_overridden"] != 1 || got["gate_failed"] != 0 {
+		t.Fatalf("verdetto con rilievi: %+v", v)
+	}
+	if v := certVerdict(&CertData{Releases: []ReleaseView{{}}}); v.Outcome != VerdictIncomplete || len(v.Missing) != 2 {
+		t.Fatalf("verdetto senza dati: %+v", v)
+	}
+	passed := "passed"
+	clean := &CertData{Tests: []TestRun{{Outcome: passed}}}
+	if v := certVerdict(clean); v.Outcome != VerdictClean {
+		t.Fatalf("verdetto pulito: %+v", v)
+	}
+}
