@@ -590,6 +590,7 @@ func (s *Server) Handler() http.Handler {
 	s.devsecopsFixRoutes(mux)
 	// DevSecOps, operazioni idempotenti fuori produzione: catalogo, SHA approvati, richieste (devsecops_ops.go).
 	s.devsecopsOpsRoutes(mux)
+	s.devsecopsCampaignRoutes(mux)
 	// DevSecOps: fornitori delegati, affidamenti e portale del fornitore (fornitori.go).
 	s.supplierRoutes(mux)
 	// DevSecOps fase 3: politica centrale della pipeline, aderenza e adozione guidata (devsecops_policy.go).

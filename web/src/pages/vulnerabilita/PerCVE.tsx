@@ -12,6 +12,7 @@ import { giorniAlla } from "../../vulnTriage";
 import { Due, Segni, SevBadge, day, testoEpss } from "./parti";
 import { StatementList, TriageForm } from "./Triage";
 import { AvviaOperazione } from "./Operazioni";
+import { CampagneDellaCVE } from "./Campagne";
 
 const PAGE = 50;
 
@@ -148,6 +149,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
             <StatementList items={d.statements} onDone={setMsg} />
             <TriageForm d={d} onDone={setMsg} />
+            <CampagneDellaCVE d={d} />
           </div>
         </>
       )}

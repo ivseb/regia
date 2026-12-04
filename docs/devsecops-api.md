@@ -175,6 +175,40 @@ Le librerie delle correzioni in corso (proposte, pronte, unite ma non ancora ril
  "renovate": {"packageRules": [{"matchPackageNames": ["path-to-regexp"], "enabled": false, "description": "…"}]}}
 ```
 
+### Configurazione di Renovate — `GET /api/v1/devsecops/renovate-config?repository=…`
+
+Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). Lo stesso servizio con la stessa politica e gli stessi blocchi dà sempre lo stesso file, byte per byte: il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
+
+Con `format=file` la risposta è il solo file, pronto da salvare; senza, un JSON con `service`, `application`, `criticality`, `path`, `config`, `locks` e `comparison` (il confronto con l'ultimo file del repository noto a Regia: `unknown`, `aligned`, `different`, `invalid`).
+
+```bash
+curl -fsS "$REGIA_URL/api/v1/devsecops/renovate-config?repository=pagamenti/gateway&format=file" \
+  -H "Authorization: Bearer $REGIA_TOKEN" -o renovate.json.regia
+diff -q renovate.json renovate.json.regia || echo "renovate.json diverso da quello di Regia"
+```
+
+Regia non scrive mai sul ramo principale: dove il connettore del repository lo permette (oggi GitHub), «Proponi la configurazione» nel dettaglio dell'applicazione apre un ramo `regia/renovate-…` e una pull request; altrove si copia il file.
+
+### Aggiornamenti delle dipendenze — `POST /api/v1/devsecops/dependency-updates`
+
+Il contratto neutro per gli aggiornamenti aperti dal robot (Renovate, Dependabot o altro): uno step del CI, o il robot stesso dopo il suo giro, manda **l'elenco completo** delle pull request di aggiornamento ancora aperte di un servizio. Quelle che non compaiono più si considerano chiuse. Regia le mostra nel dettaglio dell'applicazione con da quanto tempo aspettano, e in rosso quelle che toccano un pacchetto bloccato da una correzione in corso o che introducono un override.
+
+- `updates` (al massimo 300): ognuno con `ref` (obbligatorio: il ramo o il numero della pull request), `title`, `url`, `update_type` (`patch`, `minor`, `major`, `digest`, `pin`, `lockfile`, `other`), `opened_at`, `automerge`, `override` (la pull request aggiunge o cambia overrides/resolutions) e `packages` (`name`, `from`, `to`, `dep_type`). Un `dep_type` `overrides`, `resolutions` o `pnpm.overrides` conta come override anche senza il campo.
+- `config` (facoltativo): `{path, content}` il file di configurazione del robot così com'è nel repository; Regia lo confronta con quello che genera.
+- Facoltativi: `engine` (per esempio `renovate`), `at`.
+
+```bash
+jq -n --arg repo "$CI_PROJECT_PATH" --rawfile cfg renovate.json \
+  '{format:"regia.devsecops/v1", service:{name:"pagamenti-gateway", repository:$repo}, engine:"renovate",
+    config:{path:"renovate.json", content:$cfg},
+    updates:[{ref:"renovate/jsonwebtoken-9.x", title:"Aggiorna jsonwebtoken alla 9.0.3", update_type:"patch",
+              opened_at:"2026-12-01T03:00:00Z", packages:[{name:"jsonwebtoken", from:"9.0.2", to:"9.0.3"}]}]}' \
+| curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/dependency-updates" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+```
+
+Il riepilogo dice quanti aggiornamenti sono aperti e quanti da guardare. In lettura: `GET /api/v1/devsecops/dependency-updates?application=…&service=…&risky=1`.
+
 ## 4. Uno step di pipeline completo
 
 Al rilascio in produzione: SBOM, scansione, rilascio. Con `set -e` un errore di Regia ferma lo step: se Regia non deve fermare il rilascio, aggiungi `|| echo "Regia non raggiungibile"` alle chiamate.

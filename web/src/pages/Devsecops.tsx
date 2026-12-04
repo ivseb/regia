@@ -41,6 +41,7 @@ import { AvviaOperazione } from "./vulnerabilita/Operazioni";
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
 // Rilasci: chiusura con le parole chiave e sezioni della certificazione (ReleaseSettings.tsx).
 const ReleaseSettingsSection = lazy(() => import("./ReleaseSettings").then((m) => ({ default: m.ReleaseSettingsSection })));
+const RenovateSection = lazy(() => import("./vulnerabilita/RenovateServizio").then((m) => ({ default: m.RenovateSection })));
 
 // ---------------------------------------------------------------------
 // Pezzi comuni
@@ -200,6 +201,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       <Kpis k={p.kpis} />
       <ProductionTable panel={p} />
       <Environments services={p.services} envs={p.environments} />
+      <Suspense fallback={null}><RenovateSection services={p.services} /></Suspense>
       {enterprise && <Changes groups={p.changes} />}
       <Suspense fallback={null}><PipelineSection refKey={refKey} /></Suspense>
       {p.can_configure && (
