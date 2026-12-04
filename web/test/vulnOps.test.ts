@@ -2,7 +2,7 @@
 // nascosto, stato del tipo nel catalogo, SHA da approvare, limiti, dettagli tecnici. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daApprovare, dettagli, gruppoStato, limitiNonValidi, pulsante, shaBreve, statoDelTipo } from "../src/vulnOps.ts";
+import { daApprovare, dettagli, doveSbloccare, gruppoStato, limitiNonValidi, pulsante, shaBreve, statoDelTipo } from "../src/vulnOps.ts";
 
 test("gruppi degli stati: in corso, riuscite, fallite, fermate", () => {
   assert.equal(gruppoStato("checking"), "active");
@@ -13,15 +13,29 @@ test("gruppi degli stati: in corso, riuscite, fallite, fermate", () => {
   assert.equal(gruppoStato("rejected"), "stopped");
 });
 
-test("pulsante: acceso se pronta, spento con il motivo, nascosto senza azione o a vulnerabilità chiusa", () => {
+test("pulsante: acceso se pronta, spento con il motivo (anche senza azione, se lo chiede il chiamante), nascosto a vulnerabilità chiusa", () => {
   assert.deepEqual(pulsante("ready"), { show: true, enabled: true });
   for (const s of ["read_only", "unapproved", "blocked", "forbidden"]) {
     assert.deepEqual(pulsante(s), { show: true, enabled: false, reason: s });
   }
+  // Senza azione nel catalogo: nascosto di norma («Rilancia l'analisi» nelle tabelle), spento col motivo per la correzione.
   assert.deepEqual(pulsante("none"), { show: false });
+  assert.deepEqual(pulsante("none", { senzaAzioneSpento: true }), { show: true, enabled: false, reason: "none" });
+  // A vulnerabilità chiusa non c'è nulla da preparare: nascosto comunque.
   assert.deepEqual(pulsante("closed"), { show: false });
+  assert.deepEqual(pulsante("closed", { senzaAzioneSpento: true }), { show: false });
+  assert.deepEqual(pulsante(undefined, { senzaAzioneSpento: true }), { show: false });
   assert.deepEqual(pulsante(undefined), { show: false });
   assert.deepEqual(pulsante("sconosciuto"), { show: false });
+});
+
+test("dove si sblocca un pulsante spento", () => {
+  assert.equal(doveSbloccare("none"), "prepara");
+  assert.equal(doveSbloccare("read_only"), "prepara");
+  assert.equal(doveSbloccare("unapproved"), "azioni");
+  assert.equal(doveSbloccare("blocked"), "azioni");
+  assert.equal(doveSbloccare("forbidden"), null);
+  assert.equal(doveSbloccare("ready"), null);
 });
 
 test("stato del tipo nel catalogo: la migliore fra le azioni attive di quel tipo", () => {

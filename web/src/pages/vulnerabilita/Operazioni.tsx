@@ -9,7 +9,7 @@ import { Select } from "../../select";
 import { tr } from "../../i18n/core";
 import { ErrorNote, ago } from "../../ui";
 import { Dialog } from "../work-ui";
-import { OP_KINDS, dettagli, gruppoStato, pulsante, statoDelTipo, type OpAvailability, type OpGroup, type OpKind } from "../../vulnOps";
+import { OP_KINDS, dettagli, doveSbloccare, gruppoStato, pulsante, statoDelTipo, type OpAvailability, type OpGroup, type OpKind } from "../../vulnOps";
 import { opsApi, type OpItem, type OpsFilters } from "../../vulnOpsApi";
 import { day } from "./parti";
 
@@ -46,11 +46,24 @@ const VIA_NAME: Record<string, string> = {
 
 /** Perché il pulsante è spento, a parole. */
 export const SPENTO: Partial<Record<OpAvailability, string>> = {
+  get none() { return tr("rimedi.op.spento.none"); },
   get read_only() { return tr("vulnerabilita.op.spento.read_only"); },
   get unapproved() { return tr("vulnerabilita.op.spento.unapproved"); },
   get blocked() { return tr("vulnerabilita.op.spento.blocked"); },
   get forbidden() { return tr("vulnerabilita.op.spento.forbidden"); },
 };
+
+/** Il collegamento al posto dove si sblocca un pulsante spento (vuoto se non c'è un posto). */
+function SbloccaCon({ reason }: { reason: OpAvailability }) {
+  switch (doveSbloccare(reason)) {
+    case "prepara":
+      return <Link to="/devsecops/vulnerabilita/prepara" className="text-[12px]">{tr("rimedi.op.sblocca.prepara")}</Link>;
+    case "azioni":
+      return <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px]">{tr("rimedi.op.sblocca.azioni")}</Link>;
+    default:
+      return null;
+  }
+}
 
 const GROUP_MARK: Record<OpGroup, string> = { active: "bg-accent", succeeded: "bg-ok", failed: "bg-danger", stopped: "bg-flag" };
 
@@ -140,7 +153,7 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const state = compact ? (cat.data ? statoDelTipo(cat.data.items, kind) : undefined) : av.data?.state;
-  const p = pulsante(state);
+  const p = pulsante(state, { senzaAzioneSpento: kind === "prepare_fix" });
   const last = av.data?.last;
   if (!p.show && !last) return null;
   return (
@@ -151,7 +164,12 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
             aria-describedby={!p.enabled ? `spento-${kind}-${service ?? finding ?? ""}` : undefined}>
             {OP_KIND_NAME[kind]}
           </button>
-          {!p.enabled && <span id={`spento-${kind}-${service ?? finding ?? ""}`} className="text-[12px] text-muted">{SPENTO[p.reason]}</span>}
+          {!p.enabled && (
+            <span id={`spento-${kind}-${service ?? finding ?? ""}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] text-muted" data-testid={`spento-${kind}`}>
+              {SPENTO[p.reason]}
+              <SbloccaCon reason={p.reason} />
+            </span>
+          )}
         </span>
       )}
       {!compact && last && (

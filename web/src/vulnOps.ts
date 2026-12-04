@@ -25,11 +25,13 @@ export function gruppoStato(s: string): OpGroup {
 export type Pulsante = { show: false } | { show: true; enabled: true } | { show: true; enabled: false; reason: OpAvailability };
 
 /**
- * Come mostrare il pulsante di un'azione per un servizio: senza azione nel catalogo o con la
- * vulnerabilità già chiusa non c'è; senza credenziale, senza approvazione, con il file cambiato o
- * senza permesso c'è ma è spento, con il motivo.
+ * Come mostrare il pulsante di un'azione per un servizio: con la vulnerabilità già chiusa (o uno
+ * stato che non si conosce) non c'è; senza credenziale, senza approvazione, con il file cambiato
+ * o senza permesso c'è ma è spento, con il motivo. Senza nessuna azione nel catalogo («none») sta
+ * nascosto, a meno che il chiamante non chieda di mostrarlo spento (senzaAzioneSpento): la
+ * correzione di una vulnerabilità deve dire perché non si può preparare e dove si sblocca.
  */
-export function pulsante(state: string | null | undefined): Pulsante {
+export function pulsante(state: string | null | undefined, opts: { senzaAzioneSpento?: boolean } = {}): Pulsante {
   switch (state) {
     case "ready":
       return { show: true, enabled: true };
@@ -38,8 +40,28 @@ export function pulsante(state: string | null | undefined): Pulsante {
     case "blocked":
     case "forbidden":
       return { show: true, enabled: false, reason: state };
+    case "none":
+      return opts.senzaAzioneSpento ? { show: true, enabled: false, reason: "none" } : { show: false };
     default:
       return { show: false };
+  }
+}
+
+/**
+ * Dove si sblocca un pulsante spento: «prepara» (la pagina «Prepara le vulnerabilità», che dice per
+ * applicazione cosa manca), «azioni» (la scheda delle azioni consentite, dove la sicurezza approva
+ * il workflow) o nessun posto (il permesso lo decide il team o la sicurezza, non una pagina).
+ */
+export function doveSbloccare(reason: OpAvailability): "prepara" | "azioni" | null {
+  switch (reason) {
+    case "none":
+    case "read_only":
+      return "prepara";
+    case "unapproved":
+    case "blocked":
+      return "azioni";
+    default:
+      return null;
   }
 }
 
