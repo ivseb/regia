@@ -14,7 +14,8 @@ import { ErrorNote, Loading, SectionTitle, StageGate, date, useInvioUnico } from
 import { Countdown, dateTime, fromLocalInput } from "./riskUi";
 import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
-import { fmtCurrency, fmtDateTime, fmtDuration, fmtNumber } from "../i18n/format";
+import { moneyExact } from "../money";
+import { fmtDateTime, fmtDuration, fmtNumber } from "../i18n/format";
 
 type T = ReturnType<typeof useT>;
 
@@ -444,7 +445,7 @@ function fieldValue(f: DraftField): string {
     case "minutes":
       return fmtDuration(Number(f.value));
     case "money":
-      return fmtCurrency(Number(f.value) / 100);
+      return moneyExact(Number(f.value));
     case "number":
       return fmtNumber(Number(f.value));
     default:

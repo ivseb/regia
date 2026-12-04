@@ -2,6 +2,7 @@
 // Le frasi di «Cosa cambia» arrivano dal server come {code, params}; qui diventano righe
 // leggibili. Le modifiche delle politiche («Chi approva») riusano le frasi di chiApprova/model.ts.
 import { tr } from "./i18n/core.ts";
+import { moneyExact } from "./money.ts";
 import { diffFields, show, type Change } from "./casa/differenze.ts";
 import { changeText, type Fmt } from "./pages/chiApprova/model.ts";
 import type { PolicyChange } from "./chiApprovaApi.ts";
@@ -65,7 +66,7 @@ export function kindName(kind: string): string {
 
 const RISK_KINDS = new Set(["risk_acceptance_policy", "requirement_exception_policy", "vuln_exception_policy"]);
 
-const money = (cents: number) => `${(cents / 100).toLocaleString("it-IT", { maximumFractionDigits: 0 })} €`;
+const money = (cents: number) => moneyExact(cents);
 
 /** Una riga di «Cosa cambia»: le frasi intere hanno prima e dopo vuoti. */
 function sentence(text: string): Change {

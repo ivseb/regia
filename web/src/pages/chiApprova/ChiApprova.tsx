@@ -11,7 +11,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step } from "../../chiApprovaApi";
 import { lookup } from "../../i18n/core";
-import { fmtCurrency, fmtDateTime } from "../../i18n/format";
+import { moneyExact } from "../../money";
+import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
 import { ErrorNote, Loading, useInvioUnico } from "../../ui";
@@ -57,7 +58,7 @@ type Props = {
 };
 
 const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? k;
-const money = (cents: number) => fmtCurrency(cents / 100, "EUR", { maximumFractionDigits: 0 });
+const money = (cents: number) => moneyExact(cents);
 
 export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCreate }: Props) {
   const t = useT();

@@ -37,7 +37,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(`${key} ${title}`) });
   await expect(row).toBeVisible();
-  await expect(row.getByRole("cell", { name: "30 k€" })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "30.000 €" })).toBeVisible();
   await row.getByRole("link", { name: title }).click();
 
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();

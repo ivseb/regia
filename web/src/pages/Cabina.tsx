@@ -9,6 +9,7 @@ import { OptionSelect } from "../select";
 import { PageHeader, useMe } from "../shell";
 import { Trans } from "../i18n/Trans";
 import { ErrorNote, date, euro, euroRange } from "../ui";
+import { moneyExact } from "../money";
 import { Punteggio } from "../faseChip";
 import { phaseTint } from "../tinte";
 import { Field, defaultPeriod, periodOptions } from "./budget/budget-ui";
@@ -26,6 +27,10 @@ import { PortfolioTabs } from "./portafoglio-ui";
 // La linea di taglio si sposta (trascinando o con le frecce) e tutto il resto si ricalcola nel browser.
 
 export type Pending = { item: RankItem; from: number; to: number | null };
+
+/** Valore esatto di un intervallo di stime, per il title della forma breve. */
+const rangeTitle = (low: number | null, high: number | null) =>
+  low == null && high == null ? undefined : low == null || high == null || low === high ? moneyExact(high ?? low) : `${moneyExact(low)} – ${moneyExact(high)}`;
 
 const K = 100_000; // centesimi in un k€
 /** La scheda della richiesta dove si rimedia a ogni avviso della cabina (F10). */
@@ -191,11 +196,11 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" | "muted" }) {
+function Stat({ label, value, tone, title }: { label: string; value: string; tone?: "bad" | "muted"; title?: string }) {
   return (
     <div className="flex flex-col">
       <dt className="label text-muted">{label}</dt>
-      <dd className={`m-0 font-mono text-[16px] font-semibold ${tone === "bad" ? "text-danger" : tone === "muted" ? "text-muted" : ""}`}>{value}</dd>
+      <dd title={title} className={`m-0 font-mono text-[16px] font-semibold ${tone === "bad" ? "text-danger" : tone === "muted" ? "text-muted" : ""}`}>{value}</dd>
     </div>
   );
 }
@@ -286,10 +291,11 @@ function BudgetPanel(props: {
         </div>
         <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 tabular" aria-live="polite">
           <Stat label={t("lavoro.cabina.stat.inside")} value={t("lavoro.cabina.stat.insideOf", { n: ev.inside.length, total: props.total })} />
-          <Stat label={t("lavoro.cabina.stat.committed")} value={euro(ev.committed)} />
+          <Stat label={t("lavoro.cabina.stat.committed")} value={euro(ev.committed)} title={moneyExact(ev.committed)} />
           <Stat
             label={t("lavoro.cabina.stat.residual")}
             value={ev.residual == null ? "—" : euro(ev.residual)}
+            title={ev.residual == null ? undefined : moneyExact(ev.residual)}
             tone={ev.residual != null && ev.residual < 0 ? "bad" : undefined}
           />
           <Stat
@@ -344,8 +350,8 @@ function BudgetPanel(props: {
         />
         <div className="flex justify-between font-mono text-[11px] text-muted tabular">
           <span>0</span>
-          <span>{t("budget.rank.totalEstimates", { amount: euro(total) })}</span>
-          <span>{euro(scale)}</span>
+          <span title={moneyExact(total)}>{t("budget.rank.totalEstimates", { amount: euro(total) })}</span>
+          <span title={moneyExact(scale)}>{euro(scale)}</span>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -390,11 +396,44 @@ function RankList(props: {
   const { cab, items, ev, cut } = props;
   const rows = useRef<(HTMLTableRowElement | null)[]>([]);
   const drag = useRef(false);
+  // Trascinamento di una riga con il mouse: porta allo stesso riquadro di conferma delle frecce.
+  const [dragIdx, setDragState] = useState<number | null>(null);
+  const dragRef = useRef<number | null>(null); // letto negli eventi, che scattano prima del ridisegno
+  const setDragIdx = (v: number | null) => {
+    dragRef.current = v;
+    setDragState(v);
+  };
+  const [overIdx, setOverIdx] = useState<number | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const overById = new Map(ev.overloaded.map((s) => [s.id, s]));
   // Obblighi normativi in testa: non si scavalcano né si passa sopra di loro.
   const mandatory = props.mandatoryFirst ? items.filter((i) => i.is_mandatory).length : 0;
   const bounds = (it: RankItem): [number, number] => (mandatory > 0 ? (it.is_mandatory ? [1, mandatory] : [mandatory + 1, items.length]) : [1, items.length]);
   let cumulative = 0;
+
+  /** Perché la riga `it` non può andare in posizione `pos` (1-based): lo stesso testo delle frecce spente; null se può. */
+  function whyNot(it: RankItem, pos: number): string | null {
+    const [lo, hi] = bounds(it);
+    if (pos < lo) return t(lo > 1 ? "accordatura3.c.row.plainUp" : "accordatura3.c.row.firstUp");
+    if (pos > hi) return t(props.mandatoryFirst && it.is_mandatory && hi < items.length ? "accordatura3.c.row.mandatoryDown" : "accordatura3.c.row.plainDown");
+    return null;
+  }
+  const endDrag = () => {
+    setDragIdx(null);
+    setOverIdx(null);
+  };
+  function dropOn(i: number) {
+    const from = dragRef.current;
+    endDrag();
+    if (from == null || from === i) return;
+    const it = items[from];
+    const why = whyNot(it, i + 1);
+    if (why) setRefused(t("aperti.c.drag.refused", { key: it.key, why }));
+    else {
+      setRefused(null);
+      props.onMove(it, i + 1);
+    }
+  }
 
   // La riga è «in sovraccarico» se sta sopra la linea e carica un team che ha settimane oltre la capacità.
   function overloadOf(it: RankItem, i: number): TeamStat | null {
@@ -408,6 +447,14 @@ function RankList(props: {
     return best;
   }
 
+  /** Evidenzia il punto di rilascio: bordo accento se permesso, rosso se no. */
+  function dropClass(i: number): string {
+    if (dragIdx == null || overIdx !== i || dragIdx === i) return "";
+    const ok = !whyNot(items[dragIdx], i + 1);
+    const top = dragIdx > i;
+    if (ok) return top ? "[&>td]:shadow-[inset_0_3px_0_0_var(--accent)]" : "[&>td]:shadow-[inset_0_-3px_0_0_var(--accent)]";
+    return top ? "cursor-no-drop [&>td]:shadow-[inset_0_3px_0_0_var(--danger)]" : "cursor-no-drop [&>td]:shadow-[inset_0_-3px_0_0_var(--danger)]";
+  }
   function targetAt(clientY: number): number {
     let n = 0;
     for (let i = 0; i < items.length; i++) {
@@ -469,6 +516,14 @@ function RankList(props: {
   return (
     <section aria-label={t("lavoro.cabina.ranking")} className="flex flex-col gap-1">
       <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t("lavoro.cabina.ranking")}</h2>
+      {refused && (
+        <div role="alert" data-drag-refused className="flex items-start justify-between gap-3 border border-flag px-3 py-2 text-[12.5px] text-flag">
+          <span>{refused}</span>
+          <button type="button" className="underline" onClick={() => setRefused(null)}>
+            {t("aperti.c.drag.dismiss")}
+          </button>
+        </div>
+      )}
       <div className="min-w-0 overflow-x-auto">
       <table className="w-full border-collapse tabular" data-cabina-ranking>
         <thead>
@@ -508,10 +563,43 @@ function RankList(props: {
                     rows.current[i] = el;
                   }}
                   data-pos={it.position}
-                  className={`border-b border-hair align-top ${out ? "text-muted" : ""}`}
+                  className={`border-b border-hair align-top ${out ? "text-muted" : ""} ${dragIdx === i ? "opacity-40" : ""} ${dropClass(i)}`}
+                  onDragOver={(e) => {
+                    const from = dragRef.current;
+                    if (from == null) return;
+                    e.preventDefault();
+                    // «none» annullerebbe il rilascio senza dire perché: si accetta sempre e si rifiuta con il motivo.
+                    e.dataTransfer.dropEffect = "move";
+                    if (overIdx !== i) setOverIdx(i);
+                  }}
+                  onDrop={(e) => {
+                    if (dragRef.current == null) return;
+                    e.preventDefault();
+                    dropOn(i);
+                  }}
                 >
                   <td className="py-2 pr-2 font-mono text-[13px] font-semibold">
                     <span className="flex items-center gap-1">
+                      {it.can_move && (
+                        <span
+                          data-drag-handle
+                          draggable
+                          aria-hidden="true"
+                          title={t("aperti.c.drag.handle", { key: it.key, n: i + 1 })}
+                          className="hidden h-8 w-4 shrink-0 cursor-grab items-center justify-center text-[14px] leading-none text-muted select-none hover:text-fg active:cursor-grabbing md:flex"
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", it.key);
+                            const row = e.currentTarget.closest("tr");
+                            if (row) e.dataTransfer.setDragImage(row, 16, 16);
+                            setRefused(null);
+                            setDragIdx(i);
+                          }}
+                          onDragEnd={endDrag}
+                        >
+                          <span aria-hidden="true">⋮⋮</span>
+                        </span>
+                      )}
                       {it.can_move && (
                         <span className="flex flex-col">
                           <button
@@ -600,7 +688,7 @@ function RankList(props: {
                       <ScoreBar value={it.score} stale={it.score_stale} dim={out} />
                     )}
                   </td>
-                  <td className="hidden px-2 py-2 text-right font-mono text-[12.5px] whitespace-nowrap md:table-cell">{euroRange(it.estimate_low_cents, it.estimate_high_cents)}</td>
+                  <td title={rangeTitle(it.estimate_low_cents, it.estimate_high_cents)} className="hidden px-2 py-2 text-right font-mono text-[12.5px] whitespace-nowrap md:table-cell">{euroRange(it.estimate_low_cents, it.estimate_high_cents)}</td>
                   <td className="hidden px-2 py-2 text-right font-mono text-[12.5px] whitespace-nowrap xl:table-cell">
                     {it.value_per_cost != null ? fmtNumber(it.value_per_cost, { maximumFractionDigits: 1 }) : "—"}
                   </td>
@@ -613,7 +701,7 @@ function RankList(props: {
                       "—"
                     )}
                   </td>
-                  <td className="hidden px-2 py-2 text-right font-mono text-[12px] whitespace-nowrap text-muted xl:table-cell">
+                  <td title={it.estimate_cents == null ? undefined : moneyExact(cumulative)} className="hidden px-2 py-2 text-right font-mono text-[12px] whitespace-nowrap text-muted xl:table-cell">
                     {it.estimate_cents == null ? t("budget.rank.row.noEstimate") : euro(cumulative)}
                   </td>
                   <td className="hidden px-2 py-2 font-mono text-[12px] whitespace-nowrap lg:table-cell">

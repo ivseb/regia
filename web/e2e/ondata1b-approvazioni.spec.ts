@@ -93,6 +93,6 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   await page.goto(`/e/${key}?scheda=approvazioni`);
   const panel = page.getByTestId("budget-in-decisione").first();
   await panel.getByRole("button", { name: "Vedi le righe del budget" }).click();
-  await expect(panel.getByRole("table")).toContainText("25 k€");
+  await expect(panel.getByRole("table")).toContainText("25.000 €");
   await expect(panel).toContainText("prima versione");
 });

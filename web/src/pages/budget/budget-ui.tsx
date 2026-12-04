@@ -2,7 +2,8 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { fmtCurrency, fmtNumber, loc } from "../../i18n/format";
+import { fmtNumber, loc } from "../../i18n/format";
+import { GROUP_ALWAYS, moneyExact } from "../../money";
 import { financeApi, type AllocationNode, type BudgetPeriod, type PeriodStatus } from "../../api";
 import { useMe } from "../../shell";
 
@@ -15,19 +16,16 @@ export function useCurrency(): string {
   return ov.data?.settings.base_currency ?? "EUR";
 }
 
-/** «4.000,00 €», non «4000,00 €»: l'italiano di Intl non raggruppa le migliaia con quattro cifre. */
-export const GROUP_ALWAYS = "always" as unknown as boolean;
+export { GROUP_ALWAYS };
 
-/** Importo in centesimi, intero, nella lingua corrente. */
+/** Importo in forma esatta (centesimi solo se ci sono). */
 export function mny(cents: number | null | undefined, currency = "EUR"): string {
-  if (cents == null) return "—";
-  return fmtCurrency(cents / 100, currency, { maximumFractionDigits: 0, useGrouping: GROUP_ALWAYS });
+  return moneyExact(cents, currency);
 }
 
-/** Importo preciso (con i centesimi) per le anteprime e la storia. */
+/** Come mny: la forma esatta è una sola. */
 export function mnyPrecise(cents: number | null | undefined, currency = "EUR"): string {
-  if (cents == null) return "—";
-  return fmtCurrency(cents / 100, currency, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: GROUP_ALWAYS });
+  return moneyExact(cents, currency);
 }
 
 /** Differenza con il segno. */

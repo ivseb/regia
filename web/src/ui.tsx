@@ -6,7 +6,8 @@ export { firma } from "./bozzaModulo";
 import { ApiError, type State } from "./api";
 import { tr } from "./i18n/core";
 import { useT } from "./i18n/react";
-import { fmtDate, fmtRelative, fmtNumber } from "./i18n/format";
+import { fmtDate, fmtRelative } from "./i18n/format";
+import { moneyShort, moneyShortRange } from "./money";
 import { useStateName } from "./stateLabels";
 import { ConfidentialMark } from "./riservatezza";
 
@@ -68,17 +69,13 @@ export function StageGate({ states, current, size = "sm", names = false }: { sta
   );
 }
 
+/** Importo in forma breve (riquadri, sintesi): «129 k€», «1,2 M€». Il valore esatto va nel title. */
 export function euro(cents: number | null | undefined): string {
-  if (cents == null) return "—";
-  const v = cents / 100;
-  if (v >= 1000) return `${fmtNumber(v / 1000, { maximumFractionDigits: 1 })} k€`;
-  return `${fmtNumber(v, { maximumFractionDigits: 0 })} €`;
+  return moneyShort(cents);
 }
 
 export function euroRange(low: number | null, high: number | null): string {
-  if (low == null && high == null) return "—";
-  if (low == null || high == null || low === high) return euro(high ?? low);
-  return `${euro(low).replace(" k€", "")}–${euro(high)}`;
+  return moneyShortRange(low, high);
 }
 
 /** «2 ore fa», «2 hours ago»: tempo relativo nella lingua della persona; oltre un mese, la data. */

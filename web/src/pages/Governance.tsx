@@ -6,7 +6,8 @@ import { api, portfolioApi, type BodyInput, type GovBody, type MeetingDetail, ty
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
-import { ErrorNote, SectionTitle, euro, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, useInvioUnico } from "../ui";
+import { moneyExact } from "../money";
 import { fmtScore } from "./Evaluation";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
@@ -644,7 +645,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
             <span className="font-mono text-accent">{it.key}</span>
             <span className="text-muted">{it.state}</span>
-            {it.amount_cents != null && <span className="font-mono tabular">{euro(it.amount_cents)}</span>}
+            {it.amount_cents != null && <span className="font-mono tabular">{moneyExact(it.amount_cents)}</span>}
             {it.score != null && <span className="font-mono text-muted tabular">{t("lavoro.governance.score", { score: fmtScore(it.score) })}</span>}
             {it.is_mandatory && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("lavoro.governance.mandatory")}</span>}
             {it.step_active && !it.outcome && <span className="text-accent">{t("lavoro.governance.waitingBoard")}</span>}
@@ -753,7 +754,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
               <li key={p.element_id} className="flex items-center gap-3 border-b border-hair py-1.5 text-[13px]">
                 <span className="font-mono text-[12px] text-accent">{p.key}</span>
                 <span className="min-w-0 flex-1 break-words">{p.title}</span>
-                <span className="font-mono text-[12px] tabular">{euro(p.amount_cents)}</span>
+                <span className="font-mono text-[12px] tabular">{moneyExact(p.amount_cents)}</span>
                 <button className="btn py-1" disabled={add.isPending} onClick={() => add.mutate(p.key)}>
                   {t("lavoro.governance.add")}
                 </button>
