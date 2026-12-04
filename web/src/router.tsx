@@ -12,7 +12,8 @@ import { PlanPage } from "./pages/Plan";
 import { Roadmap } from "./pages/Roadmap";
 import { Notifications } from "./pages/Notifications";
 import { Profile } from "./pages/Profile";
-import { lazyRouteComponent } from "@tanstack/react-router";
+import { lazyRouteComponent, useSearch } from "@tanstack/react-router";
+import { SCHEDE_VULN, type SchedaVuln } from "./vulnConfigSchede";
 import { ElementPage, TAB_KEYS, type TabKey } from "./pages/ElementPage";
 import { lazy, Suspense } from "react";
 import { validateListSearch, type ListSearch } from "./views/ElementList";
@@ -373,7 +374,16 @@ const vulnerabilityRoutes = [
     }),
     component: VulnerabilitiesPage,
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/vulnerabilita", component: VulnerabilityConfigPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/configurazione/vulnerabilita",
+    // scheda: la parte aperta (scadenze se manca): eccezioni, correzioni, azioni, renovate, storico.
+    validateSearch: (s: Record<string, unknown>): { scheda?: SchedaVuln } => (SCHEDE_VULN.includes(s.scheda as SchedaVuln) ? { scheda: s.scheda as SchedaVuln } : {}),
+    component: function VulnerabilityConfigRoute() {
+      const { scheda } = useSearch({ strict: false }) as { scheda?: SchedaVuln };
+      return <VulnerabilityConfigPage scheda={scheda} />;
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/vulnerabilita/prepara", component: PreparaVulnPage }),
 ];
 

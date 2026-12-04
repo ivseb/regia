@@ -12,7 +12,7 @@ import { OP_KINDS, daApprovare, limitiNonValidi, shaBreve, type ActionState, typ
 import { opsApi, type ActionInput, type ActionView, type Catalog } from "../../vulnOpsApi";
 import { OP_KIND_NAME } from "./Operazioni";
 
-const STATE_NAME: Record<ActionState, string> = {
+export const STATE_NAME: Record<ActionState, string> = {
   get ready() { return tr("vulnerabilita.op.azione.stato.ready"); },
   get read_only() { return tr("vulnerabilita.op.azione.stato.read_only"); },
   get unapproved() { return tr("vulnerabilita.op.azione.stato.unapproved"); },
