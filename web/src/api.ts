@@ -26,6 +26,9 @@ export type Me = {
   tenants: Membership[];
   /** Superamministratore dell'istanza: può creare organizzazioni. */
   is_platform_admin?: boolean;
+  /** Solo per il superamministratore: le organizzazioni attive di cui non fa parte. Sceglierne una
+   *  lo fa entrare d'ufficio come amministratore. */
+  other_tenants?: { tenant_id: string; slug: string; name: string }[];
   /** Lingua effettiva dell'interfaccia: la scelta del membro, il predefinito del tenant o il browser. */
   language?: LanguageInfo;
   active_tenant: {

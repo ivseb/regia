@@ -17,6 +17,7 @@ export default {
   "configurazione.audit.action.org.unit.move": "Organisational unit moved",
   "configurazione.audit.action.org_unit.create": "Organisational unit created",
   "configurazione.audit.action.tenant.update": "Organisation details changed",
+  "configurazione.audit.action.tenant.platform_admin_join": "Instance administrator joined as administrator",
   "configurazione.audit.action.tenant.idp.update": "Identity provider changed",
   "configurazione.audit.action.tenant.appearance.update": "Organisation appearance changed",
   "configurazione.audit.action.tenant.language.update": "Organisation language changed",

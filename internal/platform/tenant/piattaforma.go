@@ -138,3 +138,121 @@ func updateTenant(ctx context.Context, d *db.DB, tenantID string, by Actor, acti
 			ActorAccountID: by.AccountID, ActorMemberID: by.MemberID, Payload: payload})
 	})
 }
+
+// OpenTenant è un'organizzazione attiva dell'istanza, per il selettore del superamministratore.
+type OpenTenant struct {
+	TenantID string `json:"tenant_id"`
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+}
+
+// ActiveTenants elenca le organizzazioni attive dell'istanza (per nome). Le sospese restano fuori:
+// non ci entra nessuno, nemmeno il superamministratore, finché non le riattiva.
+func ActiveTenants(ctx context.Context, d *db.DB) ([]OpenTenant, error) {
+	rows, err := d.Owner.Query(ctx, "select id, slug, name from tenants where status = 'active' order by name, slug")
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[OpenTenant])
+}
+
+// ErrNotPlatformAdmin: l'account non è superamministratore dell'istanza.
+var ErrNotPlatformAdmin = errors.New("riservato al superamministratore dell'istanza")
+
+// ErrSuspended: l'organizzazione è sospesa o in chiusura.
+var ErrSuspended = errors.New("organizzazione sospesa")
+
+// JoinAsPlatformAdmin fa entrare d'ufficio il superamministratore in un'organizzazione: chi
+// amministra l'istanza amministra anche ogni organizzazione («l'amministratore può tutto»).
+// Se non ne fa parte diventa membro, nel gruppo di tutti, con il ruolo di amministratore; se ne fa
+// parte ma è sospeso, invitato, scaduto o senza quel ruolo, viene rimesso in regola. Ogni
+// cambiamento finisce nell'audit dell'organizzazione (tenant.platform_admin_join, by_admin: true),
+// così chi la amministra vede chi è entrato e quando. Se non c'è niente da cambiare non scrive nulla.
+func JoinAsPlatformAdmin(ctx context.Context, d *db.DB, tenantID, accountID string) (memberID string, err error) {
+	if !uuidRe.MatchString(tenantID) {
+		return "", ErrNotFound
+	}
+	err = pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
+		var (
+			admin       bool
+			email, name string
+		)
+		if err := tx.QueryRow(ctx, "select is_platform_admin, email, display_name from accounts where id = $1", accountID).
+			Scan(&admin, &email, &name); err != nil {
+			return err
+		}
+		if !admin {
+			return ErrNotPlatformAdmin
+		}
+		var status string
+		err := tx.QueryRow(ctx, "select status from tenants where id = $1 for share", tenantID).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if status != "active" {
+			return ErrSuspended
+		}
+		if err := bindTenant(ctx, tx, tenantID); err != nil {
+			return err
+		}
+		if name == "" {
+			name = email
+		}
+		changes := []string{}
+		var memberStatus, memberType string
+		var expired bool
+		err = tx.QueryRow(ctx, `select id, status, member_type, coalesce(access_until <= now(), false)
+			from members where account_id = $1`, accountID).Scan(&memberID, &memberStatus, &memberType, &expired)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			memberID = db.NewID()
+			if _, err := tx.Exec(ctx, "insert into members (tenant_id, id, account_id, display_name, email) values ($1, $2, $3, $4, $5)",
+				tenantID, memberID, accountID, name, email); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
+				select tenant_id, id, $2 from groups where tenant_id = $1 and system_kind = 'all_members'`, tenantID, memberID); err != nil {
+				return err
+			}
+			changes = append(changes, "member")
+		case err != nil:
+			return err
+		default:
+			if memberStatus != "active" || memberType != "standard" || expired {
+				// Le persone di un fornitore hanno il loro perimetro: il superamministratore no.
+				if _, err := tx.Exec(ctx, `update members set status = 'active', suspended_source = null, member_type = 'standard',
+					access_until = case when access_until <= now() then null else access_until end, updated_at = now()
+					where id = $1`, memberID); err != nil {
+					return err
+				}
+				changes = append(changes, "reactivated")
+			}
+		}
+		var roleID string
+		if err := tx.QueryRow(ctx, "select id from roles where key = 'tenant_admin'").Scan(&roleID); err != nil {
+			return fmt.Errorf("ruolo di amministratore: %w", err)
+		}
+		var hasRole bool
+		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where member_id = $1 and role_id = $2
+			and space_id is null and (expires_at is null or expires_at > now()))`, memberID, roleID).Scan(&hasRole); err != nil {
+			return err
+		}
+		if !hasRole {
+			if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id) values ($1, $2, $3, $4)",
+				tenantID, db.NewID(), roleID, memberID); err != nil {
+				return err
+			}
+			changes = append(changes, "tenant_admin")
+		}
+		if len(changes) == 0 {
+			return nil
+		}
+		return audit.Append(ctx, tx, audit.Event{Action: "tenant.platform_admin_join", EntityType: "member", EntityID: memberID,
+			ActorAccountID: accountID, ActorMemberID: memberID,
+			Payload: map[string]any{"by_admin": true, "platform_admin": true, "changes": changes}})
+	})
+	return memberID, err
+}

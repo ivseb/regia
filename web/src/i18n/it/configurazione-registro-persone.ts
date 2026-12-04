@@ -19,6 +19,7 @@ export default {
   "configurazione.audit.action.org.unit.move": "Unità organizzativa spostata",
   "configurazione.audit.action.org_unit.create": "Unità organizzativa creata",
   "configurazione.audit.action.tenant.update": "Dati dell'organizzazione modificati",
+  "configurazione.audit.action.tenant.platform_admin_join": "Superamministratore entrato d'ufficio come amministratore",
   "configurazione.audit.action.tenant.idp.update": "Provider di identità modificato",
   "configurazione.audit.action.tenant.appearance.update": "Aspetto dell'organizzazione modificato",
   "configurazione.audit.action.tenant.language.update": "Lingua dell'organizzazione cambiata",

@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/tenant"
 )
 
 // Moduli accendibili per tenant (replica/usabilita.md, sezione 6 punto 5).
@@ -272,6 +273,7 @@ func (s *Server) menuProfile(ctx context.Context, p *auth.Principal) string {
 
 // decorateMe aggiunge a /me i moduli accesi e il profilo di menu.
 func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
+	s.decorateOtherTenants(ctx, p, out)
 	if out.Active == nil {
 		return
 	}
@@ -419,4 +421,26 @@ func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) moduleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/tenant/modules", inTenant(s.getModules))
 	mux.HandleFunc("PUT /api/v1/tenant/modules", can(rbac.TenantAdmin, s.setModules))
+}
+
+// decorateOtherTenants aggiunge a /me, per il superamministratore, le organizzazioni attive di cui
+// non fa parte: le vede nel selettore e ci entra d'ufficio.
+func (s *Server) decorateOtherTenants(ctx context.Context, p *auth.Principal, out *me) {
+	if !p.IsPlatformAdmin {
+		return
+	}
+	all, err := tenant.ActiveTenants(ctx, s.db)
+	if err != nil {
+		s.log.Warn("organizzazioni dell'istanza non disponibili", "errore", err, "request_id", requestID(ctx))
+		return
+	}
+	mine := map[string]bool{}
+	for _, m := range p.Tenants {
+		mine[m.TenantID] = true
+	}
+	for _, t := range all {
+		if !mine[t.TenantID] {
+			out.OtherTenants = append(out.OtherTenants, t)
+		}
+	}
 }

@@ -295,3 +295,121 @@ func TestOrganizzazioniModificaESospensione(t *testing.T) {
 		}
 	}
 }
+
+// Il superamministratore dell'istanza vede tutte le organizzazioni attive, anche quelle di cui non
+// fa parte, e ci entra d'ufficio come amministratore («l'amministratore può tutto»): diventa membro
+// con il ruolo di amministratore e l'organizzazione lo trova nel suo audit. Chi non è
+// superamministratore resta fuori.
+func TestSuperamministratoreEntraDUfficio(t *testing.T) {
+	d := needDB(t)
+	ctx := context.Background()
+	base := strings.ReplaceAll("uff-"+time.Now().Format("150405.000"), ".", "")
+	mail := func(n string) string { return n + "@" + base + ".test" }
+	crea := func(slug, admin string) tenant.Created {
+		t.Helper()
+		out, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Org " + slug, AdminEmail: mail(admin),
+			AdminPassword: testPassword, Provision: api.Provisioners()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	crea(base, "super")
+	estranea := crea(base+"-e", "adminE") // il superamministratore non ne fa parte
+	ridotta := crea(base+"-r", "adminR")  // ne fa parte, ma solo come editor
+	sospesa := crea(base+"-s", "adminS")  // sospesa: non ci entra nessuno
+	for _, m := range []tenant.MemberInput{
+		{TenantSlug: base + "-r", Email: mail("super"), Name: "Super", Roles: []string{"editor"}},
+		{TenantSlug: base, Email: mail("semplice"), Name: "Semplice", Password: testPassword, Roles: []string{"editor"}},
+	} {
+		if _, err := tenant.AddMember(ctx, d, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tenant.SetPlatformAdmin(ctx, d, mail("super"), true); err != nil {
+		t.Fatal(err)
+	}
+	if err := tenant.SetStatus(ctx, d, sospesa.TenantID, "suspended", tenant.Actor{AccountID: sospesa.AdminAccountID}); err != nil {
+		t.Fatal(err)
+	}
+	eng := engine.New()
+	ap := approval.Register(eng)
+	srv := httptest.NewServer(api.New(api.Options{
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap),
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
+	}).Handler())
+	defer srv.Close()
+	sup, plain := login(t, srv.URL, mail("super"), testPassword), login(t, srv.URL, mail("semplice"), testPassword)
+
+	altre := func(me map[string]any) map[string]bool {
+		out := map[string]bool{}
+		ts, _ := me["other_tenants"].([]any)
+		for _, x := range ts {
+			out[x.(map[string]any)["tenant_id"].(string)] = true
+		}
+		return out
+	}
+	// /me: il superamministratore vede l'estranea tra le altre (non la sospesa né le sue); gli altri niente.
+	if o := altre(plain.do("GET", "/api/v1/me", nil, http.StatusOK)); len(o) != 0 {
+		t.Fatalf("altre organizzazioni di chi non è superamministratore: %v", o)
+	}
+	o := altre(sup.do("GET", "/api/v1/me", nil, http.StatusOK))
+	if !o[estranea.TenantID] || o[sospesa.TenantID] || o[ridotta.TenantID] {
+		t.Fatalf("altre organizzazioni del superamministratore: %v", o)
+	}
+
+	// Chi non è superamministratore non entra dove non è membro.
+	if c := plain.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": estranea.TenantID}, http.StatusForbidden)["code"]; c != "tenant.not_member" {
+		t.Fatalf("membro semplice verso un'organizzazione altrui: %v", c)
+	}
+
+	eventi := func(tenantID string) int {
+		t.Helper()
+		var n int
+		if err := d.Owner.QueryRow(ctx, "select count(*) from audit_log where tenant_id = $1 and action = 'tenant.platform_admin_join'", tenantID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	admin := func(me map[string]any) bool {
+		for _, p := range me["active_tenant"].(map[string]any)["permissions"].([]any) {
+			if p == "tenant.admin" || p == "*" {
+				return true
+			}
+		}
+		return false
+	}
+	// Il superamministratore entra d'ufficio nell'estranea: membro e amministratore, con l'audit.
+	me := sup.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": estranea.TenantID}, http.StatusOK)
+	if a := me["active_tenant"].(map[string]any); a["tenant_id"] != estranea.TenantID || !admin(me) {
+		t.Fatalf("ingresso d'ufficio: %v", a)
+	}
+	if altre(me)[estranea.TenantID] {
+		t.Fatal("l'estranea resta tra le altre dopo l'ingresso")
+	}
+	sup.do("GET", "/api/v1/admin/members", nil, http.StatusOK)
+	if n := eventi(estranea.TenantID); n != 1 {
+		t.Fatalf("eventi d'ingresso nell'audit dell'estranea: %d", n)
+	}
+	// Rientrare non scrive di nuovo l'audit.
+	sup.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": estranea.TenantID}, http.StatusOK)
+	if n := eventi(estranea.TenantID); n != 1 {
+		t.Fatalf("eventi dopo il rientro: %d", n)
+	}
+
+	// Dove era solo editor diventa amministratore.
+	me = sup.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": ridotta.TenantID}, http.StatusOK)
+	if !admin(me) || eventi(ridotta.TenantID) != 1 {
+		t.Fatalf("superamministratore editor non promosso: %v", me["active_tenant"])
+	}
+
+	// Nella sospesa non entra nemmeno lui; inesistente: 404.
+	if c := sup.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": sospesa.TenantID}, http.StatusForbidden)["code"]; c != "tenant.suspended" {
+		t.Fatalf("superamministratore verso la sospesa: %v", c)
+	}
+	sup.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": "00000000-0000-0000-0000-000000000000"}, http.StatusNotFound)
+	if eventi(sospesa.TenantID) != 0 {
+		t.Fatal("audit d'ingresso nella sospesa")
+	}
+}

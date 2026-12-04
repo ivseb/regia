@@ -33,7 +33,7 @@ function useEnter(to: string) {
     mutationFn: (tenantId: string) => api.switchTenant(tenantId),
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
-      qc.resetQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
       navigate({ to: to as never });
     },
   });
@@ -78,6 +78,8 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const enter = useEnter("/configurazione/avvio");
+  // Dove non è membro il superamministratore entra d'ufficio e va alla pagina iniziale, non all'avvio.
+  const enterByAdmin = useEnter("/");
   const me = useMe();
   const current = me.data?.active_tenant?.tenant_id === org.id;
   const suspended = org.status !== "active";
@@ -152,6 +154,14 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
           <button className="btn" disabled={enter.isPending} onClick={() => enter.mutate(org.id)}>
             {t("organizzazioni.entra")}
           </button>
+        ) : !member && !suspended ? (
+          // Il superamministratore entra anche dove non è membro: diventa amministratore d'ufficio.
+          <>
+            <span className="text-[12.5px] text-muted">{t("organizzazioni.elenco.nonMembro")}</span>
+            <button className="btn" disabled={enterByAdmin.isPending} onClick={() => enterByAdmin.mutate(org.id)}>
+              {t("organizzazioni.entraDUfficio")}
+            </button>
+          </>
         ) : !member ? (
           <span className="text-[12.5px] text-muted">{t("organizzazioni.elenco.nonMembro")}</span>
         ) : null}
@@ -167,7 +177,8 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
         )}
       </div>
       {!suspended && !current && <span className="text-[12.5px] text-muted">{t("organizzazioni.sospendi.effetto")}</span>}
-      <ErrorNote error={rename.error ?? suspend.error ?? reactivate.error ?? enter.error} />
+      {!member && !suspended && <span className="text-[12.5px] text-muted">{t("organizzazioni.dUfficio.effetto")}</span>}
+      <ErrorNote error={rename.error ?? suspend.error ?? reactivate.error ?? enter.error ?? enterByAdmin.error} />
     </li>
   );
 }

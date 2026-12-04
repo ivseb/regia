@@ -301,6 +301,15 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 	})
 }
 
+// ReloadTenants rilegge le organizzazioni dell'account (dopo un ingresso d'ufficio del superamministratore).
+func (s *Service) ReloadTenants(ctx context.Context, p *Principal) error {
+	return s.db.Global(ctx, func(tx pgx.Tx) error {
+		var err error
+		p.Tenants, err = memberships(ctx, tx, p.AccountID)
+		return err
+	})
+}
+
 // SwitchTenant cambia il tenant attivo della sessione, dopo aver verificato l'appartenenza.
 func (s *Service) SwitchTenant(ctx context.Context, p *Principal, tenantID string) error {
 	var target *Membership

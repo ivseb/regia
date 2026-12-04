@@ -61,4 +61,7 @@ export default {
   },
 
   "organizzazioni.elenco.nonMembro": "You are not a member",
+  "organizzazioni.entraDUfficio": "Enter as administrator",
+  "organizzazioni.dUfficio.effetto": "Entering makes you a member with the administrator role: you will appear in People and access and in the organization's audit log.",
+  "organizzazioni.altre": "Others (you join as administrator)",
 } satisfies Translation<typeof it>;

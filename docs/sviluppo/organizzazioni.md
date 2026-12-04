@@ -38,12 +38,19 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 - Ogni riga mostra lo stato (Attiva/Sospesa) e le azioni «Rinomina» (modifica in linea), «Sospendi» (con conferma che spiega l'effetto) e «Riattiva». «Entra» non compare per una sospesa; per l'organizzazione in cui si sta lavorando «Sospendi» è sostituito da una nota.
 - Dopo la creazione: «Entra» cambia organizzazione e porta a «Inizia da qui» (nella lingua scelta); un riquadro spiega i tre passi per mettere dentro le persone (Configurazione → Persone e accessi → «Aggiungi persona» → «Invita») con il pulsante «Entra e apri Persone e accessi».
 
+## Il superamministratore entra in ogni organizzazione
+
+«L'amministratore può tutto» vale anche per l'istanza: chi la amministra amministra ogni organizzazione attiva.
+
+- `GET /api/v1/me` gli dà anche `other_tenants`: le organizzazioni attive di cui non fa parte. Il selettore le mostra nel gruppo «Altre (entri d'ufficio)»; in Organizzazioni la riga ha «Entra d'ufficio».
+- `POST /api/v1/me/tenant` con un superamministratore chiama prima `tenant.JoinAsPlatformAdmin`: se non è membro lo aggiunge (gruppo di tutti, ruolo `tenant_admin`); se è membro ma sospeso, invitato, scaduto, fornitore o senza `tenant_admin`, lo rimette in regola. Ogni cambiamento scrive `tenant.platform_admin_join` (`by_admin: true`, area Sicurezza) nell'audit di quell'organizzazione; se non c'è niente da cambiare non scrive nulla.
+- Le sospese restano chiuse anche a lui (403 `tenant.suspended`): prima si riattivano.
+
 ## Cosa non c'è (ancora)
 
 - Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui` → Modelli, `avvio_modelli.go`), e la pagina lo dice.
 - Niente eliminazione (né stato «in chiusura» dall'interfaccia) di un'organizzazione.
-- Un superamministratore che non è membro di un'organizzazione la vede nell'elenco ma non può entrarci.
 
 ## Test
 
-`internal/itest/organizzazioni_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria) e `web/e2e/lacune-organizzazioni.spec.ts` (anche a 375 px).
+`internal/itest/organizzazioni_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa) e `web/e2e/lacune-organizzazioni.spec.ts` (anche a 375 px).

@@ -42,6 +42,9 @@ export default {
   "organizzazioni.elenco.persone": {"one": "{count} persona", "other": "{count} persone"},
   "organizzazioni.elenco.attiva": "Sei qui",
   "organizzazioni.elenco.nonMembro": "Non ne fai parte",
+  "organizzazioni.entraDUfficio": "Entra d'ufficio",
+  "organizzazioni.dUfficio.effetto": "Entrando diventi membro con il ruolo di amministratore: lo trovi in Persone e accessi e nel registro dell'organizzazione.",
+  "organizzazioni.altre": "Altre (entri d'ufficio)",
 
   "organizzazioni.stato.attiva": "Attiva",
   "organizzazioni.stato.sospesa": "Sospesa",

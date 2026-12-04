@@ -62,7 +62,7 @@ var prefissiArea = map[string][]string{
 	AreaFinanza: {"budget", "cost", "rate", "exchange_rate", "funding_source", "finance", "fiscal_year", "cost_category"},
 	AreaPersone: {"member", "role", "group", "delegation", "stakeholder_role", "config_owner", "org", "org_unit"},
 	AreaSicurezza: {"auth", "tenant.security", "tenant.idp", "oauth", "api_token", "webhook", "scim", "idp", "access",
-		"admin.by_admin"},
+		"admin.by_admin", "tenant.platform_admin_join"},
 	AreaArchitetture: {"application", "capability", "diagram", "technology", "relation", "relation_type", "architecture"},
 	AreaConoscenza:   {"kb", "page", "wiki"},
 	AreaProgetti:     {"plan", "project", "projects", "portfolio", "board", "demand", "problem", "status_report", "sprint"},

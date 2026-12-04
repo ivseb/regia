@@ -54,6 +54,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/tenant"
 )
 
 const sessionCookie = "regia_session"
@@ -699,8 +700,11 @@ type me struct {
 	DisplayName string            `json:"display_name"`
 	Tenants     []auth.Membership `json:"tenants"`
 	// IsPlatformAdmin: superamministratore dell'istanza (può creare organizzazioni).
-	IsPlatformAdmin bool          `json:"is_platform_admin"`
-	Active          *activeTenant `json:"active_tenant"`
+	IsPlatformAdmin bool `json:"is_platform_admin"`
+	// OtherTenants: solo per il superamministratore, le organizzazioni attive di cui non fa
+	// (ancora) parte. Sceglierne una lo fa entrare d'ufficio come amministratore (switchTenant).
+	OtherTenants []tenant.OpenTenant `json:"other_tenants,omitempty"`
+	Active       *activeTenant       `json:"active_tenant"`
 	// Appearance è l'aspetto effettivo (tema e font); solo in GET /me.
 	Appearance *effectiveAppearance `json:"appearance,omitempty"`
 	// Language è la lingua effettiva dell'interfaccia (membro, tenant, Accept-Language).
@@ -761,6 +765,26 @@ func (s *Server) switchTenant(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 	if !decodeJSON(w, r, &in) {
 		return
+	}
+	// L'amministratore dell'istanza amministra ogni organizzazione: se non ne fa parte, o non ne è
+	// amministratore, ci entra d'ufficio (con la voce nell'audit dell'organizzazione).
+	if p.IsPlatformAdmin {
+		_, err := tenant.JoinAsPlatformAdmin(r.Context(), s.db, in.TenantID, p.AccountID)
+		switch {
+		case errors.Is(err, tenant.ErrNotFound):
+			writeProblem(w, r, http.StatusNotFound, "platform.tenant_not_found", "organizzazione inesistente")
+			return
+		case errors.Is(err, tenant.ErrSuspended):
+			writeProblem(w, r, http.StatusForbidden, "tenant.suspended", auth.ErrTenantSuspended.Error())
+			return
+		case err != nil:
+			s.internal(w, r, err)
+			return
+		}
+		if err := s.auth.ReloadTenants(r.Context(), p); err != nil {
+			s.internal(w, r, err)
+			return
+		}
 	}
 	err := s.auth.SwitchTenant(r.Context(), p, in.TenantID)
 	if errors.Is(err, auth.ErrNotMember) {

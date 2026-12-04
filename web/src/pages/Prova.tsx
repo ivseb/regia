@@ -20,7 +20,7 @@ export function useEnterTenant() {
     mutationFn: (tenantId: string) => api.switchTenant(tenantId),
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
-      qc.resetQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
       navigate({ to: "/configurazione/prova" as never });
     },
   });

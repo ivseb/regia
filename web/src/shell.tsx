@@ -132,9 +132,10 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const switchTenant = useMutation({
     mutationFn: api.switchTenant,
     onSuccess: (m) => {
-      // Si azzerano i dati dell'organizzazione precedente; i componenti restano collegati e ricaricano.
+      // Si azzerano i dati dell'organizzazione precedente, anche quelli sotto «me» (il profilo «Per Regia sei»
+      // dipende dall'organizzazione): resta solo /me, appena aggiornato. I componenti restano collegati e ricaricano.
       qc.setQueryData(["me"], m);
-      qc.resetQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
       // Pilota «Home lab», difetto 8: se nella nuova organizzazione la pagina non vale, si va all'inizio.
       const next = pathAfterSwitch(m, path);
       if (next !== path) navigate({ to: next as never });
@@ -228,7 +229,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       >
         <div className="flex items-center gap-2.5">
           <Logo />
-          {me.tenants.length > 1 ? (
+          {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
             <Select
               aria-label={t("shell.organization")}
               className="min-w-0 flex-1 truncate border-0 bg-transparent text-[15px] font-bold text-fg"
@@ -240,6 +241,14 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                   {t.status && t.status !== "active" ? tr("organizzazioni.sospesaTra", { name: t.name }) : t.name}
                 </option>
               ))}
+              {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
+              {!!me.other_tenants?.length && (
+                <optgroup label={t("organizzazioni.altre")}>
+                  {me.other_tenants.map((o) => (
+                    <option key={o.tenant_id} value={o.tenant_id}>{o.name}</option>
+                  ))}
+                </optgroup>
+              )}
             </Select>
           ) : (
             <span className="text-[15px] font-bold">{me.tenants[0]?.name ?? t("shell.noOrganization")}</span>
