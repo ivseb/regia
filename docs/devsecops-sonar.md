@@ -45,7 +45,7 @@ Regia manda il token come `Authorization: Bearer`, il modo di SonarQube Cloud e 
 
 | Campo | Predefinito | Note |
 |---|---|---|
-| Indirizzo | — | quello che apri nel browser: `https://sonar.azienda.it`, `https://sonar.azienda.it/sonar`, `https://sonarcloud.io`. Senza `/api` |
+| Indirizzo di Sonar | — | quello che apri nel browser: `https://sonar.azienda.it`, `https://sonar.azienda.it/sonar`, `https://sonarcloud.io`. Senza `/api` |
 | Organizzazione Sonar | — | **solo SonarQube Cloud**, ed è obbligatoria: la chiave dell'organizzazione. Con SonarQube Server resta vuota |
 | Token | — | vedi §2. Vuoto in modifica = resta quello salvato |
 | Progetti | tutti quelli visibili | le chiavi dei progetti da leggere, una per riga. Vuoto = tutti i progetti visibili al token (fino a 2000) |
@@ -53,9 +53,14 @@ Regia manda il token come `Authorization: Bearer`, il modo di SonarQube Cloud e 
 | Ogni quanti minuti | 60 | da 10 minuti a 24 ore |
 | Rete e certificati | — | vedi §8 |
 
+Poi, nel pannello dell'integrazione. In cima un elenco in cinque passi dice a che punto sei: token salvato, connessione provata, progetti letti, progetti associati, quality gate letti.
+1. **Prova la connessione.** Regia controlla il token, legge l'elenco dei progetti e il quality gate di al massimo 10 progetti (quelli indicati per chiave, o i primi visibili). Il messaggio dice con chi ha parlato e quanti progetti vede il token: «Connessione riuscita con https://sonar.azienda.it. Progetti visibili al token: 42.». Sotto ci sono i progetti letti dalla prova e, su SonarQube Server, la versione.
+2. **Progetti → Leggi i progetti da Sonar**, poi conferma le proposte (§4).
+3. **Sincronizzazioni → Sincronizza adesso**, oppure si aspetta il job periodico.
+
 ## 4. Progetti e applicazioni
 
-Un progetto Sonar corrisponde a un'applicazione del catalogo. Nella scheda **Progetti** Regia propone l'applicazione, e una persona conferma:
+Un progetto Sonar corrisponde a un'applicazione del catalogo. Nella scheda **Progetti**, con **Leggi i progetti da Sonar**, Regia legge l'elenco e propone l'applicazione; una persona conferma:
 1. **dalla chiave del progetto:** se la chiave, o la sua parte dopo `organizzazione_` (la chiave predefinita di SonarQube Cloud), dopo l'ultimo `:` (Maven) o dopo l'ultimo `/`, è il nome di un **servizio della pipeline** o di un **repository** GitHub, GitLab o Gitea già associato, propone la sua applicazione;
 2. **dal nome del progetto**, come gli altri connettori.
 
@@ -110,7 +115,7 @@ Sull'applicazione:
 | `sonar_rating_sicurezza` | il rating di sicurezza peggiore (A–E) |
 | `sonar_analisi_giorni` | i giorni dall'analisi più vecchia |
 
-Esempi: una regola del gate di tipo **Condizione** con `sonar_copertura: >=80`, oppure `sonar_gate_superato: sì sonar_analisi_giorni: <=7`. Senza progetti Sonar esiste solo `sonar_progetti: 0` e le condizioni sugli altri fatti non sono vere.
+Esempi: una regola del gate di tipo **Condizione libera** con `sonar_copertura: >=80`, oppure `sonar_gate_superato: sì sonar_analisi_giorni: <=7`. Senza progetti Sonar esiste solo `sonar_progetti: 0` e le condizioni sugli altri fatti non sono vere.
 
 ## 8. Rete, proxy e certificati
 
@@ -130,7 +135,37 @@ Se davanti a Sonar c'è un accesso SSO che risponde con una pagina HTML, la prov
 - `--organization acme` simula SonarQube Cloud: l'organizzazione diventa obbligatoria. `--basic` simula SonarQube 9.x.
 - `--regia-demo` usa le chiavi dei servizi del tenant demo (`pagamenti-gateway`, `clienti-api`…): le proposte arrivano dai servizi.
 
-## 10. Permessi, audit e limiti
+## 10. Verificare che funzioni
+
+1. **Prova la connessione** finisce con «Connessione riuscita…» e nessun progetto «non leggibile». Un avviso «nessun quality gate calcolato» su un progetto è normale se non è mai stato analizzato.
+2. In **Progetti** i progetti che ti servono sono «associato».
+3. In **Sincronizzazioni** l'ultima è «riuscita». La riga dice quanti progetti ha letto su quanti associati e quanti gate non sono superati.
+4. Nella scheda dell'applicazione, **Servizi e rilasci**, il riquadro **Qualità del codice** mostra il quality gate e la data dell'analisi. **Apri in Sonar** porta allo stesso progetto: lo stato deve coincidere.
+
+Con le API (vedi [api.md](api.md)) lo stesso controllo si fa con un token API:
+- `POST /api/v1/devsecops/sonar/integrations/{id}/sync` avvia una sincronizzazione (serve `tenant.admin`);
+- `GET /api/v1/devsecops/sonar/integrations/{id}/runs` dà l'esito delle ultime;
+- `GET /api/v1/devsecops/sonar/quality?application=<id>` dà le letture di un'applicazione (serve `element.read`).
+
+La prova di connessione e le modifiche della configurazione vogliono una sessione: con un token API rispondono 403.
+
+## 11. Errori tipici
+
+| Messaggio | Che cosa fare |
+|---|---|
+| «Sonar non ha accettato il token (401)» oppure «Sonar non riconosce il token» | il token è sbagliato, scaduto o revocato. Crea un token utente nuovo (My Account → Security) e incollalo nell'integrazione |
+| «Il token non vede nessun progetto» | l'utente tecnico non ha **Browse** sui progetti, oppure su SonarQube Cloud l'organizzazione è sbagliata. Dai il permesso in Sonar e riprova |
+| «Sonar ha negato la lettura di «…» (403)» | al token manca **Browse** su quel progetto. Gli altri progetti si leggono lo stesso |
+| «non trovato su Sonar (404)» | chiave del progetto, ramo o organizzazione sbagliati. Controlla il campo **Progetti** e il **Ramo**: il ramo deve essere stato analizzato |
+| «su SonarQube Cloud serve la chiave dell'organizzazione» | l'indirizzo è `https://sonarcloud.io`: scrivi la chiave in **Organizzazione Sonar** |
+| «destinazione non consentita dalla protezione SSRF: indirizzo interno» | Sonar è nella rete interna. L'operatore imposta `REGIA_CONNECTOR_ALLOW_PRIVATE=true` e tu spunti «Sonar è nella rete interna» |
+| «certificato TLS non valido» | il certificato è firmato da una CA aziendale: incolla la CA in **CA interna (PEM)** |
+| «nome host non risolto» oppure «Sonar non ha risposto in tempo» | controlla l'indirizzo; se la rete esce solo dal proxy, spunta **Usa il proxy in uscita** |
+| «risposta di Sonar non leggibile … pagina HTML» | davanti a Sonar c'è un accesso SSO o un proxy. La Web API deve rispondere al token senza SSO |
+| «Sonar chiede di rallentare» | limite di richieste di SonarQube Cloud: la sincronizzazione riparte da sola all'ora indicata |
+| «serve https: il token viaggerebbe in chiaro» | usa l'indirizzo `https://`. `http://` si accetta solo con «Sonar è nella rete interna» o con Regia avviata in `--dev` |
+
+## 12. Permessi, audit e limiti
 
 - **Permessi:**
   - integrazioni, progetti, sincronizzazioni: `tenant.admin`, anche con un token API; le modifiche della configurazione solo con una sessione;
