@@ -64,7 +64,7 @@ const (
 //     | not_found (nessuna integrazione lo vede) | no_integration (nessuna integrazione attiva);
 //   - release_scan: received | profile_ready (il profilo legge gli allegati: si aspetta il
 //     prossimo rilascio) | pipeline_missing (la pipeline non pubblica SBOM e scansione);
-//   - weekly_scan: recent | stale (l'ultima è più vecchia) | never;
+//   - weekly_scan: recent | stale (l'ultima è più vecchia) | never (solo scansioni al rilascio) | no_scan (nessuna scansione);
 //   - actions: ready | none | read_only | unapproved | blocked | needs_repository;
 //   - renovate: aligned | unknown | different | invalid | needs_repository.
 type PrepareStep struct {
@@ -409,8 +409,10 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			s3 = step(StepWeeklyScan, PrepDone, "recent")
 		case sc.lastPeriodic != nil:
 			s3 = step(StepWeeklyScan, PrepTodo, "stale")
-		default:
+		case sc.lastScan != nil:
 			s3 = step(StepWeeklyScan, PrepTodo, "never")
+		default:
+			s3 = step(StepWeeklyScan, PrepTodo, "no_scan")
 		}
 
 		// 4. Azioni consentite (le stesse regole di Availability, per il servizio).

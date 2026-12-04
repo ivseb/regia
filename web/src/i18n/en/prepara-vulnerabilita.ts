@@ -60,6 +60,7 @@ export default {
   "prepara.motivo.weekly_scan.recent": "The last weekly scan is from {day}.",
   "prepara.motivo.weekly_scan.stale": "The last weekly scan is from {day}: more than {days} days ago.",
   "prepara.motivo.weekly_scan.never": "So far only the scans taken at release have arrived.",
+  "prepara.motivo.weekly_scan.no_scan": "No scan has arrived yet, neither at release nor weekly.",
   "prepara.motivo.actions.ready": "Both actions are ready.",
   "prepara.motivo.actions.none": "The catalog has no action for this service yet.",
   "prepara.motivo.actions.read_only": "Regia can only read: the credential to start runs is missing (on GitHub it is the \"Regia (actions)\" App).",

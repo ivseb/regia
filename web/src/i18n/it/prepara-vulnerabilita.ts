@@ -59,6 +59,7 @@ export default {
   "prepara.motivo.weekly_scan.recent": "L'ultima scansione settimanale è del {day}.",
   "prepara.motivo.weekly_scan.stale": "L'ultima scansione settimanale è del {day}: più di {days} giorni fa.",
   "prepara.motivo.weekly_scan.never": "Finora sono arrivate solo le scansioni fatte al rilascio.",
+  "prepara.motivo.weekly_scan.no_scan": "Non è ancora arrivata nessuna scansione, né al rilascio né settimanale.",
   "prepara.motivo.actions.ready": "Le due azioni sono pronte.",
   "prepara.motivo.actions.none": "Nel catalogo non c'è ancora un'azione per questo servizio.",
   "prepara.motivo.actions.read_only": "Regia può solo leggere: manca la credenziale per avviare (su GitHub è la App «Regia (azioni)»).",

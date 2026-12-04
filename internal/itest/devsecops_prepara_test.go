@@ -118,7 +118,7 @@ func TestDevsecopsPrepara(t *testing.T) {
 	}
 	ord := apps["Gestione ordini"]
 	if ord["next_step"] != "connected" || ord["ready"] != false || step(ord, "connected") != "todo/no_integration" ||
-		step(ord, "release_scan") != "todo/pipeline_missing" || step(ord, "weekly_scan") != "todo/never" ||
+		step(ord, "release_scan") != "todo/pipeline_missing" || step(ord, "weekly_scan") != "todo/no_scan" ||
 		step(ord, "actions") != "todo/none" || step(ord, "renovate") != "todo/unknown" {
 		t.Fatalf("passi iniziali: %s", jsonString(ord))
 	}
