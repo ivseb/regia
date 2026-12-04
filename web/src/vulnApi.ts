@@ -1,6 +1,7 @@
 // API delle vulnerabilità governate (DevSecOps, fase 2; replica/devsecops.md §3.2): cruscotto,
 // elenco con azioni in blocco, eccezioni, politica di SLA e di escalation con l'anteprima.
 // Modulo a parte, caricato con le sue pagine: il bundle iniziale non cresce.
+import type { ManualInfo } from "./rilieviApi";
 import { call } from "./api";
 import { tr } from "./i18n/core";
 import type { Fasi } from "./vulnTriage";
@@ -146,7 +147,7 @@ export type Exception = {
   decided_at: string | null;
   waiting: string[];
 };
-export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null };
+export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null; manual?: ManualInfo };
 
 export type KPIs = {
   open: number;

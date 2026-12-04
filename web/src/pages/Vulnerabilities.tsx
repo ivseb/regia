@@ -50,6 +50,7 @@ import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze
 import type { CVEFilters } from "../vulnApi";
 import { ALL_ENVS, AmbienteScelto, useAmbiente } from "../ambienti";
 import { PerAmbiente } from "./vulnerabilita/PerAmbiente";
+import { NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
 
 // ---------------------------------------------------------------------
 // Numeri in alto
@@ -231,6 +232,7 @@ const EVENT_TEXT: Record<string, string> = {
   get fix_decision() { return tr("vulnerabilita.evento.fix_decision"); },
   get fix_withdrawn() { return tr("vulnerabilita.evento.fix_withdrawn"); },
   get campaign() { return tr("vulnerabilita.evento.campaign"); },
+  get manual_created() { return tr("rilievi.evento"); },
 };
 
 function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; canSecure: boolean }) {
@@ -259,8 +261,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {x.statement && (
               <span className="text-[12.5px]"><span className="label text-muted">{tr("vulnerabilita.dettaglio.triage")}</span>{" "}<span className="font-mono font-semibold">{x.statement}</span>{" · "}{x.statement_status === "not_affected" ? tr("vulnerabilita.risposta.not_affected") : tr("vulnerabilita.risposta.affected")}</span>
             )}
-            <Avviso items={[x]} />
-            <Percorso path={x.path} />
+            {x.manual ? <RilievoInfo manual={x.manual} /> : <><Avviso items={[x]} /><Percorso path={x.path} /></>}
             {x.phases && <BarraFasi p={x.phases} />}
             {x.aliases.length > 0 && <span className="text-[12.5px] text-muted">{tr("governance.vulnerabilities.anche")}{" "}<span className="font-mono">{x.aliases.join(", ")}</span></span>}
             {x.application_key && (
@@ -836,7 +837,11 @@ export function VulnerabilitiesPage() {
       <div className="flex max-w-[1400px] flex-col gap-7 px-4 pb-24 md:px-7">
         <p className="m-0 max-w-3xl text-muted max-md:hidden">{tr("governance.vulnerabilities.le_vulnerabilita_che_le_pipeline")}</p>
         {/* Il cruscotto è lungo: chi viene per l'elenco ci salta senza scorrere. */}
-        <a href="#vulnerabilita-schede" className="self-start text-[12.5px] text-accent underline" data-testid="vai-elenco">{tr("vulnerabilita.schede.vai_elenco")}</a>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <a href="#vulnerabilita-schede" className="text-[12.5px] text-accent underline" data-testid="vai-elenco">{tr("vulnerabilita.schede.vai_elenco")}</a>
+          {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
+          {d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
+        </div>
         <ErrorNote error={dash.error} />
 
         {/* L'ambiente guardato sta fuori dal pannello dei filtri: sul telefono è la prima cosa. */}
