@@ -46,11 +46,11 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // DevSecOps: quattro schede; Panoramica non resta attiva sulle sottopagine.
+  // DevSecOps: sei voci (con «Applicazioni» e «Rilasci»); Panoramica non resta attiva sulle sottopagine.
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveCount(5); // con «Rilasci»
+  await expect(dso.getByRole("link")).toHaveCount(6); // con «Applicazioni» e «Rilasci»
   await dso.getByRole("link", { name: "Metriche di consegna" }).click();
   await expect(page).toHaveURL(/\/devsecops\/metriche/);
   await expect(dso.getByRole("link", { name: "Metriche di consegna" })).toHaveAttribute("aria-current", "page");

@@ -271,13 +271,13 @@ function ScanColumn({ label, scan, empty, testId }: { label: string; scan: Versi
       ) : (
         <>
           <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[13.5px] tabular">
-            <span className={scan.critical ? "font-semibold text-danger" : "text-muted"}>{tr("rilascio_sicurezza.critiche", { count: scan.critical })}</span>
-            <span className={scan.high ? "font-semibold" : "text-muted"}>{tr("rilascio_sicurezza.alte", { count: scan.high })}</span>
-            <span className={scan.kev ? "font-semibold text-danger" : "text-muted"}>{tr("rilascio_sicurezza.kev", { count: scan.kev })}</span>
-            <span className="text-muted">{tr("rilascio_sicurezza.correggibili", { count: scan.fixable })}</span>
+            <span className={scan.critical ? "font-semibold text-danger" : "text-muted"}>{tr("rilascio.sicurezza.critiche", { count: scan.critical })}</span>
+            <span className={scan.high ? "font-semibold" : "text-muted"}>{tr("rilascio.sicurezza.alte", { count: scan.high })}</span>
+            <span className={scan.kev ? "font-semibold text-danger" : "text-muted"}>{tr("rilascio.sicurezza.kev", { count: scan.kev })}</span>
+            <span className="text-muted">{tr("rilascio.sicurezza.correggibili", { count: scan.fixable })}</span>
           </span>
           {scan.scanned_at && (
-            <span className="text-[12px] text-muted">{tr("rilascio_sicurezza.analisi_del", { data: date(scan.scanned_at), scanner: scan.scanners.join(", ") })}</span>
+            <span className="text-[12px] text-muted">{tr("rilascio.sicurezza.analisi_del", { data: date(scan.scanned_at), scanner: scan.scanners.join(", ") })}</span>
           )}
         </>
       )}
@@ -294,33 +294,33 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
   const delta = s.at_release.analyzed && s.today.analyzed ? now - before : 0;
   const checks = ["ok", "warn", "exception", "failed", "none"].includes(s.checks_status) ? s.checks_status : "none";
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={tr("rilascio_sicurezza.titolo")} data-testid="sicurezza-versione">
+    <section className="flex min-w-0 flex-col gap-3" aria-label={tr("rilascio.sicurezza.titolo")} data-testid="sicurezza-versione">
       <SectionTitle
         aside={
           <Link to="/devsecops/vulnerabilita" search={{ q: s.service }} className="text-[12.5px]" data-testid="sicurezza-versione-link">
-            {tr("rilascio_sicurezza.vedi_vulnerabilita", { servizio: s.service })}
+            {tr("rilascio.sicurezza.vedi_vulnerabilita", { servizio: s.service })}
           </Link>
         }
       >
-        {tr("rilascio_sicurezza.titolo")}
+        {tr("rilascio.sicurezza.titolo")}
       </SectionTitle>
       <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-        <ScanColumn label={`${tr("rilascio_sicurezza.al_rilascio")} · ${date(d.release.at)}`} scan={s.at_release} empty={s.today.analyzed ? tr("rilascio_sicurezza.nessuna_prima") : tr("rilascio_sicurezza.mai_analizzata")} testId="sicurezza-al-rilascio" />
-        <ScanColumn label={tr("rilascio_sicurezza.oggi")} scan={s.today} empty={tr("rilascio_sicurezza.mai_analizzata")} testId="sicurezza-oggi" />
+        <ScanColumn label={`${tr("rilascio.sicurezza.al_rilascio")} · ${date(d.release.at)}`} scan={s.at_release} empty={s.today.analyzed ? tr("rilascio.sicurezza.nessuna_prima") : tr("rilascio.sicurezza.mai_analizzata")} testId="sicurezza-al-rilascio" />
+        <ScanColumn label={tr("rilascio.sicurezza.oggi")} scan={s.today} empty={tr("rilascio.sicurezza.mai_analizzata")} testId="sicurezza-oggi" />
       </div>
       {delta !== 0 && (
         <p className={`m-0 text-[13px] ${delta > 0 ? "font-semibold text-danger" : "text-ok"}`}>
-          {delta > 0 ? tr("rilascio_sicurezza.nuove_da_allora", { count: delta }) : tr("rilascio_sicurezza.meno_da_allora", { count: -delta })}
+          {delta > 0 ? tr("rilascio.sicurezza.nuove_da_allora", { count: delta }) : tr("rilascio.sicurezza.meno_da_allora", { count: -delta })}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
         <li className={s.sbom ? "" : "text-muted"}>
-          {s.sbom ? tr("rilascio_sicurezza.sbom", { formato: s.sbom.format.toUpperCase(), count: s.sbom.components, data: date(s.sbom.received_at) }) : tr("rilascio_sicurezza.senza_sbom")}
+          {s.sbom ? tr("rilascio.sicurezza.sbom", { formato: s.sbom.format.toUpperCase(), count: s.sbom.components, data: date(s.sbom.received_at) }) : tr("rilascio.sicurezza.senza_sbom")}
         </li>
-        <li className={checks === "failed" || checks === "exception" ? "font-semibold text-danger" : checks === "none" ? "text-muted" : ""}>{tr(`rilascio_sicurezza.controlli.${checks}` as "rilascio_sicurezza.controlli.ok")}</li>
-        {s.declared && <li className="text-muted">{tr("rilascio_sicurezza.dichiarate", { critiche: s.declared.critical, alte: s.declared.high })}</li>}
+        <li className={checks === "failed" || checks === "exception" ? "font-semibold text-danger" : checks === "none" ? "text-muted" : ""}>{tr(`rilascio.sicurezza.controlli.${checks}` as "rilascio.sicurezza.controlli.ok")}</li>
+        {s.declared && <li className="text-muted">{tr("rilascio.sicurezza.dichiarate", { critiche: s.declared.critical, alte: s.declared.high })}</li>}
       </ul>
-      <p className="m-0 text-[12px] text-muted">{tr("rilascio_sicurezza.solo_da_decidere")}</p>
+      <p className="m-0 text-[12px] text-muted">{tr("rilascio.sicurezza.solo_da_decidere")}</p>
     </section>
   );
 }
@@ -330,25 +330,25 @@ function Arrived({ d }: { d: ReleaseDetail }) {
   const list = d.arrived;
   if (!list) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("rilascio_sicurezza.arrivata.titolo")} data-testid="dove-arrivata">
-      <SectionTitle>{tr("rilascio_sicurezza.arrivata.titolo")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{tr("rilascio_sicurezza.arrivata.aiuto", { versione: d.release.version, servizio: d.release.service })}</p>
-      {list.length === 0 && <p className="m-0 text-muted">{tr("rilascio_sicurezza.arrivata.nessuna")}</p>}
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("rilascio.sicurezza.arrivata.titolo")} data-testid="dove-arrivata">
+      <SectionTitle>{tr("rilascio.sicurezza.arrivata.titolo")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{tr("rilascio.sicurezza.arrivata.aiuto", { versione: d.release.version, servizio: d.release.service })}</p>
+      {list.length === 0 && <p className="m-0 text-muted">{tr("rilascio.sicurezza.arrivata.nessuna")}</p>}
       <ol className="m-0 flex list-none flex-col p-0">
         {list.map((a) => (
           <li key={a.environment} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13.5px]" data-testid="ambiente-arrivato">
             <span className={`min-w-[90px] ${a.production ? "font-semibold" : ""}`}>
               {a.environment}
-              {a.production && <span className="ml-2 border border-fg px-1 text-[11px] font-semibold">{tr("rilascio_sicurezza.arrivata.produzione")}</span>}
+              {a.production && <span className="ml-2 border border-fg px-1 text-[11px] font-semibold">{tr("rilascio.sicurezza.arrivata.produzione")}</span>}
             </span>
-            <span className="tabular">{tr("rilascio_sicurezza.arrivata.dal", { data: date(a.at) })}</span>
+            <span className="tabular">{tr("rilascio.sicurezza.arrivata.dal", { data: date(a.at) })}</span>
             {a.current ? (
-              <span className="text-ok">{tr("rilascio_sicurezza.arrivata.gira")}</span>
+              <span className="text-ok">{tr("rilascio.sicurezza.arrivata.gira")}</span>
             ) : a.replaced_by ? (
-              <span className="text-muted">{tr("rilascio_sicurezza.arrivata.sostituita", { versione: a.replaced_by, data: a.replaced_at ? date(a.replaced_at) : "—" })}</span>
+              <span className="text-muted">{tr("rilascio.sicurezza.arrivata.sostituita", { versione: a.replaced_by, data: a.replaced_at ? date(a.replaced_at) : "—" })}</span>
             ) : null}
             {a.release_id && a.release_id !== d.release.id && (
-              <Link to="/rilasci/$id" params={{ id: a.release_id }} className="text-[12.5px]">{tr("rilascio_sicurezza.arrivata.rilascio")}</Link>
+              <Link to="/rilasci/$id" params={{ id: a.release_id }} className="text-[12.5px]">{tr("rilascio.sicurezza.arrivata.rilascio")}</Link>
             )}
           </li>
         ))}

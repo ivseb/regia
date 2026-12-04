@@ -282,28 +282,28 @@ function MetricBlock({ card, period, selected, onPick, openIncidents, explain, s
 // Cosa ha contato ogni metrica, e cosa manca quando è vuota
 
 const FREQ_SOURCE: Record<string, () => string> = {
-  release: () => tr("metriche_spiegate.fonte.release"),
-  pipeline: () => tr("metriche_spiegate.fonte.pipeline"),
-  gitops: () => tr("metriche_spiegate.fonte.gitops"),
-  manual: () => tr("metriche_spiegate.fonte.manual"),
+  release: () => tr("metriche.spiegate.fonte.release"),
+  pipeline: () => tr("metriche.spiegate.fonte.pipeline"),
+  gitops: () => tr("metriche.spiegate.fonte.gitops"),
+  manual: () => tr("metriche.spiegate.fonte.manual"),
 };
 const FAIL_REASON: Record<string, () => string> = {
-  status: () => tr("metriche_spiegate.motivo.status"),
-  incident: () => tr("metriche_spiegate.motivo.incident"),
-  rollback: () => tr("metriche_spiegate.motivo.rollback"),
-  hotfix: () => tr("metriche_spiegate.motivo.hotfix"),
-  linked: () => tr("metriche_spiegate.motivo.linked"),
+  status: () => tr("metriche.spiegate.motivo.status"),
+  incident: () => tr("metriche.spiegate.motivo.incident"),
+  rollback: () => tr("metriche.spiegate.motivo.rollback"),
+  hotfix: () => tr("metriche.spiegate.motivo.hotfix"),
+  linked: () => tr("metriche.spiegate.motivo.linked"),
 };
 const INCIDENT_SOURCE: Record<string, () => string> = {
-  regia: () => tr("metriche_spiegate.incidenti.regia"),
-  connector: () => tr("metriche_spiegate.incidenti.connector"),
+  regia: () => tr("metriche.spiegate.incidenti.regia"),
+  connector: () => tr("metriche.spiegate.incidenti.connector"),
 };
 const LEAD_HINT: Record<DoraSettings["lead_time_start"], () => string> = {
-  auto: () => tr("metriche_spiegate.manca.lead.auto"),
-  commit: () => tr("metriche_spiegate.manca.lead.commit"),
-  check_run: () => tr("metriche_spiegate.manca.lead.check_run"),
-  change: () => tr("metriche_spiegate.manca.lead.change"),
-  request: () => tr("metriche_spiegate.manca.lead.request"),
+  auto: () => tr("metriche.spiegate.manca.lead.auto"),
+  commit: () => tr("metriche.spiegate.manca.lead.commit"),
+  check_run: () => tr("metriche.spiegate.manca.lead.check_run"),
+  change: () => tr("metriche.spiegate.manca.lead.change"),
+  request: () => tr("metriche.spiegate.manca.lead.request"),
 };
 
 /** Il nome leggibile di una provenienza o di un motivo, secondo la metrica. */
@@ -316,44 +316,44 @@ function sourceName(key: MetricKey, c: ExplainCount): string {
 /** «servizio-a 10, servizio-b 2 e altri 3»: i primi in riga, il resto nel dettaglio. */
 function countsLine(list: ExplainCount[], name: (c: ExplainCount) => string, max = 3): string {
   const head = list.slice(0, max).map((c) => `${name(c)} ${c.count}`).join(", ");
-  return list.length > max ? `${head} ${tr("metriche_spiegate.e_altri", { count: list.length - max })}` : head;
+  return list.length > max ? `${head} ${tr("metriche.spiegate.e_altri", { count: list.length - max })}` : head;
 }
 
 function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: DoraExplain; scope: Scope }) {
   const key = ex.key;
   const others = explain.environments.some((e) => !e.production && e.deploys > 0);
   let summary = "";
-  if (key === "deploy_frequency" && ex.counted > 0) summary = tr("metriche_spiegate.freq.conteggio", { count: ex.counted });
-  if (key === "lead_time_days" && ex.counted > 0) summary = tr("metriche_spiegate.lead.conteggio", { counted: ex.counted, total: ex.total });
-  if (key === "change_failure_rate" && ex.total > 0) summary = ex.counted > 0 ? tr("metriche_spiegate.fail.conteggio", { counted: ex.counted, total: ex.total }) : tr("metriche_spiegate.fail.nessuno", { count: ex.total });
-  if (key === "mttr_hours" && ex.counted > 0) summary = tr("metriche_spiegate.rest.conteggio", { counted: ex.counted, total: ex.total });
+  if (key === "deploy_frequency" && ex.counted > 0) summary = tr("metriche.spiegate.freq.conteggio", { count: ex.counted });
+  if (key === "lead_time_days" && ex.counted > 0) summary = tr("metriche.spiegate.lead.conteggio", { counted: ex.counted, total: ex.total });
+  if (key === "change_failure_rate" && ex.total > 0) summary = ex.counted > 0 ? tr("metriche.spiegate.fail.conteggio", { counted: ex.counted, total: ex.total }) : tr("metriche.spiegate.fail.nessuno", { count: ex.total });
+  if (key === "mttr_hours" && ex.counted > 0) summary = tr("metriche.spiegate.rest.conteggio", { counted: ex.counted, total: ex.total });
   const missing: string[] = [];
   switch (ex.missing) {
     case "no_production_env":
-      missing.push(tr("metriche_spiegate.manca.no_production_env"));
+      missing.push(tr("metriche.spiegate.manca.no_production_env"));
       break;
     case "no_production_deploys":
-      missing.push(tr("metriche_spiegate.manca.no_production_deploys"));
-      if (others) missing.push(tr("metriche_spiegate.manca.altri_ambienti"));
+      missing.push(tr("metriche.spiegate.manca.no_production_deploys"));
+      if (others) missing.push(tr("metriche.spiegate.manca.altri_ambienti"));
       break;
     case "no_lead_start":
       missing.push(LEAD_HINT[explain.lead_time_start]());
       break;
     case "some_without_start":
-      missing.push(tr("metriche_spiegate.manca.senza_inizio", { count: ex.total - ex.counted }), LEAD_HINT[explain.lead_time_start]());
+      missing.push(tr("metriche.spiegate.manca.senza_inizio", { count: ex.total - ex.counted }), LEAD_HINT[explain.lead_time_start]());
       break;
     case "no_incidents":
-      missing.push(tr(scope === "service" ? "metriche_spiegate.manca.no_incidents_servizio" : "metriche_spiegate.manca.no_incidents"));
+      missing.push(tr(scope === "service" ? "metriche.spiegate.manca.no_incidents_servizio" : "metriche.spiegate.manca.no_incidents"));
       break;
     case "open_incidents":
-      missing.push(tr("metriche_spiegate.manca.open_incidents", { count: ex.total }));
+      missing.push(tr("metriche.spiegate.manca.open_incidents", { count: ex.total }));
       break;
   }
-  const byWhat = key === "mttr_hours" ? tr("metriche_spiegate.per_applicazione") : tr("metriche_spiegate.per_servizio");
+  const byWhat = key === "mttr_hours" ? tr("metriche.spiegate.per_applicazione") : tr("metriche.spiegate.per_servizio");
   const name = (c: ExplainCount) => sourceName(key, c);
   return (
     <div className="flex flex-col gap-1 border-l-2 border-rule pl-2.5 text-[12.5px]" data-testid="metrica-spiegazione" data-metric={key}>
-      <span className="label text-muted">{tr("metriche_spiegate.cosa_conta")}</span>
+      <span className="label text-muted">{tr("metriche.spiegate.cosa_conta")}</span>
       {summary && (
         <p className="m-0">
           {summary}
@@ -362,18 +362,18 @@ function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: 
         </p>
       )}
       {key === "change_failure_rate" && ex.total > 0 && (
-        <p className="m-0 text-muted">{tr("metriche_spiegate.fail.regola", { ore: explain.failure_window_hours, parole: explain.hotfix_words.join(", ") || "—" })}</p>
+        <p className="m-0 text-muted">{tr("metriche.spiegate.fail.regola", { ore: explain.failure_window_hours, parole: explain.hotfix_words.join(", ") || "—" })}</p>
       )}
       {missing.map((m, i) => (
         <p key={i} className="m-0 text-fg" data-testid="metrica-cosa-manca">{m}</p>
       ))}
       {(ex.services.length > 3 || ex.sources.length > 4) && (
         <details>
-          <summary className="cursor-pointer text-muted">{tr("metriche_spiegate.dettaglio")}</summary>
+          <summary className="cursor-pointer text-muted">{tr("metriche.spiegate.dettaglio")}</summary>
           <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
             {ex.sources.length > 0 && (
               <div className="flex flex-col">
-                <span className="label">{tr("metriche_spiegate.da_dove")}</span>
+                <span className="label">{tr("metriche.spiegate.da_dove")}</span>
                 <ul className="m-0 list-none p-0">
                   {ex.sources.map((c) => (
                     <li key={c.key} className="flex justify-between gap-2"><span>{name(c)}</span><span className="tabular">{c.count}</span></li>
@@ -402,18 +402,18 @@ function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: 
 function EnvDeploysTable({ explain, period }: { explain: DoraExplain; period: Period }) {
   const days = (new Date(explain.end).getTime() - new Date(explain.start).getTime()) / 86_400_000;
   return (
-    <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("metriche_spiegate.ambienti.titolo")} data-testid="deploy-per-ambiente">
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted">{periodName(explain.start, period)}</span>}>{tr("metriche_spiegate.ambienti.titolo")}</SectionTitle>
-      <p className="m-0 text-[12px] text-muted">{tr("metriche_spiegate.ambienti.aiuto")}</p>
+    <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("metriche.spiegate.ambienti.titolo")} data-testid="deploy-per-ambiente">
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted">{periodName(explain.start, period)}</span>}>{tr("metriche.spiegate.ambienti.titolo")}</SectionTitle>
+      <p className="m-0 text-[12px] text-muted">{tr("metriche.spiegate.ambienti.aiuto")}</p>
       {explain.environments.length === 0 ? (
-        <p className="m-0 text-muted">{tr("metriche_spiegate.ambienti.nessuno")}</p>
+        <p className="m-0 text-muted">{tr("metriche.spiegate.ambienti.nessuno")}</p>
       ) : (
         <table className="w-full max-w-xl border-collapse text-[13px]">
           <thead>
             <tr className="label h-8 text-left">
-              <th scope="col" className="border-b border-rule pr-3">{tr("metriche_spiegate.ambienti.ambiente")}</th>
-              <th scope="col" className="border-b border-rule px-3 text-right">{tr("metriche_spiegate.ambienti.deploy")}</th>
-              <th scope="col" className="border-b border-rule px-3 text-right">{tr("metriche_spiegate.ambienti.servizi")}</th>
+              <th scope="col" className="border-b border-rule pr-3">{tr("metriche.spiegate.ambienti.ambiente")}</th>
+              <th scope="col" className="border-b border-rule px-3 text-right">{tr("metriche.spiegate.ambienti.deploy")}</th>
+              <th scope="col" className="border-b border-rule px-3 text-right">{tr("metriche.spiegate.ambienti.servizi")}</th>
               <th scope="col" className="border-b border-rule pl-3" />
             </tr>
           </thead>
@@ -422,11 +422,11 @@ function EnvDeploysTable({ explain, period }: { explain: DoraExplain; period: Pe
               <tr key={e.name} className="border-b border-hair">
                 <td className={`py-1.5 pr-3 ${e.production ? "font-semibold" : ""}`}>
                   {e.name}
-                  {e.production && <span className="ml-2 text-[11px] text-muted">{tr("metriche_spiegate.ambienti.produzione")}</span>}
+                  {e.production && <span className="ml-2 text-[11px] text-muted">{tr("metriche.spiegate.ambienti.produzione")}</span>}
                 </td>
                 <td className="px-3 py-1.5 text-right font-mono tabular">{e.deploys}</td>
                 <td className="px-3 py-1.5 text-right font-mono tabular">{e.services}</td>
-                <td className="py-1.5 pl-3 text-[12px] text-muted">{tr("metriche_spiegate.ambienti.a_settimana", { n: nf(e.deploys / Math.max(days / 7, 1 / 7), 1) })}</td>
+                <td className="py-1.5 pl-3 text-[12px] text-muted">{tr("metriche.spiegate.ambienti.a_settimana", { n: nf(e.deploys / Math.max(days / 7, 1 / 7), 1) })}</td>
               </tr>
             ))}
           </tbody>

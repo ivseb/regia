@@ -244,8 +244,8 @@ function MatrixTab({ state, fromVersion }: { state: PolicyState; fromVersion?: n
   if (prefill && state.version === baseVersion) {
     return (
       <>
-        <p className="m-0 max-w-3xl border-l-2 border-accent pl-3" data-testid="politica-precompilata">{tr("aderenza_osservata.precompilata")}</p>
-        <MatrixEditor key={`${state.version}-precompilata`} state={state} initial={prefill} note={tr("aderenza_osservata.nota")} />
+        <p className="m-0 max-w-3xl border-l-2 border-accent pl-3" data-testid="politica-precompilata">{tr("aderenza.osservata.precompilata")}</p>
+        <MatrixEditor key={`${state.version}-precompilata`} state={state} initial={prefill} note={tr("aderenza.osservata.nota")} />
       </>
     );
   }

@@ -81,19 +81,19 @@ function ServiceRows({ app }: { app: AppAdherence }) {
 // Cosa fanno oggi le pipeline (anche senza politica)
 
 const OUTCOME: Record<string, () => string> = {
-  passed: () => tr("aderenza_osservata.esito.passed"),
-  failed: () => tr("aderenza_osservata.esito.failed"),
-  skipped: () => tr("aderenza_osservata.esito.skipped"),
-  not_run: () => tr("aderenza_osservata.esito.not_run"),
+  passed: () => tr("aderenza.osservata.esito.passed"),
+  failed: () => tr("aderenza.osservata.esito.failed"),
+  skipped: () => tr("aderenza.osservata.esito.skipped"),
+  not_run: () => tr("aderenza.osservata.esito.not_run"),
 };
 
 function ObservedPill({ c }: { c: ObservedCheck }) {
   const name = c.control_name ?? c.name;
-  const mode = c.mode === "off" || c.mode === "warn" || c.mode === "block" ? MODE_NAME[c.mode].toLowerCase() : tr("aderenza_osservata.modo_non_dichiarato");
+  const mode = c.mode === "off" || c.mode === "warn" || c.mode === "block" ? MODE_NAME[c.mode].toLowerCase() : tr("aderenza.osservata.modo_non_dichiarato");
   const outcome = OUTCOME[c.outcome]?.() ?? c.outcome;
-  const from = c.run_id ? (c.ref ? tr("aderenza_osservata.da_esecuzione_ref", { run: c.run_id, ref: c.ref }) : tr("aderenza_osservata.da_esecuzione", { run: c.run_id })) : "";
+  const from = c.run_id ? (c.ref ? tr("aderenza.osservata.da_esecuzione_ref", { run: c.run_id, ref: c.ref }) : tr("aderenza.osservata.da_esecuzione", { run: c.run_id })) : "";
   /* i18n-ok: classi CSS */ const tone = c.outcome === "failed" ? "border-danger text-danger" : c.mode === "block" ? "border-fg text-fg" : "border-hair text-fg";
-  const title = [c.control_name && c.control_name !== c.name ? tr("aderenza_osservata.come_arriva", { nome: c.name }) : "", from, c.summary ?? ""].filter(Boolean).join(" · ");
+  const title = [c.control_name && c.control_name !== c.name ? tr("aderenza.osservata.come_arriva", { nome: c.name }) : "", from, c.summary ?? ""].filter(Boolean).join(" · ");
   const body = (
     <>
       <span className="font-semibold">{name}</span> · {mode} · {outcome}
@@ -107,7 +107,7 @@ function ObservedPill({ c }: { c: ObservedCheck }) {
       ) : (
         body
       )}
-      {!c.control && <span className="ml-1 text-[11px] text-muted">({tr("aderenza_osservata.sconosciuto")})</span>}
+      {!c.control && <span className="ml-1 text-[11px] text-muted">({tr("aderenza.osservata.sconosciuto")})</span>}
     </li>
   );
 }
@@ -119,21 +119,21 @@ function ObservedSection({ obs, configured }: { obs: ObservedPipelines; configur
     void navigate({ to: "/configurazione/devsecops/politica", search: { tab: "matrice" } });
   };
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={tr("aderenza_osservata.titolo")} data-testid="aderenza-osservata">
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("aderenza_osservata.servizi_n", { count: obs.services.length })}</span>}>{tr("aderenza_osservata.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{configured ? tr("aderenza_osservata.aiuto_con_politica") : tr("aderenza_osservata.aiuto_senza_politica")}</p>
-      {obs.services.length === 0 && <p className="m-0 text-muted">{tr("aderenza_osservata.nessun_dato")}</p>}
+    <section className="flex min-w-0 flex-col gap-3" aria-label={tr("aderenza.osservata.titolo")} data-testid="aderenza-osservata">
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("aderenza.osservata.servizi_n", { count: obs.services.length })}</span>}>{tr("aderenza.osservata.titolo")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{configured ? tr("aderenza.osservata.aiuto_con_politica") : tr("aderenza.osservata.aiuto_senza_politica")}</p>
+      {obs.services.length === 0 && <p className="m-0 text-muted">{tr("aderenza.osservata.nessun_dato")}</p>}
       {obs.controls.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <span className="label">{tr("aderenza_osservata.controlli")}</span>
+          <span className="label">{tr("aderenza.osservata.controlli")}</span>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" data-testid="controlli-osservati">
             {obs.controls.map((c) => (
               <li key={c.key} className={`border px-2 py-0.5 text-[12.5px] ${c.known ? "border-rule" : "border-hair"}`}>
                 <span className="font-semibold">{c.name}</span>{" "}
                 <span className="text-muted">
-                  {tr("aderenza_osservata.servizi_n", { count: c.services })}
-                  {c.block > 0 ? ` · ${tr("aderenza_osservata.bloccante_n", { count: c.block })}` : ""}
-                  {!c.known ? ` · ${tr("aderenza_osservata.sconosciuto")}` : ""}
+                  {tr("aderenza.osservata.servizi_n", { count: c.services })}
+                  {c.block > 0 ? ` · ${tr("aderenza.osservata.bloccante_n", { count: c.block })}` : ""}
+                  {!c.known ? ` · ${tr("aderenza.osservata.sconosciuto")}` : ""}
                 </span>
               </li>
             ))}
@@ -145,12 +145,12 @@ function ObservedSection({ obs, configured }: { obs: ObservedPipelines; configur
           {obs.can_configure ? (
             <>
               <button type="button" className="btn btn-primary self-start" onClick={create} data-testid="crea-politica-da-osservato">
-                {configured ? tr("aderenza_osservata.aggiorna") : tr("aderenza_osservata.crea")}
+                {configured ? tr("aderenza.osservata.aggiorna") : tr("aderenza.osservata.crea")}
               </button>
-              <p className="m-0 text-[12.5px] text-muted">{configured ? tr("aderenza_osservata.aggiorna_aiuto") : tr("aderenza_osservata.crea_aiuto")}</p>
+              <p className="m-0 text-[12.5px] text-muted">{configured ? tr("aderenza.osservata.aggiorna_aiuto") : tr("aderenza.osservata.crea_aiuto")}</p>
             </>
           ) : (
-            <p className="m-0 text-[12.5px] text-muted">{tr("aderenza_osservata.solo_chi_configura")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{tr("aderenza.osservata.solo_chi_configura")}</p>
           )}
         </div>
       )}
@@ -165,21 +165,21 @@ function ObservedSection({ obs, configured }: { obs: ObservedPipelines; configur
               {s.repository && <span className="font-mono text-[12px] text-muted">{s.repository}</span>}
               {s.last_run && (
                 <span className="text-[12px] text-muted">
-                  {tr("aderenza_osservata.ultima_esecuzione", { quando: ago(s.last_run.at) })}
-                  {s.last_run.verdict === "passed" || s.last_run.verdict === "failed" ? ` · ${tr(`aderenza_osservata.verdetto.${s.last_run.verdict}`)}` : ""}
+                  {tr("aderenza.osservata.ultima_esecuzione", { quando: ago(s.last_run.at) })}
+                  {s.last_run.verdict === "passed" || s.last_run.verdict === "failed" ? ` · ${tr(`aderenza.osservata.verdetto.${s.last_run.verdict}`)}` : ""}
                   {" · "}
-                  {tr("aderenza_osservata.esecuzioni", { count: s.runs })}
+                  {tr("aderenza.osservata.esecuzioni", { count: s.runs })}
                   {s.last_run.url && (
                     <>
                       {" · "}
-                      <a href={s.last_run.url} target="_blank" rel="noopener noreferrer">{tr("aderenza_osservata.apri_esecuzione")}</a>
+                      <a href={s.last_run.url} target="_blank" rel="noopener noreferrer">{tr("aderenza.osservata.apri_esecuzione")}</a>
                     </>
                   )}
                 </span>
               )}
             </span>
             {s.checks.length === 0 ? (
-              <span className="text-[12.5px] text-muted">{tr("aderenza_osservata.nessun_controllo")}</span>
+              <span className="text-[12.5px] text-muted">{tr("aderenza.osservata.nessun_controllo")}</span>
             ) : (
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
                 {s.checks.map((c) => <ObservedPill key={c.name} c={c} />)}
@@ -187,24 +187,24 @@ function ObservedSection({ obs, configured }: { obs: ObservedPipelines; configur
             )}
             <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-0.5 text-[12.5px] sm:grid-cols-3">
               <div className="flex flex-col">
-                <dt className="text-muted">{tr("aderenza_osservata.analisi")}</dt>
-                <dd className="m-0">{s.vuln ? tr("aderenza_osservata.analisi_valore", { versione: s.vuln.version, quando: ago(s.vuln.at), scanner: s.vuln.detail || "—" }) : tr("aderenza_osservata.mai")}</dd>
+                <dt className="text-muted">{tr("aderenza.osservata.analisi")}</dt>
+                <dd className="m-0">{s.vuln ? tr("aderenza.osservata.analisi_valore", { versione: s.vuln.version, quando: ago(s.vuln.at), scanner: s.vuln.detail || "—" }) : tr("aderenza.osservata.mai")}</dd>
               </div>
               <div className="flex flex-col">
-                <dt className="text-muted">{tr("aderenza_osservata.sbom")}</dt>
-                <dd className="m-0">{s.sbom ? tr("aderenza_osservata.sbom_valore", { versione: s.sbom.version, quando: ago(s.sbom.at), formato: s.sbom.detail }) : tr("aderenza_osservata.mai")}</dd>
+                <dt className="text-muted">{tr("aderenza.osservata.sbom")}</dt>
+                <dd className="m-0">{s.sbom ? tr("aderenza.osservata.sbom_valore", { versione: s.sbom.version, quando: ago(s.sbom.at), formato: s.sbom.detail }) : tr("aderenza.osservata.mai")}</dd>
               </div>
               <div className="flex flex-col">
-                <dt className="text-muted">{tr("aderenza_osservata.rilascio")}</dt>
-                <dd className="m-0">{s.release ? tr("aderenza_osservata.rilascio_valore", { versione: s.release.version, ambiente: s.release.detail, quando: ago(s.release.at) }) : tr("aderenza_osservata.mai")}</dd>
+                <dt className="text-muted">{tr("aderenza.osservata.rilascio")}</dt>
+                <dd className="m-0">{s.release ? tr("aderenza.osservata.rilascio_valore", { versione: s.release.version, ambiente: s.release.detail, quando: ago(s.release.at) }) : tr("aderenza.osservata.mai")}</dd>
               </div>
             </dl>
           </li>
         ))}
       </ul>
-      <p className="m-0 text-[12px] text-muted">{tr("aderenza_osservata.a_parte")}</p>
-      {obs.silent > 0 && <p className="m-0 text-[12px] text-muted">{tr("aderenza_osservata.silenziosi", { count: obs.silent })}</p>}
-      {obs.truncated && <p className="m-0 text-[12px] text-muted">{tr("aderenza_osservata.troncato")}</p>}
+      <p className="m-0 text-[12px] text-muted">{tr("aderenza.osservata.a_parte")}</p>
+      {obs.silent > 0 && <p className="m-0 text-[12px] text-muted">{tr("aderenza.osservata.silenziosi", { count: obs.silent })}</p>}
+      {obs.truncated && <p className="m-0 text-[12px] text-muted">{tr("aderenza.osservata.troncato")}</p>}
     </section>
   );
 }
@@ -328,7 +328,7 @@ export function AdherencePage() {
             </section>
             {d.observed && (
               <details className="border-t-2 border-rule pt-3">
-                <summary className="cursor-pointer py-1 font-semibold">{tr("aderenza_osservata.mostra")}</summary>
+                <summary className="cursor-pointer py-1 font-semibold">{tr("aderenza.osservata.mostra")}</summary>
                 <div className="pt-3">
                   <ObservedSection obs={d.observed} configured />
                 </div>
