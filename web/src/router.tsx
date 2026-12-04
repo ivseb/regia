@@ -323,9 +323,10 @@ const RELEASE_STATI = ["planned", "released", "production", "cancelled"];
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci",
-  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string } => {
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; app?: string } => {
     const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
     return {
+      app: str(s.app),
       change: str(s.change),
       ambiente: str(s.ambiente),
       stato: RELEASE_STATI.includes(s.stato as string) ? (s.stato as "planned") : undefined,

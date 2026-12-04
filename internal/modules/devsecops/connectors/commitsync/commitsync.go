@@ -56,7 +56,9 @@ type FileSource interface {
 
 // Result è ciò che si è letto: i commit che citano una chiave, il cursore nuovo, gli avvisi.
 type Result struct {
-	Commits  []contract.Commit
+	Commits []contract.Commit
+	// Log: tutti i commit letti, con o senza chiave (registro del servizio, per i rilasci).
+	Log      []contract.Commit
 	Next     Cursor
 	Read     int // commit letti in tutto (con o senza chiave)
 	Warnings []string
@@ -86,6 +88,7 @@ func Read(ctx context.Context, src Source, svc contract.Service, cur Cursor, ful
 				res.Next.At, res.Next.SHA = at, c.SHA
 			}
 		}
+		res.Log = append(res.Log, contract.Commit{Service: svc, SHA: c.SHA, Message: c.Commit.Message, Author: c.Who(), At: at, URL: c.HTMLURL, Source: "commit"})
 		if keys := contract.CommitKeys(c.Commit.Message); len(keys) > 0 {
 			res.Commits = append(res.Commits, contract.Commit{Service: svc, SHA: c.SHA, Message: c.Commit.Message, Author: c.Who(),
 				At: at, URL: c.HTMLURL, Source: "commit"})

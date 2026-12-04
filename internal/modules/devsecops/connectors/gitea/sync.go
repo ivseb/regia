@@ -515,9 +515,10 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 // ---------------------------------------------------------------------
 
 type repoObjects struct {
-	releases []profile.ReleaseOutput
-	checkRun *contract.CheckRun
-	commits  []contract.Commit
+	releases  []profile.ReleaseOutput
+	checkRun  *contract.CheckRun
+	commits   []contract.Commit
+	commitLog []contract.Commit // registro di tutti i commit letti
 	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
 	updates []contract.DependencyUpdates
 	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
@@ -698,6 +699,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 			objs.warnings = append(objs.warnings, err.Error())
 		} else {
 			objs.commits = res.Commits
+			objs.commitLog = res.Log
 			next.Commits = res.Next
 			objs.warnings = append(objs.warnings, res.Warnings...)
 		}
@@ -807,6 +809,9 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 				return err
 			}
 			linked = n
+		}
+		if err := ingestCommitLog(ctx, tx, ing, act, serviceOf(r.Repo), objs.commitLog); err != nil {
+			return err
 		}
 		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
 			for _, u := range objs.updates {

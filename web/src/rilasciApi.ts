@@ -83,6 +83,8 @@ export type ReleaseList = {
   truncated: boolean;
   spaces: { key: string; name: string }[];
   can_plan: boolean;
+  /** Le applicazioni che hanno rilasci, per il filtro dell'elenco. */
+  applications?: { key: string; code: string; name: string }[];
   /** Chi può concedere il ruolo «Release manager» (per chi non può pianificare). */
   grantors: string[];
 };
@@ -123,6 +125,37 @@ export type ReleaseDetail = {
   security?: ReleaseSecurity | null;
   /** Dove è arrivata la versione: un ambiente per riga, nell'ordine del catalogo. */
   arrived?: ArrivedEnv[] | null;
+  /** Commit, CVE e pacchetti cambiati rispetto al rilascio precedente (nullo per un rilascio pianificato). */
+  changes?: ReleaseChanges | null;
+};
+
+export type ReleaseCommit = { sha: string; title: string; author: string; at: string; url: string };
+export type CveChange = { cve: string; package: string; severity: string; installed: string; fixed_in: string };
+export type PackageChange = { name: string; type: string; from: string; to: string };
+
+/** Cosa è cambiato rispetto al rilascio precedente; ogni blocco dice perché manca (reason). */
+export type ReleaseChanges = {
+  previous_version: string;
+  log: { available: boolean; reason?: string; partial: boolean; total: number; commits: ReleaseCommit[] };
+  cve: {
+    available: boolean;
+    reason?: string;
+    introduced: CveChange[];
+    closed: CveChange[];
+    unchanged: number;
+    introduced_total: number;
+    closed_total: number;
+  };
+  sbom: {
+    available: boolean;
+    reason?: string;
+    added: PackageChange[];
+    removed: PackageChange[];
+    changed: PackageChange[];
+    added_total: number;
+    removed_total: number;
+    changed_total: number;
+  };
 };
 
 /** Le CVE ancora da decidere di una versione in un momento; analyzed falso = mai analizzata. */

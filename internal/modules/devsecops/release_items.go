@@ -86,6 +86,8 @@ type ReleaseDetail struct {
 	// Security e Arrived: la sicurezza della versione e dove è arrivata (release_security.go).
 	Security *ReleaseSecurity `json:"security"`
 	Arrived  []ArrivedEnv     `json:"arrived"`
+	// Changes: commit, CVE e pacchetti cambiati rispetto al rilascio precedente (release_changes.go).
+	Changes *ReleaseChanges `json:"changes"`
 }
 
 const maxReleaseItems = 500
@@ -148,7 +150,15 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		out.Items = append(out.Items, it)
 	}
-	return out, releaseSecurity(ctx, tx, out)
+	if err := releaseSecurity(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	if out.Release.ServiceID != "" && out.Release.Version != "" {
+		if out.Changes, err = releaseChanges(ctx, tx, out.Release.ServiceID, out.Release.Version, w); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // detailCommon: permessi di chi guarda, chi concede il ruolo e il change esterno.

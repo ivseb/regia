@@ -22,6 +22,8 @@ export type ReleasesSearch = {
   pianifica?: boolean;
   applicazione?: string;
   versione?: string;
+  /** Filtro dell'elenco per applicazione (chiave). */
+  app?: string;
 };
 
 export const RELEASE_STATUSES: ReleaseStatus[] = ["planned", "released", "production", "cancelled"];
@@ -41,7 +43,7 @@ function grantorsText(t: ReturnType<typeof useT>, names: string[] | undefined): 
 
 export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
   const t = useT();
-  const f: ReleaseFilter = { change: search.change ?? "", environment: search.ambiente ?? "", status: search.stato ?? "" };
+  const f: ReleaseFilter = { change: search.change ?? "", environment: search.ambiente ?? "", status: search.stato ?? "", application: search.app ?? "" };
   const q = useQuery({ queryKey: ["releases", f], queryFn: () => rilasciApi.list(f), placeholderData: (prev) => prev });
   const d = q.data;
   const [planning, setPlanning] = useState(!!search.pianifica);
@@ -95,7 +97,7 @@ function WhoCreates({ d }: { d?: ReleaseList }) {
 function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
   const t = useT();
   const [change, setChange] = useState(search.change ?? "");
-  const set = (patch: Partial<ReleasesSearch>) => onSearch({ change: search.change, ambiente: search.ambiente, stato: search.stato, ...patch });
+  const set = (patch: Partial<ReleasesSearch>) => onSearch({ change: search.change, ambiente: search.ambiente, stato: search.stato, app: search.app, ...patch });
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -114,6 +116,13 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
         <Select className="field" value={search.ambiente ?? ""} onChange={(e) => set({ ambiente: e.target.value || undefined })}>
           <option value="">{t("ondata.rilasci.filtro.tutti")}</option>
           {(d?.environments ?? []).map((e) => <option key={e} value={e}>{e}</option>)}
+        </Select>
+      </label>
+      <label className="flex min-w-0 flex-[0_1_240px] flex-col gap-1">
+        <span className="label">{t("contesto.filtro.applicazione")}</span>
+        <Select className="field" value={search.app ?? ""} onChange={(e) => set({ app: e.target.value || undefined })} data-testid="filtro-applicazione">
+          <option value="">{t("contesto.filtro.tutte")}</option>
+          {(d?.applications ?? []).map((a) => <option key={a.key} value={a.key}>{a.code ? `${a.name} · ${a.code}` : a.name}</option>)}
         </Select>
       </label>
       <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1">

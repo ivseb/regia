@@ -601,6 +601,7 @@ type repoObjects struct {
 	deployments []contract.Deployment
 	checkRun    *contract.CheckRun
 	commits     []contract.Commit
+	commitLog   []contract.Commit // registro di tutti i commit letti (commitlog.go)
 	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
 	updates []contract.DependencyUpdates
 	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
@@ -894,6 +895,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 			warns = append(warns, err.Error())
 		} else {
 			objs.commits = res.Commits
+			objs.commitLog = res.Log
 			next.Commits = res.Next
 			warns = append(warns, res.Warnings...)
 		}
@@ -1013,6 +1015,9 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 				return err
 			}
 			linked = n
+		}
+		if err := ingestCommitLog(ctx, tx, ing, act, r.service(), objs.commitLog); err != nil {
+			return err
 		}
 		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
 			for _, u := range objs.updates {

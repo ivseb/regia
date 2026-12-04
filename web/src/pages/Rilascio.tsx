@@ -23,6 +23,7 @@ import { useT } from "../i18n/react";
 import { crumbs } from "../crumbs";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
+import { ReleaseChangesSection } from "./RilascioCosa";
 
 const GROUPS = NOTE_GROUPS;
 
@@ -255,6 +256,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
       <Provenance d={d} />
       <VersionSecurity d={d} />
       <Arrived d={d} />
+      <ReleaseChangesSection d={d} />
       <Items d={d} id={id} />
       <Notes d={d} />
     </>

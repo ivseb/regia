@@ -171,6 +171,13 @@ type ReleaseFilter struct {
 	Application string
 }
 
+// ReleaseApp è un'applicazione del filtro dell'elenco dei rilasci.
+type ReleaseApp struct {
+	Key  string `json:"key"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
 // ReleaseList è la risposta di GET /api/v1/devsecops/releases.
 type ReleaseList struct {
 	Items        []ReleaseRow `json:"items"`
@@ -179,6 +186,8 @@ type ReleaseList struct {
 	// Spaces: gli spazi di lavoro dei team, per pianificare un rilascio senza applicazione.
 	Spaces  []SpaceRef `json:"spaces"`
 	CanPlan bool       `json:"can_plan"`
+	// Applications: le applicazioni che hanno rilasci o rilasci pianificati, per il filtro dell'elenco.
+	Applications []ReleaseApp `json:"applications"`
 	// Grantors: chi può concedere il ruolo «Release manager», per chi non può pianificare.
 	Grantors []string `json:"grantors"`
 }
@@ -285,6 +294,23 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		if !found {
 			out.Environments = append(out.Environments, e)
 		}
+	}
+	appRows, err := tx.Query(ctx, `select coalesce(ap.ref, ''), coalesce(xa.code, ''), ap.title
+		from elements ap
+		left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
+		where ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
+		  and (exists (select 1 from services sv where sv.tenant_id = ap.tenant_id and sv.application_element_id = ap.id
+				and exists (select 1 from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
+		    or exists (select 1 from release_plans p where p.tenant_id = ap.tenant_id and p.application_id = ap.id))
+		order by lower(ap.title), ap.id`)
+	if err != nil {
+		return nil, err
+	}
+	if out.Applications, err = pgx.CollectRows(appRows, pgx.RowToStructByPos[ReleaseApp]); err != nil {
+		return nil, err
+	}
+	if out.Applications == nil {
+		out.Applications = []ReleaseApp{}
 	}
 	spRows, err := tx.Query(ctx, `select key, name from spaces where kind = 'project' and not archived order by name`)
 	if err != nil {

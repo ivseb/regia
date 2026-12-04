@@ -88,6 +88,10 @@ func TestReadCursorAndKeys(t *testing.T) {
 	if res.Commits[0].Author != "Ana Rossi" || res.Commits[0].Source != "commit" {
 		t.Errorf("commit: %+v", res.Commits[0])
 	}
+	// Il registro ha tutti i commit letti, anche quello senza chiave.
+	if len(res.Log) != 3 || res.Log[1].SHA != "c2" || res.Log[1].Message != "senza chiave" {
+		t.Fatalf("registro dei commit: %+v", res.Log)
+	}
 	if res.Read != 3 || !res.Next.At.Equal(now.Add(-time.Hour)) || res.Next.SHA != "c3" || !res.Next.PRsAt.Equal(merged) {
 		t.Fatalf("cursore: %+v (letti %d)", res.Next, res.Read)
 	}
