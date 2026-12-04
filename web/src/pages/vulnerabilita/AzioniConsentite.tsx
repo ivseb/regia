@@ -13,7 +13,7 @@ import { opsApi, type ActionInput, type ActionView, type Catalog } from "../../v
 import { OP_KIND_NAME } from "./Operazioni";
 import { Markdown } from "../../markdown";
 
-const STATE_NAME: Record<ActionState, string> = {
+export const STATE_NAME: Record<ActionState, string> = {
   get ready() { return tr("vulnerabilita.op.azione.stato.ready"); },
   get read_only() { return tr("vulnerabilita.op.azione.stato.read_only"); },
   get unapproved() { return tr("vulnerabilita.op.azione.stato.unapproved"); },
@@ -100,6 +100,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
   const revoke = useMutation({ mutationFn: (sha: string) => opsApi.revoke(a.id, sha), onSuccess: salva });
   const nuovi = daApprovare(a.files, a.approved);
   const errori = a.files.filter((f) => f.error);
+  const senzaFile = a.files.filter((f) => f.missing);
   return (
     <li className="flex flex-col gap-3 border border-hair px-3 py-3 md:px-4" data-testid="azione-consentita" data-stato={a.state}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -138,7 +139,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
         ))}
       </div>
 
-      {(nuovi.length > 0 || errori.length > 0) && (
+      {nuovi.length > 0 && (
         <div className="flex flex-col gap-1.5" data-testid="da-approvare">
           <span className="label text-muted">{tr("vulnerabilita.op.azione.da_approvare")}</span>
           {nuovi.map((n) => (
@@ -148,13 +149,28 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
               {!ro && <button type="button" className="btn px-2 py-0.5 text-[12px]" disabled={approve.isPending} onClick={() => approve.mutate(n.sha)}>{tr("vulnerabilita.op.azione.approva")}</button>}
             </span>
           ))}
-          {errori.map((f) => <span key={f.service_id} className="text-[12.5px] text-danger">{f.service}: {f.error}</span>)}
-          {!ro && nuovi.length > 0 && (
+          {!ro && (
             <label className="flex max-w-md flex-col gap-1 text-[12.5px]">
               <span className="text-muted">{tr("vulnerabilita.op.azione.nota")}</span>
               <input className="field" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
+        </div>
+      )}
+
+      {senzaFile.length > 0 && (
+        <div className="flex flex-col gap-1 border-l-2 border-hair pl-3" data-testid="senza-file">
+          <span className="label text-muted">{tr("vulnerabilita.op.azione.senza_file")}</span>
+          <span className="text-[12.5px] font-medium">{senzaFile.map((f) => f.service).join(", ")}</span>
+          <span className="max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.op.azione.senza_file_spiega", { file: a.workflow, ramo: a.ref })}</span>
+        </div>
+      )}
+
+      {errori.length > 0 && (
+        <div className="flex flex-col gap-1 border-l-2 border-danger pl-3" data-testid="non-letti">
+          <span className="label text-danger">{tr("vulnerabilita.op.azione.non_letti")}</span>
+          {errori.map((f) => <span key={f.service_id} className="text-[12.5px] break-words"><span className="font-medium">{f.service}</span>: <span className="text-muted">{f.error}</span></span>)}
+          <span className="max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.op.azione.non_letti_spiega")}</span>
         </div>
       )}
 

@@ -503,7 +503,6 @@ export default {
   "configurazione.vuln.scegliAlmenoUnApprovatore": "Choose at least one approver for each level.",
   "configurazione.vuln.vulnerabilitaSlaEdEscalation": "Vulnerability rules",
   "configurazione.vuln.apriIlCruscotto": "Open the dashboard",
-  "configurazione.vuln.quantoTempoCE": "How long you have to fix a vulnerability depends on how severe it is and how much the application matters. Here you write the table, see right away how many of today's vulnerabilities would be overdue, and decide who is notified and who approves exceptions. Further down: how fixes are judged, the actions Regia can start in CI and the Renovate rules.",
   "configurazione.vuln.tabellaDegliSla": "SLA table",
   "configurazione.vuln.valoriDiPartenzaNon": "starting values, not saved yet",
   "configurazione.vuln.giorniPerCorreggere": "Days to fix",

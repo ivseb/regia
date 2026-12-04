@@ -242,7 +242,22 @@ func TestGitHubAppManifest(t *testing.T) {
 	if a := admin.do("GET", O+"/catalog", nil, http.StatusOK); obj(list(a["items"])[0])["trigger_via"] != "app" || obj(list(a["items"])[0])["state"] != "unapproved" {
 		t.Fatalf("azione con la App: %s", jsonString(a))
 	}
+	// Un secondo servizio il cui repository non ha il file del workflow: la verifica lo dice come
+	// «file assente», non come errore di lettura.
+	bearerDo(t, srv.URL, pipeTok, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
+		"service": map[string]any{"name": "sito-statico", "repository": "esempio/sito-statico", "provider": "github", "application": "ORD"},
+		"version": "1.0.0", "environment": "staging", "at": "2026-11-30T09:00:00Z"}, http.StatusAccepted)
 	chk := admin.do("POST", O+"/catalog/"+actID+"/check", nil, http.StatusOK)
+	files := map[string]map[string]any{}
+	for _, f := range list(chk["files"]) {
+		files[obj(f)["service"].(string)] = obj(f)
+	}
+	if f := files["sito-statico"]; f == nil || f["missing"] != true || f["error"] != "" || f["sha"] != "" {
+		t.Fatalf("repository senza il file: %s", jsonString(chk["files"]))
+	}
+	if f := files["ordini-api"]; f == nil || f["missing"] != false || f["error"] != "" {
+		t.Fatalf("repository con il file: %s", jsonString(chk["files"]))
+	}
 	sha := obj(list(chk["files"])[0])["sha"].(string)
 	admin.do("POST", O+"/catalog/"+actID+"/approve", map[string]any{"sha": sha}, http.StatusOK)
 	op := admin.do("POST", O+"/requests", map[string]any{"kind": "rescan", "service": "ordini-api"}, http.StatusAccepted)

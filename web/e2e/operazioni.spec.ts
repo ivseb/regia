@@ -71,7 +71,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(avvia).toContainText("Regia qui può solo leggere: manca la credenziale per avviare.");
 
   // --- Configurazione → Vulnerabilità → Azioni consentite: credenziale, verifica, approvazione.
-  await page.goto("/configurazione/vulnerabilita");
+  await page.goto("/configurazione/vulnerabilita?scheda=azioni");
   const sezione = page.getByTestId("azioni-consentite");
   const azione = sezione.getByTestId("azione-consentita").filter({ hasText: fixName });
   await expect(azione).toHaveAttribute("data-stato", "read_only");

@@ -504,7 +504,6 @@ export default {
   "configurazione.vuln.scegliAlmenoUnApprovatore": "Scegli almeno un approvatore per ogni livello.",
   "configurazione.vuln.vulnerabilitaSlaEdEscalation": "Regole delle vulnerabilità",
   "configurazione.vuln.apriIlCruscotto": "Apri il cruscotto",
-  "configurazione.vuln.quantoTempoCE": "Quanto tempo c'è per correggere una vulnerabilità dipende da quanto è grave e da quanto conta l'applicazione. Qui si scrive la tabella, si vede subito quante vulnerabilità di oggi scadrebbero, e si decide chi viene avvisato e chi approva le eccezioni. Più sotto: come si giudicano le correzioni, le azioni che Regia può avviare nel CI e le regole di Renovate.",
   "configurazione.vuln.tabellaDegliSla": "Tabella degli SLA",
   "configurazione.vuln.valoriDiPartenzaNon": "valori di partenza, non ancora salvati",
   "configurazione.vuln.giorniPerCorreggere": "Giorni per correggere",

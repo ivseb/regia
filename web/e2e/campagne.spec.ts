@@ -171,7 +171,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   expect(await axeSerious(page, '[data-testid="aggiornamenti-dipendenze"]'), "accessibilità della vista Aggiornamenti").toEqual([]);
 
   // --- La politica di Renovate in Configurazione → Vulnerabilità.
-  await page.goto("/configurazione/vulnerabilita");
+  await page.goto("/configurazione/vulnerabilita?scheda=renovate");
   const pol = page.getByTestId("politica-renovate");
   await expect(pol.getByRole("heading", { name: "Renovate" })).toBeVisible();
   await expect(pol.getByLabel("Unione da sé, criticità Critica")).toBeDisabled();

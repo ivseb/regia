@@ -10,8 +10,11 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	gtconn "regia/internal/modules/devsecops/connectors/gitea"
+	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
+	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	glconn "regia/internal/modules/devsecops/connectors/gitlab"
+	"regia/internal/modules/devsecops/connectors/gitlab/glapi"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -82,8 +85,18 @@ func (s *Server) newOps() *devsecops.Ops {
 
 type ghOpsEngine struct{ gh *ghconn.Service }
 
+// fileMissing: il 404 sul file del workflow vuol dire «il file non c'è nel repository» (o
+// l'integrazione non vede il repository): non è un guasto, e la pagina lo dice a parte.
+func fileMissing(sha string, err error, notFound func(error) bool) (string, error) {
+	if err != nil && notFound(err) {
+		return "", devsecops.ErrOpsFileMissing
+	}
+	return sha, err
+}
+
 func (e ghOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
-	return e.gh.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+	sha, err := e.gh.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+	return fileMissing(sha, err, ghapi.IsNotFound)
 }
 
 func (e ghOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
@@ -94,7 +107,8 @@ func (e ghOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devseco
 type glOpsEngine struct{ gl *glconn.Service }
 
 func (e glOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
-	return e.gl.PipelineFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+	sha, err := e.gl.PipelineFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+	return fileMissing(sha, err, glapi.IsNotFound)
 }
 
 func (e glOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
@@ -105,7 +119,8 @@ func (e glOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devseco
 type gtOpsEngine struct{ gt *gtconn.Service }
 
 func (e gtOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
-	return e.gt.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+	sha, err := e.gt.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
+	return fileMissing(sha, err, giteaapi.IsNotFound)
 }
 
 func (e gtOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {

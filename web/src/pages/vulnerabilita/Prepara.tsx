@@ -119,7 +119,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       return <Link to="/profilo" className="btn self-start no-underline">{tr("prepara.azione.token")}</Link>;
     case "actions":
       if (!v.can_actions) return nota("actions");
-      return <Link to="/configurazione/vulnerabilita" className="btn self-start no-underline">{tr("prepara.azione.azioni")}</Link>;
+      return <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="btn self-start no-underline">{tr("prepara.azione.azioni")}</Link>;
     case "renovate":
       return <Link to="/e/$key" params={{ key: app.application_key }} search={{ scheda: "produzione" }} className="btn self-start no-underline">{tr("prepara.azione.renovate")}</Link>;
   }

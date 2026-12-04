@@ -107,7 +107,7 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     await scrivi(31);
     await scrivi(32);
     await login(page, "admin");
-    await page.goto("/configurazione/vulnerabilita");
+    await page.goto("/configurazione/vulnerabilita?scheda=storico");
     const riquadro = page.getByTestId("ultime-modifiche");
     const riga = riquadro.locator("li").first();
     await riga.getByTestId("ripristina-valori").click();
