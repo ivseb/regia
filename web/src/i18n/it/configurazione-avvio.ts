@@ -10,7 +10,7 @@ export default {
   "configurazione.avvio.tab.modelli": "Modelli",
   "configurazione.avvio.tab.applicato": "Cosa è applicato",
 
-  "configurazione.avvio.intro": "Otto passi per mettere in piedi l'organizzazione. Lo stato di ogni passo lo calcola il sistema da ciò che c'è davvero: non devi spuntare niente.",
+  "configurazione.avvio.intro": "I passi per mettere in piedi l'organizzazione. Lo stato di ogni passo lo calcola il sistema da ciò che c'è davvero: non devi spuntare niente.",
   "configurazione.avvio.progress": "{done} di {total} passi fatti",
   "configurazione.avvio.stato.fatto": "fatto",
   "configurazione.avvio.stato.dafare": "da fare",
@@ -26,7 +26,6 @@ export default {
   "configurazione.avvio.richiusa": "«Inizia da qui» è richiusa.",
   "configurazione.avvio.riapri": "Riapri",
   "configurazione.avvio.richiudiDopo": "Potrai richiuderla quando tutti i passi sono fatti.",
-  "configurazione.avvio.striscia.completo": "Tutti i passi di «Inizia da qui» sono fatti.",
   "configurazione.avvio.striscia.testo": "Inizia da qui: {done} di {total} passi fatti.",
   "configurazione.avvio.striscia.apri": "Apri",
 

@@ -1,16 +1,20 @@
 // Budget di progetto collegato a un nodo dell'albero (replica/budget.md §2, «Collegamento con i budget di progetto»):
 // il campo «Attinge da» nel budget di un elemento, con il residuo del nodo e quanto il budget ne userebbe,
 // e l'elenco dei budget che attingono da un nodo nel suo pannello.
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { budgetApi, type AllocationNode, type BudgetKind, type ElementAllocation } from "../../api";
 import { useT } from "../../i18n/react";
+import type { Key } from "../../i18n/core";
 import { OptionSelect } from "../../select";
 import { ErrorNote } from "../../ui";
 import { ConfirmButton } from "../adminUi";
-import { statusLabel, kindLabel } from "../finance-ui";
+import { statusLabel, versionLabel } from "../finance-ui";
 import { mny } from "./budget-ui";
+
+/** Nel modulo di un budget nuovo: «nessun nodo» scelto a mano (vuoto = si segue il nodo proposto dall'unità richiedente). */
+export const NO_NODE = "__nessuno";
 
 /** Una riga del budget: mese «AAAA-MM» (vuoto = tutto l'esercizio) e importo in centesimi. */
 export type SourceLine = { period: string; cents: number };
@@ -51,13 +55,18 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
   };
   const link = useMutation({ mutationFn: (id: string | null) => budgetApi.linkBudget(budget!.id, id), onSuccess: refresh });
   const items = opts.data?.items ?? [];
-  const selectedId = edit ? (opts.data?.linked_id ?? "") : (value ?? "");
+  const proposed = items.find((o) => o.proposed);
+  // In creazione, «vuoto» segue la proposta dell'unità richiedente; «NO_NODE» è la scelta a mano di non collegare.
+  const selectedId = edit ? (opts.data?.linked_id ?? "") : value === NO_NODE ? "" : value ? value : (proposed?.id ?? "");
   const sel = items.find((o) => o.id === selectedId);
+  const isAuto = edit ? !!opts.data?.auto && !!sel : !value && !!proposed && selectedId === proposed.id;
+  const pick = useRef<HTMLDivElement>(null);
+  const nodeName = (o: ElementAllocation) => [...o.path, o.kind === "unit" ? o.label : o.path.length ? "" : t("budget.link.thisElement")].filter(Boolean).join(" › ");
   const hidden = edit && !!opts.data?.linked_hidden;
   const editable = canWrite && (!edit || budget.status !== "superseded");
   const options = items.map((o) => ({
     value: o.id,
-    label: `${[...o.path, o.path.length ? "" : t("budget.link.thisElement")].filter(Boolean).join(" › ")} · ${o.fiscal_year === o.period ? o.period : `${o.fiscal_year} ${o.period}`}`,
+    label: `${nodeName(o)} · ${o.fiscal_year === o.period ? o.period : `${o.fiscal_year} ${o.period}`}`,
     detail: t("budget.link.optionDetail", { amount: mny(o.available_cents, cur) }),
   }));
   const use = sel ? usedInPeriod(lines, sel) : 0;
@@ -70,13 +79,13 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
         <span className="label text-muted" id={labelId}>{t("budget.link.label")}</span>
         {editable ? (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1 sm:max-w-md" aria-labelledby={labelId}>
+            <div ref={pick} className="min-w-0 flex-1 sm:max-w-md" aria-labelledby={labelId}>
               <OptionSelect
                 value={selectedId}
                 onChange={(v) => {
                   if (edit) {
                     if (v && v !== selectedId) link.mutate(v);
-                  } else onChange!(v);
+                  } else onChange!(v === "" ? NO_NODE : v === proposed?.id ? "" : v);
                 }}
                 options={options}
                 noneLabel={edit ? undefined : t("budget.link.none")}
@@ -93,12 +102,28 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
           <span className="font-semibold">{t("budget.link.hidden")}</span>
         ) : sel ? (
           <span>
-            {[...sel.path, sel.path.length ? "" : t("budget.link.thisElement")].filter(Boolean).join(" › ")} · {sel.period}
+            {nodeName(sel)} · {sel.period}
           </span>
         ) : (
           <span className="text-muted">{t("budget.link.noLink")}</span>
         )}
       </div>
+      {isAuto && sel && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto">
+          {t("accordatura2.b.link.auto", { unit: sel.label })}
+          {editable && (
+            <>
+              {" "}
+              <button type="button" className="touch-44 text-accent underline" onClick={() => pick.current?.querySelector<HTMLElement>("button, [role=combobox], input")?.focus()}>
+                {t("accordatura2.b.link.change")}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {!selectedId && !hidden && opts.data && !opts.isPending && opts.data.auto_reason && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto-reason">{t(`accordatura2.b.link.${opts.data.auto_reason}` as Key)}</p>
+      )}
       {hidden && <p className="m-0 text-[12.5px] text-muted">{t("budget.link.hiddenHelp")}</p>}
       {!editable && !hidden && canWrite === false && <p className="m-0 text-[12px] text-muted">{t("budget.link.readOnly")}</p>}
       {editable && !selectedId && !opts.isPending && (
@@ -112,6 +137,7 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
             [
               ["allocated", t("budget.link.allocated"), mny(sel.allocated_cents, cur)],
               ["others", t("budget.link.others"), mny(sel.others_cents, cur)],
+              ...(sel.distributed_cents > 0 ? ([["distributed", t("accordatura2.b.link.distributed"), mny(sel.distributed_cents, cur)]] as const) : []),
               ["available", t("budget.link.available"), mny(sel.available_cents, cur)],
               ["uses", t("budget.link.uses"), counts ? mny(use, cur) : "—"],
               ["after", t("budget.link.after"), counts ? mny(sel.available_cents - use, cur) : "—"],
@@ -157,7 +183,7 @@ export function NodeBudgets({ node, cur }: { node: AllocationNode; cur: string }
             </span>
             <span className="text-right font-mono tabular" title={t("budget.link.col.total")}>{mny(b.total_cents, cur)}</span>
             <span className="text-[12px] text-muted">
-              v{b.version} · {kindLabel(b.kind)} · <span data-status={b.status}>{statusLabel(b.status)}</span>
+              {versionLabel(b.version, b.kind)} · <span data-status={b.status}>{statusLabel(b.status)}</span>
             </span>
             <span className="text-right text-[12px] text-muted">
               {t("budget.link.col.committed")} <span className="font-mono tabular">{mny(b.committed_cents, cur)}</span>

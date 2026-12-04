@@ -39,6 +39,8 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   // «Controlla e invia» invia davvero; si può anche solo salvare.
   await expect(page.getByRole("button", { name: "Salva le modifiche" })).toBeVisible();
   await page.getByRole("button", { name: "Salva e invia" }).click();
+  // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
+  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
 
   await expect(page.getByRole("status").filter({ hasText: "Richiesta inviata" })).toBeVisible();
   await expect(page.getByText("Modifiche salvate")).toHaveCount(0);

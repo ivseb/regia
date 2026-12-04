@@ -44,6 +44,8 @@ type Budget struct {
 	PendingTransfer bool       `json:"pending_transfers"`
 	// AllocationID: lo stanziamento (budget gerarchico) da cui il budget attinge; l'approvazione lo impegna.
 	AllocationID *string `json:"allocation_id"`
+	// AllocationAuto: il collegamento è stato proposto dall'unità richiedente, non scelto a mano.
+	AllocationAuto bool `json:"allocation_auto"`
 }
 
 // Line è una riga del budget: categoria, centro di costo, fonte, periodo (mese) e importo
@@ -76,7 +78,7 @@ const budgetSelect = `
 	       b.approval_request_id, ar.status, m.display_name, b.approved_at, b.submitted_at, b.created_at,
 	       exists (select 1 from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and (l.id = t.from_line_id or l.id = t.to_line_id)
 	               where l.budget_id = b.id and t.status = 'pending'),
-	       b.allocation_id
+	       b.allocation_id, b.allocation_auto
 	from budgets b
 	join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -89,7 +91,7 @@ func scanBudgets(rows pgx.Rows) ([]Budget, error) {
 		var b Budget
 		err := r.Scan(&b.ID, &b.ElementID, &b.ElementKey, &b.ElementTitle, &b.FiscalYearID, &b.FiscalYear, &b.Kind, &b.Version, &b.Status,
 			&b.Note, &b.DecisionNote, &b.BasedOnID, &b.TotalCents, &b.EffectiveCents, &b.ApprovalID, &b.ApprovalStatus, &b.ApprovedBy,
-			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID)
+			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto)
 		return b, err
 	})
 	if out == nil {
@@ -270,6 +272,7 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	id := db.NewID()
 	var allocID any
+	auto := false
 	if in.AllocationID != nil && *in.AllocationID != "" {
 		if err := s.checkAllocationLink(ctx, tx, *in.AllocationID, el.ID, in.FiscalYearID); err != nil {
 			return nil, err
@@ -284,9 +287,17 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			allocID = *inherited
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into budgets (tenant_id, id, element_id, fiscal_year_id, kind, version, status, note, based_on_id, created_by, allocation_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9)`,
-		id, el.ID, in.FiscalYearID, in.Kind, version, strings.TrimSpace(in.Note), basedOn, nullable(actor.MemberID), allocID); err != nil {
+	if allocID == nil && in.Kind == "requested" && approvedID == nil && in.AllocationID == nil {
+		// Un solo budget: senza scelta a mano il nodo si propone dall'unità richiedente (se ce n'è uno adatto).
+		if p, err := s.proposeAllocation(ctx, tx, el.ID, in.FiscalYearID); err != nil {
+			return nil, err
+		} else if p.AllocationID != "" {
+			allocID, auto = p.AllocationID, true
+		}
+	}
+	if _, err := tx.Exec(ctx, `insert into budgets (tenant_id, id, element_id, fiscal_year_id, kind, version, status, note, based_on_id, created_by, allocation_id, allocation_auto)
+		values (app_tenant(), $1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, $10)`,
+		id, el.ID, in.FiscalYearID, in.Kind, version, strings.TrimSpace(in.Note), basedOn, nullable(actor.MemberID), allocID, auto); err != nil {
 		return nil, err
 	}
 	if len(in.Lines) == 0 && basedOn != nil {
@@ -448,10 +459,36 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, engine.InvalidCode("validation.finance.budget_pending_transfers", "status", "la versione approvata ha trasferimenti in attesa: decidili prima della revisione")
 		}
 	}
+	var declined bool
+	if err := tx.QueryRow(ctx, "select allocation_declined from budgets where id = $1", b.ID).Scan(&declined); err != nil {
+		return nil, err
+	}
+	if b.AllocationID == nil && b.Kind == "requested" && !declined {
+		// Senza nodo (e se non è stato tolto a mano): si propone quello dell'unità richiedente, se il budget ci sta.
+		p, err := s.proposeAllocation(ctx, tx, b.ElementID, b.FiscalYearID)
+		if err != nil {
+			return nil, err
+		}
+		if p.AllocationID != "" {
+			if _, err := tx.Exec(ctx, "update budgets set allocation_id = $2, allocation_auto = true where id = $1", b.ID, p.AllocationID); err != nil {
+				return nil, err
+			}
+			b.AllocationID = &p.AllocationID
+			b.AllocationAuto = true
+		}
+	}
 	if b.AllocationID != nil && b.Kind != "forecast" {
 		// Meglio saperlo all'invio che all'approvazione: il budget deve stare nello stanziamento.
 		if err := s.commitCheckWithLines(ctx, tx, b); err != nil {
-			return nil, err
+			if b.AllocationAuto && isOverAllocation(err) {
+				// Il nodo era solo proposto: se non basta non blocca l'invio, si torna alla scelta a mano.
+				if _, e2 := tx.Exec(ctx, "update budgets set allocation_id = null, allocation_auto = false where id = $1", b.ID); e2 != nil {
+					return nil, e2
+				}
+				b.AllocationID, b.AllocationAuto = nil, false
+			} else {
+				return nil, err
+			}
 		}
 	}
 	if _, err := tx.Exec(ctx, "update budgets set submitted_at = now(), decision_note = null where id = $1", b.ID); err != nil {

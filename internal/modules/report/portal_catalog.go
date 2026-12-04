@@ -291,7 +291,12 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 	}
 	for _, st := range f.Steps {
 		sv := StepView{Preset: st.Preset, Title: st.Title, Intro: st.Intro, Fields: []StepField{}}
+		hidden := 0
 		for _, ff := range st.Fields {
+			if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived }); i >= 0 && !ff.Std && portalChannel(views[i]) != nil {
+				hidden++
+				continue
+			}
 			sf := StepField{Key: ff.Key, Std: ff.Std, Label: ff.Label, Help: ff.Help, Required: ff.Required, VisibleWhen: ff.VisibleWhen}
 			if !ff.Std {
 				i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived })
@@ -318,9 +323,27 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 			}
 			sv.Fields = append(sv.Fields, sf)
 		}
+		// Un passo fatto solo del canale (che il portale compila da sé) non si mostra.
+		if hidden > 0 && len(sv.Fields) == 0 {
+			continue
+		}
 		v.Steps = append(v.Steps, sv)
 	}
 	return v, nil
+}
+
+// portalChannel: l'opzione «Portale» del campo «Canale» (chiave canale o channel, di scelta), se c'è. Il canale da cui
+// è arrivata la richiesta è un dato interno: dal portale non si chiede al richiedente, si valorizza da solo.
+func portalChannel(f engine.FieldView) *engine.OptionView {
+	if (f.Key != "canale" && f.Key != "channel") || f.DataType != "enum" {
+		return nil
+	}
+	for i, o := range f.Options {
+		if !o.Archived && strings.EqualFold(strings.TrimSpace(o.Name), "portale") {
+			return &f.Options[i]
+		}
+	}
+	return nil
 }
 
 // draftFacts: i fatti per le condizioni dei campi, come li costruisce il modulo (nomi delle opzioni, tipo, motivazione).
@@ -416,6 +439,18 @@ func (s *Service) checkEntryData(ctx context.Context, tx pgx.Tx, e *Entry, d Dra
 		}
 		if !emptyValue(v) {
 			out[k] = v
+		}
+	}
+	// Il canale d'origine non lo sceglie il richiedente: «Portale», se l'opzione esiste.
+	for _, f := range order {
+		if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == f.Key && !x.Archived }); i >= 0 && !f.Std {
+			if o := portalChannel(views[i]); o != nil {
+				if views[i].Multi {
+					out[f.Key] = []any{o.ID}
+				} else {
+					out[f.Key] = o.ID
+				}
+			}
 		}
 	}
 	for _, f := range order {

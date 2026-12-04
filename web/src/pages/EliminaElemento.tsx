@@ -8,7 +8,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { ErrorNote, useInvioUnico } from "../ui";
 import { tr } from "../i18n/core";
-import type { Key } from "../i18n/core";
 
 type DeletionCheck = { allowed: boolean; can_delete: boolean; blockers: { code: string; count: number }[]; relations: number };
 
@@ -51,31 +50,27 @@ export default function EliminaElemento({ refKey }: { refKey: string }) {
     },
   });
   const c = check.data;
-  if (!c?.allowed) return null;
+  // Il pannello compare solo quando l'elemento si può davvero eliminare (fase iniziale, nessun collegamento né
+  // storia, permesso di chi guarda): in tutti gli altri casi non c'è niente da offrire, quindi niente pannello.
+  if (!c?.can_delete) return null;
   return (
     <section className="flex flex-col gap-2" data-testid="elimina-elemento">
       <span className="label border-b-2 border-rule pb-1.5">{tr("usabilita.b4.del.titolo")}</span>
-      {c.can_delete ? (
-        confirm ? (
-          <div className="flex flex-col gap-2 text-[12.5px]">
-            <span>{c.relations > 0 ? tr("usabilita.b4.del.confermaLegami", { count: c.relations }) : tr("usabilita.b4.del.conferma")}</span>
-            <div className="flex flex-wrap gap-2">
-              <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>{tr("usabilita.b4.del.elimina")}</button>
-              <button className="btn py-1" onClick={() => setConfirm(false)}>{tr("governance.compliance.annulla")}</button>
-            </div>
+      {confirm ? (
+        <div className="flex flex-col gap-2 text-[12.5px]">
+          <span>{tr("usabilita.b4.del.conferma")}</span>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>{tr("usabilita.b4.del.elimina")}</button>
+            <button className="btn py-1" onClick={() => setConfirm(false)}>{tr("governance.compliance.annulla")}</button>
           </div>
-        ) : (
-          <>
-            <span className="text-[12px] text-muted">{tr("usabilita.b4.del.aiuto")}</span>
-            <div>
-              <button className="btn py-1" onClick={() => setConfirm(true)}>{tr("usabilita.b4.del.elimina")}</button>
-            </div>
-          </>
-        )
+        </div>
       ) : (
-        <span className="text-[12px] text-muted">
-          {tr("usabilita.b4.del.storia", { what: c.blockers.map((b) => tr(`usabilita.b4.del.b.${b.code}` as Key, { count: b.count })).join(", ") })}
-        </span>
+        <>
+          <span className="text-[12px] text-muted">{tr("usabilita.b4.del.aiuto")}</span>
+          <div>
+            <button className="btn py-1" onClick={() => setConfirm(true)}>{tr("usabilita.b4.del.elimina")}</button>
+          </div>
+        </>
       )}
       <ErrorNote error={del.error} />
     </section>

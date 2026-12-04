@@ -7,7 +7,6 @@ export default {
   "mappa.intro": "Come funzionano tutti i processi pubblicati: le fasi in fila e, agganciati a ogni fase, i team coinvolti, le valutazioni, le approvazioni e le azioni. Sola lettura.",
   "mappa.vuota": "Nessun processo pubblicato. Quando ce n'è uno, qui vedi come funziona.",
   "mappa.configura": "Configura i processi",
-  "mappa.percorso": "Percorso guidato",
   "mappa.versione": "versione {n}",
   "mappa.siApplica": "Si applica quando {cond}",
   "mappa.fuoriPercorso": "fuori percorso",

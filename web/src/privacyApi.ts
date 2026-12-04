@@ -96,7 +96,7 @@ export type DpiaInput = {
 
 export type DpiaItem = { id: string; treatment_id: string; treatment: string; status: DpiaStatus; risks: number; controls: number; has_review: boolean; updated_at: string };
 
-export type BreachStatus = "open" | "overdue" | "notified" | "notified_late" | "not_required";
+export type BreachStatus = "open" | "overdue" | "notified" | "notified_late" | "not_required" | "to_assess" | "none";
 export type Breach = {
   id: string;
   key: string;
@@ -106,7 +106,10 @@ export type Breach = {
   major: boolean;
   detected_at: string;
   resolved_at: string | null;
+  /** Segnata dal DPO come violazione: solo per queste corre l'orologio delle 72 ore. */
   personal: boolean;
+  /** Tocca dati personali ma il DPO non l'ha ancora valutata. */
+  to_assess: boolean;
   source: "manual" | "treatment" | "application" | "none";
   note: string;
   deadline_at: string;
@@ -140,6 +143,7 @@ export type Home = {
     dpia_approved: number;
     open_breaches: number;
     soon_breaches: number;
+    breaches_to_assess: number;
     unlinked_apps: number;
     transfers_extra_eu: number;
   };
@@ -147,6 +151,7 @@ export type Home = {
   dpia_missing: Treatment[];
   in_review: DpiaItem[];
   breaches: Breach[];
+  to_assess: Breach[];
   unlinked: AppRef[];
 };
 

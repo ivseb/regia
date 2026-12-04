@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
+import { EntitySelect } from "../../select";
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
 import { projectKeys, projectsApi, type ProgramSummary, type ProjectSummary, type Template } from "../../projectsApi";
@@ -322,6 +323,9 @@ export function NewProjectPage() {
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const meId = useMe().data?.active_tenant?.member_id ?? "";
+  const [pm, setPm] = useState("");
+  const pmValue = pm || meId;
   const settings = useQuery({ queryKey: ["project-settings-default"], queryFn: () => projectsApi.settings(), retry: false });
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -338,7 +342,7 @@ export function NewProjectPage() {
   const badRange = !!start && !!end && end < start;
   const create = useInvioUnico({
     mutationFn: () =>
-      projectsApi.create({ title: title.trim(), body_text: body.trim() || undefined, template, start: start || undefined, end: end || undefined, deadline: deadline || undefined }),
+      projectsApi.create({ title: title.trim(), body_text: body.trim() || undefined, template, start: start || undefined, end: end || undefined, deadline: deadline || undefined, manager_id: pmValue || undefined }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: projectKeys.list });
       nav({ to: "/e/$key", params: { key: el.key } });
@@ -363,6 +367,11 @@ export function NewProjectPage() {
             {t("progetti.new.description")}
           </label>
           <textarea id="np-body" className="field min-h-[96px]" value={body} onChange={(e) => setBody(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="label text-muted">{t("ruoli.create.pm")}</span>
+          <EntitySelect kind="member" value={pmValue} aria-label={t("ruoli.create.pm")} onChange={(v: string) => setPm(v)} />
+          <span className="text-[12px] text-muted">{t("ruoli.create.pmHelp")}</span>
         </div>
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="label mb-1 p-0 text-muted">{t("progetti.new.template")}</legend>
@@ -401,7 +410,7 @@ export function NewProjectPage() {
         </div>
         <ErrorNote error={create.error} />
         <div className="flex flex-wrap gap-3">
-          <button type="submit" className="btn btn-primary" disabled={create.isPending || !title.trim() || badRange}>
+          <button type="submit" className="btn btn-primary" disabled={create.isPending || !title.trim() || badRange || !pmValue}>
             {create.isPending ? t("progetti.new.creating") : t("progetti.new.create")}
           </button>
           <Link to="/progetti" className="btn no-underline">

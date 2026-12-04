@@ -5,8 +5,7 @@ import type { Source } from "../types";
 export default {
   "shell.nav.dashboard": "Cruscotto",
   "shell.nav.roadmap": "Roadmap",
-  "shell.nav.ranking": "Graduatoria",
-  "shell.nav.governance": "Governance",
+  "shell.nav.governance": "Comitati",
   "shell.nav.finance": "Finanza",
   "shell.nav.approvals": "Le mie approvazioni",
   "shell.nav.reviews": "Le mie valutazioni",
@@ -87,5 +86,4 @@ export default {
   "shell.portal.profile": "Profilo",
   "shell.portal.profileOf": "Profilo di ",
   "shell.portal.requestFallback": "Richiesta",
-  "shell.nav.cabina": "Cabina di portafoglio",
 } satisfies Source;

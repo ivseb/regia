@@ -5,6 +5,7 @@
 import { EntitySelect, OptionSelect, Select } from "../select";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { EditLink, useReadOnlyGate } from "../fields";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle, date, Loading } from "../ui";
 import {
@@ -53,7 +54,7 @@ function useRefresh(refKey: string) {
 
 export function ControlSection({ refKey }: { refKey: string }) {
   const ctl = useQuery({ queryKey: ["grc", "control", refKey], queryFn: () => grcApi.control(refKey) });
-  const c = ctl.data;
+  const c = useReadOnlyGate(ctl.data);
   if (ctl.error) return <ErrorNote error={ctl.error} />;
   if (!c) return <Loading className="m-0 text-muted" />;
   return (
@@ -104,11 +105,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle
-        aside={
-          c.can.edit && !editing ? (
-            <button className="text-[12.5px] text-accent" onClick={() => setEditing(true)}>{tr("governance.compliancesections.modifica")}</button>
-          ) : undefined
-        }
+        aside={<EditLink on={c.can.edit && !editing} onClick={() => setEditing(true)} />}
       >{tr("governance.compliance.controllo")}</SectionTitle>
       {editing ? (
         <form
@@ -253,13 +250,12 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
       <SectionTitle
         aside={
           c.can.edit && !editing ? (
-            <button
-              className="text-[12.5px] text-accent"
+            <EditLink
               onClick={() => {
                 setRows(current.map((r) => ({ ref: r.ref, framework: r.framework, req_ref: r.req_ref, title: r.title, partial: r.coverage === "partial" })));
                 setEditing(true);
               }}
-            >{tr("governance.compliancesections.modifica")}</button>
+            />
           ) : (
             <span className="font-mono text-[11.5px] text-muted tabular">{current.length}</span>
           )
@@ -478,7 +474,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
       refresh();
     },
   });
-  const e: EvidenceView | undefined = ev.data;
+  const e: EvidenceView | undefined = useReadOnlyGate(ev.data);
   if (ev.error) return <ErrorNote error={ev.error} />;
   if (!e) return <Loading className="m-0 text-muted" />;
   return (
@@ -616,13 +612,12 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
       <SectionTitle
         aside={
           l.can_edit && !editing ? (
-            <button
-              className="text-[12.5px] text-accent"
+            <EditLink
               onClick={() => {
                 setRows(l.manual.map((x) => ({ ref: x.ref, framework: x.framework, req_ref: x.req_ref, title: x.title, partial: false })));
                 setEditing(true);
               }}
-            >{tr("governance.compliancesections.modifica")}</button>
+            />
           ) : undefined
         }
       >{tr("governance.compliancesections.riferimenti_normativi")}</SectionTitle>

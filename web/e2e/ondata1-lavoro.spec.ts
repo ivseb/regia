@@ -84,7 +84,7 @@ test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eve
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // Il passo in avanti è il pulsante principale; «Rimanda» resta ma è discreto.
   await expect(page.getByRole("button", { name: "Avvia la valutazione" })).toHaveClass(/btn-primary/);
-  await expect(page.getByRole("button", { name: /Rimanda al richiedente/ })).toHaveClass(/btn-quiet/);
+  await expect(page.getByRole("button", { name: /Rimanda indietro/ })).toHaveClass(/btn-quiet/);
   // Attività (la richiesta si apre sulla «Sintesi»): i commenti per primi, gli eventi di sistema dietro un'etichetta con il numero.
   await page.getByRole("tab", { name: "Attività" }).click();
   await expect(page.getByRole("radio", { name: /^Commenti/ })).toHaveAttribute("aria-checked", "true");
@@ -191,11 +191,11 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
   await expectNoHorizontalScroll(page);
 });
 
-test("graduatoria: dice da dove viene il budget", async ({ page }) => {
+test("portafoglio: dice da dove viene il budget", async ({ page }) => {
   await login(page, "pmo");
-  await page.goto("/graduatoria");
-  await expect(page.getByRole("heading", { name: "Graduatoria del portafoglio" })).toBeVisible();
-  const nota = page.locator("[data-budget-source]");
+  await page.goto("/cabina");
+  await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
+  const nota = page.locator("#cabina-origine");
   await expect(nota).toBeVisible();
   await expect(nota).toContainText(/budget/i);
 });
@@ -211,7 +211,7 @@ test("organo di governo: «si può decidere in linea» si imposta e arriva nell'
 
   await login(page, "admin");
   await page.goto("/governance");
-  await expect(page.getByRole("heading", { name: /Governance/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Comitati/ })).toBeVisible();
   const card = page.getByRole("listitem").filter({ hasText: body.name }).first();
   await card.getByRole("button", { name: /Modifica/ }).click();
   const check = page.getByRole("checkbox", { name: /Si può decidere in linea/ });

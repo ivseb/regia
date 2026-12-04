@@ -24,7 +24,17 @@ story_key() { call admin GET "/api/v1/elements?q=$(python3 -c 'import sys,urllib
 criteri() {
   [ -z "$1" ] && return 0
   local el id ver; el=$(call admin GET /api/v1/elements/$1); id=$(echo "$el" | py 'd["element"]["id"]'); ver=$(echo "$el" | py 'd["element"]["version"]')
+  # Un lavoro chiuso non si modifica: lo si riapre per scrivere i criteri e lo si richiude com'era.
+  local closed="" back=""
+  if [ "$(echo "$el" | py 'd["element"]["state_category"] in ("done","cancelled")')" = "True" ]; then
+    closed=$(echo "$el" | py 'd["element"]["state"]'); back=$(echo "$el" | py 'next((t["to"] for t in d["transitions"] if not t["forward"]), "")')
+    [ -z "$back" ] && return 0
+    call admin POST /api/v1/elements/$id/transitions "{\"to\":\"$back\"}" > /dev/null
+    ver=$(call admin GET /api/v1/elements/$1 | py 'd["element"]["version"]')
+  fi
   call admin PATCH /api/v1/elements/$id "{\"version\":$ver,\"fields\":{\"criteri_accettazione\":$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$2")}}" > /dev/null
+  [ -n "$closed" ] && call admin POST /api/v1/elements/$id/transitions "{\"to\":\"$closed\"}" > /dev/null
+  return 0
 }
 STORY=$(story_key "SPID"); CONTRATTI=$(story_key "Elenco dei contratti con filtri")
 criteri "$STORY" "- Con SPID di livello 2 il cliente entra nell'area riservata con il proprio nome in alto

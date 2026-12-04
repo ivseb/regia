@@ -46,8 +46,30 @@ export type NavCounts = {
 export type NavNames = { plural: (key: string, fallback: string) => string; create: (key: string, fallback: string) => string };
 const DEFAULT_NAMES: NavNames = { plural: (_k, f) => f, create: (_k, f) => newLabel(f) };
 
+/**
+ * Il menu per ruolo: una voce di lavoro (Board, Backlog, Il mio lavoro, Tempo, Test, DevSecOps) compare
+ * solo a chi ci lavora davvero, cioè ha il permesso d'area o è membro di un team. `all`: la persona ha
+ * chiesto «Mostra tutto il menu». `path`: la pagina aperta resta sempre nel menu, anche se la voce
+ * altrimenti sparirebbe. L'amministratore e chi non passa da qui (navPages, palette) vedono tutto.
+ */
+export type MenuView = { team: boolean; all: boolean; path: string };
+
+const DELIVERY_PAGES = ["/delivery/board", "/delivery/backlog", "/delivery/mio-lavoro"];
+
+/** La persona lavora in quest'area? Nel dubbio sì: meglio una voce in più che una funzione irraggiungibile. */
+function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): boolean {
+  if (perms.includes("*") || perms.includes("tenant.admin")) return true;
+  const any = (...ps: string[]) => ps.some((p) => perms.includes(p));
+  const write = any("element.write");
+  if (DELIVERY_PAGES.includes(to)) return write || team;
+  if (to === "/tempo" || to === "/tempo/report") return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
+  if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
+  if (DEVSECOPS_TABS.includes(to)) return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
+  return true;
+}
+
 /** Tutte le pagine del menu completo, sezione per sezione, con i permessi e i moduli accesi. */
-function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
+function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): NavSection[] {
   const perms = me.active_tenant?.permissions ?? [];
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
 
@@ -55,8 +77,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     { to: "/richieste", label: names.plural("business_request", tr("shell.nav.requests")) },
     { to: "/cruscotto", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
-    { to: "/graduatoria", label: tr("shell.nav.ranking") },
-    { to: "/cabina", label: tr("shell.nav.cabina") },
+    { to: "/cabina", label: tr("shell.menu.portfolio") },
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
     // «Comitati», non come terza scheda del Portafoglio (verifica per compiti).
     me?.active_tenant?.committees
@@ -223,8 +244,15 @@ function allSections(me: Me, c: NavCounts, names: NavNames): NavSection[] {
     { label: tr("shell.nav.section.config"), module: "platform", icon: "settings", items: config },
   ];
   // Un modulo spento o fuori dal profilo di menu non lascia voci; le sezioni vuote spariscono.
+  // Con una vista per ruolo, le voci di lavoro che la persona non usa escono (salvo la pagina aperta).
+  const shown = (it: NavItem) => {
+    if (!view || view.all || !it.to) return true;
+    // Il revisore ha già un menu ridotto ai moduli di controllo, in sola lettura: non si taglia ancora.
+    if (me.active_tenant?.menu_profile === "auditor") return true;
+    return worksIn(it.to, perms, view.team, c) || under(view.path, it.match ?? it.to);
+  };
   return sections
-    .map((s) => ({ ...s, items: s.items.filter((it) => !it.to || pathVisible(me, it.to)) }))
+    .map((s) => ({ ...s, items: s.items.filter((it) => (!it.to || pathVisible(me, it.to)) && shown(it)) }))
     .filter((s) => s.items.length > 0);
 }
 
@@ -237,7 +265,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 
 /** Pagine che escono dal menu: si raggiungono dalle testate delle pagine e da ⌘K. */
 const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo"]);
-const PORTFOLIO = ["/graduatoria", "/cabina", "/governance"];
+const PORTFOLIO = ["/cabina", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
@@ -310,12 +338,18 @@ function compact(items: NavItem[], perms: string[]): NavItem[] {
   return out;
 }
 
-/** Le sezioni della barra laterale. */
-export function buildNav(me: Me, c: NavCounts, names: NavNames = DEFAULT_NAMES): NavSection[] {
+/** Le sezioni della barra laterale; con `view` il menu segue il ruolo della persona. */
+export function buildNav(me: Me, c: NavCounts, names: NavNames = DEFAULT_NAMES, view?: MenuView): NavSection[] {
   const perms = me?.active_tenant?.permissions ?? [];
-  return allSections(me, c, names)
+  return allSections(me, c, names, view)
     .map((s) => ({ ...s, items: compact(s.items, perms) }))
     .filter((s) => s.items.length > 0);
+}
+
+/** Il menu per ruolo nasconde qualcosa a questa persona? (Per la riga «Mostra tutto il menu».) */
+export function menuTrimmed(me: Me, c: NavCounts, names: NavNames, view: Pick<MenuView, "team" | "path">): boolean {
+  const count = (all: boolean) => allSections(me, c, names, { ...view, all }).reduce((n, s) => n + s.items.length, 0);
+  return count(false) < count(true);
 }
 
 /**

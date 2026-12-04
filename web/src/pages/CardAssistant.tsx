@@ -130,6 +130,9 @@ function DraftEditor({ refKey, r, onDone }: { refKey: string; r: CardResult; onD
   );
 }
 
+/** I tipi con una decisione da prendere: solo lì «Cosa manca per decidere» ha senso (per una story o un task non si decide niente). */
+const DECISION_TYPES = ["business_request", "exception", "risk", "change_request", "change", "budget"];
+
 export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKey) => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -149,7 +152,8 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
     },
   });
   const st = status.data;
-  const f = st?.enabled ? (st.features ?? {}) : {};
+  const f = { ...(st?.enabled ? (st.features ?? {}) : {}) };
+  if (!DECISION_TYPES.includes(el.type)) f.mancanze = false;
   if (!f.riassunti && !f.mancanze && !f.bozze) return null;
   const blocked = st?.budget.state === "blocked";
   const kinds: DraftKind[] = el.reporter_id ? ["commento", "risposta", "descrizione"] : ["commento", "descrizione"];

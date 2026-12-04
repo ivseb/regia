@@ -91,7 +91,7 @@ function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdi
   const h: Home | undefined = q.data;
   if (!h) return <Loading rows={4} />;
   const c = h.counts;
-  const nothing = c.no_basis + c.dpia_missing + c.dpia_in_review + c.open_breaches + c.unlinked_apps === 0;
+  const nothing = c.no_basis + c.dpia_missing + c.dpia_in_review + c.open_breaches + c.breaches_to_assess + c.unlinked_apps === 0;
   return (
     <>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
@@ -124,6 +124,20 @@ function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdi
           </ul>
           <Link to="/privacy" search={{ scheda: "violazioni" }} className="inline-flex min-h-[44px] items-center">
             {t("governance.privacy.home.allBreaches")}
+          </Link>
+        </Block>
+      )}
+      {h.to_assess.length > 0 && (
+        <Block title={t("accordatura2.c.privacy.homeDaValutare")} count={c.breaches_to_assess}>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {h.to_assess.map((b) => (
+              <li key={b.id}>
+                <BreachClock b={b} compact />
+              </li>
+            ))}
+          </ul>
+          <Link to="/privacy" search={{ scheda: "violazioni" }} className="inline-flex min-h-[44px] items-center">
+            {t("accordatura2.c.privacy.valutaOra")}
           </Link>
         </Block>
       )}
@@ -213,6 +227,7 @@ function UnlinkedRows({ apps, canWrite, onNew }: { apps: AppRef[]; canWrite: boo
 function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
   const t = useT();
   const open = b.status === "open" || b.status === "overdue";
+  const noClock = b.status === "to_assess" || b.status === "none";
   const tone = b.status === "overdue" ? "border-danger" : open && b.hours_left < 24 ? "border-flag" : "border-rule";
   return (
     <div className={`flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-l-4 bg-sel px-3 py-2 ${tone}`}>
@@ -223,7 +238,9 @@ function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
         {!compact && <span className="text-[12.5px] text-muted">{t("governance.privacy.breach.detected", { when: dateTime(b.detected_at) })}</span>}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5" role="group" aria-label={t("governance.privacy.breach.clock")}>
-        {open ? (
+        {noClock ? (
+          <span className="text-[13px] font-semibold">{t(`accordatura2.c.privacy.status.${b.status as "to_assess" | "none"}`)}</span>
+        ) : open ? (
           <>
             <span className="label text-flag">{t("governance.privacy.breach.deadline", { hours: 72 })}</span>
             <span className="text-[16px]">
@@ -235,7 +252,7 @@ function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
           <span className="text-[13px] font-semibold">
             {b.status === "not_required"
               ? t("governance.privacy.breach.status.not_required")
-              : t(`governance.privacy.breach.status.${b.status}`, { when: dateTime(b.notified_at) })}
+              : t(`governance.privacy.breach.status.${b.status as "notified" | "notified_late"}`, { when: dateTime(b.notified_at) })}
           </span>
         )}
       </div>
@@ -344,63 +361,103 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
   const [edit, setEdit] = useState<Breach | null>(null);
   const [notify, setNotify] = useState<Breach | null>(null);
   const items = q.data?.items ?? [];
+  const violations = items.filter((b) => b.personal);
+  const toAssess = items.filter((b) => b.to_assess);
+  const others = items.filter((b) => !b.personal && !b.to_assess);
+  const row = (b: Breach) => (
+    <li key={b.id} className="flex min-w-0 flex-col gap-2">
+      <BreachClock b={b} />
+      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+        <span className="text-muted">{t(`governance.privacy.breach.source.${b.source}`)}</span>
+        {b.applications.map((a) => (
+          <span key={a.id} className="inline-flex items-center gap-1.5">
+            {a.name} <DataBadges app={a} />
+          </span>
+        ))}
+      </p>
+      {b.treatments.length > 0 && (
+        <p className="m-0 text-[13px]">
+          <span className="text-muted">{t("governance.privacy.breach.treatments")}: </span>
+          {b.treatments.map((x) => x.name).join(", ")}
+        </p>
+      )}
+      {b.note && <p className="m-0 text-[13px] text-muted">{b.note}</p>}
+      {b.not_required && b.not_required_reason && <p className="m-0 text-[13px] text-muted">{b.not_required_reason}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {canWrite && b.to_assess && <AssessActions b={b} />}
+        {canWrite && b.personal && (b.status === "open" || b.status === "overdue") && (
+          <button type="button" className="btn btn-primary min-h-[44px] justify-center" onClick={() => setNotify(b)}>
+            {t("governance.privacy.breach.registerNotice")}
+          </button>
+        )}
+        {canWrite && b.personal && !(b.status === "open" || b.status === "overdue") && (
+          <button type="button" className="btn min-h-[44px] justify-center" onClick={() => setNotify(b)}>
+            {t("governance.privacy.breach.editNotice")}
+          </button>
+        )}
+        {canWrite && !b.to_assess && (
+          <button type="button" className="btn btn-quiet min-h-[44px] justify-center" onClick={() => setEdit(b)}>
+            {b.personal ? t("governance.privacy.breach.link") : t("governance.privacy.breach.mark")}
+          </button>
+        )}
+        <Link to="/crisi/$key" params={{ key: b.key }} className="inline-flex min-h-[44px] items-center">
+          {t("governance.privacy.breach.crisis")}
+        </Link>
+      </div>
+    </li>
+  );
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 text-[13px]">{t("governance.privacy.breach.help", { hours: q.data?.hours ?? 72 })}</p>
       <p className="m-0 text-[12px] text-muted">{t("governance.privacy.breach.legalNote")}</p>
       <ReportBreach canWrite={canWrite} managers={q.data?.incident_managers} />
+      <ErrorNote error={q.error} />
+      {!q.data && !q.error && <Loading rows={3} />}
+      {q.data && violations.length === 0 && <Empty>{t("governance.privacy.breach.empty")}</Empty>}
+      <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("governance.privacy.tab.violazioni")}>
+        {violations.map(row)}
+      </ul>
+      {toAssess.length > 0 && (
+        <section className="flex flex-col gap-3" data-testid="violazioni-da-valutare">
+          <h3 className="m-0 text-[15px] font-semibold">{t("accordatura2.c.privacy.daValutare", { n: toAssess.length })}</h3>
+          <p className="m-0 text-[13px] text-muted">{t("accordatura2.c.privacy.daValutareAiuto")}</p>
+          <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("accordatura2.c.privacy.daValutareLista")}>
+            {toAssess.map(row)}
+          </ul>
+        </section>
+      )}
       <Check checked={all} onChange={setAll}>
         {t("governance.privacy.breach.showAll")}
       </Check>
-      <ErrorNote error={q.error} />
-      {!q.data && !q.error && <Loading rows={3} />}
-      {q.data && items.length === 0 && <Empty>{t("governance.privacy.breach.empty")}</Empty>}
-      <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("governance.privacy.tab.violazioni")}>
-        {items.map((b) => (
-          <li key={b.id} className="flex min-w-0 flex-col gap-2">
-            <BreachClock b={b} />
-            <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-              <span className="text-muted">{t(`governance.privacy.breach.source.${b.source}`)}</span>
-              {b.applications.map((a) => (
-                <span key={a.id} className="inline-flex items-center gap-1.5">
-                  {a.name} <DataBadges app={a} />
-                </span>
-              ))}
-            </p>
-            {b.treatments.length > 0 && (
-              <p className="m-0 text-[13px]">
-                <span className="text-muted">{t("governance.privacy.breach.treatments")}: </span>
-                {b.treatments.map((x) => x.name).join(", ")}
-              </p>
-            )}
-            {b.note && <p className="m-0 text-[13px] text-muted">{b.note}</p>}
-            {b.not_required && b.not_required_reason && <p className="m-0 text-[13px] text-muted">{b.not_required_reason}</p>}
-            <div className="flex flex-wrap items-center gap-2">
-              {canWrite && b.personal && (b.status === "open" || b.status === "overdue") && (
-                <button type="button" className="btn btn-primary min-h-[44px] justify-center" onClick={() => setNotify(b)}>
-                  {t("governance.privacy.breach.registerNotice")}
-                </button>
-              )}
-              {canWrite && b.personal && !(b.status === "open" || b.status === "overdue") && (
-                <button type="button" className="btn min-h-[44px] justify-center" onClick={() => setNotify(b)}>
-                  {t("governance.privacy.breach.editNotice")}
-                </button>
-              )}
-              {canWrite && (
-                <button type="button" className="btn btn-quiet min-h-[44px] justify-center" onClick={() => setEdit(b)}>
-                  {b.personal ? t("governance.privacy.breach.link") : t("governance.privacy.breach.mark")}
-                </button>
-              )}
-              <Link to="/crisi/$key" params={{ key: b.key }} className="inline-flex min-h-[44px] items-center">
-                {t("governance.privacy.breach.crisis")}
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {all && others.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("accordatura2.c.privacy.altri")}>
+          {others.map(row)}
+        </ul>
+      )}
       {edit && <BreachDialog breach={edit} onClose={() => setEdit(null)} />}
       {notify && <NotifyDialog breach={notify} onClose={() => setNotify(null)} />}
     </div>
+  );
+}
+
+/** «È una violazione» / «Non è una violazione»: la valutazione del DPO su un incidente che tocca dati personali. */
+function AssessActions({ b }: { b: Breach }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const assess = useMutation({
+    mutationFn: (personal: boolean) => privacyApi.setBreach(b.id, { personal, note: b.note, treatment_ids: personal ? b.treatments.map((x) => x.id) : [] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["privacy"] }),
+  });
+  return (
+    <>
+      <button type="button" className="btn btn-primary min-h-[44px] justify-center" disabled={assess.isPending} onClick={() => assess.mutate(true)}>
+        {t("accordatura2.c.privacy.eViolazione")}
+      </button>
+      <button type="button" className="btn min-h-[44px] justify-center" disabled={assess.isPending} onClick={() => assess.mutate(false)}>
+        {t("accordatura2.c.privacy.nonEViolazione")}
+      </button>
+      <ErrorNote error={assess.error} />
+    </>
   );
 }
 

@@ -40,7 +40,7 @@ test("categoria, criterio di verifica e chi verifica di un requisito si cambiano
   await login(page, "dm");
   await page.goto(`/e/${rv.requirement.key}`);
   await page.getByRole("tab", { name: "Verifica" }).or(page.getByRole("link", { name: "Verifica", exact: true })).first().click();
-  await page.getByRole("button", { name: "Modifica", exact: true }).first().click();
+  await page.getByRole("region", { name: "Il requisito" }).getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica del requisito" });
   await form.getByLabel("Categoria").fill("Identità digitale");
   await form.getByLabel("Come si verifica").fill("Prova di accesso con secondo fattore");

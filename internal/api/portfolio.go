@@ -105,6 +105,10 @@ func (s *Server) scoreRequest(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*portfolio.Result, error) {
+		// In approvazione (o chiusa) la valutazione non si cambia.
+		if err := s.eng.CheckEditableByID(r.Context(), tx, actorOf(r, p), r.PathValue("ref")); err != nil {
+			return nil, err
+		}
 		return s.portfolio.Score(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
 	})
 }

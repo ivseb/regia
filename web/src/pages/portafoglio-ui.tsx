@@ -1,5 +1,5 @@
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
-// Graduatoria, Cabina e Governance; «Finanza e budget» con Finanza e Budget; «DevSecOps» con Panoramica,
+// Portafoglio e Governance; «Finanza e budget» con Finanza e Budget; «DevSecOps» con Panoramica,
 // Aderenza, Metriche e Vulnerabilità; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
@@ -43,16 +43,16 @@ function PageTabs({ paths, label, labels = {} }: { paths: string[]; label: strin
   );
 }
 
-/** Schede del portafoglio: Graduatoria, Cabina di portafoglio, Governance. */
+/** Schede del portafoglio: Portafoglio e Comitati. */
 export function PortfolioTabs() {
   const t = useT();
-  return <PageTabs paths={["/graduatoria", "/cabina", "/governance"]} label={t("shell.menu.portfolio")} />;
+  return <PageTabs paths={["/cabina", "/governance"]} label={t("shell.menu.portfolio")} labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("accordatura.b.tab.committees") }} />;
 }
 
 /** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */
 export function FinanceTabs() {
   const t = useT();
-  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} />;
+  return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
 /** Schede di DevSecOps: Panoramica, Rilasci, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */

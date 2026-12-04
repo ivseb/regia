@@ -12,7 +12,6 @@ export default {
   "errors.validation.demand.currency_code": "Enter the currency as a three-letter uppercase ISO 4217 code.",
   "errors.validation.demand.estimate_range": "The maximum is lower than the minimum.",
   "errors.validation.finance.allocation_negative": "The allocation of “{label}” can't go negative.",
-  "errors.validation.finance.allocation_wrong_node": "The allocation must be a node of the budget's item, in a period of the same fiscal year.",
   "errors.validation.finance.amount_not_positive": "The amount must be positive.",
   "errors.validation.finance.approval_no_anchor": "There is no item to attach the approval to. Create a portfolio or a request first.",
   "errors.validation.finance.base_currency_no_rate": "The base currency has no exchange rate.",

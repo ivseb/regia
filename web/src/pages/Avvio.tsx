@@ -5,10 +5,12 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
-import { avvioApi, MODEL_KEYS, type ModelParams, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type ItemKind, type ModelKey, type StepKey } from "../avvioApi";
+import { avvioApi, MODEL_KEYS, type ModelParams, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type IssueCode, type ItemKind, type ModelKey, type StepKey, type TappaKey } from "../avvioApi";
 import { diffList, type Change } from "../casa/differenze";
 import type { Definition } from "../api";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
+import { languageApi } from "../languageApi";
+import { LANGUAGES } from "../i18n/languages";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
@@ -22,11 +24,33 @@ const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, string> }
   moduli: { to: "/configurazione/moduli" },
   persone: { to: "/configurazione/persone" },
   team: { to: "/tempo/team" },
+  spazi: { to: "/documenti" },
   processo: { to: "/processi" },
+  valutazioni: { to: "/configurazione/valutazioni" },
   organi: { to: "/governance" },
   norme: { to: "/conformita", search: { tab: "cataloghi" } },
   richiesta: { to: "/richieste/nuova" },
 };
+
+/** Passo di «Inizia da qui» a cui appartiene ogni area delle incoerenze. */
+const AREA_STEP: Record<TappaKey, StepKey | null> = { persone: "persone", team: "team", processi: "processo", valutazioni: "valutazioni", spazi: "spazi", moduli: null };
+
+/** Dove si sistema ogni incoerenza. */
+const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string> }> = {
+  team_senza_membri: { to: "/tempo/team" },
+  team_senza_spazio: { to: "/tempo/team" },
+  processo_non_pubblicato: { to: "/processi" },
+  processo_di_partenza: { to: "/processi" },
+  valutazione_team_senza_membri: { to: "/configurazione/valutazioni", search: { tab: "team" } },
+  valutazione_senza_regola: { to: "/configurazione/valutazioni", search: { tab: "tipi" } },
+  regola_valutazione_mancante: { to: "/processi" },
+  approvazione_senza_politica: { to: "/processi" },
+  spazio_senza_responsabile: { to: "/documenti" },
+};
+
+/** Testi di un passo: i due passi aggiunti con l'unificazione delle guide stanno nelle chiavi «accordatura2.c». */
+const stepText = (key: StepKey, part: string) =>
+  (key === "spazi" || key === "valutazioni" ? `accordatura2.c.avvio.step.${key}.${part}` : `configurazione.avvio.step.${key}.${part}`) as Key;
 
 export function AvvioPage({ tab }: { tab: AvvioTab }) {
   const t = useT();
@@ -67,6 +91,20 @@ function Steps() {
     mutationFn: (close: boolean) => (close ? avvioApi.close() : avvioApi.reopen()),
     onSuccess: (data) => qc.setQueryData(["avvio"], data),
   });
+  // «Va bene l'italiano»: conferma la lingua attuale come lingua dell'organizzazione, senza passare dal profilo.
+  const me = useMe().data;
+  const current = me?.language?.effective;
+  const confirmLang = useMutation({
+    mutationFn: () => languageApi.setTenant(current!),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["avvio"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+  // Le incoerenze trovate nei dati veri, sotto il passo che le riguarda; se non arrivano la guida funziona uguale.
+  const percorso = useQuery({ queryKey: ["avvio", "percorso"], queryFn: avvioApi.percorso, retry: false });
+  const issuesOf = (step: StepKey) =>
+    (percorso.data?.tappe ?? []).filter((tp) => AREA_STEP[tp.key] === step && !tp.not_needed).flatMap((tp) => tp.issues);
   if (state.isPending) return <Loading />;
   if (!state.data) return <ErrorNote error={state.error} />;
   const s = state.data;
@@ -93,17 +131,40 @@ function Steps() {
               </span>
               <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
                 <span className="font-semibold">
-                  {t(`configurazione.avvio.step.${st.key}.title` as Key)}
+                  {t(stepText(st.key, "title"))}
                   <span className="sr-only"> — {st.done ? t("configurazione.avvio.stato.fatto") : t("configurazione.avvio.stato.dafare")}</span>
                 </span>
-                <span className="text-[13px] text-muted">{t(`configurazione.avvio.step.${st.key}.text` as Key)}</span>
+                <span className="text-[13px] text-muted">{t(stepText(st.key, "text"))}</span>
                 <span className="text-[12.5px] text-muted" data-testid={`passo-${st.key}-stato`}>
-                  {st.not_needed ? t("configurazione.avvio.nonServe") : t(`configurazione.avvio.step.${st.key}.${st.done ? "done" : "todo"}` as Key, { count: Math.max(0, st.count) })}
+                  {st.not_needed ? t("configurazione.avvio.nonServe") : t(stepText(st.key, st.done ? "done" : "todo"), { count: Math.max(0, st.count) })}
                 </span>
+                {!st.not_needed && issuesOf(st.key).length > 0 && (
+                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0" data-testid={`passo-${st.key}-incoerenze`}>
+                    {issuesOf(st.key).map((is) => {
+                      const to = ISSUE_LINK[is.code];
+                      return (
+                        <li key={is.code} className="flex flex-wrap items-center gap-x-3 text-[13px]">
+                          <span className="text-flag" aria-hidden="true">●</span>
+                          <span data-testid={`percorso-incoerenza-${is.code}`}>{t(`percorso.issue.${is.code}` as Key, { count: is.count })}</span>
+                          <Link to={to.to as never} search={to.search as never} className="touch-44 inline-flex items-center font-semibold text-accent underline">
+                            {t("percorso.sistema")}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
-              <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: t(`configurazione.avvio.step.${st.key}.title` as Key) })}>
-                {st.done ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
-              </Link>
+              <span className="flex flex-wrap gap-2">
+                {st.key === "organizzazione" && !st.done && current && (
+                  <button className="btn btn-primary" disabled={confirmLang.isPending} onClick={() => confirmLang.mutate()}>
+                    {t("accordatura.c.avvio.vaBene", { lingua: LANGUAGES.find((l) => l.key === current)?.name ?? current })}
+                  </button>
+                )}
+                <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: t(stepText(st.key, "title")) })}>
+                  {st.done ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
+                </Link>
+              </span>
             </li>
           );
         })}
@@ -112,8 +173,8 @@ function Steps() {
         <Link to="/configurazione/avvio" search={{ tab: "modelli" }} className="btn no-underline">
           {t("configurazione.avvio.vediModelli")}
         </Link>
-        <Link to="/configurazione/percorso" className="btn no-underline" data-testid="avvio-vai-percorso">
-          {t("percorso.vediPercorso")}
+        <Link to="/mappa-processi" className="btn no-underline" data-testid="avvio-vai-mappa">
+          {t("percorso.mappa")}
         </Link>
         {complete && !s.closed && (
           <button className="btn btn-primary" disabled={toggle.isPending} onClick={() => toggle.mutate(true)}>
@@ -130,7 +191,7 @@ function Steps() {
         )}
         {!complete && <span className="text-[12.5px] text-muted">{t("configurazione.avvio.richiudiDopo")}</span>}
       </div>
-      <ErrorNote error={toggle.error} />
+      <ErrorNote error={toggle.error ?? confirmLang.error} />
     </div>
   );
 }

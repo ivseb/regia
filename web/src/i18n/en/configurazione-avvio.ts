@@ -9,7 +9,7 @@ export default {
   "configurazione.avvio.tab.modelli": "Templates",
   "configurazione.avvio.tab.applicato": "What is applied",
 
-  "configurazione.avvio.intro": "Eight steps to set the organization up. The system works out the status of each step from what is really there: there is nothing to tick.",
+  "configurazione.avvio.intro": "The steps to set the organization up. The system works out the status of each step from what is really there: there is nothing to tick.",
   "configurazione.avvio.progress": "{done} of {total} steps done",
   "configurazione.avvio.stato.fatto": "done",
   "configurazione.avvio.stato.dafare": "to do",
@@ -25,7 +25,6 @@ export default {
   "configurazione.avvio.richiusa": "«Start here» is closed.",
   "configurazione.avvio.riapri": "Reopen",
   "configurazione.avvio.richiudiDopo": "You can close it once every step is done.",
-  "configurazione.avvio.striscia.completo": "Every step of «Start here» is done.",
   "configurazione.avvio.striscia.testo": "Start here: {done} of {total} steps done.",
   "configurazione.avvio.striscia.apri": "Open",
 

@@ -28,19 +28,21 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await page.goto("/progetti");
   await expect(main.getByRole("link", { name: "Nuovo progetto" })).toBeVisible();
 
-  // Portafoglio: tre schede; la voce resta attiva su ognuna e il titolo è quello della scheda.
+  // Portafoglio: due schede (Portafoglio e Comitati); la voce resta attiva su ognuna e il titolo è quello della scheda.
   await nav.getByRole("link", { name: "Portafoglio", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Portafoglio" });
-  await expect(tabs.getByRole("link")).toHaveCount(3);
-  await tabs.getByRole("link", { name: "Cabina di portafoglio" }).click();
+  await expect(tabs.getByRole("link")).toHaveCount(2);
+  await tabs.getByRole("link", { name: "Comitati", exact: true }).click();
+  await expect(page).toHaveURL(/\/governance$/);
+  await tabs.getByRole("link", { name: "Portafoglio", exact: true }).click();
   await expect(page).toHaveURL(/\/cabina$/);
-  await expect(page.getByRole("heading", { name: "Cabina di portafoglio", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Portafoglio", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Finanza e budget: due schede.
   await nav.getByRole("link", { name: "Finanza e budget", exact: true }).click();
   await expect(page).toHaveURL(/\/finanza/);
-  await page.getByRole("navigation", { name: "Finanza e budget" }).getByRole("link", { name: "Budget", exact: true }).click();
+  await page.getByRole("navigation", { name: "Finanza e budget" }).getByRole("link", { name: "Budget per area", exact: true }).click();
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
 

@@ -13,7 +13,7 @@ import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalRe
 import { useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
-import { CatalogIcon, EMPTY, FirstStep, ReviewStep, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
@@ -478,6 +478,10 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
   const anyIncomplete = entry.steps.some((s) => stepIncomplete(entry, s, f, custom, facts));
   const canNext = cur === "cosa" ? f.title.trim().length > 0 : stepView ? !stepIncomplete(entry, stepView, f, custom, facts) : true;
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  // Descrizione o unità mancanti non bloccano (gli obblighi sono quelli dell'organizzazione), ma prima dell'invio si chiede conferma.
+  const missing = missingForSend(entry, f);
+  const [ask, setAsk] = useState<(() => void) | null>(null);
+  const guard = (fn: () => void) => (missing.length > 0 ? setAsk(() => fn) : fn());
 
   return (
     <>
@@ -508,7 +512,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
           onSubmit={(e) => {
             e.preventDefault();
             if (cur === "invio") {
-              if (!anyIncomplete) (edit ? update : send).mutate();
+              if (!anyIncomplete) guard(() => (edit ? update : send).mutate());
             } else if (canNext) go(step + 1);
           }}
         >
@@ -520,6 +524,22 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}
           {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} />}
           {cur === "invio" && anyIncomplete && <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">{t("lavoro.catalogo.missing")}</p>}
+          {cur === "invio" && ask && (
+            <div role="alertdialog" aria-labelledby="mancano-titolo" className="flex flex-col gap-3 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4">
+              <p id="mancano-titolo" className="m-0 font-semibold">
+                {t("accordatura.c.portale.mancano", { cosa: missing.map((m) => (m === "need" ? entry.desc_label || t("lavoro.portal.sumNeed") : t("lavoro.portal.sumUnit"))).join(", ") })}
+              </p>
+              <p className="m-0 text-[13px] text-muted">{t("accordatura.c.portale.chiLaRiceve")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-primary" onClick={() => { setAsk(null); go(missing.includes("need") ? 0 : 1 + entry.steps.findIndex((x) => x.fields.some((y) => y.std && y.key === "requesting_unit_id"))); }}>
+                  {t("accordatura.c.portale.completa")}
+                </button>
+                <button type="button" className="btn" onClick={() => { const fn = ask; setAsk(null); fn(); }}>
+                  {t("accordatura.c.portale.inviaLoStesso")}
+                </button>
+              </div>
+            </div>
+          )}
           <ErrorNote error={send.error ?? update.error ?? updateAndSend.error ?? save.error} />
           <div className="flex flex-wrap items-center gap-2 border-t border-hair pt-4">
             {step > 0 && (
@@ -535,7 +555,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
                     type="button"
                     className="btn btn-primary"
                     disabled={updateAndSend.isPending || update.isPending || !f.title.trim() || anyIncomplete}
-                    onClick={() => updateAndSend.mutate()}
+                    onClick={() => guard(() => updateAndSend.mutate())}
                   >
                     {updateAndSend.isPending ? t("lavoro.portal.sending") : t("portale.ritorno.saveAndSend", { label: edit.send.label.toLocaleLowerCase() })}
                   </button>

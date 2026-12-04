@@ -169,11 +169,27 @@ func TestOndata3VistaDPO(t *testing.T) {
 	fresh := mk("Esposizione ordini", 2*time.Hour, "ORD")
 	late := mk("Accessi anomali agli ordini", 80*time.Hour, "ORD")
 	other := mk("Blog fuori servizio", time.Hour, "BLG")
+	// Finché il DPO non li valuta, gli incidenti che toccano dati personali sono «da valutare»: nessun orologio.
+	pre := list(dpo.do("GET", "/api/v1/privacy/breaches", nil, http.StatusOK)["items"])
+	if len(pre) != 2 {
+		t.Fatalf("solo gli incidenti con dati personali: %s", jsonString(pre))
+	}
+	for _, b := range pre {
+		if obj(b)["status"] != "to_assess" || obj(b)["personal"] != false || obj(b)["to_assess"] != true {
+			t.Fatalf("da valutare, non violazione: %s", jsonString(b))
+		}
+	}
+	if n := obj(dpo.do("GET", "/api/v1/privacy/home", nil, http.StatusOK)["counts"]); n["open_breaches"] != float64(0) || n["breaches_to_assess"] != float64(2) {
+		t.Fatalf("home: nessuna violazione, due da valutare: %s", jsonString(n))
+	}
+	for _, id := range []string{fresh, late} {
+		dpo.do("PUT", "/api/v1/privacy/breaches/"+id, map[string]any{"personal": true}, http.StatusOK)
+	}
 	br := list(dpo.do("GET", "/api/v1/privacy/breaches", nil, http.StatusOK)["items"])
 	if len(br) != 2 {
-		t.Fatalf("solo gli incidenti con dati personali: %s", jsonString(br))
+		t.Fatalf("le due violazioni segnate: %s", jsonString(br))
 	}
-	if first := obj(br[0]); first["id"] != late || first["status"] != "overdue" || first["source"] != "application" || first["hours_left"].(float64) >= 0 {
+	if first := obj(br[0]); first["id"] != late || first["status"] != "overdue" || first["source"] != "manual" || first["hours_left"].(float64) >= 0 {
 		t.Fatalf("la scaduta viene prima: %s", jsonString(first))
 	}
 	if second := obj(br[1]); second["id"] != fresh || second["status"] != "open" || second["hours_left"].(float64) < 69 || second["hours_left"].(float64) > 71 {

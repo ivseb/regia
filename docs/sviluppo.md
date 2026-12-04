@@ -30,7 +30,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Nomi per lingua di fasi e opzioni](sviluppo/etichette-lingua.md): `labels` di fasi e opzioni, traduzioni in Campi e nell'editor dei processi.
 - [Scorecard e catalogo dei requisiti](sviluppo/scorecard-catalogo.md): editor visuali, pesi, regole con il costruttore, import CSV delle voci.
 - [Processi guidati](sviluppo/processi-guidati.md): diagramma adattivo, «Aggiungi un passo», priorità, mappa dei processi, rischi e incidenti a righe.
-- [Cabina di portafoglio](sviluppo/cabina-portafoglio.md): graduatoria, budget dal plafond, capacità e roadmap insieme, scenari, pacchetto della seduta e verbale.
+- [Portafoglio (nel codice «cabina»)](sviluppo/cabina-portafoglio.md): pagina unica del portafoglio; graduatoria, budget dal plafond, capacità e roadmap insieme, scenari, pacchetto della seduta e verbale.
 - [Ambiente di prova](sviluppo/ambiente-prova.md): tenant di prova collegato, differenze e promozione selettiva.
 - [Primo avvio guidato](sviluppo/primo-avvio.md): «Inizia da qui», modelli per tipo di azienda (banca/assicurazione, demand snello), cosa è applicato e ripristino, stati vuoti.
 - [Modello «Persona sola / home lab»](sviluppo/modello-persona-sola.md): in un passo moduli, tipi Attività/Bug/Idea, flusso a quattro fasi, solo la priorità e una board kanban senza sprint con la chiave scelta.
@@ -52,7 +52,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Calendario aziendale](sviluppo/calendario-aziendale.md): chiusure, patrono per sede, settimane diverse, calendari per paese o sede usati da capacità, fogli ore e scadenze ([guida](calendario-aziendale.md)).
 - [Avvisi dell'organizzazione](sviluppo/avvisi-organizzazione.md): regole di notifica per processo (fase, creazione, approvazione aperta), obbligatorie in app ([guida](avvisi-organizzazione.md)).
 - [Riservatezza della richiesta](sviluppo/riservatezza.md): `elements.confidential_root_id`, `element_visibility`, `app.viewer` e `conf_viewer_ok`, filtro nel motore, nelle ricerche, nelle notifiche e nei moduli ([guida](riservatezza.md)).
-- [Percorso guidato e mappa dei processi](sviluppo/percorso-guidato-mappa.md): tappe di configurazione calcolate dai dati del tenant e mappa d'insieme di tipi, fasi, team, valutazioni e approvazioni.
+- [Percorso guidato e mappa dei processi](sviluppo/percorso-guidato-mappa.md): il percorso è confluito in «Inizia da qui»; tappe di configurazione calcolate dai dati del tenant e mappa d'insieme di tipi, fasi, team, valutazioni e approvazioni.
 - [Versioni in vigore](sviluppo/versioni-vigore.md): data di entrata in vigore e di fine, deprecazione, regola di transizione per fase con anteprima, guide allegate; componente riusabile per gli altri moduli.
 - [Organizzazioni](sviluppo/organizzazioni.md): il superamministratore dell'istanza crea organizzazioni dall'interfaccia e ci entra; comando `regia platform-admin`.
 - [Progetti](sviluppo/progetti.md): progetto sopra le epiche, dalla richiesta approvata o da zero; piano con fasi, work package agili, a cascata o del fornitore, attività, milestone, dipendenze fs/ss/ff; cancelli di fase; avanzamento pesato e Panoramica del PM.

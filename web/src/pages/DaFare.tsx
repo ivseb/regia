@@ -34,6 +34,7 @@ import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, week
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
+import { accessApi } from "../accessApi";
 import { ChiSeiPerRegia } from "./DaFareRuolo";
 import { proposalTitle } from "./QuattroOcchi";
 import { BudgetInDecisione } from "./BudgetInDecisione";
@@ -151,6 +152,9 @@ const ORDER: string[] = [
 function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   const t = useT();
   const c = data.counts;
+  // La revisione degli accessi sta a parte: il conteggio «N cose aspettano te» (/todo/count) non la comprende.
+  const access = useQuery({ queryKey: ["access", "mine"], queryFn: accessApi.mine, staleTime: 30_000 });
+  const accessN = (access.data?.items ?? []).filter((i) => i.decision === "pending").length;
   const items: { id: string; label: string; n: number; m: UiModule }[] = [
     { id: SECTION_ID.decisions, label: t("dafare.sec.decisions"), n: c.decisions, m: "demand" as UiModule },
     { id: SECTION_ID.reviews, label: t("dafare.sec.reviews"), n: c.reviews, m: "arch" as UiModule },
@@ -165,6 +169,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   ]
     .filter((x) => x.n > 0)
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("accessi.todo.title"), n: accessN, m: "grc" as UiModule });
   if (hasToday) items.push({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0, m: "work" as UiModule });
   return (
     <nav aria-label={t("dafare.jump")} className="flex flex-wrap gap-2">
@@ -359,6 +364,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
                   {t("dafare.cancel")}
                 </button>
               </span>
+              <OutcomeNote d={d} choice={choice} />
             </form>
           )}
           <ErrorNote error={decide.error} />
@@ -372,6 +378,31 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </div>
       )}
     </Card>
+  );
+}
+
+/** Cosa succede con l'esito scelto, come la configurazione dell'iter l'ha stabilito (la fase d'arrivo e chi la segue). */
+function OutcomeNote({ d, choice }: { d: TodoDecision; choice: Decision }) {
+  const t = useT();
+  const to = choice === "rejected" ? d.to_reject : choice === "deferred" ? d.to_defer : d.to_approve;
+  if (d.approval_subject !== "stage_gate") return null;
+  const text = to
+    ? choice === "rejected"
+      ? t("accordatura.c.dafare.esito.reject", { phase: to })
+      : choice === "deferred"
+        ? t("accordatura.c.dafare.esito.defer", { phase: to })
+        : choice === "approved_with_conditions"
+          ? t("accordatura.c.dafare.esito.conditions", { phase: to })
+          : t("accordatura.c.dafare.esito.approve", { phase: to })
+    : choice === "rejected"
+      ? t("accordatura.c.dafare.esito.rejectStay")
+      : choice === "deferred"
+        ? t("accordatura.c.dafare.esito.deferStay")
+        : t("accordatura.c.dafare.esito.approveStay");
+  return (
+    <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
+      {text}
+    </p>
   );
 }
 

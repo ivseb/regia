@@ -39,7 +39,6 @@ export default {
   "palette.hints": "↑ ↓ per scegliere · Invio per eseguire · Esc per chiudere",
   "palette.page.dashboard": "Cruscotto",
   "palette.page.roadmap": "Roadmap",
-  "palette.page.ranking": "Graduatoria",
   "palette.page.governance": "Governance",
   "palette.page.approvals": "Le mie approvazioni",
   "palette.page.reviews": "Le mie valutazioni",
@@ -87,5 +86,4 @@ export default {
   "palette.page.people": "Persone e accessi",
   "palette.page.webhook": "Webhook",
   "palette.page.audit": "Registro di audit",
-  "palette.page.cabina": "Cabina di portafoglio",
 } satisfies Source;

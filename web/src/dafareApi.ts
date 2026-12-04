@@ -24,6 +24,10 @@ export type TodoDecision = InboxItem & {
   reviews_open: number;
   reviews_mandatory_open: number;
   requirements_to_accept: number;
+  /** Fase d'arrivo per esito (vuota: l'esito non sposta la fase). */
+  to_approve?: string;
+  to_reject?: string;
+  to_defer?: string;
 };
 
 export type TodoReview = {

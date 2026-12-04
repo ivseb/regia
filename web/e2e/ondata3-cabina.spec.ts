@@ -32,7 +32,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
 
   await login(page, "admin");
   await page.goto("/cabina");
-  await expect(page.getByRole("heading", { level: 1, name: "Cabina di portafoglio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const budgetBox = page.getByRole("textbox", { name: "Budget disponibile" });
   await expect(budgetBox).toBeVisible();
   if (cab.plafond) await expect(page.locator("[data-plafond]")).toBeVisible();
@@ -141,7 +141,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   // Telefono: la roadmap è una lista per mese, niente scorrimento orizzontale, bersagli da 44 px.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Cabina di portafoglio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   await expect(page.locator("[data-roadmap-months]")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectNoHorizontalScroll(page);

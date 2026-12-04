@@ -15,9 +15,11 @@ import (
 )
 
 // Violazioni dei dati personali (art. 33 GDPR, da verificare): non una tabella, ma gli incidenti
-// esistenti che toccano dati personali. Un incidente conta come violazione se il DPO l'ha segnato,
-// oppure se è collegato a un trattamento o colpisce un'applicazione con dati personali nel catalogo.
-// La notifica all'autorità è dovuta senza ingiustificato ritardo e, ove possibile, entro 72 ore da
+// esistenti che toccano dati personali. Due insiemi distinti: le «violazioni» sono solo gli incidenti
+// che il DPO ha segnato come tali (e solo per queste corre l'orologio delle 72 ore); gli incidenti
+// collegati a un trattamento o che colpiscono un'applicazione con dati personali, e che il DPO non ha
+// ancora valutato, sono «da valutare», senza orologio. «Non è una violazione» registra il segno con
+// personal = false: l'incidente esce dall'elenco e la valutazione resta. La notifica all'autorità è dovuta senza ingiustificato ritardo e, ove possibile, entro 72 ore da
 // quando se ne è venuti a conoscenza: qui si conta dalla rilevazione dell'incidente.
 
 // TreatmentRef è un trattamento citato da una violazione o da un'applicazione.
@@ -36,14 +38,18 @@ type Breach struct {
 	Major         bool       `json:"major"`
 	DetectedAt    time.Time  `json:"detected_at"`
 	ResolvedAt    *time.Time `json:"resolved_at"`
-	// Personal: tocca dati personali. Source: manual (segnato dal DPO), treatment, application, none.
+	// Personal: il DPO l'ha segnato come violazione. ToAssess: tocca dati personali (trattamento o
+	// applicazione) ma il DPO non l'ha ancora valutato. Source: manual (valutato dal DPO), treatment,
+	// application, none.
 	Personal bool   `json:"personal"`
+	ToAssess bool   `json:"to_assess"`
 	Source   string `json:"source"`
 	Note     string `json:"note"`
 	// DeadlineAt: rilevazione + 72 ore. HoursLeft è negativo a scadenza passata.
 	DeadlineAt time.Time `json:"deadline_at"`
 	HoursLeft  float64   `json:"hours_left"`
-	// Status: open (da notificare), overdue (scaduta e non notificata), notified, notified_late, not_required.
+	// Status: open (da notificare), overdue (scaduta e non notificata), notified, notified_late,
+	// not_required; to_assess (da valutare, senza orologio); none (valutato: non è una violazione).
 	Status      string         `json:"status"`
 	NotifiedAt  *time.Time     `json:"notified_at"`
 	NotRequired bool           `json:"not_required"`
@@ -68,8 +74,9 @@ type NotifyInput struct {
 	Clear       bool   `json:"clear"`
 }
 
-// Breaches elenca gli incidenti che toccano dati personali (privacy.read); all = tutti gli incidenti,
-// per segnarne uno che i criteri non hanno riconosciuto. Prima quelli da notificare, per scadenza.
+// Breaches elenca le violazioni segnate dal DPO e gli incidenti da valutare (privacy.read); all = tutti
+// gli incidenti, per segnarne uno che i criteri non hanno riconosciuto. Prima le violazioni da
+// notificare, per scadenza, poi quelle da valutare.
 func (s *Service) Breaches(ctx context.Context, tx pgx.Tx, actor engine.Actor, all bool) ([]Breach, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
@@ -171,18 +178,22 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 		case marks[i] != nil:
 			b.Personal, b.Source = *marks[i], "manual"
 		case len(b.Treatments) > 0:
-			b.Personal, b.Source = true, "treatment"
+			b.ToAssess, b.Source = true, "treatment"
 		case appPersonal:
-			b.Personal, b.Source = true, "application"
+			b.ToAssess, b.Source = true, "application"
 		default:
 			b.Source = "none"
 		}
-		if !b.Personal && !all && only == "" {
+		if !b.Personal && !b.ToAssess && !all && only == "" {
 			continue
 		}
 		b.DeadlineAt = b.DetectedAt.Add(BreachHours * time.Hour)
 		b.HoursLeft = b.DeadlineAt.Sub(now).Hours()
 		switch {
+		case b.ToAssess:
+			b.Status = "to_assess"
+		case !b.Personal:
+			b.Status = "none"
 		case b.NotRequired:
 			b.Status = "not_required"
 		case b.NotifiedAt != nil && b.NotifiedAt.After(b.DeadlineAt):
@@ -196,7 +207,7 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 		}
 		out = append(out, b)
 	}
-	rank := map[string]int{"overdue": 0, "open": 1, "notified_late": 2, "notified": 3, "not_required": 4}
+	rank := map[string]int{"overdue": 0, "open": 1, "notified_late": 2, "notified": 3, "not_required": 4, "to_assess": 5, "none": 6}
 	slices.SortStableFunc(out, func(a, b Breach) int {
 		if a.Personal != b.Personal {
 			if a.Personal {
@@ -345,6 +356,9 @@ func (s *Service) NotifyBreach(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // EventBreachPossible: evento della notifica al DPO per un incidente che tocca dati personali.
 const EventBreachPossible = "privacy_breach_possible"
 
+// EventBreachToAssess: evento della notifica al DPO per un incidente da valutare (nessuna scadenza).
+const EventBreachToAssess = "privacy_breach_to_assess"
+
 // IncidentNotice è la fascia «Possibile violazione di dati personali» della scheda dell'incidente:
 // la vede chi vede l'incidente, senza i permessi della privacy (i trattamenti non si mostrano).
 type IncidentNotice struct {
@@ -354,7 +368,7 @@ type IncidentNotice struct {
 	Applications []string   `json:"applications"`
 	DeadlineAt   time.Time  `json:"deadline_at"`
 	HoursLeft    float64    `json:"hours_left"`
-	Status       string     `json:"status"` // open, overdue, notified, notified_late, not_required
+	Status       string     `json:"status"` // open, overdue, notified, notified_late, not_required, to_assess
 	NotifiedAt   *time.Time `json:"notified_at"`
 	// DPOs: chi ha il ruolo con privacy.write e riceve l'avviso; AlertedAt: quando è partito.
 	DPOs      []string   `json:"dpos"`
@@ -362,10 +376,10 @@ type IncidentNotice struct {
 }
 
 // IncidentPrivacy restituisce la fascia della violazione per un incidente, nil se non tocca dati
-// personali (o se il DPO l'ha escluso). Nessun controllo di permesso: lo fa chi mostra l'incidente.
+// personali (o se il DPO l'ha escluso). Per un incidente ancora da valutare lo stato è to_assess. Nessun controllo di permesso: lo fa chi mostra l'incidente.
 func IncidentPrivacy(ctx context.Context, tx pgx.Tx, incidentID string) (*IncidentNotice, error) {
 	list, err := New().breaches(ctx, tx, false, incidentID)
-	if err != nil || len(list) == 0 || !list[0].Personal {
+	if err != nil || len(list) == 0 || (!list[0].Personal && !list[0].ToAssess) {
 		return nil, err
 	}
 	b := list[0]
@@ -380,8 +394,8 @@ func IncidentPrivacy(ctx context.Context, tx pgx.Tx, incidentID string) (*Incide
 		return nil, err
 	}
 	n.DPOs = names
-	if err := tx.QueryRow(ctx, `select min(created_at) from notifications where element_id = $1 and kind = $2 and payload ->> 'event' = $3`,
-		incidentID, notify.KindRisk, EventBreachPossible).Scan(&n.AlertedAt); err != nil {
+	if err := tx.QueryRow(ctx, `select min(created_at) from notifications where element_id = $1 and kind = $2 and payload ->> 'event' in ($3, $4)`,
+		incidentID, notify.KindRisk, EventBreachPossible, EventBreachToAssess).Scan(&n.AlertedAt); err != nil {
 		return nil, err
 	}
 	return n, nil
@@ -430,15 +444,18 @@ func membersWith(ctx context.Context, tx pgx.Tx, perm string) (ids, names []stri
 // creazione e dopo ogni collegamento di un'applicazione.
 func AlertDPO(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID string) error {
 	n, err := IncidentPrivacy(ctx, tx, incidentID)
-	if err != nil || n == nil || n.AlertedAt != nil || (n.Status != "open" && n.Status != "overdue") {
+	if err != nil || n == nil || n.AlertedAt != nil || (n.Status != "open" && n.Status != "overdue" && n.Status != "to_assess") {
 		return err
 	}
 	ids, _, err := dpos(ctx, tx)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: incidentID, ActorID: actor.MemberID, Members: ids,
-		Payload: map[string]any{"event": EventBreachPossible, "due": n.DeadlineAt.In(rome()).Format("02/01/2006 15:04")}})
+	payload := map[string]any{"event": EventBreachPossible, "due": n.DeadlineAt.In(rome()).Format("02/01/2006 15:04")}
+	if n.Status == "to_assess" {
+		payload = map[string]any{"event": EventBreachToAssess}
+	}
+	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: incidentID, ActorID: actor.MemberID, Members: ids, Payload: payload})
 	return err
 }
 
@@ -455,5 +472,8 @@ func init() {
 		"notify.risk." + EventBreachPossible: {
 			It: "Possibile violazione di dati personali: incidente {key}, notifica al Garante entro {due}",
 			En: "Possible personal data breach: incident {key}, notify the supervisory authority by {due}"},
+		"notify.risk." + EventBreachToAssess: {
+			It: "Incidente {key} su dati personali: da valutare se è una violazione",
+			En: "Incident {key} involves personal data: assess whether it is a breach"},
 	})
 }

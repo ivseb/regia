@@ -145,7 +145,7 @@ export default {
   "knowledge.main.actions.delete": "Delete…",
   "knowledge.main.panel.label": "Controlled document",
   "knowledge.main.panel.controlled": "Controlled",
-  "knowledge.main.panel.inForce": "In effect ",
+  "knowledge.main.panel.inForce": "In effect: ",
   "knowledge.main.panel.noApproved": "no approved version",
   "knowledge.main.panel.nextReview": "Next review ",
   "knowledge.main.panel.every": { one: " (every {count} month)", other: " (every {count} months)" },

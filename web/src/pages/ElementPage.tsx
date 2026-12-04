@@ -9,7 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
 import { fieldsApi, type LinkedElement } from "../fieldsApi";
-import { CustomFields, useCanWrite, useSaveField } from "../fields";
+import { CLICK_TO_EDIT, CustomFields, EditLink, ReadOnlyProvider, readOnlyReason, useCanEditData, useReadOnlyReason, useSaveField } from "../fields";
+import { hasDataElsewhere } from "./CampiAltrove";
 import { Markdown } from "../markdown";
 import { ConfidentialLabel } from "../riservatezza";
 import { ConfidentialSide } from "./Riservatezza";
@@ -197,7 +198,9 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   const has = (k: TabKey) => tabs.some((t) => t.key === k);
   if (window.location.hash === "#commenti") return "attivita";
   if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
-  if ((d.element.type === "incident" || d.element.type === "control" || d.element.type === "bia" || d.element.type === "resilience_test" || d.element.type === "test_case") && has("dettagli")) return "dettagli";
+  // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
+  // la sostanza sta lì, non nei commenti.
+  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case") && has("dettagli")) return "dettagli";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (d.element.type === "business_request" && mine.size > 0 && [...mine].every((r) => r === "requester" || r === "business_owner") && has("stato")) return "stato";
   if (mine.has("compliance") && has("gate")) return "gate";
@@ -263,6 +266,7 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
     );
   }
   return (
+    <ReadOnlyProvider value={readOnlyReason(d)}>
     <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
       <Header detail={d} active={active} onTab={onTab} switcher={briefSwitch} />
       {d.element.type === "incident" && <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("dettagli")} />}
@@ -280,9 +284,10 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
               <WorkDoneNow detail={d} />
             </Suspense>
           )}
-          <CardAssistantGate detail={d} onTab={onTab} />
-          {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. */}
+          {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. Altrimenti la
+              descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. */}
           {active !== "sintesi" && <Description detail={d} />}
+          <CardAssistantGate detail={d} onTab={onTab} />
           {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
           {d.element.type === "epic" && d.element.key && (
             <Suspense fallback={null}>
@@ -297,6 +302,7 @@ export function ElementPage({ refKey, tab, onTab, path = "/e/$key" }: { refKey: 
         </div>
       </div>
     </article>
+    </ReadOnlyProvider>
   );
 }
 
@@ -334,6 +340,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const key = el.key || el.id;
   const refresh = useRefreshElement(key);
   const narrow = useNarrow();
+  const readOnly = useReadOnlyReason(detail);
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
   const waiting = detail.approvals.find((r) => r.status === "pending" && r.steps.some((s) => s.can_decide));
   // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
@@ -355,6 +362,12 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
     setCorrectTo(to);
     setCorrecting(true);
   };
+  // Il messaggio dice il vero: «riaprilo» solo se un passaggio riporta in una fase aperta.
+  const canReopen = detail.transitions.some((tv) => {
+    const ph = detail.phases?.find((p) => p.name === tv.to);
+    return !!ph && ph.category !== "done" && ph.category !== "cancelled";
+  });
+  const closedText = canReopen ? t("accordatura.a.closed") : c && c.targets.length > 0 ? t("accordatura2.a.closedFinalCorrect") : t("accordatura2.a.closedFinal");
   useCorreggiDaBlocco(!!c && c.targets.length > 0, (to) => openCorrection(to));
   useEffect(() => {
     // Arrivati da un campo bloccato di un'altra pagina: il rimedio annunciato prima che la scheda ci fosse.
@@ -394,6 +407,16 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
         </span>
       </div>
       <Title detail={detail} />
+      {readOnly === "closed" && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="chiuso-sola-lettura">
+          {closedText}
+        </p>
+      )}
+      {readOnly === "approval" && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="in-approvazione-sola-lettura">
+          {t("accordatura2.a.inApproval")}
+        </p>
+      )}
       {detail.element.confidential && <ConfidentialLabel />}
       {detail.demand?.is_mandatory && (
         <span className="self-start border border-flag px-1.5 py-px text-[12px] font-semibold text-flag">
@@ -466,7 +489,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
 
 function Title({ detail }: { detail: ElementDetail }) {
   const t = useT();
-  const canEdit = useCanWrite(detail);
+  const canEdit = useCanEditData(detail);
   const save = useSaveField(detail);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(detail.element.title);
@@ -477,7 +500,7 @@ function Title({ detail }: { detail: ElementDetail }) {
         {canEdit ? (
           <button
             type="button"
-            className="-mx-1 px-1 text-left hover:bg-sel/60"
+            className={`-mx-1 px-1 text-left hover:bg-sel/60 ${CLICK_TO_EDIT}`}
             title={t("lavoro.elementpage.editTitle")}
             onClick={() => {
               setDraft(detail.element.title);
@@ -584,7 +607,7 @@ function MoreMenu({ detail, onCorrect }: { detail: ElementDetail; onCorrect?: ()
 
 function Description({ detail }: { detail: ElementDetail }) {
   const t = useT();
-  const canEdit = useCanWrite(detail);
+  const canEdit = useCanEditData(detail);
   const save = useSaveField(detail);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -593,18 +616,14 @@ function Description({ detail }: { detail: ElementDetail }) {
     <section id="descrizione-scheda" className="flex scroll-mt-24 flex-col gap-2" aria-label={t("lavoro.elementpage.description")}>
       <SectionTitle
         aside={
-          canEdit && !editing ? (
-            <button
-              className="text-[12px] text-accent underline"
-              onClick={() => {
-                setDraft(body);
-                save.reset();
-                setEditing(true);
-              }}
-            >
-              {body ? t("lavoro.elementpage.edit") : t("lavoro.elementpage.add")}
-            </button>
-          ) : undefined
+          <EditLink
+            on={canEdit && !editing}
+            onClick={() => {
+              setDraft(body);
+              save.reset();
+              setEditing(true);
+            }}
+          />
         }
       >
         {t("lavoro.elementpage.description")}

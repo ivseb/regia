@@ -12,6 +12,7 @@ import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { ProgressBar } from "../work-ui";
 import { useT } from "../../i18n/react";
 import { SupplierPanel } from "./SupplierPanel";
+import { modeLock } from "./plan-logic";
 import { useClaimName, useConflictText } from "./shared";
 import { projectKeys, projectsApi, type Dep, type DepKind, type DeliveryMode, type ItemPatch, type PlanItemView, type ProgressEntry } from "../../projectsApi";
 
@@ -63,6 +64,7 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
   const canEdit = item.can_edit;
   const activities = siblings.filter((x) => x.kind === "plan_activity" && x.parent_id === item.id);
   const wp = item.kind === "work_package";
+  const lock = wp ? modeLock(item, siblings) : null;
 
   // L'epic nasce all'accettazione (regola del processo del work package): prima non si crea a mano.
   const accepted = item.state_category === "in_progress" || item.state_category === "done";
@@ -108,13 +110,14 @@ export function PlanItemPanel({ refKey }: { refKey: string }) {
             <Row label={t("progetti.voci.deliveryMode")}>
               <div role="radiogroup" aria-label={t("progetti.voci.deliveryMode")} className="flex flex-wrap gap-1.5">
                 {MODES.map((m) => (
-                  <button key={m} type="button" role="radio" aria-checked={item.delivery_mode === m} disabled={!canEdit || busy}
+                  <button key={m} type="button" role="radio" aria-checked={item.delivery_mode === m} disabled={!canEdit || busy || (!!lock && item.delivery_mode !== m)}
                     className={`btn touch-44 ${item.delivery_mode === m ? "btn-primary" : ""}`}
                     onClick={() => item.delivery_mode !== m && patch({ delivery_mode: m })}>
                     {t(`progetti.voci.mode.${m}`)}
                   </button>
                 ))}
               </div>
+              {lock && <p className="m-0 mt-1 text-[12.5px] text-muted" data-testid="modo-bloccato">{t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities")}</p>}
             </Row>
             <Row label={t("progetti.voci.team")}>
               <Entity kind="team" label={t("progetti.voci.team")} id={item.team_id} name={item.team} canEdit={canEdit} busy={busy} onPick={(v) => patch({ team_id: v })} />

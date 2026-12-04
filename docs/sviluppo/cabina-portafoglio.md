@@ -1,5 +1,7 @@
 # Cabina di portafoglio
 
+> **Dall'accordatura (dicembre 2026):** questa pagina è l'unico «Portafoglio». Nell'interfaccia la parola «Cabina» non compare più; `/graduatoria` reindirizza a `/cabina` (con `vista`, `unita`, `periodo`) e `Ranking.tsx` non esiste più. La Cabina ha assorbito scorecard, budget simulato, spostamento con motivazione e colonne valore/costo, scadenza e cumulata. Nel codice e nelle API il nome resta «cabina».
+
 Pagina `/cabina` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/Cabina.tsx`, `CabinaSeduta.tsx` e `cabina-calc.ts` (calcoli puri, provati in `web/test/cabina-calc.test.ts`).
 
 ## Una chiamata sola

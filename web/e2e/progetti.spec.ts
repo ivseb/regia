@@ -51,7 +51,8 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   await expect(page.getByText("0 di 2 work package completati")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: /Avanzamento \d+%/ }).first()).toBeVisible();
   await expect(page.getByText("Baseline non ancora fissata")).toBeVisible();
-  await expect(page.getByText("Nessuna change request aperta.")).toBeVisible();
+  // I riquadri vuoti stanno in una riga sola in fondo.
+  await expect(page.getByTestId("riquadri-vuoti")).toContainText("Change request aperte");
 
   await page.getByRole("tab", { name: "Work package" }).click();
   const rows = page.getByRole("table", { name: "Work package del progetto" }).getByRole("row");

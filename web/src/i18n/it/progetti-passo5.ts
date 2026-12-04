@@ -15,7 +15,7 @@ export default {
   "progetti.passo5.budget.consumption": "{pct}% del previsto",
   "progetti.passo5.budget.forecast": "Previsione a finire",
   "progetti.passo5.budget.versions": "Versioni di budget del progetto e delle richieste",
-  "progetti.passo5.budget.version": "Budget {year} · v{version} · {kind}",
+  "progetti.passo5.budget.version": "Budget {year} · {version}",
   "progetti.passo5.budget.ofApproved": "su {amount}",
 
   "progetti.passo5.scope.title": "Perimetro cambiato rispetto alla baseline",

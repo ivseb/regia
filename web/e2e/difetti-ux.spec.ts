@@ -61,7 +61,7 @@ test("triage: il pulsante principale è il passaggio in avanti", async ({ page, 
   const forward = page.getByRole("button", { name: "Avvia la valutazione" });
   await expect(forward).toBeVisible();
   await expect(forward).toHaveClass(/btn-primary/);
-  await expect(page.getByRole("button", { name: "Rimanda al richiedente" })).not.toHaveClass(/btn-primary/);
+  await expect(page.getByRole("button", { name: "Rimanda indietro" })).not.toHaveClass(/btn-primary/);
 });
 
 test("pagina dei gruppi: il testo segue l'impostazione di ereditarietà", async ({ page }) => {

@@ -69,7 +69,8 @@ test("incidente: registrare la risoluzione porta la fase, o chiede quale fase", 
   const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", { title: uniq("Risoluzione guidata"), detected_at: new Date(Date.now() - 5 * 3_600_000).toISOString() });
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
-  await page.getByRole("button", { name: "Modifica" }).first().click();
+  // Ogni riquadro ha il suo «Modifica» (anche la descrizione): qui serve quello di «Impatto».
+  await page.getByRole("region", { name: "Impatto" }).getByRole("button", { name: "Modifica" }).first().click();
   const resolved = new Date(Date.now() - 3_600_000);
   const local = new Date(resolved.getTime() - resolved.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   await page.getByLabel("Risolto il").fill(local);
@@ -103,7 +104,8 @@ test("«Causa: fornitore terzo» si sceglie dall'elenco dei fornitori", async ({
   const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", { title: uniq("Causa fornitore"), detected_at: new Date(Date.now() - 3_600_000).toISOString() });
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
-  await page.getByRole("button", { name: "Modifica" }).first().click();
+  // Ogni riquadro ha il suo «Modifica» (anche la descrizione): qui serve quello di «Impatto».
+  await page.getByRole("region", { name: "Impatto" }).getByRole("button", { name: "Modifica" }).first().click();
   const impact = page.getByRole("region", { name: "Impatto" });
   const providerSelect = impact.getByRole("combobox", { name: /Fornitore/ });
   await expect(providerSelect).toHaveCount(0);

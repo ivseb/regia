@@ -40,7 +40,7 @@ export function BudgetTreePage({ period }: { period?: string }) {
 
   return (
     <>
-      <PageHeader path={t("budget.tree.path")} title={t("budget.tree.title")} />
+      <PageHeader path={t("accordatura.b.crumb.budgetTree")} title={t("budget.tree.title")} />
       <FinanceTabs />
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
         <ErrorNote error={periods.error} />

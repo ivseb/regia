@@ -116,7 +116,7 @@ test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'inv
   await fin.req.dispose();
 });
 
-test("PMO: dalla graduatoria «Stato dei progetti» porta ai semafori", async ({ page }) => {
+test("PMO: dal portafoglio (anche dal vecchio indirizzo) «Stato dei progetti» porta ai semafori", async ({ page }) => {
   await login(page, "pmo");
   await page.goto("/graduatoria");
   await page.getByTestId("stato-progetti").click();

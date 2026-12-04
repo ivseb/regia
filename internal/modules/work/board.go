@@ -331,11 +331,14 @@ type Board struct {
 	Priorities []Option          `json:"priorities"`
 	// CreateTypes: i tipi della board che «Nuovo elemento» propone, nell'ordine della board.
 	CreateTypes []CreateType `json:"create_types"`
-	Sprints     []SprintRef  `json:"sprints"`
-	Sprint      *SprintRef   `json:"sprint"` // sprint mostrato (nil = tutto lo spazio)
-	CanManage   bool         `json:"can_manage"`
-	CanWork     bool         `json:"can_work"`
-	Truncated   bool         `json:"truncated"`
+	// TypeStates: le fasi del processo di ogni tipo della board (annullate escluse): il menu «Sposta» offre di una
+	// card solo le colonne che il suo processo ha davvero.
+	TypeStates map[string][]string `json:"type_states"`
+	Sprints    []SprintRef         `json:"sprints"`
+	Sprint     *SprintRef          `json:"sprint"` // sprint mostrato (nil = tutto lo spazio)
+	CanManage  bool                `json:"can_manage"`
+	CanWork    bool                `json:"can_work"`
+	Truncated  bool                `json:"truncated"`
 	// Lead e AccessFrom: come nel backlog (il referente gestisce gli sprint; chi concede la modifica).
 	Lead       bool     `json:"lead"`
 	AccessFrom []string `json:"access_from"`
@@ -390,7 +393,24 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if err != nil {
 		return nil, err
 	}
-	out := &Board{CreateTypes: createTypes, Space: Ref{Key: sp.Key, Title: sp.Name}, Team: sp.Team, Settings: st, Lanes: []Lane{}, Cards: []Card{},
+	typeStates := map[string][]string{}
+	for _, tk := range st.Types {
+		t, err := engine.LoadType(ctx, tx, tk)
+		if errors.Is(err, engine.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		names := []string{}
+		for _, state := range t.States {
+			if state.Category != "cancelled" {
+				names = append(names, state.Name)
+			}
+		}
+		typeStates[tk] = names
+	}
+	out := &Board{CreateTypes: createTypes, TypeStates: typeStates, Space: Ref{Key: sp.Key, Title: sp.Name}, Team: sp.Team, Settings: st, Lanes: []Lane{}, Cards: []Card{},
 		Members: map[string]string{}, Epics: map[string]Ref{}, Priorities: []Option{}}
 	if out.CanManage, err = canManageSpace(ctx, tx, actor, sp.ID); err != nil {
 		return nil, err
@@ -744,7 +764,7 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 				if err != nil {
 					return nil, err
 				}
-				if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}}); err != nil {
+				if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}, Manual: true}); err != nil {
 					return nil, err
 				}
 			}

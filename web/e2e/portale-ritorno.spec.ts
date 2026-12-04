@@ -35,11 +35,15 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
   await expect(page.getByRole("heading", { name: "Controlla e invia", level: 2 })).toBeVisible();
   await expect(page.getByText("Volume annuo: 4.000 contratti.")).toBeVisible();
   await salva.click();
+  // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
+  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
 
   await expect(page.getByRole("status").filter({ hasText: "Modifiche salvate" })).toBeVisible();
   await expect(page.getByText("Volume annuo: 4.000 contratti.")).toBeVisible();
   // Reinvio: il riquadro sparisce e la richiesta torna «Inviata».
   await page.getByRole("button", { name: /^Invia/ }).click();
+  // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
+  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Modifica la richiesta" })).toHaveCount(0);
   // Dopo l'invio «Modifiche salvate. Quando è pronta, inviala.» non resta.
@@ -80,6 +84,8 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   for (let i = 0; i < 6 && !(await controlla.isVisible()); i++) await next.click();
   await expect(page.getByRole("definition").filter({ hasText: "Marta Ferri" })).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
+  // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
+  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
   await expect(page).toHaveURL(/\/portale\/richieste\/[A-Z]+-\d+/);
   const key = /[A-Z]+-\d+$/.exec(new URL(page.url()).pathname)![0];
   const chi = page.getByRole("complementary", { name: "Riepilogo" });

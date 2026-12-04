@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
+import { EditLink, readOnlyReason } from "../fields";
 import { SectionTitle, date, euro, euroRange, firma, useBozzaModulo } from "../ui";
 import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
@@ -64,7 +65,8 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const d = detail.demand;
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   // Il server verifica comunque (anche demand manager e PMO della richiesta): qui si evita di offrire un'azione rifiutata.
-  const canEdit = perms.includes("*") || perms.includes("element.write");
+  // Chiusa o in approvazione la richiesta è in sola lettura: lo dice la testata (fields.tsx, readOnlyReason).
+  const canEdit = (perms.includes("*") || perms.includes("element.write")) && readOnlyReason(detail) === null;
   const ref = useRef<HTMLElement>(null);
   // Il modulo aperto e ciò che si sta scrivendo restano cambiando scheda; uscendo dalla pagina
   // con modifiche si chiede conferma (useBozzaModulo).
@@ -205,7 +207,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
     );
   return (
     <section ref={ref} className="flex flex-col gap-2" data-rimedio="estimate">
-      <SectionTitle aside={canEdit && !editing && <button className="text-[12px] text-accent underline" onClick={open}>{t("datiDomanda.edit")}</button>}>
+      <SectionTitle aside={<EditLink on={canEdit && !editing} onClick={open} />}>
         {t("lavoro.elementsections.demandData")}
       </SectionTitle>
       {detail.element.type === "business_request" && (
@@ -228,7 +230,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
         ))}
       </dl>
       {canEdit && !editing && notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
-      {editing && (
+      {editing && canEdit && (
         <form
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
           aria-label={t("datiDomanda.edit")}
