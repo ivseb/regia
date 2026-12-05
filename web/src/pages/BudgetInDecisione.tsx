@@ -7,7 +7,7 @@ import { call, type Budget } from "../api";
 import { ErrorNote, Loading } from "../ui";
 import { moneyExact } from "../money";
 import { useT } from "../i18n/react";
-import { centsToInput, parseMoney, versionLabel } from "./finance-ui";
+import { centsToInput, fmtMonth, parseMoney, versionLabel } from "./finance-ui";
 
 type BudgetReview = {
   /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso (G9). */
@@ -99,7 +99,7 @@ export function BudgetInDecisione({ stepId, defaultOpen = false }: { stepId: str
               {(q.data.budget.lines ?? []).map((l) => (
                 <tr key={l.id}>
                   <td className="border-b border-hair py-1">{l.category}{l.org_unit ? <span className="text-muted"> · {l.org_unit}</span> : null}</td>
-                  <td className="hidden border-b border-hair py-1 text-muted sm:table-cell">{l.period ? l.period.slice(0, 7) : "—"}</td>
+                  <td className="hidden border-b border-hair py-1 text-muted sm:table-cell">{l.period ? fmtMonth(l.period) : "—"}</td>
                   <td className="border-b border-hair py-1 text-right tabular">{moneyExact(l.amount_cents)}</td>
                 </tr>
               ))}

@@ -307,4 +307,5 @@ export default {
   "errors.validation.finance.approved_amount_not_last": "L'importo approvato si indica nell'ultimo passo dell'approvazione.",
   "errors.validation.finance.approved_amount_positive": "L'importo approvato deve essere maggiore di zero: per non approvare il budget respingilo.",
   "errors.validation.finance.approved_amount_over": "L'importo approvato ({approved}) non può superare quello presentato ({presented}).",
+  "errors.validation.finance.budget_over_ceiling": "Il budget ({budget}) porta gli approvati dell'esercizio oltre il plafond di {ceiling}: già approvati {approved}, disponibili {available}.",
 } satisfies Source;

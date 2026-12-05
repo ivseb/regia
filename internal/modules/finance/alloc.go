@@ -704,6 +704,21 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 	if err := s.attachBudgets(ctx, tx, p, ordered); err != nil {
 		return nil, err
 	}
+	// I budget approvati senza area non stanno in nessun nodo ma pesano sul plafond: la radice li conta come impegnati,
+	// così residuo dell'albero e residuo di «Finanza» sono lo stesso numero. Solo la finanza vede la radice.
+	if sc.finance {
+		if un, err := s.unassignedInPeriod(ctx, tx, p.FiscalYearID, p.start, p.end); err != nil {
+			return nil, err
+		} else if un != 0 {
+			for _, n := range ordered {
+				if n.Kind == "root" {
+					n.CommittedCents += un
+					n.ForecastCents += un
+					n.ResidualCents -= un
+				}
+			}
+		}
+	}
 	if ordered == nil {
 		ordered = []*Node{}
 	}
@@ -1667,4 +1682,20 @@ func (s *Service) nodePath(ctx context.Context, tx pgx.Tx, id string) ([]string,
 		out = []string{}
 	}
 	return out, err
+}
+
+// YearOfPeriod: i numeri del plafond dell'esercizio del periodo e i budget approvati senza area; solo per la finanza.
+func (s *Service) YearOfPeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID string) (*YearTotals, error) {
+	sc, err := s.scope(ctx, tx, a)
+	if err != nil {
+		return nil, err
+	}
+	if !sc.finance {
+		return nil, nil
+	}
+	p, err := s.period(ctx, tx, periodID)
+	if err != nil {
+		return nil, err
+	}
+	return s.YearTotalsOf(ctx, tx, p.FiscalYearID)
 }

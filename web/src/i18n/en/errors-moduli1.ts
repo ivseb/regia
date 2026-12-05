@@ -304,4 +304,5 @@ export default {
   "errors.validation.finance.approved_amount_not_last": "The approved amount is set in the last step of the approval.",
   "errors.validation.finance.approved_amount_positive": "The approved amount must be greater than zero: to not approve the budget, reject it.",
   "errors.validation.finance.approved_amount_over": "The approved amount ({approved}) cannot exceed the submitted one ({presented}).",
+  "errors.validation.finance.budget_over_ceiling": "The budget ({budget}) takes the approved total of the year over the ceiling of {ceiling}: {approved} already approved, {available} available.",
 } satisfies Translation<typeof it>;

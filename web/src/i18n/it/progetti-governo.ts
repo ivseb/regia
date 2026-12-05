@@ -42,5 +42,5 @@ export default {
   // Semaforo.
   "progetti.overview.reason.spend_ahead": "Il budget speso è molto più avanti del lavoro fatto",
   "progetti.governo.reason.pastTargetNoPlan": "La scadenza è già passata e il piano non ha date: {days} giorni lavorativi di ritardo",
-  "progetti.governo.reason.spendAhead": "Si è speso il {spent}% del budget con il {done}% del lavoro fatto",
+  "progetti.governo.reason.spendAhead": "Budget speso al {spent}% con lavoro fatto al {done}%",
 } satisfies Source;

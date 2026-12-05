@@ -131,8 +131,14 @@ func budgetParam(w http.ResponseWriter, r *http.Request) (*int64, bool) {
 // il budget è il residuo dello stanziamento dell'area (la RLS decide se lo si vede); senza stanziamento
 // visibile resta il budget di prima. ?budget_cents= ha la precedenza (simulazione).
 func (s *Server) rankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64) (*portfolio.Ranking, error) {
+	return s.rankingScopedIn(r, p, tx, budget, "")
+}
+
+// rankingScopedIn è rankingScoped con il budget che è il residuo di un esercizio (plafond proposto, non ancora
+// collegato): le richieste con un budget già approvato in quell'esercizio sono «dentro» e non entrano nel cumulato.
+func (s *Server) rankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64, residualFY string) (*portfolio.Ranking, error) {
 	ctx := r.Context()
-	f := portfolio.RankFilter{UnitID: r.URL.Query().Get("unit"), PeriodID: r.URL.Query().Get("period")}
+	f := portfolio.RankFilter{UnitID: r.URL.Query().Get("unit"), PeriodID: r.URL.Query().Get("period"), ResidualFiscalYearID: residualFY}
 	var sc *portfolio.Scope
 	if f.UnitID != "" {
 		var name string

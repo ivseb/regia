@@ -505,6 +505,12 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 	}
+	if b.Kind != "forecast" {
+		// Il plafond dell'esercizio vale per tutti gli approvati, con o senza area.
+		if err := s.ceilingCheck(ctx, tx, b.ID); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.Exec(ctx, "update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null where id = $1", b.ID); err != nil {
 		return nil, err
 	}
@@ -555,6 +561,11 @@ func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	if allocID != nil && kind != "forecast" {
 		if err := s.commitCheck(ctx, tx, id, *allocID); err != nil {
+			return err
+		}
+	}
+	if kind != "forecast" {
+		if err := s.ceilingCheck(ctx, tx, id); err != nil {
 			return err
 		}
 	}
@@ -922,7 +933,7 @@ func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.
 	return nil
 }
 
-// money formatta centesimi per i messaggi (1.234,56).
+// money formatta centesimi per i messaggi (1.234,56); senza decimali quando sono zero (1.234).
 func money(c int64) string {
 	neg := c < 0
 	if neg {
@@ -936,7 +947,10 @@ func money(c int64) string {
 		}
 		b.WriteRune(r)
 	}
-	out := fmt.Sprintf("%s,%02d", b.String(), c%100)
+	out := b.String()
+	if c%100 != 0 {
+		out = fmt.Sprintf("%s,%02d", out, c%100)
+	}
 	if neg {
 		return "-" + out
 	}

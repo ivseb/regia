@@ -15,7 +15,7 @@ export default {
   "lavoro.cabina.budget": "Budget disponibile",
   "lavoro.cabina.budgetLess": "Togli {amount} k€",
   "lavoro.cabina.budgetMore": "Aggiungi {amount} k€",
-  "lavoro.cabina.plafond": "Plafond {name}: {envelope} · stanziato {allocated} · residuo {residual}",
+  "lavoro.cabina.plafond": "Plafond {name}: {envelope} · approvato {allocated} · residuo {residual}",
   "lavoro.cabina.src.allocation": "Residuo dello stanziamento di {unit}, {period}: {amount}.",
   "lavoro.cabina.src.fiscalYear": "Budget dell'esercizio {name}, collegato alla Finanza.",
   "lavoro.cabina.src.plafond": "Si parte dal residuo del plafond dell'esercizio {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
@@ -28,7 +28,7 @@ export default {
   // Esito
   "lavoro.cabina.stat.inside": "Dentro",
   "lavoro.cabina.stat.insideOf": "{n} di {total}",
-  "lavoro.cabina.stat.committed": "Impegnato",
+  "lavoro.cabina.stat.committed": "Da coprire",
   "lavoro.cabina.stat.residual": "Budget residuo",
   "lavoro.cabina.stat.overloaded": "Team in sovraccarico",
   "lavoro.cabina.stat.none": "nessuno",

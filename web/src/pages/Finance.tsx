@@ -1,5 +1,5 @@
 import { EntitySelect, Select } from "../select";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,7 +29,7 @@ import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
 import { moneyExact } from "../money";
-import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
+import { METHOD_KEYS, SOURCE_KEYS, SCurve, centsToInput, fmtMonth, versionLabel, methodLabel, money, parseMoney, pct, ratio, sourceLabel, statusLabel } from "./finance-ui";
 import { FinanceTabs } from "./portafoglio-ui";
 import { WithdrawApproval } from "./RitiraApprovazione";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
@@ -119,6 +119,28 @@ function Table({ head, children, empty }: { head: ReactNode; children: ReactNode
       </table>
       {empty && <p className="m-0 py-2 text-muted">{empty}</p>}
     </div>
+  );
+}
+
+/** Elimina una voce di costo dopo una conferma in pagina: «Elimina» chiede «Eliminare la voce?», con «Sì, elimina» e «Annulla». */
+function ConfirmCostDelete({ label, pending, onConfirm }: { label: string; pending: boolean; onConfirm: () => void }) {
+  const t = useT();
+  const [ask, setAsk] = useState(false);
+  if (!ask) {
+    return (
+      <button className="text-[12px] text-muted underline hover:text-danger" aria-label={label} onClick={() => setAsk(true)}>
+        {t("budget.fin.elimina")}
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[12px]" role="group" aria-label={t("budget.plafond.costDelete.ask")}>
+      <span className="text-muted">{t("budget.plafond.costDelete.ask")}</span>
+      <button className="font-semibold text-danger underline" disabled={pending} onClick={() => { onConfirm(); setAsk(false); }}>
+        {t("budget.plafond.costDelete.yes")}
+      </button>
+      <button className="text-muted underline" onClick={() => setAsk(false)}>{t("common.cancel")}</button>
+    </span>
   );
 }
 
@@ -302,6 +324,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
 
 function EnvelopeEditor({ fyID, value, currency }: { fyID: string; value: number | null; currency: string }) {
   const t = useT();
+  const hintId = useId();
   const [text, setText] = useState(centsToInput(value));
   useEffect(() => setText(centsToInput(value)), [value]);
   const invalidate = useInvalidate();
@@ -315,7 +338,10 @@ function EnvelopeEditor({ fyID, value, currency }: { fyID: string; value: number
   return (
     <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <Field label={t("budget.fin.envelopeLabel", { currency })}>
-        <input className="field w-32 text-right tabular" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} />
+        <input className="field w-32 text-right tabular" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${hintId}`} />
+        <span id={hintId} className="text-right font-mono text-[12px] text-muted tabular" data-testid="envelope-formatted">
+          {parseMoney(text) != null ? money(parseMoney(text), currency, true) : " "}
+        </span>
       </Field>
       <button className="btn" disabled={save.isPending || text === centsToInput(value)}>{t("budget.fin.salva")}</button>
       <ErrorNote error={save.error} />
@@ -469,7 +495,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
       </div>
       {d.decision_note && d.status === "draft" && (
         <div className="flex flex-col gap-0.5 border-l-2 border-danger pl-3 text-[13px]">
-          <span className="font-semibold">{d.approval_status === "cancelled" ? t("ritiro.budgetWithdrawn") : t("budget.fin.respinto")}</span>
+          <span className="font-semibold" data-testid="decision-note-head">{t(`budget.plafond.note.${(d as WithOutcome).last_outcome ?? (d.approval_status === "cancelled" ? "withdrawn" : "rejected")}`)}</span>
           <Markdown text={d.decision_note} />
         </div>
       )}
@@ -514,7 +540,7 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
           {d.lines?.map((l) => (
             <tr key={l.id} className="border-b border-hair">
               <Td>{l.category} <span className="font-mono text-[10.5px] text-muted uppercase">{l.nature}</span></Td>
-              <Td hide="hidden sm:table-cell">{l.period ? l.period.slice(0, 7) : t("budget.fin.wholeYear")}</Td>
+              <Td hide="hidden sm:table-cell">{l.period ? fmtMonth(l.period) : t("budget.fin.wholeYear")}</Td>
               <Td hide="hidden md:table-cell">{l.funding_source ?? "—"}</Td>
               <Td right mono>{money(l.amount_cents, cur, true)}</Td>
               <Td right mono className={l.effective_cents !== l.amount_cents ? "font-semibold" : "text-muted"}>
@@ -723,7 +749,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   const lineOpt = (b?: Budget) =>
     b?.lines?.map((l) => (
       <option key={l.id} value={l.id}>
-        {l.category}{l.period ? ` · ${l.period.slice(0, 7)}` : ""} · {t("budget.fin.available", { amount: money(l.effective_cents - l.pending_out_cents, cur, true) })}
+        {l.category}{l.period ? ` · ${fmtMonth(l.period)}` : ""} · {t("budget.fin.available", { amount: money(l.effective_cents - l.pending_out_cents, cur, true) })}
       </option>
     ));
   return (
@@ -909,9 +935,7 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             <Td right mono>{money(c.amount_base_cents, cur, true)}</Td>
             <Td right>
               {ov.can_write && c.source !== "work_log" && (
-                <button className="text-[12px] text-muted underline hover:text-danger" aria-label={t("budget.fin.deleteEntryOf", { date: date(c.entry_date) })} onClick={() => del.mutate(c.id)}>
-                  {t("budget.fin.elimina")}
-                </button>
+                <ConfirmCostDelete label={t("budget.fin.deleteEntryOf", { date: date(c.entry_date) })} pending={del.isPending} onConfirm={() => del.mutate(c.id)} />
               )}
             </Td>
           </tr>
@@ -933,6 +957,8 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   const [f, setF] = useState(blank);
   // Sforamento segnalato dall'ultima voce registrata: resta in vista finché non se ne registra un'altra.
   const [overrun, setOverrun] = useState<BudgetOverrun | null>(null);
+  // Periodo chiuso in cui cade la data dell'ultima voce (avviso che non blocca).
+  const [closedPeriod, setClosedPeriod] = useState<string | null>(null);
   const invalidate = useInvalidate();
   const create = useInvioUnico({
     mutationFn: () =>
@@ -953,6 +979,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
       invalidate();
       setF(blank());
       setOverrun(c.budget_overrun ?? null);
+      setClosedPeriod((c as typeof c & { closed_period?: string }).closed_period ?? null);
     },
   });
   if (!open) return <button className="btn self-start" onClick={() => setOpen(true)}>{t("budget.fin.nuovaVoce")}</button>;
@@ -991,6 +1018,11 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         <button type="button" className="btn" onClick={() => setOpen(false)}>{t("budget.fin.chiudi")}</button>
       </div>
       <div className="sm:col-span-2 lg:col-span-4"><ErrorNote error={create.error} /></div>
+      {closedPeriod && (
+        <p role="status" className="m-0 text-[13px] font-semibold text-flag sm:col-span-2 lg:col-span-4" data-testid="voce-periodo-chiuso">
+          {t("budget.plafond.closedPeriodCost", { period: closedPeriod })}
+        </p>
+      )}
       {overrun && (
         <p role="alert" className="m-0 text-[13px] font-semibold text-danger sm:col-span-2 lg:col-span-4" data-testid="voce-sforamento">
           {t("budget.fin.overrunSaved", {
@@ -1617,7 +1649,7 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
           <Table head={<><Th>{t("budget.fin.mese")}</Th><Th right>PV</Th><Th right>EV</Th><Th right>AC</Th><Th right>%</Th><Th right>CPI</Th><Th right>SPI</Th></>}>
             {d.snapshots.map((s) => (
               <tr key={s.period_end} className="border-b border-hair">
-                <Td mono>{s.period_end.slice(0, 7)}{s.manual ? <span className="ml-1 font-sans text-[11px] text-muted">{t("budget.fin.manuale")}</span> : null}</Td>
+                <Td mono>{fmtMonth(s.period_end)}{s.manual ? <span className="ml-1 font-sans text-[11px] text-muted">{t("budget.fin.manuale")}</span> : null}</Td>
                 <Td right mono>{money(s.pv_cents, currency)}</Td>
                 <Td right mono>{money(s.ev_cents, currency)}</Td>
                 <Td right mono>{money(s.ac_cents, currency)}</Td>

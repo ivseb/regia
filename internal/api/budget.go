@@ -300,7 +300,11 @@ func (s *Server) budgetTree(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"periods": per, "period_id": pid, "items": items}, nil
+		year, err := s.fin.YearOfPeriod(ctx, tx, actorOf(r, p), pid)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"periods": per, "period_id": pid, "items": items, "year": year}, nil
 	})
 }
 

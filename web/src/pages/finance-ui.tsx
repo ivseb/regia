@@ -9,6 +9,13 @@ import { useT } from "../i18n/react";
 // Pezzi comuni di budget e costi: importi, barra consumo/budget, curva S dell'earned value.
 
 
+/** Un mese «AAAA-MM» (o una data «AAAA-MM-GG») scritto nella lingua della persona: «set 2026», «Sep 2026». */
+export function fmtMonth(period: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(period);
+  if (!m) return period;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)).toLocaleDateString(loc(), { month: "short", year: "numeric", timeZone: "UTC" }).replace(/\./g, "");
+}
+
 /** Importo in centesimi: breve (k, M) per i totali, esatto (`precise`) per le voci. */
 export function money(cents: number | null | undefined, currency = "EUR", precise = false): string {
   return precise ? moneyExact(cents, currency) : moneyShort(cents, currency);

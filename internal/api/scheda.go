@@ -123,6 +123,11 @@ type sumRankArea struct {
 	Residual      int64  `json:"residual_cents"`
 	// FitsResidual: la stima della richiesta sta nel residuo (nil senza stima o senza stanziamento).
 	FitsResidual *bool `json:"fits_residual"`
+	// Numeri omogenei per la frase «dentro/sotto»: quanto chiede la richiesta, quanto chiedono quelle che la precedono
+	// nell'area (senza gli approvati, già tolti dal residuo) e se il suo budget è già approvato.
+	RequestedCents *int64 `json:"requested_cents"`
+	BeforeCents    int64  `json:"before_cents"`
+	BudgetApproved bool   `json:"budget_approved"`
 }
 
 type sumReview struct {
@@ -556,7 +561,11 @@ func (s *Server) requestArea(r *http.Request, p *auth.Principal, tx pgx.Tx, requ
 		HasAllocation: rk.Scope.HasAllocation, Allocated: rk.Scope.AllocatedCents, Residual: rk.Scope.ResidualCents}
 	for _, it := range rk.Items {
 		if it.ID == requestID {
-			a.Position, a.Funded = it.Position, it.Funded
+			a.Position, a.Funded, a.BudgetApproved = it.Position, it.Funded, it.BudgetApproved
+			a.RequestedCents = it.EstimateCents
+			if !it.BudgetApproved && it.EstimateCents != nil {
+				a.BeforeCents = max(it.CumulativeCents-*it.EstimateCents, 0)
+			}
 		}
 	}
 	if a.Position == 0 {

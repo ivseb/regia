@@ -554,13 +554,19 @@ func (s *Service) planClosure(ctx context.Context, tx pgx.Tx, p *Period, nodes [
 	}
 	var post func(n *Node)
 	post = func(n *Node) {
-		var kids int64
+		var kids, kidsCommitted int64
 		for _, c := range children[n.ID] {
 			post(c)
 			kids += alloc[c.ID]
+			kidsCommitted += c.CommittedCents
 		}
 		l := lines[n.ID]
 		var own int64
+		if n.Kind != "element" {
+			// I budget approvati che attingono direttamente da un'area (non da un figlio) sono impegnati sul nodo:
+			// alla chiusura non tornano al padre, tornerebbe denaro già impegnato e il residuo diventerebbe negativo.
+			own = max(n.CommittedCents-kidsCommitted, 0)
+		}
 		if n.Kind == "element" {
 			own = n.CommittedCents
 			if open := n.OrdersCents - n.SpentCents; open > 0 {

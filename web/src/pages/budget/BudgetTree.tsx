@@ -4,14 +4,15 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { budgetApi, type AllocationNode, type BudgetPeriod, type BudgetTree as Tree } from "../../api";
+import { budgetApi, type AllocationNode, type BudgetKind, type BudgetPeriod, type BudgetTree as Tree } from "../../api";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useMedia } from "../../views/ElementTable";
-import { NodeBudgets } from "./BudgetSource";
+import { versionLabel } from "../finance-ui";
+import { BudgetSource, NodeBudgets } from "./BudgetSource";
 import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./NodePanels";
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
 import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, fromInput, mny, toInput, useCurrency } from "./budget-ui";
@@ -169,12 +170,18 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
       <ErrorNote error={open.error} />
       {closing && finance && <ClosePeriod period={period} cur={cur} onClose={() => setClosing(false)} />}
 
+      {period.status === "closed" && (
+        <p className="m-0 text-[13px] text-muted" data-testid="period-closed-note">
+          {t("budget.plafond.closedNote", { date: period.closed_at ? fmtDate(period.closed_at) : fmtDate(period.end_date) })}
+        </p>
+      )}
       {tree.isPending && <Loading />}
       <ErrorNote error={tree.error} />
       {tree.data && !root && items.length === 0 && (
         finance && writable ? <RootForm period={period} cur={cur} /> : <p className="m-0 max-w-[70ch] text-muted">{t("budget.tree.empty")}</p>
       )}
       {tree.data && root && finance && root.allocated_cents === 0 && root.children === 0 && writable && <RootForm period={period} cur={cur} existing />}
+      {tree.data && (tree.data as Tree & { year?: YearTotals | null }).year && <YearSummary year={(tree.data as Tree & { year?: YearTotals | null }).year!} cur={cur} finance={finance} />}
       {items.length > 0 && (
         <section aria-label={t("budget.tree.title")} className="flex flex-col gap-2">
           {phone ? (
@@ -202,6 +209,67 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
       )}
       {items.length > 0 && <Transfers period={period} cur={cur} />}
     </>
+  );
+}
+
+/** I numeri del plafond dell'esercizio (gli stessi di «Finanza», non ancora nel tipo condiviso). */
+type YearTotals = {
+  envelope_cents: number | null;
+  approved_cents: number;
+  residual_cents: number | null;
+  unassigned_cents: number;
+  unassigned: { id: string; kind: string; version: number; element_key: string; element_title: string; total_cents: number }[];
+};
+
+/**
+ * In testa all'albero: plafond, tutti i budget approvati dell'esercizio e residuo (lo stesso numero di «Finanza»);
+ * se ci sono budget approvati senza area, la riga che li somma, l'elenco e l'azione per assegnare l'area.
+ */
+function YearSummary({ year, cur, finance }: { year: YearTotals; cur: string; finance: boolean }) {
+  const t = useT();
+  const [assign, setAssign] = useState<string | null>(null);
+  const n = year.unassigned.length;
+  return (
+    <section aria-label={t("budget.plafond.year.label")} className="flex flex-col gap-2" data-testid="year-totals">
+      <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2">
+        {(
+          [
+            ["envelope", t("budget.plafond.year.envelope"), year.envelope_cents != null ? mny(year.envelope_cents, cur) : "—"],
+            ["approved", t("budget.plafond.year.approved"), mny(year.approved_cents, cur)],
+            ["residual", t("budget.plafond.year.residual"), year.residual_cents != null ? mny(year.residual_cents, cur) : "—"],
+          ] as const
+        ).map(([k, label, v]) => (
+          <div key={k} className="flex flex-col">
+            <dt className="label text-muted">{label}</dt>
+            <dd className={`m-0 font-mono text-[17px] font-semibold tabular ${k === "residual" && (year.residual_cents ?? 0) < 0 ? "text-danger" : ""}`} data-k={k}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {n > 0 && (
+        <div className="flex max-w-3xl flex-col gap-1 border-l-2 border-flag pl-3" data-testid="unassigned-budgets">
+          <p className="m-0 text-[13px] font-semibold">{t("budget.plafond.unassigned.title", { amount: mny(year.unassigned_cents, cur), count: n })}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("budget.plafond.unassigned.help")}</p>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {year.unassigned.map((u) => (
+              <li key={u.id} className="flex flex-col gap-1 border-b border-hair py-1.5 text-[13px]">
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <Link to="/e/$key" params={{ key: u.element_key }} className="font-mono text-accent no-underline hover:underline">{u.element_key}</Link>
+                  <span className="min-w-0 break-words">{u.element_title}</span>
+                  <span className="text-[12px] text-muted">{versionLabel(u.version, u.kind as BudgetKind)}</span>
+                  <span className="ml-auto font-mono tabular">{mny(u.total_cents, cur)}</span>
+                  {finance && (
+                    <button type="button" className="touch-44 text-accent underline" aria-expanded={assign === u.id} onClick={() => setAssign(assign === u.id ? null : u.id)}>
+                      {t("budget.plafond.unassigned.assign")}
+                    </button>
+                  )}
+                </span>
+                {assign === u.id && <BudgetSource cur={cur} canWrite={finance} lines={[]} kind={u.kind as BudgetKind} budget={{ id: u.id, status: "approved" }} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 

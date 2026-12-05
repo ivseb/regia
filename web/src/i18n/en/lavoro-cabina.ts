@@ -14,7 +14,7 @@ export default {
   "lavoro.cabina.budget": "Available budget",
   "lavoro.cabina.budgetLess": "Remove {amount} k€",
   "lavoro.cabina.budgetMore": "Add {amount} k€",
-  "lavoro.cabina.plafond": "Fiscal-year budget {name}: {envelope} · allocated {allocated} · remaining {residual}",
+  "lavoro.cabina.plafond": "Fiscal-year budget {name}: {envelope} · approved {allocated} · remaining {residual}",
   "lavoro.cabina.src.allocation": "Remaining allocation of {unit}, {period}: {amount}.",
   "lavoro.cabina.src.fiscalYear": "Budget of fiscal year {name}, linked to Finance.",
   "lavoro.cabina.src.plafond": "Starting from the remaining budget of fiscal year {name} ({amount}): the Portfolio isn't linked to Finance yet.",
@@ -26,7 +26,7 @@ export default {
 
   "lavoro.cabina.stat.inside": "Inside",
   "lavoro.cabina.stat.insideOf": "{n} of {total}",
-  "lavoro.cabina.stat.committed": "Committed",
+  "lavoro.cabina.stat.committed": "To be covered",
   "lavoro.cabina.stat.residual": "Remaining budget",
   "lavoro.cabina.stat.overloaded": "Overloaded teams",
   "lavoro.cabina.stat.none": "none",

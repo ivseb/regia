@@ -3,13 +3,19 @@ import type { Cabina, RankItem } from "../api";
 // Calcoli della cabina di portafoglio, tutti nel browser su un solo carico di dati: spostando la
 // linea di taglio (o il budget) residuo, team in sovraccarico e date si aggiornano senza chiamate.
 
-/** Quante richieste, nell'ordine dato, stanno nel budget (come il server). */
+/**
+ * Il budget della richiesta è già approvato e già tolto dal budget disponibile (base «residuo»): è «dentro» a
+ * prescindere e non entra nel cumulato (campo del server non ancora nel tipo condiviso).
+ */
+export const isApproved = (it: RankItem): boolean => !!(it as RankItem & { budget_approved?: boolean }).budget_approved;
+
+/** Quante richieste, nell'ordine dato, stanno nel budget (come il server: gli approvati non si sommano). */
 export function autoCut(items: RankItem[], budget: number | null): number {
   if (budget == null) return items.length;
   let c = 0;
   let n = 0;
   for (const it of items) {
-    c += it.estimate_cents ?? 0;
+    if (!isApproved(it)) c += it.estimate_cents ?? 0;
     if (c > budget) break;
     n++;
   }
@@ -72,7 +78,7 @@ export type CutEval = {
 export function evalCut(cab: Cabina, items: RankItem[], cut: number, budget: number | null): CutEval {
   const c = Math.max(0, Math.min(cut, items.length));
   const inside = items.slice(0, c);
-  const committed = inside.reduce((a, it) => a + (it.estimate_cents ?? 0), 0);
+  const committed = inside.reduce((a, it) => a + (isApproved(it) ? 0 : (it.estimate_cents ?? 0)), 0);
   const teams = teamStats(cab, items, c);
   let end: string | null = null;
   for (const it of inside) {

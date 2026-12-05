@@ -108,7 +108,7 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			// Nessun collegamento e nessun valore a mano: il plafond dell'esercizio in corso è la base, senza
 			// aspettare che qualcuno lo attivi. Il collegamento resta una scelta (pulsante nella pagina).
 			base := pl.ResidualCents
-			if rk, err = s.rankingScoped(r, p, tx, &base); err != nil {
+			if rk, err = s.rankingScopedIn(r, p, tx, &base, pl.ID); err != nil {
 				return nil, err
 			}
 			out.BudgetOrigin = "plafond"

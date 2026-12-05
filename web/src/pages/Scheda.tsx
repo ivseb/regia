@@ -251,7 +251,15 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
                   {area.period && <>{t("scheda.req.areaPeriod", { period: area.period })} · </>}
                   {area.has_allocation ? t("scheda.req.areaAlloc", { allocated: euro(area.allocated_cents), residual: euro(area.residual_cents) }) : t("scheda.req.areaNoAlloc", { unit: area.unit })}
                 </span>
-                {area.fits_residual != null && <span className={`text-[12.5px] ${area.fits_residual ? "text-ok" : "text-flag"}`}>{area.fits_residual ? t("scheda.req.areaFits") : t("scheda.req.areaNoFit")}</span>}
+                {(() => {
+                  // Numeri omogenei: quanto chiede la richiesta, quanto chiede chi la precede e quanto resta nell'area.
+                  const a = area as typeof area & { requested_cents?: number | null; before_cents?: number; budget_approved?: boolean };
+                  if (a.has_allocation && a.budget_approved) return <span className="text-[12.5px] text-ok">{t("budget.plafond.areaApproved", { residual: euro(a.residual_cents) })}</span>;
+                  if (a.has_allocation && a.funded === true && a.requested_cents != null)
+                    return <span className="text-[12.5px] text-ok">{t("budget.plafond.areaInside", { requested: euro(a.requested_cents), residual: euro(a.residual_cents) })}</span>;
+                  if (a.has_allocation && a.funded === false) return <span className="text-[12.5px] text-flag">{t("budget.plafond.areaOutside", { before: euro(a.before_cents ?? 0), residual: euro(a.residual_cents) })}</span>;
+                  return a.fits_residual != null ? <span className={`text-[12.5px] ${a.fits_residual ? "text-ok" : "text-flag"}`}>{a.fits_residual ? t("scheda.req.areaFits") : t("scheda.req.areaNoFit")}</span> : null;
+                })()}
                 <span className="flex flex-wrap gap-x-5">
                   <Link to="/cabina" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>{t("scheda.req.openRanking")}</Link>
                   <Link to="/budget" search={{ periodo: area.period_id }} className={link}>{t("scheda.req.openBudget")}</Link>

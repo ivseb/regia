@@ -50,6 +50,10 @@ type CostEntry struct {
 	CreatedAt       time.Time `json:"created_at"`
 	// BudgetOverrun: solo nella risposta alla creazione, se con questa voce speso e impegnato superano il budget approvato.
 	BudgetOverrun *Overrun `json:"budget_overrun,omitempty"`
+	// ClosedPeriod: solo nella risposta alla creazione, il nome del periodo chiuso in cui cade la data della voce.
+	// Non blocca: la chiusura riguarda gli stanziamenti e non tocca costi e ordini (ordini aperti e fatture in ritardo
+	// restano registrabili), ma chi registra deve saperlo.
+	ClosedPeriod *string `json:"closed_period,omitempty"`
 }
 
 // CostFilter seleziona le voci; Element include impatti e figli.
@@ -259,6 +263,13 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if c.BudgetOverrun, err = s.noteOverrun(ctx, tx, actor, el.ID); err != nil {
+		return nil, err
+	}
+	var closed string
+	if err := tx.QueryRow(ctx, `select name from budget_periods where status = 'closed' and start_date <= $1 and end_date >= $1
+		order by start_date limit 1`, d).Scan(&closed); err == nil {
+		c.ClosedPeriod = &closed
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	return c, nil

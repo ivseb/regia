@@ -182,6 +182,9 @@ type RankFilter struct {
 	// ResidualAllocationID: il budget della graduatoria è il residuo di questo nodo (da cui i budget approvati sono già
 	// stati tolti): le richieste con un budget approvato su quel nodo non entrano nel cumulato.
 	ResidualAllocationID string
+	// ResidualFiscalYearID: il budget è il residuo di questo esercizio (da cui gli approvati sono già stati tolti), anche
+	// se non è collegato alla graduatoria (plafond proposto dalla cabina).
+	ResidualFiscalYearID string
 }
 
 // Scope descrive l'area e il periodo scelti e lo stanziamento da cui viene il budget (compilato dall'API).
@@ -356,6 +359,10 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 	// Posizioni, stime cumulate e linea di taglio.
 	var cum int64
+	// cumFunded: il cumulato delle richieste non approvate che stanno nel budget (si ferma alla linea di taglio). Una
+	// richiesta già approvata sotto la linea mostra questo numero e non il cumulato dell'intera graduatoria, che non
+	// si può confrontare con il residuo: «dentro il budget» con X ≤ budget.
+	var cumFunded int64
 	over := false
 	for i, it := range out.Items {
 		it.Position = i + 1
@@ -376,10 +383,16 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			if !funded {
 				over = true
 			}
+			if funded && !it.BudgetApproved {
+				cumFunded = cum
+			}
+			if it.BudgetApproved {
+				it.CumulativeCents = cumFunded
+			}
 			it.Funded = &funded
 			if funded {
 				out.FundedCount++
-				out.FundedCents = cum
+				out.FundedCents = cumFunded
 			}
 		}
 	}
@@ -408,6 +421,9 @@ func (s *Service) approvedBudgetOf(ctx context.Context, tx pgx.Tx, rk *Ranking, 
 	case f.ResidualAllocationID != "":
 		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
 			where b.allocation_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast'`, f.ResidualAllocationID)
+	case f.ResidualFiscalYearID != "" && f.UnitID == "":
+		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
+			where b.fiscal_year_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast'`, f.ResidualFiscalYearID)
 	case simulated == nil && f.UnitID == "" && rk.BudgetSource.Kind == "fiscal_year" && rk.BudgetSource.Basis == "residual":
 		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
 			where b.fiscal_year_id = (select portfolio_fiscal_year_id from finance_settings) and b.status = 'approved' and b.kind <> 'forecast'`)
