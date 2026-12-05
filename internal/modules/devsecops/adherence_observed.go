@@ -43,6 +43,9 @@ type ObservedCheck struct {
 	RunID       string    `json:"run_id,omitempty"`  // l'esecuzione (workflow) che l'ha riportato
 	RunURL      string    `json:"run_url,omitempty"` // il link all'esecuzione
 	Runs        int       `json:"runs"`              // in quante esecuzioni recenti compare
+	// Family: la famiglia del controllo (adherence_families.go); Group: il nome senza la variante.
+	Family string `json:"family"`
+	Group  string `json:"group"`
 }
 
 // ObservedRun è l'ultima esecuzione dei controlli di un servizio.
@@ -76,6 +79,8 @@ type ObservedService struct {
 	Vuln           *ObservedArtifact `json:"vuln"`
 	SBOM           *ObservedArtifact `json:"sbom"`
 	Release        *ObservedArtifact `json:"release"`
+	// Families: i controlli riassunti per famiglia, nell'ordine di ObservedPipelines.Families.
+	Families []ObservedFamily `json:"families"`
 }
 
 // ObservedControl conta i servizi che eseguono un controllo. Known falso: il catalogo non lo
@@ -86,12 +91,17 @@ type ObservedControl struct {
 	Services int    `json:"services"`
 	Block    int    `json:"block"` // di questi, quanti lo dichiarano bloccante
 	Known    bool   `json:"known"`
+	Family   string `json:"family"`
+	// Group: il nome senza la variante («e2e (2/4)» → «e2e»), per raggruppare le varianti.
+	Group string `json:"group"`
 }
 
 // ObservedPipelines è la vista «Cosa fanno oggi le pipeline».
 type ObservedPipelines struct {
 	Services []ObservedService `json:"services"`
 	Controls []ObservedControl `json:"controls"`
+	// Families: le famiglie in colonna, nell'ordine.
+	Families []string `json:"families"`
 	// Silent: servizi senza nessun dato dalla pipeline (né controlli, né analisi, né SBOM, né rilasci).
 	Silent int `json:"silent"`
 	// Catalog: «policy» se i nomi si leggono con la politica salvata, «default» con quella di partenza.
@@ -123,7 +133,7 @@ func observedPipelines(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *
 // observedPipelinesOf è observedPipelines ristretta ai servizi delle applicazioni indicate
 // (appIDs nil: tutti).
 func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *PolicyDef, appIDs []string) (*ObservedPipelines, error) {
-	out := &ObservedPipelines{Services: []ObservedService{}, Controls: []ObservedControl{}, Catalog: "policy", CanConfigure: CanConfigure(actor)}
+	out := &ObservedPipelines{Services: []ObservedService{}, Controls: []ObservedControl{}, Families: observedFamilies, Catalog: "policy", CanConfigure: CanConfigure(actor)}
 	catalog := def
 	if catalog == nil {
 		d := DefaultPolicyIn(i18n.Lang(ctx))
@@ -219,9 +229,13 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	var c ObservedCheck
 	if _, err := pgx.ForEachRow(rows, []any{&id, &c.Name, &c.Mode, &c.Outcome, &c.Summary, &c.URL, &c.At, &c.Ref, &c.RunID, &c.RunURL, &c.Runs}, func() error {
 		x := c
+		if templateName(x.Name) {
+			return nil // la definizione del job con la matrice non risolta, non un'esecuzione
+		}
 		if k, ok := idx[strings.ToLower(x.Name)]; ok {
 			x.Control, x.ControlName = k, names[k]
 		}
+		x.Family, x.Group = checkFamily(x.Name, x.Control), checkGroup(x.Name)
 		s := svc(id)
 		s.Checks = append(s.Checks, x)
 		return nil
@@ -272,6 +286,10 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 		return nil, err
 	}
 
+	for i := range out.Services {
+		out.Services[i].Families = serviceFamilies(&out.Services[i])
+	}
+
 	// Per controllo: quanti servizi lo eseguono (un esito diverso da «non eseguito»).
 	ctl := map[string]*ObservedControl{}
 	var order []string
@@ -291,7 +309,10 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 				}
 			}
 			if ctl[key] == nil {
-				ctl[key] = &ObservedControl{Key: key, Name: name, Known: known}
+				ctl[key] = &ObservedControl{Key: key, Name: name, Known: known, Family: ch.Family, Group: ch.Group}
+				if known {
+					ctl[key].Group = name
+				}
 				order = append(order, key)
 			}
 			seen[key] = true

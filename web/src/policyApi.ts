@@ -110,7 +110,11 @@ export type ObservedCheck = {
   run_id?: string;
   run_url?: string;
   runs: number;
+  /** Famiglia del controllo (build, test, quality, vuln, sbom, deploy, updates, other) e nome senza variante. */
+  family?: string;
+  group?: string;
 };
+export type ObservedFamily = { key: string; outcome: "" | "passed" | "failed" | "skipped"; checks: number; artifact?: boolean };
 export type ObservedArtifact = { at: string; version: string; detail: string };
 export type ObservedService = {
   id: string;
@@ -124,11 +128,14 @@ export type ObservedService = {
   vuln: ObservedArtifact | null;
   sbom: ObservedArtifact | null;
   release: ObservedArtifact | null;
+  families?: ObservedFamily[];
 };
-export type ObservedControl = { key: string; name: string; services: number; block: number; known: boolean };
+export type ObservedControl = { key: string; name: string; services: number; block: number; known: boolean; family?: string; group?: string };
 export type ObservedPipelines = {
   services: ObservedService[];
   controls: ObservedControl[];
+  /** Le famiglie in colonna, nell'ordine. */
+  families?: string[];
   silent: number;
   catalog: "policy" | "default";
   /** La politica precompilata da quello che si vede. */
