@@ -17,6 +17,7 @@ export default {
   "common.phaseOf": "{n} of {total}",
   "common.phaseNext": "then {name}",
   "common.contextRequest": "request: {name}",
+  "common.criticaTitle": "Supports a critical or important function",
   "common.doraTitle": "Supports a critical or important function (DORA)",
 
   "common.notFound.title": "Page not found",

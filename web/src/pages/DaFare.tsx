@@ -331,6 +331,25 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {d.reviews_mandatory_open > 0 && <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>}
         {d.requirements_to_accept > 0 && <Chip tone="flag">{t("dafare.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>}
       </div>
+      {/* Chi decide una change request legge il motivo e che cosa cambia senza aprire il progetto. */}
+      {d.change && (
+        <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-change">
+          {d.change.reason && <p className="m-0 whitespace-pre-wrap"><span className="label mr-1.5 text-muted">{t("dafare.change.reason")}</span>{d.change.reason}</p>}
+          {d.change.proposed_end && (
+            <p className="m-0">
+              <span className="label mr-1.5 text-muted">{t("dafare.change.end")}</span>
+              {d.change.current_target ? t("dafare.change.fromTo", { from: fmtDate(d.change.current_target), to: fmtDate(d.change.proposed_end) }) : fmtDate(d.change.proposed_end)}
+            </p>
+          )}
+          {d.change.proposed_budget_cents != null && (
+            <p className="m-0">
+              <span className="label mr-1.5 text-muted">{t("dafare.change.budget")}</span>
+              {d.change.current_budget_cents != null ? t("dafare.change.fromTo", { from: euro(d.change.current_budget_cents), to: euro(d.change.proposed_budget_cents) }) : euro(d.change.proposed_budget_cents)}
+            </p>
+          )}
+          {!d.change.reason && !d.change.proposed_end && d.change.proposed_budget_cents == null && <p className="m-0 text-muted">{t("dafare.change.none")}</p>}
+        </div>
+      )}
       {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente (G6). */}
       {d.approval_subject === "budget" && <BudgetInDecisione stepId={d.step_id} />}
       {d.inline_decision ? (

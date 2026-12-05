@@ -56,6 +56,18 @@ type todoDecision struct {
 	ToApprove string `json:"to_approve,omitempty"`
 	ToReject  string `json:"to_reject,omitempty"`
 	ToDefer   string `json:"to_defer,omitempty"`
+	// Change: per una change request di progetto, che cosa si chiede e perché.
+	Change *todoChange `json:"change,omitempty"`
+}
+
+// todoChange è il contenuto di una change request da decidere: il motivo e, se li cambia,
+// la scadenza e il budget proposti accanto a quelli in vigore.
+type todoChange struct {
+	Reason              string  `json:"reason"`
+	ProposedEnd         *string `json:"proposed_end"`
+	CurrentTarget       *string `json:"current_target"`
+	ProposedBudgetCents *int64  `json:"proposed_budget_cents"`
+	CurrentBudgetCents  *int64  `json:"current_budget_cents"`
 }
 
 type todoReview struct {
@@ -537,6 +549,41 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			d.Score, d.Position, d.RankTotal, d.Funded, d.CumulativeCents, d.BudgetCents, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.Funded, &cum, rk.BudgetCents, ri.IsMandatory
 		}
 		out = append(out, d)
+	}
+	// Change request: chi decide legge il motivo e che cosa cambia senza aprire il progetto.
+	var crs []string
+	for _, d := range out {
+		if d.ApprovalSubject == approval.AreaChangeRequest && d.ElementID != "" {
+			crs = append(crs, d.ElementID)
+		}
+	}
+	if len(crs) > 0 {
+		// L'approvazione è aperta sul progetto: la change request è quella in attesa di quel progetto.
+		rows, err := tx.Query(r.Context(), `select project_id::text, reason, to_char(proposed_end, 'YYYY-MM-DD'), to_char(current_target, 'YYYY-MM-DD'),
+			proposed_budget_cents, current_budget_cents from ext_change_request
+			where status = 'pending' and (project_id = any($1::uuid[]) or element_id = any($1::uuid[]))`, crs)
+		if err != nil {
+			return nil, err
+		}
+		changes := map[string]*todoChange{}
+		for rows.Next() {
+			var id string
+			c := &todoChange{}
+			if err := rows.Scan(&id, &c.Reason, &c.ProposedEnd, &c.CurrentTarget, &c.ProposedBudgetCents, &c.CurrentBudgetCents); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			changes[id] = c
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if out[i].ApprovalSubject == approval.AreaChangeRequest {
+				out[i].Change = changes[out[i].ElementID]
+			}
+		}
 	}
 	return out, nil
 }

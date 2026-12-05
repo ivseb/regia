@@ -18,6 +18,7 @@ export default {
   "common.phaseOf": "{n} di {total}",
   "common.phaseNext": "poi {name}",
   "common.contextRequest": "richiesta: {name}",
+  "common.criticaTitle": "Supporta una funzione essenziale o importante",
   "common.doraTitle": "Supporta una funzione essenziale o importante (DORA)",
 
   "common.notFound.title": "Pagina non trovata",

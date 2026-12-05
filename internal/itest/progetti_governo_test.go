@@ -109,6 +109,17 @@ func TestGovernoProgetti(t *testing.T) {
 	if n := numbers(pk); n["target"] != "2027-01-15" {
 		t.Fatalf("scadenza prima dell'approvazione: %v", n["target"])
 	}
+	// Chi decide la legge in «Da fare»: motivo, scadenza e budget proposti accanto a quelli in vigore.
+	var inTodo map[string]any
+	for _, it := range sponsor.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"].([]any) {
+		if m := it.(map[string]any); m["approval_subject"] == "change_request" {
+			inTodo, _ = m["change"].(map[string]any)
+		}
+	}
+	if inTodo == nil || inTodo["reason"] != "Seconda finanziaria e fine lavori al 22 gennaio" || inTodo["proposed_end"] != "2027-01-22" ||
+		inTodo["current_target"] != "2027-01-15" || i64(inTodo["proposed_budget_cents"]) != 5000000 {
+		t.Fatalf("change request in «Da fare»: %v", inTodo)
+	}
 	decide(pk, "approved")
 	cr = admin.do("GET", "/api/v1/change-requests/"+cr["id"].(string), nil, http.StatusOK)
 	if cr["status"] != "approved" || cr["new_baseline"] != 2.0 || i64(cr["proposed_budget_cents"]) != 5000000 {

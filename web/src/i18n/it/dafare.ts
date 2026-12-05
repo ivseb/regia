@@ -185,4 +185,9 @@ export default {
   "dafare.backlog.quickTop": "Backlog",
   "dafare.backlog.sprintField": "Sprint",
   "dafare.backlog.sprintNone": "Backlog (nessuno sprint)",
+  "dafare.change.reason": "Motivo",
+  "dafare.change.end": "Scadenza",
+  "dafare.change.budget": "Budget",
+  "dafare.change.fromTo": "da {from} a {to}",
+  "dafare.change.none": "Chi l'ha chiesta non ha scritto il motivo: apri la change request per vedere il piano proposto.",
 } satisfies Source;

@@ -182,4 +182,9 @@ export default {
   "dafare.backlog.quickTop": "Backlog",
   "dafare.backlog.sprintField": "Sprint",
   "dafare.backlog.sprintNone": "Backlog (no sprint)",
+  "dafare.change.reason": "Reason",
+  "dafare.change.end": "End date",
+  "dafare.change.budget": "Budget",
+  "dafare.change.fromTo": "from {from} to {to}",
+  "dafare.change.none": "The requester gave no reason: open the change request to see the proposed plan.",
 } satisfies Translation<typeof it>;
