@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.175
+Rischi, incidenti e conformità — Dopo il rilascio i bonifici istantanei si sono fermati per 40 minuti. Tre persone trasformano l'incidente in decisioni: classificare, valutare, documentare.
+
+2
+00:00:05.632 --> 00:00:12.922
+Stefano, l'incident manager, vede l'incidente segnalato dopo il rilascio: Rilevato, ancora da classificare.
+
+3
+00:00:12.926 --> 00:00:19.654
+Aprilo. Le applicazioni impattate, app mobile e pagamenti, sono state collegate alla segnalazione.
+
+4
+00:00:19.659 --> 00:00:25.699
+Dettagli: durata, clienti coinvolti e impatto economico sono ciò che le norme misurano.
+
+5
+00:00:25.707 --> 00:00:32.871
+«Classifica» fa avanzare l'incidente. Regia applica i regimi attivi, qui DORA, e calcola cosa notificare.
+
+6
+00:00:32.872 --> 00:00:39.474
+Ogni notifica ha la sua scadenza: l'orologio parte dalla rilevazione, non dalla classificazione.
+
+7
+00:00:39.482 --> 00:00:46.020
+I regimi come DORA e NIS2 si accendono in configurazione; questa organizzazione ha DORA attivo.
+
+8
+00:00:46.028 --> 00:00:52.068
+La vista di crisi mette orologio, impatto e bozza della notifica in un'unica schermata.
+
+9
+00:00:52.074 --> 00:00:59.801
+Federica, la risk manager, vede il nodo: un solo fornitore regge tutti i bonifici istantanei. Registra il rischio.
+
+10
+00:00:59.808 --> 00:01:16.847
+Un titolo chiaro e una descrizione breve. La valutazione inerente è il rischio prima di ogni controllo.
+
+11
+00:01:16.849 --> 00:01:22.638
+Collega l'applicazione esposta, così il rischio compare anche sul modulo pagamenti.
+
+12
+00:01:22.640 --> 00:01:29.680
+Il registro lo mette in classifica: 16 su 25, sopra la soglia d'attenzione, quindi serve una decisione.
+
+13
+00:01:29.689 --> 00:01:34.355
+Apri il rischio e scegli «Valuta e tratta» nella scheda Dettagli.
+
+14
+00:01:34.357 --> 00:01:50.631
+Stima ciò che resta con i controlli attivi e sceglie il trattamento: mitigare, con un piano e una data.
+
+15
+00:01:50.632 --> 00:01:57.859
+Per rendere reale il trattamento collega il controllo che lo realizza: continuità delle funzioni critiche.
+
+16
+00:01:57.877 --> 00:02:04.855
+Laura, la compliance officer, apre Conformità: lo stesso controllo ora risponde a un rischio e a DORA.
+
+17
+00:02:04.862 --> 00:02:11.839
+Ogni controllo mostra il responsabile, ogni quanto si verifica e quante evidenze valide lo sostengono.
+
+18
+00:02:11.842 --> 00:02:20.008
+Le revisioni degli accessi alimentano quelle evidenze. Franco, l'auditor, legge ogni campagna senza poter cambiare nulla.
+
+19
+00:02:20.023 --> 00:02:26.564
+Apri la campagna del Q4: ogni voce è stata confermata o revocata e non resta nulla da decidere.
+
+20
+00:02:26.570 --> 00:02:33.861
+Chiudendo la campagna l'esito è diventato un'evidenza di conformità, una traccia che l'auditor può seguire.
+
+21
+00:02:33.873 --> 00:02:37.073
+Fine del capitolo. — Poi: architettura.

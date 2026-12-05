@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.174
+Risks, incidents and compliance — After the release, instant payments stopped for 40 minutes. Three people turn the incident into decisions: classify, assess, prove.
+
+2
+00:00:05.636 --> 00:00:12.862
+Stefano, the incident manager, sees the incident reported after the release: Rilevato, not yet classified.
+
+3
+00:00:12.872 --> 00:00:19.598
+Open it. The impacted applications, the mobile app and payments, were linked when it was recorded.
+
+4
+00:00:19.600 --> 00:00:25.765
+Details: duration, clients affected and economic impact are what the regulations measure.
+
+5
+00:00:25.767 --> 00:00:33.306
+Classify moves the incident forward. Regia applies the active regimes, here DORA, and works out what to notify.
+
+6
+00:00:33.308 --> 00:00:40.285
+Each notification arrives with its own deadline: the clock starts at detection, not at classification.
+
+7
+00:00:40.291 --> 00:00:47.266
+Regimes such as DORA and NIS2 are switched on in the configuration; this organization has DORA active.
+
+8
+00:00:47.268 --> 00:00:53.121
+The crisis view puts the clock, the impact and the notification draft on one screen.
+
+9
+00:00:53.129 --> 00:01:00.545
+Federica, the risk manager, sees a pattern: one provider carries every instant payment. She records the risk.
+
+10
+00:01:00.547 --> 00:01:16.331
+A clear title and a short description. The inherent assessment is the risk before any control.
+
+11
+00:01:16.333 --> 00:01:21.895
+Link the exposed application, so the risk shows up on the payments module too.
+
+12
+00:01:21.897 --> 00:01:28.185
+The register ranks it: 16 out of 25, above the attention threshold, so it needs a decision.
+
+13
+00:01:28.190 --> 00:01:32.605
+Open the risk and choose Assess and treat in the Details tab.
+
+14
+00:01:32.608 --> 00:01:48.272
+She estimates what is left once the controls work, and picks the treatment: mitigate, with a plan and a date.
+
+15
+00:01:48.279 --> 00:01:55.570
+To make the treatment real, link the control that implements it: business continuity of critical functions.
+
+16
+00:01:55.581 --> 00:02:02.433
+Laura, the compliance officer, opens Compliance: the same control now answers to a risk and to DORA.
+
+17
+00:02:02.479 --> 00:02:08.956
+Each control shows its owner, how often it is checked and how much valid evidence supports it.
+
+18
+00:02:08.959 --> 00:02:16.186
+Access reviews feed that evidence. Franco, the auditor, can read every campaign without changing anything.
+
+19
+00:02:16.191 --> 00:02:22.419
+Open the Q4 campaign: every entry was confirmed or revoked, and nothing is left undecided.
+
+20
+00:02:22.435 --> 00:02:29.161
+Closing the campaign turned its outcome into compliance evidence, a record the auditor can follow.
+
+21
+00:02:29.170 --> 00:02:32.370
+That's it for this chapter. — Next: architecture.
