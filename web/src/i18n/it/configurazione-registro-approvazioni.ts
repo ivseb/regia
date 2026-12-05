@@ -6,4 +6,6 @@ import type { Source } from "../types";
 export default {
   "configurazione.audit.action.approval.open": "Approvazione aperta",
   "configurazione.audit.action.approval.policy.update": "Politica di approvazione modificata",
+  "configurazione.audit.action.approval.together": "Richiesta approvata insieme al budget",
+  "configurazione.audit.action.risk.norme.update": "Norme dell'organizzazione modificate",
 } satisfies Source;
