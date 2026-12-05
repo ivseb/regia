@@ -290,7 +290,7 @@ function BudgetPanel(props: {
           </div>
         </div>
         <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 tabular" aria-live="polite">
-          <Stat label={t("lavoro.cabina.stat.inside")} value={t("lavoro.cabina.stat.insideOf", { n: ev.inside.length, total: props.total })} />
+          <Stat label={t("lavoro.cabina.stat.inside")} value={t("lavoro.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })} />
           <Stat label={t("lavoro.cabina.stat.committed")} value={euro(ev.committed)} title={moneyExact(ev.committed)} />
           <Stat
             label={t("lavoro.cabina.stat.residual")}
@@ -315,7 +315,7 @@ function BudgetPanel(props: {
             {t("lavoro.cabina.src.link")}
           </button>
         )}
-        {pl && budget !== pl.residual_cents && (
+        {pl && pl.residual_cents > 0 && budget !== pl.residual_cents && (
           <button type="button" className="touch-44 text-accent underline" onClick={() => props.onBudget(pl.residual_cents)}>
             {t("lavoro.cabina.src.usePlafond", { amount: euro(pl.residual_cents) })}
           </button>
@@ -944,7 +944,7 @@ function Compare({ A, B, total }: { A: Side; B: Side; total: number }) {
     [t("lavoro.cabina.budget"), A.budget != null ? euro(A.budget) : "—", B.budget != null ? euro(B.budget) : "—"],
     [t("lavoro.cabina.stat.committed"), euro(A.ev.committed), euro(B.ev.committed)],
     [t("lavoro.cabina.stat.residual"), A.ev.residual != null ? euro(A.ev.residual) : "—", B.ev.residual != null ? euro(B.ev.residual) : "—"],
-    [t("lavoro.cabina.cmp.inside"), t("lavoro.cabina.stat.insideOf", { n: A.ev.inside.length, total }), t("lavoro.cabina.stat.insideOf", { n: B.ev.inside.length, total })],
+    [t("lavoro.cabina.cmp.inside"), t("lavoro.cabina.stat.insideOf", { n: A.ev.insideCount, total }), t("lavoro.cabina.stat.insideOf", { n: B.ev.insideCount, total })],
     [t("lavoro.cabina.cmp.outside"), String(A.ev.outside.length), String(B.ev.outside.length)],
     [t("lavoro.cabina.stat.overloaded"), teams(A), teams(B)],
     [t("lavoro.cabina.stat.end"), A.ev.end ? date(A.ev.end) : "—", B.ev.end ? date(B.ev.end) : "—"],

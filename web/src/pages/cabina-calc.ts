@@ -66,6 +66,8 @@ export function teamStats(cab: Cabina, items: RankItem[], cut: number): TeamStat
 export type CutEval = {
   cut: number;
   inside: RankItem[];
+  /** Quante sono finanziate: quelle sopra la linea più quelle sotto con il budget già approvato. */
+  insideCount: number;
   outside: RankItem[];
   committed: number;
   residual: number | null;
@@ -88,6 +90,7 @@ export function evalCut(cab: Cabina, items: RankItem[], cut: number, budget: num
   return {
     cut: c,
     inside,
+    insideCount: c + items.slice(c).filter(isApproved).length,
     outside: items.slice(c),
     committed,
     residual: budget == null ? null : budget - committed,

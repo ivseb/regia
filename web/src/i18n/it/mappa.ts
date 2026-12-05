@@ -22,6 +22,8 @@ export default {
   "mappa.on.transition": "per arrivare in questa fase",
   "mappa.scope.request": "sulla richiesta",
   "mappa.scope.impact": "per ogni impatto",
+  "mappa.scope.project": "sul progetto",
+  "mappa.scope.work_package": "sul work package",
   "mappa.obbligatoria": "obbligatoria",
   "mappa.facoltativa": "facoltativa",
   "mappa.mancante": "configurazione mancante",

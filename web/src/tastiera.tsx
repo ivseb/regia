@@ -241,7 +241,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
   return (
     <Dialog title={t("tastiera.create.title")} onClose={onClose}>
       {kinds.length === 0 ? (
-        <p className="m-0 text-muted">{base.length === 0 || (spacesWork.isSuccess && spacesDoc.isSuccess) || !me ? t("tastiera.create.none") : t("tastiera.create.loading")}</p>
+        <p className="m-0 text-muted">{base.length === 0 || !(spacesWork.isLoading || spacesDoc.isLoading || spacesTest.isLoading) || !me ? t("tastiera.create.none") : t("tastiera.create.loading")}</p>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <label className="flex flex-col gap-1">

@@ -75,7 +75,7 @@ func (s *Server) plafondOf(tx pgx.Tx, r *http.Request) (*cabinaPlafond, error) {
 		return nil, nil
 	}
 	pl.EnvelopeCents = *env
-	pl.ResidualCents = max(*env-pl.AllocatedCents, 0)
+	pl.ResidualCents = *env - pl.AllocatedCents // anche negativo: è lo stesso numero di «Finanza»
 	return &pl, nil
 }
 
@@ -107,7 +107,7 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		case pl != nil:
 			// Nessun collegamento e nessun valore a mano: il plafond dell'esercizio in corso è la base, senza
 			// aspettare che qualcuno lo attivi. Il collegamento resta una scelta (pulsante nella pagina).
-			base := pl.ResidualCents
+			base := max(pl.ResidualCents, 0) // la linea di taglio non ha un budget negativo
 			if rk, err = s.rankingScopedIn(r, p, tx, &base, pl.ID); err != nil {
 				return nil, err
 			}
