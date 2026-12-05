@@ -15,6 +15,9 @@ export function BiaListPage({ capability }: { capability?: string }) {
   const list = useQuery({ queryKey: ["continuity", "bia"], queryFn: continuityApi.biaList });
   const items = list.data?.items ?? [];
   const withBia = items.filter((i) => i.bia).length;
+  // Applicazioni critiche senza capability: la BIA si fa sulle capability, quindi non si può avviare.
+  const ov = useQuery({ queryKey: ["continuity", "overview", "", "", ""], queryFn: () => continuityApi.overview({}), enabled: list.data != null && items.length === 0 });
+  const criticalOnly = (ov.data?.summary.critical_functions ?? 0) > 0;
   return (
     <EaPage active="continuita" title={t("continuita.bia.title")}>
       <ContinuityNav active="bia" />
@@ -27,6 +30,12 @@ export function BiaListPage({ capability }: { capability?: string }) {
             {t("continuita.bia.tree")}
           </SectionTitle>
           {items.length === 0 && <p className="m-0 text-muted">{t("continuita.bia.empty")}</p>}
+          {items.length === 0 && criticalOnly && (
+            <p role="status" className="m-0 max-w-3xl border-l-2 border-warn pl-3">
+              {t("lavoro.minori.bia.senzaCapability")}{" "}
+              <Link to="/architettura/capability">{t("lavoro.minori.bia.creaCapability")}</Link>
+            </p>
+          )}
           <div className="hidden grid-cols-[minmax(0,1fr)_9rem_6rem_6rem_7rem_8rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted md:grid" aria-hidden="true">
             <span>{t("continuita.bia.colCapability")}</span>
             <span>{t("continuita.bia.colState")}</span>

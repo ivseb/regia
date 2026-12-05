@@ -113,6 +113,14 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			}
 		}
 	}
+	// Una funzione critica è anche un'applicazione dichiarata critica o che lo è per una BIA approvata
+	// (stessa regola dell'elenco «cosa manca»): il numero non può essere 0 con le righe in elenco.
+	for _, id := range m.appOrder {
+		a := m.apps[id]
+		if a.Critical || m.required(a).Critical {
+			out.Summary.CriticalFunctions++
+		}
+	}
 	return out, nil
 }
 

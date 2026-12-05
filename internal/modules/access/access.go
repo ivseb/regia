@@ -116,10 +116,14 @@ type EvidenceRef struct {
 
 // Counts riassume le voci di una campagna.
 type Counts struct {
-	Total        int `json:"total"`
-	Pending      int `json:"pending"`
-	Keep         int `json:"keep"`
-	Revoke       int `json:"revoke"`
+	Total   int `json:"total"`
+	Pending int `json:"pending"`
+	Keep    int `json:"keep"`
+	Revoke  int `json:"revoke"`
+	// Non decise da nessuno: alla chiusura la regola della campagna le ha mantenute o revocate. Sono
+	// comprese in Keep e Revoke.
+	AutoKeep     int `json:"auto_keep"`
+	AutoRevoke   int `json:"auto_revoke"`
 	Applied      int `json:"applied"`
 	ToApply      int `json:"to_apply"`
 	IdPTodo      int `json:"idp_todo"`
@@ -181,6 +185,8 @@ const campaignSelect = `
 	          'pending', count(*) filter (where i.decision = 'pending'),
 	          'keep', count(*) filter (where i.decision = 'keep'),
 	          'revoke', count(*) filter (where i.decision = 'revoke'),
+	          'auto_keep', count(*) filter (where i.decision = 'keep' and i.auto_decided),
+	          'auto_revoke', count(*) filter (where i.decision = 'revoke' and i.auto_decided),
 	          'applied', count(*) filter (where i.outcome in ('applied', 'idp_done', 'app_verified', 'manual_done', 'gone')),
 	          'to_apply', count(*) filter (where i.outcome = 'to_apply'),
 	          'idp_todo', count(*) filter (where i.outcome = 'idp_todo'),

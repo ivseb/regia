@@ -286,7 +286,7 @@ func writeReportCSV(w http.ResponseWriter, rep *work.TimeReport) {
 	}
 	head = append(head, "Ore", "Stima (ore)", "Capacità (ore)")
 	if rep.CanCost {
-		head = append(head, "Costo")
+		head = append(head, "Costo", "Ore senza tariffa")
 	}
 	_ = cw.Write(head)
 	row := func(a, c string, g work.ReportGroup) {
@@ -303,6 +303,12 @@ func writeReportCSV(w http.ResponseWriter, rep *work.TimeReport) {
 		if rep.CanCost {
 			if g.CostCents != nil {
 				out = append(out, strings.Replace(fmt.Sprintf("%.2f", float64(*g.CostCents)/100), ".", ",", 1))
+			} else {
+				out = append(out, "")
+			}
+			// Le ore senza tariffa non hanno costo: si dicono a parte, non come zero.
+			if g.CostMissingMinutes != nil {
+				out = append(out, hoursCSV(*g.CostMissingMinutes))
 			} else {
 				out = append(out, "")
 			}

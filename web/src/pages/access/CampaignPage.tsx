@@ -44,6 +44,7 @@ function CampaignBody({ c }: { c: Campaign }) {
       nav({ to: "/configurazione/revisioni-accessi" });
     },
   });
+  const autoN = (c.counts.auto_keep ?? 0) + (c.counts.auto_revoke ?? 0);
   const open = c.counts.to_apply + c.counts.idp_todo + c.counts.app_requested + c.counts.failed;
   return (
     <>
@@ -67,12 +68,22 @@ function CampaignBody({ c }: { c: Campaign }) {
           {c.closed_at && <KV label={t("accessi.field.closed")}>{t("accessi.field.byOn", { name: c.closed_by?.name ?? "", date: fmtDateTime(c.closed_at) })}</KV>}
           {c.status !== "draft" && (
             <KV label={t("accessi.field.progress")}>
-              {t("accessi.progress", { pct: progress(c.counts), done: c.counts.total - c.counts.pending, total: c.counts.total })}
+              {autoN > 0
+                ? t("lavoro.minori.accessi.progressChiusa", { done: c.counts.total - autoN, auto: autoN, total: c.counts.total })
+                : t("accessi.progress", { pct: progress(c.counts), done: c.counts.total - c.counts.pending, total: c.counts.total })}
             </KV>
           )}
           {c.status !== "draft" && (
             <KV label={t("accessi.field.outcomes")}>
-              {t("accessi.field.outcomesValue", { keep: c.counts.keep, revoke: c.counts.revoke, open })}
+              {autoN > 0
+                ? t("lavoro.minori.accessi.esitiChiusa", {
+                    keep: c.counts.keep - c.counts.auto_keep,
+                    revoke: c.counts.revoke - c.counts.auto_revoke,
+                    autoKeep: c.counts.auto_keep,
+                    autoRevoke: c.counts.auto_revoke,
+                    open,
+                  })
+                : t("accessi.field.outcomesValue", { keep: c.counts.keep, revoke: c.counts.revoke, open })}
             </KV>
           )}
           {c.status === "closed" && (
@@ -119,6 +130,50 @@ function CampaignBody({ c }: { c: Campaign }) {
   );
 }
 
+/** Che cosa verrà rivisto e da chi, prima del lancio: le voci scelte e i revisori. */
+function DraftSummary({ c }: { c: Campaign }) {
+  const t = useT();
+  const apps = useQuery({ queryKey: ["access", "apps"], queryFn: accessApi.applications, enabled: c.kind === "applications" });
+  const groups = useQuery({ queryKey: ["groups-public"], queryFn: accessApi.groups, enabled: c.kind === "regia" && c.scope.groups.length > 0 });
+  const appName = (ref: string) => {
+    const a = (apps.data?.items ?? []).find((x) => x.id === ref || x.key === ref);
+    return a ? a.title : ref;
+  };
+  const groupName = (id: string) => (groups.data?.items ?? []).find((g) => g.id === id)?.name ?? id;
+  const reviewer = c.default_reviewer?.name ?? t("accessi.form.reviewerNone");
+  return (
+    <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" aria-label={t("lavoro.minori.accessi.bozzaTitolo")}>
+      <SectionTitle>{t("lavoro.minori.accessi.bozzaTitolo")}</SectionTitle>
+      {c.kind === "regia" ? (
+        <>
+          <p className="m-0">{t("lavoro.minori.accessi.bozzaVoci")}</p>
+          <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
+            {c.scope.parts.map((p) => (
+              <li key={p}>{t(`accessi.part.${p}`)}</li>
+            ))}
+          </ul>
+          {c.scope.parts.length === 0 && <p className="m-0 text-danger">{t("lavoro.minori.accessi.bozzaNessunaVoce")}</p>}
+          <p className="m-0 text-[12.5px] text-muted">
+            {c.scope.roles.length > 0 ? t("lavoro.minori.accessi.bozzaSoloRuoli", { roles: c.scope.roles.join(", ") }) : t("lavoro.minori.accessi.bozzaTuttiRuoli")}{" "}
+            {c.scope.groups.length > 0 ? t("lavoro.minori.accessi.bozzaSoloGruppi", { groups: c.scope.groups.map(groupName).join(", ") }) : t("lavoro.minori.accessi.bozzaTuttiGruppi")}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="m-0">{t("lavoro.minori.accessi.bozzaApplicazioni", { count: c.scope.applications.length })}</p>
+          <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
+            {c.scope.applications.map((a) => (
+              <li key={a}>{appName(a)}</li>
+            ))}
+          </ul>
+          {c.scope.applications.length === 0 && <p className="m-0 text-danger">{t("lavoro.minori.accessi.bozzaNessunaApp")}</p>}
+        </>
+      )}
+      <p className="m-0 text-[12.5px] text-muted">{t("lavoro.minori.accessi.bozzaRevisori", { name: reviewer })} {t("lavoro.minori.accessi.bozzaRegola", { rule: t(`accessi.undecided.${c.undecided}`).toLowerCase() })}</p>
+    </div>
+  );
+}
+
 /** Perimetro e revisori della bozza: si cambiano fino al lancio. */
 function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
   const t = useT();
@@ -133,6 +188,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
   const entries = Object.entries(c.reviewers).filter(([k]) => k.startsWith("group:") || k.startsWith("app:") || k.startsWith("role:"));
   return (
     <section className="flex max-w-[720px] flex-col gap-3">
+      <DraftSummary c={c} />
       <SectionTitle>{t("accessi.draft.reviewers")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{c.kind === "regia" ? t("accessi.form.reviewerHelpRegia") : t("accessi.form.reviewerHelpApps")}</p>
       {c.kind === "regia" && (

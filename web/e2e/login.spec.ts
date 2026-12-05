@@ -109,3 +109,19 @@ test("secondo fattore: attivazione dal profilo e accesso con il codice", async (
   const me = await call(page.request, "GET", "/api/v1/me/account");
   expect(JSON.stringify(me)).toContain(email);
 });
+
+test("accesso aperto direttamente da /login: si va alla pagina iniziale o a quella chiesta", async ({ page }) => {
+  // Senza parametro di ritorno: la pagina iniziale della persona, mai «Pagina non trovata».
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Accedi" })).toBeVisible();
+  await fillLogin(page, "dev2@demo.test", PASSWORD);
+  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page.getByText("Pagina non trovata")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+
+  // Con il parametro di ritorno: la pagina chiesta (e solo un percorso interno).
+  await page.context().clearCookies();
+  await page.goto("/login?next=%2Fprofilo");
+  await fillLogin(page, "dev2@demo.test", PASSWORD);
+  await expect(page).toHaveURL(/\/profilo$/);
+});

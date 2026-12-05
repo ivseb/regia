@@ -39,18 +39,22 @@ export function DurationInput({
   onChange,
   disabled,
   id,
+  emptyUnit = "h",
 }: {
   label: string;
   value: number | null;
   onChange: (m: number | null) => void;
   disabled?: boolean;
   id?: string;
+  /** Unità proposta a campo vuoto (per esempio quella del valore dichiarato). */
+  emptyUnit?: DurationUnit;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(() => splitMinutes(value));
+  const split = (m: number | null) => (m == null ? { value: "", unit: emptyUnit } : splitMinutes(m));
+  const [draft, setDraft] = useState(() => split(value));
   // Il valore cambiato da fuori (per esempio «Usa la proposta») riscrive il campo.
   useEffect(() => {
-    if (toMinutes(draft.value, draft.unit) !== value) setDraft(splitMinutes(value));
+    if (toMinutes(draft.value, draft.unit) !== value) setDraft(split(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   const set = (v: string, u: DurationUnit) => {
@@ -76,6 +80,8 @@ export function DurationInput({
           <option value="d">{t("continuita.unit.d")}</option>
         </Select>
       </div>
+      {/* L'unità scelta accanto al numero: in minuti, per confrontarlo con i valori dichiarati. */}
+      {value != null && draft.unit !== "min" && <span className="text-[12px] text-muted tabular">= {fmtMinutes(value)}</span>}
     </fieldset>
   );
 }

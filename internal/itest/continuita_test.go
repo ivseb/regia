@@ -175,7 +175,7 @@ func TestContinuita(t *testing.T) {
 	if codes["rto_over_required:"+id("HB")] || codes["critical_not_declared:"+id("HB")] {
 		t.Fatalf("incoerenze in più: %s", jsonString(ov["issues"]))
 	}
-	if s := cObj(ov["summary"]); s["bia_approved"].(float64) != 1 || s["critical_functions"].(float64) != 1 || s["high"].(float64) < 6 {
+	if s := cObj(ov["summary"]); s["bia_approved"].(float64) != 1 || s["critical_functions"].(float64) != 2 || /* la capability con la BIA critica e l'applicazione critica: come le righe «senza piano» */ s["critical_functions"].(float64) < s["plans_missing"].(float64) || s["high"].(float64) < 6 {
 		t.Fatalf("riepilogo: %s", jsonString(s))
 	}
 	// L'RTO dichiarato peggiora: supera il richiesto.

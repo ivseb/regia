@@ -74,19 +74,19 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 
 // summary conta le voci di una campagna (o di una sua applicazione).
 type summary struct {
-	Total, Keep, Revoke, Auto, Applied, IdP, App, ToApply, Failed, Reviewers int
+	Total, Keep, Revoke, Auto, AutoKeep, AutoRevoke, Applied, IdP, App, ToApply, Failed, Reviewers int
 }
 
 func countItems(ctx context.Context, tx pgx.Tx, campaignID string, appID *string) (summary, error) {
 	var m summary
-	err := tx.QueryRow(ctx, `select count(*), count(*) filter (where decision = 'keep'), count(*) filter (where decision = 'revoke'),
-		count(*) filter (where auto_decided),
+	err := tx.QueryRow(ctx, `select count(*), count(*) filter (where decision = 'keep' and not auto_decided), count(*) filter (where decision = 'revoke' and not auto_decided),
+		count(*) filter (where auto_decided), count(*) filter (where auto_decided and decision = 'keep'), count(*) filter (where auto_decided and decision = 'revoke'),
 		count(*) filter (where outcome in ('applied', 'gone', 'idp_done', 'app_verified', 'manual_done')),
 		count(*) filter (where outcome = 'idp_todo'), count(*) filter (where outcome = 'app_requested'),
 		count(*) filter (where outcome = 'to_apply'), count(*) filter (where outcome = 'failed'),
 		count(distinct coalesce(decided_by, reviewer_id))
 		from access_review_items where campaign_id = $1 and ($2::uuid is null or application_id = $2::uuid)`, campaignID, appID).
-		Scan(&m.Total, &m.Keep, &m.Revoke, &m.Auto, &m.Applied, &m.IdP, &m.App, &m.ToApply, &m.Failed, &m.Reviewers)
+		Scan(&m.Total, &m.Keep, &m.Revoke, &m.Auto, &m.AutoKeep, &m.AutoRevoke, &m.Applied, &m.IdP, &m.App, &m.ToApply, &m.Failed, &m.Reviewers)
 	return m, err
 }
 
@@ -134,7 +134,7 @@ func (s *Service) recordEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor,
 		}
 		summaryText := i18n.T(lang, "access.evidence.summary", i18n.P{"title": c.Title, "number": c.Number,
 			"launched": dateOf(c.LaunchedAt), "closed": now.Format(time.DateOnly), "total": m.Total, "keep": m.Keep, "revoke": m.Revoke,
-			"auto": m.Auto, "applied": m.Applied, "idp": m.IdP, "app": m.App, "to_apply": m.ToApply, "failed": m.Failed, "reviewers": m.Reviewers})
+			"auto": m.Auto, "auto_keep": m.AutoKeep, "auto_revoke": m.AutoRevoke, "applied": m.Applied, "idp": m.IdP, "app": m.App, "to_apply": m.ToApply, "failed": m.Failed, "reviewers": m.Reviewers})
 		in := grc.AutoEvidence{Collector: Collector, ExternalRef: tg.ref, Title: tg.t, Summary: summaryText, URL: url,
 			Application: tg.key, Controls: c.Scope.Controls, OccurredAt: &now, ValidUntil: valid}
 		sp, err := tx.Begin(ctx)
@@ -195,7 +195,7 @@ func (s *Service) ExportCSV(ctx context.Context, tx pgx.Tx, a engine.Actor, ref 
 	for _, it := range items {
 		email, _ := it.Snapshot["email"].(string)
 		_ = w.Write([]string{fmt.Sprintf("%d", c.Number), i18n.T(lang, "access.kind."+it.Kind), csvSafe(it.Subject), csvSafe(email), csvSafe(it.Target),
-			name(it.Reviewer), i18n.T(lang, "access.decision."+it.Decision), name(it.DecidedBy), stamp(it.DecidedAt), yes(lang, it.AutoDecided),
+			name(it.Reviewer), decisionText(lang, it.Decision, it.AutoDecided), name(it.DecidedBy), stamp(it.DecidedAt), yes(lang, it.AutoDecided),
 			csvSafe(it.Note), i18n.T(lang, "access.outcome."+it.Outcome), it.OutcomeCode, csvSafe(it.OutcomeNote), name(it.OutcomeBy), stamp(it.OutcomeAt)})
 	}
 	w.Flush()
@@ -229,4 +229,13 @@ func yes(lang string, b bool) string {
 		return i18n.T(lang, "access.csv.yes")
 	}
 	return ""
+}
+
+// decisionText è la decisione per l'esportazione: quella presa alla chiusura senza che nessuno decidesse
+// si distingue dalla conferma o dalla revoca di una persona.
+func decisionText(lang, decision string, auto bool) string {
+	if auto && (decision == "keep" || decision == "revoke") {
+		return i18n.T(lang, "access.decision.auto_"+decision)
+	}
+	return i18n.T(lang, "access.decision."+decision)
 }

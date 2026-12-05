@@ -6,8 +6,8 @@ import "regia/internal/platform/i18n"
 func init() {
 	i18n.Register(map[string]i18n.Msg{
 		"access.evidence.summary": {
-			It: "Revisione degli accessi n. {number} «{title}», lanciata il {launched} e chiusa il {closed}. Voci: {total}; confermate {keep}, revocate {revoke} (eseguite {applied}, da fare nell'IdP {idp}, richieste all'applicazione {app}, da applicare {to_apply}, non riuscite {failed}); decise alla chiusura per regola {auto}. Revisori: {reviewers}.",
-			En: "Access review no. {number} “{title}”, launched on {launched} and closed on {closed}. Items: {total}; kept {keep}, revoked {revoke} (done {applied}, to do in the IdP {idp}, requested from the application {app}, to apply {to_apply}, failed {failed}); decided at closing by rule {auto}. Reviewers: {reviewers}."},
+			It: "Revisione degli accessi n. {number} «{title}», lanciata il {launched} e chiusa il {closed}. Voci: {total}. Decise da persone: confermate {keep}, revocate {revoke}. Non decise da nessuno e chiuse con la regola della campagna: {auto} (mantenute {auto_keep}, revocate {auto_revoke}). Esiti di tutte le revoche: eseguite {applied}, da fare nell'IdP {idp}, richieste all'applicazione {app}, da applicare {to_apply}, non riuscite {failed}. Revisori: {reviewers}.",
+			En: "Access review no. {number} “{title}”, launched on {launched} and closed on {closed}. Items: {total}. Decided by people: confirmed {keep}, revoked {revoke}. Not decided by anyone and settled by the campaign rule: {auto} (kept {auto_keep}, revoked {auto_revoke}). Outcomes of all revocations: done {applied}, to do in the IdP {idp}, requested from the application {app}, to apply {to_apply}, failed {failed}. Reviewers: {reviewers}."},
 		"access.evidence.no_grc": {It: "Evidenza non registrata: la conformità non è attiva in questa istanza.",
 			En: "Evidence not recorded: compliance is not enabled on this instance."},
 		"access.evidence.failed": {It: "Evidenza non registrata: {reason}", En: "Evidence not recorded: {reason}"},
@@ -36,9 +36,11 @@ func init() {
 		"access.kind.membership": {It: "Accesso dell'esterno", En: "External access"},
 		"access.kind.app_role":   {It: "Conto dell'applicazione", En: "Application account"},
 
-		"access.decision.pending": {It: "Da decidere", En: "Pending"},
-		"access.decision.keep":    {It: "Confermato", En: "Kept"},
-		"access.decision.revoke":  {It: "Revocato", En: "Revoked"},
+		"access.decision.pending":     {It: "Da decidere", En: "Pending"},
+		"access.decision.keep":        {It: "Confermato", En: "Kept"},
+		"access.decision.revoke":      {It: "Revocato", En: "Revoked"},
+		"access.decision.auto_keep":   {It: "Mantenuto alla chiusura (non deciso)", En: "Kept at closing (not decided)"},
+		"access.decision.auto_revoke": {It: "Revocato alla chiusura (non deciso)", En: "Revoked at closing (not decided)"},
 
 		"access.outcome.none":          {It: "—", En: "—"},
 		"access.outcome.applied":       {It: "Tolto in Regia", En: "Removed in Regia"},

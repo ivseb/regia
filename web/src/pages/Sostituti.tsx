@@ -96,6 +96,10 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
             <input className="field" type="date" min={from || today()} value={until} onChange={(e) => setUntil(e.target.value)} />
           </label>
         </div>
+        <p className="m-0 max-w-[640px] text-[12.5px] text-muted" data-testid="sostituti-scadenza">
+          {until ? <strong className="font-semibold text-fg">{t("lavoro.minori.sostituti.fineData", { date: dayText(until) })} </strong> : null}
+          {other ? t("lavoro.minori.sostituti.scadenzaAltro", { name }) : t("lavoro.minori.sostituti.scadenza")}
+        </p>
         {/* Oggi al sostituto passano solo le approvazioni: «Tutto» valeva lo stesso e non si offre più. */}
         <p className="m-0 flex flex-col gap-1" data-testid="sostituti-ambito">
           <span className="label">{t("sostituti.form.scope")}</span>
@@ -170,6 +174,7 @@ function Row({ d, who, onRevoke, pending }: { d: Delegation; who: string; onRevo
           {period} · {t(`sostituti.scope.short.${d.scope}`)}
           {d.created_by && <> · {t("sostituti.row.by", { name: d.created_by })}</>}
         </span>
+        {d.status !== "past" && <span className="text-[12.5px] font-semibold">{t(d.status === "active" ? "lavoro.minori.sostituti.fineRigaInCorso" : "lavoro.minori.sostituti.fineRiga", { date: dayText(d.to_date) })}</span>}
         {d.note && <span className="min-w-0 text-[12.5px] break-words text-muted">«{d.note}»</span>}
       </span>
       {onRevoke && d.status !== "past" && (

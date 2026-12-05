@@ -14,6 +14,9 @@ export type Counts = {
   pending: number;
   keep: number;
   revoke: number;
+  /** Non decise da nessuno, chiuse con la regola della campagna (comprese in keep e revoke). */
+  auto_keep: number;
+  auto_revoke: number;
   applied: number;
   to_apply: number;
   idp_todo: number;

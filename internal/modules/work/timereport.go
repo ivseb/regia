@@ -148,13 +148,15 @@ func (f TimeFilter) query(ctx context.Context, tx pgx.Tx, actor engine.Actor, ta
 
 // ReportGroup è una riga del report: un gruppo con i suoi sottogruppi.
 type ReportGroup struct {
-	Key       string        `json:"key"`
-	Label     string        `json:"label"`
-	Minutes   int64         `json:"minutes"`
-	Estimate  int64         `json:"estimate"`           // stima degli elementi su cui si è lavorato
-	Capacity  *int64        `json:"capacity,omitempty"` // minuti disponibili (persona e team)
-	CostCents *int64        `json:"cost_cents,omitempty"`
-	Children  []ReportGroup `json:"children,omitempty"`
+	Key       string `json:"key"`
+	Label     string `json:"label"`
+	Minutes   int64  `json:"minutes"`
+	Estimate  int64  `json:"estimate"`           // stima degli elementi su cui si è lavorato
+	Capacity  *int64 `json:"capacity,omitempty"` // minuti disponibili (persona e team)
+	CostCents *int64 `json:"cost_cents,omitempty"`
+	// Minuti delle ore del gruppo senza tariffa (nessuna voce di costo): il costo mostrato non le comprende.
+	CostMissingMinutes *int64        `json:"cost_missing_minutes,omitempty"`
+	Children           []ReportGroup `json:"children,omitempty"`
 }
 
 // TimeReport è il risultato.
@@ -172,6 +174,7 @@ type TimeReport struct {
 type aggRow struct {
 	k1, l1, k2, l2 string
 	minutes, est   int64
+	unpriced       int64 // solo con cost=true: minuti delle ore senza voce di costo (senza tariffa)
 }
 
 // aggregate raggruppa per le dimensioni indicate (0, 1 o 2). Con cost=true la colonna "est"
@@ -188,10 +191,10 @@ func aggregate(ctx context.Context, tx pgx.Tx, actor engine.Actor, f TimeFilter,
 	}
 	var q string
 	if cost {
-		q = fmt.Sprintf(` select %[1]s as k1, %[2]s as l1, %[3]s as k2, %[4]s as l2, sum(b.minutes)::bigint, coalesce(sum(ce.amount_base_cents), 0)::bigint
+		q = fmt.Sprintf(` select %[1]s as k1, %[2]s as l1, %[3]s as k2, %[4]s as l2, sum(b.minutes)::bigint, coalesce(sum(ce.amount_base_cents), 0)::bigint, coalesce(sum(case when ce.work_log_id is null then b.minutes else 0 end), 0)::bigint
 			from base b left join cost_entries ce on ce.tenant_id = app_tenant() and ce.work_log_id = b.id`, k[0], l[0], k[1], l[1])
 	} else {
-		q = fmt.Sprintf(` select k1, l1, k2, l2, sum(minutes)::bigint, sum(est)::bigint from (
+		q = fmt.Sprintf(` select k1, l1, k2, l2, sum(minutes)::bigint, sum(est)::bigint, 0::bigint from (
 			select %[1]s as k1, %[2]s as l1, %[3]s as k2, %[4]s as l2, b.element_id, sum(b.minutes) as minutes, max(b.est) as est
 			from base b`, k[0], l[0], k[1], l[1])
 	}
@@ -210,7 +213,7 @@ func aggregate(ctx context.Context, tx pgx.Tx, actor engine.Actor, f TimeFilter,
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (aggRow, error) {
 		var a aggRow
-		return a, r.Scan(&a.k1, &a.l1, &a.k2, &a.l2, &a.minutes, &a.est)
+		return a, r.Scan(&a.k1, &a.l1, &a.k2, &a.l2, &a.minutes, &a.est, &a.unpriced)
 	})
 }
 
@@ -293,11 +296,11 @@ func label(l, dim string) string {
 
 // ReportCosts restituisce i costi per gruppo (chiave "k1" o "k1\x00k2"): da chiamare in una
 // transazione con app.finance, solo per chi ha finance.read.
-func (s *Service) ReportCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, f TimeFilter, dim1, dim2 string) (map[string]int64, error) {
+func (s *Service) ReportCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, f TimeFilter, dim1, dim2 string) (map[string]GroupCost, error) {
 	if !actor.Has("finance.read") {
 		return nil, engine.ErrForbidden
 	}
-	out := map[string]int64{}
+	out := map[string]GroupCost{}
 	dimsets := [][]string{{}, {dim1}}
 	if dim2 != "" {
 		dimsets = append(dimsets, []string{dim1, dim2})
@@ -310,20 +313,31 @@ func (s *Service) ReportCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		for _, r := range rows {
 			switch len(ds) {
 			case 0:
-				out[""] = r.est
+				out[""] = GroupCost{r.est, r.unpriced}
 			case 1:
-				out[r.k1] = r.est
+				out[r.k1] = GroupCost{r.est, r.unpriced}
 			default:
-				out[r.k1+"\x00"+r.k2] = r.est
+				out[r.k1+"\x00"+r.k2] = GroupCost{r.est, r.unpriced}
 			}
 		}
 	}
 	return out, nil
 }
 
+// GroupCost è il costo di un gruppo e i minuti che non hanno tariffa (quindi non hanno costo).
+type GroupCost struct {
+	Cents           int64
+	UnpricedMinutes int64
+}
+
 // MergeCosts scrive i costi nel report.
-func MergeCosts(r *TimeReport, costs map[string]int64) {
-	set := func(g *ReportGroup, v int64) { g.CostCents = &v }
+func MergeCosts(r *TimeReport, costs map[string]GroupCost) {
+	set := func(g *ReportGroup, v GroupCost) {
+		g.CostCents = &v.Cents
+		if v.UnpricedMinutes > 0 {
+			g.CostMissingMinutes = &v.UnpricedMinutes
+		}
+	}
 	set(&r.Total, costs[""])
 	for i := range r.Groups {
 		g := &r.Groups[i]

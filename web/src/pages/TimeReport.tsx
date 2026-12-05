@@ -276,7 +276,16 @@ function Numbers({ g, r, hasCap, bold, onOpen }: { g: ReportGroup; r: { can_cost
       {hasCap && (
         <td className="hidden px-2 py-1.5 md:table-cell">{g.capacity != null ? <LoadBar minutes={g.minutes} capacity={g.capacity} label={t("lavoro.timereport.usageLabel", { label: g.label, minutes: totalText(g.minutes), capacity: totalText(g.capacity) })} /> : null}</td>
       )}
-      {r.can_cost && <td className="hidden px-2 py-1.5 font-mono tabular md:table-cell">{g.cost_cents != null ? moneyExact(g.cost_cents) : ""}</td>}
+      {r.can_cost && (
+        <td className="hidden px-2 py-1.5 font-mono tabular md:table-cell">
+          {g.cost_cents != null && !(g.cost_cents === 0 && g.cost_missing_minutes) ? moneyExact(g.cost_cents) : ""}
+          {g.cost_missing_minutes ? (
+            <Link to="/finanza" search={{ tab: "tariffe" } as never} className="block font-sans text-[11.5px] text-muted underline" title={t("lavoro.minori.tempo.senzaTariffaAiuto", { hours: hoursText(g.cost_missing_minutes) })}>
+              {g.cost_cents ? t("lavoro.minori.tempo.parteSenzaTariffa", { hours: hoursText(g.cost_missing_minutes) }) : t("lavoro.minori.tempo.senzaTariffa")}
+            </Link>
+          ) : null}
+        </td>
+      )}
     </>
   );
 }

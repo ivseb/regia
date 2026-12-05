@@ -7,6 +7,7 @@ import { Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, useBozzaModulo } from "../../ui";
 import { useT } from "../../i18n/react";
 import { ProblemActions } from "../ProblemActions";
+import { splitMinutes } from "../../continuityModel";
 import { OUTCOMES, continuityApi, withinLimit, type Outcome, type TestInput, type TestView } from "../../continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
 import { Markdown } from "../../markdown";
@@ -138,6 +139,7 @@ function TestEditor({ view, refKey, types }: { view: TestView; refKey: string; t
             <DurationInput
               label={t("continuita.test.measured", { label })}
               value={measured}
+              emptyUnit={splitMinutes(required ?? declared).unit}
               disabled={!edit}
               onChange={(m) => setD((x) => (k === "rto" ? { ...x, rto: m } : { ...x, rpo: m }))}
             />

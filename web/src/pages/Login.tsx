@@ -1,7 +1,9 @@
 import { Select } from "../select";
 import { Suspense, lazy, useEffect, useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ssoApi } from "../api";
+import { useNavigate } from "@tanstack/react-router";
+import { ssoApi, type Me } from "../api";
+import { startPath } from "../partenza";
 import { mfaApi, needsMfa } from "../adminApi";
 import { ErrorNote } from "../ui";
 import { useT, useLang } from "../i18n/react";
@@ -36,6 +38,26 @@ function useSsoError(): string | null {
   return code;
 }
 
+/** Parametro di ritorno ammesso: solo un percorso interno (mai un altro sito). */
+export function safeNext(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return null;
+  return raw;
+}
+
+/**
+ * Dopo l'accesso da /login (che non è una pagina) si va alla pagina chiesta (?next= o ?redirect=)
+ * oppure a quella iniziale della persona; dalle altre pagine si resta dove si è.
+ */
+function useAfterLogin() {
+  const navigate = useNavigate();
+  return async (me: Me) => {
+    if (window.location.pathname !== "/login") return;
+    const q = new URLSearchParams(window.location.search);
+    const to = safeNext(q.get("next") ?? q.get("redirect")) ?? (await startPath(me)) ?? "/";
+    void navigate({ to: to as never, replace: true });
+  };
+}
+
 /** Scelta della lingua prima dell'accesso: resta nel browser, poi vale quella del profilo. */
 function LanguagePicker() {
   const t = useT();
@@ -57,6 +79,7 @@ function LanguagePicker() {
 export function Login() {
   const t = useT();
   const qc = useQueryClient();
+  const afterLogin = useAfterLogin();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emergency, setEmergency] = useState(false);
@@ -70,7 +93,10 @@ export function Login() {
       if (needsMfa(r)) {
         setPassword("");
         setMfa({ setup: r.mfa_setup });
-      } else qc.setQueryData(["me"], r);
+      } else {
+        qc.setQueryData(["me"], r);
+        void afterLogin(r);
+      }
     },
   });
   function submit(e: FormEvent) {
@@ -80,7 +106,7 @@ export function Login() {
   // Dopo l'accesso unico si torna alla pagina richiesta (senza il parametro dell'errore).
   const here = new URL(window.location.href);
   here.searchParams.delete("sso_error");
-  const next = here.pathname + here.search;
+  const next = here.pathname === "/login" ? (safeNext(here.searchParams.get("next") ?? here.searchParams.get("redirect")) ?? "/") : here.pathname + here.search;
   const ssoName = sso.data?.name || "SSO";
   const ssoOn = !!sso.data?.enabled;
   const passwordOn = sso.data ? sso.data.password_login : !sso.isPending;
@@ -101,7 +127,10 @@ export function Login() {
       {mfa ? (
         <div className="flex flex-col justify-center p-6 sm:p-10">
           <Suspense fallback={null}>
-            <MfaLoginStep setup={mfa.setup} onDone={(me) => qc.setQueryData(["me"], me)} onCancel={() => setMfa(null)} />
+            <MfaLoginStep setup={mfa.setup} onDone={(me) => {
+              qc.setQueryData(["me"], me);
+              void afterLogin(me);
+            }} onCancel={() => setMfa(null)} />
           </Suspense>
         </div>
       ) : (

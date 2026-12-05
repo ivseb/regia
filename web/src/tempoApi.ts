@@ -81,6 +81,8 @@ export type ReportGroup = {
   estimate: number;
   capacity?: number;
   cost_cents?: number;
+  /** Minuti senza tariffa: non hanno costo e il costo mostrato non li comprende. */
+  cost_missing_minutes?: number;
   children?: ReportGroup[];
 };
 export type TimeReport = {
