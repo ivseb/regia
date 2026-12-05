@@ -154,6 +154,14 @@ func TestSchemaTagRilasci(t *testing.T) {
 	if n := count(); n != 2 {
 		t.Fatalf("rilasci dopo la scelta: %d", n)
 	}
+	// Coi rilasci scartati va via il loro deploy: non resta un deploy senza rilascio a dire cosa gira.
+	var orfani int
+	if err := d.Owner.QueryRow(ctx, "select count(*) from deployments where tenant_id = $1 and source = 'release' and release_id is null", ten.TenantID).Scan(&orfani); err != nil {
+		t.Fatal(err)
+	}
+	if orfani != 0 {
+		t.Fatalf("deploy rimasti senza rilascio dopo la scelta: %d", orfani)
+	}
 	it := admin.do("GET", gtAPI+"/integrations/"+id, nil, http.StatusOK)
 	if cfg, _ := it["config"].(map[string]any); cfg["profile_id"] != out["profile_id"] {
 		t.Fatalf("il profilo nuovo non è collegato all'integrazione: %v", it)
