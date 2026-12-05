@@ -53,6 +53,8 @@ export default {
   "dafare.decision.mandatory": "Regulatory obligation",
   "dafare.decision.funded": "Within budget ({cum} of {budget})",
   "dafare.decision.unfunded": "Below the cut line ({cum} of {budget})",
+  "dafare.decision.unfundedZero": "Below the cut line: the available budget is used up",
+  "dafare.decision.fundedZero": "Budget already approved",
   "dafare.decision.reviewsOpen": { one: "{count} mandatory assessment open", other: "{count} mandatory assessments open" },
   "dafare.decision.requirementsOpen": { one: "{count} requirement to accept", other: "{count} requirements to accept" },
   "dafare.decision.group": "Decision on {key}",

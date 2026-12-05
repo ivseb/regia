@@ -39,6 +39,7 @@ const (
 	profKnowledge  = "knowledge"
 	profAssurance  = "assurance" // valutatore: compila ed esamina le valutazioni del suo gruppo
 	profRequester  = "requester"
+	profRelease    = "release" // release manager: pianifica i rilasci e ne tiene gli elementi
 )
 
 // bodyRole è il posto della persona in un organo: chair (presidente), secretary o member.
@@ -136,6 +137,7 @@ func profilesOf(memberType string, roles, objectRoles, teams []string, inBody bo
 	add(has(roles, "tester", "test_manager"), profTester)
 	add(has(roles, "continuity_manager"), profContinuity)
 	add(has(roles, "security_ops", "devsecops_admin"), profSecurity)
+	add(has(roles, "release_manager"), profRelease)
 	add(has(roles, "incident_manager") || has(objectRoles, "incident_lead"), profIncident)
 	add(has(objectRoles, "doc_reviewer", "doc_approver"), profKnowledge)
 	add(has(roles, "assessor") || has(objectRoles, "compliance"), profAssurance)

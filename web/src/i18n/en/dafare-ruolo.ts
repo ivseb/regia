@@ -36,6 +36,9 @@ export default {
   "dafare.ruolo.assurance.next": "Fill in and examine the reviews assigned to your group.",
   "dafare.ruolo.assurance.link": "Open reviews",
 
+  "dafare.ruolo.release.name": "Release manager",
+  "dafare.ruolo.release.next": "Plan releases, link their items and generate the certification.",
+  "dafare.ruolo.release.link": "Open releases",
   "dafare.ruolo.requester.name": "Requester",
   "dafare.ruolo.requester.next": "Open a request and follow it until the decision.",
   "dafare.ruolo.requester.link": "New request",

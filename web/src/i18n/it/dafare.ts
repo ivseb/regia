@@ -56,6 +56,8 @@ export default {
   "dafare.decision.mandatory": "Obbligo normativo",
   "dafare.decision.funded": "Dentro il budget ({cum} su {budget})",
   "dafare.decision.unfunded": "Sotto la linea di taglio ({cum} su {budget})",
+  "dafare.decision.unfundedZero": "Sotto la linea di taglio: il budget disponibile è esaurito",
+  "dafare.decision.fundedZero": "Budget già approvato",
   "dafare.decision.reviewsOpen": { one: "{count} valutazione obbligatoria aperta", other: "{count} valutazioni obbligatorie aperte" },
   "dafare.decision.requirementsOpen": { one: "{count} requisito da accettare", other: "{count} requisiti da accettare" },
   "dafare.decision.group": "Decisione su {key}",

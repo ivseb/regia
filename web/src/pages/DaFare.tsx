@@ -326,9 +326,12 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {d.position != null && <Chip>{t("dafare.decision.position", { pos: d.position, total: d.rank_total })}</Chip>}
         {d.mandatory && <Chip tone="flag">{t("dafare.decision.mandatory")}</Chip>}
         {d.funded === false && cum != null && d.budget_cents != null && (
-          <Chip tone="danger">{t("dafare.decision.unfunded", { cum: euro(cum), budget: euro(d.budget_cents) })}</Chip>
+          <Chip tone="danger">{d.budget_cents === 0 ? t("dafare.decision.unfundedZero") : t("dafare.decision.unfunded", { cum: euro(cum), budget: euro(d.budget_cents) })}</Chip>
         )}
-        {d.funded === true && cum != null && d.budget_cents != null && <Chip tone="ok">{t("dafare.decision.funded", { cum: euro(cum), budget: euro(d.budget_cents) })}</Chip>}
+        {/* Budget disponibile a zero: «X su 0 €» non dice niente; dentro lo è chi ha già il budget approvato. */}
+        {d.funded === true && cum != null && d.budget_cents != null && (
+          <Chip tone="ok">{d.budget_cents === 0 ? t("dafare.decision.fundedZero") : t("dafare.decision.funded", { cum: euro(cum), budget: euro(d.budget_cents) })}</Chip>
+        )}
         {d.reviews_mandatory_open > 0 && <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>}
         {d.requirements_to_accept > 0 && <Chip tone="flag">{t("dafare.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>}
       </div>

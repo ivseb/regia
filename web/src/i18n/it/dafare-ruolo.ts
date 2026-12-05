@@ -37,6 +37,9 @@ export default {
   "dafare.ruolo.assurance.next": "Compila ed esamina le valutazioni che toccano al tuo gruppo.",
   "dafare.ruolo.assurance.link": "Apri le valutazioni",
 
+  "dafare.ruolo.release.name": "Release manager",
+  "dafare.ruolo.release.next": "Pianifica i rilasci, collega gli elementi e genera la certificazione.",
+  "dafare.ruolo.release.link": "Apri i rilasci",
   "dafare.ruolo.requester.name": "Richiedente",
   "dafare.ruolo.requester.next": "Apri una richiesta e seguila fino alla decisione.",
   "dafare.ruolo.requester.link": "Nuova richiesta",

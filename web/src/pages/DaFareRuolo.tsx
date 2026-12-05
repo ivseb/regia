@@ -32,6 +32,7 @@ const PROFILES: Record<string, Profile> = {
   architect: { name: "ondata.compiti.ruolo.architect.name", next: "ondata.compiti.ruolo.architect.next", link: "ondata.compiti.ruolo.architect.link", to: "/architettura", module: "architecture" },
   tester: { name: "ondata.compiti.ruolo.tester.name", next: "ondata.compiti.ruolo.tester.next", link: "ondata.compiti.ruolo.tester.link", to: "/test", module: "testing" },
   continuity: { name: "ondata.compiti.ruolo.continuity.name", next: "ondata.compiti.ruolo.continuity.next", link: "ondata.compiti.ruolo.continuity.link", to: "/architettura/continuita", module: "continuity" },
+  release: { name: "dafare.ruolo.release.name", next: "dafare.ruolo.release.next", link: "dafare.ruolo.release.link", to: "/rilasci", module: "devsecops" },
   security: { name: "ondata.compiti.ruolo.security.name", next: "ondata.compiti.ruolo.security.next", link: "ondata.compiti.ruolo.security.link", to: "/devsecops/vulnerabilita", module: "devsecops" },
   incident: { name: "ondata.compiti.ruolo.incident.name", next: "ondata.compiti.ruolo.incident.next", link: "ondata.compiti.ruolo.incident.link", to: "/elenco/incidenti", module: "grc" },
   knowledge: { name: "ondata.compiti.ruolo.knowledge.name", next: "ondata.compiti.ruolo.knowledge.next", link: "ondata.compiti.ruolo.knowledge.link", to: "/documenti", module: "knowledge" },

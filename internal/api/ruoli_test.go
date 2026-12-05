@@ -31,6 +31,7 @@ func TestProfilesOf(t *testing.T) {
 		{"architetto", "standard", []string{"architect"}, nil, nil, false, []string{profArchitect}},
 		{"tester", "standard", []string{"tester"}, nil, nil, false, []string{profTester}},
 		{"continuità", "standard", []string{"continuity_manager"}, nil, nil, false, []string{profContinuity}},
+		{"release manager", "standard", []string{"release_manager"}, nil, nil, false, []string{profRelease}},
 		{"incidenti", "standard", []string{"incident_manager"}, nil, nil, false, []string{profIncident}},
 		{"revisore di documenti", "standard", []string{"editor"}, []string{"doc_reviewer"}, nil, false, []string{profKnowledge}},
 	}
