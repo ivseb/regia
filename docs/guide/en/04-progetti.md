@@ -1,0 +1,140 @@
+# Projects: from plan to work packages
+
+*Chapter 4 · 2 minutes · for project managers, the PMO and anyone who needs to see how a project reaches the teams*
+
+[![Watch the video: Projects: from plan to work packages (2 min)](../video/04-progetti.en.jpg)](../video/04-progetti.en.mp4)
+
+## In this chapter
+
+- How an approved request becomes a project and where you find it.
+- How to read the overview, the signal and the plan with its milestones.
+- How to split the work into work packages, one per team or supplier, and hand them to the teams.
+- How the work package leads to the epic and the stories on the team's board, and from there to progress.
+
+## Before you start
+
+- You need a request approved by the sponsor (chapter 3): if the organisation has set it up that way, the project is created on its own.
+- In the example the people acting are Davide Costa, project manager (role "pmo"), and Paolo Riva, lead of the mobile app team.
+- The request must have at least one impact on an application: work packages come from the impacts.
+- Each application has a reference team: it is the one you will find as the work package's owner.
+- The project manager must be named on the project (in the example Davide Costa), otherwise the signal warns that a required role is missing.
+- The team receiving the work needs a lead (in the example Paolo Riva) and members.
+
+## The case
+
+Demo S.p.A. wants **instant payments in the mobile app**. The request, estimated at 2 to 3 million euros, has two impacts: the customer mobile app (40 days of work) and the payments module (30 days). The sponsor, Marta Ferri, approved it.
+
+As soon as it was approved, Regia created the project "Instant payments in the mobile app" (with a PRJ-… key). The project manager is Davide Costa, the business owner Luca Neri. The bank wants the new app version, 3.2.0, on a fixed date, with acceptance testing before the release.
+
+Davide has to turn the decision into a plan: phases, milestones, one work package for whoever will do the work (the mobile app team, the payments team, a supplier for the security test) and then follow the signal. The payments team has already started: two of its three stories are closed.
+
+## What the video shows, step by step
+
+### The project born from the request
+
+1. **The project list**
+   - *Who and where:* Davide Costa opens **Projects**.
+   - *What he sees:* one row per project, with signal, progress and next milestone.
+   - *Why:* it is the view of someone coordinating several projects: at a glance he knows where to look.
+   - *What changes:* the new project is in the list, though nobody created it by hand.
+2. **Opening the project**
+   - *What he does:* he opens "Instant payments in the mobile app".
+   - *What changes:* the project page opens, at the stage "In pianificazione" (in planning), with the **Avvia l'esecuzione** (start execution) button.
+3. **The overview**
+   - *Where:* the **Overview** tab.
+   - *What he sees:* the signal ("Green"), progress, next milestone, budget and dates.
+   - *Why:* it answers "how is the project doing?" without opening anything else. The signal turns amber, for example, when a required role is missing.
+   - *What changes:* under the signal appears what needs attention, for example "No deadline: the margin can't be calculated" until the project deadline is set.
+   - *Note:* on the right, "People and roles" shows who holds which role (business owner, project manager, sponsor, PMO).
+
+### The plan and the milestones
+
+4. **The Plan tab**
+   - *Where:* the **Plan** tab.
+   - *What he sees:* the phases (Analisi, Realizzazione, Collaudo, Rilascio) and the work packages on a timeline, with draggable bars.
+   - *Why:* this is where the PM adjusts dates; work that depends on something else shifts along with it.
+5. **The release milestone**
+   - *What he does:* under the "Rilascio" phase he presses **Add milestone**, types "Mobile app 3.2.0 release", picks 31/03/2027 as the date and presses **Add**.
+   - *Why:* the bank wants a fixed date: a milestone is a point that does not drift. The milestone "Acceptance testing" (15/03/2027) was already there.
+   - *What changes:* the milestone appears in the plan and among the project's links.
+
+### The work packages
+
+6. **The list of work packages**
+   - *Where:* the **Work packages** tab.
+   - *What he sees:* one work package for the mobile app team ("Mobile app: instant transfer") and one for the payments team ("Payments engine: instant transfers"), born from the request's impacts, each with owner, delivery mode and dates.
+   - *Why:* a work package is the part of the work that a team (or a supplier) takes on.
+7. **A work package for the supplier**
+   - *What he does:* under "Add a work package" he types "Security test by the external supplier", picks the delivery mode **Supplier** and presses **Add**.
+   - *Why:* the security test is done by an outside company: with the "Supplier" mode you follow the progress they declare, not stories.
+   - *What changes:* the work package joins the list, with no phase, and its next step becomes choosing the supplier.
+8. **The next step**
+   - *What he does:* in the mobile app work package's row he follows the "Involve the team" link.
+   - *Why:* under each title, "Next step" says what is missing and takes you where it gets done.
+9. **Involving the team**
+   - *What he does:* he presses **Coinvolgi il team** (involve the team).
+   - *What changes:* the work package moves to "Proposto" (proposed): now it is up to the team, which can accept it or send it back.
+
+### From the work package to the board
+
+10. **The team accepts**
+    - *Who and where:* Paolo Riva, lead of the mobile app team, opens the work package and presses **Accetta il work package** (accept the work package).
+    - *Why:* the team must commit: nobody can hand work to a team without its acceptance.
+    - *What changes:* the work package becomes "Accettato" and the epic "Instant payments" is created on the team's board.
+11. **The next step becomes the board**
+    - *Who and where:* Davide again, **Work packages** tab.
+    - *What he sees:* the next step is now "Work on the board", linking to the epic.
+12. **The first story**
+    - *What he does:* he opens the epic, types "Transfer confirmation screen" in "Add a story to this epic" and presses **Add the story**.
+    - *Why:* the PM can get the work started, but from here the detail belongs to the team (chapter 5).
+
+### Execution and progress
+
+13. **Starting execution**
+    - *What he does:* back on the project, he presses **Avvia l'esecuzione** and confirms.
+    - *Why:* with a work package accepted, work can begin; the stage change tells everyone that money can now be spent.
+    - *What changes:* the project moves to "In esecuzione" (in execution).
+14. **Progress**
+    - *Where:* the project overview.
+    - *What he sees:* progress comes from the stories the teams close (in the example two of three from the payments team) and the signal says how it is going.
+
+### Configuration
+
+15. **The project rules**
+    - *Where:* **Configuration → Projects**.
+    - *Why:* phases, roles and project rules are this organisation's own, not fixed in the product.
+
+## You can configure this
+
+The process in the video is **the one of this example**. In Regia the organisation decides it. What is really configurable for this topic:
+
+- **Project settings** in **Configuration → Projects**: the default template, the progress method (for example weighted by estimates), whether an approved request becomes a project straight away or you create it by hand, whether to use programs.
+- **Project roles**: which roles appear (business owner, project manager, sponsor, PMO...), which are required and which are inherited from the request. A missing required role turns the signal amber.
+- **Baseline tolerances**: by how many working days a milestone or the end may slip, and by what percentage the budget, before a change request is raised.
+- **The project's phases and their transitions**: in the "project lifecycle" process, under **Configuration → Types**.
+- **Who approves and above which threshold**: in **Configuration → Who approves** (see [Approvals](../../approvazioni.md), in Italian).
+- **Automations**, for example reminders: in **Configuration → Automations**.
+
+## Good to know
+
+- If "An approved request becomes a project" is off, the project is created by hand from the approved request.
+- A "Supplier" work package has no stories: you follow the progress the supplier declares.
+- A team must accept the work package before the epic is created on its board. If the team's lead is not who it should be, the work package cannot be accepted: set the "Team lead" on the work package.
+- If a milestone falls outside the project's dates the notice "Things that don't add up" appears: either move the milestone or widen the project.
+- A project cannot be deleted: it is cancelled.
+- Dates of work packages change from the Plan tab by dragging the bars; whatever depends on them shifts along.
+- The signal is not a verdict: it explains itself, with the list of what needs attention below it.
+- The PM does not decide for the team: after acceptance, stories and sprints belong to the team.
+- Once "Proposto", a work package can be accepted only by the team lead named on the work package itself.
+- The project stays "In pianificazione" until the PM presses **Avvia l'esecuzione**: before that, the budget is not spent.
+
+## Learn more
+
+- [How Regia works](../../come-funziona.md) (in Italian): the path from request to production.
+- [Projects: plan, delivery modes, overview, baseline](../../sviluppo/progetti.md) (in Italian)
+- [Involving the teams](../../sviluppo/coinvolgi-team.md) (in Italian)
+- [Approvals](../../approvazioni.md) (in Italian)
+
+## Next chapter
+
+[Chapter 5: Team work](05-lavoro-dei-team.md)

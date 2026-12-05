@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.173
+Projects: from plan to work packages — Demo S.p.A. approved instant payments in the mobile app. Now the project manager turns the decision into a plan.
+
+2
+00:00:05.628 --> 00:00:13.041
+Davide Costa is the project manager. Once the sponsor approved the request, the project appeared in his list.
+
+3
+00:00:13.050 --> 00:00:19.215
+Each row carries a signal, the progress and the next milestone. He opens the new project.
+
+4
+00:00:19.222 --> 00:00:25.823
+The overview tells him how the project stands: signal, progress, dates and what needs attention.
+
+5
+00:00:25.827 --> 00:00:32.242
+In the Plan tab he sees the phases and the work packages on a timeline, ready to be adjusted.
+
+6
+00:00:32.245 --> 00:00:39.909
+The bank wants a fixed release date. He adds the milestone for the mobile app 3.2.0 release.
+
+7
+00:00:39.912 --> 00:00:45.514
+Now he splits the work into work packages. The Work packages tab lists them all.
+
+8
+00:00:45.518 --> 00:00:52.494
+One work package for the mobile app team, one for the payments team: each has its own owner and dates.
+
+9
+00:00:52.503 --> 00:01:00.500
+The security test will be done by an external supplier, so he adds a work package for it.
+
+10
+00:01:00.503 --> 00:01:07.105
+The mobile app work package has no team at work yet. He follows its next step: involve the team.
+
+11
+00:01:07.118 --> 00:01:10.781
+He sends the work package to the mobile app team.
+
+12
+00:01:10.790 --> 00:01:17.079
+Now as Paolo Riva, who leads the mobile app team: he accepts the work package for his team.
+
+13
+00:01:17.083 --> 00:01:24.065
+Back as the project manager: accepting created the epic on the team's board. It is the next step.
+
+14
+00:01:24.069 --> 00:01:31.163
+The work now continues on the team's board: he opens the epic and adds the first story.
+
+15
+00:01:31.171 --> 00:01:53.665
+A work package is accepted, so it is time to start the project's execution.
+
+16
+00:01:53.685 --> 00:02:00.536
+From now on progress comes from the stories the teams close, and the signal tells him how it stands.
+
+17
+00:02:00.552 --> 00:02:13.955
+Phases, roles and the rules for projects are this organisation's own: you change them in Configuration.
+
+18
+00:02:13.977 --> 00:02:17.178
+That's it for this chapter. — Next: team work, with boards, sprints and time.
