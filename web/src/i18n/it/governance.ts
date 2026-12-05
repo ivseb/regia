@@ -366,7 +366,7 @@ export default {
   "governance.devsecops.nessun_asset_logico_nel_catalogo": "Nessun asset logico nel catalogo.",
   "governance.devsecops.nessun_dato": "nessun dato",
   "governance.devsecops.nessun_rilascio_registrato": "Nessun rilascio registrato.",
-  "governance.devsecops.nessun_rilascio_ricevuto_collega_una": "Nessun rilascio ricevuto: collega una pipeline (docs/devsecops-api.md).",
+  "governance.devsecops.nessun_rilascio_ricevuto_collega_una": "Nessun rilascio dichiarato dalle pipeline. Quelli pianificati a mano sono nella scheda «Rilasci».",
   "governance.devsecops.nessun_servizio_per_le_applicazioni": "Nessun servizio per le applicazioni di questo asset.",
   "governance.devsecops.nessun_servizio_per_questa_applicazione": "Nessun servizio per questa applicazione.",
   "governance.devsecops.nessun_servizio_ricevuto": "Nessun servizio ricevuto.",

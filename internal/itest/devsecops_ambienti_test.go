@@ -121,6 +121,17 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 		t.Fatalf("ambienti della matrice: %s", jsonString(m))
 	}
 	// Un'applicazione senza deploy né analisi non ha righe, ma la matrice la nomina.
+	// A matrice vuota (una ricerca che non trova servizi) l'elenco non si ripete.
+	if nd := list(admin.do("GET", "/api/v1/devsecops/env-matrix?q=nessun-servizio-si-chiama-cosi", nil, http.StatusOK)["no_data"]); len(nd) > 1 {
+		seen := map[string]bool{}
+		for _, x := range nd {
+			k, _ := obj(x)["ref"].(string)
+			if seen[k] {
+				t.Fatalf("applicazione senza dati ripetuta: %s", jsonString(nd))
+			}
+			seen[k] = true
+		}
+	}
 	if nd := list(m["no_data"]); len(nd) != 1 || obj(nd[0])["title"] != "Magazzino" {
 		t.Fatalf("applicazioni senza dati: %s", jsonString(m["no_data"]))
 	}

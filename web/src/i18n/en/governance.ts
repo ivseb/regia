@@ -365,7 +365,7 @@ export default {
   "governance.devsecops.nessun_asset_logico_nel_catalogo": "No logical assets in the catalog.",
   "governance.devsecops.nessun_dato": "no data",
   "governance.devsecops.nessun_rilascio_registrato": "No releases recorded.",
-  "governance.devsecops.nessun_rilascio_ricevuto_collega_una": "No releases received: connect a pipeline (docs/devsecops-api.md).",
+  "governance.devsecops.nessun_rilascio_ricevuto_collega_una": "No releases declared by the pipelines. Those planned by hand are in the “Releases” tab.",
   "governance.devsecops.nessun_servizio_per_le_applicazioni": "No services for this asset's applications.",
   "governance.devsecops.nessun_servizio_per_questa_applicazione": "No services for this application.",
   "governance.devsecops.nessun_servizio_ricevuto": "No services received.",

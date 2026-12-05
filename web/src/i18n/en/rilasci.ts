@@ -13,7 +13,7 @@ export default {
   "rilasci.finestra": "Commits from {da} (after version {precedente}) to {a}.",
   "rilasci.finestra_prima": "First release of the service in this environment: all commits up to {a}.",
   "rilasci.elementi": "Items in the release",
-  "rilasci.conteggio": "{n} items · {commit} commits",
+  "rilasci.conteggio": { one: "{count} item · {commit} commits", other: "{count} items · {commit} commits" },
   "rilasci.nessun_elemento": "No commit in this release mentions an item. Commits are linked to items when the message contains the key, for example HL-12; whoever has the \"Release manager\" role can also add them by hand.",
   "rilasci.nascosti": "Plus {n} items you cannot see.",
   "rilasci.continua": "work continues in a later release",

@@ -66,7 +66,7 @@ export function ApplicazioniPage() {
           {envs.length > 1 && <AmbienteScelto env={env} setEnv={setEnv} envs={envs} className="pb-0.5" />}
         </section>
 
-        {autoAll && !mine && <p className="m-0 text-[13px] text-muted" data-testid="tutti-i-team-da-soli">{tr("ambienti.matrice.nessun_tuo_team")}</p>}
+        {autoAll && !mine && !empty && <p className="m-0 text-[13px] text-muted" data-testid="tutti-i-team-da-soli">{tr("ambienti.matrice.nessun_tuo_team")}</p>}
         <ErrorNote error={m.error} />
         {m.isPending && <Loading className="m-0 text-muted" />}
         {d?.truncated && <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="matrice-troncata">{tr("ambienti.matrice.troncata", { n: MAX_SERVIZI })}</p>}

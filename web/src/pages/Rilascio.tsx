@@ -368,7 +368,7 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
       <SectionTitle
         aside={
           <span className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-[12px] text-muted tabular">{t("rilasci.conteggio", { n: d.items.length, commit: d.commits })}</span>
+            <span className="font-mono text-[12px] text-muted tabular">{t("rilasci.conteggio", { count: d.items.length, commit: d.commits })}</span>
             {d.can_manage && open && !adding && (
               <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setAdding(true)} data-testid="aggiungi-elementi">
                 {t("ondata.rilasci.elementi.aggiungi")}

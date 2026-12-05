@@ -224,12 +224,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if len(ids) == 0 {
-		// Matrice vuota: le applicazioni del catalogo senza dati si nominano lo stesso.
-		if fl.Application == "" {
-			if err := s.matrixNoData(ctx, tx, actor, fl, out); err != nil {
-				return nil, err
-			}
-		}
+		// Matrice vuota: le applicazioni senza dati sono già nominate qui sopra.
 		return out, nil
 	}
 	svc := func(id string) *MatrixService { p := at[id]; return &out.Apps[p.app].Services[p.svc] }
@@ -349,6 +344,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // matrixNoData elenca le applicazioni del catalogo che la matrice non mostra perché nessun loro
 // servizio ha un deploy o un'analisi, con gli stessi filtri di team e di ricerca.
 func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter, out *EnvMatrix) error {
+	out.NoData = out.NoData[:0] // chiamata una volta sola; se ripetuta non raddoppia l'elenco
 	shown := []string{}
 	for _, a := range out.Apps {
 		if a.ID != "" {
