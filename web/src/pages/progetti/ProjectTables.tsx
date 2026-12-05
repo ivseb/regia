@@ -164,7 +164,9 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
       {items.length === 0 && <p className="m-0 text-muted">{t("progetti.tables.noMatch")}</p>}
       {items.length > 0 && (
         <>
-          <table className="hidden w-full border-collapse text-[13px] md:table" aria-label={t("progetti.tables.wpList")}>
+          {/* La colonna centrale è stretta accanto al pannello laterale: la tabella scorre qui dentro invece di finirci sotto. */}
+          <div className="hidden min-w-0 overflow-x-auto md:block">
+          <table className="w-full border-collapse text-[13px]" aria-label={t("progetti.tables.wpList")}>
             <thead>
               <tr>
                 <th className={th}>{t("progetti.tables.title")}</th>
@@ -210,6 +212,7 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
               ))}
             </tbody>
           </table>
+          </div>
           <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.tables.wpList")}>
             {items.map((i) => (
               <li key={i.id} className="flex flex-col gap-1.5 border-b border-hair py-3">
