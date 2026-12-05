@@ -77,6 +77,7 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/budget/transfers", inTenant(s.createAllocTransfer))
 	mux.HandleFunc("GET /api/v1/budget/element-allocations", inTenant(s.elementAllocations))
 	mux.HandleFunc("PUT /api/v1/finance/budgets/{id}/allocation", can(rbac.FinanceRead, s.linkBudgetAllocation))
+	s.approvedAmountRoutes(mux) // importo approvato diverso dal presentato (budget_importo.go)
 }
 
 // ---------------------------------------------------------------------

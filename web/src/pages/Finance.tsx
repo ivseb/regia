@@ -473,6 +473,11 @@ function BudgetDetail({ id, ov, onClose, onSelect }: { id: string; ov: FinOvervi
           <Markdown text={d.decision_note} />
         </div>
       )}
+      {(d as Budget & { presented_cents?: number | null }).presented_cents != null && d.status !== "draft" && (
+        <p className="m-0 text-[13px] font-semibold" data-testid="budget-ridotto">
+          {t("budget.importo.reduced", { presented: moneyExact((d as Budget & { presented_cents?: number | null }).presented_cents), approved: moneyExact(d.total_cents) })}
+        </p>
+      )}
       {d.status === "submitted" && (
         <div className="flex flex-col gap-2">
           <BudgetDecider elementKey={d.element_key} requestId={d.approval_request_id} />

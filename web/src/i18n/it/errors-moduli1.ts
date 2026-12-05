@@ -304,4 +304,7 @@ export default {
   "errors.validation.scheda.summary_of_request": "La sintesi è di una richiesta.",
   "errors.validation.scheda.view360_application": "La vista 360 è di un'applicazione.",
   "errors.validation.projects.cr_budget": "Il nuovo budget non può essere negativo.",
+  "errors.validation.finance.approved_amount_not_last": "L'importo approvato si indica nell'ultimo passo dell'approvazione.",
+  "errors.validation.finance.approved_amount_positive": "L'importo approvato deve essere maggiore di zero: per non approvare il budget respingilo.",
+  "errors.validation.finance.approved_amount_over": "L'importo approvato ({approved}) non può superare quello presentato ({presented}).",
 } satisfies Source;

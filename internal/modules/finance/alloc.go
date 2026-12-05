@@ -376,8 +376,10 @@ type Numbers struct {
 	SpentCents       int64 `json:"spent_cents"`
 	ResidualCents    int64 `json:"residual_cents"`
 	ForecastCents    int64 `json:"forecast_cents"`
+	// PendingCents: budget inviati e non ancora decisi sul nodo (e sotto di lui), non ancora impegnati.
+	PendingCents int64 `json:"pending_cents"`
 	// own: impegnato proprio del nodo (budget collegati, ordini, speso), senza i figli
-	ownBudget, ownOrders, ownSpent, ownForecast int64
+	ownBudget, ownOrders, ownSpent, ownForecast, ownPending int64
 }
 
 type Node struct {
@@ -529,6 +531,31 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Budget inviati e non ancora decisi: il dato «in approvazione» del nodo.
+	rows, err = tx.Query(ctx, `
+		select b.allocation_id, coalesce(sum(l.amount_cents), 0)
+		from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+		where b.allocation_id in (select id from budget_allocations where period_id = $1) and b.status = 'submitted' and b.kind <> 'forecast'
+		  and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3))
+		group by b.allocation_id`, p.ID, p.start, p.end)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		var pend int64
+		if err := rows.Scan(&id, &pend); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if n := byID[id]; n != nil {
+			n.ownPending = pend
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	// Consuntivo e ordini: aggregati per mese, mai le singole voci.
 	rows, err = tx.Query(ctx, `
 		select a.id, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0),
@@ -560,15 +587,17 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 	elapsed := now.Sub(p.start).Hours()/24 + 1
 	var calc func(n *Node)
 	calc = func(n *Node) {
-		var kidsAlloc, kidsCommitted, kidsSpent, kidsForecast, kidsOrders int64
+		var kidsAlloc, kidsCommitted, kidsSpent, kidsForecast, kidsOrders, kidsPending int64
 		for _, c := range children[n.ID] {
 			calc(c)
+			kidsPending += c.PendingCents
 			kidsAlloc += c.AllocatedCents
 			kidsCommitted += c.CommittedCents
 			kidsSpent += c.SpentCents
 			kidsForecast += c.ForecastCents
 			kidsOrders += c.OrdersCents
 		}
+		n.PendingCents = n.ownPending + kidsPending
 		n.DistributedCents = kidsAlloc
 		n.ReserveCents = n.AllocatedCents - kidsAlloc
 		if n.Kind == "element" {

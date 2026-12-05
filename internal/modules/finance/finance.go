@@ -59,6 +59,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := New(eng, ap)
 	ap.OnClose(subjectBudget, s.closeBudget)
 	ap.OnClose(subjectTrans, s.closeTransfer)
+	// F84: chi ha preparato il budget non lo approva, nemmeno da sostituto (approval.RegisterPreparers).
+	approval.RegisterPreparers(subjectBudget, `select b.created_by from budgets b where b.approval_request_id = rq.id`)
 	ap.Together(s.togetherNote)
 	eng.Facts(requestType, s.facts)
 	return s

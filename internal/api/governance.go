@@ -199,6 +199,13 @@ func (g govBudgets) ForApproval(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return out, nil
 	}
 	out.HasNode = true
+	// Chi decide ma non apre la finanza vede i numeri del nodo da cui il budget attinge, e solo quelli.
+	if d, err := g.fin.AllocationForDecision(ctx, tx, actor, b.ID); err != nil {
+		return nil, err
+	} else if d != nil {
+		out.Known, out.AllocCents, out.AvailCents, out.OthersCents, out.PendingCents, out.Area = true, d.Allocated, d.Available, d.Others, d.Pending, d.Area
+		return out, nil
+	}
 	res, err := g.fin.ElementAllocations(ctx, tx, finance.ElementAllocationQuery{BudgetID: b.ID})
 	if err != nil {
 		return nil, err

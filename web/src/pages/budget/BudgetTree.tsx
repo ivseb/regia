@@ -298,6 +298,9 @@ function AmountEdit({ node, parent, cur, editing, setEditing, period }: { node: 
 // ---------------------------------------------------------------------
 // Tabella (desktop)
 
+/** Budget inviati e non ancora decisi sul nodo (pending_cents, non ancora nel tipo condiviso). */
+const pendingOf = (n: AllocationNode) => (n as AllocationNode & { pending_cents?: number }).pending_cents ?? 0;
+
 type Common = {
   cur: string;
   writable: boolean;
@@ -366,7 +369,10 @@ function TreeTable({ visible, collapsed, toggle, ...c }: Common & { visible: All
                   <td className="px-2 text-right"><AmountEdit node={n} parent={parent} cur={c.cur} editing={c.editing} setEditing={c.setEditing} period={c.period} /></td>
                   <td className="hidden px-2 text-right font-mono lg:table-cell">{mny(n.distributed_cents, c.cur)}</td>
                   <td className={`px-2 text-right font-mono ${reserve < 0 ? "font-semibold text-danger" : ""} ${preview != null ? "bg-sel" : ""}`} data-col="reserve">{n.kind === "element" ? "—" : mny(reserve, c.cur)}</td>
-                  <td className="px-2 text-right font-mono">{mny(n.committed_cents, c.cur)}</td>
+                  <td className="px-2 text-right font-mono">
+                    {mny(n.committed_cents, c.cur)}
+                    {pendingOf(n) > 0 && <span className="block font-sans text-[11px] font-normal whitespace-nowrap text-muted" data-testid="node-pending">{t("budget.importo.pendingNote", { amount: mny(pendingOf(n), c.cur) })}</span>}
+                  </td>
                   <td className="hidden px-2 text-right font-mono lg:table-cell">{mny(n.spent_cents, c.cur)}</td>
                   <td className={`px-2 text-right font-mono ${n.residual_cents < 0 ? "font-semibold text-danger" : ""}`}>{mny(n.residual_cents, c.cur)}</td>
                   <td className={`hidden px-2 text-right font-mono xl:table-cell ${n.forecast_cents > n.allocated_cents ? "text-flag" : ""}`}>{mny(n.forecast_cents, c.cur)}</td>
@@ -420,7 +426,7 @@ function Cards({ items, focus, setFocus, ...c }: Omit<Common, "byId"> & { items:
         <NodeBar n={n} />
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-[12.5px]">
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.allocated")}</dt><dd className="m-0 font-mono"><AmountEdit node={n} parent={parent} cur={cur} editing={c.editing} setEditing={c.setEditing} period={c.period} /></dd></div>
-          <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.committed")}</dt><dd className="m-0 font-mono">{mny(n.committed_cents, cur)}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.committed")}</dt><dd className="m-0 text-right font-mono">{mny(n.committed_cents, cur)}{pendingOf(n) > 0 && <span className="block font-sans text-[11px] text-muted" data-testid="node-pending">{t("budget.importo.pendingNote", { amount: mny(pendingOf(n), cur) })}</span>}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.residual")}</dt><dd className={`m-0 font-mono ${n.residual_cents < 0 ? "font-semibold text-danger" : ""}`}>{mny(n.residual_cents, cur)}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.reserve")}</dt><dd className="m-0 font-mono">{n.kind === "element" ? "—" : mny(n.reserve_cents, cur)}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted">{t("budget.col.spent")}</dt><dd className="m-0 font-mono">{mny(n.spent_cents, cur)}</dd></div>

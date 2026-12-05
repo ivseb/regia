@@ -38,7 +38,14 @@ func (s *Server) approvalStepBudget(w http.ResponseWriter, r *http.Request, p *a
 			return engine.ErrNotFound
 		}
 		out, err = s.fin.BudgetForApproval(r.Context(), tx, actor, reqID)
-		return err
+		if err != nil {
+			return err
+		}
+		// «Importo approvato»: lo indica chi decide l'ultimo passo (finance.SetApprovedAmount, G9).
+		if _, _, last, derr := s.approvals.DecidingLastStep(r.Context(), tx, actor, r.PathValue("id")); derr == nil {
+			out.CanSetAmount = last && out.Budget.Status == "submitted"
+		}
+		return nil
 	})
 	if err != nil {
 		s.engineError(w, r, err)

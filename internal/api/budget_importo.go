@@ -1,0 +1,32 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/finance"
+	"regia/internal/platform/auth"
+)
+
+// Approvare un importo diverso (G9; internal/modules/finance/importo.go):
+//
+//	PUT /api/v1/approvals/steps/{id}/approved-amount  {approved_cents} → {presented_cents, approved_cents}
+//
+// Da chiamare prima della decisione dell'ULTIMO passo; vale solo per chi può decidere quel passo. Un importo nullo o
+// uguale al presentato toglie l'indicazione; più alto del presentato è rifiutato.
+func (s *Server) approvedAmountRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("PUT /api/v1/approvals/steps/{id}/approved-amount", inTenant(s.setApprovedAmount))
+}
+
+func (s *Server) setApprovedAmount(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		ApprovedCents *int64 `json:"approved_cents"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	budgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.ApprovedAmount, error) {
+		return s.fin.SetApprovedAmount(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.ApprovedCents)
+	})
+}

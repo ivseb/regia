@@ -301,4 +301,7 @@ export default {
   "errors.validation.scheda.summary_of_request": "The summary belongs to a request.",
   "errors.validation.scheda.view360_application": "The 360 view belongs to an application.",
   "errors.validation.projects.cr_budget": "The new budget cannot be negative.",
+  "errors.validation.finance.approved_amount_not_last": "The approved amount is set in the last step of the approval.",
+  "errors.validation.finance.approved_amount_positive": "The approved amount must be greater than zero: to not approve the budget, reject it.",
+  "errors.validation.finance.approved_amount_over": "The approved amount ({approved}) cannot exceed the submitted one ({presented}).",
 } satisfies Translation<typeof it>;

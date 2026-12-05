@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -382,8 +384,8 @@ const (
 	ExcludedDecided   = "decided"   // ha deciso un altro passo
 )
 
-// excludedSQL: chi non può decidere il passo $1, con il motivo.
-const excludedSQL = `
+// excludedBase: chi non può decidere il passo $1, con il motivo.
+const excludedBase = `
 	select rq.requested_by, 'requested' from approval_steps st
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 	where st.id = $1 and rq.requested_by is not null
@@ -391,6 +393,43 @@ const excludedSQL = `
 	select o.decided_by, 'decided' from approval_steps st
 	join approval_steps o on o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
 	where st.id = $1 and o.decided_by is not null and o.meeting_id is null and o.decision not in ('pending', 'skipped')`
+
+// Preparatori (F84): chi ha preparato l'oggetto della richiesta non lo approva, nemmeno da sostituto, come chi
+// l'ha inviata. Il modulo del soggetto registra una query che, dato l'id della richiesta (rq.id), restituisce
+// i membri che l'hanno preparato; il motivo è lo stesso della separazione dei compiti.
+var (
+	preparersMu  sync.RWMutex
+	preparersSQL = map[string]string{}
+)
+
+// RegisterPreparers registra, per un soggetto, la query dei preparatori: una colonna (member id) e il riferimento
+// «rq.id» alla richiesta, per esempio `select b.created_by from budgets b where b.approval_request_id = rq.id`.
+func RegisterPreparers(subject, sql string) {
+	preparersMu.Lock()
+	defer preparersMu.Unlock()
+	preparersSQL[subject] = sql
+}
+
+// excludedQuery è excludedBase più i preparatori dei soggetti registrati.
+func excludedQuery() string {
+	preparersMu.RLock()
+	defer preparersMu.RUnlock()
+	q := excludedBase
+	subjects := make([]string, 0, len(preparersSQL))
+	for k := range preparersSQL {
+		subjects = append(subjects, k)
+	}
+	sort.Strings(subjects)
+	for _, k := range subjects {
+		q += `
+	union all
+	select p.member_id, 'requested' from approval_steps st
+	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.subject = '` + strings.ReplaceAll(k, "'", "''") + `'
+	cross join lateral (` + preparersSQL[k] + `) p(member_id)
+	where st.id = $1 and p.member_id is not null`
+	}
+	return q
+}
 
 // excludedWhy dice perché il membro non può decidere il passo ("" = non è escluso).
 func excludedWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (string, error) {
@@ -407,7 +446,7 @@ func excludedWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (strin
 		return "", nil
 	}
 	var why string
-	err := tx.QueryRow(ctx, `select x.why from (`+excludedSQL+`) x(member_id, why) where x.member_id = $2
+	err := tx.QueryRow(ctx, `select x.why from (`+excludedQuery()+`) x(member_id, why) where x.member_id = $2
 		order by x.why = 'decided' desc limit 1`, stepID, memberID).Scan(&why)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

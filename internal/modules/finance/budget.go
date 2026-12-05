@@ -48,6 +48,10 @@ type Budget struct {
 	AllocationAuto bool `json:"allocation_auto"`
 	// LastOutcome: come si è chiusa l'ultima richiesta di una bozza: rejected | deferred | withdrawn (vuoto per una bozza nuova).
 	LastOutcome *string `json:"last_outcome"`
+	// PresentedCents: il totale presentato, se l'approvazione lo ha ridotto (G9); il totale del budget è quello approvato.
+	PresentedCents *int64 `json:"presented_cents"`
+	// ApprovedTargetCents: l'importo che chi chiude la catena ha indicato prima di decidere (importo.go); vale solo con la richiesta in attesa.
+	ApprovedTargetCents *int64 `json:"approved_target_cents"`
 }
 
 // Line è una riga del budget: categoria, centro di costo, fonte, periodo (mese) e importo
@@ -86,7 +90,8 @@ const budgetSelect = `
 	       exists (select 1 from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and (l.id = t.from_line_id or l.id = t.to_line_id)
 	               where l.budget_id = b.id and t.status = 'pending'),
 	       b.allocation_id, b.allocation_auto,
-	       case when b.status = 'draft' then case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end
+	       case when b.status = 'draft' then case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end,
+	       b.presented_cents, case when b.status = 'submitted' then b.approved_target_cents end
 	from budgets b
 	join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -99,7 +104,7 @@ func scanBudgets(rows pgx.Rows) ([]Budget, error) {
 		var b Budget
 		err := r.Scan(&b.ID, &b.ElementID, &b.ElementKey, &b.ElementTitle, &b.FiscalYearID, &b.FiscalYear, &b.Kind, &b.Version, &b.Status,
 			&b.Note, &b.DecisionNote, &b.BasedOnID, &b.TotalCents, &b.EffectiveCents, &b.ApprovalID, &b.ApprovalStatus, &b.ApprovedBy,
-			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto, &b.LastOutcome)
+			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto, &b.LastOutcome, &b.PresentedCents, &b.ApprovedTargetCents)
 		return b, err
 	})
 	if out == nil {
@@ -500,7 +505,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update budgets set submitted_at = now(), decision_note = null where id = $1", b.ID); err != nil {
+	if _, err := tx.Exec(ctx, "update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null where id = $1", b.ID); err != nil {
 		return nil, err
 	}
 	if b.Kind != "forecast" {
@@ -581,12 +586,15 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	switch outcome {
 	case "approved", "approved_with_conditions":
+		if err := s.applyApprovedTarget(ctx, tx, actor, id, reqID); err != nil {
+			return err
+		}
 		if err := s.approve(ctx, tx, actor, id); err != nil {
 			return err
 		}
 		return s.closeTogether(ctx, tx, actor, id) // una catena sola (catena.go)
 	}
-	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2 where id = $1", id, nullable(comment)); err != nil {
+	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1", id, nullable(comment)); err != nil {
 		return err
 	}
 	if outcome == "cancelled" { // ritirata da chi l'aveva inviata (approval.Service.Withdraw)
@@ -604,6 +612,8 @@ type BudgetReview struct {
 	Previous *Budget `json:"previous"`
 	// Changes: per categoria, il totale prima e dopo (solo le categorie che cambiano).
 	Changes []BudgetChange `json:"changes"`
+	// CanSetAmount: chi guarda decide l'ultimo passo e può indicare un importo approvato più basso (importo.go).
+	CanSetAmount bool `json:"can_set_amount"`
 }
 
 // BudgetChange è la differenza di una categoria tra la versione precedente e quella in decisione.
