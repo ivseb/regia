@@ -1,10 +1,10 @@
 // Importo approvato diverso dal presentato (G9), «in approvazione» nell'albero «Budget per area» e avviso «In
 // approvazione da altri» alla creazione di un budget: i dati si preparano via API, le schermate si guardano a 1400 e
-// a 375 px (gli screenshot sono in /private/tmp/claude-501/s/570075845885/scratchpad/voltaria-g/).
+// a 375 px (gli screenshot vanno in test-results/schermate/voltaria-g/).
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
 
-const SHOTS = "/private/tmp/claude-501/s/570075845885/scratchpad/voltaria-g";
+const SHOTS = "test-results/schermate/voltaria-g";
 
 const usedYears = new Set<number>();
 function freshYear() {

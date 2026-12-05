@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, scegli, uniq } from "./fixtures";
 
-const SHOTS = "/private/tmp/claude-501/s/570075845885/scratchpad/voltaria-e";
+const SHOTS = "test-results/schermate/voltaria-e";
 const MOBILE = { width: 375, height: 812 };
 const DESKTOP = { width: 1400, height: 900 };
 

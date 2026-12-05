@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, scegli, uniq } from "./fixtures";
 
-const SHOTS = "/private/tmp/claude-501/s/570075845885/scratchpad/voltaria-f";
+const SHOTS = "test-results/schermate/voltaria-f";
 
 async function foto(page: Page, nome: string, el?: ReturnType<Page["locator"]>) {
   for (const [w, h] of [[1400, 900], [375, 800]] as const) {

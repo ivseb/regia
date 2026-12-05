@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { expectNoHorizontalScroll, login } from "./fixtures";
 
 const NAV = "Navigazione principale";
-const SHOTS = process.env.E2E_SHOTS ?? "/private/tmp/claude-501/s/570075845885/scratchpad/voltaria-c";
+const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-c";
 
 test("il revisore trova Richieste, Portafoglio, Progetti e Finanza e budget, in sola lettura", async ({ page }) => {
   await login(page, "revisore");

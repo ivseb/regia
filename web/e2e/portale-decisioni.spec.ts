@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, uniq } from "./fixtures";
 
-const SHOTS = process.env.E2E_SHOTS ?? "/private/tmp/claude-501/s/570075845885/scratchpad/voltaria-c";
+const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-c";
 
 async function foto(page: Page, nome: string) {
   mkdirSync(SHOTS, { recursive: true });
