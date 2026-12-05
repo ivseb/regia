@@ -174,6 +174,9 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
   const orig = useRef(initial);
   const title = field ? fieldTitle(field) : initial.field;
   const date = isDate(field);
+  // Nelle proposte del filtro per tipo il nome del tipo, non la chiave tecnica (business_request).
+  const tn = useTypeNames();
+  const isTypeField = ["tipo", "type"].includes(initial.field.toLowerCase());
 
   useEffect(() => {
     const out = (e: MouseEvent) => !box.current?.contains(e.target as Node) && onClose();
@@ -302,7 +305,7 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
             <li key={s.kind + s.label}>
               <label className="flex cursor-pointer items-center gap-2 border-b border-hair px-3 py-1.5 last:border-b-0 hover:bg-sel/60">
                 <input type="checkbox" checked={has(v)} onChange={() => toggle(v)} />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.label}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{isTypeField ? tn.name(unquote(v), s.label) : s.label}</span>
                 {s.detail && <span className="max-w-[40%] text-right text-[11.5px] [overflow-wrap:anywhere] text-muted">{s.detail}</span>}
               </label>
             </li>

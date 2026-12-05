@@ -15,6 +15,7 @@ import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { RipristinaValori } from "../casa/ripristino";
 import { restoredNote } from "../casa/UltimeModifiche";
+import { useTypeNames } from "../typesApi";
 import { detailLines, entityText, type AuditEntities } from "../casa/auditFrasi";
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
@@ -185,6 +186,7 @@ export function AuditLog() {
 }
 
 function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem; actor?: string; onEntity: () => void; restorable?: boolean; entities: AuditEntities }) {
+  const tn = useTypeNames();
   const t = useT();
   const [open, setOpen] = useState(false);
   const payload = Object.keys(it.payload ?? {}).length > 0;
@@ -200,7 +202,7 @@ function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem
         {it.entity_id && (
           <button type="button" className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent" title={t("configurazione.audit.mostraSoloQuestaEntita")} onClick={onEntity}>
             {entityText(it.entity_type, it.entity_id, entities)}
-            <span className="text-muted/70"> · {it.entity_type}</span>
+            <span className="text-muted/70"> · {tn.name(it.entity_type, it.entity_type)}</span>
           </button>
         )}
         {payload && (

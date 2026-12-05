@@ -188,7 +188,7 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
               <span className="text-muted">{tr("lavoro.teamspage.days", { days: fmtH(t.capacity_days) })}</span>
             </>
           ) : (
-            <span className="text-muted">{tr("lavoro.teamspage.noPeople")}</span>
+            <span className="text-muted">{t.lead_id || t.lead ? tr("shell.ritocchi.team.soloReferente") : tr("lavoro.teamspage.noPeople")}</span>
           )}
         </span>
       </div>

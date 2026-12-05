@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type NewRequest as NewRequestBody } from "../api";
-import { PageHeader } from "../shell";
+import { PageHeader, useMe } from "../shell";
 import { DRIVERS, ErrorNote, mainPath, useInvioUnico } from "../ui";
 import { fieldsApi } from "../fieldsApi";
 import { useTypeNames } from "../typesApi";
@@ -31,6 +31,10 @@ export function NewRequest() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const tn = useTypeNames();
+  // Il server crea una richiesta solo con element.write o portal.submit: senza, una pagina che lo dice.
+  const me = useMe();
+  const perms = me.data?.active_tenant?.permissions;
+  const canCreate = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
   const [f, setF] = useState({
     title: "", description: "", sponsor_id: "", business_owner_id: "", requesting_unit_id: "", driver: "",
     is_mandatory: false, regulatory_deadline: "", desired_date: "",
@@ -78,6 +82,15 @@ export function NewRequest() {
   function submit(e: FormEvent) {
     e.preventDefault();
     create.mutate();
+  }
+
+  if (!canCreate) {
+    return (
+      <>
+        <PageHeader path={t("lavoro.newrequest.path")} title={tn.create("business_request", t("lavoro.newrequest.typeFallback"))} />
+        <p role="status" className="m-0 max-w-[70ch] px-4 text-muted md:px-7">{t("shell.ritocchi.nonPuoiCreareRichieste")}</p>
+      </>
+    );
   }
 
   return (

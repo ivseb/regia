@@ -49,7 +49,11 @@ function Steps({ step, steps, phase }: { step: number; steps: number; phase: str
 export function PortalHome() {
   const t = useT();
   const me = useMe().data;
-  const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal });
+  // Il server apre il portale a chi può scrivere o ha portal.submit: un Lettore non può aprire richieste, ma può
+  // dover decidere su quelle di altri («Da decidere» usa la posta delle approvazioni, aperta a tutti).
+  const perms = me?.active_tenant?.permissions;
+  const canSubmit = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
+  const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: canSubmit });
   const p = portal.data;
   const first = me?.display_name.split(/\s+/)[0] ?? "";
   return (
@@ -65,6 +69,12 @@ export function PortalHome() {
       </PortalHeader>
       <div className="flex max-w-4xl flex-col gap-9 px-4 pb-12 md:px-7">
         <ErrorNote error={portal.error} />
+        {!canSubmit && (
+          <section className="flex max-w-[70ch] flex-col gap-1" aria-label={t("shell.ritocchi.portale.soloLettura.title")} data-testid="portale-solo-lettura">
+            <h2 className="m-0 text-[17px] font-bold">{t("shell.ritocchi.portale.soloLettura.title")}</h2>
+            <p className="m-0 text-muted">{t("shell.ritocchi.portale.soloLettura.testo")}</p>
+          </section>
+        )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto (verifica Voltaria, G8). */}
         <DaDecidereHome />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}

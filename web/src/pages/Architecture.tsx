@@ -11,6 +11,7 @@ import { workApi } from "../workApi";
 import { EaTabLinks } from "./ea/tabs";
 import { useTypeNames } from "../typesApi";
 import { tr } from "../i18n/core";
+import { useNorme } from "../norme";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
 import { CreateAssistant } from "./CreateAssistant";
@@ -259,6 +260,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
 }
 
 function NewApplication() {
+  const norme = useNorme();
   const tn = useTypeNames();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -322,7 +324,7 @@ function NewApplication() {
       </div>
       <label className="flex items-center gap-2 pb-2">
         <input type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
-        <span>{tr("governance.architecture.funzione_critica_dora")}</span>
+        <span>{norme.dora ? tr("governance.architecture.funzione_critica_dora") : tr("shell.ritocchi.funzioneCritica")}</span>
       </label>
       <button className="btn btn-primary" disabled={create.isPending}>{tr("governance.architecture.crea")}</button>
       <button type="button" className="btn" onClick={() => setOpen(false)}>{tr("governance.compliance.annulla")}</button>

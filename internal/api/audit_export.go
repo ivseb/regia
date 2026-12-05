@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"net/http"
@@ -26,6 +27,7 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	var items []auditEntry
 	var actors map[string]string
+	var elems map[string][2]string
 	truncated := false
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var before *int64
@@ -58,7 +60,10 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			}
 		}
 		var err error
-		actors, err = auditActors(r.Context(), tx, items)
+		if actors, err = auditActors(r.Context(), tx, items); err != nil {
+			return err
+		}
+		elems, err = auditElements(r.Context(), tx, items)
 		return err
 	})
 	if err != nil {
@@ -72,7 +77,7 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	_, _ = w.Write([]byte("\xEF\xBB\xBF")) // BOM: Excel legge l'UTF-8
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"seq", "data", "azione", "tipo_oggetto", "id_oggetto", "autore", "dettagli"})
+	_ = cw.Write([]string{"seq", "data", "azione", "tipo_oggetto", "id_oggetto", "autore", "dettagli", "chiave_oggetto", "titolo_oggetto"})
 	for _, it := range items {
 		who := ""
 		if it.ActorMemberID != nil {
@@ -83,7 +88,8 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			id = *it.EntityID
 		}
 		detail, _ := json.Marshal(it.Payload)
-		_ = cw.Write([]string{strconv.FormatInt(it.Seq, 10), it.At.Format(time.RFC3339), csvCellSafe(it.Action), csvCellSafe(it.EntityType), id, csvCellSafe(who), csvCellSafe(string(detail))})
+		el := elems[id] // chiave e titolo, quando l'oggetto è un elemento visibile a chi esporta
+		_ = cw.Write([]string{strconv.FormatInt(it.Seq, 10), it.At.Format(time.RFC3339), csvCellSafe(it.Action), csvCellSafe(it.EntityType), id, csvCellSafe(who), csvCellSafe(string(detail)), csvCellSafe(el[0]), csvCellSafe(el[1])})
 	}
 	cw.Flush()
 }
@@ -94,4 +100,38 @@ func csvCellSafe(s string) string {
 		return "'" + s
 	}
 	return s
+}
+
+// auditElements risolve gli identificativi degli oggetti che sono elementi (id -> chiave e titolo): il CSV li
+// affianca all'UUID. Gli oggetti di altro tipo, o non visibili a chi esporta, restano senza chiave né titolo.
+func auditElements(ctx context.Context, tx pgx.Tx, items []auditEntry) (map[string][2]string, error) {
+	ids := []string{}
+	seen := map[string]bool{}
+	for _, it := range items {
+		if it.EntityID != nil && !seen[*it.EntityID] {
+			seen[*it.EntityID] = true
+			ids = append(ids, *it.EntityID)
+		}
+	}
+	out := map[string][2]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	// Un identificativo che non è un UUID non è un elemento: il cast si fa solo su quelli ben formati.
+	valid := ids[:0:0]
+	for _, id := range ids {
+		if len(id) == 36 {
+			valid = append(valid, id)
+		}
+	}
+	rows, err := tx.Query(ctx, "select id::text, coalesce(ref, ''), title from elements where id::text = any($1)", valid)
+	if err != nil {
+		return nil, err
+	}
+	var id, key, title string
+	_, err = pgx.ForEachRow(rows, []any{&id, &key, &title}, func() error {
+		out[id] = [2]string{key, title}
+		return nil
+	})
+	return out, err
 }

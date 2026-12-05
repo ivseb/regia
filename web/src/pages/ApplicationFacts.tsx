@@ -6,6 +6,7 @@
 // - G32: «Dati» è una scelta guidata (DatiApplicazione.tsx).
 // - F19: i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
 // - Fornitori delegati: «Affidata a Nordsoft fino al 30/06/2027» (fornitori/AffidataA.tsx).
+import { useNorme } from "../norme";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -118,6 +119,7 @@ export function ApplicationFacts({ app }: { app: App }) {
 
 function EditApplication({ app, full, focus, onClose }: { app: App; full: boolean; focus: string; onClose: (saved: boolean) => void }) {
   const t = useT();
+  const norme = useNorme();
   const qc = useQueryClient();
   const rto0 = splitMinutes(app.rto_minutes);
   const rpo0 = splitMinutes(app.rpo_minutes);
@@ -244,7 +246,7 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
       </label>
       <label className="flex items-center gap-2 self-end pb-2">
         <input id="app-critica" type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
-        <span>{t("applicazione.critical")}</span>
+        <span>{norme.dora ? t("applicazione.critical") : t("shell.ritocchi.funzioneCritica")}</span>
       </label>
       <div className="sm:col-span-2">
         <DataKindsPicker value={f.data} onChange={(v) => setF({ ...f, data: v })} disabled={!full} />

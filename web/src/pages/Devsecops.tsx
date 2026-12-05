@@ -4,6 +4,7 @@
 // - DevsecopsPage: /devsecops, il portafoglio;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
+import { useNorme } from "../norme";
 import { EtichettaCritica } from "../EtichettaCritica";
 import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
@@ -605,6 +606,7 @@ export function DevsecopsPage() {
 }
 
 function AssetsTable({ assets, narrow }: { assets: Overview["assets"]; narrow: boolean }) {
+  const norme = useNorme();
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.per_asset")}>
       <SectionTitle>{tr("governance.devsecops.per_asset")}</SectionTitle>
@@ -632,7 +634,7 @@ function AssetsTable({ assets, narrow }: { assets: Overview["assets"]; narrow: b
                   ) : (
                     <span className="font-medium text-muted">{a.name}</span>
                   )}
-                  {a.dora && <EtichettaCritica className="ml-2" title={tr("governance.devsecops.supporta_una_funzione_essenziale_o")} />}
+                  {a.dora && <EtichettaCritica className="ml-2" title={norme.dora ? tr("governance.devsecops.supporta_una_funzione_essenziale_o") : tr("common.criticaTitle")} />}
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular" title={tr("governance.devsecops.sulla_pipeline_su", { on_pipeline: a.on_pipeline, services: a.services })}>
                   {a.on_pipeline}<span className="text-muted">/{a.services}</span>

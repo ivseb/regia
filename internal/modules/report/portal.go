@@ -629,17 +629,19 @@ type Action struct {
 
 // PortalRequest: solo le richieste del membro (segnalatore o richiedente).
 func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*PortalRequest, error) {
-	if !canPortal(actor) {
-		return nil, engine.ErrForbidden
-	}
+	// Chi non può aprire richieste (il Lettore) non ha richieste «sue» nel portale, ma se deve decidere un passo
+	// di approvazione la richiesta la apre comunque: sotto, solo dal lato di chi decide.
+	portale := canPortal(actor)
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
 	var mine, onlyDecides bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+	if portale {
+		if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $2 and t.portal_enabled and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
-		return nil, err
+			return nil, err
+		}
 	}
 	// Anche chi deve decidere (o ha deciso) un passo di approvazione sulla richiesta, come lo sponsor che non
 	// l'ha aperta, la apre dal portale: ci trova il riquadro «Tocca a te decidere» (verifica Voltaria, G8), e
@@ -654,6 +656,9 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 		if !mine {
+			if !portale {
+				return nil, engine.ErrForbidden
+			}
 			return nil, engine.ErrNotFound
 		}
 		onlyDecides = true

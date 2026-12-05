@@ -96,6 +96,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
       type="button"
       className={`btn touch-44 ${primary ? "btn-primary" : ""}`}
       disabled={decide.isPending || (d !== "approved" && needText)}
+      aria-describedby={d !== "approved" && needText ? `portale-nota-${item.step_id}` : undefined}
       onClick={() => decide.mutate(d)}
     >
       {label}
@@ -130,6 +131,9 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
             {go("deferred", t("portale.decisioni.defer"))}
             {go("rejected", t("portale.decisioni.reject"))}
           </div>
+          {needText && (
+            <p id={`portale-nota-${item.step_id}`} className="m-0 text-[12.5px] text-muted" data-testid="portale-nota-motivo">{t("shell.ritocchi.portale.serveNota")}</p>
+          )}
           <ErrorNote error={decide.error} />
         </>
       ) : (

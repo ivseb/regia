@@ -95,7 +95,7 @@ func TestSeduteContestoDelPunto(t *testing.T) {
 func TestRegistroAuditEsportaCSV(t *testing.T) {
 	c := newComitatiEnv(t, "auexp")
 	code, h, body := c.admin.get("/api/v1/audit/export")
-	if code != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(string(body), "seq,data,azione,tipo_oggetto") {
+	if code != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(string(body), "seq,data,azione,tipo_oggetto") || !strings.Contains(string(body), "chiave_oggetto,titolo_oggetto") {
 		t.Fatalf("esportazione: %d %s\n%s", code, h.Get("Content-Type"), body)
 	}
 	all := strings.Count(string(body), "\n")

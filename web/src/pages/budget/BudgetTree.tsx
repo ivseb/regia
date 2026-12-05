@@ -85,6 +85,9 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
   const t = useT();
   const qc = useQueryClient();
   const phone = useMedia("(max-width: 767px)");
+  // Il server accetta un trasferimento da chi è della finanza o gestisce un'area (non lo sa il client): chi è
+  // in sola lettura (il revisore) non vede il modulo.
+  const canRequestTransfer = finance || (useMe().data?.active_tenant?.permissions ?? []).includes("element.write");
   const tree = useQuery({ queryKey: ["budget", "tree", period.id], queryFn: () => budgetApi.tree(period.id) });
   const items = tree.data?.items ?? [];
   const [selected, setSelected] = useState<{ id: string; tab: Tab } | null>(null);
@@ -111,6 +114,7 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
     }
     return out;
   }, [items, collapsed]);
+  const canTransfer = (n: AllocationNode) => n.kind !== "root" && period.status !== "closed" && (canRequestTransfer || n.can_allocate || n.can_edit);
   const writable = period.status === "planning" || period.status === "open" || (period.status === "closing" && finance);
   const sel = selected ? byId.get(selected.id) : undefined;
   const pick = (n: AllocationNode, tab: Tab) => setSelected(selected?.id === n.id && selected.tab === tab ? null : { id: n.id, tab });
@@ -122,7 +126,7 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
     const tabs: [Tab, string, boolean][] = [
       ["history", t("budget.tab.history"), true],
       ["distribute", t("budget.tab.distribute"), n.can_allocate && n.kind !== "element" && writable],
-      ["transfer", t("budget.tab.transfer"), n.kind !== "root" && period.status !== "closed"],
+      ["transfer", t("budget.tab.transfer"), canTransfer(n)],
       ["add", t("budget.tab.add"), n.can_allocate && n.kind !== "element" && writable],
       ["budgets", t("budget.tab.budgets"), n.kind === "element"],
       ["details", t("budget.tab.details"), n.can_edit || finance],
@@ -174,13 +178,14 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
       {items.length > 0 && (
         <section aria-label={t("budget.tree.title")} className="flex flex-col gap-2">
           {phone ? (
-            <Cards items={items} byId={byId} focus={focus} setFocus={setFocus} cur={cur} writable={writable} editing={editing} setEditing={setEditing} period={period} panel={panel} pick={pick} selected={selected} />
+            <Cards items={items} byId={byId} focus={focus} setFocus={setFocus} cur={cur} writable={writable} canTransfer={canTransfer} editing={editing} setEditing={setEditing} period={period} panel={panel} pick={pick} selected={selected} />
           ) : (
             <TreeTable
               visible={visible}
               byId={byId}
               cur={cur}
               writable={writable}
+              canTransfer={canTransfer}
               editing={editing}
               setEditing={setEditing}
               collapsed={collapsed}
@@ -304,6 +309,7 @@ const pendingOf = (n: AllocationNode) => (n as AllocationNode & { pending_cents?
 type Common = {
   cur: string;
   writable: boolean;
+  canTransfer: (n: AllocationNode) => boolean;
   editing: Edit | null;
   setEditing: (e: Edit | null) => void;
   period: BudgetPeriod;
@@ -382,7 +388,7 @@ function TreeTable({ visible, collapsed, toggle, ...c }: Common & { visible: All
                       {n.can_allocate && n.kind !== "element" && c.writable && (
                         <button className="touch-44 text-accent underline" aria-label={t("budget.act.distributeOf", { name: n.label })} onClick={() => c.pick(n, "distribute")}>{t("budget.act.distribute")}</button>
                       )}
-                      {n.kind !== "root" && c.period.status !== "closed" && (
+                      {c.canTransfer(n) && (
                         <button className="touch-44 text-accent underline" aria-label={t("budget.act.transferOf", { name: n.label })} onClick={() => c.pick(n, "transfer")}>{t("budget.act.transfer")}</button>
                       )}
                       <button className="touch-44 text-muted underline hover:text-fg" aria-label={t("budget.act.moreOf", { name: n.label })} onClick={() => c.pick(n, n.can_allocate && n.kind !== "element" && c.writable ? "add" : "details")}>{t("budget.act.more")}</button>
@@ -438,7 +444,7 @@ function Cards({ items, focus, setFocus, ...c }: Omit<Common, "byId"> & { items:
           {n.can_allocate && n.kind !== "element" && c.writable && (
             <button className="touch-44 text-accent underline" aria-label={t("budget.act.distributeOf", { name: n.label })} onClick={() => c.pick(n, "distribute")}>{t("budget.act.distribute")}</button>
           )}
-          {n.kind !== "root" && c.period.status !== "closed" && (
+          {c.canTransfer(n) && (
             <button className="touch-44 text-accent underline" aria-label={t("budget.act.transferOf", { name: n.label })} onClick={() => c.pick(n, "transfer")}>{t("budget.act.transfer")}</button>
           )}
           <button className="touch-44 text-muted underline" aria-label={t("budget.act.moreOf", { name: n.label })} onClick={() => c.pick(n, n.can_allocate && n.kind !== "element" && c.writable ? "add" : "details")}>{t("budget.act.more")}</button>

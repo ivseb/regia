@@ -1,5 +1,6 @@
 // Schede di dettaglio di rischio, incidente e fornitore ICT nella pagina dell'elemento
 // (piano, passo 20). Si caricano solo per questi tipi.
+import { useNorme } from "../norme";
 import { EntitySelect, Select } from "../select";
 import { useReadOnlyGate } from "../fields";
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -985,6 +986,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
 // Fornitore ICT
 
 function ProviderDetail({ refKey }: { refKey: string }) {
+  const norme = useNorme();
   const view = useQuery({ queryKey: ["risk", "provider", refKey], queryFn: () => riskApi.provider(refKey) });
   const p0 = useReadOnlyGate(view.data);
   const [editing, setEditing] = useState(false);
@@ -996,7 +998,7 @@ function ProviderDetail({ refKey }: { refKey: string }) {
       <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.il_fornitore")}>
         <SectionTitle aside={<Edit on={p.can.edit && !editing} onClick={() => setEditing(true)} />}>{tr("governance.riskdetail.il_fornitore")}</SectionTitle>
         {p.critical && (
-          <p className="m-0 self-start border border-flag px-2 py-0.5 text-[12.5px] font-semibold text-flag">{tr("governance.riskdetail.fornitore_critico_dora", { critical_reason: p.critical_reason })}</p>
+          <p className="m-0 self-start border border-flag px-2 py-0.5 text-[12.5px] font-semibold text-flag">{norme.dora ? tr("governance.riskdetail.fornitore_critico_dora", { critical_reason: p.critical_reason }) : tr("shell.ritocchi.fornitoreCritico", { critical_reason: p.critical_reason })}</p>
         )}
         {editing ? (
           <ProviderForm p={p} refKey={refKey} onDone={() => setEditing(false)} />

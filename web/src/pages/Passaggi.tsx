@@ -23,9 +23,8 @@ type Gate = GateResult & { warning?: boolean; remedy?: Remedy | null };
 const warningsOf = (tv: Passaggio) => (tv.gates as Gate[]).filter((g) => g.warning);
 const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 0;
 
-// Nel rischio «Valutato» e «In trattamento» cambiano come lo si governa: prima si chiede conferma, con
-// una nota facoltativa che resta nella cronologia.
-const RISK_NOTE_STEPS = ["Valutato", "In trattamento"];
+// Nel rischio ogni passaggio di fase (valutazione, avvio e fine del trattamento, chiusura) chiede prima
+// conferma, con una nota facoltativa che resta nella cronologia.
 
 /** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
 function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
@@ -74,7 +73,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
     setNote(false);
     if (t.blocked.length > 0 && t.can_override) return setPending({ ...t, force: true, comment_required: true });
     if (needsConfirm(t) || t.comment_required) return setPending(t);
-    if (detail.element.type === "risk" && RISK_NOTE_STEPS.includes(t.to)) return setNote(true), setPending(t);
+    if (detail.element.type === "risk") return setNote(true), setPending(t);
     run.mutate(t);
   };
   if (list.length === 0 && others.length === 0) return null;

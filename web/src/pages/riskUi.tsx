@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Band, Cell, Matrix, Ref, Score, Tone } from "../riskApi";
 import { tr } from "../i18n/core";
+import { EtichettaCritica } from "../EtichettaCritica";
+import { useNorme } from "../norme";
 import { loc } from "../i18n/format";
 import { moneyExact } from "../money";
 
@@ -227,6 +229,7 @@ export function Facts({ children }: { children: ReactNode }) {
 
 /** Elenco di elementi collegati con chiave e titolo; on Remove mostra "scollega". */
 export function RefList({ items, empty, onRemove, busy }: { items: Ref[]; empty: string; onRemove?: (r: Ref) => void; busy?: boolean }) {
+  const norme = useNorme();
   if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{empty}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
@@ -239,9 +242,7 @@ export function RefList({ items, empty, onRemove, busy }: { items: Ref[]; empty:
             {r.title}
             <span className="text-muted"> · {r.type_name}</span>
             {r.critical && (
-              <span className="ml-1.5 border border-flag px-1 text-[10.5px] font-semibold text-flag" title={tr("governance.riskui.supporta_una_funzione_critica_o")}>
-                DORA
-              </span>
+              <EtichettaCritica className="ml-1.5" title={norme.dora ? tr("governance.riskui.supporta_una_funzione_critica_o") : tr("common.criticaTitle")} />
             )}
           </span>
           <span className="shrink-0 text-[12px] text-muted">{r.state}</span>
