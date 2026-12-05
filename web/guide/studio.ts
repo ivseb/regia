@@ -251,7 +251,7 @@ export class Studio {
     writeFileSync(concat, list);
     mkdirSync(OUT, { recursive: true });
     const base = join(OUT, `${this.id}.${this.lang}`);
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=30,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
     // Copertina: un fotogramma poco dopo il cartello d'apertura, quando si vede il prodotto.
     const poster = this.frames.find((f) => f.at - this.t0 > (this.cues[0]?.to ?? 0) + 1500) ?? this.frames.at(-1)!;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", poster.file, "-vf", "scale=1280:720:flags=lanczos", "-q:v", "3", `${base}.jpg`]);
