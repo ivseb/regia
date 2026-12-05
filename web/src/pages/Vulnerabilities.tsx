@@ -51,6 +51,7 @@ import type { CVEFilters } from "../vulnApi";
 import { ALL_ENVS, AmbienteScelto, useAmbiente } from "../ambienti";
 import { PerAmbiente } from "./vulnerabilita/PerAmbiente";
 import { NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
+import { ChiPuoFarlo } from "./ChiPuoFarlo";
 
 // ---------------------------------------------------------------------
 // Numeri in alto
@@ -1084,6 +1085,8 @@ export function VulnerabilitiesPage() {
             {!perRimedio && <>
             <ErrorNote error={list.error} />
             {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
+            {/* Chi vede le vulnerabilità senza poterle prendere in carico: chi lo fa e a chi chiedere il ruolo. */}
+            {d && !d.can_secure && items.length > 0 && <ChiPuoFarlo perm="devsecops.vuln" what={tr("chifacosa.what.vuln")} />}
             {d?.can_act && items.length > 0 && (
               <label className="flex items-center gap-2 border-b-2 border-rule pb-1.5 text-[12.5px]">
                 <input type="checkbox" className="size-4" checked={allSel} onChange={() => setSel(allSel ? [] : items.map((i) => i.id))} />

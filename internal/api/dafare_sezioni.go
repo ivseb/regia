@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,7 +35,10 @@ import (
 //	readings   prese visione obbligatorie dei documenti
 //
 // Le code di permesso (evidenze, BIA) vanno a chi ha il permesso proprio, non all'amministratore
-// («*»), che altrimenti le vedrebbe tutte. Le scadenze normative invece arrivano anche a lui.
+// («*»), che altrimenti le vedrebbe tutte. Se però nessuno ha quel permesso di suo, la coda va
+// all'amministratore con il segno «fallback» (altrimenti non la vedrebbe nessuno: «Chi fa cosa»).
+// Le scadenze normative invece arrivano anche a lui. All'amministratore arriva anche la voce
+// «coverage» quando un modulo acceso ha azioni che nessuno può fare.
 
 type todoItem struct {
 	Kind  string `json:"kind"`
@@ -62,6 +66,9 @@ type todoItem struct {
 	Step     *todoTransition `json:"step,omitempty"`
 	// Assignee: a chi è rivolta la richiesta dell'auditor seguita in sola lettura (audit_watch).
 	Assignee string `json:"assignee,omitempty"`
+	// Fallback: la voce arriva all'amministratore perché nessuno ha il permesso di suo (chi_fa_cosa.go):
+	// è la chiave dell'azione di «Chi fa cosa» (continuity_approve, grc_admin), per dire quale ruolo manca.
+	Fallback string `json:"fallback,omitempty"`
 }
 
 // hasOwn: il permesso è dato davvero, non solo per via dell'amministratore.
@@ -504,9 +511,41 @@ func (s *Server) todoAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // ---------------------------------------------------------------------
 // Da rivedere e approvare: evidenze, documenti, BIA
 
+// ownOrFallback: la coda del permesso va all'attore perché lo ha di suo, oppure perché amministra e
+// nessuno lo ha di suo (allora fallback è la chiave dell'azione da mostrare).
+// people sono le persone di «Chi fa cosa», lette una volta sola e solo per l'amministratore.
+func ownOrFallback(actor engine.Actor, people []dutyHolder, perm, duty string) (ok bool, fallback string) {
+	if hasOwn(actor, perm) {
+		return true, ""
+	}
+	if !actorAdmin(actor) || !nobodyHasOwn(people, perm) {
+		return false, ""
+	}
+	return true, duty
+}
+
 func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, off map[string]bool) ([]todoItem, error) {
 	var out []todoItem
-	if !off["grc"] && hasOwn(actor, grc.PermAdmin) && actor.MemberID != "" {
+	var people []dutyHolder
+	if actorAdmin(actor) {
+		// Azioni che nessuno, a parte l'amministratore, può fare nei moduli accesi: una voce sola.
+		var err error
+		if people, err = loadDutyHolders(ctx, tx); err != nil {
+			return nil, err
+		}
+		items, err := dutiesCoverageOf(ctx, tx, off, people)
+		if err != nil {
+			return nil, err
+		}
+		if n := blockingGaps(items); n > 0 {
+			out = append(out, todoItem{Kind: "coverage", ID: "chi-fa-cosa", Title: "", Note: strconv.Itoa(n)})
+		}
+	}
+	evOK, evFallback := false, ""
+	if !off["grc"] && actor.MemberID != "" {
+		evOK, evFallback = ownOrFallback(actor, people, grc.PermAdmin, "grc_admin")
+	}
+	if evOK {
 		// Evidenze in bozza da validare: mai da chi le ha caricate (come grc.Validate).
 		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(m.display_name, ''), e.created_at
 			from ext_evidence x
@@ -522,7 +561,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			var it todoItem
 			var at time.Time
 			err := r.Scan(&it.ID, &it.Key, &it.Title, &it.By, &at)
-			it.Kind, it.Since = "evidence", &at
+			it.Kind, it.Since, it.Fallback = "evidence", &at, evFallback
 			return it, err
 		})
 		if err != nil {
@@ -541,7 +580,11 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				By: d.UpdatedBy, Since: &at})
 		}
 	}
-	if !off["continuity"] && hasOwn(actor, continuity.PermApprove) {
+	biaOK, biaFallback := false, ""
+	if !off["continuity"] {
+		biaOK, biaFallback = ownOrFallback(actor, people, continuity.PermApprove, "continuity_approve")
+	}
+	if biaOK {
 		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(c.title, ''), coalesce(o.name, ''), e.updated_at
 			from ext_bia b
 			join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -556,7 +599,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			var it todoItem
 			var at time.Time
 			err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Context, &it.State, &at)
-			it.Kind, it.Since = "bia", &at
+			it.Kind, it.Since, it.Fallback = "bia", &at, biaFallback
 			return it, err
 		})
 		if err != nil {

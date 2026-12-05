@@ -5,7 +5,8 @@ import { call, type Definition } from "./api";
 export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "codice" | "richiesta";
 
 export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; count: number };
-export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string };
+/** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
+export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string; role_gaps: number };
 
 export type ModelKey = "banca_assicurazione" | "demand_snello" | "persona_sola" | "software_house" | "pmi" | "pa" | "consulente";
 /** Parametri facoltativi di un modello (oggi solo «persona_sola»): chiave della board e nome del team. */
@@ -66,7 +67,9 @@ export type IssueCode =
   | "regola_valutazione_mancante"
   | "approvazione_senza_politica"
   | "spazio_senza_responsabile"
-  | "spazio_team_senza_referente";
+  | "spazio_team_senza_referente"
+  // «Chi fa cosa»: azioni che fermano il lavoro di un modulo acceso e che nessuno, a parte chi amministra, può fare.
+  | "ruoli_scoperti";
 export type Tappa = {
   key: TappaKey;
   status: "done" | "partial" | "todo";

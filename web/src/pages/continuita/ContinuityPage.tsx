@@ -9,6 +9,7 @@ import { useT } from "../../i18n/react";
 import { EaPage } from "../ea/tabs";
 import { ISSUE_CODES, continuityApi, groupBySeverity, type Summary } from "../../continuityApi";
 import { ContinuityError, ContinuityNav, IssueRow, NotReady, SeverityLabel } from "./ui";
+import { ChiPuoFarlo } from "../ChiPuoFarlo";
 
 export type ContinuitySearch = { capability?: string; team?: string; tipo?: string };
 
@@ -27,6 +28,8 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
     <EaPage active="continuita" title={t("continuita.title")}>
       <ContinuityNav active="panoramica" />
       <p className="m-0 max-w-3xl text-muted">{t("continuita.intro")}</p>
+      {/* Chi guarda senza poter compilare BIA e test: chi lo fa e a chi chiedere il ruolo. */}
+      {d?.ready && !d.can.write && <ChiPuoFarlo perm="continuity.write" what={t("chifacosa.what.continuity")} />}
       {ov.isPending && <Loading />}
       <ContinuityError error={ov.error} />
       {d && !d.ready && <NotReady can={d.can} />}

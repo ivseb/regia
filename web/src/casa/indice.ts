@@ -37,7 +37,9 @@ const DEFS: Def[] = [
   { id: "people", goal: "people", to: "/configurazione/persone", perms: ["tenant.admin"], keywords: "casa.indice.e.people.k" },
   { id: "responsabili", goal: "people", to: "/configurazione/persone", search: { tab: "responsabili" }, perms: ["tenant.admin"], keywords: "casa.indice.e.responsabili.k" },
   { id: "audit", goal: "people", to: "/configurazione/audit", perms: ["tenant.admin", "audit.read"] },
-  { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "tenant.admin"], editPerms: ["access.review"] },
+  { id: "chiFaCosa", goal: "people", to: "/configurazione/persone", search: { tab: "compiti" }, perms: ["tenant.admin"], keywords: "casa.indice.e.chiFaCosa.k" },
+  // La conformità vede le campagne in sola lettura: l'esito diventa un'evidenza dei suoi controlli.
+  { id: "accessReviews", goal: "people", to: "/configurazione/revisioni-accessi", perms: ["access.review", "audit.read", "grc.read", "grc.admin", "tenant.admin"], editPerms: ["access.review"] },
   { id: "org", goal: "organization", to: "/configurazione/organizzazione", perms: ["tenant.admin", "finance.write"] },
   { id: "calendari", goal: "organization", to: "/configurazione/calendari", perms: ["tenant.admin", "finance.write"], areas: ["organization"], keywords: "casa.indice.e.calendari.k" },
   { id: "modules", goal: "organization", to: "/configurazione/moduli", perms: ["tenant.admin"] },

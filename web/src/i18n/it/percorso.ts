@@ -6,6 +6,7 @@ export default {
   "percorso.sistema": "Sistema",
   "percorso.inizia": "Inizia da qui",
   "percorso.issue.team_senza_membri": { one: "{count} team senza membri", other: "{count} team senza membri" },
+  "percorso.issue.ruoli_scoperti": { one: "{count} azione che nessuno, a parte te, può fare", other: "{count} azioni che nessuno, a parte te, può fare" },
   "percorso.issue.team_senza_spazio": { one: "{count} team senza spazio di consegna", other: "{count} team senza spazio di consegna" },
   "percorso.issue.processo_non_pubblicato": { one: "{count} processo senza versione pubblicata", other: "{count} processi senza versione pubblicata" },
   "percorso.issue.processo_di_partenza": "Hai solo i processi di partenza: adattali alla tua organizzazione",

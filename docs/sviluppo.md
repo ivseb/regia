@@ -12,7 +12,7 @@ make build   # binario in bin/regia
 make seed    # tenant "demo" e "altro" + persone del demand (credenziali in scripts/dev-seed.sh)
 make run     # http://127.0.0.1:8080
 ```
-Persone di prova nel tenant demo: `admin@`, `richiedente@` (solo portale), `dm@` (demand manager), `sponsor@`, `pmo@`, `lead@`, `arch@`, gli sviluppatori `dev@` e `dev2@` e i valutatori `sicurezza@`, `architetture@`, `dpo@`, `compliance@demo.test`, e per rischi e incidenti `rischi@`, `rischi2@`, `incidenti@demo.test`.
+Persone di prova nel tenant demo: `admin@`, `richiedente@` (solo portale), `dm@` (demand manager), `sponsor@`, `pmo@`, `lead@`, `arch@`, gli sviluppatori `dev@` e `dev2@` e i valutatori `sicurezza@`, `architetture@`, `dpo@`, `compliance@demo.test`, per rischi e incidenti `rischi@`, `rischi2@`, `incidenti@demo.test`, e per gli altri ruoli operativi `conformita@` (compliance officer), `revisore@` (auditor), `rilasci@` (release manager), `test@` (responsabile dei test), `collaudo@` (tester), `continuita@` (responsabile della continuità), `accessi@` (responsabile degli accessi) e `devsecops@demo.test` (responsabile DevSecOps): ogni azione di «Chi fa cosa» ha almeno una persona.
 Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh http://127.0.0.1:8080` (con il server avviato).
 
 ## Argomenti
@@ -45,6 +45,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Sostituti per assenza](sviluppo/sostituti.md): deleghe a tempo dal Profilo e dalla scheda della persona, senza sovrapposizioni, catene né cicli; avviso al sostituto e «come sostituto di» nella casella ([guida](approvazioni.md#sostituti)).
 - [Riassegnare un passo fermo](sviluppo/riassegna-passo.md): chi amministra l'iter affida un passo aperto a una persona, con motivazione, storia e audit ([guida](approvazioni.md#riassegnare-un-passo-fermo)).
 - [Responsabili della configurazione](sviluppo/responsabili-configurazione.md): `config_owners` per area e per oggetto, `CanConfigure` unica nel motore, `can_edit` per oggetto negli elenchi, «Le mie aree» e «Lo gestisce»; permessi separati `requirements.admin` e `devsecops.admin` con le implicazioni di compatibilità in `rbac.Expand` ([guida](responsabili-configurazione.md)).
+- [Chi fa cosa](sviluppo/chi-fa-cosa.md): registro delle azioni quotidiane per modulo (`rbac.Duties`), copertura dei ruoli per chi amministra, «chi può farlo» per chi non può, code di «Da fare» che senza nessuno vanno all'amministratore ([guida](chi-fa-cosa.md)).
 - [Quattro occhi](sviluppo/quattro-occhi.md): modifiche sensibili come proposte da approvare da un secondo responsabile, `SubmitOrApply`, elenco delle voci sensibili dell'amministratore, audit «senza seconda approvazione» ([guida](quattro-occhi.md)).
 - [Azioni pronte](sviluppo/azioni-pronte.md): procedure brevi per i responsabili (domanda del questionario, campo obbligatorio, SLA, applicabilità di una norma, passaggio all'indietro) con anteprima eseguita e annullata ([guida](azioni-pronte.md)).
 - [Torna a questa versione](sviluppo/torna-versione.md): versioni dei processi e di «Chi approva» riportate in bozza o in vigore, «Ripristina questi valori» dal registro con il «prima» dell'audit ([guida](torna-versione.md)).

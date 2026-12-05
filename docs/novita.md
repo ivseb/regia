@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 5 dicembre 2026: chi fa cosa
+
+**Chi fa cosa.** In **Configurazione → Persone → Chi fa cosa**, per ogni modulo acceso, le azioni di tutti i giorni e chi le fa con un ruolo suo. Un'azione che nessuno, a parte chi amministra, può fare è evidenziata, con il ruolo da assegnare lì accanto. Lo ricordano anche la pagina dei moduli quando ne accendi uno, il passo **Persone** di «Inizia da qui» e il «Da fare» dell'amministratore. → [Chi fa cosa](chi-fa-cosa.md)
+
+**Niente code senza nessuno.** Le BIA da approvare e le evidenze da validare arrivano all'amministratore quando nessuno ha il ruolo per farlo: prima non le vedeva nessuno.
+
+**Chi può farlo.** Chi apre una pagina e non può fare l'azione legge quale ruolo serve, chi lo ha e chi lo concede: revisione degli accessi, continuità, rischi, incidenti e vulnerabilità. La conformità vede le campagne di revisione degli accessi in sola lettura.
+
 ## 4 dicembre 2026: vulnerabilità governate, dal triage al rilascio
 
 Cinque passi sulle vulnerabilità, nella pagina **DevSecOps → Vulnerabilità**. → [Vulnerabilità: dal triage al rilascio](vulnerabilita.md)

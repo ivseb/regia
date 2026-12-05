@@ -15,6 +15,7 @@ export default {
   "accessi.new": "Nuova campagna",
   "accessi.list": "Campagne",
   "accessi.empty": "Nessuna campagna. Con una campagna chi è responsabile conferma o revoca gli accessi.",
+  "accessi.emptyMine": "Nessuna campagna con voci da rivedere per te. Qui vedi solo le campagne in cui sei revisore.",
   "accessi.number": "n. {n}",
   "accessi.progress": "{pct}% · {done} di {total} decise",
   "accessi.mine": { one: "{count} da decidere per te", other: "{count} da decidere per te" },

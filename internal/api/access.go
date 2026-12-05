@@ -183,7 +183,9 @@ func (s *Server) adminExpiring(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) accList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.acc.List(r.Context(), tx, actorOf(r, p))
-		return map[string]any{"items": items, "can_manage": actorOf(r, p).Has(rbac.AccessReview)}, err
+		a := actorOf(r, p)
+		// can_see_all: chi non le vede tutte legge solo le campagne con voci sue, e la pagina lo dice.
+		return map[string]any{"items": items, "can_manage": a.Has(rbac.AccessReview), "can_see_all": access.CanSeeCampaigns(a)}, err
 	})
 }
 

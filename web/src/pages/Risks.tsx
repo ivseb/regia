@@ -22,6 +22,7 @@ import { CreateAssistant } from "./CreateAssistant";
 import { ServiceNowProposals } from "./ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../servicenowApi";
 import { roleKeys, ruoliApi } from "../ruoliApi";
+import { ChiPuoFarlo } from "./ChiPuoFarlo";
 
 const RiskConfig = lazy(() => import("./RiskConfig"));
 const EntitiesTab = lazy(() => import("./RiskEntities"));
@@ -69,7 +70,7 @@ export function RisksPage({ tab }: { tab: RiskTab }) {
             <EntitiesTab />
           </Suspense>
         )}
-        {tab === "incidenti" && <IncidentsTab canReport={hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage") || hasPerm(perms, "risk.report")} />}
+        {tab === "incidenti" && <IncidentsTab canReport={hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage") || hasPerm(perms, "risk.report")} manage={hasPerm(perms, "incident.manage")} />}
         {tab === "configurazione" && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <RiskConfig />
@@ -361,6 +362,8 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">{tr("governance.risks.il_registro_dei_rischi_ict")}</p>
+      {/* Chi non valuta né tratta i rischi legge chi lo fa e a chi chiedere il ruolo. */}
+      {!admin && <ChiPuoFarlo perm="risk.admin" what={tr("chifacosa.what.risk")} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
@@ -897,7 +900,7 @@ function NewProvider({ onDone }: { onDone: () => void }) {
 // ---------------------------------------------------------------------
 // Incidenti
 
-function IncidentsTab({ canReport }: { canReport: boolean }) {
+function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boolean }) {
   const [s, setQuery] = useRisksSearch();
   const open = !s.tutti;
   const major = !!s.gravi;
@@ -920,6 +923,7 @@ function IncidentsTab({ canReport }: { canReport: boolean }) {
       <p className="m-0 max-w-3xl text-muted">
         <Trans k="governance.risks.ogni_incidente_si_classifica_con_gli" slots={{ orange: <span className="font-semibold text-flag">{tr("governance.risks.arancione")}</span> }} />
       </p>
+      {!manage && <ChiPuoFarlo perm="incident.manage" what={tr("chifacosa.what.incident")} />}
       {notices.data && <OpenNotifications items={notices.data.open_notifications} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">

@@ -49,4 +49,12 @@ $M member add --data "$DATA" --tenant demo --email conformita@demo.test   --name
 $M member add --data "$DATA" --tenant demo --email revisore@demo.test     --name "Franco Bassi"   --type auditor --roles auditor || true
 # Rilasci: release manager (pianifica i rilasci, collega gli elementi a mano, genera la certificazione).
 $M member add --data "$DATA" --tenant demo --email rilasci@demo.test      --name "Irene Fabbri"   --roles release_manager || true
-echo "Accessi di sviluppo (password in questo file): admin@, richiedente@, dm@, sponsor@, pmo@, lead@, arch@, finanza@, dev@, dev2@, sicurezza@, architetture@, dpo@, compliance@, conformita@, revisore@, rischi@, rischi2@, incidenti@, rilasci@demo.test"
+# Un nome per ogni ruolo operativo («Chi fa cosa», docs/sviluppo/chi-fa-cosa.md): nessuna azione dei moduli
+# resta al solo amministratore. Test: chi scrive i casi e chi li esegue; continuità, revisione degli accessi
+# e regole DevSecOps hanno il loro responsabile.
+$M member add --data "$DATA" --tenant demo --email test@demo.test         --name "Silvia Marchetti" --roles test_manager || true
+$M member add --data "$DATA" --tenant demo --email collaudo@demo.test     --name "Roberto Fiore"    --roles tester || true
+$M member add --data "$DATA" --tenant demo --email continuita@demo.test   --name "Elisa Rinaldi"    --roles continuity_manager || true
+$M member add --data "$DATA" --tenant demo --email accessi@demo.test      --name "Matteo Ferrara"   --roles access_manager || true
+$M member add --data "$DATA" --tenant demo --email devsecops@demo.test    --name "Valerio Pace"     --roles devsecops_admin || true
+echo "Accessi di sviluppo (password in questo file): admin@, richiedente@, dm@, sponsor@, pmo@, lead@, arch@, finanza@, dev@, dev2@, sicurezza@, architetture@, dpo@, compliance@, conformita@, revisore@, rischi@, rischi2@, incidenti@, rilasci@, test@, collaudo@, continuita@, accessi@, devsecops@demo.test"

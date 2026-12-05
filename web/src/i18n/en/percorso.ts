@@ -6,6 +6,7 @@ export default {
   "percorso.sistema": "Fix",
   "percorso.inizia": "Start here",
   "percorso.issue.team_senza_membri": { one: "{count} team with no members", other: "{count} teams with no members" },
+  "percorso.issue.ruoli_scoperti": { one: "{count} action nobody but you can do", other: "{count} actions nobody but you can do" },
   "percorso.issue.team_senza_spazio": { one: "{count} team with no delivery space", other: "{count} teams with no delivery space" },
   "percorso.issue.processo_non_pubblicato": { one: "{count} process with no published version", other: "{count} processes with no published version" },
   "percorso.issue.processo_di_partenza": "You only have the starter processes: adapt them to your organization",

@@ -9,6 +9,7 @@ import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui
 import { useT } from "../../i18n/react";
 import { continuityApi, fmtMinutes, gridComplete, proposeBia, type BiaInput, type BiaView, type Impacts } from "../../continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
+import { ChiPuoFarlo } from "../ChiPuoFarlo";
 
 export function BiaSection({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: ["continuity", "bia", refKey], queryFn: () => continuityApi.bia(refKey) });
@@ -112,6 +113,8 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
         </p>
       )}
       {!edit && <p className="m-0 text-[12.5px] text-muted">{t("continuita.biaSection.readOnly")}</p>}
+      {/* Chi approva, per chi non può: la BIA non resta ferma senza che si sappia a chi chiedere. */}
+      {!view.can.approve && view.state_category !== "done" && <ChiPuoFarlo perm="continuity.approve" what={t("chifacosa.what.biaApprove")} />}
 
       {/* Griglia: sul telefono scorre dentro il suo riquadro, non la pagina. */}
       <div className="max-w-full overflow-x-auto border border-hair" role="region" aria-label={t("continuita.biaSection.grid")} tabIndex={0}>

@@ -44,3 +44,7 @@ func areaOwnerPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]st
 	}
 	return out, nil
 }
+
+// AreaPermission: il permesso che dà l'incarico su tutta un'area (vuoto se l'area non ne ha uno).
+// Serve a «Chi fa cosa» (internal/api/chi_fa_cosa.go), che conta i responsabili come chi ha il ruolo.
+func AreaPermission(area string) string { return areaPermission[area] }

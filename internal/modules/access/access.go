@@ -74,6 +74,13 @@ func canManage(a engine.Actor) bool { return a.Has(rbac.AccessReview) }
 // canAudit: chi gestisce le campagne e l'auditor (in sola lettura).
 func canAudit(a engine.Actor) bool { return a.Has(rbac.AccessReview) || a.Has(rbac.AuditRead) }
 
+// CanSeeCampaigns: chi vede tutte le campagne (non in bozza) e le loro voci, in sola lettura: chi le
+// gestisce, l'auditor e la conformità (grc.read, grc.admin), perché l'esito diventa un'evidenza dei
+// suoi controlli. I conti delle applicazioni restano a chi gestisce e all'auditor (canAudit).
+func CanSeeCampaigns(a engine.Actor) bool {
+	return canAudit(a) || a.Has(rbac.GRCRead) || a.Has(rbac.GRCAdmin)
+}
+
 func invalid(code, field, msg string) error { return engine.InvalidCode(code, field, "%s", msg) }
 
 // Person è una persona con il nome.
@@ -239,7 +246,7 @@ func normScope(s *Scope) {
 // List elenca le campagne: tutte a chi le gestisce o le audita, a un revisore quelle in cui ha voci.
 func (s *Service) List(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Campaign, error) {
 	where := ` where c.status <> 'draft' and exists (select 1 from access_review_items i where i.campaign_id = c.id and i.reviewer_id = $1::uuid)`
-	if canAudit(a) {
+	if CanSeeCampaigns(a) {
 		where = ` where true`
 		if !canManage(a) {
 			where += ` and c.status <> 'draft'`
@@ -286,7 +293,7 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, a engine.Actor, ref strin
 		return nil, err
 	}
 	c.CanManage = canManage(a)
-	if canManage(a) || (canAudit(a) && c.Status != "draft") {
+	if canManage(a) || (CanSeeCampaigns(a) && c.Status != "draft") {
 		return c, nil
 	}
 	if c.Status != "draft" {

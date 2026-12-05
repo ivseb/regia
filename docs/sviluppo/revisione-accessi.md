@@ -112,7 +112,7 @@ Le letture ammettono anche i token API; tutte le modifiche vogliono una sessione
 | `GET /api/v1/access/applications`, `…/{app}/accounts`, `…/{app}/history` | `access.review`, `audit.read`, `access.import` o responsabile del team owner |
 | `POST /api/v1/access/applications/{app}/accounts` | `access.review` o `access.import` (anche token API) |
 
-Il ruolo di sistema «Responsabile degli accessi» (`access_manager`) ha `element.read` e `access.review`. Arriva ai tenant esistenti con `regia tenant provision`, lanciato dal deploy.
+Il ruolo di sistema «Responsabile degli accessi» (`access_manager`) ha `element.read` e `access.review`. Le campagne non in bozza e le loro voci le vedono anche l'auditor (`audit.read`) e la conformità (`grc.read`, `grc.admin`), in sola lettura (`CanSeeCampaigns`); i conti delle applicazioni restano a `access.review` e `audit.read` (`canAudit`). L'elenco dice `can_see_all` ([Chi fa cosa](chi-fa-cosa.md)). Arriva ai tenant esistenti con `regia tenant provision`, lanciato dal deploy.
 
 ## Test
 

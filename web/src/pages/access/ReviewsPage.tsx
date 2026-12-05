@@ -13,6 +13,7 @@ import { api } from "../../api";
 import { accessApi, progress, type AppSummary, type CampaignInput, type CampaignKind, type Part } from "../../accessApi";
 import { DueText, ReviewsNav, StatusChip, type ReviewsTab } from "./ui";
 import { Tag } from "../adminUi";
+import { ChiPuoFarlo } from "../ChiPuoFarlo";
 
 export function ReviewsPage({ tab }: { tab: ReviewsTab }) {
   const t = useT();
@@ -44,10 +45,12 @@ function CampaignsTab() {
           <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{t("accessi.new")}</button>
         </div>
       )}
+      {/* Chi non lancia le campagne legge chi lo fa e a chi chiedere il ruolo, non un pulsante che manca. */}
+      {!list.data.can_manage && <ChiPuoFarlo perm="access.review" what={t("chifacosa.what.accessReview")} />}
       {creating && <NewCampaign onCancel={() => setCreating(false)} />}
       <section className="flex flex-col gap-2" aria-label={t("accessi.list")}>
         <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("accessi.list")}</SectionTitle>
-        {items.length === 0 && <p className="m-0 text-muted">{t("accessi.empty")}</p>}
+        {items.length === 0 && <p className="m-0 text-muted">{list.data.can_see_all ? t("accessi.empty") : t("accessi.emptyMine")}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((c) => (
             <li key={c.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_8rem_12rem_9rem]">

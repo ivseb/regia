@@ -682,8 +682,8 @@ const AuditLog = lazyRouteComponent(() => import("./pages/AuditLog"), "AuditLog"
 const WebhooksPage = lazyRouteComponent(() => import("./pages/Webhooks"), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/PublicLinks"), "PasswordPage");
-type AdminTabKey = "membri" | "ruoli" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
-const ADMIN_TAB_KEYS: AdminTabKey[] = ["membri", "ruoli", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
+type AdminTabKey = "membri" | "ruoli" | "compiti" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
+const ADMIN_TAB_KEYS: AdminTabKey[] = ["membri", "ruoli", "compiti", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/persone",
@@ -1046,7 +1046,15 @@ const continuityTestsRoute = createRoute({
   },
 }); // i18n-ok: codice TypeScript letto come testo
 const continuityConfigRoute = eaPage("/configurazione/continuita", ContinuityConfigPage);
-const continuityRoutes = [continuityRoute, continuityBiaRoute, continuityTestsRoute, continuityConfigRoute];
+// «/continuita» non è una pagina: chi la scrive a mano (o la trova in una nota) arriva alla scheda vera.
+const continuityAliasRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/continuita",
+  beforeLoad: () => {
+    throw redirect({ to: "/architettura/continuita" });
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+const continuityRoutes = [continuityRoute, continuityBiaRoute, continuityTestsRoute, continuityConfigRoute, continuityAliasRoute];
 
 // Gestione dei test (docs/sviluppo/test-management.md): piano dei test, cicli, esecuzione e configurazione.
 const TestPlanPageTM = lazy(() => import("./pages/test/TestPlanPage").then((m) => ({ default: m.TestPlanPage }))); // i18n-ok: codice TypeScript letto come testo

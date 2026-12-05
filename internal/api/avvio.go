@@ -54,6 +54,9 @@ type avvioState struct {
 	Closed bool        `json:"closed"`
 	// Model: il modello applicato per ultimo (vuoto = nessuno).
 	Model string `json:"model"`
+	// RoleGaps: azioni che fermano il lavoro di un modulo acceso e che nessuno, a parte
+	// l'amministratore, può fare («Chi fa cosa»). Tengono aperto il passo «Persone».
+	RoleGaps int `json:"role_gaps"`
 }
 
 func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (*avvioState, error) {
@@ -91,7 +94,14 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	add("persone", n-1, n > 1, false)
+	// Persone: fatto quando c'è qualcuno oltre a chi configura e, nei moduli accesi, ogni azione che
+	// ferma il lavoro ha almeno una persona con il ruolo («Chi fa cosa», chi_fa_cosa.go).
+	cov, err := dutiesCoverage(ctx, tx, off)
+	if err != nil {
+		return nil, err
+	}
+	out.RoleGaps = blockingGaps(cov)
+	add("persone", n-1, n > 1 && out.RoleGaps == 0, false)
 
 	n, err = one(`select count(*) from teams where not archived`)
 	if err != nil {

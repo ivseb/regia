@@ -39,6 +39,7 @@ export default {
   "dafare.s.kind.evidence": "Evidenza da validare",
   "dafare.s.kind.document": "Documento in revisione",
   "dafare.s.kind.bia": "BIA da approvare",
+  "dafare.s.kind.coverage": "Ruoli da assegnare",
   "dafare.s.kind.reading": "Presa visione",
 
   // Contesto

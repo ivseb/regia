@@ -12,6 +12,7 @@ export default {
   "accessi.new": "New campaign",
   "accessi.list": "Campaigns",
   "accessi.empty": "No campaigns. In a campaign the people in charge confirm or revoke access.",
+  "accessi.emptyMine": "No campaigns with items for you to review. Here you only see the campaigns where you are a reviewer.",
   "accessi.number": "no. {n}",
   "accessi.progress": "{pct}% · {done} of {total} decided",
   "accessi.mine": { one: "{count} for you to decide", other: "{count} for you to decide" },

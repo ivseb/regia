@@ -20,6 +20,7 @@ import type { UiModule } from "../moduleIcon";
 import { Card, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { SupplierDecide } from "./progetti/InAttesa";
 import { RemedyButton } from "./Rimedio";
+import { dutyName } from "../chiFaCosa";
 
 /**
  * Da quanto qualcosa aspetta: «2 minuti», «3 ore», «5 giorni» (per «In attesa da …», non «… fa»).
@@ -85,7 +86,7 @@ export function MoreSections({ data, only, onDone }: { data: Todo; only: Section
 function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   const stateName = useStateName();
-  const name = it.key ?? it.title;
+  const name = it.kind === "coverage" ? t("chifacosa.tab") : (it.key ?? it.title);
   return (
     <Card label={name}>
       <div className="flex flex-col gap-0.5" data-testid={`dafare-${it.kind}`}>
@@ -98,7 +99,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           {it.key && it.kind !== "test" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
           <Target it={it} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
-            {it.title || it.key}
+            {it.kind === "coverage" ? t("chifacosa.todo.title", { count: Number(it.note ?? 0) }) : it.title || it.key}
           </Target>
         </span>
         <Context it={it} />
@@ -108,6 +109,14 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
         <p className="m-0 text-[12.5px] break-words">{it.note ? t("dafare.s.sentBack", { by: it.by, note: it.note }) : t("dafare.s.sentBackNoNote", { by: it.by })}</p>
       )}
       {it.kind === "breach" && <p className="m-0 text-[12.5px] text-muted">{t("dafare.s.breach72")}</p>}
+      {it.kind === "coverage" && <p className="m-0 text-[12.5px] text-muted">{t("chifacosa.todo.hint")}</p>}
+      {/* Nessuno ha il ruolo: la voce arriva all'amministratore, che lo assegna o decide d'ufficio. */}
+      {it.fallback && (
+        <p className="m-0 text-[12.5px]" data-testid="dafare-ripiego">
+          {t("chifacosa.todo.fallback", { duty: dutyName(it.fallback) })}{" "}
+          <Link to="/configurazione/persone" search={{ tab: "compiti" }}>{t("chifacosa.todo.assign")}</Link>
+        </p>
+      )}
       {(it.kind === "claim" || it.kind === "deliverable" || it.kind === "update_asked") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
       <Actions it={it} onDone={onDone} />
     </Card>
@@ -141,6 +150,8 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
     case "document":
     case "reading":
       return <Link to="/documenti/$key" params={{ key: it.key ?? it.id }} className={className}>{children}</Link>;
+    case "coverage":
+      return <Link to="/configurazione/persone" search={{ tab: "compiti" }} className={className}>{children}</Link>;
     default:
       return it.key ? <Link to="/e/$key" params={{ key: it.key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
   }
@@ -288,6 +299,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return open("dafare.s.review");
     case "bia":
       return open("dafare.s.approveBia");
+    case "coverage":
+      return open("chifacosa.todo.open");
     case "reading":
       return open("dafare.s.read");
     case "budget":

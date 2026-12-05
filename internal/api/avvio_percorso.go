@@ -107,8 +107,11 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t1 := percorsoTappa{Key: "persone", Counts: map[string]int{"people": people, "invited": invited, "units": units}, Issues: keepIssues()}
+	t1 := percorsoTappa{Key: "persone", Counts: map[string]int{"people": people, "invited": invited, "units": units},
+		Issues: keepIssues(percorsoIssue{Code: "ruoli_scoperti", Count: av.RoleGaps})}
 	switch {
+	case people+invited > 1 && av.RoleGaps > 0:
+		t1.Status = "partial"
 	case people+invited > 1:
 		t1.Status = "done"
 	case av.Steps[0].Done:

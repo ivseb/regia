@@ -23,6 +23,7 @@ import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
 import { ResponsabiliTab } from "./ResponsabiliConfig";
+import { ChiFaCosaTab } from "./ChiFaCosa";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
 import { SostitutiSection } from "./Sostituti";
 import { useT } from "../i18n/react";
@@ -31,11 +32,12 @@ import { tr } from "../i18n/core";
 import { SospensioneConConsegne } from "./Consegne";
 import { isMachineRole, roleDescription } from "./ruoliSistema";
 
-export type AdminTab = "membri" | "ruoli" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
-export const ADMIN_TABS: AdminTab[] = ["membri", "ruoli", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
+export type AdminTab = "membri" | "ruoli" | "compiti" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
+export const ADMIN_TABS: AdminTab[] = ["membri", "ruoli", "compiti", "gruppi", "oggetti", "responsabili", "identita", "sicurezza"];
 const TAB_LABELS: Record<AdminTab, string> = {
   get membri() { return tr("configurazione.admin.tab.membri"); },
   get ruoli() { return tr("configurazione.admin.tab.ruoli"); },
+  get compiti() { return tr("chifacosa.tab"); },
   get gruppi() { return tr("configurazione.admin.tab.gruppi"); },
   get oggetti() { return tr("configurazione.admin.tab.oggetti"); },
   get responsabili() { return tr("responsabili.tab"); },
@@ -95,6 +97,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       </div>
       {tab === "membri" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "ruoli" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
+      {tab === "compiti" && <ChiFaCosaTab />}
       {tab === "gruppi" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "oggetti" && <StakeholderTab />}
       {tab === "responsabili" && <ResponsabiliTab />}

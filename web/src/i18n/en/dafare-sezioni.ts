@@ -35,6 +35,7 @@ export default {
   "dafare.s.kind.evidence": "Evidence to validate",
   "dafare.s.kind.document": "Document under review",
   "dafare.s.kind.bia": "BIA to approve",
+  "dafare.s.kind.coverage": "Roles to assign",
   "dafare.s.kind.reading": "Acknowledgement",
 
   "dafare.s.state": "Phase: {state}",

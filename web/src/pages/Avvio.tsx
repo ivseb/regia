@@ -48,6 +48,7 @@ const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string
   approvazione_senza_politica: { to: "/processi" },
   spazio_senza_responsabile: { to: "/documenti" },
   spazio_team_senza_referente: { to: "/tempo/team" },
+  ruoli_scoperti: { to: "/configurazione/persone", search: { tab: "compiti" } },
 };
 
 /** Testi di un passo: i due passi aggiunti con l'unificazione delle guide stanno nelle chiavi «accordatura2.c». */

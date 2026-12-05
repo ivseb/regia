@@ -168,7 +168,8 @@ async function uploadAccounts(app: string, file: File, mode: "full" | "delta"): 
 const B = "/access-reviews";
 
 export const accessApi = {
-  campaigns: () => call<{ items: Campaign[]; can_manage: boolean }>("GET", B),
+  /** can_see_all: vede tutte le campagne (chi le gestisce, l'auditor, la conformità); gli altri solo quelle con voci loro. */
+  campaigns: () => call<{ items: Campaign[]; can_manage: boolean; can_see_all: boolean }>("GET", B),
   campaign: (ref: string | number) => call<Campaign>("GET", `${B}/${q(String(ref))}`),
   create: (input: CampaignInput) => call<Campaign>("POST", B, input),
   update: (ref: string | number, input: CampaignInput) => call<Campaign>("PATCH", `${B}/${q(String(ref))}`, input),

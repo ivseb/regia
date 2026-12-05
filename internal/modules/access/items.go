@@ -92,7 +92,7 @@ type ItemFilter struct {
 	Q        string
 }
 
-// Items elenca le voci: tutte a chi gestisce o audita, le proprie a un revisore.
+// Items elenca le voci: tutte a chi gestisce, audita o segue la conformità, le proprie a un revisore.
 func (s *Service) Items(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string, f ItemFilter) ([]Item, error) {
 	c, err := s.load(ctx, tx, a, ref, false)
 	if err != nil {
@@ -104,7 +104,7 @@ func (s *Service) Items(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		args = append(args, v)
 		where = append(where, strings.ReplaceAll(cond, "?", "$"+itoa(len(args))))
 	}
-	if !canAudit(a) {
+	if !CanSeeCampaigns(a) {
 		add("i.reviewer_id = ?::uuid", nullable(a.MemberID))
 	}
 	switch {

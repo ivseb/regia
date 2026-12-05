@@ -202,7 +202,9 @@ export type TodoItemKind =
   | "meeting_record"
   | "meeting_minutes"
   | "meeting_approve"
-  | "audit_watch";
+  | "audit_watch"
+  // «Chi fa cosa» (internal/api/chi_fa_cosa.go): all'amministratore, azioni che nessuno può fare nei moduli accesi.
+  | "coverage";
 
 export type TodoItem = {
   kind: TodoItemKind;
@@ -228,6 +230,8 @@ export type TodoItem = {
   step?: TodoTransition;
   /** A chi è rivolta la richiesta dell'auditor seguita (audit_watch). */
   assignee?: string;
+  /** La voce arriva all'amministratore perché nessuno ha il ruolo: chiave dell'azione di «Chi fa cosa». */
+  fallback?: string;
 };
 
 /** SAL o deliverable in attesa di accettazione (Panoramica del progetto, G23). */

@@ -17,6 +17,8 @@ Si trova in **Configurazione → Persone e accessi → Revisione degli accessi**
 - **Gestire le revisioni degli accessi** (`access.review`) crea, lancia e chiude le campagne, importa i conti e applica le revoche. Lo dà il ruolo di sistema «Responsabile degli accessi»; l'amministratore ce l'ha già.
 - **Il revisore** non ha bisogno di permessi: vede solo le voci che gli sono assegnate.
 - **L'auditor** (chi legge il registro di audit) vede campagne, voci, conti e storico, senza cambiare nulla.
+- **La conformità** (chi vede o gestisce la conformità) vede campagne e voci, senza cambiare nulla: l'esito diventa un'evidenza dei suoi controlli. I conti delle applicazioni no.
+- Chi non lancia le campagne legge nella pagina chi lo fa e a chi chiedere il ruolo ([Chi fa cosa](chi-fa-cosa.md)).
 - **Inviare i conti delle applicazioni** (`access.import`) è il permesso per i token API delle pipeline e dei connettori che mandano i conti.
 
 ## Le regole

@@ -73,8 +73,10 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	if st["total"].(float64) != 11 || step(st, "norme")["done"] != false || step(st, "richiesta")["done"] != false || step(st, "moduli")["done"] != false {
 		t.Fatalf("passi iniziali: %v", st)
 	}
-	if step(st, "persone")["done"] != true { // admin + ed
-		t.Fatalf("persone: %v", step(st, "persone"))
+	// Persone: c'è qualcuno oltre all'amministratore (ed), ma nei moduli accesi rischi, incidenti ed evidenze
+	// non hanno nessuno con il ruolo («Chi fa cosa»): il passo resta aperto e lo dice role_gaps.
+	if step(st, "persone")["done"] != false || step(st, "persone")["count"] != float64(1) || st["role_gaps"].(float64) == 0 {
+		t.Fatalf("persone: %v, role_gaps %v", step(st, "persone"), st["role_gaps"])
 	}
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.

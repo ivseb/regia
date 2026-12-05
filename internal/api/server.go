@@ -374,6 +374,7 @@ func (s *Server) Handler() http.Handler {
 	s.configOwnerRoutes(mux)
 	// Chi concede ruoli e deleghe, per dire a chi chiedere dove manca un permesso.
 	s.grantorRoutes(mux)
+	s.chiFaCosaRoutes(mux)
 	s.configAuditRoutes(mux)
 	s.configRestoreRoutes(mux)
 	s.calendarRoutes(mux)

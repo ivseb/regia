@@ -8,18 +8,23 @@ import { modulesApi, type ModuleKey } from "../modules";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
+import { ModuloCompiti } from "./ChiFaCosa";
 
 export function ModulesConfig() {
   const t = useT();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["tenant-modules"], queryFn: modulesApi.list });
   const [draft, setDraft] = useState<Partial<Record<ModuleKey, boolean>>>({});
+  // I moduli appena accesi: sotto si chiede chi ci lavorerà, se per qualche azione non c'è nessuno.
+  const [justOn, setJustOn] = useState<ModuleKey[]>([]);
   const save = useMutation({
     mutationFn: () => modulesApi.save(draft),
     onSuccess: (data) => {
+      setJustOn((Object.keys(draft) as ModuleKey[]).filter((k) => draft[k]));
       qc.setQueryData(["tenant-modules"], data);
-      // Menu, palette e pagine leggono i moduli accesi da /me.
+      // Menu, palette e pagine leggono i moduli accesi da /me; «Chi fa cosa» cambia con i moduli.
       qc.invalidateQueries({ queryKey: ["me"] });
+      qc.invalidateQueries({ queryKey: ["chi-fa-cosa"] });
       setDraft({});
     },
   });
@@ -87,6 +92,9 @@ export function ModulesConfig() {
             <button className="btn" onClick={() => setDraft({})}>{t("configurazione.common.annulla")}</button>
           )}
         </div>
+        {justOn.map((k) => (
+          <ModuloCompiti key={k} module={k} />
+        ))}
         <p className="m-0 text-[12px] text-muted">
           {t("configurazione.modules.ilRevisoreRuoloAuditor")}
         </p>
