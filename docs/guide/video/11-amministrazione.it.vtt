@@ -1,0 +1,113 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.176
+Persone, ruoli e processi — Una persona nuova entra nel team mobile e, sopra una soglia, serve anche la firma della finanza. Come lo imposta chi amministra.
+
+2
+00:00:05.633 --> 00:00:13.112
+Admin Demo amministra Demo S.p.A. «Configurazione» raccoglie tutte le impostazioni in un posto, per obiettivo.
+
+3
+00:00:13.125 --> 00:00:19.665
+Un nuovo collega, Matteo Rinaldi, entra nel team mobile. Si parte da «Persone, ruoli e gruppi».
+
+4
+00:00:19.672 --> 00:00:27.458
+«Aggiungi persona» apre un breve modulo: email, nome e se lavora in Regia o segue solo le proprie richieste.
+
+5
+00:00:27.465 --> 00:00:33.881
+Riceve il ruolo Editor, quello di chi lavora sulle richieste, ed entra nel gruppo Tecnologia.
+
+6
+00:00:33.901 --> 00:00:41.690
+«Invita» gli manda un link, valido sette giorni. Entra quando lo accetta; fino ad allora l'account resta dormiente.
+
+7
+00:00:41.693 --> 00:00:48.106
+La scheda «Ruoli» elenca i ruoli di sistema, ognuno con una frase che dice che cosa permette.
+
+8
+00:00:48.108 --> 00:00:55.898
+«Finanza», per esempio, prepara i budget e vede le tariffe. I ruoli valgono per una persona o per un intero gruppo.
+
+9
+00:00:55.901 --> 00:01:03.817
+Ora le approvazioni. «Chi approva» mostra tutti gli iter in una pagina: chi firma, in che ordine, sopra quale soglia.
+
+10
+00:01:03.824 --> 00:01:11.614
+Prendiamo i trasferimenti di budget: fino a 10.000 € non firma nessuno, sopra firma la PMO. Lo gestisce la Finanza.
+
+11
+00:01:11.619 --> 00:01:19.847
+«Modifica» apre i menu. «Aggiungi una soglia» inserisce una riga prima di «Oltre», con gli stessi approvatori dell'ultima.
+
+12
+00:01:19.850 --> 00:01:27.859
+La nuova soglia è 50.000 €. Sopra, deve firmare anche la finanza insieme alla PMO: «Aggiungi chi approva insieme».
+
+13
+00:01:27.870 --> 00:01:36.223
+Prima di pubblicare, «Cosa cambia se pubblichi» lo dice in frasi. Le approvazioni già aperte restano con le regole di prima.
+
+14
+00:01:36.226 --> 00:01:43.891
+«Pubblica» lo rende effettivo. Chi amministra pubblica direttamente; per gli altri serve la seconda approvazione.
+
+15
+00:01:43.899 --> 00:01:51.939
+«Versioni precedenti» ricorda chi ha scritto ogni versione e quando. Ogni modifica finisce anche nel registro di audit.
+
+16
+00:01:51.941 --> 00:01:59.292
+Ripensamenti? «Torna a questa versione» carica le vecchie regole in una nuova modifica: non si perde niente.
+
+17
+00:01:59.301 --> 00:02:06.653
+Si pubblica di nuovo: nasce una versione nuova con le vecchie regole, e quelle di prima restano nell'elenco.
+
+18
+00:02:06.657 --> 00:02:13.508
+Processi: ogni tipo di elemento ha il suo. Ecco quello delle richieste, con fasi, passaggi e regole.
+
+19
+00:02:13.511 --> 00:02:21.612
+L'editor disegna le fasi e i passaggi tra l'una e l'altra. Le modifiche vanno prima in una bozza, mai dritte nel lavoro.
+
+20
+00:02:21.623 --> 00:02:28.975
+I controlli sono condizioni da superare prima di un passaggio: per esempio, deve esserci una stima di costo.
+
+21
+00:02:28.984 --> 00:02:36.895
+Per rendere obbligatorio un campo c'è un percorso guidato: scegli il processo, la fase da raggiungere e il campo.
+
+22
+00:02:36.905 --> 00:02:45.257
+«Avanti» mostra l'anteprima in parole semplici. Qui si ferma: la modifica non viene pubblicata e nessuna richiesta si muove.
+
+23
+00:02:45.279 --> 00:02:51.756
+Si lascia il percorso guidato così: niente è stato pubblicato e i processi restano come erano.
+
+24
+00:02:51.760 --> 00:02:58.923
+I moduli accendono o spengono intere aree per l'organizzazione. I dati di un modulo spento si conservano.
+
+25
+00:02:58.926 --> 00:03:05.841
+Le modifiche delicate di chi non è amministratore aspettano una seconda persona. L'elenco dice quali.
+
+26
+00:03:05.848 --> 00:03:13.387
+Il registro di audit scrive chi ha cambiato che cosa e quando, in frasi chiare. Ecco le modifiche appena fatte.
+
+27
+00:03:13.391 --> 00:03:21.867
+Ruoli, approvatori, fasi dei processi e campi obbligatori sono quelli di questa organizzazione: si cambiano in Configurazione.
+
+28
+00:03:21.874 --> 00:03:25.076
+Fine del capitolo. — Poi: un esempio completo, dall'inizio alla fine.

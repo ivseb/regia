@@ -1,0 +1,113 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.180
+People, roles and processes — A new colleague joins the mobile team and, above a threshold, finance must sign too. How an administrator sets it up.
+
+2
+00:00:05.640 --> 00:00:12.055
+Admin Demo administers Demo S.p.A. Configuration gathers every setting in one place, by goal.
+
+3
+00:00:12.059 --> 00:00:18.908
+A new colleague, Matteo Rinaldi, joins the mobile team. People, roles and groups is where he starts.
+
+4
+00:00:18.910 --> 00:00:26.727
+Add person opens a short form: email, name, and whether he works in Regia or only follows his own requests.
+
+5
+00:00:26.733 --> 00:00:33.834
+He gets the Editor role, the everyday role of whoever works on requests, and joins the Tecnologia group.
+
+6
+00:00:33.836 --> 00:00:41.312
+Invite sends him a link, valid for seven days. He joins once he accepts; until then the account stays dormant.
+
+7
+00:00:41.319 --> 00:00:46.984
+The Roles tab lists the system roles, each with a sentence saying what it allows.
+
+8
+00:00:46.991 --> 00:00:53.781
+Finance, for example, prepares budgets and sees rates. Roles apply to a person or to a whole group.
+
+9
+00:00:53.789 --> 00:01:01.328
+Now the approvals. «Who approves» shows every approval flow in one page: who signs, in which order, above what.
+
+10
+00:01:01.342 --> 00:01:08.257
+Take budget transfers: up to 10,000 € nobody signs, above it the PMO does. Finance manages this flow.
+
+11
+00:01:08.266 --> 00:01:15.869
+Edit opens the selectors. Add a threshold inserts a new row before «Above», with the same approvers as the last.
+
+12
+00:01:15.873 --> 00:01:23.967
+The new threshold is 50,000 €. Above it, finance must sign together with the PMO: «Add someone who approves together».
+
+13
+00:01:23.970 --> 00:01:32.011
+Before publishing, «What changes if you publish» says it in plain sentences. Approvals already open keep the old rules.
+
+14
+00:01:32.018 --> 00:01:39.183
+Publish makes it effective. An administrator publishes directly; for others a second person must approve.
+
+15
+00:01:39.192 --> 00:01:45.608
+Previous versions keep who wrote each one and when. Every change also lands in the audit log.
+
+16
+00:01:45.611 --> 00:01:52.462
+Changed your mind? «Go back to this version» loads the old rules into a new change: nothing is lost.
+
+17
+00:01:52.465 --> 00:01:59.381
+Publish again: a new version is born with the old rules, and the versions before it stay in the list.
+
+18
+00:01:59.384 --> 00:02:06.922
+Processes: each kind of item has its own. Here is the one for requests, with its phases, transitions and rules.
+
+19
+00:02:06.933 --> 00:02:14.660
+The editor draws the phases and the transitions between them. Changes go to a draft first, never straight to work.
+
+20
+00:02:14.665 --> 00:02:21.391
+Controls are conditions to pass before a transition: for example, a cost estimate must be present.
+
+21
+00:02:21.400 --> 00:02:29.330
+Making a field required has a guided path: pick the process, the phase to enter and the field.
+
+22
+00:02:29.333 --> 00:02:36.872
+Next shows the preview in plain words. She stops here: the change stays unpublished and nobody's requests move.
+
+23
+00:02:36.876 --> 00:02:43.728
+She leaves the guided path here: nothing was published, and the processes stay exactly as they were.
+
+24
+00:02:43.739 --> 00:02:50.154
+Modules turn whole areas on or off for the organisation. Switched-off data is kept, not lost.
+
+25
+00:02:50.164 --> 00:02:56.767
+Sensitive changes made by non-administrators wait for a second person. The list says which ones.
+
+26
+00:02:56.772 --> 00:03:03.624
+The audit log records who changed what and when, in plain sentences. Here are the changes just made.
+
+27
+00:03:03.635 --> 00:03:11.425
+Roles, approvers, process phases and required fields are this organisation's own: you change them in Configuration.
+
+28
+00:03:11.439 --> 00:03:14.641
+That's it for this chapter. — Next: a worked example, from start to finish.

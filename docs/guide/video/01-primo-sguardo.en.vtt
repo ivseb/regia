@@ -1,0 +1,93 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.177
+A first look at Regia — Day one for Sara, a demand manager, and Anna, a developer. Where things are, and how everything connects.
+
+2
+00:00:05.633 --> 00:00:12.048
+Sara Villa is a demand manager. Regia opens on To do, and a box says who Regia thinks she is.
+
+3
+00:00:12.059 --> 00:00:18.472
+Below, what is waiting for her: each card says what, since when, and has the button to do it.
+
+4
+00:00:18.483 --> 00:00:24.397
+To reach any item, press ⌘K and type its key. She wants the instant payments request.
+
+5
+00:00:24.400 --> 00:00:31.503
+The request opens. Its phases run across the top: today it is in Pianificazione, and a project was born.
+
+6
+00:00:31.511 --> 00:00:37.926
+«What do I do now» says what is up to you. Here nothing is: the next step belongs to the PMO.
+
+7
+00:00:37.934 --> 00:00:44.911
+On the right, People and roles: who is the sponsor, who follows the request, which group is behind it.
+
+8
+00:00:46.511 --> 00:00:53.237
+Marta Ferri, the sponsor, only approves. Her menu shows just the areas she needs, grouped by area.
+
+9
+00:00:53.240 --> 00:01:00.155
+Everything else is one click away: «Show the whole menu». Hidden pages stay reachable through search.
+
+10
+00:01:01.750 --> 00:01:08.977
+Now Anna Moretti, a developer. Same page, different person: Regia shows her own roles and her team's work.
+
+11
+00:01:08.979 --> 00:01:14.706
+She has a story assigned. She presses ⌘K and types its key to jump straight to it.
+
+12
+00:01:14.708 --> 00:01:22.060
+The story has its own phases and its assignee. The same layout holds for requests, projects, epics and more.
+
+13
+00:01:22.064 --> 00:01:27.230
+In Links, everything this story is tied to: here, the epic it belongs to.
+
+14
+00:01:27.241 --> 00:01:37.073
+She follows the links upward: the epic, its work package, the project.
+
+15
+00:01:37.074 --> 00:01:43.739
+From the project she reaches the request that started it all: the whole chain is one click apart.
+
+16
+00:01:43.754 --> 00:01:50.979
+To start something new there is «+ Create»: a request, a story, a task or a bug. She won't create one now.
+
+17
+00:01:50.982 --> 00:01:58.584
+Activity collects the notices around her: mentions, decisions, things to read. The bell counts what is in To do.
+
+18
+00:01:58.602 --> 00:02:04.766
+Lost? «How Regia works» tells the story of a request in a few steps, with a real example.
+
+19
+00:02:04.791 --> 00:02:13.443
+At the bottom of the menu the theme: light, dark, or like the system. Here is dark, then back to light.
+
+20
+00:02:13.453 --> 00:02:20.117
+Her profile sets the language of the interface for her account. She only looks: nothing is saved.
+
+21
+00:02:20.128 --> 00:02:25.479
+Just below, the appearance: theme and font, for her account on every device.
+
+22
+00:02:25.485 --> 00:02:32.901
+Menu, modules, saved views, roles, phase names and the portal are this organisation's own: see Configuration.
+
+23
+00:02:32.927 --> 00:02:36.128
+That's it for this chapter. — Next: from request to approval.
