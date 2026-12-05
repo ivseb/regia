@@ -1,0 +1,155 @@
+// Area Architettura: ordine unico delle schede (Catalogo, poi Analisi), stati vuoti che spiegano
+// (Dipendenze, Capability, Razionalizzazione, Mappa, scheda dell'applicazione), pagina delle impostazioni
+// e permessi. I dati vengono da un'organizzazione nuova (vuota) e dal demo; le schermate vanno in
+// test-results/schermate/arch-area/.
+import { test, expect, type Page } from "@playwright/test";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login } from "./fixtures";
+
+const SHOTS = "test-results/schermate/arch-area";
+const ORDINE = ["Applicazioni", "Asset logici", "Team", "Dipendenze", "Capability", "Mappa", "Diagrammi", "Razionalizzazione"];
+const PAGINE = ["/architettura", "/architettura/dipendenze", "/architettura/capability", "/architettura/mappa", "/architettura/diagrammi", "/architettura/razionalizzazione", "/architettura/impostazioni"];
+
+let TENANT = "";
+let APP_KEY = "";
+
+async function foto(page: Page, nome: string) {
+  for (const [w, h] of [[1400, 900], [375, 800]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `${SHOTS}/${nome}-${w}.png` });
+    await expectNoHorizontalScroll(page);
+  }
+  await page.setViewportSize({ width: 1400, height: 900 });
+}
+
+test.describe("Area Architettura", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test.beforeAll(async ({ playwright, baseURL }) => {
+    const { req: platform } = await apiAs(playwright, baseURL!, "admin");
+    TENANT = `archarea-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+    await createTenant(platform, "Org area architettura " + TENANT, TENANT);
+    await platform.dispose();
+    const { req } = await apiAs(playwright, baseURL!, "admin", TENANT);
+    await call(req, "PUT", "/api/v1/tenant/modules", { modules: { architecture: true } });
+    await call(req, "POST", "/api/v1/architecture/applications/import", {
+      csv: "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nFE;Frontend clienti;alta;no;personali;Web;\nCRM;Anagrafica CRM;media;no;personali;Dati;\nREP;Reportistica;bassa;no;aggregati;Dati;\n",
+    });
+    const apps = await call<{ items: { key: string; code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
+    APP_KEY = apps.items.find((a) => a.code === "FE")!.key;
+    await req.dispose();
+  });
+
+  test("le schede hanno lo stesso ordine in ogni pagina, in due gruppi", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    for (const p of PAGINE) {
+      await page.goto(p);
+      const bar = page.getByTestId("area-schede");
+      await expect(bar.getByRole("tab").first()).toBeVisible();
+      const nomi = (await bar.getByRole("tab").allTextContents()).map((x) => x.trim());
+      expect(nomi.slice(0, ORDINE.length), p).toEqual(ORDINE);
+      await expect(bar.getByText("Catalogo", { exact: true })).toBeVisible();
+      await expect(bar.getByText("Analisi", { exact: true })).toBeVisible();
+    }
+    await page.goto("/architettura/dipendenze");
+    await expect(page.getByRole("tab", { name: "Dipendenze" })).toHaveAttribute("aria-selected", "true");
+    // A 375 px scorre la sola barra, non la pagina.
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expectNoHorizontalScroll(page);
+    const scorre = await page.getByTestId("area-schede").evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(scorre).toBeTruthy();
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await foto(page, "schede");
+  });
+
+  test("Dipendenze vuota: spiega, dà l'esempio e apre il modulo; i tipi non sono più qui", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    await page.goto("/architettura/dipendenze");
+    const vuoto = page.getByTestId("stato-vuoto");
+    await expect(vuoto).toContainText("Nessuna dipendenza dichiarata");
+    await expect(vuoto).toContainText("Compilandola si sblocca");
+    await expect(page.getByTestId("esempio-csv")).toContainText("origine;destinazione;tipo");
+    await expect(vuoto.getByRole("button", { name: "Importa da CSV" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tipi di relazione" })).toHaveCount(0);
+    await expect(page.getByTestId("rimando-impostazioni")).toContainText("tipi di relazione si gestiscono in Impostazioni dell'architettura");
+    await expect(page.locator("body")).not.toContainText("composed_of");
+    await foto(page, "dipendenze-vuota");
+    await vuoto.getByRole("button", { name: "Aggiungi la prima a mano" }).click();
+    await expect(page.getByRole("heading", { name: "Nuova dipendenza" })).toBeVisible();
+  });
+
+  test("Capability vuota: spiega, esempio e apre il modulo", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    await page.goto("/architettura/capability");
+    const vuoto = page.getByTestId("stato-vuoto");
+    await expect(vuoto).toContainText("Nessuna capability definita");
+    await expect(vuoto).toContainText("copertura");
+    await expect(page.getByTestId("esempio-csv")).toContainText("codice;nome;padre");
+    await foto(page, "capability-vuota");
+    await vuoto.getByRole("button", { name: "Aggiungi la prima a mano" }).click();
+    await expect(page.getByRole("button", { name: /^Crea|Aggiungi|Salva/ }).first()).toBeVisible();
+    await expect(page.getByTestId("stato-vuoto")).toHaveCount(0);
+  });
+
+  test("Razionalizzazione: dove si valuta, applicazioni cliccabili, tecnologie rimandate alle impostazioni", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    await page.goto("/architettura/razionalizzazione");
+    const non = page.getByTestId("non-valutate");
+    await expect(non).toContainText("3 applicazioni da valutare");
+    await expect(non).toContainText("dalla scheda di ogni applicazione");
+    await expect(non.getByRole("link", { name: /Frontend clienti/ })).toHaveAttribute("href", /\/e\//);
+    await expect(page.getByRole("heading", { name: "Tecnologie" })).toHaveCount(0);
+    await expect(page.getByTestId("stato-vuoto")).toContainText("Nessuna tecnologia nel catalogo");
+    await foto(page, "razionalizzazione");
+    await page.getByRole("link", { name: "Aggiungi la prima tecnologia" }).click();
+    await expect(page).toHaveURL(/\/architettura\/impostazioni$/);
+    await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
+  });
+
+  test("Impostazioni: tipi di relazione con le chiavi, tecnologie, soglie; il link c'è solo per chi può configurare", async ({ page, browser, baseURL }) => {
+    await login(page, "admin", TENANT);
+    await page.goto("/architettura/impostazioni");
+    await expect(page.getByRole("heading", { name: "Tipi di relazione" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "chiama le API di" }).first()).toContainText("calls_api");
+    await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
+    await expect(page.getByTestId("link-impostazioni-architettura")).toBeVisible();
+    await foto(page, "impostazioni");
+    // Chi non può modificare l'architettura non vede il link e, aprendo l'indirizzo, trova la spiegazione.
+    const dev = await browser.newContext({ baseURL });
+    const p2 = await dev.newPage();
+    await login(p2, "dm");
+    await p2.goto("/architettura");
+    await expect(p2.getByTestId("area-schede")).toBeVisible();
+    await expect(p2.getByTestId("link-impostazioni-architettura")).toHaveCount(0);
+    await p2.goto("/architettura/impostazioni");
+    await expect(p2.getByTestId("impostazioni-senza-permesso")).toBeVisible();
+    await expect(p2.getByRole("heading", { name: "Tipi di relazione" })).toHaveCount(0);
+    await dev.close();
+  });
+
+  test("Mappa senza collegamenti: la nota porta a Dipendenze; scheda dell'applicazione senza dipendenze", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    await page.goto("/architettura/mappa");
+    const nota = page.getByTestId("mappa-un-tipo");
+    await expect(nota).toContainText("nessun collegamento");
+    await expect(nota.getByRole("link", { name: "Vai a Dipendenze" })).toHaveAttribute("href", "/architettura/dipendenze");
+    await expect(page.getByLabel("Etichette sempre")).toBeChecked();
+    await foto(page, "mappa-vuota");
+    await page.goto(`/e/${APP_KEY}?scheda=dettagli`);
+    const riga = page.getByTestId("senza-dipendenze");
+    await expect(riga).toContainText("Nessuna dipendenza dichiarata");
+    await expect(riga).toContainText("restano vuoti");
+    await foto(page, "scheda-applicazione");
+    await riga.getByRole("button", { name: "Aggiungi una dipendenza" }).click();
+    await expect(page.getByRole("heading", { name: "Nuova dipendenza" })).toBeVisible();
+  });
+
+  test("Mappa del demo: nomi sempre scritti con pochi nodi, leggibili a 1400 px", async ({ page }) => {
+    await login(page, "arch");
+    await page.goto("/architettura/mappa");
+    await expect(page.getByLabel("Etichette sempre")).toBeChecked();
+    const t = page.locator("svg[role=img] text").first();
+    await expect(t).toBeVisible();
+    await foto(page, "mappa-demo");
+  });
+});

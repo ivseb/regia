@@ -10,6 +10,8 @@ import { CatalogId } from "../../catalogId";
 import { Criticality, ErrorNote, SectionTitle, date, useInvioUnico } from "../../ui";
 import { TIME, canWriteEA, eaApi, type RatApp, type Settings, type Technology, type TimeRating } from "../../eaApi";
 import { EaPage } from "./tabs";
+import { Starter } from "./Starter";
+import { SettingsPointer } from "./SettingsPointer";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 
@@ -50,6 +52,7 @@ export function RationalizationPage() {
   const canWrite = canWriteEA(perms);
   const r = useQuery({ queryKey: ["ea", "rationalization"], queryFn: eaApi.rationalization });
   const d = r.data;
+  const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
   return (
     <EaPage active="razionalizzazione" title={t("altro.ea.rat.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("altro.ea.rat.intro")}</p>
@@ -68,8 +71,10 @@ export function RationalizationPage() {
               <span className="label">{t("altro.ea.rat.notRated")}</span>
               <span className="font-mono text-[28px] leading-none font-bold tabular">{d.time_counts.none}</span>
               <span className="text-[12px] text-muted">{t("altro.ea.rat.noTime")}</span>
+              {d.time_counts.none > 0 && <span className="text-[12px] text-muted">{t("altro.eaordine.rat.doveSiValuta")}</span>}
             </div>
           </div>
+          <Unrated apps={d.applications.filter((a) => !a.time)} canWrite={canWrite} />
 
           <section className="flex flex-col gap-2">
             <SectionTitle aside={<span className="text-[12px] text-muted">{t("altro.ea.rat.threshold", { count: d.settings.duplicate_min })}</span>}>{t("altro.ea.rat.multiApps")}</SectionTitle>
@@ -96,7 +101,20 @@ export function RationalizationPage() {
 
           <section className="flex flex-col gap-2">
             <SectionTitle aside={<span className="text-[12px] text-muted">{t("altro.ea.rat.notice", { count: d.settings.eol_warning_days })}</span>}>{t("altro.ea.rat.endOfSupportNear")}</SectionTitle>
-            {d.end_of_support.length === 0 && <p className="m-0 text-muted">{t("altro.ea.rat.noExpiring")}</p>}
+            {d.end_of_support.length === 0 && techs.data && techs.data.items.length === 0 && (
+              <Starter
+                title={t("altro.eaordine.rat.tecVuotaTitolo")}
+                what={t("altro.eaordine.rat.tecVuotaCosa")}
+                unlocks={t("altro.eaordine.rat.tecVuotaSblocca")}
+                canWrite={canWrite}
+                extra={
+                  <Link to="/architettura/impostazioni" className="btn btn-primary no-underline">
+                    {t("altro.eaordine.rat.tecAggiungi")}
+                  </Link>
+                }
+              />
+            )}
+            {d.end_of_support.length === 0 && !(techs.data && techs.data.items.length === 0) && <p className="m-0 text-muted">{t("altro.ea.rat.noExpiring")}</p>}
             {d.end_of_support.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] border-collapse text-[12.5px]">
@@ -155,11 +173,39 @@ export function RationalizationPage() {
           </div>
 
           <TimeTable apps={d.applications} canWrite={canWrite} />
-          <Technologies canWrite={canWrite} />
-          {canWrite && <SettingsForm settings={d.settings} />}
+          {canWrite && <SettingsPointer k="altro.eaordine.tecnologieRimando" />}
         </>
       )}
     </EaPage>
+  );
+}
+
+/** Le applicazioni senza valutazione TIME, con il rimando alla loro scheda e alla tabella più sotto. */
+function Unrated({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
+  const t = useT();
+  if (apps.length === 0) return null;
+  const SHOWN = 30;
+  return (
+    <section className="flex max-w-3xl flex-col gap-1.5" aria-label={t("altro.eaordine.rat.daValutare", { count: apps.length })} data-testid="non-valutate">
+      <SectionTitle>{t("altro.eaordine.rat.daValutare", { count: apps.length })}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">
+        {t("altro.eaordine.rat.comeSiValuta")}
+        {canWrite && (
+          <>
+            {" "}
+            <button type="button" className="text-accent underline" onClick={() => document.getElementById("valutazione-time")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              {t("altro.eaordine.rat.vaiTabella")}
+            </button>
+          </>
+        )}
+      </p>
+      <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+        {apps.slice(0, SHOWN).map((a) => (
+          <AppName key={a.id} a={a} />
+        ))}
+        {apps.length > SHOWN && <span className="text-muted">{t("altro.eaordine.rat.eAltre", { count: apps.length - SHOWN })}</span>}
+      </p>
+    </section>
   );
 }
 
@@ -168,7 +214,7 @@ function TimeTable({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
   const [filter, setFilter] = useState("");
   const shown = apps.filter((a) => !filter || (filter === "none" ? !a.time : a.time === filter));
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2" id="valutazione-time">
       <SectionTitle
         aside={
           <Select aria-label={t("altro.ea.rat.filterByRating")} className="field w-auto py-0.5 text-[12px]" value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -266,7 +312,7 @@ function TimeRow({ app, canWrite }: { app: RatApp; canWrite: boolean }) {
   );
 }
 
-function Technologies({ canWrite }: { canWrite: boolean }) {
+export function Technologies({ canWrite }: { canWrite: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
@@ -399,7 +445,7 @@ function Technologies({ canWrite }: { canWrite: boolean }) {
   );
 }
 
-function SettingsForm({ settings }: { settings: Settings }) {
+export function SettingsForm({ settings }: { settings: Settings }) {
   const t = useT();
   const qc = useQueryClient();
   const [f, setF] = useState({ node_types: settings.node_types.join(", "), eol: settings.eol_warning_days, dup: settings.duplicate_min });

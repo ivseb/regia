@@ -21,6 +21,8 @@ import { useNorme } from "../../norme";
 
 type Direction = "dependents" | "dependencies" | "both";
 type LayoutKind = "forze" | "strati";
+/** Fino a questo numero di nodi visibili i nomi sono sempre scritti. */
+const LABELS_AUTO_MAX = 40;
 const CRIT_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
 export function MapPage({ focus }: { focus?: string }) {
@@ -59,7 +61,8 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   const [relayout, setRelayout] = useState(0);
   const [showFilters, setShowFilters] = useState(false); // sotto i 768 px i filtri si aprono a richiesta
   // Nomi dei nodi: sempre visibili sopra una soglia di zoom (0,35); con «Etichette sempre» anche più lontano.
-  const [alwaysLabels, setAlwaysLabels] = useState(false);
+  // Senza una scelta dell'utente (null) i nomi si vedono sempre quando i nodi sono pochi.
+  const [labelsChoice, setLabelsChoice] = useState<boolean | null>(null);
 
   const byID = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
   const typeOf = useMemo(() => new Map(graph.edge_types.map((et) => [et.key, et])), [graph.edge_types]);
@@ -81,6 +84,8 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   }, [graph.nodes, types, team, minCrit, doraOnly]);
   const nodes = useMemo(() => graph.nodes.filter((n) => visible.has(n.id)), [graph.nodes, visible]);
   const edges = useMemo(() => graph.edges.filter((e) => visible.has(e.source) && visible.has(e.target)), [graph.edges, visible]);
+  const alwaysLabels = labelsChoice ?? nodes.length <= LABELS_AUTO_MAX;
+  const edgeKinds = useMemo(() => [...new Set(edges.map((e) => e.type))], [edges]);
 
   // Layout: si ricalcola sui nodi visibili, partendo dalle posizioni precedenti perché il
   // disegno resti riconoscibile quando cambiano i filtri.
@@ -270,7 +275,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             </Select>
           </label>
           <label className="flex items-center gap-1.5 text-[12.5px]">
-            <input type="checkbox" checked={alwaysLabels} onChange={(e) => setAlwaysLabels(e.target.checked)} />
+            <input type="checkbox" checked={alwaysLabels} onChange={(e) => setLabelsChoice(e.target.checked)} />
             {t("altro.ea.map.alwaysLabels")}
           </label>
           {continuityOn && (
@@ -319,6 +324,16 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             {t("altro.ea.map.counts", { nodes: nodes.length, edges: edges.length })}
           </p>
         </div>
+        {edgeKinds.length <= 1 && nodes.length > 0 && (
+          <p className="m-0 px-4 py-2 text-[12.5px] text-muted md:px-7" data-testid="mappa-un-tipo">
+            {edgeKinds.length === 0
+              ? t("altro.eaordine.mappa.nessunCollegamento")
+              : t("altro.eaordine.mappa.unTipo", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
+            <Link to="/architettura/dipendenze" className="text-accent underline">
+              {t("altro.eaordine.mappa.vaiDipendenze")}
+            </Link>
+          </p>
+        )}
         <p className="m-0 px-4 py-2 text-[12px] text-muted md:px-7">
           {t("altro.ea.map.help")}
           {showContinuity && <span className="block">{t("continuita.map.legend")}</span>}
@@ -407,7 +422,7 @@ const NodeLayer = memo(function NodeLayer({
       ))}
       {sel && sp && <path d={shapeAt(sel.type, sp.x, sp.y)} className={`${nodeFill(sel, colorMode)} stroke-accent`} strokeWidth={4} />}
       {texts.map((t) => (
-        <text key={t.id} x={t.p.x} y={t.p.y + NODE_R + 14} textAnchor="middle" className={`pointer-events-none fill-fg text-[11px] ${t.sel ? "font-bold" : ""} ${t.dim ? "opacity-20" : ""}`}>
+        <text key={t.id} x={t.p.x} y={t.p.y + NODE_R + 3} dy="1em" textAnchor="middle" style={{ fontSize: "clamp(11px, calc(12.5px / var(--k, 1)), 36px)" }} className={`pointer-events-none fill-fg [paint-order:stroke] stroke-bg stroke-[3px] ${t.sel ? "font-bold" : ""} ${t.dim ? "opacity-20" : ""}`}>
           {short(t.name, 32)}
         </text>
       ))}

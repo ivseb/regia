@@ -14,7 +14,19 @@ const COLUMNS: Record<"capabilities" | "dependencies", string> = {
   dependencies: "origine; destinazione; tipo; protocollo; criticita; dati; classificazione",
 };
 
-export function ImportBlock({ kind, canWrite }: { kind: "capabilities" | "dependencies"; canWrite: boolean }) {
+// Esempi di due righe, copiabili: i nomi si risolvono come nell'import vero (codice o nome).
+const EXAMPLES: Record<"capabilities" | "dependencies", string> = {
+  // i18n-ok: file CSV di scambio, uguale in ogni lingua
+  capabilities: "codice;nome;padre;criticita;descrizione;applicazioni\nCAP-1;Pagamenti;;alta;Incassi e bonifici;Portale clienti\nCAP-1.1;Bonifici istantanei;CAP-1;critica;;CRM",
+  // i18n-ok: file CSV di scambio, uguale in ogni lingua
+  dependencies: "origine;destinazione;tipo;protocollo;criticita\nPortale clienti;Anagrafica;chiama le API di;REST;alta\nCRM;Anagrafica;legge dati da;JDBC;media",
+};
+
+/**
+ * Import ed export. Con `empty` (la pagina non ha ancora dati) è la via «Importa da CSV» di uno stato
+ * vuoto: un esempio di due righe da copiare, niente esportazione, il catalogo JSON in secondo piano.
+ */
+export function ImportBlock({ kind, canWrite, empty }: { kind: "capabilities" | "dependencies"; canWrite: boolean; empty?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
@@ -32,14 +44,18 @@ export function ImportBlock({ kind, canWrite }: { kind: "capabilities" | "depend
     },
   });
   return (
-    <section className="flex flex-col gap-2" aria-label={t("altro.ea.import.label")}>
+    <section className="flex min-w-0 max-w-full flex-col gap-2" aria-label={t("altro.ea.import.label")}>
       <div className="flex flex-wrap items-center gap-2">
-        <a className="btn no-underline" href={eaApi.exportUrl("csv", kind)} download>
-          {t("altro.ea.import.exportCsv")}
-        </a>
-        <a className="btn no-underline" href={eaApi.exportUrl("json")} download>
-          {t("altro.ea.import.catalogJson")}
-        </a>
+        {!empty && (
+          <a className="btn no-underline" href={eaApi.exportUrl("csv", kind)} download>
+            {t("altro.ea.import.exportCsv")}
+          </a>
+        )}
+        {!empty && (
+          <a className="btn no-underline" href={eaApi.exportUrl("json")} download>
+            {t("altro.ea.import.catalogJson")}
+          </a>
+        )}
         {canWrite && (
           <>
             <input
@@ -59,11 +75,25 @@ export function ImportBlock({ kind, canWrite }: { kind: "capabilities" | "depend
               }}
             />
             <button className="btn" disabled={run.isPending} onClick={() => file.current?.click()}>
-              {t("altro.ea.import.importFile")}
+              {empty ? t("altro.eaordine.importaCsv") : t("altro.ea.import.importFile")}
             </button>
           </>
         )}
+        {empty && (
+          <a className="text-[12px] text-muted underline" href={eaApi.exportUrl("json")} download>
+            {t("altro.ea.import.catalogJson")}
+          </a>
+        )}
       </div>
+      {empty && (
+        <div className="flex w-full min-w-0 flex-col gap-1">
+          <span className="label">{t("altro.eaordine.esempio")}</span>
+          <pre className="m-0 w-full min-w-0 max-w-full overflow-x-auto border border-hair bg-transparent p-2 font-mono text-[12px]" data-testid="esempio-csv">{EXAMPLES[kind]}</pre>
+          <button type="button" className="btn self-start px-2.5 py-1 text-[12px]" onClick={() => void navigator.clipboard?.writeText(EXAMPLES[kind])}>
+            {t("altro.eaordine.copiaEsempio")}
+          </button>
+        </div>
+      )}
       <p className="m-0 text-[12px] text-muted">
         <Trans k="altro.ea.import.columns" slots={{ columns: <code className="font-mono">{COLUMNS[kind]}</code> }} />
       </p>

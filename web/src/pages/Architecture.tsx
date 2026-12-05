@@ -8,7 +8,7 @@ import { CatalogId } from "../catalogId";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading, useInvioUnico } from "../ui";
 import { DataKindsPicker, dataText } from "./DatiApplicazione";
 import { workApi } from "../workApi";
-import { EaTabLinks } from "./ea/tabs";
+import { AreaTabs } from "./ea/tabs";
 import { useTypeNames } from "../typesApi";
 import { tr } from "../i18n/core";
 import { useNorme } from "../norme";
@@ -33,30 +33,10 @@ export function Architecture({ tab: fromRoute }: { tab: Tab }) {
   // se la scheda è davvero nell'indirizzo.
   const asked = (useSearch({ strict: false }) as { tab?: Tab }).tab;
   const tab: Tab = asked ? fromRoute : "applicazioni";
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "applicazioni", label: tr("governance.compliance.applicazioni") },
-    { id: "asset", label: tr("governance.architecture.asset_logici") },
-    { id: "team", label: tr("governance.requirements.team") },
-  ];
   return (
     <>
       <PageHeader path={crumbs("governance", "architecture")} title={tr("governance.architecture.architettura")} />
-      <div role="tablist" aria-label={tr("governance.risks.sezione")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
-        {tabs.map((t) => (
-          <Link
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            to="/architettura"
-            search={{ tab: t.id }}
-            className={`pb-2.5 no-underline ${tab === t.id ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-          >
-            {t.label}
-          </Link>
-        ))}
-        {/* Architettura enterprise (piano, passo 20): mappa, capability, dipendenze, razionalizzazione, diagrammi. */}
-        <EaTabLinks />
-      </div>
+      <AreaTabs catalog={tab} />
       <div className="flex flex-col gap-8 px-4 md:px-7 py-6">
         {tab === "asset" && <Assets canWrite={canWrite} />}
         {tab === "applicazioni" && <Applications canWrite={canWrite} />}

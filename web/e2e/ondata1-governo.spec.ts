@@ -229,7 +229,8 @@ test("mappa dell'architettura: etichette dei nodi visibili sopra una soglia di z
   const labels = page.locator("svg[role=img] text");
   await expect(labels.first()).toBeVisible();
   await expect.poll(() => labels.count()).toBeGreaterThan(3);
-  // Molto lontano i nomi spariscono; con «Etichette sempre» tornano.
+  // Con pochi nodi i nomi sono sempre scritti; tolta la scelta, molto lontano spariscono e con «Etichette sempre» tornano.
+  await page.getByLabel("Etichette sempre").uncheck();
   for (let i = 0; i < 9; i++) await page.getByRole("button", { name: "Riduci" }).click();
   await expect.poll(() => labels.count()).toBe(0);
   await page.getByLabel("Etichette sempre").check();

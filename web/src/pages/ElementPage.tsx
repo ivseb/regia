@@ -752,12 +752,12 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
               <ContestoApplicazione app={detail.application} />
             </Suspense>
           )}
-          {detail.application && <ApplicationFacts app={detail.application} />}
           {(el.type === "application" || el.type === "logical_asset" || el.type === "capability") && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <EaSection refKey={key} />
             </Suspense>
           )}
+          {detail.application && <ApplicationFacts app={detail.application} />}
           {el.type === "test_case" && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <CaseSection refKey={key} />

@@ -49,6 +49,8 @@ export function useViewport(h: Handlers) {
       frame.current = 0;
       const v = view.current;
       gRef.current?.setAttribute("transform", `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${v.k.toFixed(4)})`);
+      // Lo zoom corrente, per tenere i nomi dei nodi a una dimensione leggibile sullo schermo.
+      svgRef.current?.style.setProperty("--k", v.k.toFixed(4));
       const lk = handlers.current.labelK ?? LABEL_K;
       setLabels((old) => (old !== v.k >= lk ? v.k >= lk : old));
     });

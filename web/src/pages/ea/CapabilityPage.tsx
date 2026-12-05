@@ -11,6 +11,7 @@ import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useInvioUnico } from
 import { TIME, canWriteEA, eaApi, type Capability } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
+import { Starter } from "./Starter";
 import { ContinuityBlock } from "../continuita/ContinuityBlock";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
@@ -76,6 +77,7 @@ export function CapabilityPage() {
     for (const r of children.get("") ?? []) walk(r);
     return out;
   }, [children, dupMin]);
+  const empty = !!caps.data && list.length === 0;
   const sel = list.find((c) => c.id === selected);
   const counts = useMemo(() => {
     const c = { scoperta: 0, coperta: 0, duplicata: 0 };
@@ -86,6 +88,17 @@ export function CapabilityPage() {
   return (
     <EaPage active="capability" title={t("altro.ea.cap.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("altro.ea.cap.intro")}</p>
+      {empty && creating === null && (
+        <Starter
+          title={t("altro.eaordine.cap.vuotaTitolo")}
+          what={t("altro.eaordine.cap.vuotaCosa")}
+          unlocks={t("altro.eaordine.cap.vuotaSblocca")}
+          canWrite={canWrite}
+          onAdd={() => setCreating("")}
+          importKind="capabilities"
+        />
+      )}
+      {!empty && (
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex w-48 flex-col gap-1">
           <span className="label">{t("altro.ea.cap.color")}</span>
@@ -117,11 +130,9 @@ export function CapabilityPage() {
           </button>
         )}
       </div>
+      )}
       {creating !== null && <NewCapability parent={creating} list={list} onClose={() => setCreating(null)} onCreated={(id) => setSelected(id)} />}
       <ErrorNote error={caps.error} />
-      {caps.data && list.length === 0 && (
-        <p className="text-muted">{t("altro.ea.cap.empty")}</p>
-      )}
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
         <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {(children.get("") ?? []).map((c) => (
@@ -140,7 +151,7 @@ export function CapabilityPage() {
           />
         )}
       </div>
-      <ImportBlock kind="capabilities" canWrite={canWrite} />
+      {!empty && <ImportBlock kind="capabilities" canWrite={canWrite} />}
     </EaPage>
   );
 }

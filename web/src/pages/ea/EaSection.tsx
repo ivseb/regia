@@ -84,6 +84,16 @@ function ProfileView({ profile }: { profile: Profile }) {
           <Trans k="altro.ea.section.dependsOn" params={{ count: profile.dependencies }} slots={{ num: <span className="font-mono font-semibold">{profile.dependencies}</span> }} />
         </span>
       </p>
+      {isApp && profile.dependents === 0 && profile.dependencies === 0 && (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px] text-muted" data-testid="senza-dipendenze">
+          <span>{t("altro.eaordine.sezione.senzaDipendenze")}</span>
+          {canWrite && !adding && (
+            <button className="text-accent underline" onClick={() => setAdding(true)}>
+              {t("altro.ea.section.addDependency")}
+            </button>
+          )}
+        </p>
+      )}
       {canWrite && (isApp || n.type === "logical_asset") && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="label">{t("altro.ea.section.c4")}</span>
@@ -222,11 +232,11 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
               {techs.data?.items.length === 0 && (
                 <span className="text-muted">
                   <Trans
-                    k="altro.ea.section.noCatalog"
+                    k="altro.eaordine.sezione.noCatalogo"
                     slots={{
                       link: (
-                        <Link to="/architettura/razionalizzazione" className="text-accent underline">
-                          {t("altro.ea.tabs.rationalization")}
+                        <Link to="/architettura/impostazioni" className="text-accent underline">
+                          {t("altro.eaordine.impostazioni")}
                         </Link>
                       ),
                     }}

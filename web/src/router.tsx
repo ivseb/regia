@@ -947,6 +947,7 @@ const EaMapPage = lazy(() => import("./pages/ea/MapPage").then((m) => ({ default
 const EaCapabilityPage = lazy(() => import("./pages/ea/CapabilityPage").then((m) => ({ default: m.CapabilityPage })));
 const EaDependenciesPage = lazy(() => import("./pages/ea/DependenciesPage").then((m) => ({ default: m.DependenciesPage })));
 const EaRationalizationPage = lazy(() => import("./pages/ea/RationalizationPage").then((m) => ({ default: m.RationalizationPage })));
+const EaSettingsPage = lazy(() => import("./pages/ea/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const EaDiagramsPage = lazy(() => import("./pages/ea/DiagramsPage").then((m) => ({ default: m.DiagramsPage })));
 const EaDiagramPage = lazy(() => import("./pages/ea/DiagramsPage").then((m) => ({ default: m.DiagramPage })));
 const eaLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
@@ -979,6 +980,7 @@ const eaCapabilityRoute = eaPage("/architettura/capability", EaCapabilityPage);
 const eaDependenciesRoute = eaPage("/architettura/dipendenze", EaDependenciesPage);
 const eaRationalizationRoute = eaPage("/architettura/razionalizzazione", EaRationalizationPage);
 const eaDiagramsRoute = eaPage("/architettura/diagrammi", EaDiagramsPage);
+const eaSettingsRoute = eaPage("/architettura/impostazioni", EaSettingsPage);
 const eaDiagramRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architettura/diagrammi/$id",
@@ -991,7 +993,7 @@ const eaDiagramRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-const eaRoutes = [eaMapRoute, eaCapabilityRoute, eaDependenciesRoute, eaRationalizationRoute, eaDiagramsRoute, eaDiagramRoute];
+const eaRoutes = [eaMapRoute, eaCapabilityRoute, eaDependenciesRoute, eaRationalizationRoute, eaDiagramsRoute, eaDiagramRoute, eaSettingsRoute];
 // Continuità operativa (docs/sviluppo/continuita.md): scheda di Architettura, BIA, piano dei test e configurazione.
 const ContinuityPage = lazy(() => import("./pages/continuita/ContinuityPage").then((m) => ({ default: m.ContinuityPage }))); // i18n-ok: codice TypeScript letto come testo
 const BiaListPage = lazy(() => import("./pages/continuita/BiaListPage").then((m) => ({ default: m.BiaListPage }))); // i18n-ok: codice TypeScript letto come testo

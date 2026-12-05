@@ -10,6 +10,8 @@ import { CRITICALITY, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { canWriteEA, eaApi, type AttrField, type GraphNode, type Relation, type RelationType } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
+import { Starter } from "./Starter";
+import { SettingsPointer } from "./SettingsPointer";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { useTypeNames } from "../../typesApi";
@@ -59,12 +61,25 @@ export function DependenciesPage() {
     const f = filter.trim().toLowerCase();
     return !f || `${r.source_name} ${r.source_code ?? ""} ${r.source_key} ${r.type_name} ${r.target_name} ${r.target_code ?? ""} ${r.target_key} ${Object.values(r.attrs).join(" ")}`.toLowerCase().includes(f);
   });
+  const noneAtAll = !!rels.data && rels.data.items.length === 0;
   const archRows = shown.filter((r) => isArchNode(r.source_type, r.source_code) && isArchNode(r.target_type, r.target_code));
   const workRows = shown.filter((r) => !archRows.includes(r));
   return (
     <EaPage active="dipendenze" title={t("altro.ea.deps.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("altro.ea.deps.intro")}</p>
       {canWrite && adding && <NewDependency types={depTypes} onDone={() => setAdding(false)} />}
+      <ErrorNote error={rels.error ?? types.error} />
+      {noneAtAll && !adding && (
+        <Starter
+          title={t("altro.eaordine.deps.vuotaTitolo")}
+          what={t("altro.eaordine.deps.vuotaCosa")}
+          unlocks={t("altro.eaordine.deps.vuotaSblocca")}
+          canWrite={canWrite}
+          onAdd={() => setAdding(true)}
+          importKind="dependencies"
+        />
+      )}
+      {!noneAtAll && (<>
       <div className="flex flex-wrap items-end gap-3">
         {canWrite && !adding && (
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -79,7 +94,6 @@ export function DependenciesPage() {
           {t("altro.ea.deps.shownOf", { shown: shown.length, total: rels.data?.items.length ?? 0 })}
         </span>
       </div>
-      <ErrorNote error={rels.error ?? types.error} />
       {/* Le dipendenze fra applicazioni e asset prima; quelle fra oggetti di lavoro (work package,
           impatti) a parte, con tipo e oggetto padre: i titoli spesso ripetono il nome di un'applicazione. */}
       <section className="flex flex-col gap-2" aria-label={t("ondata2.b.dip.architettura")} data-testid="dipendenze-architettura">
@@ -94,7 +108,8 @@ export function DependenciesPage() {
         </section>
       )}
       <ImportBlock kind="dependencies" canWrite={canWrite} />
-      <RelationTypes types={types.data?.items ?? []} canWrite={canWrite} />
+      </>)}
+      {canWrite && <SettingsPointer k="altro.eaordine.tipiRimando" />}
     </EaPage>
   );
 }
@@ -381,7 +396,7 @@ export function NewDependency({ types, from, onDone }: { types: RelationType[]; 
   );
 }
 
-function RelationTypes({ types, canWrite }: { types: RelationType[]; canWrite: boolean }) {
+export function RelationTypes({ types, canWrite }: { types: RelationType[]; canWrite: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000 });
