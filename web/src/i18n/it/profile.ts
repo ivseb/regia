@@ -39,6 +39,13 @@ export default {
   "profile.perm.requirements.admin": "Configurare i requisiti",
   "profile.perm.devsecops.admin": "Configurare DevSecOps",
   "profile.perm.devsecops.vuln": "Gestire le vulnerabilità",
+  "profile.perm.devsecops.write": "Inviare i dati delle pipeline",
+  "profile.perm.devsecops.gate": "Chiedere l'esito del gate di rilascio",
+  "profile.perm.continuity.write": "Gestire la continuità operativa",
+  "profile.perm.privacy.write": "Gestire la privacy (vista DPO)",
+  "profile.perm.testing.write": "Gestire casi e cicli di test",
+  "profile.perm.fields.admin": "Configurare i campi",
+  "profile.perm.release.read": "Leggere i rilasci",
   "profile.perm.tenant.admin": "Amministrare l'organizzazione",
 
   "profile.language.title": "Lingua",
