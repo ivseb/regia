@@ -103,10 +103,10 @@ const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => (
 
 export type TabKey =
   | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
-  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test";
+  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti";
 export const TAB_KEYS: TabKey[] = [
   "sintesi", "panoramica", "attivita", "dettagli", "analisi", "valutazioni", "requisiti", "piano", "wp", "milestone",
-  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test",
+  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti",
 ];
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
@@ -127,6 +127,7 @@ const PlanItemPanel = lazy(() => import("./progetti/PlanItemPanel").then((m) => 
 const RequestProjectBanner = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })));
 const WorkDoneNow = lazy(() => import("./LavoroFinito").then((m) => ({ default: m.WorkDoneNow })));
 const ApplicationProjects = lazy(() => import("./progetti/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })));
+const ProjectDocuments = lazy(() => import("./progetti/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })));
 const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 
 type Tab = { key: TabKey; label: string; count?: number };
@@ -185,6 +186,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   if (ty === "business_request" || d.approvals.length > 0) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
+  if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
   tabs.push({ key: "allegati", label: t("lavoro.elementpage.tabAttachments") });
   return tabs;
 }
@@ -817,6 +819,12 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           </Suspense>
           <PlanPreview refKey={key} />
         </>
+      );
+    case "documenti":
+      return (
+        <Suspense fallback={<Loading className="text-muted" />}>
+          <ProjectDocuments refKey={key} />
+        </Suspense>
       );
     case "stato":
       return (

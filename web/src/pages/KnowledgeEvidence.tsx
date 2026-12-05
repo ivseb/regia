@@ -7,7 +7,7 @@ import { ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
-// «Questo documento è evidenza di…»: gli elementi che la pagina documenta (relazione «documenta»
+// «Questo documento è evidenza di…» (o «riguarda…» se non c'è un controllo): gli elementi che la pagina documenta (relazione «documenta»
 // del grafo, links.go), raggruppati per ciò che interessa a chi risponde a un audit: controlli,
 // applicazioni, rischi, il resto. «Collega» aggiunge un collegamento da un menu con ricerca;
 // «Scollega» lo toglie. Non scrive nulla nei moduli di conformità e dei rischi: il legame è
@@ -18,6 +18,8 @@ const GROUPS = [
   { id: "applications", types: ["application"] },
   { id: "risks", types: ["risk"] },
 ] as const;
+
+const EVIDENCE_TYPES = ["control", "requirement", "evidence"];
 
 function groupOf(l: LinkedElement): string {
   return GROUPS.find((g) => (g.types as readonly string[]).includes(l.type))?.id ?? "others";
@@ -39,11 +41,15 @@ export function EvidencePanel({ d }: { d: PageDetail }) {
   });
   const unlink = useMutation({ mutationFn: (key: string) => kb.unlink(d.page.key, key), onSuccess: done });
   if (d.links.length === 0 && !d.rights.write) return null;
+  // «Evidenza di…» vale per i controlli e i requisiti (e finché non c'è nulla di collegato); per un progetto, un'applicazione o un rischio il
+  // documento «riguarda» l'elemento: il titolo neutro non promette una prova che nessuno ha chiesto.
+  const neutral = d.links.length > 0 && !d.links.some((l) => EVIDENCE_TYPES.includes(l.type));
+  const title = neutral ? t("progetti.documenti.evidence.title") : t("knowledge.evidence.title");
   const groups = [...GROUPS.map((g) => g.id), "others" as const]
     .map((id) => ({ id, items: d.links.filter((l) => groupOf(l) === id) }))
     .filter((g) => g.items.length > 0);
   return (
-    <section data-testid="evidence-panel" className="flex flex-col gap-2" aria-label={t("knowledge.evidence.title")}>
+    <section data-testid="evidence-panel" className="flex flex-col gap-2" aria-label={title}>
       <SectionTitle
         aside={
           d.rights.write && (
@@ -53,7 +59,7 @@ export function EvidencePanel({ d }: { d: PageDetail }) {
           )
         }
       >
-        {t("knowledge.evidence.title")}
+        {title}
       </SectionTitle>
       {adding && (
         <div className="flex max-w-[560px] flex-col gap-1">

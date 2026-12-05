@@ -118,7 +118,7 @@ export default {
   "ai.wiki.diffTitle": "Titolo: «{from}» → «{to}»",
   "ai.wiki.diffLabel": "Differenze della versione {version}",
 
-  "ai.wiki.add": "Aggiungi alla wiki",
+  "ai.wiki.add": "Aggiungi alla mia wiki",
   "ai.wiki.addTitle": "Aggiungi alla mia wiki",
   "ai.wiki.addPage": "Pagina",
   "ai.wiki.addNewPage": "Nuova pagina «{title}»",

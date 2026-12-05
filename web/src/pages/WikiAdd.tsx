@@ -1,4 +1,4 @@
-// «Aggiungi alla wiki» (replica/ai.md §7, ondata 4): da una scheda (l'elemento) o da una risposta
+// «Aggiungi alla mia wiki» (replica/ai.md §7, ondata 4): da una scheda (l'elemento) o da una risposta
 // dell'assistente (il testo). Si aggiunge in fondo a una pagina della wiki personale e resta come
 // fonte per il prossimo aggiornamento dell'assistente. Funziona anche senza AI.
 import { useId, useState } from "react";
@@ -49,6 +49,7 @@ export function WikiAdd({ element, text, compact = false }: { element?: string; 
         className={`${compact ? "text-[12.5px] text-accent underline" : "btn"} touch-44 inline-flex items-center self-start`}
         aria-expanded={open}
         aria-controls={`${uid}-form`}
+        title={t("progetti.documenti.wikiHint")}
         onClick={() => {
           setOpen((o) => !o);
           add.reset();

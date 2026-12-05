@@ -677,6 +677,9 @@ export const projectsApi = {
   autoPlan: (ref: string, replan = false, from?: string) => call<{ changes: Change[] }>("POST", `/projects/${q(ref)}/plan/auto`, { replan, ...(from ? { from } : {}) }),
   createItem: (ref: string, it: NewItem) => call<PlanItemView>("POST", `/projects/${q(ref)}/items`, it),
   createPhase: (ref: string, p: { name: string; gate_enabled?: boolean; ordinal?: number }) => call<Phase>("POST", `/projects/${q(ref)}/phases`, p),
+  /** «Scrivi la scheda di progetto»: pagina dal modello, già collegata al progetto, nello spazio scelto. */
+  documentationSheet: (ref: string, space: string) =>
+    call<{ page: { key: string; title: string } }>("POST", `/projects/${q(ref)}/documentation-sheet`, { space }),
   attachRequest: (ref: string, request: string) => call<Element>("POST", `/projects/${q(ref)}/requests`, { request }),
   /** Richieste approvate senza progetto che si possono collegare (F4). */
   requestCandidates: (ref: string, search = "") =>

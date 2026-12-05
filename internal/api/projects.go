@@ -211,6 +211,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+b+"/{ref}/program", inTenant(s.setProjectProgram))
 	mux.HandleFunc("GET "+b+"/{ref}/plan", inTenant(s.projectPlan))
 	mux.HandleFunc("GET "+b+"/{ref}/overview", inTenant(s.projectOverview))
+	mux.HandleFunc("POST "+b+"/{ref}/documentation-sheet", inTenant(s.projectDocumentationSheet))
 	mux.HandleFunc("POST "+b+"/{ref}/plan/auto", inTenant(s.projectAutoPlan))
 	mux.HandleFunc("POST "+b+"/{ref}/items", inTenant(s.createPlanItem))
 	mux.HandleFunc("POST "+b+"/{ref}/phases", inTenant(s.createPhase))

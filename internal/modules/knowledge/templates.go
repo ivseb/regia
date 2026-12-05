@@ -146,6 +146,7 @@ Le versioni, gli autori e le approvazioni sono nello storico della pagina.
 
 ## Domande frequenti
 `},
+	{Key: TemplateProjectSheet, Name: "Scheda di progetto", Description: "La documentazione di un progetto in una pagina: obiettivo, perimetro, persone, piano, budget, rischi, decisioni e stato.", Body: ProjectSheetBody},
 }
 
 var templateKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
@@ -375,6 +376,15 @@ func templateFor(ctx context.Context, tx pgx.Tx, spaceID, ref string) (*Template
 
 // fill sostituisce le variabili del template.
 func fill(body, title, author string, now time.Time) string {
-	r := strings.NewReplacer("{{titolo}}", title, "{{data}}", now.Format("02/01/2006"), "{{autore}}", author)
-	return r.Replace(body)
+	return fillWith(body, title, author, now, nil)
+}
+
+// fillWith è fill con i valori dei segnaposto del modello «Scheda di progetto»; quelli che non
+// hanno un valore restano vuoti, così la pagina scritta a mano non mostra le graffe.
+func fillWith(body, title, author string, now time.Time, vars map[string]string) string {
+	args := []string{"{{titolo}}", title, "{{data}}", now.Format("02/01/2006"), "{{autore}}", author}
+	for _, k := range ProjectSheetVars {
+		args = append(args, "{{"+k+"}}", vars[k])
+	}
+	return strings.NewReplacer(args...).Replace(body)
 }

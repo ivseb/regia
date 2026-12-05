@@ -117,7 +117,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
     const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title, description: "Testo." });
     await page.goto(`/e/${el.key}`);
     const add = page.getByTestId("aggiungi-wiki");
-    await add.getByRole("button", { name: "Aggiungi alla wiki" }).click();
+    await add.getByRole("button", { name: "Aggiungi alla mia wiki" }).click();
     await add.getByLabel("Nota (facoltativa)").fill("da portare al comitato");
     await add.getByRole("button", { name: "Aggiungi", exact: true }).click();
     await expect(add.getByRole("status")).toContainText("Aggiunto a «Appunti».");
@@ -140,7 +140,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
     await panel.getByRole("button", { name: "Chiedi", exact: true }).click();
     const answer = panel.getByTestId("risposta").last();
     await expect(answer).toContainText(el.key);
-    await answer.getByRole("button", { name: "Aggiungi alla wiki" }).click();
+    await answer.getByRole("button", { name: "Aggiungi alla mia wiki" }).click();
     await answer.getByRole("button", { name: "Aggiungi", exact: true }).click();
     await expect(answer.getByRole("status")).toContainText("Aggiunto a «Appunti».");
     await page.keyboard.press("Escape");
