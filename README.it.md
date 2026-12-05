@@ -47,6 +47,15 @@ make run         # http://127.0.0.1:8080
 
 Esercizio, backup, aggiornamenti e Docker: [docs/operativo.md](docs/operativo.md). Sviluppo e test: [docs/sviluppo.md](docs/sviluppo.md).
 
+## Documentazione
+
+- **Guide pratiche**, in italiano e in inglese: dodici capitoli brevi, uno per argomento, ognuno con un video con le didascalie. Seguono una richiesta dall'idea alla produzione e dicono chi fa che cosa: [docs/guide/](docs/guide/README.md) · [in English](docs/guide/en/README.md).
+- **Come si collegano le cose**: gli oggetti, chi li usa e un glossario, in [docs/come-funziona.md](docs/come-funziona.md).
+- **Amministrazione, connettori e API**: installare, gestire e collegare Regia, in [`docs/`](docs/).
+- **Per chi sviluppa**: come è fatto il codice, modulo per modulo, da [docs/sviluppo.md](docs/sviluppo.md).
+
+Tutto è pubblicato su <https://ivseb.github.io/regia/documentazione/>.
+
 ## Contributi
 
 Per ora il repository **non accetta contributi di codice esterni**: tutto il codice resta di un solo titolare (motivo in [docs/licenza.md](docs/licenza.md)). Segnalazioni e idee sono benvenute nelle issue ([CONTRIBUTING.md](CONTRIBUTING.md)); vulnerabilità: [SECURITY.md](SECURITY.md).

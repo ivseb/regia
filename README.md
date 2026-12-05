@@ -80,7 +80,12 @@ Operations, backups, upgrades and keys: [docs/operativo.md](docs/operativo.md).
 
 ## Documentation
 
-The documentation lives in [`docs/`](docs/) and is published at <https://ivseb.github.io/regia/documentazione/>. It is written in Italian; the interface is available in Italian and English.
+- **Hands-on guides**, in English and Italian: twelve short chapters, one per topic, each with a captioned video. They follow a request from the idea to production and say who does what: [docs/guide/en/](docs/guide/en/README.md) · [in italiano](docs/guide/README.md).
+- **How things connect**: the objects, who uses them and a glossary, in [docs/come-funziona.md](docs/come-funziona.md).
+- **Administration, connectors and APIs**: installing, running and connecting Regia, in [`docs/`](docs/).
+- **For developers**: how the code is built, module by module, from [docs/sviluppo.md](docs/sviluppo.md).
+
+Everything is published at <https://ivseb.github.io/regia/documentazione/>. Apart from the hands-on guides the documentation is written in Italian; the interface is available in Italian and English.
 
 ## Contributing
 
