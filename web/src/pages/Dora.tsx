@@ -885,7 +885,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
               ))}
             </Select>
           </label>
-          {scope !== "tenant" && (
+          {scope !== "tenant" && !d?.empty && (
             <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 md:max-w-sm">
               <span className="label">{SCOPES.find((s) => s.key === scope)!.label}</span>
               <Select className="field" value={d?.subject.id ?? search.soggetto ?? ""} onChange={(e) => set({ soggetto: e.target.value })}>
@@ -920,7 +920,8 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
             {tr("governance.dora.servono_rilasci_in_produzione")}
           </p>
         )}
-        {d && d.computed && (
+        {d?.empty && <p className="m-0 max-w-2xl border-l-2 border-rule pl-3" data-testid="metriche-ambito-vuoto">{tr("metriche.spiegate.ambito_vuoto", { ambito: SCOPES.find((s) => s.key === scope)?.label.toLowerCase() ?? "" })}</p>}
+        {d && d.computed && !d.empty && (
           <>
             <section aria-label={tr("governance.compliance.in_sintesi")} className="flex flex-col gap-4">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b-2 border-rule pb-2">

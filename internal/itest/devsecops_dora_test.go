@@ -163,6 +163,17 @@ func TestDevsecopsDora(t *testing.T) {
 	}
 
 	// --- Per team e per applicazione: gli stessi numeri; per l'asset anche l'incidente della vetrina.
+	// Cambiare ambito senza aver ancora scelto il soggetto non è un errore: si apre il primo che
+	// ha metriche, o la risposta dice che l'ambito è vuoto.
+	for _, sc := range []string{"team", "application", "asset", "service"} {
+		d := reader.do("GET", "/api/v1/devsecops/dora?period=month&scope="+sc, nil, http.StatusOK)
+		if d["empty"] != true && obj(d["subject"])["id"] == "" {
+			t.Fatalf("ambito %s senza soggetto: %s", sc, jsonString(d["subject"]))
+		}
+		if d["empty"] == true && len(list(d["subjects"])) != 0 {
+			t.Fatalf("ambito %s vuoto ma con soggetti: %s", sc, jsonString(d["subjects"]))
+		}
+	}
 	team := reader.do("GET", "/api/v1/devsecops/dora?period=month&scope=team&subject="+teamID, nil, http.StatusOK)
 	if v := obj(list(team["metrics"])[2])["value"]; !near(v, 33.33) {
 		t.Fatalf("team: %v", v)

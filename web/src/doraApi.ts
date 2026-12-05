@@ -57,6 +57,8 @@ export type Dashboard = {
   compare_scope: string;
   subjects: SubjectRef[];
   computed: boolean;
+  /** L'ambito scelto non ha nessun soggetto con metriche nel periodo. */
+  empty?: boolean;
   open_incidents?: number;
   computed_at: string | null;
   settings: DoraSettings;

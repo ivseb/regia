@@ -209,7 +209,9 @@ type Dashboard struct {
 	CompareScope string       `json:"compare_scope"`
 	Subjects     []SubjectRef `json:"subjects"` // per il selettore dell'ambito scelto
 	Computed     bool         `json:"computed"`
-	ComputedAt   *time.Time   `json:"computed_at"`
+	// Empty: l'ambito scelto non ha nessun soggetto con metriche nel periodo.
+	Empty      bool       `json:"empty,omitempty"`
+	ComputedAt *time.Time `json:"computed_at"`
 	// OpenIncidents: incidenti ancora aperti dell'ambito, per spiegare un tempo di ripristino
 	// assente (nessun incidente risolto nel periodo, ma uno aperto).
 	OpenIncidents int          `json:"open_incidents"`
@@ -338,6 +340,23 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	tenant, err := s.tenantID(ctx, tx)
 	if err != nil {
 		return nil, err
+	}
+	// Ambito scelto senza ancora un soggetto (si è appena cambiato l'ambito): si apre il primo
+	// che ha metriche nel periodo; se non ce n'è nessuno la pagina lo dice, senza errore.
+	if scope != ScopeTenant && strings.TrimSpace(ref) == "" {
+		subs, err := subjectsOf(ctx, tx, scope, period, windowFrom(s.now(), period, true))
+		if err != nil {
+			return nil, err
+		}
+		if len(subs) == 0 {
+			st, err := loadDoraSettings(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			return &Dashboard{Period: period, Subject: SubjectRef{Scope: scope}, Metrics: []MetricCard{}, Compare: []CompareRow{},
+				Settings: st, CanConfigure: CanConfigure(actor), Subjects: []SubjectRef{}, Computed: true, Empty: true}, nil
+		}
+		ref = subs[0].ID
 	}
 	subject, err := resolveSubject(ctx, tx, scope, ref, tenant)
 	if err != nil {

@@ -3,6 +3,7 @@
 import type { Source } from "../types";
 
 export default {
+  "metriche.spiegate.ambito_vuoto": "No {ambito} has production releases in the period: there is nothing to show for this scope yet. Pick another scope or a longer period.",
   "metriche.spiegate.cosa_conta": "What counted",
   "metriche.spiegate.dettaglio": "Details",
   "metriche.spiegate.e_altri": { one: "and one more", other: "and {count} more" },

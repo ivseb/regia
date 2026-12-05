@@ -3,6 +3,7 @@
 import type { Source } from "../types";
 
 export default {
+  "metriche.spiegate.ambito_vuoto": "Nessun {ambito} ha rilasci in produzione nel periodo: per questo ambito non c'è ancora niente da mostrare. Scegli un altro ambito o un periodo più lungo.",
   "metriche.spiegate.cosa_conta": "Cosa ha contato",
   "metriche.spiegate.dettaglio": "Dettaglio",
   "metriche.spiegate.e_altri": { one: "e un altro", other: "e altri {count}" },
