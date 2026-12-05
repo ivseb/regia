@@ -21,6 +21,5 @@ export default {
   "budget.plafond.unassigned.title": "Approved budgets without an area: {amount} ({count})",
   "budget.plafond.unassigned.help": "They count against the ceiling but sit in no node of the tree. Assign an area to each so the per-area totals match the fiscal-year ones.",
   "budget.plafond.unassigned.assign": "Assign the area",
-  "budget.plafond.closedPeriodCost": "Entry saved: its date falls in {period}, which is already closed. Closing does not touch costs, but that period's totals were already carried over: check the date is right.",
   "budget.plafond.closedNote": "Period closed on {date}: to distribute or transfer, reopen the period.",
 } satisfies Translation<typeof it>;

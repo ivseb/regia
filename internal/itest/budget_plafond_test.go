@@ -1,6 +1,7 @@
 package itest
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -140,23 +141,20 @@ func TestBudgetChiusuraTieneL_Impegnato(t *testing.T) {
 	}
 }
 
-// Un costo con data in un periodo chiuso si registra (la chiusura riguarda gli stanziamenti, non i costi) ma la
-// risposta lo segnala col nome del periodo.
-func TestCostoInPeriodoChiusoSiSegnala(t *testing.T) {
+// Un costo con data in un periodo chiuso è rifiutato: si riapre il periodo o si usa una data successiva.
+func TestCostoInPeriodoChiusoRifiutato(t *testing.T) {
 	e := newBudgetEnv(t, "bcpc")
 	period, _ := e.baseTree()
 	e.openPeriods(e.periods(e.fy))
 	cat := e.categories()["CONS"]
 	key, _ := e.request("Fattura in ritardo")
 	e.fin.do("POST", "/api/v1/budget/periods/"+period+"/close", map[string]any{}, http.StatusOK)
-	costo := func(date string) map[string]any {
+	costo := func(date string, want int) map[string]any {
 		return e.fin.do("POST", "/api/v1/finance/costs", map[string]any{"element": key, "cost_category_id": cat, "entry_date": date,
-			"kind": "actual", "amount_cents": 100_000, "source": "invoice", "source_ref": "F-" + date, "description": "Fornitura"}, http.StatusCreated)
+			"kind": "actual", "amount_cents": 100_000, "source": "invoice", "source_ref": "F-" + date, "description": "Fornitura"}, want)
 	}
-	if c := costo("2026-05-10"); c["closed_period"] == nil || c["closed_period"] == "" {
-		t.Fatalf("la voce in un periodo chiuso va segnalata: %v", c)
+	if r := costo("2026-05-10", http.StatusUnprocessableEntity); !strings.Contains(fmt.Sprint(r), "cost_period_closed") {
+		t.Fatalf("la voce in un periodo chiuso va rifiutata con cost_period_closed: %v", r)
 	}
-	if c := costo("2027-05-10"); c["closed_period"] != nil {
-		t.Fatalf("fuori dal periodo chiuso nessun avviso: %v", c)
-	}
+	costo("2027-05-10", http.StatusCreated)
 }

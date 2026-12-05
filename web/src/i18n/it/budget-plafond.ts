@@ -25,6 +25,5 @@ export default {
   "budget.plafond.unassigned.help": "Pesano sul plafond ma non stanno in nessun nodo dell'albero. Assegna un'area a ciascuno perché i totali per area tornino con quelli dell'esercizio.",
   "budget.plafond.unassigned.assign": "Assegna l'area",
   // Costi in un periodo chiuso e azioni non disponibili nel periodo chiuso.
-  "budget.plafond.closedPeriodCost": "Voce registrata: la sua data cade nel periodo {period}, già chiuso. La chiusura non tocca i costi, ma i totali di quel periodo sono già stati riportati: controlla che la data sia giusta.",
   "budget.plafond.closedNote": "Periodo chiuso il {date}: per ripartire o trasferire riapri il periodo.",
 } satisfies Source;

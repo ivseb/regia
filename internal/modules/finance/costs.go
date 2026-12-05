@@ -50,10 +50,6 @@ type CostEntry struct {
 	CreatedAt       time.Time `json:"created_at"`
 	// BudgetOverrun: solo nella risposta alla creazione, se con questa voce speso e impegnato superano il budget approvato.
 	BudgetOverrun *Overrun `json:"budget_overrun,omitempty"`
-	// ClosedPeriod: solo nella risposta alla creazione, il nome del periodo chiuso in cui cade la data della voce.
-	// Non blocca: la chiusura riguarda gli stanziamenti e non tocca costi e ordini (ordini aperti e fatture in ritardo
-	// restano registrabili), ma chi registra deve saperlo.
-	ClosedPeriod *string `json:"closed_period,omitempty"`
 }
 
 // CostFilter seleziona le voci; Element include impatti e figli.
@@ -226,6 +222,12 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
+	// Un periodo chiuso non riceve più costi: si riapre il periodo o si usa una data successiva.
+	if closed, err := closedPeriodOn(ctx, tx, d); err != nil {
+		return nil, err
+	} else if closed != "" {
+		return nil, periodClosedErr(closed)
+	}
 	base, err := BaseCurrency(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -263,13 +265,6 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if c.BudgetOverrun, err = s.noteOverrun(ctx, tx, actor, el.ID); err != nil {
-		return nil, err
-	}
-	var closed string
-	if err := tx.QueryRow(ctx, `select name from budget_periods where status = 'closed' and start_date <= $1 and end_date >= $1
-		order by start_date limit 1`, d).Scan(&closed); err == nil {
-		c.ClosedPeriod = &closed
-	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	return c, nil
@@ -789,4 +784,20 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	return res, nil
+}
+
+// closedPeriodOn: il nome del periodo di budget chiuso in cui cade la data, o "" se non ce n'è.
+func closedPeriodOn(ctx context.Context, tx pgx.Tx, d time.Time) (string, error) {
+	var name string
+	err := tx.QueryRow(ctx, `select name from budget_periods where status = 'closed' and start_date <= $1 and end_date >= $1
+		order by start_date limit 1`, d).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+func periodClosedErr(period string) error {
+	return engine.InvalidParams("validation.finance.cost_period_closed", "entry_date", map[string]any{"period": period},
+		"la data cade nel periodo %s, già chiuso: riapri il periodo o usa una data successiva", period)
 }

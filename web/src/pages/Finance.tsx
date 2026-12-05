@@ -957,8 +957,6 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   const [f, setF] = useState(blank);
   // Sforamento segnalato dall'ultima voce registrata: resta in vista finché non se ne registra un'altra.
   const [overrun, setOverrun] = useState<BudgetOverrun | null>(null);
-  // Periodo chiuso in cui cade la data dell'ultima voce (avviso che non blocca).
-  const [closedPeriod, setClosedPeriod] = useState<string | null>(null);
   const invalidate = useInvalidate();
   const create = useInvioUnico({
     mutationFn: () =>
@@ -979,7 +977,6 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
       invalidate();
       setF(blank());
       setOverrun(c.budget_overrun ?? null);
-      setClosedPeriod((c as typeof c & { closed_period?: string }).closed_period ?? null);
     },
   });
   if (!open) return <button className="btn self-start" onClick={() => setOpen(true)}>{t("budget.fin.nuovaVoce")}</button>;
@@ -1018,11 +1015,6 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         <button type="button" className="btn" onClick={() => setOpen(false)}>{t("budget.fin.chiudi")}</button>
       </div>
       <div className="sm:col-span-2 lg:col-span-4"><ErrorNote error={create.error} /></div>
-      {closedPeriod && (
-        <p role="status" className="m-0 text-[13px] font-semibold text-flag sm:col-span-2 lg:col-span-4" data-testid="voce-periodo-chiuso">
-          {t("budget.plafond.closedPeriodCost", { period: closedPeriod })}
-        </p>
-      )}
       {overrun && (
         <p role="alert" className="m-0 text-[13px] font-semibold text-danger sm:col-span-2 lg:col-span-4" data-testid="voce-sforamento">
           {t("budget.fin.overrunSaved", {

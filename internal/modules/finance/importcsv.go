@@ -482,6 +482,12 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 			ok = false
 		} else {
 			p.date, p.EntryDate = d, d.Format(time.DateOnly)
+			if closed, err := closedPeriodOn(ctx, tx, d); err != nil {
+				return err
+			} else if closed != "" {
+				fail("entry_date", fmt.Sprintf("la data cade nel periodo %s, già chiuso: riapri il periodo o usa una data successiva", closed))
+				ok = false
+			}
 		}
 		// Importo
 		if c, err := parseAmount(get("amount"), m.Decimal); err != nil {

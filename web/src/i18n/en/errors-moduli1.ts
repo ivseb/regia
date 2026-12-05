@@ -305,4 +305,5 @@ export default {
   "errors.validation.finance.approved_amount_positive": "The approved amount must be greater than zero: to not approve the budget, reject it.",
   "errors.validation.finance.approved_amount_over": "The approved amount ({approved}) cannot exceed the submitted one ({presented}).",
   "errors.validation.finance.budget_over_ceiling": "The budget ({budget}) takes the approved total of the year over the ceiling of {ceiling}: {approved} already approved, {available} available.",
+  "errors.validation.finance.cost_period_closed": "The date falls in {period}, which is already closed: reopen the period or use a later date.",
 } satisfies Translation<typeof it>;
