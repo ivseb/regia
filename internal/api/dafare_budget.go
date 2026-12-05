@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -138,8 +139,46 @@ func (s *Server) todoBudgetAsks(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if st.Approved || st.State == demand.BudgetSubmitted {
 			continue
 		}
+		outcome, err := lastBudgetOutcome(ctx, tx, a.id)
+		if err != nil {
+			return nil, err
+		}
+		note, show := budgetAskNote(st.State, outcome)
+		if !show {
+			continue
+		}
 		at := a.at
-		out = append(out, todoItem{Kind: todoBudget, ID: a.id, Key: a.key, Title: a.title, State: a.state, By: a.by, Since: &at, Note: st.State})
+		out = append(out, todoItem{Kind: todoBudget, ID: a.id, Key: a.key, Title: a.title, State: a.state, By: a.by, Since: &at, Note: note})
 	}
 	return out, nil
+}
+
+// budgetAskNote decide se «Budget da preparare» resta in «Da fare» e con quale nota, secondo come
+// si è chiusa l'ultima richiesta di approvazione del budget in bozza: respinto non è più da
+// preparare (la decisione c'è stata), rinviato resta e lo dice, ritirato o mai inviato resta
+// com'era.
+func budgetAskNote(state, outcome string) (note string, show bool) {
+	switch outcome {
+	case "rejected":
+		return "", false
+	case "deferred":
+		return "rinviato", true
+	}
+	return state, true
+}
+
+// lastBudgetOutcome: come si è chiusa l'ultima richiesta di approvazione dell'ultimo budget (non
+// forecast) della richiesta, se quel budget è tornato in bozza: rejected | deferred | withdrawn,
+// vuoto altrimenti. Stessa regola di Budget.LastOutcome nella finanza.
+func lastBudgetOutcome(ctx context.Context, tx pgx.Tx, elementID string) (string, error) {
+	var out string
+	err := tx.QueryRow(ctx, `select coalesce(case when b.status = 'draft' then
+			case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end, '')
+		from budgets b left join approval_requests ar on ar.tenant_id = b.tenant_id and ar.id = b.approval_request_id
+		where b.element_id = $1 and b.kind <> 'forecast' and b.status <> 'superseded'
+		order by b.version desc, b.created_at desc limit 1`, elementID).Scan(&out)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return out, err
 }

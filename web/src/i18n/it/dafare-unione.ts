@@ -8,6 +8,7 @@ export default {
   "dafare.s.askedBy": "Chiesto da {name}",
   "dafare.s.budgetState.nessuno": "Nessun budget",
   "dafare.s.budgetState.bozza": "Budget in bozza",
+  "dafare.s.budgetState.rinviato": "Rinviato: da ripresentare",
   "dafare.s.prepareBudget": "Prepara il budget",
   "dafare.s.waitingNow": "In attesa da poco",
   "dafare.s.waitingSince": "In attesa dal {date}",
