@@ -333,6 +333,12 @@ export function Describe({ n }: { n: Notification }) {
     case "budget":
       // «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
       if (ev === "budget_requested") return <Rich k="budget.notif.requested" slots={{ actor, key }} />;
+      if (ev === "budget_reduced")
+        return (
+          <>
+            {key} {tr("budget.notif.reduced", { approved: moneyText(p.approved_cents), presented: moneyText(p.presented_cents) })}
+          </>
+        );
       if (ev === "transfer_done")
         return (
           <>

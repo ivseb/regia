@@ -673,6 +673,7 @@ export default {
   "budget.notif.overrun": "Budget superato su {key}: speso e impegnato {exposure} su {approved} approvati.",
   "budget.notif.transferDoneLabel": "Trasferimento senza approvazione:",
   "budget.notif.transferDone": "{amount} trasferiti da «{from}» a «{to}»: nessuna soglia configurata e nessun responsabile sopra le due aree.",
+  "budget.notif.reduced": "Budget approvato per {approved} invece dei {presented} presentati.",
   "budget.fin.overrunSaved": "Voce registrata. Attenzione: su {key} speso e impegnato arrivano a {exposure}, {over} oltre il budget approvato di {approved}. Project manager e sponsor sono stati avvisati.",
   "budget.reqfin.overrun": "Speso e impegnato superano il budget approvato di {amount}.",
   "budget.notif.text": {
