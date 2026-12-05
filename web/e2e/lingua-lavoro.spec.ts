@@ -3,6 +3,7 @@
 // non compaiono parole italiane tipiche dell'interfaccia.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, login, newRequest, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test.use({ locale: "en-US" });
 
@@ -24,7 +25,7 @@ test("dettaglio di una richiesta in inglese", async ({ page, playwright, baseURL
   await page.goto(`/richieste/${rq.key}`);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: /Inventory of company phones/ }).first()).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await senzaItaliano(page, "dettaglio richiesta");
 });
 
@@ -33,7 +34,7 @@ test("board, backlog e timesheet in inglese", async ({ page }) => {
   for (const path of ["/delivery/board", "/delivery/backlog", "/tempo", "/tempo/report"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await senzaItaliano(page, path);
   }
 });
@@ -43,7 +44,7 @@ test("cruscotto e richieste in inglese", async ({ page }) => {
   for (const path of ["/cruscotto", "/richieste"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await senzaItaliano(page, path);
   }
 });
@@ -53,7 +54,7 @@ test("portale del richiedente in inglese", async ({ page }) => {
   for (const path of ["/portale", "/portale/nuova"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await senzaItaliano(page, path);
   }
 });

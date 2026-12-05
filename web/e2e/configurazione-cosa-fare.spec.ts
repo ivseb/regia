@@ -3,6 +3,7 @@
 // e voci marcate «sola lettura» quando la persona le vede ma non le può modificare.
 import { expect, test } from "@playwright/test";
 import { login } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi", async ({ page }) => {
   await login(page, "admin");
@@ -81,7 +82,7 @@ test.describe("in inglese", () => {
 test("la palette ⌘K usa i sinonimi dell'indice: «renovate» trova le regole delle vulnerabilità", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/configurazione");
-  await page.waitForLoadState("networkidle"); // la scorciatoia si registra a pagina pronta
+  await reteFerma(page); // la scorciatoia si registra a pagina pronta
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
   await dialog.getByRole("combobox").fill("renovate");

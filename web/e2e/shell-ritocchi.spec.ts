@@ -5,6 +5,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { apiAs, call, createTenant, login, memberId, newRequest, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-j";
 const MOBILE = { width: 375, height: 812 };
@@ -138,7 +139,7 @@ test("a 375 px sotto la pagina c'è lo spazio del pulsante «+ Crea»", async ({
   for (const path of ["/budget", "/tempo/team"]) {
     await page.goto(path);
     await expect(page.getByRole("button", { name: /Crea/ }).first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expect(page.getByText("Caricamento")).toHaveCount(0);
     const pb = await page.locator("main#contenuto").evaluate((m) => parseFloat(getComputedStyle(m).paddingBottom));
     const fab = await page.locator("button.fixed").first().evaluate((b) => b.getBoundingClientRect().height + 16);

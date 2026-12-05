@@ -4,6 +4,7 @@
 // ereditato, versioni, evidenze, lavoro dai rilievi) le prova internal/itest/continuita_test.go.
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test("cosa manca: incoerenze di RTO lungo le dipendenze, con l'azione e il lavoro", async ({ page }) => {
   await login(page, "admin");
@@ -60,7 +61,7 @@ test("a 375 px: cosa manca, BIA e piano dei test senza scorrimento orizzontale",
   for (const path of ["/architettura/continuita", "/architettura/continuita/bia", "/architettura/continuita/test", "/configurazione/continuita"]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
   const bias = await call(page.request, "GET", "/api/v1/continuity/bia");

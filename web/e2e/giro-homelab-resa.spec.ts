@@ -3,6 +3,7 @@
 // rilasciato» e il contesto dell'applicazione non scorrono in orizzontale a 375 px.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const MOBILE = { width: 375, height: 812 };
 
@@ -43,12 +44,12 @@ test("a 375 px rimedi, rilievo, rilasci e contesto dell'applicazione non scorron
 
   await page.goto("/devsecops/vulnerabilita");
   await page.getByRole("button", { name: "Per rimedio", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expectNoHorizontalScroll(page);
   const rimedio = page.getByRole("button", { name: /^(Aggiorna|Ricostruisci) / }).first();
   if (await rimedio.count()) {
     await rimedio.click();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
   await page.getByTestId("nuovo-rilievo").click();
@@ -57,20 +58,20 @@ test("a 375 px rimedi, rilievo, rilasci e contesto dell'applicazione non scorron
   await page.keyboard.press("Escape");
 
   await page.goto("/rilasci");
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expectNoHorizontalScroll(page);
   const rel = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/devsecops/releases");
   if (rel.items.length > 0) {
     await page.goto(`/rilasci/${rel.items[0].id}`);
     await expect(page.getByText("Cosa è stato rilasciato", { exact: false }).first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
 
   const apps = await call<{ items: { key: string }[] }>(req, "GET", "/api/v1/architecture/applications");
   for (const scheda of ["dettagli", "produzione"]) {
     await page.goto(`/e/${apps.items[0].key}?scheda=${scheda}`);
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
 });

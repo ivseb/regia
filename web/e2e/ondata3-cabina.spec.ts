@@ -3,6 +3,7 @@
 // roadmap è una lista per mese.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async ({ page, playwright, baseURL }) => {
   const { req: rq } = await apiAs(playwright, baseURL!, "richiedente");
@@ -117,7 +118,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   expect(pack.items[0].position).toBeGreaterThan(0);
 
   await page.reload();
-  await page.waitForLoadState("networkidle"); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
+  await reteFerma(page); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
   const pk = page.locator("[data-cabina-pack]");
   // Sotto carico gli altri test aggiornano la cabina e l'elenco a comparsa si riposiziona di continuo:
   // la seduta si sceglie per identificativo, senza aspettare che l'elenco stia fermo.
@@ -143,7 +144,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   await expect(page.locator("[data-roadmap-months]")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expectNoHorizontalScroll(page);
   for (const name of ["Aggiungi 100 k€", "Togli 10 k€"]) {
     const box = (await page.getByRole("button", { name }).boundingBox())!;

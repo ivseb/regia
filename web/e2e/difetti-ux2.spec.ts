@@ -4,6 +4,7 @@
 // carico della graduatoria e della roadmap a 375 px, caricamento con scheletro.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq, scegli } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test("titolo della scheda del browser: la pagina, non solo «Regia»", async ({ page }) => {
   await login(page, "pmo");
@@ -126,7 +127,7 @@ test.describe("a 375 px", () => {
     await login(page, "sponsor");
     await page.goto("/approvazioni");
     await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
     // La tabella non ha più una larghezza minima: nessun riquadro che scorre di lato.
     const wide = await page.evaluate(() => {
@@ -140,7 +141,7 @@ test.describe("a 375 px", () => {
     await login(page, "pmo");
     await page.goto("/cabina");
     await expect(page.getByRole("heading", { level: 1, name: /Portafoglio/ })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
     const cut = await page.evaluate(() => {
       const th = [...document.querySelectorAll("th")].find((x) => x.textContent?.trim() === "Cumulata") as HTMLElement | undefined;
@@ -155,7 +156,7 @@ test.describe("a 375 px", () => {
     await login(page, "pmo");
     await page.goto("/roadmap");
     await expect(page.getByRole("heading", { level: 1, name: /Roadmap/ })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     // Nessun taglio (ellissi o righe limitate): il titolo va a capo quanto serve.
     const cut = await page.evaluate(() => {
       const a = document.querySelector("main a[href*='/piano']") as HTMLElement | null;

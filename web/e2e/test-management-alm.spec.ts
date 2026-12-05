@@ -7,6 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";
 import { resolve } from "node:path";
 import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const root = resolve(import.meta.dirname, "..", "..");
 // Una porta diversa da quella di alm.spec.ts: E2E_PORT 8140-8149 → 8220-8229.
@@ -84,6 +85,6 @@ test("a 375 px: la pagina della migrazione non scorre in orizzontale", async ({ 
   await login(page, "admin");
   await page.goto("/test/migrazione");
   await expect(page.getByRole("region", { name: "Migrazioni" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expectNoHorizontalScroll(page);
 });

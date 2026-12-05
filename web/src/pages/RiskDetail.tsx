@@ -648,7 +648,8 @@ function Classification({ x, refKey }: { x: IncidentView; refKey: string }) {
 }
 
 function Notifications({ x, refKey }: { x: IncidentView; refKey: string }) {
-  const voluntary = x.can.manage ? (x.voluntary ?? []) : [];
+  // Un regime spento nella configurazione non si nomina nemmeno: senza DORA la pagina non parla di DORA.
+  const voluntary = x.can.manage ? (x.voluntary ?? []).filter((o) => o.reason !== "regime_inactive") : [];
   if (x.notifications.length === 0 && voluntary.length === 0) return null;
   return (
     <section id="notifiche" data-rimedio="incident_notifications" className="flex scroll-mt-4 flex-col gap-2" aria-label={tr("governance.riskdetail.notifiche_normative")}>
@@ -656,14 +657,14 @@ function Notifications({ x, refKey }: { x: IncidentView; refKey: string }) {
       {x.notifications.map((n) => (
         <NotificationCard key={n.id} n={n} refKey={refKey} manage={x.can.manage} />
       ))}
-      {voluntary.length > 0 && <VoluntaryNotices x={x} refKey={refKey} />}
+      {voluntary.length > 0 && <VoluntaryNotices x={x} options={voluntary} refKey={refKey} />}
     </section>
   );
 }
 
 // Notifiche volontarie (DORA, art. 19, par. 2; NIS2, art. 30): senza scadenza, le crea a mano chi
 // gestisce l'incidente; il server dice quali si possono preparare e perché le altre no.
-function VoluntaryNotices({ x, refKey }: { x: IncidentView; refKey: string }) {
+function VoluntaryNotices({ options, refKey }: { x: IncidentView; options: NonNullable<IncidentView["voluntary"]>; refKey: string }) {
   const refresh = useRefresh(refKey);
   const create = useInvioUnico({ mutationFn: (kind: string) => riskApi.createVoluntary(refKey, kind), onSuccess: refresh });
   return (
@@ -671,7 +672,7 @@ function VoluntaryNotices({ x, refKey }: { x: IncidentView; refKey: string }) {
       <p className="label m-0">{tr("notifiche.voluntary.title")}</p>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("notifiche.voluntary.intro")}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
-        {x.voluntary.map((o) => (
+        {options.map((o) => (
           <li key={o.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
             <span className="font-medium">{tr(`notifiche.voluntary.${o.key}`)}</span>
             {o.available ? (

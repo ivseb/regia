@@ -7,6 +7,7 @@ import { test, expect, type Page, type Response } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import { PASSWORD, apiAs, call, login, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 // axe-core (come a11y.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -90,7 +91,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   const [y, m, d] = proposed.split("-");
   const endIt = `${d}/${m}/${y}`;
   await expect(panel.getByTestId("affidamento").filter({ hasText: appName })).toContainText(`In corso fino al ${endIt}`);
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page), "accessibilità della gestione dei fornitori").toEqual([]);
 
   const email = `${uniq("fornitore").replace(" ", "-")}@demo.test`;
@@ -152,7 +153,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   // La critica il fornitore non la chiude: niente «Risolta», e la frase che lo spiega.
   await expect(crit.getByText(/le chiude chi ne risponde nell'azienda/)).toBeVisible();
 
-  await sp.waitForLoadState("networkidle");
+  await reteFerma(sp);
   expect(await axeSerious(sp), "accessibilità del portale del fornitore").toEqual([]);
 
   // Prende in carico l'alta.

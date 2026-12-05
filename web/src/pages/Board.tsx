@@ -63,9 +63,12 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const remembered = !search.sprint && last && last !== "attivo" ? last : undefined;
   const sprintSel = search.sprint ?? remembered;
   const key = ["work", "board", current, sprintSel ?? "", search.q ?? "", search.corsie ?? ""] as const;
+  const depth = useRef<Record<string, number>>({});
   const board = useQuery({
     queryKey: key,
-    queryFn: () => workApi.board(current!, { q: search.q, sprint: sprintSel, swimlane: search.corsie }),
+    // Dopo «Mostra altre» un aggiornamento dal vivo (qualcuno sposta una card) ricaricava solo le prime
+    // cinquanta per colonna e le altre sparivano: la board richiede tante card quante ne sta mostrando.
+    queryFn: () => workApi.board(current!, { q: search.q, sprint: sprintSel, swimlane: search.corsie, limit: depth.current[key.join("|")] }),
     enabled: !!current,
     placeholderData: (prev) => prev,
   });
@@ -126,7 +129,11 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         qc.setQueryData<BoardData>(key, (old) => {
           if (!old) return old;
           const have = new Set(old.cards.map((c) => c.id));
-          return { ...old, cards: [...old.cards, ...r.cards.filter((c) => !have.has(c.id))], members: { ...old.members, ...r.members }, epics: { ...old.epics, ...r.epics }, columns: r.columns };
+          const cards = [...old.cards, ...r.cards.filter((c) => !have.has(c.id))];
+          const perCol = new Map<number, number>();
+          for (const c of cards) perCol.set(c.col, (perCol.get(c.col) ?? 0) + 1);
+          depth.current[key.join("|")] = Math.min(200, Math.max(...perCol.values()));
+          return { ...old, cards, members: { ...old.members, ...r.members }, epics: { ...old.epics, ...r.epics }, columns: r.columns };
         });
       } catch (e) {
         setNotice({ tone: "error", text: t("lavoro.board.moreFailed", { reason: reason(e) }) });

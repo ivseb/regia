@@ -2,6 +2,7 @@
 // multipla a chip, voce «io» e recenti, liste statiche con e senza ricerca, pannello a tutto schermo a 375 px.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 // Nome fisso: le persone si creano una volta sola anche se più processi eseguono il file (409 = già create).
 const TAG = "Selettore-prova";
@@ -43,7 +44,7 @@ test("persona tra molte: niente richieste finché non si apre, ricerca sul serve
   await page.goto("/richieste/nuova");
   const sponsor = page.getByLabel("Sponsor");
   await expect(sponsor).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(urls.filter((u) => u.includes("limit=20"))).toEqual([]); // nessun elenco prima dell'apertura
 
   const risposta = page.waitForResponse((r) => r.url().includes("/api/v1/members?q=&limit=20"));

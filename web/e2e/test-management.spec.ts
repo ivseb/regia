@@ -4,6 +4,7 @@
 // cartelle, permessi) le prova internal/itest/test_management_test.go.
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test("piano dei test: cartelle e casi dei dati di esempio", async ({ page }) => {
   await login(page, "admin");
@@ -56,7 +57,7 @@ test("a 375 px: piano dei test e pagina del caso senza scorrimento orizzontale",
   await login(page, "admin");
   await page.goto("/test?spazio=WEB");
   await expect(page.getByRole("region", { name: "Casi di test" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expectNoHorizontalScroll(page);
   const plan = await call(page.request, "GET", "/api/v1/testing/plan?space=WEB");
   await page.goto(`/e/${plan.items[0].key}`);
@@ -112,7 +113,7 @@ test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 4
   await login(page, "admin");
   await page.goto("/test/cicli");
   await expect(page.getByRole("region", { name: "Elenco dei cicli" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expectNoHorizontalScroll(page);
   const cycles = await call(page.request, "GET", "/api/v1/testing/cycles?status=open");
   const demo = cycles.items.find((c: { name: string }) => c.name === "Regressione area riservata 3.2");

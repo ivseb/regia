@@ -3,6 +3,7 @@
 // dirette; filtro per tipo e colonne della lista richieste. Telefono a 375 px e una vista in inglese.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const palette = (page: Page) => page.getByRole("dialog", { name: "Palette dei comandi" });
 
@@ -10,7 +11,7 @@ test("il pannello «?» elenca le scorciatoie e «g» + lettera porta alla pagin
   await login(page, "dm");
   await page.goto("/richieste");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
-  await page.waitForLoadState("networkidle"); // le scorciatoie si registrano a pagina pronta
+  await reteFerma(page); // le scorciatoie si registrano a pagina pronta
 
   await page.keyboard.press("?");
   const help = page.getByRole("dialog", { name: "Scorciatoie da tastiera" });
@@ -47,7 +48,7 @@ test("j e k scorrono le righe della lista e Invio apre l'elemento", async ({ pag
   await login(page, "dm");
   await page.goto(`/richieste?q=${encodeURIComponent(`chiave: ${key}`)}`);
   await expect(page.getByRole("row").filter({ hasText: key })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await page.keyboard.press("j");
   await expect(page.locator("[data-riga-attiva]")).toHaveCount(1);
   await expect(page.locator("[data-riga-attiva]")).toContainText(key);
@@ -72,7 +73,7 @@ test("«+ Crea» crea una richiesta e una story con un dialogo breve", async ({ 
   await expect(page.getByRole("heading", { name: titolo, level: 1 })).toBeVisible();
 
   // Dalla scorciatoia «c»: una story in uno spazio di lavoro.
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await page.keyboard.press("c");
   await expect(crea).toBeVisible();
   await scegli(crea.getByRole("combobox", { name: "Che cosa" }), "Story");
@@ -96,7 +97,7 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   await login(page, "admin");
   await page.goto("/richieste");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   const input = palette(page).getByRole("combobox", { name: "Cerca elementi, pagine e azioni" });
 
   // Una persona.
@@ -145,7 +146,7 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
   try {
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: true } });
     await page.goto("/richieste");
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await page.keyboard.press("ControlOrMeta+k");
     await palette(page).getByRole("combobox").fill("crea: rischio");
     await expect(palette(page).getByRole("option", { name: /Crea: Rischio/ })).toBeVisible();
@@ -153,7 +154,7 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
 
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: false } });
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await page.keyboard.press("ControlOrMeta+k");
     await palette(page).getByRole("combobox").fill("rischio");
     await expect(palette(page).getByRole("option", { name: /Rischio/ })).toHaveCount(0);
@@ -170,7 +171,7 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
 test("il revisore non ha «+ Crea» né comandi di creazione", async ({ page }) => {
   await login(page, "revisore");
   await page.goto("/conformita");
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   await expect(page.getByRole("button", { name: /^\+ Crea/ })).toHaveCount(0);
   await page.keyboard.press("c");
   await expect(page.getByRole("dialog", { name: "Crea" })).toHaveCount(0);
@@ -240,7 +241,7 @@ test.describe("in inglese", () => {
   test("pannello «?», «+ Create» e ⌘K senza parole italiane", async ({ page }) => {
     await login(page, "admin");
     await page.goto("/richieste");
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(help).toBeVisible();

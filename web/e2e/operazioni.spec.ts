@@ -7,6 +7,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -85,7 +86,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await azione.getByRole("button", { name: "Verifica i file" }).click();
   const daApprovare = azione.getByTestId("da-approvare");
   await expect(daApprovare).toContainText(svc);
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="azioni-consentite"]'), "accessibilità delle azioni consentite").toEqual([]);
   await daApprovare.getByRole("button", { name: "Approva" }).first().click();
   await expect(azione).toHaveAttribute("data-stato", "ready");
@@ -121,7 +122,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(tecnici.getByText("regia/op-", { exact: false })).toBeHidden();
   await tecnici.getByText("Dettagli tecnici").click();
   await expect(tecnici).toContainText(`regia/op-${op.slice(3)}`);
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="operazioni"]'), "accessibilità della cronologia").toEqual([]);
   await page.getByRole("group", { name: "Stato delle operazioni" }).getByRole("button", { name: /^Fermate/ }).click();
   const fermata = page.getByTestId("riga-operazione").filter({ hasText: svc });

@@ -2,6 +2,7 @@
 // Gantt scorrono dentro il loro riquadro, non la pagina.
 import { test, expect } from "@playwright/test";
 import { expectNoHorizontalScroll, login } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
@@ -20,7 +21,7 @@ for (const p of pages) {
     await login(page, p.who);
     await page.goto(p.path);
     await expect(page.getByRole("heading", { level: 1, name: p.ready })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
     // Il menu a scomparsa si apre e si chiude senza allargare la pagina.
     const menu = page.getByRole("button", { name: "Menu" });

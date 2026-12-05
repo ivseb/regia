@@ -5,6 +5,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -79,7 +80,7 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   await tecnici.locator("summary").click();
   await expect(tecnici).toContainText("/api/v1/devsecops/vuln-reports");
 
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="prepara-vulnerabilita"]'), "accessibilità della pagina").toEqual([]);
 
   // --- Il pulsante del passo porta alla pagina dei token personali.

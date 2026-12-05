@@ -6,6 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 // axe-core (come fornitori.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -112,7 +113,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await form.getByLabel("Come lo sai").fill("La ricerca JNDI non è mai chiamata: verificato sul codice e sulla configurazione.");
   await expect(form.getByLabel("Vale fino al")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(form).toContainText(`Vale per: ${nameA}`);
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="dettaglio-cve"]'), "accessibilità del dettaglio della CVE").toEqual([]);
   await dichiara.click();
 

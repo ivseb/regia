@@ -6,6 +6,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 // axe-core come in a11y.spec.ts: la CSP dell'app blocca lo script iniettato, solo nei test la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -154,11 +155,11 @@ test.describe("AI: fondamenta e assistente", () => {
     await enableFake(page.request);
     await page.goto("/configurazione/ai");
     await expect(page.getByRole("heading", { level: 1, name: "Intelligenza artificiale" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.goto("/configurazione/ai/consumo");
     await expect(page.getByRole("heading", { level: 1, name: "Consumo dell'AI" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.getByTestId("apri-assistente").click();
     const panel = await ask(page, "cerca magazzino");

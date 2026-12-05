@@ -3,6 +3,7 @@
 // documenti, diagramma dei processi, ricerca delle vulnerabilità in ⌘K, pulsante principale del triage.
 import { test, expect } from "@playwright/test";
 import { apiAs, advance, login, newRequest, scegli } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 test("404 dentro la shell: pagina con stile e link per ripartire", async ({ page }) => {
   await login(page, "admin");
@@ -154,7 +155,7 @@ test("diagramma dei processi: sta nella colonna e si può tornare alle dimension
 test("⌘K trova le vulnerabilità per identificativo", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/devsecops");
-  await page.waitForLoadState("networkidle"); // la scorciatoia si registra a pagina pronta
+  await reteFerma(page); // la scorciatoia si registra a pagina pronta
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
   await dialog.getByRole("combobox").fill("CVE-2026-4");

@@ -6,6 +6,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -166,7 +167,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await enableFake(page.request);
     await page.goto("/configurazione/ai");
     await expect(page.getByRole("heading", { level: 1, name: "Intelligenza artificiale" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);

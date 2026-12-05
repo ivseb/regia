@@ -9,6 +9,7 @@ import { createConnection } from "node:net";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const root = resolve(import.meta.dirname, "..", "..");
 // Una porta per ogni server di prova (E2E_PORT 8140-8149 → 8220-8229), o E2E_SONAR_PORT.
@@ -127,7 +128,7 @@ test("a 375 px non scorre in orizzontale e passa axe", async ({ page }) => {
   for (const search of [`tab=integrazioni&sel=${integration}`, "tab=progetti", "tab=sincronizzazioni"]) {
     await page.goto(`${PATH}?${search}&integrazione=${integration}`);
     await expect(page.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
   }

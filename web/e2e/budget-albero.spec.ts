@@ -116,7 +116,12 @@ test("stanziamento in linea e ripartizione con anteprima", async ({ page, playwr
   const input = page.getByLabel(`Nuovo stanziato di ${s.area.name}`);
   await input.fill("500000");
   await expect(page.getByText(/Riserva di «.*»: 500\.000/)).toBeVisible();
+  // Il «500.000» è già nella riga per via della riserva mostrata accanto al campo: prima di andare
+  // avanti si aspetta che il salvataggio sia arrivato davvero (campo chiuso, risposta del server).
+  const salvato = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/v1/budget/allocations/") && r.ok());
   await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await salvato;
+  await expect(input).toHaveCount(0);
   await expect(areaRow).toContainText("500.000");
 
   // «Ripartisci» in parti uguali: l'anteprima mostra il reparto come nuovo, poi si conferma.

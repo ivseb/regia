@@ -5,6 +5,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -135,7 +136,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     await box.getByRole("button", { name: "Cosa manca per decidere" }).click();
     await expect(box.getByTestId("mancanze")).toBeVisible();
     await box.getByRole("button", { name: "Scrivi una bozza" }).click();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);

@@ -9,6 +9,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, scegli, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -88,7 +89,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await tecnici.getByText("Dettagli tecnici").click();
   await expect(tecnici).toContainText("direct");
 
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="dettaglio-campagna"]'), "accessibilità del dettaglio della campagna").toEqual([]);
 
   // --- Il correttore forza express con un override su negozio-web: avanza, ma con una strada peggiore.
@@ -167,7 +168,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(agg).toContainText("1 da guardare");
   await agg.getByLabel("Solo quelle da guardare").check();
   await expect(righe).toHaveCount(1);
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="aggiornamenti-dipendenze"]'), "accessibilità della vista Aggiornamenti").toEqual([]);
 
   // --- La politica di Renovate in Configurazione → Vulnerabilità.

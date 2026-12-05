@@ -88,6 +88,17 @@ export async function advance(req: APIRequestContext, id: string, ...states: str
   for (const to of states) await call(req, "POST", `/api/v1/elements/${id}/transitions`, { to, comment: "Passaggio dei test end-to-end." });
 }
 
+/**
+ * Aspetta che la rete si fermi, ma non per sempre. Le pagine restano collegate al flusso degli eventi
+ * dell'organizzazione e ricaricano i dati quando un'altra prova, in parallelo, cambia qualcosa: sotto
+ * carico la rete non resta mai ferma mezzo secondo e l'attesa senza limite consumava tutto il tempo
+ * della prova. Qui si aspetta al più qualche secondo e poi si va avanti: i controlli che seguono
+ * riprovano da soli.
+ */
+export async function reteFerma(page: Page, ms = 5000) {
+  await page.waitForLoadState("networkidle", { timeout: ms }).catch(() => {});
+}
+
 /** Nessuno scorrimento orizzontale della pagina. */
 export async function expectNoHorizontalScroll(page: Page) {
   // Subito dopo un cambio di dimensione la pagina si sta ancora risistemando e per un istante può

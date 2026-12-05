@@ -7,6 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";
 import { resolve } from "node:path";
 import { expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 const root = resolve(import.meta.dirname, "..", "..");
 // Una porta per ogni server di prova (E2E_PORT 8140-8149 → 8190-8199), o E2E_SN_PORT.
@@ -128,7 +129,7 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
   for (const search of [`tab=integrazioni&sel=${integration}`, "tab=servizi", "tab=incidenti", "tab=sincronizzazioni"]) {
     await page.goto(`${PATH}?${search}&integrazione=${integration}`);
     await expect(page.getByRole("heading", { name: "ServiceNow", exact: true })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
   // La prova da telefono: un elenco al posto della tabella.

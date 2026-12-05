@@ -6,6 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "./fixtures";
+import { reteFerma } from "./fixtures";
 
 // axe-core (come triage.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -109,7 +110,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(tecnici).toContainText("forzata (override)");
   await expect(tecnici).toContainText("120 prima, 120 dopo");
 
-  await page.waitForLoadState("networkidle");
+  await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="dettaglio-correzione"]'), "accessibilità del dettaglio della correzione").toEqual([]);
 
   // --- Respingere chiede una nota; firmare no.
