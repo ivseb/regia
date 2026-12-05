@@ -22,6 +22,7 @@ import { Avatar } from "../moduleIcon";
 import { phaseTint, typeTint } from "../tinte";
 import { TYPE_MARK, fmtMinutes, fmtPoints, lastSprint, rememberSprint, workApi, type Board as BoardData, type BoardSettings, type Card, type CreateType, type MoveInput, type Swimlane } from "../workApi";
 import { useTypeNames } from "../typesApi";
+import { useDropBadSearch } from "../badSearch";
 import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
 import { tr, type Key } from "../i18n/core";
@@ -72,6 +73,9 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   useEffect(() => {
     if (remembered && board.error) rememberSprint(current, undefined);
   }, [remembered, board.error, current]);
+  const dropNav = useNavigate();
+  // Anche uno sprint scritto a mano nell'indirizzo che non esiste: si toglie e resta la board.
+  useDropBadSearch(board.error instanceof ApiError && board.error.span ? null : board.error, !!search.sprint, () => dropNav({ to: "/delivery/board", search: { ...search, spazio: current, sprint: undefined }, replace: true }));
   const [notice, setNotice] = useState<Notice>(null);
   const [menu, setMenu] = useState<Card | null>(null);
   const [askComment, setAskComment] = useState<Pending | null>(null);

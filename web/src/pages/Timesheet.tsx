@@ -5,7 +5,7 @@
 // del tenant); i periodi chiusi non si scrivono. Sotto i 768 px un giorno alla volta.
 import { EntitySelect, Select } from "../select";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader } from "../shell";
@@ -13,6 +13,7 @@ import { ErrorNote, date, Loading } from "../ui";
 import { useNarrow } from "./timeline";
 import { Dialog, TypeMark } from "./work-ui";
 import { LoadBar, TempoTabs } from "./tempo-ui";
+import { useDropBadSearch } from "../badSearch";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import {
@@ -37,10 +38,12 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   const t = useT();
   const qc = useQueryClient();
   const narrow = useNarrow();
+  const navigate = useNavigate();
   const week = mondayOf(search.settimana);
   const person = search.persona;
   const key = ["tempo", "ts", week, person ?? ""] as const;
   const ts = useQuery({ queryKey: key, queryFn: () => tempoApi.timesheet(week, person), placeholderData: (p) => p });
+  useDropBadSearch(ts.error, !!person, () => navigate({ to: "/tempo", search: { settimana: search.settimana }, replace: true }));
   const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 30_000 });
   const [extra, setExtra] = useState<TSSuggestion[]>([]);
   const [error, setError] = useState<unknown>(null);

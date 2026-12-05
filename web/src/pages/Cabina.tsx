@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { budgetApi, financeApi, orgApi, portfolioApi, type Cabina, type CabinaRow, type PortfolioScenario, type RankItem, type RequestWindow } from "../api";
 import { fmtNumber } from "../i18n/format";
 import type { Key } from "../i18n/core";
+import { useDropBadSearch } from "../badSearch";
 import { useT } from "../i18n/react";
 import { OptionSelect } from "../select";
 import { PageHeader, useMe } from "../shell";
@@ -41,6 +42,8 @@ export function CabinaPage({ unit, period, view = "portafoglio" }: { unit?: stri
   const t = useT();
   const projectsOn = moduleOn(useMe().data, "projects");
   const q = useQuery({ queryKey: ["cabina", unit ?? "", period ?? ""], queryFn: () => portfolioApi.cabina(unit, period) });
+  const navigate = useNavigate();
+  useDropBadSearch(q.error, !!(unit || period), () => navigate({ to: "/cabina", search: { vista: view === "scorecard" ? "scorecard" : undefined }, replace: true }));
   return (
     <>
       <PageHeader

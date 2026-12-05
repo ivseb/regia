@@ -11,6 +11,7 @@ import { DRIVERS, ErrorNote, SectionTitle, date } from "../ui";
 import { reportApi, type Dashboard as Dash, type DashFilter, type Num, type PanelPref } from "../reportApi";
 import { ConsumptionBar, money, pct } from "./finance-ui";
 import { Rag, RagMark } from "./StatusReports";
+import { useDropBadSearch } from "../badSearch";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { fmtNumber } from "../i18n/format";
@@ -25,6 +26,7 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
   const navigate = useNavigate();
   const dash = useQuery({ queryKey: ["dashboard", filter], queryFn: () => reportApi.dashboard(filter), placeholderData: (p) => p });
   const layout = useQuery({ queryKey: ["dashboard-layout"], queryFn: reportApi.layout });
+  useDropBadSearch(dash.error, !!(filter.unit || filter.driver || filter.from || filter.to), () => navigate({ to: "/cruscotto", search: {}, replace: true }));
   const [editing, setEditing] = useState(false);
   const setFilter = (f: DashFilter) => navigate({ to: "/cruscotto", search: { ...filter, ...f } });
   const d = dash.data;

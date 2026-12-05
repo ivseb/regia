@@ -1,3 +1,4 @@
+import { validDay } from "./badSearch";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root } from "./shell";
 import { scorrimentoDaGestire } from "./scorrimento";
@@ -553,7 +554,7 @@ const TeamsPageC = lazy(() => import("./pages/TeamsPage").then((m) => ({ default
 const tempoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tempo",
-  validateSearch: (s: Record<string, unknown>): { settimana?: string; persona?: string } => ({ settimana: str(s.settimana), persona: str(s.persona) }),
+  validateSearch: (s: Record<string, unknown>): { settimana?: string; persona?: string } => ({ settimana: validDay(s.settimana), persona: str(s.persona) }),
   component: function TempoRoute() {
     const search = tempoRoute.useSearch();
     const navigate = tempoRoute.useNavigate();
@@ -598,7 +599,7 @@ type DashSearch = { unit?: string; driver?: string; from?: string; to?: string }
 export const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cruscotto",
-  validateSearch: (s: Record<string, unknown>): DashSearch => ({ unit: str(s.unit), driver: str(s.driver), from: str(s.from), to: str(s.to) }),
+  validateSearch: (s: Record<string, unknown>): DashSearch => ({ unit: str(s.unit), driver: str(s.driver), from: validDay(s.from), to: validDay(s.to) }),
   component: function DashboardRoute() {
     const filter = dashboardRoute.useSearch();
     return <Dashboard filter={filter} />;
