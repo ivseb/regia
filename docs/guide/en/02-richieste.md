@@ -1,11 +1,161 @@
-# Making a request
+# From request to approval
 
-*Chapter 2 · 6 minutes · for requesters and the demand manager*
+*Chapter 2 · 4 minutes · for requesters, demand managers, the teams that give opinions, and sponsors*
 
-[![Watch the video: Making a request (6 min)](../video/02-richieste.en.jpg)](../video/02-richieste.en.mp4)
+[![Watch the video: From request to approval (4 min)](../video/02-richieste.en.jpg)](../video/02-richieste.en.mp4)
 
-A request starts from the "New request" button: pick the type, describe the need and submit. The guided path tells you which fields are missing before you send.
+## In this chapter
 
-After submission the request follows your organization's process: who approves, in what order and with which deadlines is shown on the request page.
+- Submit a request from the portal without knowing the internal processes.
+- Take it on (the *triage*) and read where it stands in the "Path" panel.
+- Ask for the impact on each application and collect the teams' opinions.
+- Ask for approval and decide from "To do".
 
-Go back to the [first look](01-primo-sguardo.md), or read how [approvals](../../approvazioni.md) work (in Italian).
+## Before you start
+
+- You need four people, or one person who changes role: a requester (the portal is enough), the demand manager, the teams that give opinions (here Security), and the sponsor.
+- The applications touched by the request must exist in the application catalogue (here "App mobile clienti" and "Modulo pagamenti"), each with its own team.
+- The request process is Regia's starting one: Bozza, Inviata, Triage, Valutazione, Prioritizzazione, Approvazione, Pianificazione, In esecuzione, Chiusa. In your organisation the names or the rules may differ (see "You can configure this").
+
+## The case
+
+Demo S.p.A. is a bank. Every week customers of the retail business ask to make **instant payments** from the app, and the main competitors already offer them: the bank is losing its younger customers. Luca Neri, who works in retail banking (unit "Commerciale"), decides to put the need in writing.
+
+The request will be called **"Instant payments in the mobile app"** and will touch two applications: the "App mobile clienti", where the customer gives the order, and the "Modulo pagamenti", which carries it out. Customers' money and security are at stake, so the Security team must give an opinion before a euro is spent. The estimated cost is between 35,000 EUR and 45,000 EUR. Under 50,000 EUR the sponsor's approval is enough: Marta Ferri will give the final yes.
+
+Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts things in order, the Security team assesses, Marta Ferri decides.
+
+## At a glance: who does what
+
+| Stage | Who acts | What they do | Where |
+| --- | --- | --- | --- |
+| Inviata | Luca Neri, the requester | Describes the need and sends it | Portal → **New request** |
+| Triage | Sara Villa, demand manager | Takes the request on | **To do** → **Prendi in carico** |
+| Valutazione | Sara Villa and the teams | Impacts on applications and opinions | **Analysis** and **Team reviews** tabs |
+| Prioritizzazione | Sara Villa | Cost estimate, sponsor, budget, release plan | The request page |
+| Approvazione | Marta Ferri, sponsor | Approves, defers or rejects | **To do** → **Approve** |
+| Pianificazione | Project manager and PMO | The project is prepared | Next chapters |
+
+## What the video shows, step by step
+
+### 1. The requester: the portal
+
+**Step 1. Luca opens the portal.**
+- Who: Luca Neri, requester. Where: sign in, then the request portal.
+- He sees only the portal, not the rest of Regia.
+- Why: a requester should not have to know processes, stages or tools, only say what they need.
+
+**Step 2. He starts a request.**
+- Where: **New request**. If he already has a draft of the same kind, the portal asks whether to resume it: he chooses **Start a new request** and the old draft stays where it is.
+
+**Step 3. He says what is needed and why.**
+- Where: step **What you need**. Title: "Instant payments in the mobile app". Need: customers ask for it every week, competitors already have it, the bank is losing its younger customers.
+- Why: the reason is what lets whoever decides give it a priority.
+- While he types the title, the portal lists similar open requests, with **Open** and **No, it is different**: if the need already exists, you join it instead of duplicating it.
+
+**Step 4. He names the unit and sends.**
+- Where: **Next**, step **Timing and context**, unit "Commerciale" (**Next** stays disabled until he does). Then **Review and send** and **Send request**.
+- Why: the unit says who owns the costs and the budget.
+- After: the request gets a number (for example DEM-41) and the stage "Inviata"; Luca follows it from his portal. The portal does not ask for a sponsor: the demand manager will name one.
+
+### 2. The demand manager: triage and path
+
+**Step 5. The request waits in "To do".**
+- Who: Sara Villa, demand manager. Where: **To do**, section "Requests to move forward", marked "To take on".
+- Why: everything that waits for a person appears in their list; nobody has to go looking.
+
+**Step 6. She takes it on (the triage).**
+- Where: **Prendi in carico**, then the link in the confirmation message to open the request.
+- After: the request moves to "Triage" and Sara becomes its owner: from now on someone looks after it.
+
+**Step 7. She reads the path.**
+- Where: at the top the current stage; below, the **Path** panel with the stages in a row and where the request is, and **What do I do now**.
+- Why: it says what is up to her, what is expected from others, and why a move is blocked.
+
+**Step 8. She starts the assessment.**
+- Where: **Avvia la valutazione**. After: the request moves to "Valutazione" and the teams can be asked.
+
+### 3. Impacts and opinions
+
+**Step 9. First impact: the mobile app.**
+- Who: Sara. Where: **Analysis** tab, **Add an impact on another application**, application "App mobile clienti" (found by typing "mobile"), type of change, **Open impact**.
+- Why: the transfer order starts in the app, so the app changes.
+
+**Step 10. Second impact: the payments module.**
+- The same gesture on the "Modulo pagamenti", which executes the transfer.
+- Why: each impact goes to the team that looks after that application, which estimates it and accepts it from its own "To do". Sara does not guess the cost: the teams say it.
+
+**Step 11. The reviews that open.**
+- Where: **Team reviews** tab. A *Security review* and a *Design review* appear for every application, with team, due date and whether they are mandatory; others, such as the preliminary DPIA, open on their own following the process rules.
+- Why: an instant payment cannot be undone, so security and architecture must have their say first.
+
+**Step 12. The questionnaire goes to the team.**
+- The questionnaire of the Security review of the Modulo pagamenti is filled in and sent with **Invia al team**.
+
+**Step 13. The Security team gives its opinion.**
+- Who: the Security team. Where: its list of reviews, the one on the Modulo pagamenti, **Prendi in carico**.
+- The answers suggest a prescription: **Accept**. Outcome: **Favorevole con prescrizioni**. Reason: "Fine, as long as data is encrypted at rest." Then **Record the outcome**.
+- After: the accepted prescription becomes a requirement of the request and the review is closed.
+
+**Step 14. The rest is completed (off screen).**
+- The other opinions come in and the teams estimate their work; Sara names the sponsor (Marta Ferri), the cost estimate (35,000-45,000 EUR), the release plan and an approved budget of 45,000 EUR.
+- Why: without an estimate, estimated impacts and the mandatory reviews closed, the request cannot move to "Prioritizzazione"; "What do I do now" lists what is missing.
+
+### 4. Approval
+
+**Step 15. Sara asks for approval.**
+- Where: **Chiedi l'approvazione**. If something were missing the button would be disabled and say what (for example "Assign sponsor").
+- After: the request moves to "Approvazione" and Regia knows who must decide.
+
+**Step 16. Marta finds the decision in "To do".**
+- Who: Marta Ferri, sponsor. Where: **To do**, with amount, score and ranking position beside it.
+- Why: with 45,000 EUR (under 50,000 EUR) the sponsor alone is enough; above that the PMO and the Investment Committee would decide too.
+
+**Step 17. She approves.**
+- Where: **Approve** (the other choices are **With conditions**, **Defer**, **Reject**; rejecting always asks for a reason). Note: "Go ahead: it is a priority for this year." Then **Send**.
+- After: the request moves to "Pianificazione". Deferring would have sent it back to "Prioritizzazione", rejecting would have closed it as "Respinta".
+
+**Step 18. The numbers.**
+- The request page shows "The numbers": it is in planning, but ranked beyond the available budget. That is the next chapter.
+
+**Step 19. A closing sentence.**
+- The video ends by saying that phases, fields and approvers are this organisation's own and are changed in Configuration: the next section covers it.
+
+## You can configure this
+
+What you saw is the process **of this example**: in Regia every organisation adapts it, without programming. What can be changed, and where:
+
+- **Phases and steps of the process**: names, order, buttons. **Processes** menu → open the process; changes apply when you publish the new version, and you can go back to an earlier one ([Going back to an earlier version](../../torna-versione.md), in Italian).
+- **Who approves and above which threshold**: the **Who approves** tab of the process. The starting thresholds are "Up to 50,000 EUR" (the sponsor is enough), "Up to 250,000 EUR" (then the PMO) and "Above" (the Investment Committee too); you change the amounts and the approvers, in sequence or in parallel ([Approvals](../../approvazioni.md), in Italian).
+- **Substitutes and reassignment**: anyone can name a substitute in their Profile; whoever manages the route can reassign a stuck step.
+- **Reviews and questionnaires**: the **Reviews** menu: reviewing teams, types, questions, which ones are mandatory. You can also move reviews from the request to the project, with the "lean Demand" model ([Reviews](../../valutazioni.md), in Italian).
+- **Fields required per phase**: the **Fields** menu for custom fields (like the release plan); with the "ready actions" you choose process, phase and field, and from then on the field must be filled in to enter that phase ([Ready actions](../../azioni-pronte.md), in Italian).
+- **Rules and automations**: in the process, "when... only if... then...", for example an automatic notice or comment on stalled requests ([Automations](../../automazioni.md), in Italian).
+- **Who can configure**: you can name an owner for one process, one questionnaire or one route, without granting the permission on everything ([Configuration owners](../../responsabili-configurazione.md), in Italian).
+- **Four eyes**: changes to "Who approves" prepared by an owner do not take effect until another person approves them, in **Modifiche da approvare** ([Four eyes](../../quattro-occhi.md), in Italian).
+
+In the demo the stages and buttons are in Italian even with the English interface because they are the organisation's data, not program text.
+
+## Good to know
+
+- A recorded decision cannot be undone from the page: it stays in the request history, with who took it and why.
+- A request can go back: **Rimanda indietro** returns it to whoever sent it, with the reason.
+
+## If something is not working
+
+- **"Prendi in carico" is disabled or asks for a field**: a required piece of data is missing for Triage; the message says which, with a link to fill it in.
+- **"Chiedi l'approvazione" is disabled**: read the lines under the button. Usually the sponsor, the approved budget in Finance or the release plan is missing.
+- **You cannot find the request in "To do"**: it only shows what is up to you. For everything else use **Requests** in the Demand menu.
+- **A review does not start**: the questionnaire needs every mandatory answer before it can be sent to the team.
+
+## Learn more
+
+- [How things connect in Regia](../../come-funziona.md) (in Italian)
+- [Approvals: who approves, substitutes, reassignment](../../approvazioni.md) (in Italian)
+- [Reviews: on the request or on the project](../../valutazioni.md) (in Italian)
+- [Automations](../../automazioni.md) (in Italian)
+- [Ready actions](../../azioni-pronte.md) (in Italian)
+
+## Next chapter
+
+[Chapter 3: Portfolio and budget](03-portafoglio-budget.md): the request joins the ranking with the others, and the budget does not cover everything.

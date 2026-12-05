@@ -1,11 +1,161 @@
-# Fare una richiesta
+# Dalla richiesta all'approvazione
 
-*Capitolo 2 · 6 minuti · per chi chiede e per il demand manager*
+*Capitolo 2 · 4 minuti · per chi chiede, per il demand manager, per i team che danno un parere e per lo sponsor*
 
-[![Guarda il video: Fare una richiesta (6 min)](video/02-richieste.it.jpg)](video/02-richieste.it.mp4)
+[![Guarda il video: Dalla richiesta all'approvazione (4 min)](video/02-richieste.it.jpg)](video/02-richieste.it.mp4)
 
-Una richiesta parte dal pulsante «Nuova richiesta»: scegli il tipo, descrivi il bisogno e invia. Il percorso guidato ti dice quali campi mancano prima dell'invio.
+## In questo capitolo
 
-Dopo l'invio la richiesta segue il processo della tua organizzazione: chi approva, in che ordine e con quali scadenze lo vedi nella pagina della richiesta.
+- Inviare una richiesta dal portale, senza conoscere i processi interni.
+- Prenderla in carico (il *triage*) e leggere a che punto è nel riquadro «Percorso».
+- Chiedere gli impatti sulle applicazioni e raccogliere i pareri dei team.
+- Chiedere l'approvazione e decidere da «Da fare».
 
-Torna al [primo sguardo](01-primo-sguardo.md), oppure leggi come funzionano le [approvazioni](../approvazioni.md).
+## Prima di cominciare
+
+- Servono quattro persone, o una sola che cambia ruolo: chi chiede (basta il portale), il demand manager, i team che danno i pareri (qui Sicurezza) e lo sponsor.
+- Nel catalogo delle applicazioni devono esistere quelle toccate dalla richiesta (qui «App mobile clienti» e «Modulo pagamenti»), ognuna con il suo team.
+- Il processo delle richieste è quello di partenza di Regia: Bozza, Inviata, Triage, Valutazione, Prioritizzazione, Approvazione, Pianificazione, In esecuzione, Chiusa. Nella tua organizzazione i nomi o le regole possono essere diversi (vedi «Si può configurare»).
+
+## Il caso
+
+Demo S.p.A. è una banca. Ogni settimana i clienti dell'area retail chiedono di poter fare i **bonifici istantanei** dall'app, e i concorrenti principali li offrono già: la banca sta perdendo i clienti più giovani. Luca Neri, che lavora nella banca al dettaglio (unità «Commerciale»), decide di mettere il bisogno nero su bianco.
+
+La richiesta si chiamerà **«Bonifici istantanei nell'app mobile»** e toccherà due applicazioni: l'«App mobile clienti», dove il cliente dà l'ordine, e il «Modulo pagamenti», che lo esegue. Sono in gioco denaro dei clienti e sicurezza, perciò il team Sicurezza deve dare un parere prima di spendere un euro. Il costo stimato è tra 35.000 € e 45.000 €. Sotto i 50.000 € basta l'approvazione dello sponsor, Marta Ferri: è lei che dirà il sì finale.
+
+Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) mette ordine, il team Sicurezza valuta, Marta Ferri decide.
+
+## In sintesi: chi fa che cosa
+
+| Fase | Chi agisce | Che cosa fa | Dove |
+| --- | --- | --- | --- |
+| Inviata | Luca Neri, chi chiede | Descrive il bisogno e invia | Portale → **Nuova richiesta** |
+| Triage | Sara Villa, demand manager | Prende in carico la richiesta | **Da fare** → **Prendi in carico** |
+| Valutazione | Sara Villa e i team | Impatti sulle applicazioni e pareri | Schede **Analisi** e **Valutazioni** |
+| Prioritizzazione | Sara Villa | Stima di costo, sponsor, budget, piano di rilascio | Pagina della richiesta |
+| Approvazione | Marta Ferri, sponsor | Approva, rinvia o respinge | **Da fare** → **Approva** |
+| Pianificazione | Project manager e PMO | Si prepara il progetto | Capitoli successivi |
+
+## Che cosa si vede nel video, passo per passo
+
+### 1. Chi chiede: il portale
+
+**Passo 1. Luca apre il portale.**
+- Chi: Luca Neri, richiedente. Dove: accesso, poi il portale delle richieste.
+- Vede solo il portale, non il resto di Regia.
+- Perché: chi chiede non deve conoscere processi, fasi o strumenti, deve solo dire che cosa gli serve.
+
+**Passo 2. Inizia una richiesta.**
+- Dove: **Nuova richiesta**. Se ha già una bozza dello stesso tipo il portale chiede se riprenderla: sceglie **Inizia una richiesta nuova** e la bozza vecchia resta dov'è.
+
+**Passo 3. Dice che cosa serve e perché.**
+- Dove: passo **Cosa ti serve**. Titolo: «Bonifici istantanei nell'app mobile». Bisogno: i clienti li chiedono ogni settimana, i concorrenti li hanno già, la banca perde i clienti più giovani.
+- Perché: il motivo è ciò che permette a chi decide di dare una priorità.
+- Mentre scrive il titolo, il portale mostra le richieste simili già aperte, con **Apri** e **No, è diversa**: se il bisogno esiste già, ci si aggiunge invece di duplicarlo.
+
+**Passo 4. Indica l'unità e invia.**
+- Dove: **Avanti**, passo **Tempi e contesto**, unità «Commerciale» (**Avanti** resta spento finché manca). Poi **Controlla e invia** e **Invia la richiesta**.
+- Perché: l'unità dice a chi competono costi e budget.
+- Dopo: la richiesta riceve un numero (per esempio DEM-41) e la fase «Inviata»; Luca la segue dal suo portale. Il portale non chiede lo sponsor: lo indicherà il demand manager.
+
+### 2. Il demand manager: triage e percorso
+
+**Passo 5. La richiesta aspetta in «Da fare».**
+- Chi: Sara Villa, demand manager. Dove: **Da fare**, sezione «Richieste da far avanzare», segnata «Da prendere in carico».
+- Perché: ogni cosa che aspetta una persona compare nella sua lista, nessuno deve andare a cercarla.
+
+**Passo 6. La prende in carico (il triage).**
+- Dove: **Prendi in carico**, poi il link nel messaggio di conferma per aprire la richiesta.
+- Dopo: la richiesta passa a «Triage» e Sara ne è la responsabile: da ora c'è qualcuno che la segue.
+
+**Passo 7. Legge il percorso.**
+- Dove: in alto la fase corrente; sotto il riquadro **Percorso** con le fasi in fila e il punto in cui è la richiesta, e **Cosa faccio adesso**.
+- Perché: dice che cosa tocca a lei, che cosa si aspetta dagli altri e perché una mossa è bloccata.
+
+**Passo 8. Avvia la valutazione.**
+- Dove: **Avvia la valutazione**. Dopo: la richiesta passa a «Valutazione» e da qui si possono interpellare i team.
+
+### 3. Impatti e pareri
+
+**Passo 9. Primo impatto: l'app mobile.**
+- Chi: Sara. Dove: scheda **Analisi**, **Aggiungi un impatto su un'altra applicazione**, applicazione «App mobile clienti» (si cerca scrivendo «mobile»), tipo di modifica, **Apri impatto**.
+- Perché: l'ordine di bonifico parte dall'app, quindi l'app cambia.
+
+**Passo 10. Secondo impatto: il modulo pagamenti.**
+- Stesso gesto sul «Modulo pagamenti», che esegue il bonifico.
+- Perché: ogni impatto va al team che segue quell'applicazione, che lo stima e lo accetta dalla sua lista «Da fare». Il costo non lo indovina Sara: lo dicono i team.
+
+**Passo 11. Le valutazioni aperte.**
+- Dove: scheda **Valutazioni**. Compaiono una *Security review* e una *Design review* per ogni applicazione, con team, scadenza e se sono obbligatorie; altre, come la DPIA preliminare, si aprono da sole secondo le regole del processo.
+- Perché: un bonifico istantaneo non si annulla, quindi sicurezza e architettura devono dire la loro prima.
+
+**Passo 12. Il questionario va al team.**
+- Il questionario della Security review del Modulo pagamenti viene compilato e inviato con **Invia al team**.
+
+**Passo 13. Il team Sicurezza dà il parere.**
+- Chi: il team Sicurezza. Dove: elenco delle sue valutazioni, quella del Modulo pagamenti, **Prendi in carico**.
+- Le risposte propongono una prescrizione: **Accetta**. Esito: **Favorevole con prescrizioni**. Motivazione: «Va bene, a patto che i dati siano cifrati a riposo». Poi **Registra l'esito**.
+- Dopo: la prescrizione accettata diventa un requisito della richiesta e la valutazione risulta chiusa.
+
+**Passo 14. Si completa il resto (fuori dal video).**
+- Arrivano gli altri pareri e i team stimano il loro lavoro; Sara indica lo sponsor (Marta Ferri), la stima di costo (35.000-45.000 €), il piano di rilascio e un budget da 45.000 € approvato.
+- Perché: senza stima, impatti stimati e valutazioni obbligatorie chiuse la richiesta non passa a «Prioritizzazione»; «Cosa faccio adesso» elenca ciò che manca.
+
+### 4. L'approvazione
+
+**Passo 15. Sara chiede l'approvazione.**
+- Dove: **Chiedi l'approvazione**. Se mancasse qualcosa il pulsante sarebbe spento e direbbe cosa (per esempio «Assegna lo sponsor»).
+- Dopo: la richiesta passa ad «Approvazione» e Regia sa chi deve decidere.
+
+**Passo 16. Marta trova la decisione in «Da fare».**
+- Chi: Marta Ferri, sponsor. Dove: **Da fare**, con importo, punteggio e posizione in graduatoria accanto.
+- Perché: con 45.000 € (sotto i 50.000 €) basta lo sponsor; sopra deciderebbero anche PMO e Comitato investimenti.
+
+**Passo 17. Approva.**
+- Dove: **Approva** (le altre scelte sono **Con condizioni**, **Rinvia**, **Respingi**; respingere chiede sempre la motivazione). Nota: «Via libera: è una priorità di quest'anno». Poi **Invia**.
+- Dopo: la richiesta passa a «Pianificazione». Il rinvio l'avrebbe riportata in «Prioritizzazione», il rifiuto l'avrebbe chiusa come «Respinta».
+
+**Passo 18. I numeri.**
+- La pagina della richiesta mostra «I numeri»: è in pianificazione, ma in graduatoria sta oltre il budget disponibile. Lo vediamo nel prossimo capitolo.
+
+**Passo 19. Una frase finale.**
+- Il video chiude ricordando che fasi, campi e chi approva sono quelli di questa organizzazione e si cambiano in Configurazione: ne parla la sezione che segue.
+
+## Si può configurare
+
+Quello che hai visto è il processo **di questo esempio**: in Regia ogni organizzazione lo adatta, senza programmare. Che cosa si può cambiare, e dove:
+
+- **Fasi e passaggi del processo**: nomi, ordine, pulsanti. Menu **Processi** → apri il processo; le modifiche valgono quando pubblichi la nuova versione, e puoi tornare a una precedente ([Tornare a una versione precedente](../torna-versione.md)).
+- **Chi approva e oltre quale soglia**: scheda **Chi approva** del processo. Le soglie di partenza sono «Fino a 50.000 €» (basta lo sponsor), «Fino a 250.000 €» (poi il PMO) e «Oltre» (anche il Comitato investimenti); si cambiano importi e approvatori, in serie o in parallelo ([Approvazioni](../approvazioni.md)).
+- **Sostituti e riassegnazione**: ogni persona può nominare un sostituto dal proprio Profilo; chi gestisce l'iter può riassegnare un passo fermo.
+- **Valutazioni e questionari**: menu **Valutazioni**: team che valutano, tipi, domande, quali sono obbligatorie. Si può anche spostare le valutazioni dalla richiesta al progetto, con il modello «Demand snello» ([Valutazioni](../valutazioni.md)).
+- **Campi richiesti per fase**: menu **Campi** per i campi personalizzati (come il piano di rilascio); con le «azioni pronte» si sceglie processo, fase e campo e da quel momento il campo va compilato per entrare in quella fase ([Azioni pronte](../azioni-pronte.md)).
+- **Regole e automazioni**: nel processo, «quando… solo se… allora…», per esempio un avviso o un commento automatico sulle richieste ferme ([Automazioni](../automazioni.md)).
+- **Chi può configurare**: si può nominare un responsabile per un processo, un questionario o un iter, senza dare il permesso su tutto ([Responsabili della configurazione](../responsabili-configurazione.md)).
+- **Quattro occhi**: le modifiche a «Chi approva» fatte da un responsabile non entrano in vigore finché un'altra persona non le approva, in **Modifiche da approvare** ([Quattro occhi](../quattro-occhi.md)).
+
+Nella demo le fasi e i pulsanti sono in italiano anche con l'interfaccia in inglese perché sono dati dell'organizzazione, non testi del programma.
+
+## Buono a sapersi
+
+- Una decisione registrata non si disfa dalla pagina: resta nella storia della richiesta, con chi l'ha presa e perché.
+- Una richiesta può tornare indietro: **Rimanda indietro** la restituisce a chi l'ha inviata, con il motivo.
+
+## Se qualcosa non va
+
+- **«Prendi in carico» è spento o chiede un campo**: manca un dato richiesto per entrare in Triage; il messaggio dice quale e c'è un link per compilarlo.
+- **«Chiedi l'approvazione» è spento**: leggi le righe sotto il pulsante. Di solito manca lo sponsor, il budget approvato in Finanza o il piano di rilascio.
+- **Non trovi la richiesta in «Da fare»**: ti compare solo ciò che tocca a te. Per il resto usa **Richieste** nel menu Demand.
+- **Una valutazione non parte**: il questionario deve avere tutte le risposte obbligatorie prima di essere inviato al team.
+
+## Per approfondire
+
+- [Come funziona Regia: come si collegano le cose](../come-funziona.md)
+- [Approvazioni: chi approva, sostituti, riassegnazione](../approvazioni.md)
+- [Valutazioni: sulla richiesta o sul progetto](../valutazioni.md)
+- [Automazioni](../automazioni.md)
+- [Azioni pronte](../azioni-pronte.md)
+
+## Capitolo successivo
+
+[Capitolo 3: Portafoglio e budget](03-portafoglio-budget.md): la richiesta entra in graduatoria con le altre e il budget non basta per tutto.
