@@ -84,7 +84,13 @@ export function ChiSeiPerRegia() {
   if (!q.data) return null;
   const data: MyProfile = q.data;
   const bodies = data.bodies ?? [];
-  const list = data.profiles.filter((p) => PROFILES[p] && (!PROFILES[p].module || moduleOn(me, PROFILES[p].module!)) && (p !== "committee" || bodies.length > 0));
+  // «Richiedente» invita ad aprire una richiesta: lo vede solo chi può farlo (la stessa regola del
+  // portale). Chi è richiedente di una richiesta altrui ma è solo Lettore non riceve l'invito.
+  const perms = me?.active_tenant?.permissions;
+  const canSubmit = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
+  const list = data.profiles.filter(
+    (p) => PROFILES[p] && (!PROFILES[p].module || moduleOn(me, PROFILES[p].module!)) && (p !== "committee" || bodies.length > 0) && (p !== "requester" || canSubmit),
+  );
   const fmt = new Intl.ListFormat(getLang(), { type: "conjunction" });
   // «Segretario del Comitato investimenti», più organi separati.
   const nameOf = (p: string) =>

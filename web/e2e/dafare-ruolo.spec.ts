@@ -46,3 +46,19 @@ test("sul telefono resta in colonna e avvia la visita guidata", async ({ page })
   await expect(page.getByTestId("visita-guidata")).toContainText("Passo 1 di 11");
   await expect(page).toHaveURL(/\/e\/DEM-3/);
 });
+
+test("un Lettore richiedente di una richiesta altrui non è invitato ad aprirne una", async ({ page }) => {
+  // Lo sponsor della demo è solo Lettore: il server gli dà anche il profilo «richiedente» quando è
+  // richiedente di un elemento; «Nuova richiesta» non gli va proposta, perché non può aprirne.
+  await page.route("**/api/v1/me/profilo", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, profiles: [...new Set([...body.profiles, "requester"])] } });
+  });
+  await login(page, "sponsor");
+  await page.goto("/da-fare");
+  const box = page.getByTestId("chi-sei");
+  await expect(box.locator('[data-profile="decider"]')).toBeVisible();
+  await expect(box.locator('[data-profile="requester"]')).toHaveCount(0);
+  await expect(box.getByRole("link", { name: "Nuova richiesta" })).toHaveCount(0);
+});
