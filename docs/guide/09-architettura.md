@@ -1,0 +1,203 @@
+# Architettura: catalogo, dipendenze e diagrammi
+
+*Capitolo 9 · 3 minuti · per architetti e responsabili tecnici che devono sapere «che cosa si rompe se si ferma questo sistema»*
+
+[![Guarda il video: Architettura: catalogo, dipendenze e diagrammi (3 min)](video/09-architettura.it.jpg)](video/09-architettura.it.mp4)
+
+## In questo capitolo
+
+- Registrare una nuova applicazione nel catalogo.
+- Dichiarare chi dipende da chi: chiamate alle API, dati letti, servizi usati.
+- Fare l'analisi d'impatto sulla Mappa: chi risente di un fermo.
+- Generare il diagramma C4 «Container» e completarlo dal catalogo.
+
+## Prima di cominciare
+
+- Serve il modulo Architettura attivo e il permesso di modificare l'architettura (nei dati di esempio: l'architetto, `arch`). Chi non può modificare vede le pagine ma non i pulsanti di creazione.
+- Nel catalogo devono esistere già le applicazioni con cui si collega la nuova. Nell'esempio: «App mobile clienti» e «Modulo pagamenti».
+- Per aggiungere un database a un diagramma serve almeno una tecnologia di categoria «database» nel catalogo delle tecnologie (nell'esempio c'è PostgreSQL).
+
+## Il caso
+
+Demo S.p.A. è una banca. Vuole offrire ai clienti i «Bonifici istantanei nell'app mobile»: usciranno con il rilascio «App mobile 3.2.0». I bonifici passeranno da un nuovo componente, il «Gateway bonifici istantanei».
+
+Prima di toccare i pagamenti, l'architetto Elena Conti deve rispondere a una domanda semplice: se il gateway si ferma, chi ne risente? In una banca la risposta decide le prove da fare, gli avvisi ai clienti e il piano di emergenza. Elena non vuole rispondere a memoria: vuole che la risposta stia in Regia, aggiornata, così la trova anche chi arriva dopo di lei.
+
+Il lavoro ha quattro tempi: registrare il gateway, dichiarare le sue dipendenze, leggere l'impatto sulla mappa, disegnarlo per il team.
+
+## Che cosa si vede nel video, passo per passo
+
+### 1. Il catalogo
+
+**1. Elena apre Architettura.**
+
+- Chi: Elena Conti (architetto).
+- Dove: Voce «Architettura» del menu, scheda «Applicazioni» del gruppo «Catalogo».
+- Che cosa: La tabella del catalogo: codice, applicazione, team, criticità, dati, asset, fase. Il gateway non c'è.
+- Perché: Tutto parte dal catalogo: mappa e diagrammi lo leggono e non hanno dati propri.
+- Dopo: Niente cambia: è il punto di partenza.
+
+**2. Preme «Nuova applicazione».**
+
+- Chi: Elena.
+- Dove: Pulsante «Nuova applicazione» sopra la tabella (c'è solo per chi può modificare l'architettura).
+- Che cosa: Si apre un modulo con nome, codice, team owner, criticità, tipi di dati e funzione critica.
+- Perché: Registrare prima di collegare: un legame ha bisogno di due elementi che esistano.
+- Dopo: Il modulo resta aperto sopra la tabella.
+
+**3. Scrive nome e codice.**
+
+- Chi: Elena.
+- Dove: Campi «Nome» e «Codice».
+- Che cosa: Nome: «Gateway bonifici istantanei». Codice: GW-BIST.
+- Perché: Il codice è breve e lo si riconosce ovunque, anche in mappa; deve essere unico tra le applicazioni.
+- Dopo: Nulla ancora: si salva alla fine.
+
+**4. Sceglie la criticità e la funzione critica.**
+
+- Chi: Elena.
+- Dove: Selettore «Criticità» e casella «Funzione critica (DORA)».
+- Che cosa: Criticità «critica» e casella spuntata.
+- Perché: Il gateway muove i soldi dei clienti: la criticità e il segno DORA compaiono sulla mappa e nei filtri, e fanno distinguere ciò che conta di più.
+- Dopo: Nulla ancora.
+
+**5. Preme «Crea».**
+
+- Chi: Elena.
+- Dove: Pulsante «Crea».
+- Che cosa: Il modulo si chiude e la riga del gateway compare in tabella.
+- Perché: Il catalogo è la fonte unica: da ora l'applicazione si può collegare.
+- Dopo: L'applicazione ha una chiave assegnata dal sistema e la fase «In produzione»; non ha team né legami.
+
+### 2. Le dipendenze
+
+**6. Apre «Dipendenze» e preme «Nuova dipendenza».**
+
+- Chi: Elena.
+- Dove: Scheda «Dipendenze» del gruppo «Analisi», pulsante «Nuova dipendenza».
+- Che cosa: Si apre il modulo con Origine, Relazione e Destinazione.
+- Perché: Una dipendenza dice chi usa chi: l'analisi d'impatto segue questo verso.
+- Dopo: Nulla ancora.
+
+**7. Primo legame: l'app chiama il gateway.**
+
+- Chi: Elena.
+- Dove: Campi «Origine», «Relazione», «Destinazione», poi «Aggiungi».
+- Che cosa: Origine: «App mobile clienti». Relazione: «chiama le API di». Destinazione: «Gateway bonifici istantanei».
+- Perché: L'app dei clienti userà le API del gateway: un fermo del gateway arriva fino a loro.
+- Dopo: La tabella conta una dipendenza in più.
+
+**8. Secondo legame: il gateway dipende dai pagamenti.**
+
+- Chi: Elena.
+- Dove: Stessi campi.
+- Che cosa: Origine: «Gateway bonifici istantanei». Relazione: «dipende da». Destinazione: «Modulo pagamenti».
+- Perché: Il gateway non muove i soldi da solo: appoggia sul modulo pagamenti.
+- Dopo: Le due righe nuove sono in tabella, con i nomi cliccabili.
+
+### 3. La mappa e l'impatto
+
+**9. Cerca il gateway sulla mappa.**
+
+- Chi: Elena.
+- Dove: Scheda «Mappa», campo «Trova» (si scrive il nome e si preme Invio).
+- Che cosa: Si scrive «Gateway bonifici istantanei».
+- Perché: La mappa mostra tutto il catalogo: cercare porta subito sull'elemento che interessa.
+- Dopo: Il gateway è in evidenza e si apre il pannello «Analisi d'impatto».
+
+**10. Legge «Cosa dipende da questo elemento».**
+
+- Chi: Elena.
+- Dove: Pannello «Analisi d'impatto» a destra.
+- Che cosa: L'elenco dice chi risentirebbe di un fermo: l'app mobile clienti, l'asset «App mobile» e le capability di business collegate, ciascuno con la distanza.
+- Perché: È la risposta alla domanda iniziale: chi ne risente.
+- Dopo: Il pulsante «Scarica CSV» porta l'elenco in una richiesta o in un incidente.
+
+**11. Legge «Da cosa dipende».**
+
+- Chi: Elena.
+- Dove: Stesso pannello, sezione sotto.
+- Che cosa: Il Modulo pagamenti.
+- Perché: Per sapere che cosa serve al gateway per funzionare, non solo chi serve.
+- Dopo: Il selettore «Livelli» decide fino a che distanza spingersi.
+
+### 4. Il diagramma C4
+
+**12. Apre «Diagrammi» e sceglie l'applicazione.**
+
+- Chi: Elena.
+- Dove: Scheda «Diagrammi», modulo «Genera da un'applicazione o da un asset».
+- Che cosa: Applicazione o asset: «Gateway bonifici istantanei». Livello: «Container».
+- Perché: «Container» mostra servizi e database dell'applicazione; «Contesto» i sistemi con cui scambia dati; «Componenti» si genera da un asset logico.
+- Dopo: Il livello non ammesso è disattivato e dice perché.
+
+**13. Preme «Genera il diagramma».**
+
+- Chi: Elena.
+- Dove: Pulsante «Genera il diagramma».
+- Che cosa: Si apre il diagramma: la persona che usa il sistema, il gateway, l'app mobile e il Modulo pagamenti.
+- Perché: Regia lo calcola dal catalogo e lo tiene aggiornato; non si disegna.
+- Dopo: Esiste un diagramma salvato, riaprendo la stessa scelta si apre questo.
+
+**14. Legge «Da dove vengono i riquadri».**
+
+- Chi: Elena.
+- Dove: Riquadro sopra il diagramma.
+- Che cosa: Dice quanti dati ha trovato per fonte: due dipendenze, zero servizi DevSecOps, zero database, zero tecnologie.
+- Perché: Un diagramma povero non è rotto: nel catalogo mancano dati. Il riquadro dice quali.
+- Dopo: Per le fonti a zero ci sono i collegamenti per aggiungere i dati.
+
+**15. Aggiunge un sistema collegato.**
+
+- Chi: Elena.
+- Dove: Pannello «Aggiungi dal catalogo» → «Aggiungi un sistema collegato».
+- Che cosa: «L'altro sistema»: «IAM / SSO». Protocollo: OIDC. Poi «Aggiungi la dipendenza».
+- Perché: Il gateway fa entrare i clienti tramite IAM.
+- Dopo: Messaggio «Dipendenza aggiunta: il diagramma è stato ricalcolato.»; IAM è un nuovo riquadro. La dipendenza è nel catalogo, la vedono anche Dipendenze e Mappa.
+
+**16. Aggiunge un database.**
+
+- Chi: Elena.
+- Dove: «Aggiungi un database o una tecnologia».
+- Che cosa: «Tecnologia»: PostgreSQL. Poi «Aggiungi all'applicazione».
+- Perché: I database sono le tecnologie di categoria «database»: nel diagramma sono un riquadro a parte.
+- Dopo: Il database compare e la riga «database» del riquadro delle fonti passa da zero a uno.
+
+**17. Il risultato.**
+
+- Chi: Elena.
+- Dove: Il diagramma.
+- Che cosa: Gateway, IAM, Modulo pagamenti e database.
+- Perché: È la risposta per il team e per chi la chiederà tra sei mesi.
+- Dopo: Il diagramma resta nel catalogo dei diagrammi.
+
+## Si può configurare
+
+Il caso mostrato è un esempio: i tipi di legame, le tecnologie e le soglie sono quelli di questa organizzazione, e si cambiano da «Architettura» → «Impostazioni» (visibile solo a chi può modificare l'architettura). Si può configurare:
+
+- **Tipi di relazione** (come «chiama le API di» o «dipende da»): il nome nei due versi, quali tipi di elemento può collegare, la categoria (dipendenza, composizione, capability) e gli attributi (protocollo, criticità, dati scambiati, classificazione dei dati). Se ne possono aggiungere e archiviare.
+- **Catalogo delle tecnologie**: nome, versione e categoria (per esempio «database»). Le tecnologie di categoria database compaiono come riquadro a parte nei diagrammi.
+- **Soglie di analisi:** i tipi di elemento che sono nodi del grafo, i giorni di preavviso per la fine del supporto e la soglia da cui contare i doppioni tra applicazioni.
+- **Ruoli e permessi:** chi può modificare l'architettura e chi solo leggerla.
+- Il catalogo si può caricare anche da CSV (applicazioni, dipendenze, capability) con la prova a secco.
+
+Non si configura, invece, la regola dei diagrammi C4: si ricavano sempre dal catalogo; i legami e le tecnologie si aggiungono al catalogo.
+
+## Buono a sapersi
+
+- Mappa e diagrammi non hanno dati propri: se il catalogo cambia, cambiano anche loro. Per questo i diagrammi C4 non si disegnano a mano: si generano e si completano dal catalogo.
+- Il verso della dipendenza conta: «A chiama le API di B» significa che A dipende da B. Quando B si ferma, A ne risente.
+- Un'applicazione con dipendenze o richieste collegate non si elimina: si chiude con il suo processo.
+- Il codice di un'applicazione eliminata resta riservato e non si riusa.
+- Il diagramma «Componenti» si genera solo da un asset logico, il «Container» solo da un'applicazione: l'altro livello è disattivato e dice perché.
+
+## Per approfondire
+
+- [Come funziona Regia](../come-funziona.md): come sono legati gli oggetti.
+- [Architettura enterprise: API, dati di esempio e test](../sviluppo/architettura-ea.md)
+- [Continuità operativa](../continuita.md): il blocco di continuità delle applicazioni critiche.
+- [Responsabili di configurazione](../responsabili-configurazione.md): chi può cambiare le impostazioni.
+
+## Capitolo successivo
+
+[Documenti e conoscenza](10-documenti.md): la pagina di progetto dei bonifici istantanei, la conferma di lettura del team.

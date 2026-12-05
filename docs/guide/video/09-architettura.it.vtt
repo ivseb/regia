@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.176
+Architettura: catalogo, dipendenze e diagrammi — Prima di toccare i pagamenti, l'architetto si chiede: se il gateway dei bonifici istantanei si ferma, chi ne risente?
+
+2
+00:00:05.641 --> 00:00:12.305
+Elena Conti, l'architetto, deve rispondere a una domanda prima che parta il lavoro sui pagamenti.
+
+3
+00:00:12.307 --> 00:00:18.783
+Il catalogo elenca ogni applicazione. Il nuovo gateway dei bonifici istantanei non c'è ancora.
+
+4
+00:00:18.787 --> 00:00:21.389
+Lo registra: Nuova applicazione.
+
+5
+00:00:21.391 --> 00:00:27.175
+Un nome e un codice breve che tutti riconoscano.
+
+6
+00:00:27.244 --> 00:00:32.834
+Muove i soldi dei clienti: è critica e sostiene una funzione critica.
+
+7
+00:00:32.836 --> 00:00:36.875
+Crea: il gateway entra nel catalogo, con la sua chiave.
+
+8
+00:00:36.877 --> 00:00:40.041
+Ora, chi dipende da chi. Apre Dipendenze.
+
+9
+00:00:40.044 --> 00:00:53.301
+L'app mobile dei clienti chiama le API del gateway: è il primo legame.
+
+10
+00:00:53.303 --> 00:01:06.252
+E il gateway dipende dal modulo pagamenti per muovere i soldi.
+
+11
+00:01:06.255 --> 00:01:12.639
+Apre la Mappa e cerca il gateway.
+
+12
+00:01:12.642 --> 00:01:19.244
+Analisi d'impatto: un fermo del gateway lo sentirebbero l'app mobile e tutto ciò che sta dietro.
+
+13
+00:01:19.254 --> 00:01:23.481
+Dall'altra parte: ciò che serve al gateway per funzionare.
+
+14
+00:01:23.488 --> 00:01:27.715
+Per mostrarlo al team genera un diagramma. Apre Diagrammi.
+
+15
+00:01:27.719 --> 00:01:35.866
+Sceglie il gateway e il livello Container: servizi e database dell'applicazione.
+
+16
+00:01:35.871 --> 00:01:39.598
+Genera il diagramma: Regia lo ricava dal catalogo.
+
+17
+00:01:39.603 --> 00:01:46.577
+Questo riquadro dice da dove vengono i riquadri e che cosa manca ancora nel catalogo: nessun database.
+
+18
+00:01:46.581 --> 00:01:56.461
+Dal diagramma aggiunge un sistema collegato: il gateway fa entrare i clienti tramite IAM.
+
+19
+00:01:56.462 --> 00:02:02.499
+E un database, scelto dal catalogo delle tecnologie. Il diagramma si ricalcola.
+
+20
+00:02:02.501 --> 00:02:08.789
+Ora il diagramma mostra gateway, IAM, modulo pagamenti e database: la risposta per il team.
+
+21
+00:02:08.800 --> 00:02:15.963
+Tipi di relazione, tecnologie e soglie sono quelli di questa organizzazione: si cambiano in Impostazioni.
+
+22
+00:02:15.973 --> 00:02:19.174
+Fine del capitolo. — Poi: documenti e conoscenza.

@@ -1,0 +1,204 @@
+# Architecture: catalogue, dependencies and diagrams
+
+*Chapter 9 · 3 minutes · for architects and technical leads who need to know what breaks if a system stops*
+
+[![Watch the video: Architecture: catalogue, dependencies and diagrams (3 min)](../video/09-architettura.en.jpg)](../video/09-architettura.en.mp4)
+
+## In this chapter
+
+- Register a new application in the catalogue.
+- Declare who depends on whom: API calls, data read, services used.
+- Run an impact analysis on the Map: who is affected by an outage.
+- Generate the C4 "Container" diagram and complete it from the catalogue.
+
+## Before you start
+
+- The Architecture module must be on and you need permission to edit the architecture (in the sample data: the architect, `arch`). People who cannot edit see the pages but not the create buttons.
+- The applications the new one connects to must already be in the catalogue. In the example: "App mobile clienti" and "Modulo pagamenti".
+- To add a database to a diagram the technology catalogue needs at least one technology of category "database" (the example has PostgreSQL).
+
+## The case
+
+Demo S.p.A. is a bank. It wants to offer customers "Instant payments in the mobile app", shipping with the release "App mobile 3.2.0". The transfers will go through a new component, the "Instant payments gateway".
+
+Before touching payments, the architect Elena Conti has to answer a simple question: if the gateway stops, who is affected? In a bank the answer decides which tests to run, what to tell customers and what the emergency plan looks like. Elena does not want to answer from memory: she wants the answer to live in Regia, up to date, so that whoever comes after her can find it too.
+
+The work has four moves: register the gateway, declare its dependencies, read the impact on the map, draw it for the team.
+
+## What the video shows, step by step
+
+### 1. The catalogue
+
+**1. Elena opens Architecture.**
+
+- Who: Elena Conti (architect).
+- Where: "Architecture" in the menu, the "Applications" tab in the "Catalogue" group.
+- What: The catalogue table: code, application, owner team, criticality, data, asset, stage. The gateway is not there.
+- Why: Everything starts from the catalogue: the map and the diagrams read it and have no data of their own.
+- After: Nothing changes yet: this is the starting point.
+
+**2. She presses "New application".**
+
+- Who: Elena.
+- Where: The "New application" button above the table (only people who can edit the architecture see it).
+- What: A form opens with name, code, owner team, criticality, kinds of data and critical function.
+- Why: Register first, link afterwards: a link needs two items that already exist.
+- After: The form stays open above the table.
+
+**3. She types the name and the code.**
+
+- Who: Elena.
+- Where: The "Name" and "Code" fields.
+- What: Name: "Instant payments gateway". Code: GW-BIST.
+- Why: The code is short and recognised everywhere, even on the map; it must be unique among applications.
+- After: Nothing yet: it is saved at the end.
+
+**4. She sets the criticality and the critical function.**
+
+- Who: Elena.
+- Where: The "Criticality" selector and the "Critical function (DORA)" checkbox.
+- What: Criticality "critical", box ticked.
+- Why: The gateway moves customers' money: criticality and the DORA flag show on the map and in the filters, and let people single out what matters most.
+- After: Nothing yet.
+
+**5. She presses "Create".**
+
+- Who: Elena.
+- Where: The "Create" button.
+- What: The form closes and the gateway's row appears in the table.
+- Why: The catalogue is the single source: from now on the application can be linked.
+- After: The application gets a key assigned by the system and the stage "In produzione"; it has no team and no links yet.
+
+### 2. The dependencies
+
+**6. She opens "Dependencies" and presses "New dependency".**
+
+- Who: Elena.
+- Where: The "Dependencies" tab in the "Analysis" group, then "New dependency".
+- What: A form opens with Source, Relation and Target.
+- Why: A dependency says who uses whom: the impact analysis follows that direction.
+- After: Nothing yet.
+
+**7. First link: the app calls the gateway.**
+
+- Who: Elena.
+- Where: The "Source", "Relation" and "Target" fields, then "Add".
+- What: Source: "App mobile clienti". Relation: "chiama le API di" (calls the APIs of). Target: "Instant payments gateway".
+- Why: The customer app will use the gateway's APIs: a stop of the gateway reaches them.
+- After: The table has one more dependency.
+
+**8. Second link: the gateway depends on payments.**
+
+- Who: Elena.
+- Where: The same fields.
+- What: Source: "Instant payments gateway". Relation: "dipende da" (depends on). Target: "Modulo pagamenti".
+- Why: The gateway does not move money on its own: it rests on the payments module.
+- After: The two new rows are in the table, with clickable names.
+
+### 3. The map and the impact
+
+**9. She looks for the gateway on the map.**
+
+- Who: Elena.
+- Where: The "Map" tab, the "Find" field (type the name and press Enter).
+- What: She types "Instant payments gateway".
+- Why: The map shows the whole catalogue: searching takes you straight to the item you care about.
+- After: The gateway is highlighted and the "Impact analysis" panel opens.
+
+**10. She reads "What depends on this item".**
+
+- Who: Elena.
+- Where: The "Impact analysis" panel on the right.
+- What: The list says who would feel a stop: the mobile app, the "App mobile" asset and the linked business capabilities, each with its distance.
+- Why: This is the answer to the opening question: who is affected.
+- After: The "Download CSV" button takes the list into a request or an incident.
+
+**11. She reads "What it depends on".**
+
+- Who: Elena.
+- Where: The same panel, the section below.
+- What: The payments module.
+- Why: To know what the gateway needs in order to work, not only who needs it.
+- After: The "Levels" selector sets how far to look.
+
+### 4. The C4 diagram
+
+**12. She opens "Diagrams" and picks the application.**
+
+- Who: Elena.
+- Where: The "Diagrams" tab, the "Generate from an application or an asset" form.
+- What: Application or asset: "Instant payments gateway". Level: "Container".
+- Why: "Container" shows the application's services and databases; "Context" the systems it exchanges data with; "Components" is generated from a logical asset.
+- After: A level that is not allowed is disabled and says why.
+
+**13. She presses "Generate the diagram".**
+
+- Who: Elena.
+- Where: The "Generate the diagram" button.
+- What: The diagram opens: the person who uses the system, the gateway, the mobile app and the payments module.
+- Why: Regia works it out from the catalogue and keeps it up to date; nobody draws it.
+- After: A saved diagram exists: choosing the same thing again opens this one.
+
+**14. She reads "Where the boxes come from".**
+
+- Who: Elena.
+- Where: The box above the diagram.
+- What: It says how much data it found per source: two dependencies, zero DevSecOps services, zero databases, zero technologies.
+- Why: A sparse diagram is not broken: the catalogue lacks data. The box says which.
+- After: For each empty source there are links to add the data.
+
+**15. She adds a linked system.**
+
+- Who: Elena.
+- Where: The "Add from the catalog" panel, then "Add a linked system".
+- What: "The other system": "IAM / SSO". Protocol: OIDC. Then "Add the dependency".
+- Why: The gateway signs customers in through IAM.
+- After: The message "Dependency added: the diagram has been recalculated." appears and IAM is a new box. The dependency is in the catalogue: Dependencies and the Map show it too.
+
+**16. She adds a database.**
+
+- Who: Elena.
+- Where: "Add a database or a technology".
+- What: "Technology": PostgreSQL. Then "Add to the application".
+- Why: Databases are the technologies of category "database": in the diagram they are a box of their own.
+- After: The database appears and the "database" row of the sources box goes from zero to one.
+
+**17. The result.**
+
+- Who: Elena.
+- Where: The diagram.
+- What: Gateway, IAM, payments module and database.
+- Why: It is the answer for the team, and for whoever asks again in six months.
+- After: The diagram stays among the saved diagrams.
+
+## You can configure this
+
+The case shown is an example: the relation types, the technologies and the thresholds are this organisation's own, and you change them under "Architecture" > "Settings" (visible only to people who can edit the architecture). You can configure:
+
+- **Relation types** (such as "calls the APIs of" or "depends on"): the name in both directions, which kinds of item it can link, the category (dependency, composition, capability) and the attributes (protocol, criticality, data exchanged, data classification). You can add types and archive them.
+- **The technology catalogue**: name, version and category (for example "database"). Technologies of category database appear as a box of their own in diagrams.
+- **Analysis thresholds:** the item types that are nodes of the graph, the days of notice before end of support, and the threshold from which duplicates between applications are counted.
+- **Roles and permissions:** who can edit the architecture and who can only read it.
+- The catalogue can also be loaded from CSV (applications, dependencies, capabilities), with a dry run first.
+
+What you do not configure is the rule behind the C4 diagrams: they are always derived from the catalogue; links and technologies are added to the catalogue.
+
+## Good to know
+
+- The map and the diagrams have no data of their own: when the catalogue changes, they change. That is why C4 diagrams are not drawn by hand: they are generated and completed from the catalogue.
+- The direction of a dependency matters: "A calls the APIs of B" means A depends on B. When B stops, A is affected.
+- An application with dependencies or linked requests cannot be deleted: it is closed through its process.
+- The code of a deleted application stays reserved and cannot be reused.
+- The "Components" diagram is generated only from a logical asset and "Container" only from an application: the other level is disabled and says why.
+- Some names in the sample data, such as the relation types, are in Italian even in the English interface.
+
+## Learn more
+
+- [How Regia works](../../come-funziona.md) (in Italian): how the objects relate.
+- [Enterprise architecture: API, sample data and tests](../../sviluppo/architettura-ea.md) (in Italian)
+- [Business continuity](../../continuita.md) (in Italian): the continuity block of critical applications.
+- [Configuration owners](../../responsabili-configurazione.md) (in Italian): who can change settings.
+
+## Next chapter
+
+[Documents and knowledge](10-documenti.md): the instant payments project page and the team's reading confirmation.
