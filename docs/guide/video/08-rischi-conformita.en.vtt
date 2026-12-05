@@ -1,85 +1,89 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.174
+00:00:00.000 --> 00:00:05.180
 Risks, incidents and compliance — After the release, instant payments stopped for 40 minutes. Three people turn the incident into decisions: classify, assess, prove.
 
 2
-00:00:05.636 --> 00:00:12.862
+00:00:05.651 --> 00:00:12.879
 Stefano, the incident manager, sees the incident reported after the release: Rilevato, not yet classified.
 
 3
-00:00:12.872 --> 00:00:19.598
+00:00:12.884 --> 00:00:19.611
 Open it. The impacted applications, the mobile app and payments, were linked when it was recorded.
 
 4
-00:00:19.600 --> 00:00:25.765
+00:00:19.619 --> 00:00:25.784
 Details: duration, clients affected and economic impact are what the regulations measure.
 
 5
-00:00:25.767 --> 00:00:33.306
+00:00:25.786 --> 00:00:33.325
 Classify moves the incident forward. Regia applies the active regimes, here DORA, and works out what to notify.
 
 6
-00:00:33.308 --> 00:00:40.285
+00:00:33.329 --> 00:00:40.306
 Each notification arrives with its own deadline: the clock starts at detection, not at classification.
 
 7
-00:00:40.291 --> 00:00:47.266
+00:00:40.314 --> 00:00:47.291
 Regimes such as DORA and NIS2 are switched on in the configuration; this organization has DORA active.
 
 8
-00:00:47.268 --> 00:00:53.121
+00:00:47.297 --> 00:00:53.149
 The crisis view puts the clock, the impact and the notification draft on one screen.
 
 9
-00:00:53.129 --> 00:01:00.545
+00:00:53.151 --> 00:01:00.565
 Federica, the risk manager, sees a pattern: one provider carries every instant payment. She records the risk.
 
 10
-00:01:00.547 --> 00:01:16.331
+00:01:00.569 --> 00:01:16.465
 A clear title and a short description. The inherent assessment is the risk before any control.
 
 11
-00:01:16.333 --> 00:01:21.895
+00:01:16.467 --> 00:01:22.030
 Link the exposed application, so the risk shows up on the payments module too.
 
 12
-00:01:21.897 --> 00:01:28.185
+00:01:22.032 --> 00:01:28.321
 The register ranks it: 16 out of 25, above the attention threshold, so it needs a decision.
 
 13
-00:01:28.190 --> 00:01:32.605
+00:01:28.324 --> 00:01:32.739
 Open the risk and choose Assess and treat in the Details tab.
 
 14
-00:01:32.608 --> 00:01:48.272
+00:01:32.740 --> 00:01:48.351
 She estimates what is left once the controls work, and picks the treatment: mitigate, with a plan and a date.
 
 15
-00:01:48.279 --> 00:01:55.570
+00:01:48.353 --> 00:01:55.643
 To make the treatment real, link the control that implements it: business continuity of critical functions.
 
 16
-00:01:55.581 --> 00:02:02.433
+00:01:55.646 --> 00:02:02.497
 Laura, the compliance officer, opens Compliance: the same control now answers to a risk and to DORA.
 
 17
-00:02:02.479 --> 00:02:08.956
+00:02:02.510 --> 00:02:08.988
 Each control shows its owner, how often it is checked and how much valid evidence supports it.
 
 18
-00:02:08.959 --> 00:02:16.186
+00:02:08.995 --> 00:02:16.220
 Access reviews feed that evidence. Franco, the auditor, can read every campaign without changing anything.
 
 19
-00:02:16.191 --> 00:02:22.419
+00:02:16.226 --> 00:02:22.451
 Open the Q4 campaign: every entry was confirmed or revoked, and nothing is left undecided.
 
 20
-00:02:22.435 --> 00:02:29.161
+00:02:22.460 --> 00:02:29.188
 Closing the campaign turned its outcome into compliance evidence, a record the auditor can follow.
 
 21
-00:02:29.170 --> 00:02:32.370
+00:02:29.205 --> 00:02:36.495
+Regimes, criteria and notification deadlines are this organisation's own: you change them in Configuration.
+
+22
+00:02:36.503 --> 00:02:39.703
 That's it for this chapter. — Next: architecture.

@@ -160,4 +160,11 @@ film(F, async (s) => {
   await s.step({ en: "The certification gathers the cycle's results and the open bug, ready to paste into the change.", it: "La certificazione raccoglie gli esiti del ciclo e il bug aperto, pronta da incollare nella change." }, async () => {
     await s.scroll(600);
   });
+  await s.step({ en: "Roles, case types and gate rules are this organisation's own: you change them in Configuration.", it: "Ruoli, tipi di caso e regole del gate sono di questa organizzazione: si cambiano in Configurazione." }, async () => {
+    await s.page.goto("/configurazione/test");
+    await s.settle();
+    await s.page.getByText(s.t("Space for new automated cases", "Spazio dei casi automatici nuovi")).first().waitFor();
+    await s.pause(800);
+    await s.spot(s.page.getByText(s.t("Test tool", "Strumento dei test"), { exact: true }).first());
+  });
 });

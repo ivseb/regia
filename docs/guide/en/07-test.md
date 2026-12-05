@@ -21,31 +21,47 @@ Demo S.p.A. is a bank. The release "Mobile app 3.2.0" brings instant payments to
 - Organization administrators can do everything: the video uses that access.
 - The workspace of the application (here "App mobile") and the application in the catalogue (here "App mobile clienti") must exist.
 
-## Write the cases
+## The case
 
-1. Open **Tests** in the menu. You land on the **Test plan**. Choose the workspace at the top. Folders are on the left, the cases of the chosen folder on the right.
-   - There is no "New plan" button: the plan is the folders. A good habit is one folder per release, such as "Instant payments · Mobile app 3.2.0".
-   - Each case shows its key (for example TC-12), its number of steps, how many items it verifies and its last result.
-2. Choose the release folder. It already holds two cases: "Instant transfer under the daily limit" and "Transfer over the limit: refusal with a clear message".
-3. One scenario is missing: the beneficiary's bank does not answer. Press **New case**, type the title ("Beneficiary not reachable") and press **Create and write the steps**. The folder you were in is already suggested.
-4. The case page opens on the **Steps** tab. Write the **Preconditions** (what must be true before you start). Then, for each step, write the **Action** and the **Expected result**. The **Data** field is for exact values, such as an amount.
-5. Press **Add a step** for a second step. **Save the steps** creates a new version. Old versions stay, and a run remembers which one it used.
+Demo S.p.A. is about to release "Mobile app 3.2.0", which brings instant payments to customers. Acceptance runs in the "acceptance" environment, under the change number the bank uses to authorise the release. If payments fail, or do not stop the way they should, customers' money and the bank's reputation are at risk.
 
-## Plan the cycle
+The folder "Instant payments · Mobile app 3.2.0" already holds two cases: "Instant transfer under the daily limit" (test amount EUR 1,200.00) and "Transfer over the limit: refusal with a clear message" (EUR 60,000.00, against a daily limit of EUR 50,000). A colleague has already run the first and it passed. The second still has to be tried. One scenario is missing: the beneficiary's bank does not answer.
 
-1. In **Tests** open the **Cycles** tab. A cycle gathers the cases to try on one version of an application, in one environment (here "acceptance").
-2. To find a cycle, type its name, version or change number in the search box and press **Search**.
-3. If the cycle does not exist, create it with **New cycle**: name, application, version, environment and **Change number**. That number ties the cycle to the release certification.
-4. Open the cycle and press **Plan cases**. Choose the space and **All the cases of a folder**, then **Add to the cycle**. Regia includes subfolders and skips cases already in the cycle.
-5. The cycle page shows the percentage run, the counts by result and the **Planned cases**, each with its last result.
+In the chapter the test team writes the third case, opens the cycle "Instant payments acceptance" (version 3.2.0), runs the limit case and finds that the app shows "Technical error 500" instead of the expected message. They open the bug, and the result appears in the release certification.
 
-## Run a case
+## What the video shows, step by step
 
-1. In **Planned cases** press **Run** on the case to try. The run copies the steps of the case's current version.
-2. For each step press **Passed**, **Failed**, **Blocked** or **N/A**. If a step fails or is blocked the **Actual result** field appears: write what really happened. In the instant payments test, above the limit the app shows "Technical error 500" instead of the expected message.
-3. Under the failed step press **Create the bug from this step**. The description writes itself: case, cycle, version, environment, change, step, data, expected and actual result. Check the title and priority and press **Create the bug**.
-4. Record the other steps and press **Finish**. The result is worked out from the steps: one failed step is enough to fail the case.
-5. If you made a mistake, **Cancel the run** deletes it, as long as it has not opened bugs.
+One person acts in the video, with administrator access, which counts as both Test manager and Tester. In a real organization the two parts belong to different people.
+
+### Write the cases
+
+1. **Open "Tests" in the menu.** The **Test plan** opens with the "App mobile" workspace chosen at the top. There is no "New plan" button: the plan is the **folders** on the left, and the team keeps one for each release. *Why:* whoever looks finds at once what has to be tried for that version.
+2. **Choose the folder "Instant payments · Mobile app 3.2.0".** On the right are the two cases already written, each with its key (for example TC-12), number of steps, how many items it verifies and its last result. *Why:* you look at what exists before writing, to avoid duplicates.
+3. **Press "New case" and type the title "Beneficiary not reachable".** The folder you were in is already suggested. *Why:* a case is a scenario you can repeat identically at every release.
+4. **Press "Create and write the steps".** The case is born as "Draft" and opens on the **Steps** tab.
+5. **Write the precondition, the action and the expected result.** Precondition: "The beneficiary's bank is switched off in the test environment". Action: "Send an instant transfer to that bank". Expected result: "The app says the beneficiary is not reachable". The **Data** field, not used here, is for exact values such as an amount. *Why:* whoever runs the case must know where to start and what to see, without interpreting.
+6. **Press "Add a step" and "Save the steps".** Second step: "Check the balance", expecting "No money has left the account". Saving creates a new version. *Why:* old versions stay and each run remembers which one it used, so a result never changes meaning if the case is rewritten. If a colleague saves while you type, Regia tells you instead of overwriting.
+
+### Plan the cycle
+
+7. **Open the "Cycles" tab and search by change number.** Type it in the search box and press Enter: it is the most precise identifier, because two cycles can share a name. The cycle "Instant payments acceptance" (version 3.2.0, environment "acceptance") is already there. If it were not, you would create it with **New cycle**: name, application, version, environment and **Change number**.
+8. **Open the cycle.** The **Change number** ties the cycle to the release certification. *Why:* this is how the test result reaches whoever approves the change, without retyping. The page shows the percentage run and the case the colleague already passed.
+9. **Press "Plan cases".** Choose the "App mobile" space, **All the cases of a folder**, the release folder and **Add to the cycle**. Regia includes subfolders and skips obsolete cases and cases already in the cycle: the colleague's case stays as it is, with its result. The **Planned cases** are now three.
+
+### Run the case and open the bug
+
+10. **Press "Run" on the over-the-limit case.** The run copies the steps of the current version and shows them one at a time.
+11. **Mark the first step "Passed".** The transfer form opens as expected. For each step the results are **Passed**, **Failed**, **Blocked** and **N/A**.
+12. **Mark the second step "Failed".** With EUR 60,000.00 the app does not show "Daily limit of EUR 50,000 exceeded" but a generic error. In **Actual result** write "The app says «Technical error 500»". *Why:* the field appears only for a failed or blocked step and tells the developer what really happened, next to what was expected.
+13. **Press "Create the bug from this step", check it and press "Create the bug".** Regia writes the description: case, cycle, version, environment, change, step, data, expected and actual result. *What changes:* a bug is born, linked to the case that found it, to the cycle and to the change, and reaches the developers with everything needed to reproduce it.
+14. **Mark the third step "Passed" and press "Finish".** No money left the account. The result is worked out from the steps: one failed step is enough to fail the case, so here the case is "failed". The result goes on the planned case.
+
+### Find the result again
+
+15. **Go back to the cycle.** One case passed, one failed (with its open bug) and one is still to run: the new "Beneficiary not reachable". At the bottom **Defects found** lists the bug.
+16. **Open the change number.** In the cycle it is a link and leads to the **Release certification**.
+17. **Read the certification.** It gathers the cycle's results and the open defect, next to the release and the other checks, ready to paste into the change. *Why:* whoever approves reads the findings, such as a failed test or an open serious defect, before deciding.
+18. **The video's last caption:** roles, case types and gate rules are this organisation's own and are changed in Configuration. See the next section.
 
 ## Who does what, in short
 
@@ -55,37 +71,69 @@ Demo S.p.A. is a bank. The release "Mobile app 3.2.0" brings instant payments to
 - Whoever approves the change reads the result in the **release certification**.
 - The same people can hold several roles: in small teams the author of a case also runs it.
 
-## Find the result again
+## What changes next, in brief
 
-1. Go back to the cycle. The cases show their result, the failed case points to its open bug, and **Defects found** lists it at the bottom.
-2. On the cycle page the **Change number** is a link. Open it: this is the **Release certification**, where the cycle's tests and open defects appear next to the release and the other checks.
-3. The certification says plainly when there are findings, such as a failed test or an open high-severity defect, so whoever approves the change reads them before deciding.
+| Step | What is created or updated | Who sees it |
+|---|---|---|
+| New case saved | A "Draft" case with version 1 of the steps | The test plan, the release folder |
+| Plan cases | Three rows in the cycle's **Planned cases** | The tester, who finds the cases to run |
+| Failed step | The **Actual result** field and the option to open a bug | Whoever runs the case |
+| Create the bug | A bug linked to case, cycle and change | Developers; **Defects found** in the cycle |
+| Finish | The case result: failed | The cycle, the certification, the gate |
+| Change number | The cycle's row in the certification | Whoever approves the change |
+
+## You can configure this
+
+The acceptance test shown is **the example's own**. In Regia the roles, the case process, the fields and the gate rules belong to the organization and are changed under **Configuration**, with no technical help.
+
+- **The module.** **Configuration → Modules → Test management** switches it on and off. Switching it on prepares the "Test case" type, its process and the two roles.
+- **The test tool.** In **Configuration → Test management** you choose which results count for the certification, the gate and the evidence: **Regia**, **ALM/Quality Center** or **Both** (the default). An application can use a different tool from the organization, to move from ALM to Regia one application at a time. The same page sets the space where the automated cases sent by the pipeline (JUnit) are born.
+- **Who writes and who runs.** **Test manager** writes cases, folders and cycles, runs and configures. **Tester** runs. Roles are given to people or groups in **Configuration → People and access → Roles**, where you can also create **custom roles** with the permissions "Write test cases", "Run tests" and "Configure test management".
+- **The case process.** A case is an element with a starting process (Draft, In review, Ready, plus Obsolete). Under **Processes** you change phases, transitions, who advances them and the automations ([Automations](../../automazioni.md), in Italian). Who looks after processes without being an administrator is set in **People and access → Owners** ([Configuration owners](../../responsabili-configurazione.md), in Italian).
+- **The fields.** Under **Configuration → Fields** you add custom fields to cases, as to any element. Action, expected result and data of the steps, and the preconditions, are fixed. Manual or automated is chosen case by case.
+- **The gate rules.** Under **Configuration → Release gates** the rule **Change tests** reads the results of the cycles. You set:
+  - **failed tests allowed** and **blocked tests allowed**;
+  - **tests executed at least (%)**, counted on the total without the not-applicable ones;
+  - the **defect severity** that counts and the **open defects allowed** (a Blocker bug weighs as critical, High as high, Normal as medium, Low as low);
+  - **results required**: with no results the gate does not pass.
+- **The starting values** are: no failed tests, 100% executed, no open defect of high or critical severity, results required. With these, the failed case in the video would fail the gate.
+- **Warn, Block, Off.** For each environment the gate policy is one of these three, and each rule has its own level. Who approves gate overrides (waivers) is chosen in **Configuration → Who approves**.
+- **Approving changes.** Someone who changes gate rules without being an organization administrator sees the change take effect only after another person approves it ([Four eyes](../../quattro-occhi.md), in Italian). You go back to an earlier version as described in [Going back to an earlier version](../../torna-versione.md) (in Italian).
+- **AI.** If it is on and the function "Test cases from the story" has a model in **Configuration → Artificial intelligence**, stories show **Propose test cases**.
+
+Not configurable: how a case result is worked out (one failed step fails the case) and the list of results a step can have.
 
 ## If something looks wrong
 
 - **You do not see Tests in the menu.** The module is off: an administrator switches it on in **Configuration → Modules**.
 - **New case or Run is missing.** You do not have the right role. The page says which one is needed and who can grant it.
-- **You cannot find the cycle.** Search by change number: it is the most precise identifier, and two cycles can share a name.
-- **The case does not show up in the cycle.** Check that it is in the folder you chose and not obsolete: obsolete cases are skipped.
+- **You cannot find the cycle.** Search by change number.
+- **The case does not show up in the cycle.** Check that it is in the folder you chose and not obsolete.
 - **A step does not keep its result.** The **Actual result** field is saved when you leave it: press the result button again if needed.
 - **You wrote steps while a colleague changed them.** Regia does not overwrite: it warns you that the steps have changed.
+- **The percentage run is lower than expected.** Not-applicable cases do not count in the total, cases still to run do.
+- **You cannot find the certification.** Open the change number from the cycle page: it is a link.
+- **You made a mistake in a run.** **Cancel the run** deletes it, as long as it has not opened bugs.
 
 ## Good to know
 
 - **Who can do what.** Writing cases and cycles belongs to the Test manager, running belongs to the Tester. Without the role you see the status and who can grant it.
+- **One change, many cycles.** A change can have several Regia cycles and test sets read from ALM: they add up in the certification.
+- **Step versions.** On the Steps tab the versions button (for example "Show the 2 versions") opens the earlier versions; a run stays tied to the version it used.
+- **Where a case's results live.** On the case page the **Runs** section lists every run, in every cycle, with result, version, environment and who ran it.
 - **A failed case is not fixed by hand.** After the fix, run the case again: the new result goes on the planned case and is the one the certification and the gate count.
 - **A case with runs** cannot be removed from the cycle: mark it not applicable instead.
 - **Close the cycle** when acceptance is over: it blocks new runs. You can reopen it.
 - **Automated results** from the pipeline (JUnit format) go into the same cycle and count like the others.
-- **The test tool** is chosen in **Configuration → Test management**: Regia, ALM or both.
 - The title of a bug created from a step currently contains a piece of Italian even in the English interface.
 
 ## Learn more
 
-- [Test management](../../test-management.md) (in Italian): plan, cases, cycles, risk-based regression and AI-proposed cases.
+- [Test management](../../test-management.md) (in Italian): plan, cases, cycles, risk-based regression, AI-proposed cases, the test tool and permissions.
 - [Automated test API](../../api-test.md) (in Italian): how the pipeline sends JUnit results.
 - [ALM/Quality Center](../../devsecops-alm.md) (in Italian): when tests stay in ALM.
 - [Releases and certification](../../rilasci.md) (in Italian): where the cycle result reaches the change.
+- [Approvals](../../approvazioni.md) and [Four eyes](../../quattro-occhi.md) (in Italian): who decides and who approves changes.
 
 ## Next chapter
 

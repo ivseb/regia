@@ -160,4 +160,12 @@ film(F, async (s) => {
   await s.step({ en: "Closing the campaign turned its outcome into compliance evidence, a record the auditor can follow.", it: "Chiudendo la campagna l'esito è diventato un'evidenza di conformità, una traccia che l'auditor può seguire." }, async () => {
     await s.spot(s.page.getByRole("link", { name: /^EVI-/ }).first());
   });
+  await s.step({ en: "Regimes, criteria and notification deadlines are this organisation's own: you change them in Configuration.", it: "Regimi, criteri e scadenze delle notifiche sono di questa organizzazione: si cambiano in Configurazione." }, async () => {
+    await s.login("rischi", "/rischi?tab=configurazione");
+    await s.settle();
+    const norms = s.page.getByText(s.t("Which regulations apply to the organization", "A quali norme è soggetta l'organizzazione")).first();
+    await norms.waitFor();
+    await s.pause(800);
+    await s.spot(norms);
+  });
 });

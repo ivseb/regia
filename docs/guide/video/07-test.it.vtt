@@ -1,77 +1,81 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.184
+00:00:00.000 --> 00:00:05.172
 Test: casi, piani ed esecuzione — I bonifici istantanei sono pronti per l'App mobile 3.2.0. Prima del rilascio il team di test li prova: casi, ciclo, esecuzione e difetto.
 
 2
-00:00:05.641 --> 00:00:12.368
+00:00:05.630 --> 00:00:12.358
 Il team di test della banca apre «Test». Il piano tiene i casi in cartelle, una per ogni rilascio.
 
 3
-00:00:12.413 --> 00:00:18.454
+00:00:12.384 --> 00:00:18.424
 Nella cartella dell'App mobile 3.2.0 due casi sui bonifici istantanei sono già scritti.
 
 4
-00:00:18.460 --> 00:00:25.010
+00:00:18.427 --> 00:00:25.062
 Manca uno scenario: la banca del beneficiario non risponde. Aggiungilo con «Nuovo caso».
 
 5
-00:00:25.012 --> 00:00:29.300
+00:00:25.063 --> 00:00:29.353
 Crea il caso e scrivi i passi: si apre la scheda dei passi.
 
 6
-00:00:29.905 --> 00:00:42.146
+00:00:29.959 --> 00:00:42.419
 Scrivi cosa deve valere prima, poi l'azione e il risultato atteso.
 
 7
-00:00:42.149 --> 00:00:50.918
+00:00:42.421 --> 00:00:51.146
 Aggiungi un passo e salva. Ogni salvataggio è una versione nuova e le esecuzioni ricordano quale hanno usato.
 
 8
-00:00:50.926 --> 00:00:56.439
+00:00:51.192 --> 00:00:58.498
 Per eseguire i casi del rilascio apri «Cicli». Il ciclo per la 3.2.0 c'è già.
 
 9
-00:00:56.441 --> 00:01:01.732
+00:00:58.499 --> 00:01:03.789
 Aprilo. Il numero di change lega il ciclo alla certificazione del rilascio.
 
 10
-00:01:01.735 --> 00:01:09.242
+00:01:03.796 --> 00:01:11.267
 «Pianifica casi» aggiunge l'intera cartella. Il caso già eseguito da un collega resta com'è.
 
 11
-00:01:09.253 --> 00:01:14.168
+00:01:11.269 --> 00:01:16.185
 Ora esegui il caso oltre il limite. «Esegui» lo apre passo per passo.
 
 12
-00:01:14.171 --> 00:01:19.149
+00:01:16.193 --> 00:01:21.170
 Il modulo si apre come previsto: segna il primo passo come «Superato».
 
 13
-00:01:19.157 --> 00:01:25.384
+00:01:21.174 --> 00:01:27.402
 Oltre il limite l'app mostra un errore tecnico generico, non il messaggio atteso dal caso.
 
 14
-00:01:25.386 --> 00:01:31.926
+00:01:27.411 --> 00:01:33.951
 Crea il bug da questo passo: Regia compila caso, versione, dati, risultato atteso ed effettivo.
 
 15
-00:01:31.934 --> 00:01:39.286
+00:01:33.957 --> 00:01:41.309
 L'ultimo passo è superato: nessun importo è uscito. Poi concludi: un passo fallito fa fallire tutto il caso.
 
 16
-00:01:39.294 --> 00:01:45.584
+00:01:41.314 --> 00:01:47.603
 Di nuovo nel ciclo: un caso superato, uno fallito, uno da eseguire, e il bug è nell'elenco.
 
 17
-00:01:45.589 --> 00:01:51.565
+00:01:47.606 --> 00:01:53.584
 L'esito segue il numero di change: lo ritrovi anche nella certificazione del rilascio.
 
 18
-00:01:51.573 --> 00:01:58.300
+00:01:53.589 --> 00:02:00.317
 La certificazione raccoglie gli esiti del ciclo e il bug aperto, pronta da incollare nella change.
 
 19
-00:01:58.315 --> 00:02:01.517
+00:02:00.322 --> 00:02:07.113
+Ruoli, tipi di caso e regole del gate sono di questa organizzazione: si cambiano in Configurazione.
+
+20
+00:02:07.132 --> 00:02:10.333
 Fine del capitolo. — Poi: rischi, incidenti e conformità.
