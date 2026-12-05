@@ -109,7 +109,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
         )}
         <span className="font-mono text-[11.5px] text-muted">{t("mappa.versione", { n: p.version })}</span>
       </div>
-      {p.applies_when && <p className="m-0 text-[13px] text-muted">{t("mappa.siApplica", { cond: describeCondition(p.applies_when) })}</p>}
+      {p.applies_when && <p className="m-0 text-[13px] text-muted">{t("mappa.siApplica", { cond: describeCondition(p.applies_when, p.facts) })}</p>}
       <ol className="m-0 flex list-none flex-col gap-0 p-0 md:flex-row md:gap-0 md:overflow-x-auto md:pb-2" data-testid={`mappa-fasi-${p.key}`}>
         {main.map((f, i) => (
           <PhaseView key={f.name} f={f} n={i + 1} p={p} canConfig={canConfig} arrow={i < main.length - 1 || off.length > 0} />
@@ -152,8 +152,10 @@ function PhaseView({ f, n, p, canConfig, arrow }: { f: MapPhase; n: number; p: M
 
 function actionText(it: MapItem, t: T): string {
   if (it.key === "create_epic") return t("mappa.azione.create_epic");
-  if (it.key === "assign_role") return t("mappa.azione.assign_role", { role: it.key, team: it.team ?? "" });
-  return t("mappa.azione.altra", { kind: it.key });
+  if (it.key === "assign_role") return it.team ? t("mappa.azione.assign_role", { role: it.role ?? "", team: it.team }) : t("mappa.azione.assign_roleSolo", { role: it.role ?? "" });
+  if (it.key === "apply_baseline") return t("configurazione.regole.tipo.apply_baseline");
+  // Le altre azioni si dicono col nome della regola che le contiene, non con il loro identificatore.
+  return it.name ? it.name : t("mappa.azione.altra", { kind: it.key });
 }
 
 function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig: boolean }) {
@@ -170,7 +172,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
         {it.kind === "review" && it.scope && ` · ${t(`mappa.scope.${it.scope}` as Key)}`}
         {it.kind === "review" && ` · ${it.mandatory ? t("mappa.obbligatoria") : t("mappa.facoltativa")}`}
       </span>
-      {it.when && <span className="text-[12px]">{t("mappa.quando", { cond: describeCondition(it.when) })}</span>}
+      {it.when && <span className="text-[12px]">{t("mappa.quando", { cond: describeCondition(it.when, p.facts) })}</span>}
       {it.kind === "review" && it.team && <span className="text-[12px]">{it.team}</span>}
       {it.kind === "approval" && it.steps?.map((who, i) => <span key={i} className="text-[12px]">{t("mappa.passo", { n: i + 1, who: who.join(", ") })}</span>)}
       {it.missing && <span className="text-[12px] font-semibold text-danger">{it.kind === "approval" ? t("mappa.approvaSenza") : t("mappa.mancante")}</span>}

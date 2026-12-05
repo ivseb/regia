@@ -39,6 +39,7 @@ export default {
   "mappa.nessunCollegamento": "nessun collegamento verso altri tipi",
   "mappa.azione.create_epic": "Crea un epic nello spazio del team",
   "mappa.azione.assign_role": "Assegna il ruolo {role} al gruppo {team}",
+  "mappa.azione.assign_roleSolo": "Assegna il ruolo {role}",
   "mappa.azione.altra": "Azione: {kind}",
   "mappa.nonPubblicati": "Processi senza versione pubblicata",
   "mappa.nonPubblicatiTesto": "Esistono ma non governano nessun elemento finché non li pubblichi.",

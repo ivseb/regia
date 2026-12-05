@@ -37,7 +37,9 @@ type mapItem struct {
 	// Scope: per le valutazioni, request | impact.
 	Scope string `json:"scope,omitempty"`
 	// Team: team valutatore o gruppo coinvolto.
-	Team      string `json:"team,omitempty"`
+	Team string `json:"team,omitempty"`
+	// Role: per «assegna un ruolo», il ruolo (prima la chiave, poi il nome: lo mette loadMappa).
+	Role      string `json:"role,omitempty"`
 	Mandatory bool   `json:"mandatory,omitempty"`
 	// Rule: chiave della regola che lo produce (apre l'editor del processo su quella regola).
 	Rule string `json:"rule,omitempty"`
@@ -72,6 +74,8 @@ type mapProcess struct {
 	Phases      []mapPhase `json:"phases"`
 	Teams       []string   `json:"teams"`
 	Links       []mapLink  `json:"links"`
+	// Facts: nomi dei dati usati nelle condizioni (chiave → nome), per scriverle in parole.
+	Facts map[string]string `json:"facts,omitempty"`
 }
 
 type mapOut struct {
@@ -154,7 +158,7 @@ func buildMap(rows []mapProcRow, reviews map[string]mapReviewType, policies map[
 					p.Links = append(p.Links, mapLink{Kind: "epic", Phase: phase})
 				case "assign_role":
 					it.Team = a.Group
-					it.Key = a.Role
+					it.Role = a.Role
 				}
 				add(phase, it)
 			}
@@ -221,7 +225,28 @@ func (s *Server) mappaProcessi(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*mapOut, error) {
-		return loadMappa(r.Context(), tx)
+		out, err := loadMappa(r.Context(), tx)
+		if err != nil {
+			return nil, err
+		}
+		// I nomi dei dati delle condizioni («Unità richiedente è presente», non «Unita»): chi non li può leggere
+		// vede la chiave resa leggibile, come prima.
+		ctx, byType := langCtx(r.Context(), tx, p), map[string]map[string]string{}
+		for i := range out.Processes {
+			tk := out.Processes[i].TypeKey
+			if _, ok := byType[tk]; !ok {
+				byType[tk] = nil
+				if facts, _, err := s.eng.TypeFacts(ctx, tx, actorOf(r, p), tk); err == nil {
+					m := map[string]string{}
+					for _, f := range facts {
+						m[f.Key] = f.Name
+					}
+					byType[tk] = m
+				}
+			}
+			out.Processes[i].Facts = byType[tk]
+		}
+		return out, nil
 	})
 }
 
@@ -310,6 +335,25 @@ func loadMappa(ctx context.Context, tx pgx.Tx) (*mapOut, error) {
 		return nil, err
 	}
 	out := &mapOut{Processes: buildMap(procs, reviews, policies)}
+	// I ruoli assegnati dalle regole si mostrano col nome, non con la chiave.
+	roleNames := map[string]string{}
+	sr, err := tx.Query(ctx, `select key, name from stakeholder_roles`)
+	if err != nil {
+		return nil, err
+	}
+	var rk, rn string
+	if _, err := pgx.ForEachRow(sr, []any{&rk, &rn}, func() error { roleNames[rk] = rn; return nil }); err != nil {
+		return nil, err
+	}
+	for _, p := range out.Processes {
+		for _, ph := range p.Phases {
+			for i := range ph.Items {
+				if n := roleNames[ph.Items[i].Role]; n != "" {
+					ph.Items[i].Role = n
+				}
+			}
+		}
+	}
 	ur, err := tx.Query(ctx, `select p.key, p.name, et.name from process_definitions p join element_types et on et.id = p.type_id
 		where not p.archived and not exists (select 1 from process_versions v where v.process_id = p.id and v.status = 'published')
 		order by et.name, p.name`)

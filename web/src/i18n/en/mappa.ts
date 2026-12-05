@@ -39,6 +39,7 @@ export default {
   "mappa.nessunCollegamento": "no link to other types",
   "mappa.azione.create_epic": "Create an epic in the team's space",
   "mappa.azione.assign_role": "Assign the role {role} to the group {team}",
+  "mappa.azione.assign_roleSolo": "Assign the {role} role",
   "mappa.azione.altra": "Action: {kind}",
   "mappa.nonPubblicati": "Processes with no published version",
   "mappa.nonPubblicatiTesto": "They exist but govern no item until you publish them.",

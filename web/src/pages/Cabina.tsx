@@ -243,6 +243,12 @@ function BudgetPanel(props: {
   const step = scale > 200_000_000 ? 1_000_000 : 500_000; // 10 k€ o 5 k€
   const bump = (kEur: number) => props.onBudget(Math.max(0, (budget ?? 0) + kEur * K));
   const worst = ev.overloaded.slice().sort((a, b) => b.peak - a.peak)[0];
+  // Con il plafond già sforato la linea di taglio parte da 0, ma il residuo vero è negativo: il riquadro lo dice,
+  // come la riga del plafond e «Finanza» (altrimenti «0 €» accanto a «residuo -330 k€» confonde).
+  const residual =
+    ev.residual != null && props.override == null && budget === 0 && pl && pl.residual_cents < 0 && (cab.budget_origin === "plafond" || (cab.budget_origin === "fiscal_year" && pl.basis === "residual"))
+      ? pl.residual_cents - ev.committed
+      : ev.residual;
   const origin = props.override != null ? "simulation" : cab.budget_origin;
   const source =
     origin === "allocation" && cab.ranking.scope
@@ -294,9 +300,9 @@ function BudgetPanel(props: {
           <Stat label={t("lavoro.cabina.stat.committed")} value={euro(ev.committed)} title={moneyExact(ev.committed)} />
           <Stat
             label={t("lavoro.cabina.stat.residual")}
-            value={ev.residual == null ? "—" : euro(ev.residual)}
-            title={ev.residual == null ? undefined : moneyExact(ev.residual)}
-            tone={ev.residual != null && ev.residual < 0 ? "bad" : undefined}
+            value={residual == null ? "—" : euro(residual)}
+            title={residual == null ? undefined : moneyExact(residual)}
+            tone={residual != null && residual < 0 ? "bad" : undefined}
           />
           <Stat
             label={t("lavoro.cabina.stat.overloaded")}

@@ -9,6 +9,7 @@ export type MapItem = {
   when?: string;
   scope?: "request" | "impact";
   team?: string;
+  role?: string;
   mandatory?: boolean;
   rule?: string;
   steps?: string[][];
@@ -26,6 +27,7 @@ export type MapProcess = {
   phases: MapPhase[];
   teams: string[];
   links: MapLink[];
+  facts?: Record<string, string>;
 };
 export type ProcessMap = { processes: MapProcess[]; unpublished: { key: string; name: string; type_name: string }[] };
 
