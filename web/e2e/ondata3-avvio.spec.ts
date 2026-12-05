@@ -63,7 +63,8 @@ test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno 
   await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\/prepara/);
   await page.goBack();
 
-  await page.getByTestId("passo-persone").getByRole("link").click();
+  // Il passo ha anche il collegamento a «Chi fa cosa» quando un'azione non ha nessuno: qui si apre il passo.
+  await page.getByTestId("passo-persone").getByRole("link", { name: /^Apri:/ }).click();
   await expect(page).toHaveURL(/\/configurazione\/persone/);
 });
 
