@@ -10,8 +10,9 @@ import { call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
 import { reteFerma } from "./fixtures";
 
 const root = resolve(import.meta.dirname, "..", "..");
-// Una porta diversa da quella di alm.spec.ts: E2E_PORT 8140-8149 → 8220-8229.
-const port = Number(process.env.E2E_TM_ALM_PORT || 8220 + (Number(process.env.E2E_PORT || 8140) - 8140));
+// Una porta tutta sua (alm.spec.ts usa 8200-8209, sonar.spec.ts 8220-8229: con la stessa di Sonar le due prove,
+// in parallelo, si rubavano la porta): E2E_PORT 8140-8149 → 8230-8239.
+const port = Number(process.env.E2E_TM_ALM_PORT || 8230 + (Number(process.env.E2E_PORT || 8140) - 8140));
 const server = `http://127.0.0.1:${port}/qcbin`;
 
 function listening(): Promise<boolean> {
