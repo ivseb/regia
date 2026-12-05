@@ -1080,14 +1080,15 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
           <ConfidentialSide detail={detail} />
         </SideSection>
       )}
-      <Links refKey={key} open={!narrow} />
+      {/* Nel progetto i documenti stanno nella scheda «Documenti»: qui non si ripetono. */}
+      <Links refKey={key} open={!narrow} hideDocs={el.type === "project"} />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>
         <CodiceSection refKey={key} open={!narrow} />
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
       <WorkSidebar detail={detail} narrow={narrow} />
-      <LinkedDocuments refKey={key} open={!narrow} />
+      {el.type !== "project" && <LinkedDocuments refKey={key} open={!narrow} />}
       <Watchers refKey={key} />
       {/* Wiki personale (AI, ondata 4): «aggiungi alla wiki», anche senza AI. */}
       <SideSection title={t("ai.wiki.sideTitle")} open={!narrow}>
@@ -1105,10 +1106,10 @@ function Sidebar({ detail, narrow }: { detail: ElementDetail; narrow: boolean })
   );
 }
 
-function Links({ refKey, open }: { refKey: string; open: boolean }) {
+function Links({ refKey, open, hideDocs = false }: { refKey: string; open: boolean; hideDocs?: boolean }) {
   const t = useT();
   const links = useQuery({ queryKey: ["links", refKey], queryFn: () => fieldsApi.links(refKey) });
-  const l = links.data;
+  const l = links.data && hideDocs ? { ...links.data, relations: links.data.relations.filter((r) => r.type !== "page") } : links.data;
   const n = l ? (l.parent ? 1 : 0) + l.children.length + l.relations.length : 0;
   const byType = new Map<string, LinkedElement[]>();
   for (const c of l?.children ?? []) byType.set(c.type_name, [...(byType.get(c.type_name) ?? []), c]);
