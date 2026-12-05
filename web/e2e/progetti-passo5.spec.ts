@@ -23,6 +23,7 @@ test("il PM scrive lo status report del progetto partendo dai numeri; la Panoram
   await expect(summary).toHaveValue(/work package chiusi/);
   await summary.fill("Avvio regolare, nessun problema aperto.");
   await page.getByRole("button", { name: "Invia", exact: true }).click();
+  await page.getByRole("button", { name: "Sì, invia" }).click();
   // Inviato: la bozza sparisce e torna «Nuovo status report».
   await expect(page.getByRole("button", { name: "Nuovo status report" })).toBeVisible();
   await expect(page.getByText("Avvio regolare, nessun problema aperto.").first()).toBeVisible();

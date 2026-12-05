@@ -2,6 +2,7 @@
 // periodici con i semafori per ambito, precompilati dai dati (Gantt, budget, valutazioni,
 // impatti) e corretti dal PM; storico, confronto con il precedente, presa visione dello
 // sponsor, export in PDF (stampa del browser) e Markdown.
+import { ConfirmStep } from "./progetti/ConfirmStep";
 import { Select } from "../select";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -425,9 +426,14 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
       ))}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-primary" disabled={submit.isPending || !r.sections.summary.trim()} onClick={() => submit.mutate()}>
-          {submit.isPending ? t("lavoro.statusreports.sending") : t("lavoro.statusreports.send")}
-        </button>
+        <ConfirmStep
+          testId="report-invia"
+          label={submit.isPending ? t("lavoro.statusreports.sending") : t("lavoro.statusreports.send")}
+          question={t("progetti.governo.report.question")}
+          confirmLabel={t("progetti.governo.report.go")}
+          disabled={submit.isPending || !r.sections.summary.trim()}
+          onConfirm={() => submit.mutate()}
+        />
         <button className="btn" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? t("lavoro.statusreports.saving") : dirty ? t("lavoro.statusreports.saveDraft") : t("lavoro.statusreports.draftSaved")}
         </button>

@@ -4,6 +4,7 @@
 // - PipelineSection: la sezione «Pipeline» della scheda Produzione di un'applicazione o di un asset,
 //   con l'elenco guidato «cosa manca» e il pulsante «Proponi la pipeline»;
 // - AdoptionWizard: la procedura che genera i file, ne mostra le differenze e apre la pull request.
+import { EtichettaCritica } from "../EtichettaCritica";
 import { Select } from "../select";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -288,7 +289,7 @@ export function AdherencePage() {
                     <li key={a.id} className="border-b border-hair py-2.5">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <button className="flex min-w-0 flex-1 basis-[220px] flex-col items-start bg-transparent p-0 text-left" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)}>
-                          <span className="font-medium">{a.name}{a.supports_critical_function && <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">DORA</span>}</span>
+                          <span className="font-medium">{a.name}{a.supports_critical_function && <EtichettaCritica className="ml-2" />}</span>
                           <span className="text-[12px] text-muted">{tr("governance.pipelineadherence.classe", { key: a.key, class: a.class, length: a.services.length })}{" "}{tr("governance.pipelineadherence.servizio_n", { count: a.services.length })}</span>
                         </button>
                         <StatusBadge status={a.status} />

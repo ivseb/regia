@@ -4,6 +4,7 @@
 // - DevsecopsPage: /devsecops, il portafoglio;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
+import { EtichettaCritica } from "../EtichettaCritica";
 import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -631,7 +632,7 @@ function AssetsTable({ assets, narrow }: { assets: Overview["assets"]; narrow: b
                   ) : (
                     <span className="font-medium text-muted">{a.name}</span>
                   )}
-                  {a.dora && <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag" title={tr("governance.devsecops.supporta_una_funzione_essenziale_o")}>DORA</span>}
+                  {a.dora && <EtichettaCritica className="ml-2" title={tr("governance.devsecops.supporta_una_funzione_essenziale_o")} />}
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular" title={tr("governance.devsecops.sulla_pipeline_su", { on_pipeline: a.on_pipeline, services: a.services })}>
                   {a.on_pipeline}<span className="text-muted">/{a.services}</span>
@@ -665,7 +666,7 @@ function CriticalTable({ rows, narrow }: { rows: Overview["critical"]; narrow: b
               <span className="flex items-baseline gap-2">
                 {v.url ? <a href={v.url} target="_blank" rel="noreferrer" className="font-mono text-[12.5px] font-semibold">{v.id}</a>
                   : <span className="font-mono text-[12.5px] font-semibold">{v.id}</span>}
-                {v.supports_critical_function && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">DORA</span>}
+                {v.supports_critical_function && <EtichettaCritica />}
               </span>
               <span className="min-w-0">
                 <span className="font-medium">{v.package}</span> <span className="font-mono text-[12px] tabular text-muted">{v.version}</span>
