@@ -109,7 +109,9 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     await login(page, "admin");
     await page.goto("/configurazione/vulnerabilita?scheda=storico");
     const riquadro = page.getByTestId("ultime-modifiche");
-    const riga = riquadro.locator("li").first();
+    // Il riquadro elenca le modifiche di tutta l'area DevSecOps: in parallelo la prima riga può
+    // essere di un altro test. La nostra è la più recente della politica delle vulnerabilità.
+    const riga = riquadro.locator("li").filter({ hasText: "Politica delle vulnerabilità modificata" }).first();
     await riga.getByTestId("ripristina-valori").click();
     const pannello = riga.getByTestId("ripristino-pannello");
     const riga0 = pannello.getByTestId("ripristino-cambi").locator("tbody tr");
