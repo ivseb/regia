@@ -35,9 +35,9 @@ test("il revisore (sola lettura) non vede le voci per creare e registrare", asyn
   await login(page, "revisore");
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
-  // Il profilo del revisore (ruolo Auditor) lascia solo i moduli di controllo: niente richieste né delivery.
+  // Il profilo del revisore (ruolo Auditor) legge tutto, richieste comprese, ma non crea né registra: niente delivery.
   await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Nuova richiesta" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Timesheet" })).toHaveCount(0);
   // Gli elenchi filtrati stanno dietro una voce sola, «Elenchi»: «Documenti» resta una voce unica.
