@@ -89,6 +89,10 @@ func applyRefPrefix(ctx context.Context, tx pgx.Tx, typeID, prefix string) error
 	return err
 }
 
+// AuxNumberBase è l'inizio della fascia riservata di elements.number per i tipi con prefisso proprio: il numero
+// resta unico nello spazio ma non tocca il contatore delle chiavi dello spazio (migrazione 0290).
+const AuxNumberBase int64 = 1_000_000_000
+
 // ensureTypeRefPrefix: alla creazione, un tipo standard senza prefisso lo riceve (tenant
 // preparato con una parte dei moduli, tipo aggiunto da un aggiornamento).
 func ensureTypeRefPrefix(ctx context.Context, tx pgx.Tx, t *TypeInfo) error {

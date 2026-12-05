@@ -607,7 +607,7 @@ func seedModules(ctx context.Context, d *db.DB, x *ids, r *refs, rnd *rand.Rand,
 		return err
 	}
 	for i, sp := range r.spaces {
-		if _, err := d.Owner.Exec(ctx, "update spaces set next_number = (select coalesce(max(number), 0) + 1 from elements where space_id = $1) where id = $1", sp); err != nil {
+		if _, err := d.Owner.Exec(ctx, "update spaces set next_number = (select coalesce(max(number), 0) + 1 from elements where space_id = $1 and number < 1000000000) where id = $1", sp); err != nil {
 			return err
 		}
 		for _, s := range r.sprints[i] {

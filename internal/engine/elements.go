@@ -216,11 +216,17 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	}
 	var spaceID string
 	var number int64
+	// Un tipo con prefisso proprio (IMP-, WP-...) ha la chiave dal contatore del tipo: non consuma il numero dello
+	// spazio, che altrimenti salterebbe (DEM-12, poi DEM-231). Prende un numero dalla fascia riservata dello spazio.
+	counter, base := "next_number", int64(0)
+	if t.RefPrefix != "" {
+		counter, base = "next_aux_number", AuxNumberBase
+	}
 	err = tx.QueryRow(ctx, `
-		update spaces set next_number = next_number + 1
+		update spaces set `+counter+` = `+counter+` + 1
 		where key = $1 and not archived
 		  and exists (select 1 from space_types st where st.space_id = spaces.id and st.type_id = $2)
-		returning id, next_number - 1`, in.SpaceKey, t.ID).Scan(&spaceID, &number)
+		returning id, $3::bigint + `+counter+` - 1`, in.SpaceKey, t.ID, base).Scan(&spaceID, &number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("space", "space", "spazio inesistente o tipo non ammesso nello spazio")
 	}

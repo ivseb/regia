@@ -239,7 +239,9 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 		return fmt.Errorf("copia del campione: %w", err)
 	}
 	// Il prossimo numero di ogni spazio riparte dopo l'ultimo del campione.
-	_, err = tx.Exec(ctx, `update spaces s set next_number = coalesce((select max(number) from elements e where e.space_id = s.id), 0) + 1`)
+	_, err = tx.Exec(ctx, `update spaces s set
+		next_number = coalesce((select max(number) from elements e where e.space_id = s.id and e.number < $1), 0) + 1,
+		next_aux_number = coalesce((select max(number) - $1 from elements e where e.space_id = s.id and e.number >= $1), 0) + 1`, int64(1_000_000_000)) // engine.AuxNumberBase
 	return err
 }
 

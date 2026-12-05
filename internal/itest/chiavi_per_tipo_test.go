@@ -2,6 +2,7 @@ package itest
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
+	"regia/migrations"
 )
 
 // Chiavi con prefisso per tipo (migrazione 0230, engine/chiavi.go): i tipi secondari standard
@@ -104,6 +106,14 @@ func TestChiaviPerTipo(t *testing.T) {
 	imp := admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": appID, "estimate_effort_days": 3}, http.StatusCreated)
 	if imp["key"] != "IMP-1" {
 		t.Fatalf("chiave dell'impatto: %v", imp["key"])
+	}
+	// L'impatto ha la sua chiave e non consuma il numero dello spazio: la richiesta dopo è la successiva, senza salti.
+	var n int
+	if _, err := fmt.Sscanf(reqKey, "DEM-%d", &n); err != nil {
+		t.Fatal(err)
+	}
+	if next := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta subito dopo"}, http.StatusCreated)["key"]; next != fmt.Sprintf("DEM-%d", n+1) {
+		t.Fatalf("dopo %s e un impatto la richiesta nuova è %v, attesa DEM-%d", reqKey, next, n+1)
 	}
 
 	actor := func(adminID string) engine.Actor {
@@ -325,5 +335,59 @@ func TestChiaviPerTipo(t *testing.T) {
 	}
 	if imp3 := admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": appIDs["DB"], "estimate_effort_days": 1}, http.StatusCreated); imp3["key"] != "IMP-3" {
 		t.Fatalf("impatto dopo la rinumerazione: %v", imp3["key"])
+	}
+	// --- Migrazione 0290 su dati di prima: gli impatti stavano nella numerazione dello spazio e la facevano saltare.
+	// Li rimetto lì (dopo l'ultima richiesta, col contatore avanti) e rieseguo la migrazione: chiavi e date invariate,
+	// la richiesta nuova è quella subito dopo l'ultima.
+	var lastReq int64
+	if err := d.Owner.QueryRow(ctx, `select max(e.number) from elements e join spaces s on s.id = e.space_id
+		where e.tenant_id = $1 and s.key = 'DEM' and e.number < 1000000000`, ten.TenantID).Scan(&lastReq); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := func() string {
+		var out string
+		if err := d.Owner.QueryRow(ctx, `select coalesce(string_agg(e.ref || '@' || e.updated_at::text, ',' order by e.ref), '') from elements e
+			join element_types t on t.id = e.type_id where e.tenant_id = $1 and t.ref_prefix is not null`, ten.TenantID).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, q := range []string{
+		`alter table elements disable trigger elements_updated`,
+		`update elements e set number = $2 + 100 + (e.number - 1000000000) from element_types t
+			where t.id = e.type_id and t.ref_prefix is not null and e.tenant_id = $1 and e.number >= 1000000000`,
+		`alter table elements enable trigger elements_updated`,
+		`update spaces set next_number = $2 + 500, next_aux_number = 1 where tenant_id = $1`,
+	} {
+		args := []any{ten.TenantID, lastReq}
+		if strings.HasPrefix(q, "alter") {
+			args = nil
+		}
+		if _, err := d.Owner.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := snapshot()
+	body, err := migrations.FS.ReadFile("0290_numeri_delle_chiavi_senza_salti.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range strings.Split(string(body), ";\n") {
+		if strings.TrimSpace(st) == "" || strings.Contains(st, "add column next_aux_number") {
+			continue
+		}
+		if _, err := d.Owner.Exec(ctx, st); err != nil {
+			t.Fatalf("migrazione 0290: %v\n%s", err, st)
+		}
+	}
+	if after := snapshot(); after != before || before == "" {
+		t.Fatalf("la migrazione ha cambiato chiavi o date degli elementi con prefisso:\nprima %s\ndopo  %s", before, after)
+	}
+	dopo := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Dopo la migrazione"}, http.StatusCreated)["key"]
+	if dopo != fmt.Sprintf("DEM-%d", lastReq+1) {
+		t.Fatalf("dopo la migrazione la richiesta nuova è %v, attesa DEM-%d", dopo, lastReq+1)
+	}
+	if imp4 := admin.do("POST", "/api/v1/demand/requests/"+dopo.(string)+"/impacts", map[string]any{"application_id": appID, "estimate_effort_days": 1}, http.StatusCreated); imp4["key"] != "IMP-4" {
+		t.Fatalf("impatto dopo la migrazione: %v", imp4["key"])
 	}
 }
