@@ -1,0 +1,69 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.171
+Releases and security: from a critical finding to the fix — The mobile app 3.2.0 adds instant transfers. Its payments API has a critical vulnerability: who takes it on, what it blocks, what to do when there is no fix.
+
+2
+00:00:05.638 --> 00:00:12.364
+Giulia Sala, from security, opens Vulnerabilities. The pipeline has just scanned the payments API.
+
+3
+00:00:12.366 --> 00:00:18.655
+She looks for the service: Regia received two findings from the scan, nobody typed them in.
+
+4
+00:00:18.661 --> 00:00:25.451
+The dashboard counts what is open, due soon and exploited for real, with the deadline each one has.
+
+5
+00:00:25.471 --> 00:00:32.824
+The critical one has a fix, 9.0.3, and is exploited in real attacks. The deadline comes from the SLA policy.
+
+6
+00:00:32.839 --> 00:00:38.316
+She takes it on: from now on it is hers, and the history records who and when.
+
+7
+00:00:38.322 --> 00:00:46.883
+Then she assigns it to the Payments team and to Anna Moretti, who will make the upgrade.
+
+8
+00:00:46.885 --> 00:00:53.801
+Why it blocks: the production gate refuses a critical with a fix. The pipeline asked and was told no.
+
+9
+00:00:53.807 --> 00:01:00.221
+The second finding has no fix at all. Waiting is not a plan: it needs a documented exception.
+
+10
+00:01:00.231 --> 00:01:06.353
+She requests the exception with the reason and an end date: it is never open-ended.
+
+11
+00:01:06.380 --> 00:01:13.357
+In Decisions the request waits for its approvers: here, the architect first and then the risk manager.
+
+12
+00:01:13.365 --> 00:01:23.757
+Now as Elena Conti, the architect: the request is in her To do. She approves.
+
+13
+00:01:23.772 --> 00:01:29.999
+The risk manager signs next. Once both have, the exception is in force until the end date.
+
+14
+00:01:30.008 --> 00:01:36.736
+Anna ships the upgrade. The pipeline reports the new version and a new scan, without the critical.
+
+15
+00:01:36.744 --> 00:01:44.159
+The critical is no longer in the list to fix: Regia closed it by itself, because the scan no longer finds it.
+
+16
+00:01:44.168 --> 00:01:51.020
+Deadlines and who approves exceptions are this organisation's own: you change them in Configuration.
+
+17
+00:01:51.029 --> 00:01:54.232
+That's it for this chapter. — Next: the release, pipeline adherence and delivery metrics.

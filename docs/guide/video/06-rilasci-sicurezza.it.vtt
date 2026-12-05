@@ -1,0 +1,69 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.178
+Rilasci e sicurezza: dalla vulnerabilità critica alla correzione — L'app mobile 3.2.0 porta i bonifici istantanei. L'API dei pagamenti ha una vulnerabilità critica: chi la prende in carico, che cosa blocca, che fare quando non c'è correzione.
+
+2
+00:00:05.641 --> 00:00:12.679
+Giulia Sala, della sicurezza, apre Vulnerabilità. La pipeline ha appena analizzato l'API dei pagamenti.
+
+3
+00:00:12.682 --> 00:00:19.159
+Cerca il servizio: Regia ha ricevuto dalla scansione due ritrovamenti, nessuno li ha digitati.
+
+4
+00:00:19.161 --> 00:00:25.888
+Il cruscotto conta ciò che è aperto, in scadenza e sfruttato davvero, con la scadenza di ciascuna.
+
+5
+00:00:25.896 --> 00:00:33.621
+La critica ha una correzione, la 9.0.3, ed è sfruttata in attacchi reali. La scadenza viene dalla politica di SLA.
+
+6
+00:00:33.624 --> 00:00:38.541
+La prende in carico: da ora è sua, e la storia registra chi e quando.
+
+7
+00:00:38.551 --> 00:00:47.103
+Poi la assegna al team Payments e ad Anna Moretti, che farà l'aggiornamento.
+
+8
+00:00:47.106 --> 00:00:55.457
+Perché blocca: il gate della produzione rifiuta una critica con correzione. La pipeline ha chiesto e le è stato detto di no.
+
+9
+00:00:55.459 --> 00:01:02.000
+La seconda non ha nessuna correzione. Aspettare non è un piano: serve un'eccezione documentata.
+
+10
+00:01:02.013 --> 00:01:08.140
+Chiede l'eccezione con il motivo e una data di fine: non è mai senza scadenza.
+
+11
+00:01:08.153 --> 00:01:15.630
+In Decisioni la richiesta aspetta chi deve approvarla: qui prima l'architetto, poi la responsabile dei rischi.
+
+12
+00:01:15.633 --> 00:01:26.217
+Ora come Elena Conti, l'architetto: la richiesta è nei suoi Da fare. Approva.
+
+13
+00:01:26.218 --> 00:01:34.070
+Firma poi la responsabile dei rischi. Quando hanno firmato entrambi, l'eccezione è in vigore fino alla data di fine.
+
+14
+00:01:34.079 --> 00:01:41.369
+Anna rilascia l'aggiornamento. La pipeline manda la nuova versione e una nuova scansione, senza la critica.
+
+15
+00:01:41.377 --> 00:01:48.917
+La critica non è più tra quelle da correggere: Regia l'ha chiusa da sola, perché la scansione non la trova più.
+
+16
+00:01:48.919 --> 00:01:56.022
+Scadenze e chi approva le eccezioni sono quelle di questa organizzazione: si cambiano in Configurazione.
+
+17
+00:01:56.082 --> 00:01:59.285
+Fine del capitolo. — Poi: il rilascio, l'aderenza delle pipeline e le metriche di consegna.

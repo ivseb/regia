@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.186
+Releases: planning, certification, adherence and metrics — The security issue is handled. Now Irene Fabbri plans the release of the mobile app 3.2.0 and checks how the pipelines behave.
+
+2
+00:00:05.645 --> 00:00:10.685
+Irene Fabbri is the release manager. From DevSecOps she opens Releases.
+
+3
+00:00:10.689 --> 00:00:17.040
+Releases arrive from pipelines, or are planned here by hand. She plans the mobile app 3.2.0.
+
+4
+00:00:17.051 --> 00:00:23.091
+A name and a planned date: the release goes live in January, after the year-end freeze.
+
+5
+00:00:23.097 --> 00:00:34.786
+The application, and the request that asked for the change: this links code and business need.
+
+6
+00:00:34.794 --> 00:00:40.771
+Plan: the release exists, marked as planned, and its change is the key of the request.
+
+7
+00:00:40.777 --> 00:00:55.206
+Commits that mention an item's key add it by themselves. For the rest, she adds items by hand, with the reason.
+
+8
+00:00:55.211 --> 00:01:07.733
+A second story joins the release. Each item keeps who added it, when and why.
+
+9
+00:01:07.739 --> 00:01:14.592
+The release notes are built from the items: what goes out, in words a customer-facing team can read.
+
+10
+00:01:14.602 --> 00:01:20.955
+The change certification gathers items, tests and checks into one document for the approver.
+
+11
+00:01:20.963 --> 00:01:27.939
+Generate certification: the version is kept as it is, with its fingerprint, and shows what is missing.
+
+12
+00:01:27.947 --> 00:01:33.863
+Pipeline adherence: which controls every pipeline must run, and who really runs them.
+
+13
+00:01:33.871 --> 00:01:40.411
+At the top the counts by application and service; below, which kind of control is missing most.
+
+14
+00:01:40.420 --> 00:01:47.520
+Delivery metrics: the four DORA measures, computed from releases, checks and incidents already in Regia.
+
+15
+00:01:47.529 --> 00:01:55.382
+Gate rules, release settings and the DevSecOps policy are this organisation's own: you change them in Configuration.
+
+16
+00:01:55.386 --> 00:01:58.588
+That's it for this chapter. — Next: tests.
