@@ -57,7 +57,12 @@ func cmdDevChiaviPrecedenti(ctx context.Context, args []string) error {
 			for _, q := range []string{
 				`select set_config('app.import', 'on', true)`,
 				`delete from element_key_aliases where element_id in (select id from elements where type_id = $1)`,
-				`update elements e set ref = s.key || '-' || e.number from spaces s
+				// Dalla 0290 questi elementi hanno il numero nella fascia riservata: la chiave «di prima» lo riporta in
+				// coda ai numeri dello spazio (dopo l'ultimo usato), così resta corta e non urta una chiave vera.
+				`update elements e set ref = s.key || '-' || (case when e.number >= 1000000000
+						then e.number - 1000000000 + (select coalesce(max(x.number), 0) from elements x where x.space_id = e.space_id and x.number < 1000000000)
+						else e.number end)
+					from spaces s
 					where s.tenant_id = e.tenant_id and s.id = e.space_id and e.type_id = $1 and e.number is not null`,
 				`delete from element_ref_counters where type_id = $1`,
 				`update element_types set ref_prefix = null where id = $1`,

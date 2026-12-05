@@ -96,11 +96,13 @@ test("continuità: la scheda dell'applicazione mostra le capability con la BIA, 
   const capName = uniq("Incassi online");
   const cap = await call(req, "POST", "/api/v1/architecture/capabilities", { name: capName });
   await call(req, "POST", "/api/v1/architecture/relations", { type: "supports", source: app.id, target: cap.id });
+  // L'applicazione dei dati demo che serve «Bonifici e giroconti» (codice PAY): la chiave non si dà per scontata.
+  const pay = (await call(req, "GET", "/api/v1/architecture/applications")).items.find((a: { code: string }) => a.code === "PAY");
   await req.dispose();
 
   await login(page, "admin");
   // Un'applicazione dei dati demo: la capability con la BIA approvata e il link per aprirla.
-  await page.goto("/e/ARC-5");
+  await page.goto(`/e/${pay.key}`);
   const servite = page.getByRole("tabpanel", { name: "Sintesi" }).getByTestId("continuita-capability");
   await expect(servite).toContainText("Capability servite e la loro BIA");
   const bonifici = servite.getByRole("listitem").filter({ hasText: "Bonifici e giroconti" });
