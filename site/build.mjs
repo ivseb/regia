@@ -56,13 +56,17 @@ function plainText(md) {
     .trim();
 }
 
+// Guide pratiche: docs/guide/ (italiano) e docs/guide/en/ (inglese), un capitolo per file «NN-nome.md».
+const isHandsOn = (key) => key.startsWith("guide/");
+const handsLang = (key) => (key.startsWith("guide/en/") ? "en" : "it");
+
 function loadDocs() {
   const docs = new Map(); // chiave -> { key, file, md, title, description }
   const assets = []; // file non markdown di docs/ (immagini)
   for (const file of walk(DOCS)) {
     const rel = path.relative(DOCS, file).split(path.sep).join("/");
     if (!rel.endsWith(".md")) {
-      if (/\.(png|jpe?g|gif|svg|webp)$/i.test(rel)) assets.push(rel);
+      if (/\.(png|jpe?g|gif|svg|webp|mp4|vtt)$/i.test(rel)) assets.push(rel);
       continue;
     }
     const key = rel.slice(0, -3);
@@ -73,7 +77,7 @@ function loadDocs() {
     const para = md
       .split(/\n{2,}/)
       .map((b) => b.trim())
-      .find((b) => b && !/^(#|\||```|>|[-*]\s|\d+\.\s)/.test(b));
+      .find((b) => b && !/^(#|\||```|>|[-*]\s|\d+\.\s)/.test(b) && !(isHandsOn(key) && /^(\*[^*]|\[!\[)/.test(b)));
     // Descrizione: il primo paragrafo, tagliato a fine parola entro 180 caratteri (con «…»).
     const full = para ? plainText(para) : "";
     const cut = full.length > 180 ? full.slice(0, 180).replace(/\s+\S*$/, "").replace(/[,;:.\s]+$/, "") + "…" : full;
@@ -159,7 +163,10 @@ const DEV_GROUPS = [
 ];
 function ordered() {
   const guides = [], dev = [];
-  for (const d of docs.values()) (d.key === "sviluppo" || d.key.startsWith("sviluppo/") ? dev : guides).push(d);
+  for (const d of docs.values()) {
+    if (isHandsOn(d.key)) continue; // le guide pratiche hanno il loro elenco (HANDS)
+    (d.key === "sviluppo" || d.key.startsWith("sviluppo/") ? dev : guides).push(d);
+  }
   const gi = (k) => { const i = GUIDE_ORDER.indexOf(k); return i < 0 ? 999 : i; };
   guides.sort((a, b) => gi(a.key) - gi(b.key) || a.title.localeCompare(b.title, "it"));
   // «Per sviluppatori»: prima l'indice (sviluppo.md), poi gli argomenti nell'ordine in cui lo stesso indice li elenca.
@@ -188,7 +195,29 @@ const GUIDE_SECTIONS = sections(GUIDES, GUIDE_GROUPS, "", "other");
 const DEV_SECTIONS = sections(DEVDOCS, DEV_GROUPS.map(([id, keys]) => [id, keys.map((k) => (k === "sviluppo" ? k : "sviluppo/" + k))]), "", "d_other");
 
 
-const docUrl = (key) => url(`${DOCS_DIR}/${key}/`);
+// Guide pratiche: capitoli in italiano sotto documentazione/guide/, in inglese sotto en/documentation/guides/.
+const HANDS_DIR = { it: `${DOCS_DIR}/guide/`, en: "en/documentation/guides/" };
+const isReadme = (key) => /^guide\/(en\/)?README$/.test(key);
+const docPath = (key) => {
+  if (isReadme(key)) return P[handsLang(key)].docs;
+  if (isHandsOn(key)) return HANDS_DIR[handsLang(key)] + key.replace(/^guide\/(en\/)?/, "") + "/";
+  return `${DOCS_DIR}/${key}/`;
+};
+const docUrl = (key) => url(docPath(key)) + (isReadme(key) ? (handsLang(key) === "en" ? "#hands-on" : "#guide-pratiche") : "");
+
+// Capitoli delle guide pratiche per lingua, in ordine di numero.
+const HANDS = { it: [], en: [] };
+for (const d of docs.values()) {
+  if (!isHandsOn(d.key) || isReadme(d.key)) continue;
+  const m = path.posix.basename(d.key).match(/^(\d+)-/);
+  d.num = m ? Number(m[1]) : 999;
+  d.meta = (d.md.match(/^#\s+.*\n+\*([^*\n][^\n]*)\*\s*$/m) ?? [])[1] ?? "";
+  d.slug = d.key.replace(/^guide\/(en\/)?/, "");
+  const img = d.md.match(/!\[[^\]]*\]\(([^)\s]+\.jpe?g)\)/i);
+  d.cover = img ? img[1] : "";
+  HANDS[handsLang(d.key)].push(d);
+}
+for (const l of ["it", "en"]) HANDS[l].sort((a, b) => a.num - b.num || a.key.localeCompare(b.key));
 const sourceUrl = (rel) => `${REPO}/blob/main/${rel}`;
 
 // Risolve un link o un'immagine di un documento. Restituisce { kind, href }.
@@ -222,6 +251,18 @@ function slugify(text) {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-");
 }
 
+// Lettore del video di un capitolo. Senza il file mp4 resta il testo «video in arrivo»; la copertina
+// e i sottotitoli si usano solo se i file esistono.
+function videoPlayer(doc, mp4, img) {
+  const lang = handsLang(doc.key);
+  const alt = img.text || "";
+  if (mp4.kind !== "asset") return `<p class="video-soon">${esc((lang === "en" ? en : it).docsIndex.videoSoon)}: ${esc(alt.replace(/^[^:]*:\s*/, ""))}</p>`;
+  const poster = resolveHref(img.href, doc.key);
+  const vtt = resolveHref(splitHash(img.href)[0].replace(/\.jpe?g$/i, ".vtt"), doc.key);
+  const track = vtt.kind === "asset" ? `<track kind="captions" srclang="${lang}" label="${lang === "en" ? "English" : "Italiano"}" src="${esc(vtt.href)}">` : "";
+  return `<figure class="guide-video"><video controls preload="none" playsinline${poster.kind === "asset" ? ` poster="${esc(poster.href)}"` : ""}><source src="${esc(mp4.href)}" type="video/mp4">${track}</video><figcaption>${esc(alt)}</figcaption></figure>`;
+}
+
 function renderDoc(doc) {
   const used = new Map();
   const m = new Marked({ gfm: true });
@@ -239,8 +280,10 @@ function renderDoc(doc) {
         return `<h${depth} id="${id}">${inner}${anchor}</h${depth}>\n`;
       },
       link({ href, title, tokens }) {
-        const inner = this.parser.parseInline(tokens);
         const r = resolveHref(href, doc.key);
+        // Schema del video: un link a un .mp4 che contiene solo l'immagine di copertina.
+        if (/\.mp4$/i.test(splitHash(href)[0]) && tokens.length === 1 && tokens[0].type === "image") return videoPlayer(doc, r, tokens[0]);
+        const inner = this.parser.parseInline(tokens);
         if (r.kind === "none") return inner; // niente pagina pubblicata: solo testo
         const t = title ? ` title="${esc(title)}"` : "";
         const ext = r.kind === "external" || r.kind === "repo" ? ' rel="noopener"' : "";
@@ -255,6 +298,10 @@ function renderDoc(doc) {
     },
   });
   let html = m.parse(doc.md);
+  // Il lettore è un blocco: fuori dal paragrafo in cui il markdown lo mette. La riga in corsivo sotto il
+  // titolo (capitolo, durata, per chi) è la scheda del capitolo.
+  html = html.replace(/<p>(<figure class="guide-video">[\s\S]*?<\/figure>)<\/p>/g, "$1");
+  if (isHandsOn(doc.key)) html = html.replace(/(<\/h1>\s*)<p>(<em>[\s\S]*?<\/em>)<\/p>/, '$1<p class="guide-meta">$2</p>');
   html = html
     .replace(/<table>/g, '<div class="table-wrap" tabindex="0" role="region" aria-label="Tabella scorrevole"><table>')
     .replace(/<\/table>/g, "</table></div>")
@@ -410,12 +457,12 @@ const SCRIPT = `<script>
 })();
 </script>`;
 
-function layout({ L, kind, path: pagePath, title, description, body, bodyClass = "", ogImage }) {
+function layout({ L, kind, path: pagePath, title, description, body, bodyClass = "", ogImage, alt }) {
   const other = L.lang === "it" ? en : it;
   const here = L.lang;
   const F = landing[here].footer;
   const sw = (lang) => {
-    const target = kind === "doc" ? P[lang].docs : P[lang][kind] ?? P[lang].home;
+    const target = alt?.[lang] ?? (kind === "doc" ? P[lang].docs : P[lang][kind] ?? P[lang].home);
     return lang === here
       ? `<span lang="${lang}" aria-current="true">${lang}</span>`
       : `<a href="${url(target)}" lang="${lang}" hreflang="${lang}" aria-label="${lang === "it" ? "Italiano" : "English"}">${lang}</a>`;
@@ -423,7 +470,7 @@ function layout({ L, kind, path: pagePath, title, description, body, bodyClass =
   const pageUrl = ORIGIN + url(pagePath);
   const altLinks = ["it", "en"]
     .map((l) => {
-      const target = kind === "doc" ? P[l].docs : P[l][kind] ?? P[l].home;
+      const target = alt?.[l] ?? (kind === "doc" ? P[l].docs : P[l][kind] ?? P[l].home);
       return `<link rel="alternate" hreflang="${l}" href="${ORIGIN + url(target)}">`;
     })
     .join("\n  ");
@@ -752,20 +799,30 @@ function navTitle(d) {
   return (dev ? DUP_DEV : DUP_GUIDES).has(shortTitle(d.title)) ? d.title.replace(/\s\(.*\)$/, "") : shortTitle(d.title);
 }
 
-// Menu laterale: due schede (Guide, Sviluppatori) e, sotto, solo i gruppi della scheda della pagina
-// in cui si è. Sul telefono il menu parte chiuso.
-function docNav(currentKey) {
-  const D = it.docsIndex;
+// Menu laterale: schede (Guide pratiche, Guide, Sviluppatori) e, sotto, solo i gruppi della scheda della
+// pagina in cui si è; per le guide pratiche, l'elenco dei capitoli. Sul telefono il menu parte chiuso.
+function docNav(currentKey, L = it) {
+  const D = L.docsIndex;
+  const isHands = isHandsOn(currentKey);
   const isDev = currentKey === "sviluppo" || currentKey.startsWith("sviluppo/");
   const item = (d) => {
     const s = navTitle(d);
     return `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}${s !== d.title ? ` title="${esc(d.title)}"` : ""}>${esc(s)}</a></li>`;
   };
-  const groups = (isDev ? DEV_SECTIONS : GUIDE_SECTIONS).map((g) => `<div class="nav-group"><h2>${esc(D.groups[g.id])}</h2><ul>${g.docs.map(item).join("")}</ul></div>`).join("");
-  const tab = (dev, label, href) => `<a href="${href}"${dev === isDev ? ' aria-current="true"' : ""}>${esc(label)}</a>`;
+  const chapter = (d) => `<li><a href="${docUrl(d.key)}"${d.key === currentKey ? ' aria-current="page"' : ""}><span class="nav-num">${d.num}</span> ${esc(d.title)}</a></li>`;
+  const groups = isHands
+    ? `<div class="nav-group"><h2>${esc(D.handsOn)}</h2><ul class="nav-chapters">${HANDS[L.lang].map(chapter).join("")}</ul></div>`
+    : (isDev ? DEV_SECTIONS : GUIDE_SECTIONS).map((g) => `<div class="nav-group"><h2>${esc(D.groups[g.id])}</h2><ul>${g.docs.map(item).join("")}</ul></div>`).join("");
+  const tab = (on, label, href) => `<a href="${href}"${on ? ' aria-current="true"' : ""}>${esc(label)}</a>`;
+  const idx = url(P[L.lang].docs);
+  const tabs = [
+    HANDS[L.lang].length ? tab(isHands, D.handsShort, idx + (L.lang === "en" ? "#hands-on" : "#guide-pratiche")) : "",
+    tab(!isHands && !isDev, D.guides, idx + "#guide"),
+    tab(isDev, D.devShort, docUrl("sviluppo")),
+  ].join("");
   return `<nav class="docs-nav" aria-label="${esc(D.nav)}">
       <details open id="docs-menu"><summary>${esc(D.nav)}</summary>
-        <div class="nav-tabs">${tab(false, D.guides, url(P.it.docs) + "#guide")}${tab(true, D.devShort, docUrl("sviluppo"))}</div>
+        <div class="nav-tabs">${tabs}</div>
         ${groups}
       </details>
     </nav>
@@ -786,22 +843,37 @@ function docModule(key) {
 }
 
 function docPage(doc) {
-  const L = it;
+  const hands = isHandsOn(doc.key);
+  const L = hands && handsLang(doc.key) === "en" ? en : it;
   // Il titolo va nella fascia in alto: si toglie il primo h1 del documento.
   const html = renderDoc(doc).replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "");
   const isDev = doc.key === "sviluppo" || doc.key.startsWith("sviluppo/");
-  const crumbs = `<p class="crumbs"><a href="${url(P.it.docs)}">${esc(L.docsIndex.nav)}</a> / ${esc(isDev ? L.docsIndex.dev : L.docsIndex.guides)}</p>`;
-  const m = docModule(doc.key);
+  const crumbs = `<p class="crumbs"><a href="${url(P[L.lang].docs)}">${esc(L.docsIndex.nav)}</a> / ${esc(hands ? L.docsIndex.handsOn : isDev ? L.docsIndex.dev : L.docsIndex.guides)}</p>`;
+  const m = hands ? "demand" : docModule(doc.key);
+  let pager = "";
+  if (hands) {
+    const list = HANDS[L.lang];
+    const i = list.indexOf(doc);
+    const link = (d, cls, label) => (d ? `<a class="${cls}" href="${docUrl(d.key)}"><span>${esc(label)}</span><strong>${d.num}. ${esc(d.title)}</strong></a>` : "");
+    pager = `<nav class="guide-pager" aria-label="${esc(L.docsIndex.handsOn)}">${link(list[i - 1], "prev", L.docsIndex.prev)}${link(list[i + 1], "next", L.docsIndex.next)}</nav>`;
+  }
   const body = `
     ${pageBand({ label: "", title: `<span class="band-ico m-${m}">${icon(m)}</span>${esc(doc.title)}`, crumbs })}
     <div class="wrap docs-layout">
-    ${docNav(doc.key)}
+    ${docNav(doc.key, L)}
     <article class="article">
 ${html}
+      ${pager}
       <p class="source-link"><a href="${sourceUrl("docs/" + doc.rel)}" rel="noopener">${esc(L.docsIndex.source)}</a> · <code>docs/${esc(doc.rel)}</code></p>
     </article>
     </div>`;
-  emit(`${DOCS_DIR}/${doc.key}/index.html`, layout({ L, kind: "doc", path: `${DOCS_DIR}/${doc.key}/`, title: doc.title, description: doc.description || L.docsIndex.description, body }));
+  // Un capitolo delle guide pratiche ha lo stesso capitolo nell'altra lingua: il selettore porta lì.
+  let alt;
+  if (hands) {
+    const twin = docs.get(handsLang(doc.key) === "en" ? `guide/${doc.slug}` : `guide/en/${doc.slug}`);
+    alt = { [L.lang]: docPath(doc.key), [L.lang === "en" ? "it" : "en"]: twin ? docPath(twin.key) : P[L.lang === "en" ? "it" : "en"].docs };
+  }
+  emit(`${docPath(doc.key)}index.html`, layout({ L, kind: "doc", path: docPath(doc.key), title: doc.title, description: doc.description || L.docsIndex.description, body, alt }));
 }
 
 // Indice della documentazione: un sommario. In alto da dove partire, poi le guide in colonne per
@@ -822,6 +894,16 @@ function docsIndexPage(L) {
     { href: docUrl("novita"), title: D.startNewsTitle, text: D.startNews },
     { href: docUrl("operativo"), title: D.startOpsTitle, text: D.startOps },
   ].map((c) => `<li><a href="${c.href}"><strong>${esc(c.title)}</strong><span>${esc(c.text)}</span></a></li>`).join("");
+  const chapter = (d) => {
+    const cover = d.cover ? resolveHref(d.cover, d.key) : { kind: "none" };
+    const thumb = cover.kind === "asset" ? `<img class="gc-thumb" src="${esc(cover.href)}" alt="" width="320" height="180" loading="lazy">` : `<span class="gc-thumb gc-empty" aria-hidden="true"></span>`;
+    return `<li><a href="${docUrl(d.key)}">${thumb}<span class="gc-text"><span class="gc-num">${d.num}</span><strong>${esc(d.title)}</strong>${d.meta ? `<em>${esc(d.meta)}</em>` : ""}</span></a></li>`;
+  };
+  const hands = HANDS[L.lang].length
+    ? `<h2 id="${isIt ? "guide-pratiche" : "hands-on"}" class="h-plain">${esc(D.handsOn)}</h2>
+      <p class="muted">${esc(D.handsText)}</p>
+      <ol class="guide-list">${HANDS[L.lang].map(chapter).join("")}</ol>`
+    : "";
   const notice = isIt ? "" : `<div class="notice" role="note"><strong>${esc(D.lead)}</strong>${esc(D.leadMore)}</div>`;
   const body = `
     ${pageBand({ label: D.nav, title: esc(D.title), lead: isIt ? esc(D.lead) : "" })}
@@ -829,6 +911,7 @@ function docsIndexPage(L) {
       ${notice}
       <h2 class="h-plain">${esc(D.startTitle)}</h2>
       <ul class="doc-start">${start}</ul>
+      ${hands}
       <h2 id="guide" class="h-plain">${esc(D.guides)}</h2>
       <p class="muted">${esc(D.guidesText)}</p>
       ${toc(GUIDE_SECTIONS, guide, "doc-toc-guides")}
@@ -867,7 +950,7 @@ for (const L of [it, en]) {
   installPage(L);
   docsIndexPage(L);
 }
-for (const d of docs.values()) docPage(d);
+for (const d of docs.values()) if (!isReadme(d.key)) docPage(d);
 notFoundPage();
 
 for (const { file, html } of PAGES) {
