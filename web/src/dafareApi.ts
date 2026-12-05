@@ -28,6 +28,9 @@ export type TodoDecision = InboxItem & {
   to_approve?: string;
   to_reject?: string;
   to_defer?: string;
+  /** Eccezione su vulnerabilità: che cosa si chiede di non correggere, perché e fino a quando. */
+  vuln_exception?: { code: string; reason: string; compensating: string; until: string; requested_by: string; total: number;
+    findings: { id: string; cve: string; package: string; severity: string }[] };
   /** Change request di progetto: il motivo e che cosa cambia. */
   change?: { reason: string; proposed_end: string | null; current_target: string | null; proposed_budget_cents: number | null; current_budget_cents: number | null };
 };

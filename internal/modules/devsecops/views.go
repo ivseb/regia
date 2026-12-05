@@ -578,6 +578,8 @@ type Overview struct {
 	Critical   []VulnRow      `json:"critical"`
 	Releases   []ReleaseView  `json:"releases"`
 	Pending    int            `json:"unmapped_services"`
+	// CanPlan: chi guarda può pianificare un rilascio (il pulsante si mostra solo a lui).
+	CanPlan bool `json:"can_plan"`
 }
 
 func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Overview, error) {
@@ -596,7 +598,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	o := &Overview{Assets: []AssetSummary{}, Unassigned: AssetSummary{Name: "Senza asset"}}
+	o := &Overview{CanPlan: CanManageReleases(actor), Assets: []AssetSummary{}, Unassigned: AssetSummary{Name: "Senza asset"}}
 	if o.KPIs, err = s.kpis(ctx, tx, ids, rows, st); err != nil {
 		return nil, err
 	}

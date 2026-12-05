@@ -92,7 +92,8 @@ export function ApplicazioniPage() {
             <MatriceAmbienti data={d} env={env === ALL_ENVS ? undefined : env} />
           </div>
         )}
-        {d && !empty && (d.no_data?.length ?? 0) > 0 && (
+        {/* Anche a matrice vuota: un'applicazione appena censita non ha ancora servizi e va detto. */}
+        {d && (d.no_data?.length ?? 0) > 0 && (
           <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="senza-dati">
             {tr("ambienti.matrice.senza_dati", { count: d.no_data!.length })}{" "}
             {d.no_data!.map((a, i) => (

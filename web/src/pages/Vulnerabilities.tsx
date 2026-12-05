@@ -294,7 +294,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 <Azioni ids={[id]} canSecure={canSecure} stage={CHIUSE.includes(x.stage) ? "closed" : "open"} current={x.stage} onDone={setMsg} />
               </div>
             )}
-            <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} />
+            <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} canException={canAct} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="label text-muted">{tr("governance.vulnerabilities.storia")}</span>

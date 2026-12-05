@@ -188,6 +188,8 @@ export type Overview = {
   critical: VulnRow[];
   releases: Release[];
   unmapped_services: number;
+  /** Chi guarda può pianificare un rilascio. */
+  can_plan?: boolean;
 };
 
 export type RuntimeEOL = { name: string; version: string; end_of_support: string };

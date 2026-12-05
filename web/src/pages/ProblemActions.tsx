@@ -21,12 +21,14 @@ const plusDays = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-export function ProblemActions({ kind, refKey, control, actions = ["work_item"], compact }: {
+export function ProblemActions({ kind, refKey, control, actions = ["work_item"], compact, canException }: {
   kind: ProblemKind;
   refKey: string;
   control?: string;
   actions?: Act[];
   compact?: boolean;
+  /** Chi può chiedere un'eccezione anche senza poter creare elementi di lavoro (chi lavora le vulnerabilità). */
+  canException?: boolean;
 }) {
   const t = useT();
   const q = useQuery({ queryKey: ["problems", kind, refKey, control ?? ""], queryFn: () => problemApi.context(kind, refKey, control) });
@@ -48,14 +50,14 @@ export function ProblemActions({ kind, refKey, control, actions = ["work_item"],
       ) : (
         <span className="text-[12.5px] text-muted">{t("crisi.problem.none")}</span>
       )}
-      {(x.can.work_item || actions.includes("exception")) && (
+      {(x.can.work_item || (actions.includes("exception") && canException)) && (
         <div className="flex flex-wrap gap-2">
           {actions.includes("work_item") && x.can.work_item && (
             <button type="button" className={`btn ${compact ? "py-1 text-[12.5px]" : ""}`} onClick={() => setDialog("work_item")}>
               {t("crisi.problem.createWork")}
             </button>
           )}
-          {actions.includes("exception") && x.can.work_item && (
+          {actions.includes("exception") && (x.can.work_item || canException) && (
             <button type="button" className={`btn ${compact ? "py-1 text-[12.5px]" : ""}`} onClick={() => setDialog("exception")}>
               {t("crisi.problem.requestException")}
             </button>

@@ -405,7 +405,7 @@ export type Remedy = {
   release: { url: string; kind: "releases" | "package" } | null;
   path: DepPath | null;
 };
-export type RemedyList = { items: Remedy[]; findings: number; with_fix: number; truncated: boolean };
+export type RemedyList = { items: Remedy[]; findings: number; with_fix: number; truncated: boolean; manual?: number };
 
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */

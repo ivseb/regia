@@ -224,6 +224,12 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if len(ids) == 0 {
+		// Matrice vuota: le applicazioni del catalogo senza dati si nominano lo stesso.
+		if fl.Application == "" {
+			if err := s.matrixNoData(ctx, tx, actor, fl, out); err != nil {
+				return nil, err
+			}
+		}
 		return out, nil
 	}
 	svc := func(id string) *MatrixService { p := at[id]; return &out.Apps[p.app].Services[p.svc] }

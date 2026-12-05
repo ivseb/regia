@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -58,6 +59,27 @@ type todoDecision struct {
 	ToDefer   string `json:"to_defer,omitempty"`
 	// Change: per una change request di progetto, che cosa si chiede e perché.
 	Change *todoChange `json:"change,omitempty"`
+	// VulnException: per un'eccezione su vulnerabilità, che cosa si chiede di non correggere e perché.
+	VulnException *todoVulnException `json:"vuln_exception,omitempty"`
+}
+
+// todoVulnException è il contenuto di un'eccezione da decidere: motivo, misure, fino a quando
+// e le vulnerabilità coinvolte (le prime, con il totale).
+type todoVulnException struct {
+	Code         string           `json:"code"`
+	Reason       string           `json:"reason"`
+	Compensating string           `json:"compensating"`
+	Until        string           `json:"until"`
+	RequestedBy  string           `json:"requested_by"`
+	Total        int              `json:"total"`
+	Findings     []todoExcFinding `json:"findings"`
+}
+
+type todoExcFinding struct {
+	ID       string `json:"id"`
+	CVE      string `json:"cve"`
+	Package  string `json:"package"`
+	Severity string `json:"severity"`
 }
 
 // todoChange è il contenuto di una change request da decidere: il motivo e, se li cambia,
@@ -585,7 +607,81 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			}
 		}
 	}
+	if err := s.todoVulnExceptions(r.Context(), tx, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// todoVulnExceptions aggiunge alle decisioni sulle eccezioni per vulnerabilità i dati su cui si
+// decide: senza, chi approva vede solo il nome dell'applicazione.
+func (s *Server) todoVulnExceptions(ctx context.Context, tx pgx.Tx, out []todoDecision) error {
+	var steps []string
+	for _, d := range out {
+		if d.ApprovalSubject == approval.AreaVuln {
+			steps = append(steps, d.StepID)
+		}
+	}
+	if len(steps) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `select st.id::text, x.id::text, x.number, x.reason, x.compensating, to_char(x.until, 'YYYY-MM-DD'), coalesce(m.display_name, ''),
+			(select count(*) from findings f where f.tenant_id = x.tenant_id and f.exception_id = x.id)::int
+		from approval_steps st
+		join vuln_exceptions x on x.tenant_id = st.tenant_id and x.approval_request_id = st.request_id
+		left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
+		where st.id = any($1::uuid[])`, steps)
+	if err != nil {
+		return err
+	}
+	byStep, byExc := map[string]*todoVulnException{}, map[string]*todoVulnException{}
+	var excIDs []string
+	for rows.Next() {
+		var step, id string
+		var number int
+		e := &todoVulnException{Findings: []todoExcFinding{}}
+		if err := rows.Scan(&step, &id, &number, &e.Reason, &e.Compensating, &e.Until, &e.RequestedBy, &e.Total); err != nil {
+			rows.Close()
+			return err
+		}
+		e.Code = "EV-" + strconv.Itoa(number)
+		byStep[step], byExc[id] = e, e
+		excIDs = append(excIDs, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(excIDs) > 0 {
+		// Le più gravi prima, al massimo otto per eccezione: il totale dice se ce ne sono altre.
+		frows, err := tx.Query(ctx, `select exc, id, cve, pkg, severity from (
+				select f.exception_id::text as exc, f.id::text as id, coalesce(f.cve, '') as cve, coalesce(f.package, '') as pkg, f.severity,
+				       row_number() over (partition by f.exception_id order by case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.cve, f.id) as n
+				from findings f where f.exception_id = any($1::uuid[])) t
+			where n <= 8 order by exc, n`, excIDs)
+		if err != nil {
+			return err
+		}
+		for frows.Next() {
+			var exc string
+			var f todoExcFinding
+			if err := frows.Scan(&exc, &f.ID, &f.CVE, &f.Package, &f.Severity); err != nil {
+				frows.Close()
+				return err
+			}
+			if e := byExc[exc]; e != nil {
+				e.Findings = append(e.Findings, f)
+			}
+		}
+		frows.Close()
+		if err := frows.Err(); err != nil {
+			return err
+		}
+	}
+	for i := range out {
+		out[i].VulnException = byStep[out[i].StepID]
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------

@@ -68,4 +68,5 @@ export default {
   "rimedi.impatto.non_so_test": "Regia non sa quali test coprono questo pacchetto: l'elenco sopra viene dai servizi e dagli ambienti dove gira, non dal codice.",
   "rimedi.image.nota": "Si risolvono ricostruendo l'immagine su una base aggiornata: Regia non conosce quale sia l'immagine di base, la dice il Dockerfile del servizio.",
   "rimedi.no_fix.nota": "Nessuna versione corregge queste vulnerabilità: vanno decise. Si può chiedere un'eccezione con una mitigazione, o dichiarare con il triage che non ci riguardano.",
+  "rimedi.manuali": {"one": "{count} rilievo inserito a mano (penetration test, audit) non ha un rimedio che si raggruppa: si corregge a mano e si trova in «Per vulnerabilità».", "other": "{count} rilievi inseriti a mano (penetration test, audit) non hanno un rimedio che si raggruppa: si correggono a mano e si trovano in «Per vulnerabilità»."},
 } satisfies Source;

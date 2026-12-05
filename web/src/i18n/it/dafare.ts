@@ -190,4 +190,12 @@ export default {
   "dafare.change.budget": "Budget",
   "dafare.change.fromTo": "da {from} a {to}",
   "dafare.change.none": "Chi l'ha chiesta non ha scritto il motivo: apri la change request per vedere il piano proposto.",
+  "dafare.exc.until": "eccezione fino al {date}",
+  "dafare.exc.by": "chiesta da {name}",
+  "dafare.exc.compensating": "Misure compensative",
+  "dafare.exc.noCompensating": "Nessuna indicata.",
+  "dafare.exc.findings": {"one": "{count} vulnerabilità che non si correggerebbe", "other": "{count} vulnerabilità che non si correggerebbero"},
+  "dafare.exc.more": {"one": "e {count} altra: l'elenco completo è nella pagina delle vulnerabilità, tra le eccezioni.", "other": "e altre {count}: l'elenco completo è nella pagina delle vulnerabilità, tra le eccezioni."},
+  "dafare.exc.rejectExplain": "«Respingi» nega l'eccezione: le vulnerabilità tornano da correggere, con la scadenza che avevano.",
+  "dafare.exc.deferExplain": "«Rinvia» non decide: l'eccezione resta in attesa e chi l'ha chiesta riceve la tua motivazione.",
 } satisfies Source;

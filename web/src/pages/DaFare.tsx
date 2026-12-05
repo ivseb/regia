@@ -3,6 +3,7 @@
 // «Oggi» con il lavoro assegnato, il timer per elemento e il totale del giorno. Si progetta prima per
 // il telefono (375 px): ogni riga è una carta e i pulsanti sono da 44 px. I numeri delle righe vengono
 // dalle stesse fonti delle altre pagine (graduatoria, valutazioni, requisiti): nessun calcolo qui.
+import { SEV_NAME } from "../vulnApi";
 import { useStateName } from "../stateLabels";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
@@ -331,6 +332,34 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {d.reviews_mandatory_open > 0 && <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>}
         {d.requirements_to_accept > 0 && <Chip tone="flag">{t("dafare.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>}
       </div>
+      {/* Chi decide un'eccezione vede che cosa non si correggerebbe, perché e fino a quando. */}
+      {d.vuln_exception && (
+        <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-eccezione">
+          <p className="m-0">
+            <span className="font-mono font-semibold">{d.vuln_exception.code}</span>
+            {" · "}{t("dafare.exc.until", { date: fmtDate(d.vuln_exception.until) })}
+            {d.vuln_exception.requested_by ? ` · ${t("dafare.exc.by", { name: d.vuln_exception.requested_by })}` : ""}
+          </p>
+          <p className="m-0 whitespace-pre-wrap"><span className="label mr-1.5 text-muted">{t("dafare.change.reason")}</span>{d.vuln_exception.reason}</p>
+          <p className="m-0 whitespace-pre-wrap">
+            <span className="label mr-1.5 text-muted">{t("dafare.exc.compensating")}</span>
+            {d.vuln_exception.compensating || <span className="text-muted">{t("dafare.exc.noCompensating")}</span>}
+          </p>
+          <div className="flex flex-col gap-0.5">
+            <span className="label text-muted">{t("dafare.exc.findings", { count: d.vuln_exception.total })}</span>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {d.vuln_exception.findings.map((f) => (
+                <li key={f.id} className="min-w-0 break-words">
+                  <span className="font-mono">{f.cve}</span>{f.package ? ` · ${f.package}` : ""}{" · "}<span className={f.severity === "critical" ? "font-semibold text-danger" : ""}>{SEV_NAME[f.severity] ?? f.severity}</span>
+                </li>
+              ))}
+            </ul>
+            {d.vuln_exception.total > d.vuln_exception.findings.length && (
+              <span className="text-[12.5px] text-muted">{t("dafare.exc.more", { count: d.vuln_exception.total - d.vuln_exception.findings.length })}</span>
+            )}
+          </div>
+        </div>
+      )}
       {/* Chi decide una change request legge il motivo e che cosa cambia senza aprire il progetto. */}
       {d.change && (
         <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-change">
@@ -419,6 +448,14 @@ function OutcomeNote({ d, choice }: { d: TodoDecision; choice: Decision }) {
   const to = choice === "rejected" ? d.to_reject : choice === "deferred" ? d.to_defer : d.to_approve;
   if (d.approval_subject !== "stage_gate") {
     // Fuori dallo stage-gate «Rinvia» non dice da solo cosa succede: lo si scrive.
+    // Un'eccezione respinta non «chiude» nulla: le vulnerabilità tornano da correggere.
+    if (d.approval_subject === "vuln_exception") {
+      return choice === "rejected" || choice === "deferred" ? (
+        <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
+          {t(choice === "rejected" ? "dafare.exc.rejectExplain" : "dafare.exc.deferExplain")}
+        </p>
+      ) : null;
+    }
     return choice === "deferred" ? (
       <p className="m-0 basis-full text-[12.5px] text-muted" data-testid="decisione-esito">
         {t("aperti.b.rinvia.approvazione")}

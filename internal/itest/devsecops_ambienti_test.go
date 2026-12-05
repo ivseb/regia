@@ -201,6 +201,10 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 			t.Fatalf("rilievo a mano nell'elenco con %q: %s", q, jsonString(l))
 		}
 	}
+	// Per rimedio: i rilievi a mano non entrano in un gruppo, ma si contano e lo si dice.
+	if rem := admin.do("GET", "/api/v1/devsecops/vuln/remedies", nil, http.StatusOK); num(rem["manual"]) != 2 {
+		t.Fatalf("rilievi a mano contati tra i rimedi: %v", rem["manual"])
+	}
 	admin.do("POST", "/api/v1/devsecops/vuln/bulk", map[string]any{"ids": []string{man["id"].(string)}, "action": "take"}, http.StatusOK)
 	if got := admin.do("GET", "/api/v1/devsecops/vuln/items/"+man["id"].(string), nil, http.StatusOK); got["stage"] != "taken" {
 		t.Fatalf("rilievo a mano preso in carico: %s", jsonString(got))

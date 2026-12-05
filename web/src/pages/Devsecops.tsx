@@ -578,7 +578,7 @@ export function DevsecopsPage() {
         <p className="m-0 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-rule pl-3 text-[13.5px]" data-testid="vai-rilasci">
           <span>{tr("ondata.rilasci.da_devsecops")}</span>
           <Link to="/rilasci" className="btn py-1 no-underline">{tr("ondata.rilasci.titolo")}</Link>
-          <Link to="/rilasci" search={{ pianifica: true }} className="btn py-1 no-underline">{tr("ondata.rilasci.pianifica")}</Link>
+          {d?.can_plan && <Link to="/rilasci" search={{ pianifica: true }} className="btn py-1 no-underline">{tr("ondata.rilasci.pianifica")}</Link>}
         </p>
         <ErrorNote error={o.error} />
         {o.isPending && <Loading className="m-0 text-muted" />}

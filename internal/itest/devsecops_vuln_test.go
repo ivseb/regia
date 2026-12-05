@@ -380,6 +380,17 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 	if step == "" {
 		t.Fatalf("passo di approvazione sull'applicazione non trovato")
 	}
+	// Chi decide vede in «Da fare» su che cosa decide: motivo, scadenza e le vulnerabilità coinvolte.
+	var inTodo map[string]any
+	for _, d := range list(lead.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"]) {
+		if obj(d)["step_id"] == step {
+			inTodo = obj(obj(d)["vuln_exception"])
+		}
+	}
+	if inTodo == nil || inTodo["reason"] != "Componente non raggiungibile dall'esterno" || inTodo["until"] != until || inTodo["total"] != 1.0 ||
+		len(list(inTodo["findings"])) != 1 || obj(list(inTodo["findings"])[0])["id"] != webMedID {
+		t.Fatalf("eccezione in «Da fare» di chi decide: %v", inTodo)
+	}
 	dm.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusForbidden)
 	lead.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "Va bene per un mese"}, http.StatusNoContent)
 	if w := byCVE(admin, "CVE-2026-31010"); w["stage"] != "exception" || w["exception_status"] != "approved" || w["exception_until"] != until {

@@ -68,4 +68,5 @@ export default {
   "rimedi.impatto.non_so_test": "Regia does not know which tests cover this package: the list above comes from the services and environments where it runs, not from the code.",
   "rimedi.image.nota": "They are solved by rebuilding the image on an updated base: Regia does not know which the base image is, the service's Dockerfile says.",
   "rimedi.no_fix.nota": "No version fixes these vulnerabilities: they must be decided. You can ask for an exception with a mitigation, or declare through triage that they do not affect us.",
+  "rimedi.manuali": {"one": "{count} finding added by hand (penetration test, audit) has no remedy to group: it is fixed by hand and is listed under “By vulnerability”.", "other": "{count} findings added by hand (penetration test, audit) have no remedy to group: they are fixed by hand and are listed under “By vulnerability”."},
 } satisfies Source;

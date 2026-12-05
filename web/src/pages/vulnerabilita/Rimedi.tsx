@@ -168,7 +168,9 @@ export function Rimedi({ filtri }: { filtri: Filters }) {
     <section className="flex min-w-0 flex-col gap-3" aria-label={tr("rimedi.titolo")} data-testid="rimedi">
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("rimedi.spiega")}</p>
       <ErrorNote error={q.error} />
-      {q.data && items.length === 0 && <p className="m-0 py-6 text-muted">{tr("rimedi.nessuno")}</p>}
+      {q.data && items.length === 0 && !q.data.manual && <p className="m-0 py-6 text-muted">{tr("rimedi.nessuno")}</p>}
+      {/* I rilievi a mano non hanno un pacchetto da aggiornare: lo si dice, invece di «niente da fare». */}
+      {!!q.data?.manual && <p className="m-0 text-[13px]" role="status" data-testid="rimedi-manuali">{tr("rimedi.manuali", { count: q.data.manual })}</p>}
       {q.data && items.length > 0 && (
         <p className="m-0 text-[13px]" role="status" data-testid="riepilogo-rimedi">
           {tr("rimedi.riepilogo", { count: r.interventi, chiuse: r.chiuse })}

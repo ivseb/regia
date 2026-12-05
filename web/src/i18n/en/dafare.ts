@@ -187,4 +187,12 @@ export default {
   "dafare.change.budget": "Budget",
   "dafare.change.fromTo": "from {from} to {to}",
   "dafare.change.none": "The requester gave no reason: open the change request to see the proposed plan.",
+  "dafare.exc.until": "exception until {date}",
+  "dafare.exc.by": "requested by {name}",
+  "dafare.exc.compensating": "Compensating measures",
+  "dafare.exc.noCompensating": "None given.",
+  "dafare.exc.findings": {"one": "{count} vulnerability that would not be fixed", "other": "{count} vulnerabilities that would not be fixed"},
+  "dafare.exc.more": {"one": "and {count} more: the full list is on the vulnerabilities page, under exceptions.", "other": "and {count} more: the full list is on the vulnerabilities page, under exceptions."},
+  "dafare.exc.rejectExplain": "“Reject” denies the exception: the vulnerabilities go back to be fixed, with the due date they had.",
+  "dafare.exc.deferExplain": "“Defer” does not decide: the exception stays pending and the requester receives your reason.",
 } satisfies Translation<typeof it>;

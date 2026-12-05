@@ -80,6 +80,9 @@ type RemedyList struct {
 	WithFix  int `json:"with_fix"`
 	// Truncated: ce n'erano più di quante se ne leggono.
 	Truncated bool `json:"truncated"`
+	// Manual: i rilievi inseriti a mano (penetration test, audit) da correggere con gli stessi
+	// filtri. Non hanno un pacchetto né una versione: nessun rimedio li raggruppa.
+	Manual int `json:"manual"`
 }
 
 type remedyRow struct {
@@ -125,6 +128,9 @@ func (s *Service) Remedies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		return nil, err
 	}
 	out := &RemedyList{Items: []Remedy{}}
+	if err := tx.QueryRow(ctx, "select count(*)::int "+vulnFrom+" where f.service_id is null and f.source like 'manual:%' and "+where, args...).Scan(&out.Manual); err != nil {
+		return nil, err
+	}
 	if len(all) > maxRemedyFindings {
 		all, out.Truncated = all[:maxRemedyFindings], true
 	}
