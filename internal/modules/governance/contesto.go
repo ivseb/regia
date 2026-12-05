@@ -43,6 +43,8 @@ type ItemBudget struct {
 	AvailCents   int64  `json:"available_cents"`
 	OthersCents  int64  `json:"others_cents"`
 	PendingCents int64  `json:"pending_cents"`
+	// StepID: il passo ancora da decidere (per indicare in seduta un importo approvato più basso).
+	StepID string `json:"step_id,omitempty"`
 }
 
 // BudgetReader legge il budget di una richiesta di approvazione (lo implementa l'API con le funzioni di sola
@@ -150,6 +152,10 @@ func (s *Service) fillContext(ctx context.Context, tx pgx.Tx, m *Meeting) error 
 				return err
 			}
 			if b != nil {
+				if err := tx.QueryRow(ctx, `select coalesce((select st.id::text from approval_steps st
+					where st.request_id = $1 and st.decision = 'pending' order by st.ordinal limit 1), '')`, rid).Scan(&b.StepID); err != nil {
+					return err
+				}
 				it.Budget = b
 				total := b.TotalCents
 				it.AmountCents = &total // l'importo in decisione è il budget, non la stima della richiesta
