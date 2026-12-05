@@ -29,6 +29,9 @@ const observedDays = 90
 // maxObservedServices: oltre, l'elenco si tronca (e lo dice).
 const maxObservedServices = 400
 
+// maxSilentNames: quanti nomi dei servizi senza dati si riportano.
+const maxSilentNames = 8
+
 // ObservedCheck è un controllo che una pipeline riporta per un servizio.
 type ObservedCheck struct {
 	Name        string    `json:"name"`                   // come lo riporta la pipeline
@@ -104,6 +107,8 @@ type ObservedPipelines struct {
 	Families []string `json:"families"`
 	// Silent: servizi senza nessun dato dalla pipeline (né controlli, né analisi, né SBOM, né rilasci).
 	Silent int `json:"silent"`
+	// SilentNames: i loro nomi (i primi), per dire quali sono.
+	SilentNames []string `json:"silent_names"`
 	// Catalog: «policy» se i nomi si leggono con la politica salvata, «default» con quella di partenza.
 	Catalog      string    `json:"catalog"`
 	Draft        PolicyDef `json:"draft"`
@@ -133,7 +138,7 @@ func observedPipelines(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *
 // observedPipelinesOf è observedPipelines ristretta ai servizi delle applicazioni indicate
 // (appIDs nil: tutti).
 func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *PolicyDef, appIDs []string) (*ObservedPipelines, error) {
-	out := &ObservedPipelines{Services: []ObservedService{}, Controls: []ObservedControl{}, Families: observedFamilies, Catalog: "policy", CanConfigure: CanConfigure(actor)}
+	out := &ObservedPipelines{Services: []ObservedService{}, Controls: []ObservedControl{}, SilentNames: []string{}, Families: observedFamilies, Catalog: "policy", CanConfigure: CanConfigure(actor)}
 	catalog := def
 	if catalog == nil {
 		d := DefaultPolicyIn(i18n.Lang(ctx))
@@ -165,6 +170,9 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	if _, err := pgx.ForEachRow(rows, []any{&sv.ID, &sv.Name, &sv.Repository, &sv.ApplicationKey, &sv.Application, &active}, func() error {
 		if !active {
 			out.Silent++
+			if len(out.SilentNames) < maxSilentNames {
+				out.SilentNames = append(out.SilentNames, sv.Name)
+			}
 			return nil
 		}
 		if len(out.Services) == maxObservedServices {

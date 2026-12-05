@@ -137,6 +137,8 @@ export type ObservedPipelines = {
   /** Le famiglie in colonna, nell'ordine. */
   families?: string[];
   silent: number;
+  /** I nomi dei primi servizi senza dati. */
+  silent_names?: string[];
   catalog: "policy" | "default";
   /** La politica precompilata da quello che si vede. */
   draft: PolicyDef;

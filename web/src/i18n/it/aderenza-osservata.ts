@@ -14,7 +14,7 @@ export default {
   "aderenza.osservata.aggiorna_aiuto": "Apre l'editor con la politica salvata più i controlli che girano e che la politica non conosce, e accende quelli spenti che girano. Niente si abbassa; salvi tu dopo l'anteprima.",
   "aderenza.osservata.solo_chi_configura": "Solo chi configura il DevSecOps può creare la politica.",
   "aderenza.osservata.nessun_dato": "Nessuna pipeline manda ancora dati a Regia: né esiti dei controlli, né analisi delle vulnerabilità, né SBOM, né rilasci.",
-  "aderenza.osservata.silenziosi": { one: "{count} servizio non ha mai mandato niente.", other: "{count} servizi non hanno mai mandato niente." },
+  "aderenza.osservata.silenziosi": { one: "{count} servizio non ha mai mandato niente:", other: "{count} servizi non hanno mai mandato niente:" },
   "aderenza.osservata.troncato": "Elenco limitato ai primi 400 servizi.",
   "aderenza.osservata.controlli": "Controlli che girano",
   "aderenza.osservata.servizi_n": { one: "{count} servizio", other: "{count} servizi" },

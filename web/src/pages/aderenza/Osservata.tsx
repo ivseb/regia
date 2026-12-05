@@ -285,7 +285,12 @@ export function ObservedSection({ obs, configured }: { obs: ObservedPipelines; c
           <TuttiINomi obs={obs} />
         </div>
       )}
-      {obs.silent > 0 && <p className="m-0 text-[12px] text-muted">{tr("aderenza.osservata.silenziosi", { count: obs.silent })}</p>}
+      {obs.silent > 0 && (
+        <p className="m-0 text-[12px] text-muted" data-testid="aderenza-silenziosi">
+          {tr("aderenza.osservata.silenziosi", { count: obs.silent })}
+          {obs.silent_names?.length ? ` ${obs.silent_names.join(", ")}${obs.silent > obs.silent_names.length ? "…" : ""}.` : ""}
+        </p>
+      )}
       {obs.truncated && <p className="m-0 text-[12px] text-muted">{tr("aderenza.osservata.troncato")}</p>}
     </section>
   );

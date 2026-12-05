@@ -260,6 +260,7 @@ function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneM
 function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => void }) {
   const t = useT();
   const refresh = useRefreshTodo();
+  const qc = useQueryClient();
   const [choice, setChoice] = useState<Decision | null>(null);
   const [text, setText] = useState("");
   // Le condizioni una per una, con chi le soddisfa e la scadenza (come in seduta, G12).
@@ -278,6 +279,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       setChoice(null);
       setText("");
       setConds([emptyCondition()]);
+      // La carta decisa esce subito: l'elenco intero si ricalcola dopo, e sotto carico ci mette secondi.
+      qc.setQueryData<Todo>(["todo"], (old) => (old ? { ...old, decisions: old.decisions.filter((x) => x.step_id !== d.step_id) } : old));
       refresh();
     },
   });

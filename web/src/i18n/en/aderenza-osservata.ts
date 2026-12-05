@@ -14,7 +14,7 @@ export default {
   "aderenza.osservata.aggiorna_aiuto": "Opens the editor with the saved policy plus the running checks the policy does not know, and turns on the ones that are off but run. Nothing is lowered; you save after the preview.",
   "aderenza.osservata.solo_chi_configura": "Only who configures DevSecOps can create the policy.",
   "aderenza.osservata.nessun_dato": "No pipeline sends data to Regia yet: no check results, vulnerability analyses, SBOMs or releases.",
-  "aderenza.osservata.silenziosi": { one: "{count} service never sent anything.", other: "{count} services never sent anything." },
+  "aderenza.osservata.silenziosi": { one: "{count} service never sent anything:", other: "{count} services never sent anything:" },
   "aderenza.osservata.troncato": "List limited to the first 400 services.",
   "aderenza.osservata.controlli": "Checks that run",
   "aderenza.osservata.servizi_n": { one: "{count} service", other: "{count} services" },

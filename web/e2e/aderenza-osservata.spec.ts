@@ -14,7 +14,10 @@ const art = (version: string, detail: string) => ({ at, version, detail });
 const regia = {
   id: "s1", name: "regia", repository: "acme/regia", application_key: null, application: null, runs: 80,
   last_run: { at, commit: "abc", verdict: "failed", url: "https://ci.example.test/run/1" },
-  checks: [check("build", "build"), check("frontend", "other"), check("e2e (1/4)", "test"), check("e2e (2/4)", "test", "failed"), check("e2e (3/4)", "test"), check("immagine docker", "build"), check("vulnerabilita / sbom e vulnerabilità", "vuln")],
+  checks: [check("build", "build"), check("frontend", "other"), check("e2e (1/4)", "test"), check("e2e (2/4)", "test", "failed"), check("e2e (3/4)", "test"), check("immagine docker", "build"), check("vulnerabilita / sbom e vulnerabilità", "vuln"),
+    // Nomi veri e lunghi, da un portafoglio reale: a 375 px non devono allargare la pagina.
+    check("release config (goreleaser check and snapshot, docker build)", "deploy"), check("ui (check, test, prod and demo builds, no demo code in prod)", "test"),
+    check("nuget (traffictwin.sdk, traffictwin.sdk.aspnetcore)", "deploy"), check("maven central (io.github.ivseb.traffictwin)", "deploy"), check("slsa provenance / upload-assets", "deploy")],
   vuln: art("0.1.1", "grype"), sbom: art("0.1.1", "cyclonedx"), release: art("0.1.1", "prod"),
   families: fam({ build: ["passed", 2], test: ["failed", 3], vuln: ["passed", 1], sbom: ["passed", 0, true], deploy: ["passed", 0, true] }),
 };
@@ -32,8 +35,8 @@ const muto = {
 const control = (name: string, family: string, services = 1, known = false) => ({ key: name, name, services, block: 0, known, family, group: name.replace(/\s*\([^()]*\)\s*$/, "") });
 const observed = {
   services: [regia, proxy, muto],
-  controls: [control("Test automatici", "test", 1, true), control("build", "build", 2), control("e2e (1/4)", "test"), control("e2e (2/4)", "test"), control("e2e (3/4)", "test"), control("sdk-node (node 20)", "other"), control("sdk-node (node 22)", "other"), control("dependabot", "updates"), control("frontend", "other")],
-  families: FAMS, silent: 1, catalog: "default", can_configure: true, truncated: false,
+  controls: [control("Test automatici", "test", 1, true), control("release config (goreleaser check and snapshot, docker build)", "deploy"), control("ui (check, test, prod and demo builds, no demo code in prod)", "test"), control("nuget (traffictwin.sdk, traffictwin.sdk.aspnetcore)", "deploy"), control("build", "build", 2), control("e2e (1/4)", "test"), control("e2e (2/4)", "test"), control("e2e (3/4)", "test"), control("sdk-node (node 20)", "other"), control("sdk-node (node 22)", "other"), control("dependabot", "updates"), control("frontend", "other")],
+  families: FAMS, silent: 1, silent_names: ["guess-the-word-wasm"], catalog: "default", can_configure: true, truncated: false,
   draft: { controls: [], classes: [], fallback: { key: "altre", name: "Tutte le altre", modes: {} } },
 };
 const zero = { aderente: 0, parziale: 0, fuori_politica: 0, non_in_pipeline: 0 };
@@ -91,6 +94,7 @@ test("a 375 px una scheda per servizio, senza scorrere in orizzontale", async ({
   await expectNoHorizontalScroll(page);
   await page.getByTestId("controlli-osservati").locator("summary").click();
   await page.getByTestId("servizio-osservato").first().locator("summary").click();
+  await expect(page.getByTestId("aderenza-silenziosi")).toContainText("guess-the-word-wasm");
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("aderenza-375.png"), fullPage: true });
 });
