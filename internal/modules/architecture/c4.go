@@ -80,6 +80,23 @@ type C4Edge struct {
 	Data     string `json:"data,omitempty"`
 }
 
+// C4Sources riassume cosa il calcolo ha davvero trovato nel catalogo per questa radice e questo
+// livello: serve a dire all'utente da dove vengono i riquadri e cosa manca se il diagramma è povero.
+type C4Sources struct {
+	// Dependencies: relazioni di dipendenza che toccano il sistema (o i suoi moduli).
+	Dependencies int `json:"dependencies"`
+	// Technologies: tecnologie non database assegnate (all'applicazione, o ai moduli dell'asset).
+	Technologies int `json:"technologies"`
+	// Databases: tecnologie di categoria database.
+	Databases int `json:"databases"`
+	// Services: servizi DevSecOps dell'applicazione (solo container).
+	Services int `json:"services"`
+	// Modules: applicazioni che compongono l'asset (solo componenti).
+	Modules int `json:"modules"`
+	// Assets: asset logici di cui l'applicazione fa parte (solo container).
+	Assets int `json:"assets"`
+}
+
 // C4Model è il diagramma calcolato.
 type C4Model struct {
 	Level    string   `json:"level"`
@@ -88,8 +105,9 @@ type C4Model struct {
 	Nodes    []C4Node `json:"nodes"`
 	Edges    []C4Edge `json:"edges"`
 	// Boundary: nome del confine del sistema (container e componenti).
-	Boundary string `json:"boundary,omitempty"`
-	Missing  bool   `json:"missing,omitempty"`
+	Boundary string    `json:"boundary,omitempty"`
+	Missing  bool      `json:"missing,omitempty"`
+	Sources  C4Sources `json:"sources"`
 }
 
 var dbCategoryRe = regexp.MustCompile(`(?i)(database|dbms|\bdb\b|base dati|banca dati|datastore)`)
@@ -233,6 +251,8 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 	if err != nil {
 		return nil, err
 	}
+	m.Sources.Dependencies = len(rels)
+	m.Sources.Modules = len(modules)
 	isInner := map[string]bool{}
 	for _, id := range inner {
 		isInner[id] = true
@@ -280,6 +300,12 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 	isAssetID := map[string]bool{}
 	for _, id := range assetIDs {
 		isAssetID[id] = true
+	}
+	m.Sources.Assets = len(assetIDs)
+	// Tecnologie e database: quelli dell'applicazione, o dei moduli quando si parte da un asset.
+	for _, id := range inner {
+		m.Sources.Technologies += len(techs[id])
+		m.Sources.Databases += len(dbs[id])
 	}
 
 	element := func(n Node, kind string, inside bool) C4Node {
@@ -373,6 +399,7 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 		}); err != nil {
 			return nil, err
 		}
+		m.Sources.Services = len(list)
 		for _, v := range list {
 			tech := v.provider
 			if v.repo != "" {

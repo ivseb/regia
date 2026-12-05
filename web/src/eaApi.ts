@@ -203,7 +203,9 @@ export type C4Node = {
   inside?: boolean;
 };
 export type C4Edge = { id: string; source: string; target: string; label: string; protocol?: string; data?: string };
-export type C4Model = { level: C4Level; root_id: string; root_name: string; nodes: C4Node[]; edges: C4Edge[]; boundary?: string; missing?: boolean };
+/** Cosa il calcolo ha trovato nel catalogo per questa radice e questo livello. */
+export type C4Sources = { dependencies: number; technologies: number; databases: number; services: number; modules: number; assets: number };
+export type C4Model = { level: C4Level; root_id: string; root_name: string; nodes: C4Node[]; edges: C4Edge[]; boundary?: string; missing?: boolean; sources: C4Sources };
 export type DiagramLayout = {
   nodes: DiagramNode[];
   notes: DiagramNote[];

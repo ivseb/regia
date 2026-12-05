@@ -64,104 +64,140 @@ export function DiagramsPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["ea", "diagrams"], queryFn: eaApi.diagrams });
+  // Due strade: i C4 si generano da un elemento del catalogo; gli altri tipi si disegnano a mano.
   const [name, setName] = useState("");
   const [kind, setKind] = useState("dependency");
+  const [genName, setGenName] = useState("");
   const [root, setRoot] = useState("");
-  const [rootError, setRootError] = useState(false);
-  const level = C4_LEVEL[kind];
-  const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite && !!level });
-  const roots = level ? (graph.data?.nodes ?? []).filter((n) => C4_ROOTS[level].includes(n.type)) : [];
-  const create = useInvioUnico({
-    mutationFn: (rootId: string | null) =>
-      rootId && level ? eaApi.generateC4(rootId, level, name.trim() || undefined) : eaApi.createDiagram({ name, kind, layout: { nodes: [], notes: [] } }),
-    onSuccess: (d) => {
-      qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
-      nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
-    },
+  const [genLevel, setGenLevel] = useState<C4Level>("context");
+  const [genError, setGenError] = useState<"element" | null>(null);
+  const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite });
+  const roots = (graph.data?.nodes ?? []).filter((n) => n.type === "application" || n.type === "logical_asset").sort((a, b) => a.name.localeCompare(b.name));
+  const rootNode = roots.find((n) => n.id === root);
+  const allowed = (l: C4Level) => !rootNode || C4_ROOTS[l].includes(rootNode.type);
+  const onDone = (d: { id: string }) => {
+    qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
+    nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+  };
+  const generate = useInvioUnico({
+    mutationFn: () => eaApi.generateC4(root, genLevel, genName.trim() || undefined),
+    onSuccess: onDone,
   });
+  const create = useInvioUnico({
+    mutationFn: () => eaApi.createDiagram({ name, kind, layout: { nodes: [], notes: [] } }),
+    onSuccess: onDone,
+  });
+  const LEVEL_TEXT: Record<C4Level, { name: string; shows: string; only: string }> = {
+    context: { name: t("altro.c4g.gen.levelContext"), shows: t("altro.c4g.gen.showContext"), only: "" },
+    container: { name: t("altro.c4g.gen.levelContainer"), shows: t("altro.c4g.gen.showContainer"), only: t("altro.c4g.gen.onlyApp") },
+    component: { name: t("altro.c4g.gen.levelComponent"), shows: t("altro.c4g.gen.showComponent"), only: t("altro.c4g.gen.onlyAsset") },
+  };
   return (
     <EaPage active="diagrammi" title={t("altro.ea.diag.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("altro.ea.diag.intro")}</p>
       {canWrite && (
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!level) {
-              create.mutate(null);
-              return;
-            }
-            const q = root.trim().toLowerCase();
-            const n = roots.find((x) => x.name.toLowerCase() === q || x.key.toLowerCase() === q || x.code?.toLowerCase() === q);
-            setRootError(!n);
-            if (n) create.mutate(n.id);
-          }}
-        >
-          <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
-            <span className="label">{t("altro.ea.diag.new")}</span>
-            <input
-              className="field"
-              required={!level}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={level ? t("altro.ea.diag.c4NamePlaceholder") : t("altro.ea.diag.newPlaceholder")}
-            />
-          </label>
-          <label className="flex w-52 flex-col gap-1">
-            <span className="label">{t("altro.ea.diag.kind")}</span>
-            <Select
-              className="field"
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value);
-                setRootError(false);
-              }}
-            >
-              {Object.entries(KINDS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {level && (
-            <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-              <span className="label">{level === "component" ? t("altro.ea.diag.c4RootAsset") : level === "container" ? t("altro.ea.diag.c4RootApp") : t("altro.ea.diag.c4Root")}</span>
-              <input
+        <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+          <form
+            className="flex min-w-0 flex-col gap-3 border border-hair p-4"
+            aria-labelledby="diag-genera"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!rootNode) return setGenError("element");
+              setGenError(null);
+              generate.mutate();
+            }}
+          >
+            <h2 id="diag-genera" className="m-0 text-[15px] font-bold">
+              {t("altro.c4g.gen.title")}
+            </h2>
+            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("altro.c4g.gen.intro")}</p>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("altro.c4g.gen.element")}</span>
+              <Select
                 className="field"
-                required
-                list="ea-diag-radici"
                 value={root}
-                aria-invalid={rootError || undefined}
-                aria-describedby={rootError ? "ea-diag-radice-errore" : undefined}
+                aria-invalid={genError ? true : undefined}
                 onChange={(e) => {
+                  const n = roots.find((x) => x.id === e.target.value);
                   setRoot(e.target.value);
-                  setRootError(false);
+                  setGenError(null);
+                  // Se il livello scelto non vale per questo elemento si torna al contesto, che vale sempre.
+                  if (n && !C4_ROOTS[genLevel].includes(n.type)) setGenLevel("context");
                 }}
-                placeholder={t("altro.ea.diag.c4RootPlaceholder")}
-              />
-              <datalist id="ea-diag-radici">
+              >
+                <option value="">{t("altro.c4g.gen.elementPh")}</option>
                 {roots.slice(0, 3000).map((n) => (
-                  <option key={n.id} value={n.name}>
-                    {n.key}
+                  <option key={n.id} value={n.id}>
+                    {`${n.name} · ${n.key}${n.code ? ` · ${n.code}` : ""} · ${n.type_name}`}
                   </option>
                 ))}
-              </datalist>
+              </Select>
             </label>
-          )}
-          <button className="btn btn-primary" disabled={create.isPending}>
-            {level ? t("altro.ea.diag.c4Generate") : t("altro.ea.diag.create")}
-          </button>
-          <div className="basis-full">
-            {level && !rootError && <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("altro.ea.diag.c4Hint")}</p>}
-            {rootError && (
-              <p id="ea-diag-radice-errore" className="m-0 text-[12.5px] text-danger">
-                {level === "component" ? t("altro.ea.diag.c4RootMissingAsset") : level === "container" ? t("altro.ea.diag.c4RootMissingApp") : t("altro.ea.diag.c4RootMissing")}
-              </p>
-            )}
-            <ErrorNote error={create.error} />
-          </div>
-        </form>
+            {genError && <p className="m-0 text-[12.5px] text-danger">{t("altro.c4g.gen.errElement")}</p>}
+            <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+              <legend className="label mb-1 p-0">{t("altro.c4g.gen.level")}</legend>
+              {!rootNode && <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.gen.pickFirst")}</p>}
+              {(["context", "container", "component"] as C4Level[]).map((l) => {
+                const ok = allowed(l);
+                return (
+                  <label key={l} className={`flex items-start gap-2 ${ok ? "cursor-pointer" : "cursor-not-allowed text-muted"}`}>
+                    <input type="radio" name="c4-livello" className="mt-1" value={l} checked={genLevel === l} disabled={!ok} onChange={() => setGenLevel(l)} />
+                    <span className="min-w-0">
+                      <span className="font-medium">{LEVEL_TEXT[l].name}</span>
+                      {!ok && <span className="text-[12.5px]"> · {LEVEL_TEXT[l].only}</span>}
+                      <span className="block text-[12.5px] text-muted">{LEVEL_TEXT[l].shows}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("altro.c4g.gen.name")}</span>
+              <input className="field" value={genName} onChange={(e) => setGenName(e.target.value)} placeholder={t("altro.c4g.gen.namePh")} />
+            </label>
+            <div className="flex flex-col gap-2">
+              <button className="btn btn-primary self-start" disabled={generate.isPending}>
+                {t("altro.c4g.gen.submit")}
+              </button>
+              <ErrorNote error={generate.error} />
+            </div>
+          </form>
+          <form
+            className="flex min-w-0 flex-col gap-3 self-start border border-hair p-4"
+            aria-labelledby="diag-mano"
+            onSubmit={(e) => {
+              e.preventDefault();
+              create.mutate();
+            }}
+          >
+            <h2 id="diag-mano" className="m-0 text-[15px] font-bold">
+              {t("altro.c4g.hand.title")}
+            </h2>
+            <p className="m-0 max-w-xl text-[12.5px] text-muted">{t("altro.c4g.hand.intro")}</p>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("altro.c4g.hand.name")}</span>
+              <input className="field" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("altro.c4g.hand.namePh")} />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("altro.c4g.hand.kind")}</span>
+              <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+                {Object.entries(KINDS)
+                  .filter(([k]) => !C4_LEVEL[k])
+                  .map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+              </Select>
+            </label>
+            <div className="flex flex-col gap-2">
+              <button className="btn btn-primary self-start" disabled={create.isPending}>
+                {t("altro.c4g.hand.submit")}
+              </button>
+              <ErrorNote error={create.error} />
+            </div>
+          </form>
+        </div>
       )}
       <ErrorNote error={list.error} />
       <table className="w-full max-w-4xl border-collapse">

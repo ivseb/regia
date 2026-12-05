@@ -14,11 +14,16 @@ import { exportPNG, exportSVG, fileName, useViewport } from "./canvas";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
+import { C4Aggiungi, C4Fonti } from "./C4Guida";
 
 const W = 212;
 const H = 104;
 const GX = 270;
-const GY = 190;
+const GY = 165;
+// Quanti riquadri al massimo per riga: dentro il confine del sistema, ai lati, senza confine.
+const ROW_INSIDE = 3;
+const ROW_OUTSIDE = 2;
+const ROW_PLAIN = 4;
 
 const LEVELS = {
   get context() {
@@ -103,12 +108,31 @@ export function c4Layout(m: C4Model): Map<string, Pos> {
     for (const [u, v] of fwd) if (layer[v] < layer[u] + 1) (layer[v] = layer[u] + 1), (changed = true);
     if (!changed) break;
   }
-  const rows = new Map<number, number[]>();
+  let rows = new Map<number, number[]>();
   ids.forEach((_, i) => rows.set(layer[i], [...(rows.get(layer[i]) ?? []), i]));
-  const depth = Math.max(0, ...rows.keys());
   const x = new Array<number>(ids.length).fill(0);
   const rank = (i: number) => ORDER.indexOf(m.nodes[i].kind) * 1000 + i;
   for (const [, r] of rows) r.sort((a, b) => rank(a) - rank(b));
+  // Strati troppo larghi (moduli senza frecce, tanti sistemi esterni): si spezzano in più righe,
+  // così i nomi restano leggibili senza ingrandire. Le righe nuove seguono l'ordine degli strati.
+  {
+    const wide = new Map<number, number[]>();
+    let next = 0;
+    for (const l of [...rows.keys()].sort((a, b) => a - b)) {
+      const r = rows.get(l)!;
+      const ins = r.filter((i) => !!m.nodes[i].inside);
+      const outs = r.filter((i) => !m.nodes[i].inside);
+      const perOut = ins.length ? ROW_OUTSIDE : ROW_PLAIN;
+      const n = Math.max(1, Math.ceil(ins.length / ROW_INSIDE), Math.ceil(outs.length / perOut));
+      for (let k = 0; k < n; k++) {
+        const part = [...ins.slice(k * ROW_INSIDE, (k + 1) * ROW_INSIDE), ...outs.slice(k * perOut, (k + 1) * perOut)];
+        part.forEach((i) => (layer[i] = next));
+        wide.set(next++, part);
+      }
+    }
+    rows = wide;
+  }
+  const depth = Math.max(0, ...rows.keys());
   // Baricentro: due passate, giù e su.
   const nb: number[][] = ids.map(() => []);
   for (const [u, v] of fwd) (nb[u].push(v), nb[v].push(u));
@@ -187,6 +211,7 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
   const [version, setVersion] = useState(diagram.version);
   const [dirty, setDirty] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState<"link" | "tech" | null>(null);
   const spec = layout.c4!;
   const [actors, setActors] = useState<C4Actor[]>(spec.actors);
 
@@ -220,13 +245,24 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
     }
     return out;
   };
-  const fitted = useRef(false);
+  // Si inquadra tutto all'apertura e ogni volta che cambia il numero di riquadri (una aggiunta dal catalogo).
+  const fitted = useRef(-1);
   useEffect(() => {
-    if (fitted.current) return;
-    fitted.current = true;
+    if (fitted.current === model.nodes.length) return;
+    fitted.current = model.nodes.length;
     requestAnimationFrame(() => vp.fit(points(), 1.5));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [model.nodes.length]);
+  /** Dopo un'aggiunta al catalogo: il server ricalcola il modello, la specifica salvata non cambia. */
+  const refreshModel = async () => {
+    const d = await eaApi.diagram(diagram.id);
+    if (d.c4) setModel(d.c4);
+    qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
+  };
+  const openAdd = (w: "link" | "tech" | null) => {
+    setAddOpen(w);
+    if (w) requestAnimationFrame(() => document.getElementById("c4-aggiungi")?.scrollIntoView({ block: "nearest" }));
+  };
 
   const save = useMutation({
     mutationFn: (next?: DiagramLayout) => eaApi.updateDiagram(diagram.id, { name, description, layout: next ?? layout, version }),
@@ -325,7 +361,8 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
           </p>
         )}
         {!conflict && <ErrorNote error={save.error} />}
-        <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)]">
+        <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
+        <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
           <svg
             ref={vp.svgRef}
             className="block h-full w-full touch-none select-none bg-bg font-sans"
@@ -428,6 +465,7 @@ export function C4Editor({ diagram, onReload }: { diagram: DiagramView; onReload
             {t("altro.ea.c4.autoLayout")}
           </button>
         )}
+        {canWrite && <C4Aggiungi model={model} open={addOpen} onOpen={openAdd} onChanged={refreshModel} />}
         {sel && (
           <section className="flex flex-col gap-2 border-t-2 border-rule pt-3">
             {sel.key && sel.element_id ? (
