@@ -33,8 +33,8 @@ Licenze: Apache-2.0 (27), BSD-3-Clause (18), MIT (18).
 | [github.com/buger/jsonparser](https://github.com/buger/jsonparser/blob/v1.1.2/LICENSE) | v1.1.2 | MIT |
 | [github.com/cespare/xxhash/v2](https://github.com/cespare/xxhash/blob/v2.3.0/LICENSE.txt) | v2.3.0 | MIT |
 | [github.com/coreos/go-oidc/v3](https://github.com/coreos/go-oidc/blob/v3.21.0/LICENSE) | v3.21.0 | Apache-2.0 |
-| [github.com/go-jose/go-jose/v4](https://github.com/go-jose/go-jose/blob/v4.1.4/LICENSE) | v4.1.4 | Apache-2.0 |
-| [github.com/go-jose/go-jose/v4](https://github.com/go-jose/go-jose/blob/v4.1.4/json/LICENSE) | v4.1.4 | BSD-3-Clause |
+| [github.com/go-jose/go-jose/v4](https://github.com/go-jose/go-jose/blob/v4.1.6/LICENSE) | v4.1.6 | Apache-2.0 |
+| [github.com/go-jose/go-jose/v4](https://github.com/go-jose/go-jose/blob/v4.1.6/json/LICENSE) | v4.1.6 | BSD-3-Clause |
 | [github.com/go-logr/logr](https://github.com/go-logr/logr/blob/v1.4.4/LICENSE) | v1.4.4 | Apache-2.0 |
 | [github.com/go-logr/stdr](https://github.com/go-logr/stdr/blob/v1.2.2/LICENSE) | v1.2.2 | Apache-2.0 |
 | [github.com/google/jsonschema-go/jsonschema](https://github.com/google/jsonschema-go/blob/v0.4.3/LICENSE) | v0.4.3 | MIT |
