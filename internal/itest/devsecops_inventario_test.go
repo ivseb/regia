@@ -327,7 +327,12 @@ func TestDevsecopsInventarioApplicazioni(t *testing.T) {
 	}
 
 	// La panoramica non somma le CVE critiche del software di terze parti: le conta a parte.
-	kp := admin.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK)["kpis"].(map[string]any)
+	pan := admin.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK)
+	kp := pan["kpis"].(map[string]any)
+	// L'elenco sotto il numero segue lo stesso conto: solo le critiche dei servizi nostri.
+	if righe, _ := pan["critical"].([]any); len(righe) != 1 {
+		t.Fatalf("panoramica: %d righe nell'elenco delle critiche, attesa 1", len(righe))
+	}
 	if nostre, tp := int(kp["critical_cves"].(map[string]any)["now"].(float64)), int(kp["third_party_critical"].(float64)); nostre != 1 || tp != 1 {
 		t.Fatalf("panoramica: %d critiche nostre, %d di terze parti", nostre, tp)
 	}

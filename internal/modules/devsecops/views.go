@@ -712,9 +712,10 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			add(&o.Unassigned, r)
 		}
 	}
-	// Vulnerabilità critiche in produzione, le applicazioni DORA prima.
+	// Vulnerabilità critiche in produzione, le applicazioni DORA prima: come il numero in testa,
+	// solo dei servizi nostri (quelle del software di terze parti stanno nella sua scheda).
 	var verSvc, verVer []string
-	for _, r := range rows {
+	for _, r := range ours {
 		if r.ProdVersion != "" {
 			verSvc, verVer = append(verSvc, r.ID), append(verVer, r.ProdVersion)
 		}

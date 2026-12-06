@@ -20,10 +20,11 @@ export function CercaAggiornamenti({ servizio }: { servizio: string }) {
 /** «Chiedi la proposta» per un aggiornamento in attesa di approvazione; per gli altri non c'è nulla. */
 export function ChiediProposta({ aggiornamento }: { aggiornamento: { id: string; state: string; service?: string } }) {
   if (aggiornamento.state !== "pending_approval") return null;
-  return <AzioneRenovate target={{ kind: "renovate", update: aggiornamento.id }} etichetta={tr("vulnerabilita.rnv.azione.proposta")} prova="chiedi-proposta" />;
+  return <AzioneRenovate target={{ kind: "renovate", update: aggiornamento.id }} etichetta={tr("vulnerabilita.rnv.azione.proposta")} prova="chiedi-proposta" zittoSenzaAzione />;
 }
 
-function AzioneRenovate({ target, etichetta, prova }: { target: RequestInput; etichetta: string; prova: string }) {
+// zittoSenzaAzione: se l'azione non è configurata non lo ripete riga per riga (lo dice già «Cerca aggiornamenti» sul servizio).
+function AzioneRenovate({ target, etichetta, prova, zittoSenzaAzione }: { target: RequestInput; etichetta: string; prova: string; zittoSenzaAzione?: boolean }) {
   const qc = useQueryClient();
   const key = ["ops-availability", "renovate", target.service ?? "", target.update ?? ""];
   const av = useQuery({ queryKey: key, queryFn: () => opsApi.availability(target), retry: false });
@@ -37,6 +38,7 @@ function AzioneRenovate({ target, etichetta, prova }: { target: RequestInput; et
   // Aggiornamento già chiuso: niente da chiedere.
   if (a.state === "closed") return null;
   const p = pulsante(a.state, { senzaAzioneSpento: true });
+  if (zittoSenzaAzione && p.show && !p.enabled && p.reason === "none" && !a.last) return null;
   const last = m.data ?? a.last;
   const attiva = a.running ?? (m.data && (m.data.status === "running" || m.data.status === "checking") ? m.data : null);
   return (
