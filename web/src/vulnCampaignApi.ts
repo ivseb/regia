@@ -124,6 +124,8 @@ export type DependencyUpdate = {
   title: string;
   url: string | null;
   update_type: string;
+  /** open: c'è la pull request; pending_approval: il robot l'ha trovato, la proposta si apre dal suo cruscotto. */
+  state: "open" | "pending_approval";
   packages: DepPackage[];
   override: boolean;
   automerge: boolean;

@@ -55,6 +55,8 @@ diff -q renovate.json renovate.json.regia || echo "renovate.json diverso da quel
 
 **Senza connettore** (GitLab, altri CI), uno step dopo il giro di Renovate manda l'elenco completo delle pull request aperte con `POST /api/v1/devsecops/dependency-updates`: quelle che non compaiono più si considerano chiuse. Esempio e campi: [Aggiornamenti delle dipendenze](devsecops-api.md#aggiornamenti-delle-dipendenze--post-apiv1devsecopsdependency-updates).
 
+**Aggiornamenti da approvare.** Con `dependencyDashboardApproval` Renovate trova gli aggiornamenti, li elenca nell'issue «Dependency Dashboard» e apre la pull request solo quando qualcuno spunta la casella. I connettori leggono solo le pull request, quindi queste voci non li vedono: arrivano dalla pipeline (`regia-ci updates`, o il contratto sopra) con `state: pending_approval` e, come `url`, l'issue del cruscotto. In Regia sono marcate «Da approvare»; quando la pull request si apre, il prossimo invio le segna `open`. Attenzione: l'invio della pipeline è l'elenco completo, quindi deve includere anche le pull request aperte, altrimenti si chiudono.
+
 ## 4. Renovate self-hosted: la configurazione del robot
 
 Per Renovate self-hosted servono le solite cose di Renovate: un utente (o un token) con cui apre le pull request, e il giro programmato. Regia aggiunge solo il `renovate.json` di ogni repository. Due consigli:

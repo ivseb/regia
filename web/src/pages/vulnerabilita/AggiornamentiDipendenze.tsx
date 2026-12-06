@@ -19,19 +19,22 @@ export function AggiornamentiDipendenze({ application = "" }: { application?: st
   const q = useQuery({ queryKey: ["vuln-dependency-updates", application], queryFn: () => campaignApi.dependencyUpdates(application), placeholderData: keepPreviousData });
   const [scelta, setApp] = useState("");
   const [soloDaGuardare, setSoloDaGuardare] = useState(false);
+  const [soloDaApprovare, setSoloDaApprovare] = useState(false);
   const all = useMemo(() => q.data?.items ?? [], [q.data]);
   const apps = useMemo(() => applicazioniAggiornamenti(all), [all]);
   // La scelta vale finché l'applicazione è nell'elenco (il filtro della pagina può toglierla).
   const app = apps.some((a) => (a.key || "-") === scelta) ? scelta : "";
   const xs = useMemo(() => {
     const per = ordinaAggiornamenti(aggiornamentiDi(all, app));
-    return soloDaGuardare ? per.filter((u) => u.risk !== "ok") : per;
-  }, [all, app, soloDaGuardare]);
+    return per.filter((u) => (!soloDaGuardare || u.risk !== "ok") && (!soloDaApprovare || u.state === "pending_approval"));
+  }, [all, app, soloDaGuardare, soloDaApprovare]);
+  const nDaApprovare = aggiornamentiDi(all, app).filter((u) => u.state === "pending_approval").length;
   const red = daGuardare(aggiornamentiDi(all, app));
   const title = tr("vulnerabilita.agg.titolo");
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title} data-testid="aggiornamenti-dipendenze">
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.agg.spiega")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.agg.stato.spiega")}</p>
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         <label className="flex min-w-[220px] flex-col gap-1">
           <span className="label text-muted">{tr("vulnerabilita.agg.filtro.applicazione")}</span>
@@ -48,8 +51,13 @@ export function AggiornamentiDipendenze({ application = "" }: { application?: st
           <input type="checkbox" className="size-4" checked={soloDaGuardare} onChange={(e) => setSoloDaGuardare(e.target.checked)} />
           {tr("vulnerabilita.agg.filtro.da_guardare")}
         </label>
+        <label className="flex items-center gap-2 pb-1.5 text-[13px]">
+          <input type="checkbox" className="size-4" checked={soloDaApprovare} onChange={(e) => setSoloDaApprovare(e.target.checked)} />
+          {tr("vulnerabilita.agg.filtro.da_approvare")}
+        </label>
         <span className="ml-auto flex flex-wrap items-baseline gap-x-3 pb-1.5 text-[12.5px] tabular" aria-live="polite">
           {q.data && <span>{tr("vulnerabilita.rnv.n_aggiornamenti", { count: aggiornamentiDi(all, app).length })}</span>}
+          {nDaApprovare > 0 && <span>{tr("vulnerabilita.agg.n_da_approvare", { count: nDaApprovare })}</span>}
           {red > 0 && <span className="font-semibold text-danger">{tr("vulnerabilita.rnv.da_guardare", { count: red })}</span>}
         </span>
       </div>

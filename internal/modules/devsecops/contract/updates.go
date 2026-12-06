@@ -31,13 +31,16 @@ type DependencyUpdates struct {
 // DependencyUpdate è un aggiornamento aperto. Ref è il nome del branch della pull request: lo
 // stesso che manda il CI, così lo stesso aggiornamento non compare due volte.
 type DependencyUpdate struct {
-	Ref        string              `json:"ref"`
-	Title      string              `json:"title,omitempty"`
-	URL        string              `json:"url,omitempty"`
-	UpdateType string              `json:"update_type,omitempty"` // patch | minor | major | digest | pin | lockfile | other
-	OpenedAt   time.Time           `json:"opened_at,omitzero"`
-	Automerge  bool                `json:"automerge,omitempty"`
-	Packages   []DependencyPackage `json:"packages"`
+	Ref        string `json:"ref"`
+	Title      string `json:"title,omitempty"`
+	URL        string `json:"url,omitempty"`
+	UpdateType string `json:"update_type,omitempty"` // patch | minor | major | digest | pin | lockfile | other
+	// State: open (predefinito: c'è la pull request) | pending_approval (trovato dal robot, la
+	// proposta si apre quando qualcuno la chiede dal suo cruscotto).
+	State     string              `json:"state,omitempty"`
+	OpenedAt  time.Time           `json:"opened_at,omitzero"`
+	Automerge bool                `json:"automerge,omitempty"`
+	Packages  []DependencyPackage `json:"packages"`
 }
 
 // DependencyPackage è un pacchetto toccato da un aggiornamento.

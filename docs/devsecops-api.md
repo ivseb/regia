@@ -220,7 +220,7 @@ Regia non scrive mai sul ramo principale: dove il repository è collegato a un c
 
 Il contratto neutro per gli aggiornamenti aperti dal robot (Renovate, Dependabot o altro): uno step del CI, o il robot stesso dopo il suo giro, manda **l'elenco completo** delle pull request di aggiornamento ancora aperte di un servizio. Quelle che non compaiono più si considerano chiuse. Regia le mostra nel dettaglio dell'applicazione con da quanto tempo aspettano, e in rosso quelle che toccano un pacchetto bloccato da una correzione in corso o che introducono un override.
 
-- `updates` (al massimo 300): ognuno con `ref` (obbligatorio: il ramo o il numero della pull request), `title`, `url`, `update_type` (`patch`, `minor`, `major`, `digest`, `pin`, `lockfile`, `other`), `opened_at`, `automerge`, `override` (la pull request aggiunge o cambia overrides/resolutions) e `packages` (`name`, `from`, `to`, `dep_type`). Un `dep_type` `overrides`, `resolutions` o `pnpm.overrides` conta come override anche senza il campo.
+- `updates` (al massimo 300): ognuno con `ref` (obbligatorio: il ramo o il numero della pull request), `title`, `url`, `update_type` (`patch`, `minor`, `major`, `digest`, `pin`, `lockfile`, `other`), `state` (`open`, predefinito: c'è la pull request; `pending_approval`: il robot l'ha trovato e la apre solo quando qualcuno la chiede dal suo cruscotto, con `dependencyDashboardApproval` di Renovate; un valore diverso è rifiutato con 422), `opened_at`, `automerge`, `override` (la pull request aggiunge o cambia overrides/resolutions) e `packages` (`name`, `from`, `to`, `dep_type`). Un `dep_type` `overrides`, `resolutions` o `pnpm.overrides` conta come override anche senza il campo.
 - `config` (facoltativo): `{path, content}` il file di configurazione del robot così com'è nel repository; Regia lo confronta con quello che genera.
 - Facoltativi: `engine` (per esempio `renovate`), `at`.
 
@@ -234,7 +234,7 @@ jq -n --arg repo "$CI_PROJECT_PATH" --rawfile cfg renovate.json \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
 ```
 
-Il riepilogo dice quanti aggiornamenti sono aperti e quanti da guardare. In Regia si vedono nella vista **Aggiornamenti** della pagina Vulnerabilità e nella sezione Renovate del dettaglio dell'applicazione.
+Per una voce `pending_approval` l'`url` è di solito l'issue del cruscotto del robot (Dependency Dashboard). Quando la pull request si apre basta rimandare la stessa voce (stesso `ref`) con `state: open`: resta lo stesso aggiornamento, con la data del primo avvistamento. Il riepilogo dice quanti aggiornamenti sono in attesa (compresi quelli da approvare, contati a parte), e quanti da guardare. Con regia-ci: `regia-ci updates --file aggiornamenti.json [--engine renovate] [--allow-empty]` (un array JSON di aggiornamenti; un array vuoto chiude tutti gli aperti e si invia solo con `--allow-empty`). In Regia si vedono nella vista **Aggiornamenti** della pagina Vulnerabilità e nella sezione Renovate del dettaglio dell'applicazione.
 
 #### Senza job nel CI: le PR dei robot lette dai connettori
 

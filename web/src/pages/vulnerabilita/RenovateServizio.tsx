@@ -77,18 +77,20 @@ const ROBOT: Record<string, string> = { renovate: "Renovate", dependabot: "Depen
  */
 export function Aggiornamento({ u, contesto = false }: { u: DependencyUpdate; contesto?: boolean }) {
   const red = u.risk !== "ok";
+  const inAttesa = u.state === "pending_approval";
   return (
-    <li className={`border-b border-hair py-2 pl-3 ${red ? "border-l-4 border-l-danger" : "border-l-4 border-l-transparent"}`} data-testid="aggiornamento" data-rischio={u.risk}>
+    <li className={`border-b border-hair py-2 pl-3 ${red ? "border-l-4 border-l-danger" : "border-l-4 border-l-transparent"}`} data-testid="aggiornamento" data-rischio={u.risk} data-stato={u.state}>
       {contesto && (
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="aggiornamento-contesto">
           {u.application_key ? <Link to="/e/$key" params={{ key: u.application_key }} search={{ scheda: "produzione" }}>{u.application ?? u.application_key}</Link>
             : <span>{tr("governance.vulnerabilities.senza_applicazione")}</span>}
           <span>· {u.service}</span>
-          <span>· {tr("vulnerabilita.agg.robot", { robot: nomeRobot(u.engine) })}</span>
+          <span>· {tr(inAttesa ? "vulnerabilita.agg.robot_trovata" : "vulnerabilita.agg.robot", { robot: nomeRobot(u.engine) })}</span>
         </span>
       )}
       <span className="flex flex-wrap items-baseline gap-x-2">
         {u.url ? <a href={u.url} target="_blank" rel="noreferrer" className="font-semibold">{u.title}</a> : <span className="font-semibold">{u.title}</span>}
+        <span className="text-[12px] font-semibold" data-testid="aggiornamento-stato">{tr(inAttesa ? "vulnerabilita.agg.stato.da_approvare" : "vulnerabilita.agg.stato.aperta")}</span>
         <span className="text-[12px] text-muted">{tr(`vulnerabilita.rnv.tipo.${u.update_type}` as "vulnerabilita.rnv.tipo.other")}</span>
         {u.automerge && <span className="text-[12px] text-muted">· {tr("vulnerabilita.rnv.si_unisce_da_se")}</span>}
         <span className="ml-auto text-[12px] text-muted tabular">{tr("vulnerabilita.rnv.aperto_da", { count: u.days })}</span>
@@ -120,6 +122,7 @@ function Aggiornamenti({ v }: { v: RenovateServiceView }) {
       </span>
       {xs.length === 0 ? <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.rnv.nessun_aggiornamento")}</p>
         : <ul className="m-0 flex list-none flex-col border-t border-hair p-0">{xs.map((u) => <Aggiornamento key={u.id} u={u} />)}</ul>}
+      {xs.some((u) => u.state === "pending_approval") && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.agg.stato.spiega")}</p>}
     </div>
   );
 }

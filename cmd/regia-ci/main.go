@@ -175,11 +175,12 @@ Comandi
   scan        lancia syft e grype e invia SBOM e vulnerabilità:  (--image IMG | --dir DIR | --file F | --sbom SBOM) [--allow-empty]
   check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped [--url U]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
-  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed]
+  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed] [--ref TESTO]
   gate        chiede il via libera al rilascio:  --environment prod [--change X]  (uscita 1 se bloccato)
   junit       invia i risultati dei test:  --file junit.xml [--environment ci] [--change X]
   commits     invia i commit letti da git:  [--since RIF]
   inventory   dichiara l'elenco completo dei servizi che il repository gestisce:  --file elenco.txt [--source NOME]
+  updates     invia l'elenco completo degli aggiornamenti delle dipendenze:  --file aggiornamenti.json [--engine renovate] [--allow-empty]
   op-status   dice a Regia a che punto è un'operazione avviata da lei:  --status running|succeeded|failed
   version     stampa la versione
   help        questo aiuto

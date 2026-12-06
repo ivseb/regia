@@ -265,6 +265,17 @@ func TestDeploy(t *testing.T) {
 	}
 }
 
+// deploy --ref: il riferimento lo sceglie chi chiama, con l'ambiente in fondo.
+func TestDeployConRef(t *testing.T) {
+	p := nuova(t, map[string]string{"REGIA_ENVIRONMENT": "prod"}, nil)
+	if c := p.a.run([]string{"deploy", "--ref", "casa-infra@abc123"}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	if got := campo(t, p.uno(t).Corpo, "external_ref"); got != "casa-infra@abc123#prod" {
+		t.Errorf("external_ref = %v", got)
+	}
+}
+
 func TestDeploySenzaAmbiente(t *testing.T) {
 	p := nuova(t, nil, nil)
 	if c := p.a.run([]string{"deploy"}); c != 2 || len(p.chiam) != 0 {
@@ -606,5 +617,41 @@ func TestInventory(t *testing.T) {
 	_ = os.WriteFile(vuoto, []byte("# niente\n\n"), 0o600)
 	if c := q.a.run([]string{"inventory", "--source", "casa-infra", "--file", vuoto}); c != 2 || len(q.chiam) != 0 {
 		t.Fatalf("elenco vuoto: uscita %d, invii %d", c, len(q.chiam))
+	}
+}
+
+// updates manda l'elenco completo così com'è; un elenco vuoto non si invia senza --allow-empty.
+func TestUpdates(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "aggiornamenti.json")
+	_ = os.WriteFile(file, []byte(`[{"ref":"renovate/express-5.x","title":"Update express","url":"https://git.example/issues/1","state":"pending_approval","update_type":"major","packages":[{"name":"express","from":"4.0.0","to":"5.0.0"}]},{"ref":"renovate/vite-6.x","state":"open","packages":[]}]`), 0o600)
+	p := nuova(t, nil, func(int, chiamata) (int, string) { return 202, `{"summary":"2 aggiornamenti in attesa"}` })
+	if c := p.a.run([]string{"updates", "--file", file}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	c := p.uno(t)
+	controlla(t, c, "/api/v1/devsecops/dependency-updates")
+	voci, _ := c.Corpo["updates"].([]any)
+	if campo(t, c.Corpo, "engine") != "renovate" || len(voci) != 2 || voci[0].(map[string]any)["state"] != "pending_approval" ||
+		campo(t, c.Corpo, "service", "name") == nil {
+		t.Errorf("corpo: %s", c.Grezzo)
+	}
+	if !strings.Contains(p.out.String(), "2 aggiornamenti in attesa") {
+		t.Errorf("uscita: %s", p.out)
+	}
+
+	vuoto := filepath.Join(dir, "vuoto.json")
+	_ = os.WriteFile(vuoto, []byte("[]"), 0o600)
+	q := nuova(t, nil, nil)
+	if c := q.a.run([]string{"updates", "--file", vuoto}); c != 2 || len(q.chiam) != 0 || !strings.Contains(q.err.String(), "--allow-empty") {
+		t.Fatalf("elenco vuoto: uscita %d, invii %d: %s", c, len(q.chiam), q.tutto())
+	}
+	r := nuova(t, nil, nil)
+	if c := r.a.run([]string{"updates", "--file", vuoto, "--allow-empty", "--engine", "dependabot"}); c != 0 {
+		t.Fatalf("con --allow-empty: uscita %d: %s", c, r.tutto())
+	}
+	cc := r.uno(t)
+	if l, ok := cc.Corpo["updates"].([]any); !ok || len(l) != 0 || campo(t, cc.Corpo, "engine") != "dependabot" {
+		t.Errorf("corpo: %s", cc.Grezzo)
 	}
 }

@@ -10,6 +10,7 @@ export default {
   "errors.validation.devsecops.renovate_config_too_big": "Il file di configurazione di Renovate è troppo grande.",
   "errors.validation.devsecops.updates_too_many": "Al massimo {max} aggiornamenti per invio.",
   "errors.validation.devsecops.update_ref": "Aggiornamento {item}: serve il riferimento (il ramo o il numero della pull request).",
+  "errors.validation.devsecops.update_state": "Aggiornamento {item}: lo stato «{state}» non è valido (open o pending_approval).",
   "errors.validation.devsecops.recipe_strategy": "Strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove).",
   "errors.validation.devsecops.recipe_parent": "Per una dipendenza indiretta indica il padre che la include.",
   "errors.validation.devsecops.campaign_subject": "Indica la CVE o il pacchetto vulnerabile.",

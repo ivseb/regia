@@ -15,7 +15,7 @@ func (a *app) comandi() map[string]func([]string) int {
 	return map[string]func([]string) int{
 		"info": a.cmdInfo, "sbom": a.cmdSBOM, "vuln": a.cmdVuln, "scan": a.cmdScan, "check": a.cmdCheck,
 		"release": a.cmdRelease, "deploy": a.cmdDeploy, "gate": a.cmdGate, "junit": a.cmdJUnit,
-		"commits": a.cmdCommits, "op-status": a.cmdOpStatus, "inventory": a.cmdInventory,
+		"commits": a.cmdCommits, "op-status": a.cmdOpStatus, "inventory": a.cmdInventory, "updates": a.cmdUpdates,
 	}
 }
 
@@ -440,6 +440,7 @@ func (a *app) cmdDeploy(args []string) int {
 	fs := a.nuovoFlagSet("deploy", true)
 	stato := fs.String("status", "succeeded", "")
 	digest := fs.String("digest", "", "")
+	rif := fs.String("ref", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -465,7 +466,12 @@ func (a *app) cmdDeploy(args []string) int {
 		"status": *stato, "source": "deploy", "at": a.adesso()}
 	// Regia riconosce un deploy dal suo external_ref: senza l'ambiente due deploy dello stesso
 	// run (prod e demo) si sovrascriverebbero.
-	if a.amb.Esecuzione != "" {
+	// Con --ref il riferimento lo sceglie chi chiama: lo stesso deploy dichiarato più volte
+	// (fuori da una CI, o da un'esecuzione ripetuta) non crea doppioni.
+	switch {
+	case *rif != "":
+		corpo["external_ref"] = *rif + "#" + amb
+	case a.amb.Esecuzione != "":
 		corpo["external_ref"] = a.amb.Esecuzione + "#" + amb
 	}
 	if *digest != "" {
@@ -712,6 +718,43 @@ func (a *app) cmdOpStatus(args []string) int {
 }
 
 // --- inventory ---------------------------------------------------------------------------
+
+// cmdUpdates manda a Regia l'elenco COMPLETO degli aggiornamenti delle dipendenze del servizio
+// (le pull request aperte dal robot e, con dependencyDashboardApproval, quelle ancora da
+// approvare: state pending_approval). Il file è un array JSON con i campi del contratto, passati
+// così come sono. Regia chiude gli aggiornamenti che mancano: un array vuoto chiude tutti
+// quelli aperti, e si invia solo con --allow-empty.
+func (a *app) cmdUpdates(args []string) int {
+	fs := a.nuovoFlagSet("updates", true)
+	file := fs.String("file", "", "")
+	motore := fs.String("engine", "renovate", "")
+	vuoto := fs.Bool("allow-empty", false, "")
+	if ok, u := a.parse(fs, args); !ok {
+		return u
+	}
+	dati, err := leggi(a, *file)
+	if err != nil {
+		return 2
+	}
+	var voci []json.RawMessage
+	if err := json.Unmarshal(dati, &voci); err != nil {
+		a.errore("%s deve essere un array JSON di aggiornamenti: %v", *file, err)
+		return 2
+	}
+	if len(voci) == 0 && !*vuoto {
+		a.errore("l'elenco in %s è vuoto: non invio niente, perché Regia chiuderebbe tutti gli aggiornamenti aperti del servizio. Se non ce ne sono davvero, aggiungi --allow-empty.", *file)
+		return 2
+	}
+	if voci == nil {
+		voci = []json.RawMessage{}
+	}
+	svc, err := a.servizio()
+	if err != nil {
+		return 2
+	}
+	return a.manda("/api/v1/devsecops/dependency-updates", map[string]any{"format": formato, "service": svc, "engine": *motore,
+		"at": a.adesso(), "updates": voci}, false)
+}
 
 // cmdInventory dichiara a Regia l'elenco completo dei servizi che un repository gestisce (un
 // repository infrastrutturale, GitOps, un monorepo di deploy). Regia tiene l'elenco allineato:

@@ -537,20 +537,23 @@ type DepPackage struct {
 
 // DependencyUpdate è un aggiornamento proposto dal robot e ancora aperto.
 type DependencyUpdate struct {
-	ID         string       `json:"id"`
-	ServiceID  string       `json:"service_id"`
-	Service    string       `json:"service"`
-	Ref        string       `json:"ref"`
-	Engine     string       `json:"engine"`
-	Title      string       `json:"title"`
-	URL        *string      `json:"url"`
-	UpdateType string       `json:"update_type"`
-	Packages   []DepPackage `json:"packages"`
-	Override   bool         `json:"override"`
-	Automerge  bool         `json:"automerge"`
-	OpenedAt   time.Time    `json:"opened_at"`
-	SeenAt     time.Time    `json:"seen_at"`
-	Days       int          `json:"days"`
+	ID         string  `json:"id"`
+	ServiceID  string  `json:"service_id"`
+	Service    string  `json:"service"`
+	Ref        string  `json:"ref"`
+	Engine     string  `json:"engine"`
+	Title      string  `json:"title"`
+	URL        *string `json:"url"`
+	UpdateType string  `json:"update_type"`
+	// State: open (c'è la pull request) o pending_approval (il robot l'ha trovato e la apre solo
+	// quando qualcuno la chiede dal suo cruscotto nel repository).
+	State     string       `json:"state"`
+	Packages  []DepPackage `json:"packages"`
+	Override  bool         `json:"override"`
+	Automerge bool         `json:"automerge"`
+	OpenedAt  time.Time    `json:"opened_at"`
+	SeenAt    time.Time    `json:"seen_at"`
+	Days      int          `json:"days"`
 	// Locked: i pacchetti bloccati da una correzione in corso che l'aggiornamento tocca, con la correzione.
 	Locked []FixLock `json:"locked"`
 	// Risk: ok, locked (litiga con una correzione in corso), override (introduce un override).
@@ -566,7 +569,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select u.id::text, u.service_id::text, sv.name, ae.ref, ae.title, u.ref, u.engine, u.title, u.url, u.update_type, u.packages, u.override,
+	rows, err := tx.Query(ctx, `select u.id::text, u.service_id::text, sv.name, ae.ref, ae.title, u.ref, u.engine, u.title, u.url, u.update_type, u.state, u.packages, u.override,
 		u.automerge, u.opened_at, u.seen_at
 		from dependency_updates u join services sv on sv.tenant_id = u.tenant_id and sv.id = u.service_id
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
@@ -578,7 +581,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 	out := []DependencyUpdate{}
 	var u DependencyUpdate
 	var raw []byte
-	_, err = pgx.ForEachRow(rows, []any{&u.ID, &u.ServiceID, &u.Service, &u.ApplicationKey, &u.Application, &u.Ref, &u.Engine, &u.Title, &u.URL, &u.UpdateType, &raw, &u.Override, &u.Automerge,
+	_, err = pgx.ForEachRow(rows, []any{&u.ID, &u.ServiceID, &u.Service, &u.ApplicationKey, &u.Application, &u.Ref, &u.Engine, &u.Title, &u.URL, &u.UpdateType, &u.State, &raw, &u.Override, &u.Automerge,
 		&u.OpenedAt, &u.SeenAt}, func() error {
 		x := u
 		x.Packages = []DepPackage{}
@@ -817,19 +820,30 @@ type RepoConfigInput struct {
 
 // DependencyUpdateInput è un aggiornamento aperto.
 type DependencyUpdateInput struct {
-	Ref        string       `json:"ref"`
-	Title      string       `json:"title,omitempty"`
-	URL        string       `json:"url,omitempty"`
-	UpdateType string       `json:"update_type,omitempty"`
-	OpenedAt   time.Time    `json:"opened_at,omitempty"`
-	Automerge  bool         `json:"automerge,omitempty"`
-	Override   bool         `json:"override,omitempty"`
-	Packages   []DepPackage `json:"packages"`
+	Ref        string `json:"ref"`
+	Title      string `json:"title,omitempty"`
+	URL        string `json:"url,omitempty"`
+	UpdateType string `json:"update_type,omitempty"`
+	// State: open (predefinito) o pending_approval.
+	State     string       `json:"state,omitempty"`
+	OpenedAt  time.Time    `json:"opened_at,omitempty"`
+	Automerge bool         `json:"automerge,omitempty"`
+	Override  bool         `json:"override,omitempty"`
+	Packages  []DepPackage `json:"packages"`
 }
 
 const maxDependencyUpdates = 300
 
 var updateTypes = []string{"patch", "minor", "major", "digest", "pin", "lockfile", "other"}
+
+// Stati di un aggiornamento: open (pull request aperta) o pending_approval (trovato dal robot,
+// la proposta si apre quando qualcuno la chiede dal suo cruscotto).
+const (
+	UpdateOpen            = "open"
+	UpdatePendingApproval = "pending_approval"
+)
+
+var updateStates = []string{UpdateOpen, UpdatePendingApproval}
 
 // PushDependencyUpdates riceve gli aggiornamenti aperti di un servizio.
 func (s *Service) PushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DependencyUpdatesInput) (*Receipt, error) {
@@ -845,10 +859,10 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			"al massimo %d aggiornamenti per invio", maxDependencyUpdates)
 	}
 	type upd struct {
-		ref, title, url, kind string
-		opened                time.Time
-		automerge, override   bool
-		pkgs                  []DepPackage
+		ref, title, url, kind, state string
+		opened                       time.Time
+		automerge, override          bool
+		pkgs                         []DepPackage
 	}
 	at := in.At
 	if at.IsZero() {
@@ -871,7 +885,15 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 		if !slices.Contains(updateTypes, kind) {
 			kind = "other"
 		}
-		x := upd{ref: ref, title: clip(u.Title, 500), url: cleanURL(u.URL), kind: kind, opened: u.OpenedAt, automerge: u.Automerge, override: u.Override}
+		state := strings.ToLower(strings.TrimSpace(u.State))
+		if state == "" {
+			state = UpdateOpen
+		}
+		if !slices.Contains(updateStates, state) {
+			return nil, engine.InvalidParams("validation.devsecops.update_state", "updates", map[string]any{"item": i + 1, "state": clip(u.State, 40)},
+				"aggiornamento %d: lo stato %q non è valido (open o pending_approval)", i+1, clip(u.State, 40))
+		}
+		x := upd{ref: ref, title: clip(u.Title, 500), url: cleanURL(u.URL), kind: kind, state: state, opened: u.OpenedAt, automerge: u.Automerge, override: u.Override}
 		if x.opened.IsZero() {
 			x.opened = at
 		}
@@ -906,12 +928,12 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	refs := []string{}
 	for _, u := range ups {
 		raw, _ := json.Marshal(u.pkgs)
-		if _, err := tx.Exec(ctx, `insert into dependency_updates (tenant_id, service_id, ref, engine, title, url, update_type, packages, override, automerge, opened_at, seen_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		if _, err := tx.Exec(ctx, `insert into dependency_updates (tenant_id, service_id, ref, engine, title, url, update_type, state, packages, override, automerge, opened_at, seen_at)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $12, $7, $8, $9, $10, $11)
 			on conflict (tenant_id, service_id, ref) do update set engine = excluded.engine, title = excluded.title, url = excluded.url,
-			  update_type = excluded.update_type, packages = excluded.packages, override = excluded.override, automerge = excluded.automerge,
+			  update_type = excluded.update_type, state = excluded.state, packages = excluded.packages, override = excluded.override, automerge = excluded.automerge,
 			  opened_at = least(dependency_updates.opened_at, excluded.opened_at), seen_at = excluded.seen_at, closed_at = null`,
-			ref.ID, u.ref, engineName, u.title, nullable(u.url), u.kind, raw, u.override, u.automerge, u.opened, at); err != nil {
+			ref.ID, u.ref, engineName, u.title, nullable(u.url), u.kind, raw, u.override, u.automerge, u.opened, at, u.state); err != nil {
 			return nil, err
 		}
 		refs = append(refs, u.ref)
@@ -930,18 +952,21 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	if err != nil {
 		return nil, err
 	}
-	var risky int
+	var risky, pending int
 	for _, u := range open {
 		if u.Risk != "ok" {
 			risky++
 		}
+		if u.State == UpdatePendingApproval {
+			pending++
+		}
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.dependency_updates", "service", ref.ID, map[string]any{"service": ref.Name, "open": len(open),
-		"risky": risky, "config": in.Config != nil}); err != nil {
+		"pending_approval": pending, "risky": risky, "config": in.Config != nil}); err != nil {
 		return nil, err
 	}
 	rc := &Receipt{Kind: "dependency_updates", ID: ref.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Changed: true}
-	rc.Summary = fmt.Sprintf("%d aggiornamenti in attesa per %s, %d da guardare (toccano un pacchetto in correzione o introducono un override)", len(open), ref.Name, risky)
+	rc.Summary = fmt.Sprintf("%d aggiornamenti in attesa per %s (%d da approvare), %d da guardare (toccano un pacchetto in correzione o introducono un override)", len(open), ref.Name, pending, risky)
 	return rc, nil
 }
 

@@ -169,6 +169,8 @@ Un repository GitOps, Terraform o un monorepo di deploy non produce un artefatto
 1. per ogni servizio prepara una SBOM CycloneDX con i componenti e le versioni dichiarate (o la ricava dalle immagini) e la invia: `regia-ci scan --sbom app.cdx.json --service NOME --version-id VERSIONE`;
 2. dichiara l'elenco completo: `regia-ci inventory --source NOME-DEL-REPOSITORY --file elenco.txt` (un servizio per riga).
 
+Altri due aiuti per questi repository: `regia-ci updates --file aggiornamenti.json` manda l'elenco completo degli aggiornamenti delle dipendenze (anche quelli di Renovate ancora da approvare, `state: pending_approval`), e `regia-ci deploy --ref TESTO` dichiara lo stesso deploy più volte senza creare doppioni (Regia lo riconosce da `TESTO#ambiente` invece che dall'esecuzione).
+
 Con l'elenco Regia si tiene allineata da sola: un servizio aggiunto al repository compare, uno tolto si archivia, uno che torna si ripristina. Un elenco vuoto non si invia. Da sapere: partendo dalla sola versione dichiarata, il riconoscimento delle vulnerabilità dipende da quanto bene il nome del componente (il CPE) corrisponde al catalogo; conviene controllare servizio per servizio che cosa è coperto.
 
 ### Azioni avviate da Regia
