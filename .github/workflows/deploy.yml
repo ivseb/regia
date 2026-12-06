@@ -1,0 +1,241 @@
+name: deploy
+
+# Consegna continua dell'istanza di prova e della demo pubblica: quando su main sono verdi sia ci
+# sia e2e, il commit si compila una volta sola, il pacchetto si firma, si analizza (SBOM e
+# vulnerabilità, inviati a Regia) e si installa sui due ambienti; a ogni installazione riuscita
+# Regia riceve la dichiarazione del deploy con la stessa versione dell'analisi.
+#
+# L'installazione gira su un runner di casa (etichetta regia-casa) che può lanciare un solo comando
+# da root, e quel comando installa soltanto pacchetti firmati da questo workflow (segreto
+# DEPLOY_FIRMA). Il workflow parte da workflow_run, quindi il suo testo è sempre quello di main:
+# una pull request non può cambiarlo né usarlo.
+#
+# «Run workflow» (workflow_dispatch) rifà il giro sull'ultimo commit di main, se è verde.
+
+on:
+  workflow_run:
+    workflows: ["ci", "e2e"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  REGIA_URL: https://mytrack.sbhouse.it
+
+jobs:
+  cancello:
+    name: Main verde
+    if: >-
+      github.repository == 'ivseb/regia' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      vai: ${{ steps.verde.outputs.vai }}
+      sha: ${{ steps.verde.outputs.sha }}
+    steps:
+      - name: ci ed e2e verdi sull'ultimo commit di main
+        id: verde
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA_EVENTO: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          cima=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          sha=${SHA_EVENTO:-$cima}
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$sha" != "$cima" ]; then
+            echo "Su main c'è già un commit più recente (${cima:0:8}): lo installerà il suo giro."
+            echo "vai=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          for wf in ci.yml e2e.yml; do
+            esito=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?head_sha=$sha&event=push&per_page=1" \
+              --jq '.workflow_runs[0].conclusion // "in corso"')
+            echo "$wf su ${sha:0:8}: $esito"
+            if [ "$esito" != success ]; then echo "vai=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+          echo "vai=si" >> "$GITHUB_OUTPUT"
+
+  pacchetto:
+    name: Pacchetto firmato
+    needs: cancello
+    if: needs.cancello.outputs.vai == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      versione: ${{ steps.build.outputs.versione }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.cancello.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Interfaccia
+        run: make web
+      - name: Binario e script
+        id: build
+        run: |
+          set -euo pipefail
+          # La versione è quella di git describe senza la v: la stessa per binario, analisi e deploy.
+          versione=$(git describe --tags --always); versione=${versione#v}
+          commit=$(git rev-parse --short HEAD)
+          mkdir pacchetto
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia
+          tar -czf pacchetto/scripts.tgz scripts
+          {
+            echo "versione=$versione"
+            echo "commit=$commit"
+            echo "sha256 regia=$(sha256sum pacchetto/regia | cut -d' ' -f1)"
+            echo "sha256 scripts.tgz=$(sha256sum pacchetto/scripts.tgz | cut -d' ' -f1)"
+          } > pacchetto/MANIFEST
+          cat pacchetto/MANIFEST
+          echo "versione=$versione" >> "$GITHUB_OUTPUT"
+      - name: Firma
+        env:
+          DEPLOY_FIRMA: ${{ secrets.DEPLOY_FIRMA }}
+        run: |
+          set -euo pipefail
+          chiave=$(mktemp); trap 'rm -f "$chiave"' EXIT
+          printf '%s\n' "$DEPLOY_FIRMA" > "$chiave"
+          openssl pkeyutl -sign -inkey "$chiave" -rawin -in pacchetto/MANIFEST -out pacchetto/MANIFEST.sig
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacchetto
+          path: pacchetto/
+          retention-days: 7
+          if-no-files-found: error
+
+  analisi:
+    name: SBOM e vulnerabilità
+    needs: pacchetto
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacchetto
+          path: pacchetto
+      - name: Installa syft e grype
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b "$RUNNER_TEMP/bin"
+          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: SBOM e analisi del binario installato
+        env:
+          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
+        run: |
+          # Si analizza il binario che viene installato: i moduli Go che contiene davvero.
+          syft scan file:pacchetto/regia -o cyclonedx-json=sbom.cdx.json
+          grype sbom:sbom.cdx.json -o json --file grype.json
+          {
+            echo "### Vulnerabilità di regia $VERSIONE"
+            echo
+            echo "| Gravità | Quante |"
+            echo "|---|---|"
+            jq -r '[.matches[].vulnerability.severity] | group_by(.) | map("| \(.[0]) | \(length) |") | .[]' grype.json
+            echo
+            echo "Totale: $(jq '.matches | length' grype.json). Componenti nell'SBOM: $(jq '.components | length' sbom.cdx.json)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Invia a Regia
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
+        run: |
+          set -euo pipefail
+          svc=$(jq -nc --arg r "$GITHUB_REPOSITORY" '{name:"regia", repository:$r, provider:"github"}')
+          post() {
+            curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/$1" -H 'Content-Type: application/json' \
+              -H 'Content-Encoding: gzip' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+            echo
+          }
+          jq -nc --argjson s "$svc" --slurpfile d sbom.cdx.json --arg v "$VERSIONE" \
+            '{format:"regia.devsecops/v1", service:$s, version:$v, document:$d[0]}' | gzip | post sboms
+          jq -nc --argjson s "$svc" --slurpfile r grype.json --arg v "$VERSIONE" \
+            '{format:"regia.devsecops/v1", service:$s, version:$v, scanner:"grype", scanned_at:(now | todate), report:$r[0]}' |
+            gzip | post vuln-reports
+
+  prova:
+    name: Istanza di prova
+    needs: pacchetto
+    runs-on: regia-casa
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacchetto
+          path: pacchetto
+      - name: Installa
+        run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
+
+  dichiara-prova:
+    name: Regia, deploy in prod
+    needs: [pacchetto, prova]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dichiara il deploy
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
+          AMBIENTE: prod
+        run: |
+          jq -nc --arg v "$VERSIONE" --arg e "$AMBIENTE" --arg r "$GITHUB_REPOSITORY" \
+            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{format:"regia.devsecops/v1", service:{name:"regia", repository:$r, provider:"github"}, environment:$e,
+              version:$v, status:"succeeded", source:"deploy", external_ref:$x, at:(now | todate)}' |
+            curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/deployments" -H 'Content-Type: application/json' \
+              -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+
+  demo:
+    name: Demo pubblica
+    needs: [pacchetto, prova]
+    runs-on: regia-casa
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacchetto
+          path: pacchetto
+      - name: Installa
+        run: sudo /usr/local/sbin/regia-installa demo "$PWD/pacchetto"
+
+  dichiara-demo:
+    name: Regia, deploy in demo
+    needs: [pacchetto, demo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dichiara il deploy
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
+          AMBIENTE: demo
+        run: |
+          jq -nc --arg v "$VERSIONE" --arg e "$AMBIENTE" --arg r "$GITHUB_REPOSITORY" \
+            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{format:"regia.devsecops/v1", service:{name:"regia", repository:$r, provider:"github"}, environment:$e,
+              version:$v, status:"succeeded", source:"deploy", external_ref:$x, at:(now | todate)}' |
+            curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/deployments" -H 'Content-Type: application/json' \
+              -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
