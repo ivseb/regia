@@ -14,6 +14,7 @@ import { tr, type Key } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { PREP_STEPS, paginaIntegrazione, prepareApi, riepilogo, type PrepApp, type PrepFacts, type PrepService, type PrepState, type PrepStep, type PrepStepKey, type PrepView } from "../../prepareApi";
 import { day } from "./parti";
+import { PezzoPipeline } from "./PezzoPipeline";
 import { OP_KIND_NAME } from "./Operazioni";
 import { AmbientiERami, statoAmbienti } from "./AmbientiERami";
 import { dsoApi, type Config } from "../../devsecopsApi";
@@ -26,14 +27,6 @@ const KIND_NAME: Record<string, string> = { github: "GitHub", gitea: "Gitea", gi
 export function nomePasso(k: PrepStepKey | ""): string {
   return k ? tr(`prepara.passo.${k}`) : "";
 }
-
-// Esempio del job settimanale (comandi, non testo dell'interfaccia).
-const ESEMPIO_SETTIMANALE = `grype "$IMAGE" -o json > grype.json
-jq -n --slurpfile r grype.json --arg s "$SERVICE" --arg v "$VERSION" \\
-  '{format:"regia.devsecops/v1", service:{name:$s}, version:$v, scanner:"grype",
-    scanned_at:(now|todate), report:$r[0]}' \\
-| curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/vuln-reports" \\
-  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-`; // i18n-ok: comandi
 
 /** Lo stato di un passo: un quadratino colorato e la parola. */
 function Stato({ state }: { state: PrepState }) {
@@ -128,7 +121,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
 type TecKey = "integrazione" | "repository" | "associazione" | "profilo" | "legge" | "ultimo_rilascio" | "ricevuti" | "ultima_scansione" | "ultima_periodica" | "rescan" | "prepare_fix" | "renovate" | "pull_request" | "letto" | "dependabot";
 
 /** I dati tecnici dietro un passo, ripiegati. */
-function Tecnici({ s, f }: { s: PrepStep; f: PrepFacts }) {
+function Tecnici({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: string }) {
   const yes = (b: boolean) => tr(b ? "prepara.tec.si" : "prepara.tec.no");
   const legge = [f.profile_reads_sbom && tr("prepara.tec.legge_sbom"), f.profile_reads_vulns && tr("prepara.tec.legge_scansione")].filter(Boolean).join(", ");
   const rows: [string, ReactNode][] = [];
@@ -174,8 +167,7 @@ function Tecnici({ s, f }: { s: PrepStep; f: PrepFacts }) {
       {s.key === "weekly_scan" && (
         <div className="mt-2 flex flex-col gap-1.5">
           <p className="m-0 text-muted">{tr("prepara.tec.periodica_spiega")}</p>
-          <p className="m-0 text-muted">{tr("prepara.tec.esempio")}</p>
-          <pre className="m-0 overflow-x-auto border border-hair px-2 py-1.5 font-mono text-[11.5px]">{ESEMPIO_SETTIMANALE}</pre>
+          <PezzoPipeline kind={f.integration_kind} servizio={servizio} />
         </div>
       )}
     </details>
@@ -198,7 +190,7 @@ function Passo({ app, s, n, v }: { app: PrepApp; s: PrepStep; n: number; v: Prep
         {s.service && s.state !== "done" && <> {tr("prepara.nel_servizio", { service: s.service })}</>}
       </p>
       <Azione app={app} s={s} v={v} />
-      <Tecnici s={s} f={f} />
+      <Tecnici s={s} f={f} servizio={servizioDel(app, s).name} />
     </li>
   );
 }

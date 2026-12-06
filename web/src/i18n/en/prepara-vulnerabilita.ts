@@ -118,7 +118,6 @@ export default {
   "prepara.tec.si": "yes",
   "prepara.tec.no": "no",
   "prepara.tec.mai": "never",
-  "prepara.tec.esempio": "Example for the weekly job: with the token in REGIA_TOKEN, scan the production image and send the report. CI decides the schedule (for example every Monday).",
   "prepara.tec.periodica_spiega": "A scan counts as weekly when it was taken more than 12 hours after the release of the same version.",
 
   "prepara.per_servizio": "Detail by service",
@@ -129,4 +128,15 @@ export default {
   "prepara.apri_passi": "show the steps",
   "prepara.chiudi_passi": "hide the steps",
   "prepara.col.servizio": "Service",
+
+  "prepara.pezzo.titolo": "The snippet to paste into your pipeline",
+  "prepara.pezzo.intro": "The same command (regia-ci scan) sends SBOM and vulnerabilities to Regia: it works both at release and for the weekly scan, whose schedule is up to your CI (for example every Monday).",
+  "prepara.pezzo.sistema": "CI system",
+  "prepara.pezzo.sistema.altro": "Other (with Docker)",
+  "prepara.pezzo.sistema.curl": "curl and jq",
+  "prepara.pezzo.copia": "Copy",
+  "prepara.pezzo.copiato": "Copied to the clipboard",
+  "prepara.pezzo.non_provato": "Written following the {sistema} documentation: if something does not add up, “regia-ci info” tells you what it recognised.",
+  "prepara.pezzo.token": "Create the token from Profile → API tokens, with the “Send pipeline data” permission: store it in your system's REGIA_TOKEN secret, never in the file.",
+  "prepara.pezzo.guida": "The full pipeline guide",
 } satisfies Translation<typeof it>;

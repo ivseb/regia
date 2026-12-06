@@ -5,7 +5,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "./fixtures";
-import { reteFerma } from "./fixtures";
+import { reteFerma, scegli } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -78,7 +78,7 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   const tecnici = settimanale.locator("details").first();
   await expect(tecnici).not.toHaveAttribute("open", /.*/);
   await tecnici.locator("summary").click();
-  await expect(tecnici).toContainText("/api/v1/devsecops/vuln-reports");
+  await expect(tecnici.getByTestId("pezzo-codice")).toContainText("scan --dir .");
 
   await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="prepara-vulnerabilita"]'), "accessibilità della pagina").toEqual([]);
@@ -86,4 +86,40 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   // --- Il pulsante del passo porta alla pagina dei token personali.
   await settimanale.getByRole("link", { name: "Crea il token per il CI" }).click();
   await expect(page).toHaveURL(/\/profilo$/);
+});
+
+test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema e non mostra il token", async ({ page, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
+  const code = `PZ${tag}`;
+  const name = uniq("Magazzino");
+  const svc = `magazzino-${tag.toLowerCase()}`;
+
+  // --- Dati: un'applicazione con un servizio rilasciato (scansione settimanale da fare).
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  const imp = await call<{ created: number }>(req, "POST", "/api/v1/architecture/applications/import", {
+    csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};media;no;nessuno;Team ${code};\n`,
+  });
+  expect(imp.created, "applicazione importata").toBe(1);
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  const service = { name: svc, repository: `shop/${svc}`, application: code };
+  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+  await ci.dispose();
+
+  // --- I dettagli tecnici del passo settimanale, il sistema GitLab CI.
+  await login(page, "admin");
+  await page.goto("/devsecops/vulnerabilita/prepara");
+  const app = page.getByTestId("prepara-app").filter({ hasText: name });
+  if (!(await app.locator('[data-passo="weekly_scan"]').isVisible())) await app.getByTestId("prepara-apri").click();
+  const passo = app.locator('[data-passo="weekly_scan"]');
+  await passo.locator("details").first().locator("summary").click();
+  await scegli(passo.getByLabel("Sistema di CI"), "GitLab CI");
+  const codice = passo.getByTestId("pezzo-codice");
+  await expect(codice).toContainText("regia.gitlab-ci.yml");
+  await expect(codice).toContainText(".regia-scan");
+  await expect(codice).toContainText(new URL(baseURL!).origin);
+  await expect(codice).toContainText(svc);
+  await expect(codice).not.toContainText(/REGIA_TOKEN\s*[:=]\s*[^\s#]/);
+  await expect(passo.getByTestId("pezzo-copia")).toBeVisible();
 });
