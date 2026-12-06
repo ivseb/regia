@@ -386,7 +386,7 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 		}
 		// Servizi DevSecOps dell'applicazione.
 		rows, err := tx.Query(ctx, `select id, name, coalesce(provider, ''), coalesce(repository, '') from services
-			where application_element_id = $1 order by lower(name)`, root.ID)
+			where archived_at is null and application_element_id = $1 order by lower(name)`, root.ID)
 		if err != nil {
 			return nil, err
 		}

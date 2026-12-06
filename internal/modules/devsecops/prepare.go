@@ -214,14 +214,14 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		  select ae.id, ae.ref, ae.title, a.owner_team_id, a.criticality from elements ae
 		  join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
 		  left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-		  where ae.deleted_at is null and exists (select 1 from services s where s.tenant_id = ae.tenant_id and s.application_element_id = ae.id)
+		  where ae.deleted_at is null and exists (select 1 from services s where s.tenant_id = ae.tenant_id and s.application_element_id = ae.id and s.archived_at is null)
 		    and ($1 = '' or ($1 = 'none' and a.owner_team_id is null) or a.owner_team_id::text = $1)
 		  order by lower(ae.title), ae.id limit $2)
 		select ap.id::text, ap.ref, ap.title, t.id::text, t.name, ap.criticality,
 		  sv.id::text, sv.name, coalesce(sv.repository, ''), coalesce(sv.provider, ''),
 		  cr.integration_id::text, coalesce(cr.full_name, ''), coalesce(cr.mapping_status, '')
 		from apps ap
-		join services sv on sv.application_element_id = ap.id
+		join services sv on sv.application_element_id = ap.id and sv.archived_at is null
 		left join teams t on t.id = ap.owner_team_id
 		left join lateral (select r.integration_id, r.full_name, r.mapping_status from connector_repositories r
 		  join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind in ('github', 'gitea', 'gitlab')

@@ -213,6 +213,8 @@ export type ConfigService = {
   mapping_source: "pipeline" | "manual" | null;
   first_seen_at: string | null;
   last_seen_at: string | null;
+  archived_at: string | null;
+  archived_note: string | null;
 };
 export type Config = {
   settings: Settings;
@@ -234,6 +236,8 @@ export const dsoApi = {
   branches: () => call<Branches>("GET", "/devsecops/config/branches"),
   saveBranches: (durable_branches: string[]) => call<Branches>("PUT", "/devsecops/config/branches", { durable_branches }),
   mapService: (id: string, application: string) => call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { application }),
+  archiveService: (id: string, archived: boolean, note?: string) =>
+    call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { archived, note: note ?? "" }),
   createService: (name: string, application: string, repository?: string) =>
     call<ServiceHistory>("POST", "/devsecops/services", { format: "regia.devsecops/v1", name, application, repository }),
   updateChange: (id: string, body: { request?: string; number?: string }) => call<ChangeRef>("PATCH", `/devsecops/changes/${q(id)}`, body),

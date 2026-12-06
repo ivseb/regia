@@ -180,7 +180,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	}
 	// Servizi dell'applicazione sulla pipeline, se non indicato.
 	if len(g.svcIDs) == 0 {
-		rows, err := tx.Query(ctx, "select id::text, name from services where application_element_id = $1 and first_seen_at is not null order by name", g.appID)
+		rows, err := tx.Query(ctx, "select id::text, name from services where archived_at is null and application_element_id = $1 and first_seen_at is not null order by name", g.appID)
 		if err != nil {
 			return nil, err
 		}

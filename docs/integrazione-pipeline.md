@@ -162,6 +162,15 @@ Lo script [`ci/altri/regia.sh`](../ci/altri/regia.sh) lancia l'immagine passando
 ci/altri/regia.sh scan --dir .
 ```
 
+### 3.9 Repository infrastrutturali (molti servizi, nessun artefatto)
+
+Un repository GitOps, Terraform o un monorepo di deploy non produce un artefatto: installa e aggiorna molti servizi, spesso di terze parti. In Regia ogni servizio gestito diventa una riga, con le sue vulnerabilità. La pipeline del repository fa due cose a ogni giro (a ogni modifica e una volta al giorno, perché le vulnerabilità nuove escono senza commit):
+
+1. per ogni servizio prepara una SBOM CycloneDX con i componenti e le versioni dichiarate (o la ricava dalle immagini) e la invia: `regia-ci scan --sbom app.cdx.json --service NOME --version-id VERSIONE`;
+2. dichiara l'elenco completo: `regia-ci inventory --source NOME-DEL-REPOSITORY --file elenco.txt` (un servizio per riga).
+
+Con l'elenco Regia si tiene allineata da sola: un servizio aggiunto al repository compare, uno tolto si archivia, uno che torna si ripristina. Un elenco vuoto non si invia. Da sapere: partendo dalla sola versione dichiarata, il riconoscimento delle vulnerabilità dipende da quanto bene il nome del componente (il CPE) corrisponde al catalogo; conviene controllare servizio per servizio che cosa è coperto.
+
 ### Azioni avviate da Regia
 
 Regia sa avviare da sola solo GitHub Actions, Gitea Actions e GitLab CI (sezione 5). Negli esempi, il job «Rilancia l'analisi» riceve `REGIA_OPERATION`, chiama `op-status --status running`, poi `scan`, poi `op-status --status succeeded` o `failed`. Sugli altri sistemi lo stesso job serve se lo lanci tu a mano o da API.

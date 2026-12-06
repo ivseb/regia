@@ -49,7 +49,7 @@ const maxChangedElements = 1000
 // (vuota: solo il lavoro non ancora in produzione).
 func (s *Service) ChangesOf(ctx context.Context, tx pgx.Tx, appID, version string, now time.Time) (*AppChanges, error) {
 	out := &AppChanges{Services: []ServiceChanges{}, Files: map[string]int{}}
-	rows, err := tx.Query(ctx, `select id::text, name from services where application_element_id = $1 order by name`, appID)
+	rows, err := tx.Query(ctx, `select id::text, name from services where archived_at is null and application_element_id = $1 order by name`, appID)
 	if err != nil {
 		return nil, err
 	}

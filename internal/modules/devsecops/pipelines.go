@@ -157,7 +157,7 @@ func (s *Service) ApplicationPipelines(ctx context.Context, tx pgx.Tx, actor eng
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository from services s
-		where s.application_element_id = any($1::uuid[]) order by s.name`, appIDs)
+		where s.archived_at is null and s.application_element_id = any($1::uuid[]) order by s.name`, appIDs)
 	if err != nil {
 		return nil, err
 	}

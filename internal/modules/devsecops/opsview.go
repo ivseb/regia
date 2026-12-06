@@ -369,7 +369,7 @@ func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionV
 	}
 	rows, err = tx.Query(ctx, `select f.service_id::text, s.name, f.sha, f.error, f.checked_at,
 		exists (select 1 from ops_action_shas a where a.tenant_id = f.tenant_id and a.action_id = f.action_id and a.sha = f.sha)
-		from ops_file_states f join services s on s.tenant_id = f.tenant_id and s.id = f.service_id where f.action_id = $1
+		from ops_file_states f join services s on s.tenant_id = f.tenant_id and s.id = f.service_id and s.archived_at is null where f.action_id = $1
 		order by (f.sha <> '' and not exists (select 1 from ops_action_shas a where a.tenant_id = f.tenant_id and a.action_id = f.action_id and a.sha = f.sha)) desc,
 		  lower(s.name) limit 200`, v.ID)
 	if err != nil {

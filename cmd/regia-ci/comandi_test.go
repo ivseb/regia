@@ -545,3 +545,66 @@ func TestAiutoEVersione(t *testing.T) {
 		t.Errorf("comando sconosciuto: uscita %d", u)
 	}
 }
+
+// Con --sbom la SBOM è già pronta: syft non si lancia, grype sì, e si inviano entrambe.
+func TestScanSBOMPronta(t *testing.T) {
+	p := nuova(t, nil, nil)
+	file := filepath.Join(t.TempDir(), "app.cdx.json")
+	if err := os.WriteFile(file, []byte(`{"bomFormat":"CycloneDX","components":[{"name":"gitea","version":"1.22.0"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var lanciati []string
+	p.a.cerca = func(n string) (string, error) {
+		if n == "syft" {
+			return "", errors.New("assente")
+		}
+		return n, nil
+	}
+	p.a.esegui = func(nome string, args ...string) error {
+		lanciati = append(lanciati, nome+" "+strings.Join(args, " "))
+		for i, s := range args {
+			if s == "--file" {
+				_ = os.WriteFile(args[i+1], []byte(`{"matches":[]}`), 0o600)
+			}
+		}
+		return nil
+	}
+	if c := p.a.run([]string{"scan", "--sbom", file}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	if len(lanciati) != 1 || !strings.HasPrefix(lanciati[0], "grype sbom:"+file) {
+		t.Errorf("comandi lanciati: %q", lanciati)
+	}
+	if len(p.chiam) != 2 || p.chiam[0].Percorso != "/api/v1/devsecops/sboms" || p.chiam[1].Percorso != "/api/v1/devsecops/vuln-reports" {
+		t.Errorf("invii: %+v", p.chiam)
+	}
+}
+
+// inventory manda l'elenco completo dei servizi; un elenco vuoto non si invia.
+func TestInventory(t *testing.T) {
+	p := nuova(t, nil, func(n int, c chiamata) (int, string) {
+		return 200, `{"source":"casa-infra","declared":2,"created":["casa-gitea"],"restored":[],"archived":["casa-monitoring"]}`
+	})
+	dir := t.TempDir()
+	elenco := filepath.Join(dir, "elenco.tsv")
+	_ = os.WriteFile(elenco, []byte("# servizio\tversione\ncasa-gitea\t28.4.0\n\ncasa-traefik\t3.8.0\ncasa-gitea\t28.4.0\n"), 0o600)
+	if c := p.a.run([]string{"inventory", "--source", "casa-infra", "--file", elenco}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	c := p.uno(t)
+	controlla(t, c, "/api/v1/devsecops/service-inventories")
+	servizi, _ := c.Corpo["services"].([]any)
+	if campo(t, c.Corpo, "source") != "casa-infra" || len(servizi) != 2 || servizi[1].(map[string]any)["name"] != "casa-traefik" {
+		t.Errorf("corpo: %v", c.Corpo)
+	}
+	if !strings.Contains(p.out.String(), "archiviati perché non più dichiarati: casa-monitoring") || !strings.Contains(p.out.String(), "nuovi: casa-gitea") {
+		t.Errorf("uscita: %s", p.out)
+	}
+
+	q := nuova(t, nil, nil)
+	vuoto := filepath.Join(dir, "vuoto.tsv")
+	_ = os.WriteFile(vuoto, []byte("# niente\n\n"), 0o600)
+	if c := q.a.run([]string{"inventory", "--source", "casa-infra", "--file", vuoto}); c != 2 || len(q.chiam) != 0 {
+		t.Fatalf("elenco vuoto: uscita %d, invii %d", c, len(q.chiam))
+	}
+}

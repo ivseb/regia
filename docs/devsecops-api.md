@@ -42,6 +42,27 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/services" \
        "url":"https://git.azienda.it/digitale/clienti-api","application":"API-CLI"}'
 ```
 
+### Archivia o ripristina un servizio — `PATCH /api/v1/devsecops/services/{id}`
+
+Per togliere un servizio che non esiste più (nato da un nome sbagliato o da un repository dismesso). Serve chi può configurare DevSecOps, non il token della pipeline. Corpo: `{"archived": true, "note": "dismesso a novembre"}` (la nota è facoltativa); `{"archived": false}` ripristina; `{"application": "API-CLI"}` associa all'applicazione (si possono combinare).
+
+Archiviare non cancella nulla: il servizio sparisce dagli elenchi e dai conteggi correnti (matrice degli ambienti, vulnerabilità aperte, aggiornamenti delle dipendenze, azioni consentite, pipeline, aderenza, campagne, contesto dell'applicazione) e non si possono avviare azioni su di lui; rilasci, deploy, DORA e audit restano com'erano. Se la pipeline continua a inviare dati per quel nome, Regia li accetta e li registra come prima, ma il servizio **resta archiviato**: si ripristina solo a mano, e in Configurazione l'ultimo invio (`last_seen_at`) mostra che sta ancora scrivendo. Archiviazione e ripristino vanno nel registro di audit (`devsecops.service.archive`, `devsecops.service.restore`).
+
+### Inventario dichiarato — `POST /api/v1/devsecops/service-inventories`
+
+Per i repository che non producono un artefatto ma **gestiscono molti servizi**, spesso di terze parti: un repository infrastrutturale, GitOps, un monorepo di deploy. La pipeline manda ogni volta l'elenco **completo** dei servizi che il repository gestisce, e Regia lo tiene allineato:
+
+```json
+{"format": "regia.devsecops/v1", "source": "casa-infra",
+ "services": [{"name": "casa-gitea", "repository": "casa/casa-infra"}, {"name": "casa-traefik", "repository": "casa/casa-infra"}]}
+```
+
+- un servizio nuovo compare;
+- un servizio di quella fonte (`source`) che non è più nell'elenco si **archivia da solo**, con la nota «Non è più dichiarato nell'inventario»;
+- un servizio che torna nell'elenco si ripristina, con il suo storico.
+
+Regia tocca solo i servizi di quella fonte, mai gli altri, e non ripristina ciò che è stato archiviato a mano. Un elenco vuoto è rifiutato (422): quasi sempre è una pipeline che ha letto male, e archivierebbe tutto. La risposta dice che cosa è cambiato: `{"declared": 2, "created": [...], "restored": [...], "archived": [...]}`. Con regia-ci: `regia-ci inventory --source casa-infra --file elenco.txt` (un servizio per riga). SBOM e vulnerabilità di ogni servizio si inviano come sempre, per esempio con `regia-ci scan --sbom app.cdx.json --service casa-gitea --version-id 28.4.0` se la SBOM è un elenco di versioni dichiarate.
+
 ### Esito dei controlli — `POST /api/v1/devsecops/check-runs`
 
 Uno per commit ed esecuzione (`run_id`). `mode`: `off`, `warn`, `block`; `outcome`: `passed`, `failed`, `skipped`, `not_run`. Un controllo bloccante fallito ma saltato da una persona ha `skip`.

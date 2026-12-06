@@ -8,6 +8,7 @@ export default {
   "errors.validation.devsecops.ops_integration": "Choose the engine's integration.",
   "errors.validation.devsecops.ops_sha": "Write the full file SHA (40 or 64 hexadecimal characters).",
   "errors.validation.devsecops.ops_finding_closed": "The vulnerability no longer needs fixing.",
+  "errors.validation.devsecops.service_archived": "The service is archived: restore it in Configuration to start actions.",
   "errors.validation.devsecops.ops_no_action": "There is no allowed action of this type for this service.",
   "errors.validation.devsecops.ops_read_only": "Regia can only read here: the credential to start runs is missing.",
   "errors.validation.devsecops.ops_not_approved": "Security has not approved this action's file yet.",

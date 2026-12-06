@@ -307,6 +307,7 @@ func scanCampaign(row pgx.Row) (CampaignItem, *string, error) {
 const campaignFindingsSQL = `select f.id::text, f.service_id::text, f.stage, f.severity, f.due_at
 	from findings f
 	where f.service_id is not null and f.severity <> 'info'
+	  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)
 	  and ($1 = '' or f.cve = $1 or $1 = any(f.aliases))
 	  and ($2 = '' or lower(coalesce(f.package, '')) = lower($2))
 	  and (f.stage in ('open','taken','in_progress','resolved','exception','not_affected')

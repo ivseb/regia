@@ -478,7 +478,7 @@ func actionFor(ctx context.Context, tx pgx.Tx, kind, provider string) (string, e
 // servicesFor sono i servizi su cui vale un'azione: con il repository e il motore giusto.
 func servicesFor(ctx context.Context, tx pgx.Tx, engineName string, limit int) ([]opsService, error) {
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.repository, ''), coalesce(sv.provider, ''), sv.application_element_id::text
-		from services sv where coalesce(sv.repository, '') <> ''
+		from services sv where sv.archived_at is null and coalesce(sv.repository, '') <> ''
 		  and ($1 = 'simulated' or sv.provider is null or sv.provider = 'other' or sv.provider = $1)
 		order by lower(sv.name) limit $2`, engineName, limit)
 	if err != nil {
@@ -649,14 +649,18 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	if svcRef == "" {
 		return nil, engine.Required("service", "indica il servizio")
 	}
-	err := tx.QueryRow(ctx, `select id::text, name, coalesce(repository, ''), coalesce(provider, ''), application_element_id::text from services
+	var archived bool
+	err := tx.QueryRow(ctx, `select id::text, name, coalesce(repository, ''), coalesce(provider, ''), application_element_id::text, archived_at is not null from services
 		where id::text = $1 or lower(name) = lower($1) order by id::text = $1 desc limit 1`, svcRef).
-		Scan(&t.svc.ID, &t.svc.Name, &t.svc.Repository, &t.svc.Provider, &t.svc.AppID)
+		Scan(&t.svc.ID, &t.svc.Name, &t.svc.Repository, &t.svc.Provider, &t.svc.AppID, &archived)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if archived {
+		return nil, engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
 	}
 	via, ok, err := mayRun(ctx, tx, actor, scope, t.svc.AppID)
 	if err != nil {

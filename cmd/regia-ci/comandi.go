@@ -15,7 +15,7 @@ func (a *app) comandi() map[string]func([]string) int {
 	return map[string]func([]string) int{
 		"info": a.cmdInfo, "sbom": a.cmdSBOM, "vuln": a.cmdVuln, "scan": a.cmdScan, "check": a.cmdCheck,
 		"release": a.cmdRelease, "deploy": a.cmdDeploy, "gate": a.cmdGate, "junit": a.cmdJUnit,
-		"commits": a.cmdCommits, "op-status": a.cmdOpStatus,
+		"commits": a.cmdCommits, "op-status": a.cmdOpStatus, "inventory": a.cmdInventory,
 	}
 }
 
@@ -219,19 +219,20 @@ func (a *app) cmdScan(args []string) int {
 	img := fs.String("image", "", "")
 	dir := fs.String("dir", "", "")
 	file := fs.String("file", "", "")
+	pronta := fs.String("sbom", "", "")
 	ramo := fs.String("branch", "", "")
 	vuoto := fs.Bool("allow-empty", false, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
 	n := 0
-	for _, s := range []string{*img, *dir, *file} {
+	for _, s := range []string{*img, *dir, *file, *pronta} {
 		if s != "" {
 			n++
 		}
 	}
 	if n != 1 {
-		a.errore("scan vuole uno solo tra --image, --dir e --file.")
+		a.errore("scan vuole uno solo tra --image, --dir, --file e --sbom.")
 		return 2
 	}
 	v, err := a.versioneScelta()
@@ -251,7 +252,7 @@ func (a *app) cmdScan(args []string) int {
 		bersaglio = "registry:" + i
 	case *dir != "":
 		bersaglio = "dir:" + *dir
-	default:
+	case *file != "":
 		bersaglio = "file:" + *file
 	}
 	tmp, err := os.MkdirTemp("", "regia-ci-")
@@ -261,23 +262,35 @@ func (a *app) cmdScan(args []string) int {
 	}
 	defer os.RemoveAll(tmp)
 	sbom, grype := filepath.Join(tmp, "sbom.cdx.json"), filepath.Join(tmp, "grype.json")
+	// Con --sbom la SBOM c'è già (per esempio un inventario di versioni dichiarate): syft non serve.
+	if *pronta != "" {
+		sbom, bersaglio = *pronta, *pronta
+	}
 
 	if a.g.dry {
-		fmt.Fprintf(a.out, "[dry-run] syft scan %s -o cyclonedx-json=%s\n", bersaglio, sbom)
+		if *pronta == "" {
+			fmt.Fprintf(a.out, "[dry-run] syft scan %s -o cyclonedx-json=%s\n", bersaglio, sbom)
+		}
 		fmt.Fprintf(a.out, "[dry-run] grype sbom:%s -o json --file %s\n", sbom, grype)
 		fmt.Fprintln(a.out, "[dry-run] poi si inviano SBOM e vulnerabilità a Regia.")
 		return 0
 	}
-	for _, p := range []string{"syft", "grype"} {
+	strumenti := []string{"syft", "grype"}
+	if *pronta != "" {
+		strumenti = []string{"grype"}
+	}
+	for _, p := range strumenti {
 		if _, err := a.cerca(p); err != nil {
 			a.errore("%s non è nel PATH. Usa l'immagine ghcr.io/ivseb/regia-ci, che li contiene, oppure lancialo tu e invia i risultati con «regia-ci sbom» e «regia-ci vuln».", p)
 			return 2
 		}
 	}
-	fmt.Fprintf(a.err, "regia-ci: syft scan %s\n", bersaglio)
-	if err := a.esegui("syft", "scan", bersaglio, "-o", "cyclonedx-json="+sbom); err != nil {
-		a.errore("syft è fallito: %v", err)
-		return 2
+	if *pronta == "" {
+		fmt.Fprintf(a.err, "regia-ci: syft scan %s\n", bersaglio)
+		if err := a.esegui("syft", "scan", bersaglio, "-o", "cyclonedx-json="+sbom); err != nil {
+			a.errore("syft è fallito: %v", err)
+			return 2
+		}
 	}
 	fmt.Fprintln(a.err, "regia-ci: grype sbom:"+sbom)
 	if err := a.esegui("grype", "sbom:"+sbom, "-o", "json", "--file", grype); err != nil {
@@ -694,6 +707,83 @@ func (a *app) cmdOpStatus(args []string) int {
 	}
 	if r != nil {
 		fmt.Fprintf(a.out, "Regia: operazione %s «%s»\n", a.g.operazione, *stato)
+	}
+	return 0
+}
+
+// --- inventory ---------------------------------------------------------------------------
+
+// cmdInventory dichiara a Regia l'elenco completo dei servizi che un repository gestisce (un
+// repository infrastrutturale, GitOps, un monorepo di deploy). Regia tiene l'elenco allineato:
+// crea i nuovi, archivia quelli che non sono più dichiarati, ripristina quelli che tornano.
+// Il file ha un servizio per riga (conta la prima colonna; righe vuote e «#» si saltano).
+func (a *app) cmdInventory(args []string) int {
+	fs := a.nuovoFlagSet("inventory", true)
+	fonte := fs.String("source", "", "")
+	file := fs.String("file", "", "")
+	if ok, u := a.parse(fs, args); !ok {
+		return u
+	}
+	if *file == "" {
+		a.errore("inventory vuole --file con l'elenco dei servizi, uno per riga.")
+		return 2
+	}
+	f := primo(*fonte, a.amb.Repository)
+	if f == "" {
+		a.errore("non so come si chiama l'inventario: aggiungi --source (di solito il nome del repository).")
+		return 2
+	}
+	dati, err := leggi(a, *file)
+	if err != nil {
+		return 2
+	}
+	servizi, visti := []map[string]any{}, map[string]bool{}
+	for _, riga := range strings.Split(string(dati), "\n") {
+		nome := strings.TrimSpace(strings.SplitN(riga, "\t", 2)[0])
+		if nome == "" || strings.HasPrefix(nome, "#") || visti[strings.ToLower(nome)] {
+			continue
+		}
+		visti[strings.ToLower(nome)] = true
+		s := map[string]any{"name": nome}
+		if a.amb.Repository != "" {
+			s["repository"] = a.amb.Repository
+		}
+		if a.amb.Provider != "" {
+			s["provider"] = a.amb.Provider
+		}
+		if a.amb.RepoURL != "" {
+			s["url"] = a.amb.RepoURL
+		}
+		if a.g.applicazion != "" {
+			s["application"] = a.g.applicazion
+		}
+		servizi = append(servizi, s)
+	}
+	// Un elenco vuoto quasi sempre è un file letto male: Regia archivierebbe tutto. Non si invia.
+	if len(servizi) == 0 {
+		a.errore("l'elenco in %s è vuoto: non invio niente, perché Regia archivierebbe tutti i servizi di «%s».", *file, f)
+		return 2
+	}
+	r, err := a.inviaJSON("/api/v1/devsecops/service-inventories", map[string]any{"format": formato, "source": f, "services": servizi}, false)
+	if err != nil {
+		return 2
+	}
+	if r == nil {
+		return 0
+	}
+	var d struct {
+		Declared                    int
+		Created, Restored, Archived []string
+	}
+	_ = json.Unmarshal(r.Corpo, &d)
+	fmt.Fprintf(a.out, "Regia: inventario «%s», %d servizi dichiarati\n", f, d.Declared)
+	for _, v := range []struct {
+		che  string
+		nomi []string
+	}{{"nuovi", d.Created}, {"ripristinati", d.Restored}, {"archiviati perché non più dichiarati", d.Archived}} {
+		if len(v.nomi) > 0 {
+			fmt.Fprintf(a.out, "  %s: %s\n", v.che, strings.Join(v.nomi, ", "))
+		}
 	}
 	return 0
 }

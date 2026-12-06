@@ -123,7 +123,7 @@ func envServiceScope(team, application string, mine bool, member, q string, args
 		*args = append(*args, v)
 		return "$" + strconv.Itoa(len(*args))
 	}
-	cond := []string{"true"}
+	cond := []string{"sv.archived_at is null"}
 	switch {
 	case team == "none":
 		cond = append(cond, "a.owner_team_id is null")

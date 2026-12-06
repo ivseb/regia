@@ -104,7 +104,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		}
 	}
 
-	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository from services s where s.application_element_id = $1 order by s.name`, id)
+	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository from services s where s.archived_at is null and s.application_element_id = $1 order by s.name`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		err = tx.QueryRow(ctx, `select r.id::text, sv.name, r.version, en.name, en.is_production, r.released_at
 			from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-			where sv.application_element_id = $1 order by r.released_at desc, r.id limit 1`, id).
+			where sv.archived_at is null and sv.application_element_id = $1 order by r.released_at desc, r.id limit 1`, id).
 			Scan(&rel.ID, &rel.Service, &rel.Version, &rel.Environment, &rel.Production, &rel.At)
 		switch {
 		case err == nil:
@@ -128,7 +128,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		case !errors.Is(err, pgx.ErrNoRows):
 			return nil, err
 		}
-		prod, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select id from services where application_element_id = $1)")+`)
+		prod, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select id from services where archived_at is null and application_element_id = $1)")+`)
 			select sv.name, run.name, run.version, run.started_at from run
 			join services sv on sv.id = run.service_id where run.is_production
 			order by run.ordinal, sv.name`, id)
@@ -147,7 +147,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	}
 
 	err = tx.QueryRow(ctx, `select count(*) filter (where severity = 'critical')::int, count(*) filter (where severity = 'high')::int from findings f
-		where f.application_element_id = $1 and f.severity in ('critical', 'high') and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages, id).
+		where f.application_element_id = $1 and f.severity in ('critical', 'high') and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+findingNotArchived, id).
 		Scan(&out.Vulns.Critical, &out.Vulns.High)
 	return out, err
 }

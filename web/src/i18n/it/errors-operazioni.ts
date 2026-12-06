@@ -8,6 +8,7 @@ export default {
   "errors.validation.devsecops.ops_integration": "Scegli l'integrazione del motore.",
   "errors.validation.devsecops.ops_sha": "Scrivi lo SHA del file per intero (40 o 64 caratteri esadecimali).",
   "errors.validation.devsecops.ops_finding_closed": "La vulnerabilità non è più da correggere.",
+  "errors.validation.devsecops.service_archived": "Il servizio è archiviato: ripristinalo in Configurazione per avviare azioni.",
   "errors.validation.devsecops.ops_no_action": "Per questo servizio non c'è un'azione consentita di questo tipo.",
   "errors.validation.devsecops.ops_read_only": "Regia qui può solo leggere: manca la credenziale per avviare.",
   "errors.validation.devsecops.ops_not_approved": "La sicurezza non ha ancora approvato il file di questa azione.",

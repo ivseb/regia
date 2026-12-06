@@ -484,7 +484,7 @@ func resolveService(ctx context.Context, tx pgx.Tx, ref string) (*serviceInfo, e
 		from services sv
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 		left join ext_application a on a.tenant_id = sv.tenant_id and a.element_id = sv.application_element_id
-		where sv.id::text = $1 or lower(sv.name) = lower($1) or lower(coalesce(sv.repository, '')) = lower($1)
+		where sv.archived_at is null and (sv.id::text = $1 or lower(sv.name) = lower($1) or lower(coalesce(sv.repository, '')) = lower($1))
 		order by (sv.id::text = $1) desc, (lower(sv.name) = lower($1)) desc limit 1`, ref).
 		Scan(&si.ID, &si.Name, &si.Repository, &si.Provider, &si.AppID, &si.AppKey, &si.App, &si.Criticality)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -570,7 +570,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 		u.automerge, u.opened_at, u.seen_at
 		from dependency_updates u join services sv on sv.tenant_id = u.tenant_id and sv.id = u.service_id
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
-		where u.closed_at is null and u.service_id = any($1::uuid[]) order by u.opened_at, u.ref limit 500`, serviceIDs)
+		where sv.archived_at is null and u.closed_at is null and u.service_id = any($1::uuid[]) order by u.opened_at, u.ref limit 500`, serviceIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -952,7 +952,7 @@ func (s *Service) DependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, engine.ErrForbidden
 	}
 	rows, err := tx.Query(ctx, `select sv.id::text from services sv left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
-		where ($1 = '' or sv.application_element_id::text = $1 or ae.id = element_ref_id($1) or lower(coalesce(ae.ref, '')) = lower($1))
+		where sv.archived_at is null and ($1 = '' or sv.application_element_id::text = $1 or ae.id = element_ref_id($1) or lower(coalesce(ae.ref, '')) = lower($1))
 		  and ($2 = '' or sv.id::text = $2 or lower(sv.name) = lower($2))
 		  and exists (select 1 from dependency_updates u where u.tenant_id = sv.tenant_id and u.service_id = sv.id and u.closed_at is null)`,
 		strings.TrimSpace(application), strings.TrimSpace(service))

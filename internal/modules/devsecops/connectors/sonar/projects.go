@@ -214,7 +214,7 @@ func codeRefs(ctx context.Context, tx pgx.Tx) ([]codeRef, error) {
 	rows, err := tx.Query(ctx, `
 		select lower(sv.name), 'servizio', e.id, e.ref, e.title, coalesce(a.code, '')
 		from services sv
-		join elements e on e.tenant_id = sv.tenant_id and e.id = sv.application_element_id and e.deleted_at is null
+		join elements e on e.tenant_id = sv.tenant_id and e.id = sv.application_element_id and e.deleted_at is null and sv.archived_at is null
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		union all

@@ -32,6 +32,7 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("POST /api/v1/devsecops/services", inTenant(s.dsoPushService))
 	mux.HandleFunc("POST /api/v1/devsecops/check-runs", push(s.dsoPushCheckRun))
+	mux.HandleFunc("POST /api/v1/devsecops/service-inventories", push(s.dsoPushInventory))
 	mux.HandleFunc("POST /api/v1/devsecops/releases", push(s.dsoPushRelease))
 	mux.HandleFunc("POST /api/v1/devsecops/deployments", push(s.dsoPushDeployment))
 	mux.HandleFunc("POST /api/v1/devsecops/sboms", push(s.dsoPushSBOM))
@@ -165,6 +166,20 @@ func (s *Server) dsoPushCheckRun(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	s.pushJSON(w, r, p, func(tx pgx.Tx) (*devsecops.Receipt, error) {
 		return s.dso.PushCheckRun(r.Context(), tx, actorOf(r, p), in.CheckRun)
+	})
+}
+
+// dsoPushInventory riceve l'elenco completo dei servizi che una fonte dichiara di gestire.
+func (s *Server) dsoPushInventory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Format string `json:"format"`
+		devsecops.ServiceInventory
+	}
+	if !decodePush(w, r, &in, &in.Format) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.SyncInventory(r.Context(), tx, actorOf(r, p), in.ServiceInventory)
 	})
 }
 

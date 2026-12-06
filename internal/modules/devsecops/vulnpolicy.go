@@ -444,7 +444,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 	for i := range out.Apps {
 		err := tx.QueryRow(ctx, `select count(*) from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where f.stage in `+openStages+` and f.due_at < $2 and e.id = element_ref_id($1)`, out.Apps[i].Key, s.now()).Scan(&out.Apps[i].Now)
+			where f.stage in `+openStages+findingNotArchived+` and f.due_at < $2 and e.id = element_ref_id($1)`, out.Apps[i].Key, s.now()).Scan(&out.Apps[i].Now)
 		if err != nil {
 			return nil, err
 		}

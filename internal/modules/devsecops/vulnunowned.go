@@ -23,7 +23,7 @@ func (s *Service) Unowned(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*
 	}
 	var u UnownedVulns
 	if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where f.severity = 'critical')
-		from findings f where f.severity <> 'info' and f.assignee_id is null and f.stage in `+openStages).Scan(&u.Open, &u.Critical); err != nil {
+		from findings f where f.severity <> 'info' and f.assignee_id is null and f.stage in `+openStages+findingNotArchived).Scan(&u.Open, &u.Critical); err != nil {
 		return nil, err
 	}
 	if u.Open == 0 {

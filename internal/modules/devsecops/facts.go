@@ -17,7 +17,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	if err := s.doraFacts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, "select id::text, first_seen_at is not null from services where application_element_id = $1", el.ID)
+	rows, err := tx.Query(ctx, "select id::text, first_seen_at is not null from services where archived_at is null and application_element_id = $1", el.ID)
 	if err != nil {
 		return err
 	}

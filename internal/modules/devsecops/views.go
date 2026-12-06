@@ -276,7 +276,7 @@ func (s *Service) Panel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	if p.Applications, err = appsOf(ctx, tx, appIDs); err != nil {
 		return nil, err
 	}
-	rows, err := s.serviceRows(ctx, tx, "s.application_element_id = any($1)", st, appIDs)
+	rows, err := s.serviceRows(ctx, tx, "s.archived_at is null and s.application_element_id = any($1)", st, appIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -590,7 +590,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.serviceRows(ctx, tx, "true", st)
+	rows, err := s.serviceRows(ctx, tx, "s.archived_at is null", st)
 	if err != nil {
 		return nil, err
 	}
@@ -697,7 +697,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // prodCriticalIDs: gli id delle vulnerabilità critiche in produzione (vedi la definizione unica
 // in state.go), per contarle con gli stessi criteri nelle altre viste.
 func (s *Service) prodCriticalIDs(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, "select id::text from services")
+	rows, err := tx.Query(ctx, "select id::text from services where archived_at is null")
 	if err != nil {
 		return nil, err
 	}
@@ -751,7 +751,7 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 		       coalesce(a.supports_critical_function, false)
 		from rep join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
 		join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.severity = 'critical' and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+`
-		join services sv on sv.tenant_id = f.tenant_id and sv.id = rep.service_id
+		join services sv on sv.tenant_id = f.tenant_id and sv.id = rep.service_id and sv.archived_at is null
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 		left join spaces sp on sp.tenant_id = ae.tenant_id and sp.id = ae.space_id
 		left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id

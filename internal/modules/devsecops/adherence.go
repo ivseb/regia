@@ -186,8 +186,9 @@ func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []stri
 		                               else exists (select 1 from releases rl where rl.service_id = c.service_id and rl.commit = c.commit) end)
 		                   order by c.at desc limit 1) cr on true`
 	var sargs []any
+	sq += " where s.archived_at is null"
 	if only != nil {
-		sq += " where s.application_element_id = any($1)"
+		sq += " and s.application_element_id = any($1)"
 		sargs = append(sargs, only)
 	}
 	srows, err := tx.Query(ctx, sq+" order by s.name limit 6000", sargs...)

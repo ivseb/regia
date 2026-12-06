@@ -29,7 +29,7 @@ import {
 import { PageHeader, useMe } from "../shell";
 import { enterpriseOn } from "../modules";
 import { ModuleChip } from "../moduleIcon";
-import { Criticality, ErrorNote, SectionTitle, ago, Loading } from "../ui";
+import { Criticality, ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { useNarrow } from "./timeline";
 import { GateRecent } from "./GatePanel";
 import { tr } from "../i18n/core";
@@ -891,15 +891,23 @@ function ServicesConfig({ c }: { c: Config }) {
       qc.invalidateQueries({ queryKey: ["dso-panel"] });
     },
   });
-  const unmapped = c.services.filter((s) => !s.application_id).length;
+  const archive = useMutation({
+    mutationFn: ({ id, archived, note }: { id: string; archived: boolean; note?: string }) => dsoApi.archiveService(id, archived, note),
+    onSuccess: () => {
+      qc.invalidateQueries(); // sparisce da molti elenchi: matrice, vulnerabilità, azioni, pipeline
+    },
+  });
+  const active = c.services.filter((s) => !s.archived_at);
+  const archived = c.services.filter((s) => s.archived_at);
+  const unmapped = active.filter((s) => !s.application_id).length;
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionTitle aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.da_associare", { unmapped })}</span>}>{tr("governance.devsecops.servizi_e_applicazioni")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.devsecops.la_pipeline_dichiara_l_applicazione")}</p>
-      {c.services.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>}
+      {active.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
-        {c.services.map((s) => (
-          <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px]">
+        {active.map((s) => (
+          <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px_auto]">
             <span className="min-w-0">
               <span className="font-medium">{s.name}</span>
               {s.repository && <span className="block break-words font-mono text-[11.5px] text-muted">{s.repository}</span>}
@@ -914,11 +922,66 @@ function ServicesConfig({ c }: { c: Config }) {
               <option value="">{tr("governance.devsecops.nessuna_applicazione")}</option>
               {c.applications.map((a) => <option key={a.id} value={a.id}>{a.name}{a.code ? ` (${a.code})` : ""}</option>)}
             </Select>
+            {c.can_edit ? <ArchiveService s={s} pending={archive.isPending} onArchive={(note) => archive.mutate({ id: s.id, archived: true, note })} /> : <span />}
           </li>
         ))}
       </ul>
-      <ErrorNote error={map.error} />
+      {archived.length > 0 && (
+        <details className="border-t border-rule pt-2">
+          <summary className="cursor-pointer font-medium">{tr("governance.servizi.gruppo", { n: archived.length })}</summary>
+          <p className="m-0 mt-1 max-w-3xl text-[12.5px] text-muted">{tr("governance.servizi.gruppo_aiuto")}</p>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {archived.map((s) => (
+              <li key={s.id} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <span className="min-w-0">
+                  <span className="font-medium">{s.name}</span>
+                  {s.repository && <span className="block break-words font-mono text-[11.5px] text-muted">{s.repository}</span>}
+                </span>
+                <span className="text-[12.5px] text-muted">
+                  {s.archived_at && <span className="block">{tr("governance.servizi.archiviato_il", { date: date(s.archived_at) })}</span>}
+                  {s.archived_note && <span className="block">{tr("governance.servizi.nota_scritta", { note: s.archived_note })}</span>}
+                  <span className="block">
+                    {s.last_seen_at ? tr("governance.servizi.ultimo_invio", { date: date(s.last_seen_at) }) : tr("governance.servizi.nessun_invio")}
+                    {s.last_seen_at && s.archived_at && s.last_seen_at > s.archived_at && <> {tr("governance.servizi.ancora_attivo")}</>}
+                  </span>
+                </span>
+                {c.can_edit && (
+                  <button type="button" className="btn py-1.5" disabled={archive.isPending} onClick={() => archive.mutate({ id: s.id, archived: false })}>
+                    {tr("governance.servizi.ripristina")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <ErrorNote error={map.error ?? archive.error} />
     </section>
+  );
+}
+
+// «Archivia» chiede una nota facoltativa e la conferma; spiega cosa comporta.
+function ArchiveService({ s, pending, onArchive }: { s: Config["services"][number]; pending: boolean; onArchive: (note: string) => void }) {
+  const [ask, setAsk] = useState(false);
+  const [note, setNote] = useState("");
+  if (!ask) return <button type="button" className="btn py-1.5" onClick={() => setAsk(true)}>{tr("governance.servizi.archivia")}</button>;
+  return (
+    <form
+      className="col-span-full flex flex-col gap-1.5 border-l-2 border-accent bg-sel px-3 py-2 md:max-w-xl"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onArchive(note.trim());
+        setAsk(false);
+        setNote("");
+      }}
+    >
+      <span className="text-[12.5px] text-muted">{tr("governance.servizi.archivia_aiuto")}</span>
+      <input aria-label={tr("governance.servizi.nota_di", { name: s.name })} className="field py-1" maxLength={500} placeholder={tr("governance.servizi.nota")} value={note} onChange={(e) => setNote(e.target.value)} />
+      <span className="flex flex-wrap gap-2">
+        <button className="btn btn-primary py-1.5" disabled={pending}>{tr("governance.servizi.archivia_conferma")}</button>
+        <button type="button" className="btn py-1.5" onClick={() => setAsk(false)}>{tr("common.cancel")}</button>
+      </span>
+    </form>
   );
 }
 

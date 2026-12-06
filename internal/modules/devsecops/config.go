@@ -29,6 +29,8 @@ type ConfigService struct {
 	Mapping        *string    `json:"mapping_source"`
 	FirstSeen      *time.Time `json:"first_seen_at"`
 	LastSeen       *time.Time `json:"last_seen_at"`
+	ArchivedAt     *time.Time `json:"archived_at"`
+	ArchivedNote   *string    `json:"archived_note"`
 }
 
 // ConfigApp è un'applicazione proposta per l'associazione.
@@ -68,10 +70,10 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
-		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at
+		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at, s.archived_at, s.archived_note
 		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		order by (s.application_element_id is not null), s.name limit 2000`)
+		order by (s.archived_at is not null), (s.application_element_id is not null), s.name limit 2000`)
 	if err != nil {
 		return nil, err
 	}
@@ -216,9 +218,11 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 		"kind": in.Kind, "ignored": in.Ignored, "aliases": aliases})
 }
 
-// ServiceInput associa un servizio a un'applicazione (vuoto = nessuna).
+// ServiceInput associa un servizio a un'applicazione (vuoto = nessuna) e lo archivia o lo ripristina.
 type ServiceInput struct {
 	Application *string `json:"application"` // codice, chiave o id; "" toglie l'associazione
+	Archived    *bool   `json:"archived"`    // true archivia, false ripristina; assente non cambia
+	Note        string  `json:"note"`        // nota facoltativa dell'archiviazione o del ripristino
 }
 
 func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ServiceInput) (*ServiceView, error) {
@@ -226,11 +230,31 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.ErrForbidden
 	}
 	var cur *string
-	if err := tx.QueryRow(ctx, "select application_element_id::text from services where id::text = $1 for update", id).Scan(&cur); err != nil {
+	var archivedAt *time.Time
+	if err := tx.QueryRow(ctx, "select application_element_id::text, archived_at from services where id::text = $1 for update", id).Scan(&cur, &archivedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
+	}
+	if in.Archived != nil && *in.Archived != (archivedAt != nil) {
+		note := strings.TrimSpace(in.Note)
+		if len([]rune(note)) > 500 {
+			return nil, engine.Invalid("note", "la nota è troppo lunga (massimo 500 caratteri)")
+		}
+		action := "devsecops.service.restore"
+		if *in.Archived {
+			action = "devsecops.service.archive"
+			_, err := tx.Exec(ctx, "update services set archived_at = now(), archived_note = $2, archived_by_inventory = false where id::text = $1", id, nullable(note))
+			if err != nil {
+				return nil, err
+			}
+		} else if _, err := tx.Exec(ctx, "update services set archived_at = null, archived_note = null, archived_by_inventory = false where id::text = $1", id); err != nil {
+			return nil, err
+		}
+		if err := auditEvent(ctx, tx, actor, action, "service", id, map[string]any{"note": note}); err != nil {
+			return nil, err
+		}
 	}
 	if in.Application != nil {
 		app := ""

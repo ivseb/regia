@@ -93,6 +93,7 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		return "$" + strconv.Itoa(first+len(args)-1)
 	}
 	cond = append(cond, "f.severity <> 'info'")
+	cond = append(cond, "(sv.id is null or sv.archived_at is null)") // i servizi archiviati non contano più
 	if fl.Scoped {
 		apps := fl.Apps
 		if apps == nil {
@@ -177,6 +178,10 @@ func splitList(s string) []string {
 	}
 	return out
 }
+
+// findingNotArchived esclude le vulnerabilità di un servizio archiviato (alias f), per i contatori
+// che non passano da vulnFrom.
+const findingNotArchived = ` and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)`
 
 const vulnFrom = `
 	from findings f
@@ -800,7 +805,7 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	arows, err := tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
 		from findings f join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 		join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
-		where f.stage in `+openStages+` order by 3 limit 300`)
+		where f.stage in `+openStages+findingNotArchived+` order by 3 limit 300`)
 	if err != nil {
 		return nil, err
 	}

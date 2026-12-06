@@ -60,6 +60,8 @@ Regia può avviare nel CI due azioni, solo fuori produzione: **Rilancia l'analis
 
 I pulsanti compaiono nel dettaglio della vulnerabilità, nella vista per CVE, nelle campagne e nell'elenco dei servizi di DevSecOps. Li usano il team dell'applicazione, la sicurezza e il fornitore sulle applicazioni che gli sono affidate (dal portale del fornitore). La vista **Operazioni** tiene la cronologia: in verifica, in corso, riuscita, fallita, bloccata, respinta, con il motivo e il link all'esecuzione.
 
+Un servizio che non esiste più (per esempio un nome sbagliato che compare tra i file che Regia non è riuscita a leggere) si toglie da **Configurazione → DevSecOps → Servizi e applicazioni** con **Archivia**: sparisce da questa verifica e dagli altri elenchi, lo storico resta, e si può **Ripristinare** dal gruppo «Servizi archiviati». Se la pipeline continua a inviare dati, i dati si registrano e il servizio resta archiviato.
+
 La stessa richiesta ripetuta mentre è in corso, o poco dopo una riuscita, ritrova quella esistente. Oltre i limiti all'ora (per servizio e per organizzazione) la richiesta è respinta con il motivo.
 
 ## 4. Renovate governato

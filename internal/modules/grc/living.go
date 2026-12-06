@@ -258,7 +258,8 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 	out := map[string]float64{}
 	var crit, over int
 	if err := tx.QueryRow(ctx, `select count(*) filter (where severity = 'critical'), count(*) from findings
-		where application_element_id = any($1::uuid[]) and stage in ('open','taken','in_progress') and due_at is not null and due_at < $2`,
+		where application_element_id = any($1::uuid[]) and stage in ('open','taken','in_progress') and due_at is not null and due_at < $2
+		and not exists (select 1 from services sa where sa.tenant_id = findings.tenant_id and sa.id = findings.service_id and sa.archived_at is not null)`,
 		ids, now).Scan(&crit, &over); err != nil {
 		return nil, err
 	}
