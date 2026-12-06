@@ -1,0 +1,206 @@
+// Comando regia-ci: lo strumento che una pipeline di CI usa per parlare con Regia (SBOM,
+// vulnerabilità, controlli, rilasci, deploy, gate, test, commit, stato delle operazioni).
+// Solo libreria standard: ricopia i pochi campi del contratto (docs/devsecops-api.md) invece di
+// importare i pacchetti del repository, così resta minuscolo e si compila da solo.
+package main
+
+import (
+	"bytes"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+// version e commit si fissano alla compilazione con -ldflags -X.
+var (
+	version = "dev"
+	commit  = ""
+)
+
+// globali sono le impostazioni comuni a tutti i comandi: partono dalle variabili d'ambiente e i
+// flag, quando ci sono, vincono.
+type globali struct {
+	url         string // REGIA_URL
+	servizio    string // REGIA_SERVICE
+	applicazion string // REGIA_APPLICATION
+	versione    string // REGIA_VERSION
+	ambiente    string // REGIA_ENVIRONMENT
+	operazione  string // REGIA_OPERATION
+	dry         bool
+}
+
+type app struct {
+	out, err io.Writer
+	env      func(string) string
+	git      gitFn
+	esegui   func(nome string, args ...string) error // lancia un programma esterno (syft, grype)
+	cerca    func(nome string) (string, error)       // cerca un programma nel PATH
+	http     *http.Client
+	attese   []time.Duration // attese tra un tentativo e il successivo
+	ora      func() time.Time
+	g        globali
+	token    string
+	amb      Ambiente
+}
+
+func main() {
+	a := &app{
+		out: os.Stdout, err: os.Stderr, env: os.Getenv,
+		git:    gitLocale,
+		esegui: eseguiProgramma,
+		cerca:  exec.LookPath,
+		http:   &http.Client{Timeout: 60 * time.Second},
+		attese: []time.Duration{2 * time.Second, 6 * time.Second},
+		ora:    time.Now,
+	}
+	os.Exit(a.run(os.Args[1:]))
+}
+
+func gitLocale(args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	if err := cmd.Run(); err != nil {
+		return "", err
+	}
+	return strings.TrimRight(stdout.String(), "\r\n"), nil
+}
+
+func eseguiProgramma(nome string, args ...string) error {
+	cmd := exec.Command(nome, args...)
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	return cmd.Run()
+}
+
+// run è il comando intero: restituisce il codice di uscita (0 bene, 1 gate bloccato, 2 errore).
+func (a *app) run(args []string) int {
+	a.token = a.env("REGIA_TOKEN")
+	a.g = globali{
+		url: a.env("REGIA_URL"), servizio: a.env("REGIA_SERVICE"), applicazion: a.env("REGIA_APPLICATION"),
+		versione: a.env("REGIA_VERSION"), ambiente: a.env("REGIA_ENVIRONMENT"), operazione: a.env("REGIA_OPERATION"),
+	}
+	a.amb = riconosci(a.env, a.git)
+
+	fs := a.nuovoFlagSet("regia-ci", true)
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			a.aiuto()
+			return 0
+		}
+		return 2
+	}
+	resto := fs.Args()
+	if len(resto) == 0 {
+		a.aiuto()
+		return 2
+	}
+	cmd, resto := resto[0], resto[1:]
+	switch cmd {
+	case "help", "-h", "--help":
+		a.aiuto()
+		return 0
+	case "version":
+		fmt.Fprintf(a.out, "regia-ci %s\n", version)
+		return 0
+	}
+	fn, ok := a.comandi()[cmd]
+	if !ok {
+		a.errore("comando sconosciuto: %q. Lancia «regia-ci help» per l'elenco.", cmd)
+		return 2
+	}
+	return fn(resto)
+}
+
+// nuovoFlagSet registra i flag comuni. conURL: --url è l'indirizzo di Regia; nel comando check
+// --url è il collegamento del controllo, e per Regia resta --regia-url.
+func (a *app) nuovoFlagSet(nome string, conURL bool) *flag.FlagSet {
+	fs := flag.NewFlagSet(nome, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	if conURL {
+		fs.StringVar(&a.g.url, "url", a.g.url, "")
+	}
+	fs.StringVar(&a.g.url, "regia-url", a.g.url, "")
+	fs.StringVar(&a.g.servizio, "service", a.g.servizio, "")
+	fs.StringVar(&a.g.applicazion, "application", a.g.applicazion, "")
+	fs.StringVar(&a.g.versione, "version-id", a.g.versione, "")
+	fs.StringVar(&a.g.ambiente, "environment", a.g.ambiente, "")
+	fs.BoolVar(&a.g.dry, "dry-run", a.g.dry, "")
+	return fs
+}
+
+// parse legge i flag di un comando; restituisce false (e stampa l'errore) se sono sbagliati.
+func (a *app) parse(fs *flag.FlagSet, args []string) (ok bool, uscita int) {
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			a.aiuto()
+			return false, 0
+		}
+		a.errore("flag non valido: %v", err)
+		return false, 2
+	}
+	if fs.NArg() > 0 {
+		a.errore("argomento inatteso: %q", fs.Arg(0))
+		return false, 2
+	}
+	return true, 0
+}
+
+// errore stampa un errore su stderr, senza mai mostrare il token.
+func (a *app) errore(formato string, v ...any) {
+	fmt.Fprintln(a.err, "regia-ci: "+a.maschera(fmt.Sprintf(formato, v...)))
+}
+
+func (a *app) maschera(s string) string {
+	if a.token != "" {
+		s = strings.ReplaceAll(s, a.token, "***")
+	}
+	return s
+}
+
+func (a *app) aiuto() {
+	fmt.Fprint(a.out, `regia-ci: lo strumento della pipeline per parlare con Regia.
+
+Uso: regia-ci [opzioni] <comando> [opzioni del comando]
+
+Comandi
+  info        mostra cosa è stato riconosciuto (CI, repository, servizio, versione...); --json
+  sbom        invia una SBOM CycloneDX o SPDX:  --file sbom.cdx.json
+  vuln        invia il rapporto di grype o trivy:  --file grype.json [--scanner grype] [--environment e] [--branch b]
+  scan        lancia syft e grype e invia SBOM e vulnerabilità:  (--image IMG | --dir DIR | --file F)
+  check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped [--url U]
+  release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
+  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed]
+  gate        chiede il via libera al rilascio:  --environment prod [--change X]  (uscita 1 se bloccato)
+  junit       invia i risultati dei test:  --file junit.xml [--environment ci] [--change X]
+  commits     invia i commit letti da git:  [--since RIF]
+  op-status   dice a Regia a che punto è un'operazione avviata da lei:  --status running|succeeded|failed
+  version     stampa la versione
+  help        questo aiuto
+
+Configurazione (la variabile d'ambiente; il flag, se c'è, vince)
+  REGIA_URL          --url              indirizzo di Regia (anche --regia-url)
+  REGIA_TOKEN        (solo ambiente)    token API, mai da flag
+  REGIA_SERVICE      --service          servizio; predefinito il nome del repository
+  REGIA_APPLICATION  --application      codice o chiave dell'applicazione (facoltativo)
+  REGIA_VERSION      --version-id       versione; predefinita il tag senza la v, o git-<7 dello sha>
+  REGIA_ENVIRONMENT  --environment      ambiente (prod, staging...)
+  REGIA_OPERATION    (solo ambiente)    numero di una richiesta avviata da Regia (OP-12)
+
+Opzione globale
+  --dry-run   stampa metodo, indirizzo e corpo (i primi 2000 caratteri) senza chiamare Regia
+
+Uscita: 0 bene; 1 gate bloccato; 2 errore.
+
+Esempio
+  export REGIA_URL=https://regia.azienda.it REGIA_TOKEN=myt_...
+  regia-ci scan --image registry.azienda.it/clienti-api
+  regia-ci gate --environment prod --change CHG0045120 && ./deploy.sh
+  regia-ci deploy --environment prod
+`)
+}

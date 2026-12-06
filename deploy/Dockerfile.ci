@@ -1,0 +1,25 @@
+# Immagine per le pipeline di CI: regia-ci più syft e grype, per parlare con Regia senza curl e jq.
+# GitLab e Bitbucket vogliono una shell nell'immagine (c'è sh di alpine) e un ENTRYPOINT vuoto.
+#
+#   docker build -f deploy/Dockerfile.ci --build-arg VERSION=1.4.0 -t ghcr.io/ivseb/regia-ci .
+#
+# Il comando usa solo la libreria standard: servono soltanto go.mod e la sua cartella.
+
+FROM golang:1.26-alpine AS build
+ARG VERSION=dev
+WORKDIR /src
+COPY go.mod ./
+COPY cmd/regia-ci ./cmd/regia-ci
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/regia-ci ./cmd/regia-ci
+
+FROM alpine:3.24
+RUN apk add --no-cache ca-certificates git \
+ && git config --system --add safe.directory '*' \
+ && adduser -D -u 10001 regia
+COPY --from=anchore/syft:latest /syft /usr/local/bin/syft
+COPY --from=anchore/grype:latest /grype /usr/local/bin/grype
+COPY --from=build /out/regia-ci /usr/local/bin/regia-ci
+USER regia
+WORKDIR /home/regia
+ENTRYPOINT []
+CMD ["regia-ci", "help"]
