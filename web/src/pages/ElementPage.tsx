@@ -707,7 +707,18 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
   const me = useMe();
   switch (tab) {
     case "sintesi":
-      return el.type === "application" ? <Application360 detail={detail} onTab={onTab} /> : <RequestSummaryTab detail={detail} onTab={onTab} />;
+      if (el.type !== "application") return <RequestSummaryTab detail={detail} onTab={onTab} />;
+      // Software di terze parti: la sua scheda apre la sintesi, prima dei numeri grezzi.
+      return (
+        <>
+          {detail.application?.origin === "third_party" && moduleOn(me.data, "devsecops") && canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
+            <Suspense fallback={<Loading className="text-muted" />}>
+              <SchedaTerzeParti refKey={key} title={el.title} />
+            </Suspense>
+          )}
+          <Application360 detail={detail} onTab={onTab} />
+        </>
+      );
     case "progetti":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
@@ -763,11 +774,6 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             </Suspense>
           )}
           {detail.application && <ApplicationFacts app={detail.application} />}
-          {detail.application?.origin === "third_party" && moduleOn(me.data, "devsecops") && canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
-            <Suspense fallback={<Loading className="text-muted" />}>
-              <SchedaTerzeParti refKey={key} title={el.title} />
-            </Suspense>
-          )}
           {el.type === "test_case" && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <CaseSection refKey={key} />

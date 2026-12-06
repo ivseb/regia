@@ -79,7 +79,7 @@ type ThirdPartyPackage struct {
 	Count    int     `json:"count"`
 }
 
-// ThirdPartyGroup è un gruppo «dove sta»: product, os o libraries (con il sottotipo: pypi, golang…).
+// ThirdPartyGroup è un gruppo «dove sta»: product, bundled, os o libraries (con il sottotipo: pypi, golang…).
 type ThirdPartyGroup struct {
 	Key      string              `json:"key"`
 	Subtype  string              `json:"subtype,omitempty"`
@@ -122,14 +122,15 @@ const (
 // tpType è il tipo del purl del componente (pkg:<tipo>/…), minuscolo; nullo senza purl.
 const tpType = `lower(substring(c.purl from '^pkg:([^/@?#]+)'))`
 
-// tpKind è il «dove sta»: product (il prodotto stesso), os (pacchetti del sistema dentro
-// l'immagine) o libraries (librerie incluse). Senza purl decide il livello dello scanner; lo stesso
-// vale per pkg:generic, il purl che Regia inventa quando lo scanner non ne dà uno (vulns.go,
-// genericPURL): un pacchetto del sistema senza purl non è «il prodotto».
+// tpKind è il «dove sta»: product (il prodotto stesso, cioè i componenti dichiarati), bundled
+// (programmi inclusi nell'immagine: ffmpeg, nginx…), os (pacchetti del sistema dentro l'immagine)
+// o libraries (librerie incluse). Senza purl decide il livello dello scanner; lo stesso vale per
+// pkg:generic, il purl che Regia inventa quando lo scanner non ne dà uno (vulns.go, genericPURL):
+// un programma trovato nell'immagine non è «il prodotto».
 const tpKind = `case
 	when ` + tpType + ` in ('github','docker','oci') then 'product'
 	when ` + tpType + ` in ('deb','apk','rpm') then 'os'
-	when ` + tpType + ` is null or ` + tpType + ` = 'generic' then case when f.layer = 'image' then 'os' else 'product' end
+	when ` + tpType + ` is null or ` + tpType + ` = 'generic' then case when f.layer = 'image' then 'os' else 'bundled' end
 	else 'libraries' end`
 
 // tpSub è il sottotipo delle librerie; vuoto per gli altri gruppi.
@@ -258,7 +259,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rank := map[string]int{"product": 0, "os": 1, "libraries": 2}
+	rank := map[string]int{"product": 0, "bundled": 1, "os": 2, "libraries": 3}
 	slices.SortFunc(out.Groups, func(a, b ThirdPartyGroup) int {
 		if rank[a.Key] != rank[b.Key] {
 			return rank[a.Key] - rank[b.Key]

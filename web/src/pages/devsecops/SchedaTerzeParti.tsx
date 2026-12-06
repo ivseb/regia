@@ -208,7 +208,7 @@ function Pacchetti({ g }: { g: TPGroup }) {
 function Gruppo({ g }: { g: TPGroup }) {
   const title = titoloGruppo(g);
   return (
-    <details open={g.key === "product"} className="text-[13px]" data-testid={`terzeparti-gruppo-${g.key}${g.subtype ? `-${g.subtype}` : ""}`}>
+    <details open={g.key === "product" || g.key === "bundled"} className="text-[13px]" data-testid={`terzeparti-gruppo-${g.key}${g.subtype ? `-${g.subtype}` : ""}`}>
       <summary className="cursor-pointer">
         <span className="font-semibold">{title}</span>
         <span className="text-muted">: {sintesi(g)}</span>

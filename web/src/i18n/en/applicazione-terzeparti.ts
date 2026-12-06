@@ -44,6 +44,7 @@ export default {
   "applicazione.terzeparti.resta.senza_correzione": "no fix",
   "applicazione.terzeparti.resta.dove": "Where they are",
   "applicazione.terzeparti.resta.gruppo_product": "The product itself",
+  "applicazione.terzeparti.resta.gruppo_bundled": "Programs bundled in the image",
   "applicazione.terzeparti.resta.gruppo_os": "System packages inside the image",
   "applicazione.terzeparti.resta.gruppo_libraries": "Bundled libraries",
   "applicazione.terzeparti.resta.gruppo_libraries_tipo": "Bundled libraries ({tipo})",

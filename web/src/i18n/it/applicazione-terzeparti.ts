@@ -43,6 +43,7 @@ export default {
   "applicazione.terzeparti.resta.senza_correzione": "senza correzione",
   "applicazione.terzeparti.resta.dove": "Dove stanno",
   "applicazione.terzeparti.resta.gruppo_product": "Il prodotto stesso",
+  "applicazione.terzeparti.resta.gruppo_bundled": "Programmi inclusi nell'immagine",
   "applicazione.terzeparti.resta.gruppo_os": "Pacchetti del sistema dentro l'immagine",
   "applicazione.terzeparti.resta.gruppo_libraries": "Librerie incluse",
   "applicazione.terzeparti.resta.gruppo_libraries_tipo": "Librerie incluse ({tipo})",

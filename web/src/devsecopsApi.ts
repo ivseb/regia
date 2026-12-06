@@ -244,7 +244,7 @@ export type TPUpdate = {
 export type TPSplit = { critical: number; high: number; other: number };
 export type TPPackage = { name: string; installed_version: string | null; fixed_in: string | null; critical: number; high: number; kev: number; count: number };
 export type TPGroup = {
-  key: "product" | "os" | "libraries";
+  key: "product" | "bundled" | "os" | "libraries";
   subtype?: string;
   critical: number;
   high: number;
