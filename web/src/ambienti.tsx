@@ -31,9 +31,12 @@ export type MatrixCell = {
 export type BranchCell = { branch: string; version: string; scanned_at: string; critical: number; high: number };
 export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[] };
 /** id vuoto: i servizi senza applicazione (in fondo). */
-export type MatrixApp = { id: string; ref: string | null; title: string; team_id: string | null; team: string | null; services: MatrixService[] };
-export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; truncated: boolean; no_data?: { ref: string; title: string }[] };
-export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string };
+export type MatrixApp = { id: string; ref: string | null; title: string; team_id: string | null; team: string | null; origin?: Origine; services: MatrixService[] };
+export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; truncated: boolean; no_data?: { ref: string; title: string; origin?: Origine }[] };
+export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string; origin?: Origine };
+
+/** L'origine di un'applicazione: sviluppata da noi o software di terze parti; vuoto nei filtri: tutte. */
+export type Origine = "internal" | "third_party";
 
 export type EnvSevCount = { critical: number; high: number };
 export type EnvSummary = EnvColumn & { critical: number; high: number; kev: number; fixable_critical: number; exceptions: number; versions: number; never_analyzed: number };
@@ -146,5 +149,53 @@ export function AmbienteScelto({ env, setEnv, envs, className }: { env: string; 
         ))}
       </Select>
     </label>
+  );
+}
+
+const KEY_ORIGINE = "regia.devsecops.origine";
+
+/** L'origine scelta nel filtro: ricordata nel browser (per persona e per dispositivo), «» (tutte) in partenza. */
+export function useOrigine(): { origine: "" | Origine; setOrigine: (o: "" | Origine) => void } {
+  const [origine, setState] = useState<"" | Origine>(() => {
+    try {
+      const v = localStorage.getItem(KEY_ORIGINE);
+      return v === "internal" || v === "third_party" ? v : "";
+    } catch {
+      return "";
+    }
+  });
+  const setOrigine = (o: "" | Origine) => {
+    setState(o);
+    try {
+      if (o) localStorage.setItem(KEY_ORIGINE, o);
+      else localStorage.removeItem(KEY_ORIGINE);
+    } catch {
+      /* senza memoria vale per la pagina */
+    }
+  };
+  return { origine, setOrigine };
+}
+
+/** Il filtro «Origine»: tutte, sviluppate da noi, di terze parti. */
+export function FiltroOrigine({ origine, setOrigine, className }: { origine: "" | Origine; setOrigine: (o: "" | Origine) => void; className?: string }) {
+  return (
+    <label className={`flex min-w-0 flex-col gap-1 ${className ?? ""}`} data-testid="filtro-origine">
+      <span className="label text-muted">{tr("ambienti.origine.titolo")}</span>
+      <Select className="field py-1.5" value={origine} onChange={(e) => setOrigine(e.target.value as "" | Origine)}>
+        <option value="">{tr("ambienti.origine.tutte")}</option>
+        <option value="internal">{tr("ambienti.origine.internal")}</option>
+        <option value="third_party">{tr("ambienti.origine.third_party")}</option>
+      </Select>
+    </label>
+  );
+}
+
+/** L'etichetta «Di terze parti» accanto al nome di un'applicazione; per le altre non c'è nulla. */
+export function EtichettaTerzeParti({ origin }: { origin?: string | null }) {
+  if (origin !== "third_party") return null;
+  return (
+    <span className="border border-hair px-1 text-[11px] font-normal whitespace-nowrap text-muted" title={tr("ambienti.origine.etichetta_title")} data-testid="etichetta-terze-parti">
+      {tr("ambienti.origine.third_party_etichetta")}
+    </span>
   );
 }

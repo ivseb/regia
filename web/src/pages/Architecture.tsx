@@ -14,6 +14,7 @@ import { tr } from "../i18n/core";
 import { useNorme } from "../norme";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
+import { EtichettaTerzeParti } from "../ambienti";
 import { CreateAssistant } from "./CreateAssistant";
 
 // Catalogo di architettura (piano, passo 2): asset logici con la loro composizione,
@@ -216,7 +217,8 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                 <td className="px-3 py-2">
                   <Link to="/e/$key" params={{ key: a.key }} className="font-medium text-fg no-underline hover:underline">
                     {a.name}
-                  </Link>
+                  </Link>{" "}
+                  <EtichettaTerzeParti origin={a.origin} />
                 </td>
                 <td className="px-3 py-2">{a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
                 <td className="px-3 py-2">
@@ -244,7 +246,7 @@ function NewApplication() {
   const tn = useTypeNames();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "" });
+  const [f, setF] = useState({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "", origin: "internal" });
   const create = useInvioUnico({
     mutationFn: () =>
       api.createApplication({
@@ -254,9 +256,10 @@ function NewApplication() {
         team_id: f.team_id || undefined,
         supports_critical_function: f.critical,
         data_classification: f.data || undefined,
+        origin: f.origin,
       } as never),
     onSuccess: () => {
-      setF({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "" });
+      setF({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "", origin: "internal" });
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["applications"] });
     },
@@ -286,6 +289,13 @@ function NewApplication() {
       <label className="flex w-40 flex-col gap-1">
         <span className="label">{tr("governance.architecture.team_owner")}</span>
         <EntitySelect kind="team" noneLabel="—" className="field" value={f.team_id} onChange={(v) => setF({ ...f, team_id: v })} />
+      </label>
+      <label className="flex w-44 flex-col gap-1">
+        <span className="label">{tr("applicazione.origin")}</span>
+        <Select className="field" value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })}>
+          <option value="internal">{tr("applicazione.origin.internal")}</option>
+          <option value="third_party">{tr("applicazione.origin.third_party")}</option>
+        </Select>
       </label>
       <label className="flex w-32 flex-col gap-1">
         <span className="label">{tr("governance.riskdetail.criticita")}</span>

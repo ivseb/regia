@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { envApi, type BranchCell, type EnvColumn, type EnvMatrix, type MatrixApp, type MatrixCell, type MatrixService } from "../../ambienti";
+import { EtichettaTerzeParti, envApi, type BranchCell, type EnvColumn, type EnvMatrix, type MatrixApp, type MatrixCell, type MatrixService } from "../../ambienti";
 import { tr } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
 import { useNarrow } from "../timeline";
@@ -144,6 +144,7 @@ function AppHead({ a }: { a: MatrixApp }) {
   return (
     <span className="flex flex-wrap items-baseline gap-x-3">
       <AppName a={a} />
+      <EtichettaTerzeParti origin={a.origin} />
       {a.team && <span className="text-[12px] text-muted">{a.team}</span>}
       <span className="text-[12px] text-muted">{tr("ambienti.matrice.n_servizi", { count: a.services.length })}</span>
     </span>

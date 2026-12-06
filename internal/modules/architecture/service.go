@@ -196,6 +196,9 @@ type Application struct {
 	TeamID     *string  `json:"team_id"`
 	Team       *string  `json:"team"`
 	Assets     []string `json:"assets"`
+	// Origin: internal (sviluppata da noi) o third_party (software di terze parti, per esempio quello
+	// dichiarato da un inventario dei servizi).
+	Origin string `json:"origin"`
 }
 
 const selectApp = `
@@ -205,7 +208,7 @@ const selectApp = `
 	       coalesce((select array_agg(ae.title order by ae.title) from relations r
 	                 join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
 	                 join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
-	                 where r.target_id = e.id), '{}')
+	                 where r.target_id = e.id), '{}'), a.origin
 	from elements e
 	join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -217,7 +220,7 @@ func scanApps(rows pgx.Rows) ([]Application, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Application, error) {
 		var a Application
 		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.State, &a.StateCategory, &a.Code, &a.Criticality, &a.CriticalFunction,
-			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets)
+			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets, &a.Origin)
 		a.DataKinds, a.DataGuided = ParseDataKinds(deref(a.DataClassification))
 		return a, err
 	})
@@ -269,6 +272,8 @@ type ApplicationInput struct {
 	RTOMinutes         *int    `json:"rto_minutes"`
 	RPOMinutes         *int    `json:"rpo_minutes"`
 	TeamID             *string `json:"team_id"`
+	// Origin: internal o third_party (vuoto = non cambia; una nuova applicazione è internal).
+	Origin *string `json:"origin"`
 	// Clear: campi da svuotare (rto_minutes, rpo_minutes, hosting, data_classification, criticality).
 	// I testi si svuotano anche con la stringa vuota; i minuti solo così.
 	Clear []string `json:"clear,omitempty"`
@@ -281,7 +286,7 @@ func (in *ApplicationInput) clears(field string) bool { return slices.Contains(i
 // continuityOnly: la modifica tocca solo RTO, RPO e funzione critica, i dati che il responsabile
 // della continuità può scrivere anche senza architecture.write (verifica di usabilità, B2).
 func (in *ApplicationInput) continuityOnly() bool {
-	if in.Name != nil || in.Description != nil || in.Code != nil || in.Criticality != nil || in.DataClassification != nil || in.Hosting != nil || in.TeamID != nil {
+	if in.Name != nil || in.Description != nil || in.Code != nil || in.Criticality != nil || in.DataClassification != nil || in.Hosting != nil || in.TeamID != nil || in.Origin != nil {
 		return false
 	}
 	for _, c := range in.Clear {
@@ -326,6 +331,13 @@ func (in *ApplicationInput) validate() error {
 		}
 		in.Code = &c
 	}
+	if in.Origin != nil {
+		o, ok := NormOrigin(*in.Origin)
+		if !ok {
+			return engine.InvalidValue("origin", "origine non ammessa (internal, third_party)")
+		}
+		in.Origin = &o
+	}
 	for name, v := range map[string]*int{"rto_minutes": in.RTOMinutes, "rpo_minutes": in.RPOMinutes} {
 		if v != nil && *v < 0 {
 			return engine.InvalidCode("validation.not_negative", name, "non può essere negativo")
@@ -334,34 +346,57 @@ func (in *ApplicationInput) validate() error {
 	return nil
 }
 
+// NormOrigin accetta l'origine dell'applicazione in inglese o in italiano (per l'importazione).
+func NormOrigin(s string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "internal", "interna", "interno", "sviluppata da noi", "sviluppata in casa":
+		return "internal", true
+	case "third_party", "terze parti", "di terze parti", "terza parte", "esterna", "esterno":
+		return "third_party", true
+	}
+	return "", false
+}
+
 func (s *Service) CreateApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ApplicationInput) (*Application, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
 	}
+	id, err := CreateApplicationElement(ctx, tx, s.eng, actor, in)
+	if err != nil {
+		return nil, err
+	}
+	return s.Application(ctx, tx, id)
+}
+
+// CreateApplicationElement crea un'applicazione del catalogo senza controllare il permesso: lo
+// stesso percorso di CreateApplication (spazio, tipo, chiave, processo), per chi ha già deciso
+// che può farlo (l'inventario dei servizi, che il token della pipeline non scavalca). Restituisce
+// l'id dell'elemento.
+func CreateApplicationElement(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor, in ApplicationInput) (string, error) {
 	if in.Name == nil {
-		return nil, engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
+		return "", engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
 	if err := in.validate(); err != nil {
-		return nil, err
+		return "", err
 	}
 	desc := ""
 	if in.Description != nil {
 		desc = *in.Description
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: AppType, Title: *in.Name, BodyText: desc, DeferStart: true})
+	el, err := eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: AppType, Title: *in.Name, BodyText: desc, DeferStart: true})
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_application (tenant_id, element_id) values (app_tenant(), $1)`, el.ID); err != nil {
-		return nil, err
+		return "", err
 	}
 	if err := writeApp(ctx, tx, el.ID, in); err != nil {
-		return nil, err
+		return "", err
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
-		return nil, err
+	if _, err := eng.StartProcess(ctx, tx, actor, el); err != nil {
+		return "", err
 	}
-	return s.Application(ctx, tx, el.ID)
+	return el.ID, nil
 }
 
 func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) error {
@@ -387,10 +422,11 @@ func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) er
 		hosting = case when $14 then $6 else hosting end,
 		rto_minutes = case when $15 then null else coalesce($7, rto_minutes) end,
 		rpo_minutes = case when $16 then null else coalesce($8, rpo_minutes) end,
-		owner_team_id = case when $10 then $9::uuid else owner_team_id end
+		owner_team_id = case when $10 then $9::uuid else owner_team_id end,
+		origin = coalesce($17, origin)
 		where element_id = $1`,
 		id, code, crit, in.CriticalFunction, data, host, in.RTOMinutes, in.RPOMinutes,
-		nullable(deref(in.TeamID)), in.TeamID != nil, setCode, setCrit, setData, setHost, in.clears("rto_minutes"), in.clears("rpo_minutes"))
+		nullable(deref(in.TeamID)), in.TeamID != nil, setCode, setCrit, setData, setHost, in.clears("rto_minutes"), in.clears("rpo_minutes"), in.Origin)
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ext_application_code_uq"):

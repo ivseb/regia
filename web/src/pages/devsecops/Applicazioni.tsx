@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
-import { AmbienteScelto, ALL_ENVS, envApi, useAmbiente } from "../../ambienti";
+import { AmbienteScelto, ALL_ENVS, EtichettaTerzeParti, FiltroOrigine, envApi, useAmbiente, useOrigine } from "../../ambienti";
 import { useDebounced } from "../../casaApi";
 import { crumbs } from "../../crumbs";
 import { tr } from "../../i18n/core";
@@ -25,12 +25,13 @@ export function ApplicazioniPage() {
   const [typed, setTyped] = useState("");
   const q = useDebounced(typed.trim(), 300);
   const { env, setEnv, envs } = useAmbiente();
+  const { origine, setOrigine } = useOrigine();
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams, staleTime: 60_000 });
-  const filters = { team, mine, q };
+  const filters = { team, mine, q, origin: origine || undefined };
   const m = useQuery({ queryKey: ["devsecops", "env-matrix", filters], queryFn: () => envApi.matrix(filters), placeholderData: keepPreviousData });
   const d = m.data;
   const empty = d && d.apps.length === 0;
-  const filtered = !!(team || q);
+  const filtered = !!(team || q || origine);
   // Chi non è in nessun team con servizi (per esempio l'amministratore) non parte da una pagina
   // vuota: si passa da soli a tutti i team, e lo si dice.
   const [autoAll, setAutoAll] = useState(false);
@@ -63,6 +64,7 @@ export function ApplicazioniPage() {
             <span className="label text-muted">{tr("governance.risks.cerca")}</span>
             <input className="field py-1.5" type="search" placeholder={tr("ambienti.matrice.cerca_placeholder")} value={typed} onChange={(e) => setTyped(e.target.value)} />
           </label>
+          <FiltroOrigine origine={origine} setOrigine={setOrigine} className="flex-[0_1_180px]" />
           {envs.length > 1 && <AmbienteScelto env={env} setEnv={setEnv} envs={envs} className="pb-0.5" />}
         </section>
 
@@ -99,7 +101,8 @@ export function ApplicazioniPage() {
             {d.no_data!.map((a, i) => (
               <span key={a.ref}>
                 {i > 0 && ", "}
-                <Link to="/e/$key" params={{ key: a.ref }} search={{ scheda: "produzione" }}>{a.title || a.ref}</Link>
+                <Link to="/e/$key" params={{ key: a.ref }} search={{ scheda: "produzione" }}>{a.title || a.ref}</Link>{" "}
+                <EtichettaTerzeParti origin={a.origin} />
               </span>
             ))}
             .

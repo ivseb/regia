@@ -59,9 +59,28 @@ Per i repository che non producono un artefatto ma **gestiscono molti servizi**,
 
 - un servizio nuovo compare;
 - un servizio di quella fonte (`source`) che non è più nell'elenco si **archivia da solo**, con la nota «Non è più dichiarato nell'inventario»;
-- un servizio che torna nell'elenco si ripristina, con il suo storico.
+- un servizio che torna nell'elenco si ripristina, con il suo storico;
+- con `"create_applications": true` ogni servizio diventa anche **un'applicazione del catalogo** (vedi sotto).
 
 Regia tocca solo i servizi di quella fonte, mai gli altri, e non ripristina ciò che è stato archiviato a mano. Un elenco vuoto è rifiutato (422): quasi sempre è una pipeline che ha letto male, e archivierebbe tutto. La risposta dice che cosa è cambiato: `{"declared": 2, "created": [...], "restored": [...], "archived": [...]}`. Con regia-ci: `regia-ci inventory --source casa-infra --file elenco.txt` (un servizio per riga). SBOM e vulnerabilità di ogni servizio si inviano come sempre, per esempio con `regia-ci scan --sbom app.cdx.json --service casa-gitea --version-id 28.4.0` se la SBOM è un elenco di versioni dichiarate.
+
+#### Applicazioni create dall'inventario
+
+Il software di terze parti installato in casa (Gitea, Traefik, Frigate...) non ha un'applicazione nel catalogo, e senza finisce in fondo alle viste. Con `create_applications` l'inventario le crea:
+
+```json
+{"format": "regia.devsecops/v1", "source": "casa-infra", "create_applications": true, "origin": "third_party",
+ "services": [{"name": "casa-gitea", "application": "GITEA", "application_name": "Gitea"}, {"name": "casa-traefik"}]}
+```
+
+- `create_applications` (predefinito falso): ogni servizio si associa a un'applicazione e, se non c'è, la crea. `origin`: `third_party` (predefinita con `create_applications`) o `internal`; vale per le applicazioni create, mai per quelle che già esistono.
+- Per ogni servizio `application` è il **codice** dell'applicazione e `application_name` il suo titolo; mancanti, valgono entrambi il nome del servizio. Un'applicazione con quel codice (o quella chiave: `ARC-5`) già in catalogo si usa così com'è, senza cambiarne origine né altro; altrimenti si crea con ciclo di vita `run` (fase «In produzione»), nello stesso spazio e con lo stesso processo delle altre. Il token della pipeline (`devsecops.write`) non può creare applicazioni per nessun'altra via.
+- Un servizio che una persona ha associato a mano a un'applicazione dall'interfaccia resta lì: l'inventario non la sposta e non ne crea un'altra.
+- Regia ricorda quali applicazioni ha creato l'inventario (`ext_application.inventory_source`). Quando un servizio sparisce dall'elenco e l'applicazione **creata dall'inventario** non ha più servizi attivi, passa a ciclo di vita `retired`; quando un servizio torna, torna `run`. Le applicazioni che non ha creato l'inventario non si toccano mai. Un'applicazione `retired` esce dalla verifica di aderenza della pipeline e dall'elenco «senza dati» di «Applicazioni per ambiente»; resta nel catalogo, con la sua storia.
+- La risposta aggiunge `applications_created`, `applications_retired` e `applications_restored` (i titoli). Nell'audit: `devsecops.application.create`, `devsecops.application.retire`, `devsecops.application.restore`.
+- Le viste (`env-matrix`, `vuln/dashboard`, `vuln/items`, `vuln/by-env`, `vuln/cves`) accettano `origin=third_party` o `origin=internal` (vuoto: tutte; le vulnerabilità senza applicazione contano come `internal`). Il cruscotto aggiunge `kpis.third_party_open`, le vulnerabilità da correggere di applicazioni di terze parti.
+
+Con regia-ci: `regia-ci inventory --source casa-infra --file elenco.txt --create-applications [--origin third_party]`. Nel file, colonne separate da tab: 1ª nome del servizio; 2ª e 3ª (versione, numero di componenti) ignorate; 4ª titolo dell'applicazione; 5ª codice dell'applicazione (le ultime due facoltative).
 
 ### Esito dei controlli — `POST /api/v1/devsecops/check-runs`
 

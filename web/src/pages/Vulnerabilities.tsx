@@ -48,7 +48,7 @@ import { Campagne } from "./vulnerabilita/Campagne";
 import { campaignApi } from "../vulnCampaignApi";
 import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
 import type { CVEFilters } from "../vulnApi";
-import { ALL_ENVS, AmbienteScelto, useAmbiente } from "../ambienti";
+import { ALL_ENVS, AmbienteScelto, EtichettaTerzeParti, FiltroOrigine, useAmbiente, useOrigine } from "../ambienti";
 import { PerAmbiente } from "./vulnerabilita/PerAmbiente";
 import { NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
 import { ChiPuoFarlo } from "./ChiPuoFarlo";
@@ -185,6 +185,7 @@ function GroupTable({ title, rows, kind, onPick, active, narrow, hint, intro, id
                     <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-fg" onClick={(e) => { e.stopPropagation(); onPick(g); }}>
                       {g.name}
                     </button>
+                    {kind === "app" && <>{" "}<EtichettaTerzeParti origin={g.origin} /></>}
                     {kind === "app" && (
                       <span className="block text-[11.5px] text-muted">
                         <span className="font-mono">{g.key}</span>
@@ -414,7 +415,8 @@ function Row({ it, altri, soon, selected, onSelect, canAct, canSecure, narrow, o
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           {it.application_key ? (
             <>
-              <Link to="/e/$key" params={{ key: it.application_key }} search={{ scheda: "produzione" }} className="font-medium no-underline">{it.application}</Link>
+              <Link to="/e/$key" params={{ key: it.application_key }} search={{ scheda: "produzione" }} className="font-medium no-underline">{it.application}</Link>{" "}
+              <EtichettaTerzeParti origin={it.application_origin} />
               <span className="block text-muted">
                 {tr("governance.vulnerabilities.servizio", { servizio: it.service ?? "—" })}
                 {it.criticality && <> · <Criticality value={it.criticality} critical={it.dora} /></>}
@@ -751,6 +753,7 @@ export function VulnerabilitiesPage() {
   // L'ambiente guardato: ricordato per la sessione, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
   const { env, setEnv, envs } = useAmbiente();
   const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
+  const { origine, setOrigine } = useOrigine();
   const [team, setTeam] = useState("");
   const [app, setApp] = useState("");
   const [sevs, setSevs] = useState<string[]>([]);
@@ -784,7 +787,7 @@ export function VulnerabilitiesPage() {
     const t = setTimeout(() => setText(typed), 300);
     return () => clearTimeout(t);
   }, [typed]);
-  const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine };
+  const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine, origin: origine };
   // Il cruscotto e l'elenco seguono l'ambiente scelto; le altre viste restano sulla produzione.
   const dashF: Filters = { ...base, env };
   const dash = useQuery({ queryKey: ["vuln", "dashboard", dashF], queryFn: () => vulnApi.dashboard(dashF), placeholderData: keepPreviousData });
@@ -792,15 +795,15 @@ export function VulnerabilitiesPage() {
   const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData });
   const d: Dashboard | undefined = dash.data;
   const soon = d?.kpis.soon_days ?? 7;
-  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
-  useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, stage, due, sort, env]);
+  useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
+  useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
   const items = list.data?.items ?? [];
   const perRimedio = raggruppa === "rimedio" && stage === "open";
   // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
   const righe = useMemo(() => accorpaStessaCVE(items), [items]);
   const toggleGruppo = (ids: string[]) => setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
-  const filtered = !!(team || app || sevs.length || text || mine || kev);
+  const filtered = !!(team || app || sevs.length || text || mine || kev || origine);
   const pickGroup = (kind: "team" | "app", g: Group) => {
     if (kind === "team") setTeam((t) => (t === (g.id || "none") ? "" : g.id || "none"));
     else setApp((a) => (a === g.id ? "" : g.id));
@@ -864,7 +867,7 @@ export function VulnerabilitiesPage() {
         <button type="button" className="btn max-md:order-[-5] min-h-[44px] justify-center self-start md:hidden" aria-expanded={showFilters} aria-controls="filtri-vulnerabilita" onClick={() => setShowFilters((v) => !v)}>{tr("governance.vulnerabilities.filtri")}{filtered ? tr("governance.vulnerabilities.attivi") : ""}
         </button>
         <section id="filtri-vulnerabilita" aria-label={tr("governance.vulnerabilities.filtri")} className={`${showFilters ? "flex" : "max-md:hidden md:flex"} flex-col gap-2.5 border-b border-hair pb-4 max-md:order-[-4]`}>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
             <label className="flex flex-col gap-1">
               <span className="label text-muted">{tr("governance.requirements.team")}</span>
               <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -880,6 +883,7 @@ export function VulnerabilitiesPage() {
                 {d?.filters.applications.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </Select>
             </label>
+            <FiltroOrigine origine={origine} setOrigine={setOrigine} />
             <label className="flex flex-col gap-1">
               <span className="label text-muted">{tr("governance.risks.cerca")}</span>
               <input className="field py-1.5" type="search" placeholder={tr("governance.vulnerabilities.cve_pacchetto_servizio")} value={typed} onChange={(e) => setTyped(e.target.value)} />
@@ -904,14 +908,14 @@ export function VulnerabilitiesPage() {
               );
             })}
             {filtered && (
-              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
+              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); setOrigine(""); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
             )}
           </div>
         </section>
 
         {k && (
           <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-6">
-            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={tr(filtered || (env !== ALL_ENVS && !envProd) ? "governance.vulnerabilities.critiche_di_cui_in_produzione" : "governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
+            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={<>{tr(filtered || (env !== ALL_ENVS && !envProd) ? "governance.vulnerabilities.critiche_di_cui_in_produzione" : "governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })}{(k.third_party_open ?? 0) > 0 && origine !== "internal" && <span className="block" data-testid="di-cui-terze-parti">{tr("ambienti.origine.di_cui", { count: k.third_party_open ?? 0 })}</span>}</>} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
             <Kpi i={1} className="max-md:order-first" label={tr("governance.vulnerabilities.oltre_la_scadenza_2")} value={k.overdue} tone={k.overdue > 0 ? "text-danger" : "text-muted"} note={k.no_sla > 0 ? tr("governance.vulnerabilities.senza_sla", { no_sla: k.no_sla }) : tr("governance.vulnerabilities.rispetto_allo_sla")}
               onClick={() => toList("open", "overdue")} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
             <Kpi i={2} label={tr("governance.vulnerabilities.in_scadenza_giorni", { soon_days: k.soon_days })} value={k.soon} tone={k.soon > 0 ? "text-flag" : "text-muted"}
@@ -1030,7 +1034,7 @@ export function VulnerabilitiesPage() {
         )}
         {view === "campagne" && <Campagne openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
         {view === "ambienti" && (
-          <PerAmbiente filtri={{ team, application: app, severity: sevs.join(","), q: text, mine, kev }} env={env} narrow={narrow} onCella={toCell} onAmbiente={toEnvList} />
+          <PerAmbiente filtri={{ team, application: app, severity: sevs.join(","), q: text, mine, kev, origin: origine }} env={env} narrow={narrow} onCella={toCell} onAmbiente={toEnvList} />
         )}
 
         {view === "cve" && (

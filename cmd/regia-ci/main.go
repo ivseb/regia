@@ -179,7 +179,7 @@ Comandi
   gate        chiede il via libera al rilascio:  --environment prod [--change X]  (uscita 1 se bloccato)
   junit       invia i risultati dei test:  --file junit.xml [--environment ci] [--change X]
   commits     invia i commit letti da git:  [--since RIF]
-  inventory   dichiara l'elenco completo dei servizi che il repository gestisce:  --file elenco.txt [--source NOME]
+  inventory   dichiara l'elenco completo dei servizi che il repository gestisce:  --file elenco.txt [--source NOME] [--create-applications [--origin third_party|internal]]
   updates     invia l'elenco completo degli aggiornamenti delle dipendenze:  --file aggiornamenti.json [--engine renovate] [--allow-empty]
   op-status   dice a Regia a che punto è un'operazione avviata da lei:  --status running|succeeded|failed
   version     stampa la versione

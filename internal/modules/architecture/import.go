@@ -19,7 +19,9 @@ import (
 // Colonne riconosciute (intestazione obbligatoria, italiano o inglese, ordine libero):
 //
 //	codice, nome, descrizione, criticita, funzione_critica, classificazione_dati,
-//	hosting, rto_minuti, rpo_minuti, team, asset
+//	hosting, rto_minuti, rpo_minuti, team, asset, origine
+//
+// origine (facoltativa): «sviluppata da noi» (internal) o «di terze parti» (third_party); vuota = non cambia.
 //
 // Il codice identifica l'applicazione: se esiste si aggiorna; se non esiste ma il nome è già in
 // catalogo si aggiorna quella (il codice si corregge così, senza doppioni); altrimenti si crea.
@@ -61,6 +63,7 @@ var headerAliases = map[string]string{
 	"rpo_minuti": "rpo", "rpo": "rpo", "rpo_minutes": "rpo",
 	"team": "team", "team_owner": "team", "owner": "team",
 	"asset": "asset", "assets": "asset", "asset_logici": "asset",
+	"origine": "origin", "origin": "origin",
 }
 
 const maxImportRows = 5000
@@ -85,7 +88,7 @@ func (s *Service) ImportApplications(ctx context.Context, tx pgx.Tx, actor engin
 	for i, h := range header {
 		key, ok := headerAliases[strings.ToLower(strings.TrimSpace(h))]
 		if !ok {
-			return nil, engine.InvalidValue("csv", "colonna %q non riconosciuta (codice, nome, descrizione, criticita, funzione_critica, classificazione_dati, hosting, rto_minuti, rpo_minuti, team, asset)", h)
+			return nil, engine.InvalidValue("csv", "colonna %q non riconosciuta (codice, nome, descrizione, criticita, funzione_critica, classificazione_dati, hosting, rto_minuti, rpo_minuti, team, asset, origine)", h)
 		}
 		cols[key] = i
 	}
@@ -175,6 +178,7 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	set("criticality", &in.Criticality)
 	set("data", &in.DataClassification)
 	set("hosting", &in.Hosting)
+	set("origin", &in.Origin)
 	if v := strings.ToLower(get("critical")); v != "" {
 		b := v == "sì" || v == "si" || v == "yes" || v == "true" || v == "1" || v == "x"
 		if !b && v != "no" && v != "false" && v != "0" {

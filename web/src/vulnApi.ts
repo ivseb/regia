@@ -71,6 +71,8 @@ export type Filters = {
   kev?: boolean;
   /** L'ambiente guardato (nome), «*» tutti gli ambienti; vuoto: le aperte secondo la produzione. */
   env?: string;
+  /** Solo le applicazioni di terze parti (third_party) o solo quelle sviluppate da noi (internal); vuoto: tutte. */
+  origin?: string;
   sort?: string;
   limit?: number;
   offset?: number;
@@ -99,6 +101,8 @@ export type Item = {
   application_id: string | null;
   application_key: string | null;
   application: string | null;
+  /** internal o third_party. */
+  application_origin?: string;
   criticality: string | null;
   dora: boolean;
   team_id: string | null;
@@ -170,6 +174,8 @@ export type KPIs = {
   untriaged?: number;
   /** Dichiarate «non ci riguarda» e ancora nei report. */
   not_affected?: number;
+  /** Di quelle da correggere (open), quelle di applicazioni di terze parti. */
+  third_party_open?: number;
 };
 export type Aging = { severity: Sev; buckets: [number, number, number, number]; overdue: number; total: number };
 export type Group = {
@@ -179,6 +185,8 @@ export type Group = {
   team?: string | null;
   criticality?: string | null;
   dora?: boolean;
+  /** internal o third_party (solo per le applicazioni). */
+  origin?: string;
   open: number;
   overdue: number;
   soon: number;

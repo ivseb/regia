@@ -620,6 +620,44 @@ func TestInventory(t *testing.T) {
 	}
 }
 
+// inventory con --create-applications: il titolo (4ª colonna) e il codice (5ª) dell'applicazione vanno nel corpo.
+func TestInventoryApplicazioni(t *testing.T) {
+	p := nuova(t, nil, func(n int, c chiamata) (int, string) {
+		return 200, `{"source":"casa-infra","declared":2,"created":[],"restored":[],"archived":[],"applications_created":["Gitea"],"applications_retired":["Frigate"],"applications_restored":[]}`
+	})
+	dir := t.TempDir()
+	elenco := filepath.Join(dir, "elenco.tsv")
+	_ = os.WriteFile(elenco, []byte("casa-gitea\t28.4.0\t120\tGitea\tAPP-GITEA\ncasa-traefik\t3.8.0\t80\n"), 0o600)
+	if c := p.a.run([]string{"inventory", "--source", "casa-infra", "--file", elenco, "--create-applications", "--origin", "third_party"}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	c := p.uno(t)
+	servizi, _ := c.Corpo["services"].([]any)
+	if c.Corpo["create_applications"] != true || c.Corpo["origin"] != "third_party" || len(servizi) != 2 {
+		t.Fatalf("corpo: %v", c.Corpo)
+	}
+	g, tr := servizi[0].(map[string]any), servizi[1].(map[string]any)
+	if g["application_name"] != "Gitea" || g["application"] != "APP-GITEA" || tr["application_name"] != nil || tr["application"] != nil {
+		t.Errorf("applicazioni dei servizi: %v %v", g, tr)
+	}
+	if !strings.Contains(p.out.String(), "applicazioni create: Gitea") || !strings.Contains(p.out.String(), "applicazioni ritirate (senza più servizi): Frigate") {
+		t.Errorf("uscita: %s", p.out)
+	}
+
+	// Senza --create-applications le colonne dell'applicazione si ignorano e --origin da solo è un errore.
+	q := nuova(t, nil, nil)
+	if c := q.a.run([]string{"inventory", "--source", "casa-infra", "--file", elenco, "--origin", "third_party"}); c != 2 || len(q.chiam) != 0 {
+		t.Fatalf("--origin senza --create-applications: uscita %d, invii %d", c, len(q.chiam))
+	}
+	r := nuova(t, nil, func(n int, c chiamata) (int, string) { return 200, `{"declared":2}` })
+	if c := r.a.run([]string{"inventory", "--source", "casa-infra", "--file", elenco}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, r.tutto())
+	}
+	if cc := r.uno(t); cc.Corpo["create_applications"] != nil || cc.Corpo["services"].([]any)[0].(map[string]any)["application_name"] != nil {
+		t.Errorf("corpo senza flag: %v", cc.Corpo)
+	}
+}
+
 // updates manda l'elenco completo così com'è; un elenco vuoto non si invia senza --allow-empty.
 func TestUpdates(t *testing.T) {
 	dir := t.TempDir()

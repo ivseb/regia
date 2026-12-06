@@ -759,13 +759,23 @@ func (a *app) cmdUpdates(args []string) int {
 // cmdInventory dichiara a Regia l'elenco completo dei servizi che un repository gestisce (un
 // repository infrastrutturale, GitOps, un monorepo di deploy). Regia tiene l'elenco allineato:
 // crea i nuovi, archivia quelli che non sono più dichiarati, ripristina quelli che tornano.
-// Il file ha un servizio per riga (conta la prima colonna; righe vuote e «#» si saltano).
+// Il file ha un servizio per riga (righe vuote e «#» si saltano). Colonne separate da tab: la 1ª è
+// il nome del servizio; la 2ª e la 3ª (versione, numero di componenti) si ignorano; la 4ª è il
+// titolo dell'applicazione e la 5ª il suo codice (facoltative, contano con --create-applications).
+// Con --create-applications ogni servizio diventa un'applicazione del catalogo, di terze parti se
+// non si dice altro con --origin.
 func (a *app) cmdInventory(args []string) int {
 	fs := a.nuovoFlagSet("inventory", true)
 	fonte := fs.String("source", "", "")
 	file := fs.String("file", "", "")
+	creaApp := fs.Bool("create-applications", false, "")
+	origine := fs.String("origin", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
+	}
+	if *origine != "" && !*creaApp {
+		a.errore("--origin vale solo con --create-applications.")
+		return 2
 	}
 	if *file == "" {
 		a.errore("inventory vuole --file con l'elenco dei servizi, uno per riga.")
@@ -782,7 +792,8 @@ func (a *app) cmdInventory(args []string) int {
 	}
 	servizi, visti := []map[string]any{}, map[string]bool{}
 	for _, riga := range strings.Split(string(dati), "\n") {
-		nome := strings.TrimSpace(strings.SplitN(riga, "\t", 2)[0])
+		col := strings.Split(riga, "\t")
+		nome := strings.TrimSpace(col[0])
 		if nome == "" || strings.HasPrefix(nome, "#") || visti[strings.ToLower(nome)] {
 			continue
 		}
@@ -800,6 +811,14 @@ func (a *app) cmdInventory(args []string) int {
 		if a.g.applicazion != "" {
 			s["application"] = a.g.applicazion
 		}
+		if *creaApp {
+			if len(col) > 3 && strings.TrimSpace(col[3]) != "" {
+				s["application_name"] = strings.TrimSpace(col[3])
+			}
+			if len(col) > 4 && strings.TrimSpace(col[4]) != "" {
+				s["application"] = strings.TrimSpace(col[4])
+			}
+		}
 		servizi = append(servizi, s)
 	}
 	// Un elenco vuoto quasi sempre è un file letto male: Regia archivierebbe tutto. Non si invia.
@@ -807,7 +826,14 @@ func (a *app) cmdInventory(args []string) int {
 		a.errore("l'elenco in %s è vuoto: non invio niente, perché Regia archivierebbe tutti i servizi di «%s».", *file, f)
 		return 2
 	}
-	r, err := a.inviaJSON("/api/v1/devsecops/service-inventories", map[string]any{"format": formato, "source": f, "services": servizi}, false)
+	corpo := map[string]any{"format": formato, "source": f, "services": servizi}
+	if *creaApp {
+		corpo["create_applications"] = true
+		if *origine != "" {
+			corpo["origin"] = *origine
+		}
+	}
+	r, err := a.inviaJSON("/api/v1/devsecops/service-inventories", corpo, false)
 	if err != nil {
 		return 2
 	}
@@ -817,13 +843,17 @@ func (a *app) cmdInventory(args []string) int {
 	var d struct {
 		Declared                    int
 		Created, Restored, Archived []string
+		ApplicationsCreated         []string `json:"applications_created"`
+		ApplicationsRetired         []string `json:"applications_retired"`
+		ApplicationsRestored        []string `json:"applications_restored"`
 	}
 	_ = json.Unmarshal(r.Corpo, &d)
 	fmt.Fprintf(a.out, "Regia: inventario «%s», %d servizi dichiarati\n", f, d.Declared)
 	for _, v := range []struct {
 		che  string
 		nomi []string
-	}{{"nuovi", d.Created}, {"ripristinati", d.Restored}, {"archiviati perché non più dichiarati", d.Archived}} {
+	}{{"nuovi", d.Created}, {"ripristinati", d.Restored}, {"archiviati perché non più dichiarati", d.Archived},
+		{"applicazioni create", d.ApplicationsCreated}, {"applicazioni ritirate (senza più servizi)", d.ApplicationsRetired}, {"applicazioni di nuovo in esercizio", d.ApplicationsRestored}} {
 		if len(v.nomi) > 0 {
 			fmt.Fprintf(a.out, "  %s: %s\n", v.che, strings.Join(v.nomi, ", "))
 		}

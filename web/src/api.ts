@@ -210,6 +210,8 @@ export type Application = {
   team_id: string | null;
   team: string | null;
   assets: string[];
+  /** internal (sviluppata da noi) o third_party (software di terze parti). */
+  origin?: "internal" | "third_party";
 };
 /** Modifica di un'applicazione (PATCH): i campi assenti restano; clear svuota RTO, RPO e gli altri. */
 export type ApplicationInput = Partial<{
@@ -222,6 +224,7 @@ export type ApplicationInput = Partial<{
   rto_minutes: number;
   rpo_minutes: number;
   team_id: string;
+  origin: "internal" | "third_party";
   clear: ("rto_minutes" | "rpo_minutes" | "hosting" | "data_classification" | "criticality")[];
 }>;
 export type Component = { application_id: string; key: string; code: string | null; name: string; relation: string; team: string | null; criticality: string | null };

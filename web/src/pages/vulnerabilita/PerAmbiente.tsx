@@ -11,7 +11,7 @@ import { ErrorNote, SectionTitle, ago } from "../../ui";
 import { SEV_MARK, day } from "./parti";
 
 /** I filtri della pagina che valgono anche qui (l'ambiente no: la vista li mostra tutti). */
-export type FiltriAmbiente = { team: string; application: string; severity: string; q: string; mine: boolean; kev: boolean };
+export type FiltriAmbiente = { team: string; application: string; severity: string; q: string; mine: boolean; kev: boolean; origin?: string };
 
 type Props = {
   filtri: FiltriAmbiente;

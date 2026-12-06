@@ -63,7 +63,7 @@ func (s *Service) Promotions(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return out, nil
 	}
 	var args []any
-	scope := envServiceScope("", application, false, "", "", &args)
+	scope := envServiceScope("", application, "", false, "", "", &args)
 	rows, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
 		select run.service_id::text, sv.name, run.name, run.is_production, run.version
 		from run join services sv on sv.id = run.service_id

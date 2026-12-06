@@ -47,7 +47,7 @@ func (s *Server) envSaveBranches(w http.ResponseWriter, r *http.Request, p *auth
 
 func (s *Server) envMatrix(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	fl := devsecops.MatrixFilter{Team: q.Get("team"), Application: q.Get("application"), Mine: q.Get("mine") == "1", Q: q.Get("q")}
+	fl := devsecops.MatrixFilter{Team: q.Get("team"), Application: q.Get("application"), Mine: q.Get("mine") == "1", Q: q.Get("q"), Origin: q.Get("origin")}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.EnvMatrix(r.Context(), tx, actorOf(r, p), fl)
 	})

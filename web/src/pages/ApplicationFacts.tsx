@@ -61,6 +61,7 @@ export function ApplicationFacts({ app }: { app: App }) {
   const rows: [string, React.ReactNode][] = [
     [t("lavoro.elementsections.code"), app.code ?? "—"],
     [t("lavoro.elementsections.teamOwner"), app.team ?? "—"],
+    [t("applicazione.origin"), t(`applicazione.origin.${app.origin ?? "internal"}`)],
     [t("lavoro.elementsections.criticality"), <Criticality value={app.criticality} critical={app.supports_critical_function} />],
     [t("lavoro.elementsections.data"), dataText(app)],
     [t("applicazione.hosting"), app.hosting ?? "—"],
@@ -126,6 +127,7 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
   const data0 = app.data_guided === false ? joinKinds(app.data_kinds ?? []) : (app.data_classification ?? "");
   const [f, setF] = useState({
     code: app.code ?? "",
+    origin: app.origin ?? "internal",
     team: app.team_id ?? "",
     crit: app.criticality ?? "",
     critical: app.supports_critical_function,
@@ -149,6 +151,7 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
       if (full) {
         if (f.code.trim() !== (app.code ?? "")) p.code = f.code.trim();
         if (f.team !== (app.team_id ?? "")) p.team_id = f.team;
+        if (f.origin !== (app.origin ?? "internal")) p.origin = f.origin as "internal" | "third_party";
         if (f.crit !== (app.criticality ?? "")) p.criticality = f.crit;
         if (f.data !== data0 || app.data_guided === false) {
           if (f.data) p.data_classification = f.data;
@@ -232,6 +235,16 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.elementsections.teamOwner")}</span>
         <EntitySelect kind="team" noneLabel="—" className="field" value={f.team} onChange={(v) => setF({ ...f, team: v })} disabled={!full} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="label">{t("applicazione.origin")}</span>
+        <Select className="field" value={f.origin} onChange={set("origin")} disabled={!full} aria-describedby="app-origin-hint">
+          <option value="internal">{t("applicazione.origin.internal")}</option>
+          <option value="third_party">{t("applicazione.origin.third_party")}</option>
+        </Select>
+        <span id="app-origin-hint" className="text-[12px] text-muted">
+          {t("applicazione.originHint")}
+        </span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.elementsections.criticality")}</span>

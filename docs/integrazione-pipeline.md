@@ -167,11 +167,11 @@ ci/altri/regia.sh scan --dir .
 Un repository GitOps, Terraform o un monorepo di deploy non produce un artefatto: installa e aggiorna molti servizi, spesso di terze parti. In Regia ogni servizio gestito diventa una riga, con le sue vulnerabilità. La pipeline del repository fa due cose a ogni giro (a ogni modifica e una volta al giorno, perché le vulnerabilità nuove escono senza commit):
 
 1. per ogni servizio prepara una SBOM CycloneDX con i componenti e le versioni dichiarate (o la ricava dalle immagini) e la invia: `regia-ci scan --sbom app.cdx.json --service NOME --version-id VERSIONE`;
-2. dichiara l'elenco completo: `regia-ci inventory --source NOME-DEL-REPOSITORY --file elenco.txt` (un servizio per riga).
+2. dichiara l'elenco completo: `regia-ci inventory --source NOME-DEL-REPOSITORY --file elenco.txt` (un servizio per riga). Con `--create-applications` ogni servizio diventa anche un'applicazione del catalogo, di terze parti (`--origin internal` per il contrario): le viste la etichettano «Di terze parti» e il filtro «Origine» la isola o la nasconde. Il file può avere colonne separate da tab: nome del servizio, due colonne ignorate (versione, componenti), titolo e codice dell'applicazione (facoltativi; senza, valgono il nome del servizio).
 
 Altri due aiuti per questi repository: `regia-ci updates --file aggiornamenti.json` manda l'elenco completo degli aggiornamenti delle dipendenze (anche quelli di Renovate ancora da approvare, `state: pending_approval`), e `regia-ci deploy --ref TESTO` dichiara lo stesso deploy più volte senza creare doppioni (Regia lo riconosce da `TESTO#ambiente` invece che dall'esecuzione).
 
-Con l'elenco Regia si tiene allineata da sola: un servizio aggiunto al repository compare, uno tolto si archivia, uno che torna si ripristina. Un elenco vuoto non si invia. Da sapere: partendo dalla sola versione dichiarata, il riconoscimento delle vulnerabilità dipende da quanto bene il nome del componente (il CPE) corrisponde al catalogo; conviene controllare servizio per servizio che cosa è coperto.
+Con l'elenco Regia si tiene allineata da sola: un servizio aggiunto al repository compare, uno tolto si archivia, uno che torna si ripristina; con `--create-applications` lo stesso vale per le applicazioni create dall'inventario (ritirate quando non hanno più servizi attivi, di nuovo in esercizio al ritorno di un servizio), mentre quelle già in catalogo non si toccano mai. Un elenco vuoto non si invia. Da sapere: partendo dalla sola versione dichiarata, il riconoscimento delle vulnerabilità dipende da quanto bene il nome del componente (il CPE) corrisponde al catalogo; conviene controllare servizio per servizio che cosa è coperto.
 
 ### Azioni avviate da Regia
 

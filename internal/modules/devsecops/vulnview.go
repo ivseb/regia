@@ -38,6 +38,21 @@ type VulnFilter struct {
 	// gli ambienti. Con un ambiente, «da correggere» comprende anche quelle corrette in
 	// produzione che lì girano ancora (envOpenCond).
 	Env string
+	// Origin: solo le applicazioni di terze parti (third_party) o solo quelle sviluppate da noi
+	// (internal, comprese le vulnerabilità senza applicazione); vuoto = tutte.
+	Origin string
+}
+
+// originCond è la condizione sull'origine dell'applicazione (col: la colonna, può essere nulla se
+// non c'è l'applicazione: allora vale «sviluppata da noi»). Vuota se l'origine non filtra.
+func originCond(origin, col string) string {
+	switch strings.TrimSpace(origin) {
+	case "third_party":
+		return col + " = 'third_party'"
+	case "internal":
+		return "coalesce(" + col + ", 'internal') = 'internal'"
+	}
+	return ""
 }
 
 // openCond è la condizione «da correggere»: senza ambiente, gli stadi aperti; con un ambiente
@@ -100,6 +115,9 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 			apps = []string{}
 		}
 		cond = append(cond, "f.application_element_id = any("+arg(apps)+"::uuid[])")
+	}
+	if c := originCond(fl.Origin, "a.origin"); c != "" {
+		cond = append(cond, c)
 	}
 	if fl.Team == "none" {
 		cond = append(cond, "f.team_id is null")
@@ -218,6 +236,8 @@ type VulnItem struct {
 	AppID       *string    `json:"application_id"`
 	AppKey      *string    `json:"application_key"`
 	App         *string    `json:"application"`
+	AppOrigin   string     `json:"application_origin"` // internal | third_party
+
 	Criticality *string    `json:"criticality"`
 	DORA        bool       `json:"dora"`
 	TeamID      *string    `json:"team_id"`
@@ -264,13 +284,14 @@ const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version,
 	f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
 	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason,
-	f.kev, round(f.epss::numeric, 4)::float8, case when vst.id is null then null else 'VEX-' || vst.number end, vst.status, f.summary`
+	f.kev, round(f.epss::numeric, 4)::float8, case when vst.id is null then null else 'VEX-' || vst.number end, vst.status, f.summary,
+	coalesce(a.origin, 'internal')`
 
 func scanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 	var v VulnItem
 	err := row.Scan(&v.ID, &v.CVE, &v.Severity, &v.Package, &v.Version, &v.FixedIn, &v.Layer, &v.URL, &v.Stage, &v.FirstSeen, &v.DueAt, &v.SLADays,
 		&v.ServiceID, &v.Service, &v.AppID, &v.AppKey, &v.App, &v.Criticality, &v.DORA, &v.TeamID, &v.Team, &v.TeamManual, &v.AssigneeID, &v.Assignee,
-		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus, &v.Description)
+		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus, &v.Description, &v.AppOrigin)
 	v.StageName = StageNames[v.Stage]
 	if v.DueAt != nil && (v.Stage == "open" || v.Stage == "taken" || v.Stage == "in_progress") {
 		d := int(v.DueAt.Sub(now).Hours() / 24)
@@ -540,6 +561,8 @@ type VulnKPIs struct {
 	Untriaged int `json:"untriaged"`
 	// NotAffected: dichiarate «non ci riguarda» e ancora presenti nei report.
 	NotAffected int `json:"not_affected"`
+	// ThirdPartyOpen: di quelle da correggere (Open), le vulnerabilità di applicazioni di terze parti.
+	ThirdPartyOpen int `json:"third_party_open"`
 }
 
 // AgingRow: vulnerabilità da correggere di una gravità per età.
@@ -564,6 +587,8 @@ type GroupRow struct {
 	Critical    int     `json:"critical"`
 	Exceptions  int     `json:"exceptions"`
 	OldestDays  int     `json:"oldest_overdue_days"`
+	// Origin: internal o third_party (solo per le applicazioni).
+	Origin string `json:"origin,omitempty"`
 }
 
 // TrendPoint è una settimana: aperte a fine settimana, scadute, nuove e chiuse nella settimana.
@@ -642,10 +667,11 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		count(*) filter (where `+openish+` and f.kev),
 		count(*) filter (where `+openish+` and f.application_element_id is not null and a.owner_team_id is null),
 		count(*) filter (where `+openish+` and f.statement_id is null),
-		count(*) filter (where f.stage = 'not_affected')
+		count(*) filter (where f.stage = 'not_affected'),
+		count(*) filter (where `+openish+` and a.origin = 'third_party')
 		`+vulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
 		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays,
-			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected)
+			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected, &d.KPIs.ThirdPartyOpen)
 	if err != nil {
 		return nil, err
 	}
@@ -755,6 +781,9 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		"8 desc, 7 desc, 3", 50); err != nil {
 		return nil, err
 	}
+	if err := s.groupOrigins(ctx, tx, d.Apps, d.Ownerless); err != nil {
+		return nil, err
+	}
 	d.PhaseDays = PhaseDays
 	if d.Phases, d.PhaseTeams, err = s.phaseStats(ctx, tx, actor, fl); err != nil {
 		return nil, err
@@ -825,4 +854,37 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		d.Filter.Apps = []IDName{}
 	}
 	return d, arows.Err()
+}
+
+// groupOrigins segna l'origine sulle righe per applicazione (le sole di terze parti ne portano una
+// diversa da internal; le altre restano «internal»).
+func (s *Service) groupOrigins(ctx context.Context, tx pgx.Tx, lists ...[]GroupRow) error {
+	ids := []string{}
+	for _, l := range lists {
+		for _, r := range l {
+			if r.ID != "" {
+				ids = append(ids, r.ID)
+			}
+		}
+	}
+	rows, err := tx.Query(ctx, "select element_id::text from ext_application where origin = 'third_party' and element_id::text = any($1)", ids)
+	if err != nil {
+		return err
+	}
+	third := map[string]bool{}
+	var id string
+	if _, err := pgx.ForEachRow(rows, []any{&id}, func() error { third[id] = true; return nil }); err != nil {
+		return err
+	}
+	for _, l := range lists {
+		for i := range l {
+			if l[i].ID != "" {
+				l[i].Origin = "internal"
+				if third[l[i].ID] {
+					l[i].Origin = "third_party"
+				}
+			}
+		}
+	}
+	return nil
 }

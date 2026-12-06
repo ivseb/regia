@@ -35,8 +35,9 @@ type EnvMatrix struct {
 
 // MatrixAppRef è un'applicazione nominata fuori dalla matrice.
 type MatrixAppRef struct {
-	Ref   string `json:"ref"`
-	Title string `json:"title"`
+	Ref    string `json:"ref"`
+	Title  string `json:"title"`
+	Origin string `json:"origin"`
 }
 
 // maxNoData: oltre, l'elenco delle applicazioni senza dati si ferma.
@@ -49,6 +50,7 @@ type MatrixApp struct {
 	Title    string          `json:"title"`
 	TeamID   *string         `json:"team_id"`
 	Team     *string         `json:"team"`
+	Origin   string          `json:"origin"` // internal | third_party
 	Services []MatrixService `json:"services"`
 }
 
@@ -106,6 +108,8 @@ type MatrixFilter struct {
 	Application string
 	Mine        bool
 	Q           string
+	// Origin: third_party, internal o vuoto (tutte), come in VulnFilter.
+	Origin string
 }
 
 // branchDays: le analisi dei rami più vecchie non si mostrano.
@@ -118,7 +122,7 @@ const maxBranches = 6
 const maxMatrixServices = 400
 
 // envServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione.
-func envServiceScope(team, application string, mine bool, member, q string, args *[]any) string {
+func envServiceScope(team, application, origin string, mine bool, member, q string, args *[]any) string {
 	arg := func(v any) string {
 		*args = append(*args, v)
 		return "$" + strconv.Itoa(len(*args))
@@ -129,6 +133,9 @@ func envServiceScope(team, application string, mine bool, member, q string, args
 		cond = append(cond, "a.owner_team_id is null")
 	case team != "":
 		cond = append(cond, "a.owner_team_id::text = "+arg(team))
+	}
+	if c := originCond(origin, "a.origin"); c != "" {
+		cond = append(cond, c)
 	}
 	if application != "" {
 		p := arg(application)
@@ -157,8 +164,8 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrForbidden
 	}
 	var args []any
-	scope := envServiceScope(fl.Team, fl.Application, fl.Mine, actor.MemberID, fl.Q, &args)
-	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name`+envServiceFrom+`
+	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
+	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name, coalesce(a.origin, 'internal')`+envServiceFrom+`
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
 		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
 		order by lower(ae.title) nulls last, lower(sv.name) limit `+strconv.Itoa(maxMatrixServices+1), args...)
@@ -173,7 +180,8 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for rows.Next() {
 		var sid, sname string
 		var appID, ref, title, teamID, team *string
-		if err := rows.Scan(&sid, &sname, &appID, &ref, &title, &teamID, &team); err != nil {
+		var origin string
+		if err := rows.Scan(&sid, &sname, &appID, &ref, &title, &teamID, &team, &origin); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -187,7 +195,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		i, ok := appAt[key]
 		if !ok {
-			app := MatrixApp{ID: key, Ref: ref, TeamID: teamID, Team: team, Services: []MatrixService{}}
+			app := MatrixApp{ID: key, Ref: ref, TeamID: teamID, Team: team, Origin: origin, Services: []MatrixService{}}
 			if title != nil {
 				app.Title = *title
 			}
@@ -356,7 +364,8 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		args = append(args, v)
 		return "$" + strconv.Itoa(len(args))
 	}
-	cond := "ae.deleted_at is null and ae.id <> all($1::uuid[])"
+	// Un'applicazione ritirata dall'inventario (senza più servizi attivi) non è «senza dati»: non c'è più.
+	cond := "ae.deleted_at is null and ae.id <> all($1::uuid[]) and coalesce(a.lifecycle, '') <> 'retired'"
 	switch {
 	case fl.Team == "none":
 		cond += " and a.owner_team_id is null"
@@ -366,18 +375,21 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if fl.Mine && actor.MemberID != "" {
 		cond += " and a.owner_team_id in (select tm.team_id from team_members tm where tm.member_id::text = " + arg(actor.MemberID) + ")"
 	}
+	if c := originCond(fl.Origin, "a.origin"); c != "" {
+		cond += " and " + c
+	}
 	if q := strings.TrimSpace(fl.Q); q != "" {
 		p := arg("%" + strings.ToLower(q) + "%")
 		cond += " and (lower(ae.title) like " + p + " or lower(ae.ref) like " + p + ")"
 	}
-	rows, err := tx.Query(ctx, `select ae.ref, ae.title from elements ae
+	rows, err := tx.Query(ctx, `select ae.ref, ae.title, a.origin from elements ae
 		join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
 		where `+cond+` order by lower(ae.title) limit `+strconv.Itoa(maxNoData), args...)
 	if err != nil {
 		return err
 	}
 	var r MatrixAppRef
-	_, err = pgx.ForEachRow(rows, []any{&r.Ref, &r.Title}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&r.Ref, &r.Title, &r.Origin}, func() error {
 		out.NoData = append(out.NoData, r)
 		return nil
 	})
@@ -499,7 +511,7 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 	// Gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
 	var sargs []any
-	scope := envServiceScope(fl.Team, fl.Application, false, "", "", &sargs)
+	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, false, "", "", &sargs)
 	rows, err = tx.Query(ctx, `
 		with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
 		select run.name, run.is_production, run.service_id::text, sv.name, run.version, run.started_at,
