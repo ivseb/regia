@@ -122,10 +122,14 @@ jobs:
           grype docker:regia:candidata --only-fixed -o json --file dopo.json
           n=$(jq "$FILTRO" dopo.json)
           echo "Prima $PRIMA, dopo $n"
+          # Quelle che restano: la correzione esiste a monte ma non è ancora nei repository della base.
+          jq -r '.matches[] | select(.artifact.type == "apk" or (.artifact.type == "go-module" and .artifact.name == "stdlib"))
+            | "\(.vulnerability.id) \(.vulnerability.severity): \(.artifact.name) \(.artifact.version) → \(.vulnerability.fix.versions | join(", "))"' dopo.json | sort -u | tee restano.txt
           if [ "$n" -lt "$PRIMA" ] || [ "$FORZA" = true ]; then echo "pubblica=si" >> "$GITHUB_OUTPUT"; else echo "pubblica=no" >> "$GITHUB_OUTPUT"; fi
           {
             echo
             echo "Dopo la ricostruzione: **$n**"
+            sed 's/^/- /' restano.txt | head -60
             if [ "$n" -ge "$PRIMA" ] && [ "$FORZA" != true ]; then
               echo
               echo "Nessun miglioramento: le correzioni non sono ancora nei repository della base. Non si pubblica."
