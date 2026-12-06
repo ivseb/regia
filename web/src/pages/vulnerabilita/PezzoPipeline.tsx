@@ -55,16 +55,16 @@ export function pezzo(k: Sistema, url: string, servizio: string): string {
     regia-token: \${{ secrets.REGIA_TOKEN }}${servizio ? `\n    service: ${servizio}` : ""}`;
     case "gitea": // i18n-ok: comandi
       return `- uses: actions/checkout@v4
+- name: Installa regia-ci
+  run: |
+    id=$(docker create ghcr.io/ivseb/regia-ci:latest) && mkdir -p "$RUNNER_TEMP/regia-ci"
+    docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+    echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
 - name: Regia, analisi
   env:
+    REGIA_URL: ${url}
     REGIA_TOKEN: \${{ secrets.REGIA_TOKEN }}
-  run: |
-    docker run --rm -v "$PWD:/work" -w /work \\
-      -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \\
-      -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \\
-      -e GITHUB_RUN_NUMBER -e REGIA_TOKEN \\
-      -e REGIA_URL=${url} \\
-${servizio ? `      -e REGIA_SERVICE=${servizio} \\\n` : ""}      ghcr.io/ivseb/regia-ci:latest scan --dir .`;
+${servizio ? `    REGIA_SERVICE: ${servizio}\n` : ""}  run: regia-ci scan --dir .`;
     case "gitlab": // i18n-ok: comandi
       return `include:
   - remote: https://raw.githubusercontent.com/ivseb/regia/main/ci/gitlab/regia.gitlab-ci.yml

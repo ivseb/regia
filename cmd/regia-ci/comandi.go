@@ -220,6 +220,7 @@ func (a *app) cmdScan(args []string) int {
 	dir := fs.String("dir", "", "")
 	file := fs.String("file", "", "")
 	ramo := fs.String("branch", "", "")
+	vuoto := fs.Bool("allow-empty", false, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -285,6 +286,16 @@ func (a *app) cmdScan(args []string) int {
 	}
 	doc, err := leggiJSON(a, sbom)
 	if err != nil {
+		return 2
+	}
+	// Un SBOM senza componenti quasi sempre non è un progetto pulito: è una cartella vuota perché
+	// il progetto non è arrivato dentro il contenitore. Inviarlo direbbe a Regia «0 vulnerabilità».
+	var conta struct {
+		Components []json.RawMessage `json:"components"`
+	}
+	_ = json.Unmarshal(doc, &conta)
+	if len(conta.Components) == 0 && !*vuoto {
+		a.errore("syft non ha trovato nessun componente in %s: non invio niente, perché Regia leggerebbe «0 vulnerabilità». Se regia-ci gira in un contenitore, controlla che la cartella del progetto ci sia arrivata (ls). Se il progetto è davvero senza dipendenze, aggiungi --allow-empty.", bersaglio)
 		return 2
 	}
 	if u := a.inviaSBOM(doc, ""); u != 0 {

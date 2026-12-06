@@ -1,16 +1,19 @@
 # A cosa serve: esempio completo per Gitea Actions con i quattro momenti:
 #   analisi dopo la build, cancello prima del deploy in produzione,
 #   dichiarazione del deploy riuscito, azioni avviate da Regia.
-#   Lancia regia-ci con «docker run» diretto: l'immagine di regia-ci non ha
-#   node, quindi non si usa come «container:» del job.
+#   I programmi di regia-ci si copiano fuori dall'immagine e girano nel job:
+#   montare la cartella con «docker run -v» non funziona quando il runner
+#   esegue i job in un contenitore (la cartella non arriva, e l'analisi
+#   sarebbe vuota).
 # Cosa va cambiato: i passi di build e di deploy (segnaposto), il nome
 #   dell'immagine, l'indirizzo di Regia. Copia il file in
 #   .gitea/workflows/regia.yml e crea il segreto REGIA_TOKEN
 #   (per utente, organizzazione o repository). Serve Gitea 1.23 o successivo
 #   perché Regia possa avviare il workflow.
-# Il runner deve avere Docker. Il job gira sull'host del runner (etichetta
-#   con schema host o un runner con il socket di Docker).
-# Stato: da provare nel Home lab.
+# Il job deve poter usare Docker (serve solo per copiare i programmi).
+# Stato: provato nel Home lab il 6/12/2026 (Gitea Actions, runner che esegue
+#   i job in un contenitore): info, analisi e invio a Regia. Cancello, deploy
+#   e azioni avviate da Regia non sono stati provati.
 
 name: Consegna con Regia
 
@@ -24,7 +27,7 @@ on:
       environment: { type: string, required: false }
 
 env:
-  REGIA_URL: https://gitea.azienda.it   # <- cambia: l'indirizzo di REGIA, non di Gitea
+  REGIA_URL: https://regia.azienda.it   # <- cambia: l'indirizzo di Regia
   IMMAGINE: ghcr.io/ivseb/regia-ci:latest
 
 jobs:
@@ -33,17 +36,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Installa regia-ci
+        run: |
+          # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job,
+          # dove c'è la cartella del progetto.
+          id=$(docker create "$IMMAGINE") && mkdir -p "$RUNNER_TEMP/regia-ci"
+          docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+          echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
       # ...qui la tua build...
       - name: Analisi (SBOM e vulnerabilità)
         env:
           REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
           RAMO: ${{ github.ref_name }}
         run: |
-          docker run --rm -v "$PWD:/work" -w /work \
-            -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
-            -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
-            -e GITHUB_RUN_NUMBER -e REGIA_URL -e REGIA_TOKEN \
-            "$IMMAGINE" scan --dir . --branch "$RAMO"
+          regia-ci scan --dir . --branch "$RAMO"
 
   gate:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -51,14 +57,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Installa regia-ci
+        run: |
+          # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job,
+          # dove c'è la cartella del progetto.
+          id=$(docker create "$IMMAGINE") && mkdir -p "$RUNNER_TEMP/regia-ci"
+          docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+          echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
       - env:
           REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
         run: |
-          docker run --rm -v "$PWD:/work" -w /work \
-            -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
-            -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
-            -e REGIA_URL -e REGIA_TOKEN \
-            "$IMMAGINE" gate --environment prod
+          regia-ci gate --environment prod
 
   deploy:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -66,6 +75,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Installa regia-ci
+        run: |
+          # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job,
+          # dove c'è la cartella del progetto.
+          id=$(docker create "$IMMAGINE") && mkdir -p "$RUNNER_TEMP/regia-ci"
+          docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+          echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
       # ...qui il tuo deploy...
       - name: Dichiara il deploy
         if: always()
@@ -73,11 +89,7 @@ jobs:
           REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
           ESITO: ${{ job.status == 'success' && 'succeeded' || 'failed' }}
         run: |
-          docker run --rm -v "$PWD:/work" -w /work \
-            -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
-            -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
-            -e REGIA_URL -e REGIA_TOKEN \
-            "$IMMAGINE" deploy --environment prod --status "$ESITO"
+          regia-ci deploy --environment prod --status "$ESITO"
 
   # Azione avviata da Regia: «Rilancia l'analisi».
   rilancia:
@@ -88,21 +100,21 @@ jobs:
       REGIA_ENVIRONMENT: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
+      - name: Installa regia-ci
+        run: |
+          # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job,
+          # dove c'è la cartella del progetto.
+          id=$(docker create "$IMMAGINE") && mkdir -p "$RUNNER_TEMP/regia-ci"
+          docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+          echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
       - name: Analisi richiesta da Regia
         env:
           REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
         run: |
-          ci() {
-            docker run --rm -v "$PWD:/work" -w /work \
-              -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
-              -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
-              -e REGIA_URL -e REGIA_TOKEN -e REGIA_OPERATION -e REGIA_ENVIRONMENT \
-              "$IMMAGINE" "$@"
-          }
-          ci op-status --status running
-          if ci scan --dir .; then
-            ci op-status --status succeeded
+          regia-ci op-status --status running
+          if regia-ci scan --dir .; then
+            regia-ci op-status --status succeeded
           else
-            ci op-status --status failed
+            regia-ci op-status --status failed
             exit 1
           fi

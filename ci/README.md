@@ -14,13 +14,15 @@ La guida completa è [Pipeline di CI](../docs/integrazione-pipeline.md).
 | Sistema | File | Stato |
 |---|---|---|
 | GitHub Actions | [`github/action.yml`](github/action.yml), esempio [`github/esempio.yml`](github/esempio.yml) | da provare nel Home lab |
-| Gitea Actions | [`gitea/esempio.yml`](gitea/esempio.yml) | da provare nel Home lab |
+| Gitea Actions | [`gitea/esempio.yml`](gitea/esempio.yml) | provato nel Home lab il 6/12/2026 (info, analisi e invio); cancello, deploy e azioni di Regia no |
 | GitLab CI | [`gitlab/regia.gitlab-ci.yml`](gitlab/regia.gitlab-ci.yml), esempio [`gitlab/esempio.gitlab-ci.yml`](gitlab/esempio.gitlab-ci.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Jenkins | [`jenkins/vars/regia.groovy`](jenkins/vars/regia.groovy), esempio [`jenkins/Jenkinsfile.esempio`](jenkins/Jenkinsfile.esempio) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Azure DevOps | [`azure-devops/regia.yml`](azure-devops/regia.yml), esempio [`azure-devops/esempio.azure-pipelines.yml`](azure-devops/esempio.azure-pipelines.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Bitbucket Pipelines | [`bitbucket/esempio.bitbucket-pipelines.yml`](bitbucket/esempio.bitbucket-pipelines.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | CircleCI | [`circleci/esempio.config.yml`](circleci/esempio.config.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Qualunque altro con Docker | [`altri/regia.sh`](altri/regia.sh) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
+
+Jenkins, Azure DevOps e `altri/regia.sh` lanciano regia-ci con `docker run -v` sulla cartella del progetto: funziona quando l'agente gira sulla macchina che ha Docker. Se l'agente è a sua volta un contenitore la cartella montata arriva vuota: in quel caso copia i programmi fuori dall'immagine come fa [`gitea/esempio.yml`](gitea/esempio.yml). `scan` rifiuta comunque una SBOM senza componenti (serve `--allow-empty` per inviarla), così un montaggio sbagliato non azzera l'analisi.
 
 Regia sa avviare da sola le azioni solo su GitHub Actions, Gitea Actions e GitLab CI. Sugli altri sistemi la parte «azioni di Regia» degli esempi serve se la pipeline la lanci tu a mano o da API, passando `REGIA_OPERATION`.
 

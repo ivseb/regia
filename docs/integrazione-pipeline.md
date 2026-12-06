@@ -68,20 +68,22 @@ Altri input facoltativi: `service`, `application`, `version`, `environment`.
 
 ### 3.2 Gitea Actions
 
-Esempio completo: [`ci/gitea/esempio.yml`](../ci/gitea/esempio.yml). Il runner deve avere Docker; l'immagine di regia-ci si lancia con `docker run`:
+Esempio completo: [`ci/gitea/esempio.yml`](../ci/gitea/esempio.yml). Il job deve poter usare Docker, ma solo per copiare i programmi (regia-ci, syft, grype) fuori dall'immagine: poi girano nel job, dove c'è la cartella del progetto.
 
 ```yaml
 - uses: actions/checkout@v4
+- name: Installa regia-ci
+  run: |
+    id=$(docker create ghcr.io/ivseb/regia-ci:latest) && mkdir -p "$RUNNER_TEMP/regia-ci"
+    docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+    echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
 - env:
     REGIA_URL: https://regia.azienda.it
     REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
-  run: |
-    docker run --rm -v "$PWD:/work" -w /work \
-      -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
-      -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
-      -e REGIA_URL -e REGIA_TOKEN \
-      ghcr.io/ivseb/regia-ci:latest scan --dir .
+  run: regia-ci scan --dir .
 ```
+
+Non usare `docker run -v "$PWD:/work"`: quando il runner esegue i job in un contenitore (il caso normale con act_runner) la cartella montata arriva vuota. Per questo `scan` rifiuta una SBOM senza componenti, a meno di `--allow-empty`.
 
 Serve Gitea 1.23 o successivo perché Regia possa avviare il workflow.
 

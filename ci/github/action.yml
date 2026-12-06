@@ -5,7 +5,7 @@
 #   uses: ivseb/regia/ci/github@main
 #   e si passano gli input `comando`, `regia-url`, `regia-token`.
 #   Il token arriva sempre da un segreto: secrets.REGIA_TOKEN.
-# Stato: da provare nel Home lab.
+# Stato: provato dal vero (il workflow deploy di questo repository lo usa per analisi e deploy).
 
 name: Regia (regia-ci)
 description: Manda a Regia SBOM, vulnerabilità, deploy ed esiti, e chiede il gate di rilascio.
@@ -41,7 +41,7 @@ inputs:
     required: false
     default: ghcr.io/ivseb/regia-ci:latest
   docker-socket:
-    description: "true per montare il socket di Docker (serve a scan --image su un'immagine costruita in locale)"
+    description: "Non serve più: regia-ci gira nel job e vede già Docker. Resta per non rompere chi lo passa."
     required: false
     default: "false"
 
@@ -60,23 +60,24 @@ runs:
         IN_VERSION: ${{ inputs.version }}
         IN_ENVIRONMENT: ${{ inputs.environment }}
         IN_IMMAGINE: ${{ inputs.immagine }}
-        IN_SOCKET: ${{ inputs.docker-socket }}
       run: |
         set -euo pipefail
-        args=(run --rm -v "$GITHUB_WORKSPACE:/work" -w /work)
-        # Le variabili che regia-ci legge per riconoscere GitHub Actions.
-        for v in GITHUB_ACTIONS GITHUB_REPOSITORY GITHUB_SHA GITHUB_REF GITHUB_REF_NAME \
-                 GITHUB_REF_TYPE GITHUB_HEAD_REF GITHUB_SERVER_URL GITHUB_RUN_ID \
-                 GITHUB_RUN_ATTEMPT GITHUB_RUN_NUMBER GITHUB_EVENT_NAME GITHUB_WORKFLOW \
-                 GITHUB_ACTOR REGIA_OPERATION REGIA_URL REGIA_TOKEN; do
-          args+=(-e "$v")
-        done
-        [ -n "$IN_SERVICE" ]     && args+=(-e "REGIA_SERVICE=$IN_SERVICE")
-        [ -n "$IN_APPLICATION" ] && args+=(-e "REGIA_APPLICATION=$IN_APPLICATION")
-        [ -n "$IN_VERSION" ]     && args+=(-e "REGIA_VERSION=$IN_VERSION")
-        [ -n "$IN_ENVIRONMENT" ] && args+=(-e "REGIA_ENVIRONMENT=$IN_ENVIRONMENT")
-        [ "$IN_SOCKET" = "true" ] && args+=(-v /var/run/docker.sock:/var/run/docker.sock)
+        # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job, dove
+        # c'è la cartella del progetto: montarla con «docker run -v» non funziona quando il runner
+        # esegue i job in un contenitore.
+        bin="${RUNNER_TEMP:-/tmp}/regia-ci"
+        if [ ! -x "$bin/regia-ci" ]; then
+          mkdir -p "$bin"
+          id=$(docker create "$IN_IMMAGINE")
+          docker cp "$id:/usr/local/bin/." "$bin/"
+          docker rm "$id" >/dev/null
+        fi
+        export PATH="$bin:$PATH"
+        if [ -n "$IN_SERVICE" ]; then export REGIA_SERVICE="$IN_SERVICE"; fi
+        if [ -n "$IN_APPLICATION" ]; then export REGIA_APPLICATION="$IN_APPLICATION"; fi
+        if [ -n "$IN_VERSION" ]; then export REGIA_VERSION="$IN_VERSION"; fi
+        if [ -n "$IN_ENVIRONMENT" ]; then export REGIA_ENVIRONMENT="$IN_ENVIRONMENT"; fi
         # $IN_COMANDO senza virgolette: le parole si separano sugli spazi
         # (niente virgolette dentro la riga di argomenti).
         # shellcheck disable=SC2086
-        docker "${args[@]}" "$IN_IMMAGINE" $IN_COMANDO
+        regia-ci $IN_COMANDO

@@ -158,12 +158,13 @@ func TestVuln(t *testing.T) {
 func TestScan(t *testing.T) {
 	p := nuova(t, nil, nil)
 	var lanciati []string
+	sbom := `{"components":[{"name":"express","version":"4.19.2"}]}`
 	p.a.esegui = func(nome string, args ...string) error {
 		lanciati = append(lanciati, nome+" "+strings.Join(args, " "))
 		// scrive i file che i veri programmi produrrebbero
 		for _, s := range args {
 			if i := strings.Index(s, "cyclonedx-json="); i >= 0 {
-				_ = os.WriteFile(s[i+len("cyclonedx-json="):], []byte(`{"components":[]}`), 0o600)
+				_ = os.WriteFile(s[i+len("cyclonedx-json="):], []byte(sbom), 0o600)
 			}
 		}
 		for i, s := range args {
@@ -182,6 +183,16 @@ func TestScan(t *testing.T) {
 	}
 	if len(p.chiam) != 2 || p.chiam[0].Percorso != "/api/v1/devsecops/sboms" || p.chiam[1].Percorso != "/api/v1/devsecops/vuln-reports" {
 		t.Errorf("invii: %+v", p.chiam)
+	}
+
+	// Un SBOM senza componenti (cartella non arrivata nel contenitore) non si invia: direbbe «0 vulnerabilità».
+	sbom = `{"components":[]}`
+	p.chiam = nil
+	if c := p.a.run([]string{"scan", "--dir", "."}); c != 2 || len(p.chiam) != 0 || !strings.Contains(p.tutto(), "--allow-empty") {
+		t.Errorf("SBOM vuoto: uscita %d, invii %d: %s", c, len(p.chiam), p.tutto())
+	}
+	if c := p.a.run([]string{"scan", "--dir", ".", "--allow-empty"}); c != 0 || len(p.chiam) != 2 {
+		t.Errorf("SBOM vuoto con --allow-empty: uscita %d, invii %d: %s", c, len(p.chiam), p.tutto())
 	}
 }
 

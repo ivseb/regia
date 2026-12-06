@@ -172,7 +172,7 @@ Comandi
   info        mostra cosa è stato riconosciuto (CI, repository, servizio, versione...); --json
   sbom        invia una SBOM CycloneDX o SPDX:  --file sbom.cdx.json
   vuln        invia il rapporto di grype o trivy:  --file grype.json [--scanner grype] [--environment e] [--branch b]
-  scan        lancia syft e grype e invia SBOM e vulnerabilità:  (--image IMG | --dir DIR | --file F)
+  scan        lancia syft e grype e invia SBOM e vulnerabilità:  (--image IMG | --dir DIR | --file F) [--allow-empty]
   check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped [--url U]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
   deploy      dichiara un deploy:  --environment prod [--status succeeded|failed]
