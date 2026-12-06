@@ -14,7 +14,8 @@ COPY cmd/regia-ci ./cmd/regia-ci
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/regia-ci ./cmd/regia-ci
 
 FROM alpine:3.24
-RUN apk add --no-cache ca-certificates git \
+RUN apk upgrade --no-cache \
+ && apk add --no-cache ca-certificates git \
  && git config --system --add safe.directory '*' \
  && adduser -D -u 10001 regia
 COPY --from=anchore/syft:latest /syft /usr/local/bin/syft

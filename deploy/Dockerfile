@@ -48,7 +48,10 @@ RUN apk add --no-cache postgresql18 postgresql18-contrib postgresql18-client \
 FROM alpine:${ALPINE_VERSION}
 # Librerie a cui sono collegati postgres, initdb, pg_dump, pg_restore e le estensioni usate
 # (pgcrypto, unaccent, pg_trgm, vector): verificate con ldd. tini fa da processo 1.
-RUN apk add --no-cache icu-libs libldap libpq libxml2 liburing lz4-libs zstd-libs xz-libs \
+# apk upgrade porta alle ultime correzioni anche i pacchetti già nell'immagine base (openssl,
+# busybox, zlib): senza, una ricostruzione non le prenderebbe finché Alpine non ripubblica la base.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache icu-libs libldap libpq libxml2 liburing lz4-libs zstd-libs xz-libs \
         libstdc++ libgcc tzdata tini \
  && addgroup -S -g 10001 regia \
  && adduser -S -D -H -u 10001 -G regia -h /data -s /sbin/nologin regia \

@@ -91,6 +91,16 @@ jobs:
         with:
           ref: ${{ steps.rilascio.outputs.tag }}
           persist-credentials: false
+      # Il codice è quello del rilascio, ma il Dockerfile è quello di main: una correzione al modo di
+      # costruire l'immagine (per esempio l'aggiornamento dei pacchetti della base) vale da subito,
+      # senza aspettare un rilascio. La cartella comincia con «_»: Go la ignora.
+      - uses: actions/checkout@v4
+        if: steps.prima.outputs.rifai == 'si'
+        with:
+          ref: main
+          path: _main
+          sparse-checkout: deploy
+          persist-credentials: false
       - uses: docker/setup-qemu-action@v3
         if: steps.prima.outputs.rifai == 'si'
       - uses: docker/setup-buildx-action@v3
@@ -101,7 +111,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/Dockerfile
+          file: _main/deploy/Dockerfile
           platforms: linux/amd64
           pull: true
           no-cache: true
@@ -148,7 +158,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/Dockerfile
+          file: _main/deploy/Dockerfile
           platforms: linux/amd64,linux/arm64
           pull: true
           push: true
