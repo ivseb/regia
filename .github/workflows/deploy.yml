@@ -136,45 +136,15 @@ jobs:
         with:
           name: pacchetto
           path: pacchetto
-      - name: Installa syft e grype
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b "$RUNNER_TEMP/bin"
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: SBOM e analisi del binario installato
-        env:
-          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
-        run: |
-          # Si analizza il binario che viene installato: i moduli Go che contiene davvero.
-          syft scan file:pacchetto/regia -o cyclonedx-json=sbom.cdx.json
-          grype sbom:sbom.cdx.json -o json --file grype.json
-          {
-            echo "### Vulnerabilità di regia $VERSIONE"
-            echo
-            echo "| Gravità | Quante |"
-            echo "|---|---|"
-            jq -r '[.matches[].vulnerability.severity] | group_by(.) | map("| \(.[0]) | \(length) |") | .[]' grype.json
-            echo
-            echo "Totale: $(jq '.matches | length' grype.json). Componenti nell'SBOM: $(jq '.components | length' sbom.cdx.json)."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Invia a Regia
-        env:
-          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
-          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
-        run: |
-          set -euo pipefail
-          svc=$(jq -nc --arg r "$GITHUB_REPOSITORY" '{name:"regia", repository:$r, provider:"github"}')
-          post() {
-            curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/$1" -H 'Content-Type: application/json' \
-              -H 'Content-Encoding: gzip' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
-            echo
-          }
-          jq -nc --argjson s "$svc" --slurpfile d sbom.cdx.json --arg v "$VERSIONE" \
-            '{format:"regia.devsecops/v1", service:$s, version:$v, document:$d[0]}' | gzip | post sboms
-          jq -nc --argjson s "$svc" --slurpfile r grype.json --arg v "$VERSIONE" \
-            '{format:"regia.devsecops/v1", service:$s, version:$v, scanner:"grype", scanned_at:(now | todate), report:$r[0]}' |
-            gzip | post vuln-reports
+      # Con regia-ci, lo stesso comando che Regia propone a chi collega la propria pipeline (ci/).
+      - name: SBOM e analisi del binario installato, inviati a Regia
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: scan --file pacchetto/regia
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+          service: regia
+          version: ${{ needs.pacchetto.outputs.versione }}
 
   prova:
     name: Istanza di prova
@@ -196,19 +166,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Dichiara il deploy
-        env:
-          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
-          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
-          AMBIENTE: prod
-        run: |
-          # Il riferimento porta l'ambiente: Regia riconosce un deploy dal suo riferimento, e con lo
-          # stesso per prod e demo la seconda dichiarazione sposterebbe la prima.
-          jq -nc --arg v "$VERSIONE" --arg e "$AMBIENTE" --arg r "$GITHUB_REPOSITORY" \
-            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#$AMBIENTE" \
-            '{format:"regia.devsecops/v1", service:{name:"regia", repository:$r, provider:"github"}, environment:$e,
-              version:$v, status:"succeeded", source:"deploy", external_ref:$x, at:(now | todate)}' |
-            curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/deployments" -H 'Content-Type: application/json' \
-              -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: deploy --environment prod
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+          service: regia
+          version: ${{ needs.pacchetto.outputs.versione }}
 
   demo:
     name: Demo pubblica
@@ -230,14 +194,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Dichiara il deploy
-        env:
-          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
-          VERSIONE: ${{ needs.pacchetto.outputs.versione }}
-          AMBIENTE: demo
-        run: |
-          jq -nc --arg v "$VERSIONE" --arg e "$AMBIENTE" --arg r "$GITHUB_REPOSITORY" \
-            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#$AMBIENTE" \
-            '{format:"regia.devsecops/v1", service:{name:"regia", repository:$r, provider:"github"}, environment:$e,
-              version:$v, status:"succeeded", source:"deploy", external_ref:$x, at:(now | todate)}' |
-            curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/deployments" -H 'Content-Type: application/json' \
-              -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: deploy --environment demo
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+          service: regia
+          version: ${{ needs.pacchetto.outputs.versione }}
