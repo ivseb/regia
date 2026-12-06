@@ -16,5 +16,8 @@ export default {
   "errors.validation.devsecops.ops_rate_service": "Al massimo {max} richieste all'ora per questo servizio: riprova più tardi.",
   "errors.validation.devsecops.ops_rate_tenant": "Al massimo {max} richieste all'ora per l'organizzazione: riprova più tardi.",
   "errors.validation.devsecops.ops_sha_changed": "Il file del workflow è cambiato: la sicurezza deve riapprovarlo prima di avviare.",
+  "errors.validation.devsecops.ops_update_closed": "L'aggiornamento è già chiuso.",
+  "errors.validation.devsecops.ops_update_not_pending": "L'aggiornamento non è in attesa di approvazione: la proposta c'è già o Renovate non l'ha trovato.",
+  "errors.validation.devsecops.ops_update_branch": "Il ramo dell'aggiornamento non è valido: Regia non lo passa al workflow.",
   "errors.validation.devsecops.ops_closed": "L'operazione è già chiusa.",
 } satisfies Source;

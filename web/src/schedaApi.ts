@@ -138,6 +138,7 @@ export type App360 = {
     soon: number;
     critical_open: number;
     critical_prod: number;
+    kev_open?: number;
     exceptions: number;
     items: { id: string; cve: string; severity: string; package: string | null; due_at: string | null; days_left: number | null; overdue: boolean }[];
   } | null;

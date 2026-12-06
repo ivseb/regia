@@ -662,7 +662,7 @@ func TestInventoryApplicazioni(t *testing.T) {
 func TestUpdates(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "aggiornamenti.json")
-	_ = os.WriteFile(file, []byte(`[{"ref":"renovate/express-5.x","title":"Update express","url":"https://git.example/issues/1","state":"pending_approval","update_type":"major","packages":[{"name":"express","from":"4.0.0","to":"5.0.0"}]},{"ref":"renovate/vite-6.x","state":"open","packages":[]}]`), 0o600)
+	_ = os.WriteFile(file, []byte(`[{"ref":"renovate/express-5.x","title":"Update express","url":"https://git.example/issues/1","state":"pending_approval","update_type":"major","impact":{"closes":{"critical":1,"high":2,"other":3},"adds":{"critical":0,"high":0,"other":1},"remains":{"critical":0,"high":0,"other":9},"target":"ghcr.io/x/y:2"},"packages":[{"name":"express","from":"4.0.0","to":"5.0.0"}]},{"ref":"renovate/vite-6.x","state":"open","packages":[]}]`), 0o600)
 	p := nuova(t, nil, func(int, chiamata) (int, string) { return 202, `{"summary":"2 aggiornamenti in attesa"}` })
 	if c := p.a.run([]string{"updates", "--file", file}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
@@ -673,6 +673,9 @@ func TestUpdates(t *testing.T) {
 	if campo(t, c.Corpo, "engine") != "renovate" || len(voci) != 2 || voci[0].(map[string]any)["state"] != "pending_approval" ||
 		campo(t, c.Corpo, "service", "name") == nil {
 		t.Errorf("corpo: %s", c.Grezzo)
+	}
+	if im, _ := voci[0].(map[string]any)["impact"].(map[string]any); im == nil || im["target"] != "ghcr.io/x/y:2" || im["closes"].(map[string]any)["high"] != float64(2) {
+		t.Errorf("l'impatto deve passare così com'è: %s", c.Grezzo)
 	}
 	if !strings.Contains(p.out.String(), "2 aggiornamenti in attesa") {
 		t.Errorf("uscita: %s", p.out)

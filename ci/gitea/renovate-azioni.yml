@@ -1,0 +1,115 @@
+# A cosa serve: il workflow che Regia avvia per l'azione «Aggiornamenti con Renovate»
+#   (tipo renovate). Regia non scrive nel repository: avvia questo workflow, ed è il
+#   workflow, col token del repository, ad agire sul cruscotto di Renovate (l'issue
+#   «Dependency Dashboard»). Due compiti, scelti dall'input «task»:
+#     check    cerca aggiornamenti: spunta la casella «manual job» del cruscotto,
+#              così Renovate rigira adesso sul repository;
+#     approve  chiede la proposta di un aggiornamento in attesa: spunta la casella
+#              approve-branch=<ramo> (input «update_branch»), e Renovate apre la
+#              pull request al giro successivo.
+#   Non cambia mai lo stato dell'aggiornamento in Regia: lo cambia il prossimo invio
+#   dell'elenco (regia-ci updates) fatto dal CI dopo il giro di Renovate.
+# Cosa va cambiato: l'indirizzo di Regia e, se non è quello standard, il titolo
+#   dell'issue del cruscotto. Copia il file in .gitea/workflows/renovate-azioni.yml,
+#   crea i segreti REGIA_TOKEN (token con devsecops.write, per dire a Regia com'è
+#   andata) e RENOVATE_TOKEN (token Gitea con la scrittura sulle issue del
+#   repository). In Regia (Configurazione → Vulnerabilità → Azioni nel CI) crea
+#   l'azione «Aggiornamenti con Renovate» con questo file, verifica i file e approva
+#   lo SHA. Serve Gitea 1.23 o successivo perché Regia possa avviare il workflow.
+# Il job deve poter usare Docker (serve solo per copiare i programmi di regia-ci).
+# Sicurezza: gli input arrivano da Regia (il ramo viene dal suo database), ma si
+#   passano comunque solo come variabili d'ambiente, mai dentro lo script.
+# Stato: non ancora provato nel Home lab.
+
+name: Aggiornamenti con Renovate (azioni di Regia)
+
+on:
+  workflow_dispatch:
+    inputs:
+      regia_operation: { type: string, required: true }
+      task: { type: string, required: true }
+      update_branch: { type: string, required: false }
+
+env:
+  REGIA_URL: https://regia.azienda.it   # <- cambia: l'indirizzo di Regia
+  IMMAGINE: ghcr.io/ivseb/regia-ci:latest
+  TITOLO_CRUSCOTTO: Dependency Dashboard
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    env:
+      REGIA_OPERATION: ${{ inputs.regia_operation }}
+      COMPITO: ${{ inputs.task }}
+      RAMO_AGGIORNAMENTO: ${{ inputs.update_branch }}
+      GITEA_URL: ${{ github.server_url }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Installa regia-ci
+        run: |
+          # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job.
+          id=$(docker create "$IMMAGINE") && mkdir -p "$RUNNER_TEMP/regia-ci"
+          docker cp "$id:/usr/local/bin/." "$RUNNER_TEMP/regia-ci/" && docker rm "$id" >/dev/null
+          echo "$RUNNER_TEMP/regia-ci" >> "$GITHUB_PATH"
+      - name: Agisce sul cruscotto di Renovate
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+        run: |
+          regia-ci op-status --status running
+          cat > "$RUNNER_TEMP/cruscotto.py" <<'PY'
+          import json, os, re, sys, urllib.parse, urllib.request
+
+          base = os.environ["GITEA_URL"].rstrip("/") + "/api/v1/repos/" + os.environ["REPOSITORY"]
+          titolo = os.environ["TITOLO_CRUSCOTTO"]
+          compito = os.environ["COMPITO"]
+          ramo = os.environ.get("RAMO_AGGIORNAMENTO", "")
+
+
+          def chiama(metodo, percorso, corpo=None):
+              dati = json.dumps(corpo).encode() if corpo is not None else None
+              richiesta = urllib.request.Request(base + percorso, data=dati, method=metodo, headers={
+                  "Authorization": "token " + os.environ["RENOVATE_TOKEN"],
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+              })
+              with urllib.request.urlopen(richiesta, timeout=30) as r:
+                  return json.load(r)
+
+
+          # L'issue del cruscotto: quella aperta con il titolo esatto.
+          trovate = chiama("GET", "/issues?type=issues&state=open&limit=50&q=" + urllib.parse.quote(titolo))
+          cruscotto = next((i for i in trovate if i.get("title") == titolo), None)
+          if cruscotto is None:
+              sys.exit("Non trovo l'issue «%s» aperta: Renovate ha il cruscotto attivo su questo repository?" % titolo)
+          testo = cruscotto.get("body") or ""
+
+          if compito == "approve":
+              # Il ramo viene da Regia; qui si controlla comunque che sia un nome di ramo.
+              if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", ramo):
+                  sys.exit("Ramo non valido.")
+              casella = "<!-- approve-branch=%s -->" % ramo
+              if "- [x] " + casella in testo:
+                  print("La casella era già spuntata: Renovate aprirà la pull request al prossimo giro.")
+                  sys.exit(0)
+              if "- [ ] " + casella not in testo:
+                  sys.exit("Nel cruscotto non c'è la casella per il ramo %s: l'aggiornamento è già una pull request o Renovate non lo propone più." % ramo)
+              nuovo = testo.replace("- [ ] " + casella, "- [x] " + casella, 1)
+          elif compito == "check":
+              casella = "<!-- manual job -->"
+              if "- [ ] " + casella not in testo:
+                  print("Il cruscotto non ha la casella «manual job» da spuntare (già spuntata, o Renovate gira solo a orari): niente da fare.")
+                  sys.exit(0)
+              nuovo = testo.replace("- [ ] " + casella, "- [x] " + casella, 1)
+          else:
+              sys.exit("Compito sconosciuto: " + compito)
+
+          chiama("PATCH", "/issues/%d" % cruscotto["number"], {"body": nuovo})
+          print("Cruscotto aggiornato (issue #%d): Renovate lo legge al prossimo giro." % cruscotto["number"])
+          PY
+          if python3 "$RUNNER_TEMP/cruscotto.py"; then
+            regia-ci op-status --status succeeded
+          else
+            regia-ci op-status --status failed
+            exit 1
+          fi

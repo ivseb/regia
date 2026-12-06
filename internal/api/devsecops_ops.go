@@ -207,7 +207,7 @@ func (s *Server) opsSaveSettings(o *devsecops.Ops, w http.ResponseWriter, r *htt
 
 func opsInputOf(r *http.Request) devsecops.OpsRequestInput {
 	q := r.URL.Query()
-	return devsecops.OpsRequestInput{Kind: q.Get("kind"), Service: q.Get("service"), Finding: q.Get("finding"), Environment: q.Get("environment")}
+	return devsecops.OpsRequestInput{Kind: q.Get("kind"), Service: q.Get("service"), Finding: q.Get("finding"), Environment: q.Get("environment"), Update: q.Get("update")}
 }
 
 func opsFilterOf(r *http.Request) devsecops.OpsFilter {

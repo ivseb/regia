@@ -235,6 +235,7 @@ function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
           <Select className="field" value={x.kind} onChange={(e) => { const k = e.target.value as OpKind; set({ kind: k, name: OP_KIND_NAME[k] }); }}>
             {OP_KINDS.map((k) => <option key={k} value={k}>{OP_KIND_NAME[k]}</option>)}
           </Select>
+          {x.kind === "renovate" && <span className="text-[12px] text-muted" data-testid="aiuto-renovate">{tr("vulnerabilita.op.azione.aiuto.renovate")}</span>}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.op.azione.nome")}</span>

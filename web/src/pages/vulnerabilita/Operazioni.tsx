@@ -18,6 +18,7 @@ const PAGE = 50;
 export const OP_KIND_NAME: Record<OpKind, string> = {
   get rescan() { return tr("vulnerabilita.op.tipo.rescan"); },
   get prepare_fix() { return tr("vulnerabilita.op.tipo.prepare_fix"); },
+  get renovate() { return tr("vulnerabilita.op.tipo.renovate"); },
 };
 
 const STATUS_NAME: Record<string, string> = {
@@ -54,7 +55,7 @@ export const SPENTO: Partial<Record<OpAvailability, string>> = {
 };
 
 /** Il collegamento al posto dove si sblocca un pulsante spento (vuoto se non c'è un posto). */
-function SbloccaCon({ reason }: { reason: OpAvailability }) {
+export function SbloccaCon({ reason }: { reason: OpAvailability }) {
   switch (doveSbloccare(reason)) {
     case "prepara":
       return <Link to="/devsecops/vulnerabilita/prepara" className="text-[12px]">{tr("rimedi.op.sblocca.prepara")}</Link>;

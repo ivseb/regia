@@ -25,6 +25,7 @@ export default {
   "scheda.action.no_owner": "No team or owner assigned",
   "scheda.action.no_service": "No service linked: releases and vulnerabilities can't be read",
   "scheda.action.vuln_overdue": { one: "{count} vulnerability past its due date", other: "{count} vulnerabilities past their due date" },
+  "scheda.action.vuln_kev": { one: "{count} vulnerability exploited in the wild: update the product", other: "{count} vulnerabilities exploited in the wild: update the product" },
   "scheda.action.vuln_critical": { one: "{count} critical vulnerability to fix", other: "{count} critical vulnerabilities to fix" },
   "scheda.action.gate_fail": { one: "{count} environment blocked by the gate", other: "{count} environments blocked by the gate" },
   "scheda.action.gate_override": { one: "{count} override request pending", other: "{count} override requests pending" },

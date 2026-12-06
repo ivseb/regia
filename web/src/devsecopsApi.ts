@@ -238,8 +238,17 @@ export type TPUpdate = {
   state: "open" | "pending_approval";
   update_type: string;
   packages: { name: string; from?: string; to?: string }[];
+  /** Il confronto con l'immagine proposta, se la pipeline l'ha mandato (null: non analizzato). */
+  impact?: TPImpact | null;
   opened_at: string;
   seen_at: string;
+};
+export type TPImpact = {
+  closes: { critical: number; high: number; other: number };
+  adds: { critical: number; high: number; other: number };
+  remains: { critical: number; high: number; other: number };
+  target?: string;
+  analyzed_at: string;
 };
 export type TPSplit = { critical: number; high: number; other: number };
 export type TPPackage = { name: string; installed_version: string | null; fixed_in: string | null; critical: number; high: number; kev: number; count: number };

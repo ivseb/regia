@@ -626,6 +626,7 @@ type a360Vulns struct {
 	Soon         int        `json:"soon"`
 	CriticalOpen int        `json:"critical_open"`
 	CriticalProd int        `json:"critical_prod"`
+	KEVOpen      int        `json:"kev_open"` // da correggere e sfruttate davvero
 	Exceptions   int        `json:"exceptions"`
 	Items        []a360Vuln `json:"items"`
 }
@@ -869,7 +870,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			return nil, e
 		} else if ok {
 			v := &a360Vulns{Open: dash.KPIs.Open, Overdue: dash.KPIs.Overdue, Soon: dash.KPIs.Soon, CriticalOpen: dash.KPIs.CriticalOpen,
-				CriticalProd: dash.KPIs.CriticalProd, Exceptions: dash.KPIs.Exceptions, Items: []a360Vuln{}}
+				CriticalProd: dash.KPIs.CriticalProd, KEVOpen: dash.KPIs.KEVOpen, Exceptions: dash.KPIs.Exceptions, Items: []a360Vuln{}}
 			list, err := s.dso.ListVulns(ctx, tx, actor, devsecops.VulnFilter{Application: el.ID, Stage: "open", Limit: 5})
 			if err != nil {
 				return nil, err
@@ -881,7 +882,18 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			if v.Overdue > 0 {
 				add(SummaryAction{Kind: "vuln_overdue", Count: v.Overdue, Tab: "produzione"})
 			}
-			if v.CriticalOpen > 0 {
+			// Il software di terze parti non si corregge da noi: il numero delle critiche è rumore
+			// (la scheda dell'applicazione dice cosa fare); conta solo ciò che è sfruttato davvero.
+			var origin string
+			if err := tx.QueryRow(ctx, "select coalesce((select origin from ext_application where element_id = $1), 'internal')", el.ID).Scan(&origin); err != nil {
+				return nil, err
+			}
+			switch {
+			case origin == "third_party":
+				if v.KEVOpen > 0 {
+					add(SummaryAction{Kind: "vuln_kev", Count: v.KEVOpen, Tab: "produzione"})
+				}
+			case v.CriticalOpen > 0:
 				add(SummaryAction{Kind: "vuln_critical", Count: v.CriticalOpen, Tab: "produzione"})
 			}
 		}

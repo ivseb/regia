@@ -14,6 +14,7 @@ import { CRIT_NAME, type Crit } from "../../vulnApi";
 import { campaignApi, type DependencyUpdate, type RenovateServiceView } from "../../vulnCampaignApi";
 import { daGuardare, jsonLeggibile, ordinaAggiornamenti } from "../../vulnCampaign";
 import { UNIONE } from "./PoliticaRenovate";
+import { CercaAggiornamenti, ChiediProposta } from "./AzioniRenovate";
 
 const CONFRONTO: Record<string, string> = {
   get unknown() { return tr("vulnerabilita.rnv.confronto.unknown"); },
@@ -106,6 +107,7 @@ export function Aggiornamento({ u, contesto = false }: { u: DependencyUpdate; co
           {u.packages.map((p) => `${p.name}${p.from || p.to ? ` ${p.from ?? "?"} → ${p.to ?? "?"}` : ""}`).join(" · ")}
         </span>
       )}
+      {inAttesa && <span className="mt-1 block"><ChiediProposta aggiornamento={{ id: u.id, state: u.state, service: u.service_id }} /></span>}
     </li>
   );
 }
@@ -123,6 +125,7 @@ function Aggiornamenti({ v }: { v: RenovateServiceView }) {
       {xs.length === 0 ? <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.rnv.nessun_aggiornamento")}</p>
         : <ul className="m-0 flex list-none flex-col border-t border-hair p-0">{xs.map((u) => <Aggiornamento key={u.id} u={u} />)}</ul>}
       {xs.some((u) => u.state === "pending_approval") && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.agg.stato.spiega")}</p>}
+      <CercaAggiornamenti servizio={v.service_id} />
     </div>
   );
 }

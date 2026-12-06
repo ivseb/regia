@@ -42,8 +42,10 @@ type ThirdPartyUpdate struct {
 	State      string       `json:"state"` // open | pending_approval
 	UpdateType string       `json:"update_type"`
 	Packages   []DepPackage `json:"packages"`
-	OpenedAt   time.Time    `json:"opened_at"`
-	SeenAt     time.Time    `json:"seen_at"`
+	// Impact: il confronto con l'immagine proposta, se la pipeline l'ha mandato.
+	Impact   *UpdateImpact `json:"impact"`
+	OpenedAt time.Time     `json:"opened_at"`
+	SeenAt   time.Time     `json:"seen_at"`
 }
 
 // SevSplit divide un numero di vulnerabilità per gravità.
@@ -214,7 +216,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		for _, u := range ups { // già dal più vecchio
 			out.Updates = append(out.Updates, ThirdPartyUpdate{ID: u.ID, Service: u.Service, Title: u.Title, URL: u.URL, State: u.State,
-				UpdateType: u.UpdateType, Packages: u.Packages, OpenedAt: u.OpenedAt, SeenAt: u.SeenAt})
+				UpdateType: u.UpdateType, Packages: u.Packages, Impact: u.Impact, OpenedAt: u.OpenedAt, SeenAt: u.SeenAt})
 		}
 	}
 

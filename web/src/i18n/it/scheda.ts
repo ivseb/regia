@@ -26,6 +26,7 @@ export default {
   "scheda.action.no_owner": "Nessun team né responsabile assegnato",
   "scheda.action.no_service": "Nessun servizio collegato: rilasci e vulnerabilità non si leggono",
   "scheda.action.vuln_overdue": { one: "{count} vulnerabilità oltre la scadenza", other: "{count} vulnerabilità oltre la scadenza" },
+  "scheda.action.vuln_kev": { one: "{count} vulnerabilità sfruttata davvero: aggiorna il prodotto", other: "{count} vulnerabilità sfruttate davvero: aggiorna il prodotto" },
   "scheda.action.vuln_critical": { one: "{count} vulnerabilità critica da correggere", other: "{count} vulnerabilità critiche da correggere" },
   "scheda.action.gate_fail": { one: "{count} ambiente bloccato dal gate", other: "{count} ambienti bloccati dal gate" },
   "scheda.action.gate_override": { one: "{count} richiesta di override in attesa", other: "{count} richieste di override in attesa" },

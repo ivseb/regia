@@ -14,7 +14,7 @@ La guida completa è [Pipeline di CI](../docs/integrazione-pipeline.md).
 | Sistema | File | Stato |
 |---|---|---|
 | GitHub Actions | [`github/action.yml`](github/action.yml), esempio [`github/esempio.yml`](github/esempio.yml) | da provare nel Home lab |
-| Gitea Actions | [`gitea/esempio.yml`](gitea/esempio.yml) | provato nel Home lab il 6/12/2026 (info, analisi e invio); cancello, deploy e azioni di Regia no |
+| Gitea Actions | [`gitea/esempio.yml`](gitea/esempio.yml), azioni su Renovate [`gitea/renovate-azioni.yml`](gitea/renovate-azioni.yml) | provato nel Home lab il 6/12/2026 (info, analisi e invio); cancello, deploy e azioni di Regia no |
 | GitLab CI | [`gitlab/regia.gitlab-ci.yml`](gitlab/regia.gitlab-ci.yml), esempio [`gitlab/esempio.gitlab-ci.yml`](gitlab/esempio.gitlab-ci.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Jenkins | [`jenkins/vars/regia.groovy`](jenkins/vars/regia.groovy), esempio [`jenkins/Jenkinsfile.esempio`](jenkins/Jenkinsfile.esempio) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Azure DevOps | [`azure-devops/regia.yml`](azure-devops/regia.yml), esempio [`azure-devops/esempio.azure-pipelines.yml`](azure-devops/esempio.azure-pipelines.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |

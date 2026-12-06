@@ -26,6 +26,11 @@ export default {
   "vulnerabilita.op.tipo.rescan": "Run the scan again",
   "vulnerabilita.op.terze_parti": "Third-party software: it is fixed by updating the product.",
   "vulnerabilita.op.tipo.prepare_fix": "Prepare the fix",
+  "vulnerabilita.op.tipo.renovate": "Updates with Renovate",
+  "vulnerabilita.op.azione.aiuto.renovate": "Starts the repository workflow that acts on the Renovate dashboard, without Regia writing to the repository. It receives regia_operation (the OP-n code) and task: check (look for updates) or approve (open the pull request of an update waiting for approval), with update_branch, the Renovate branch.",
+  "vulnerabilita.rnv.azione.cerca": "Look for updates",
+  "vulnerabilita.rnv.azione.proposta": "Ask for the proposal",
+  "vulnerabilita.rnv.azione.non_configurata": "This service has no \"Updates with Renovate\" action: set it up in Configuration → Vulnerabilities → Actions in the CI.",
 
   // Statuses and reasons.
   "vulnerabilita.op.stato.checking": "Checking",

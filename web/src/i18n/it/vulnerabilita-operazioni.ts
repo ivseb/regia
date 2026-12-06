@@ -26,6 +26,11 @@ export default {
   "vulnerabilita.op.tipo.rescan": "Rilancia l'analisi",
   "vulnerabilita.op.terze_parti": "Software di terze parti: si corregge aggiornando il prodotto.",
   "vulnerabilita.op.tipo.prepare_fix": "Prepara la correzione",
+  "vulnerabilita.op.tipo.renovate": "Aggiornamenti con Renovate",
+  "vulnerabilita.op.azione.aiuto.renovate": "Avvia il workflow del repository che agisce sul cruscotto di Renovate, senza che Regia scriva nel repository. Riceve regia_operation (il codice OP-n) e task: check (cerca aggiornamenti) oppure approve (apre la proposta di un aggiornamento in attesa), con update_branch, il ramo di Renovate.",
+  "vulnerabilita.rnv.azione.cerca": "Cerca aggiornamenti",
+  "vulnerabilita.rnv.azione.proposta": "Chiedi la proposta",
+  "vulnerabilita.rnv.azione.non_configurata": "Per questo servizio manca l'azione «Aggiornamenti con Renovate»: si configura in Configurazione → Vulnerabilità → Azioni nel CI.",
 
   // Gli stati e i motivi.
   "vulnerabilita.op.stato.checking": "In verifica",

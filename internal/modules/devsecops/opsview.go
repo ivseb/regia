@@ -236,7 +236,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	case errors.Is(err, engine.ErrForbidden):
 		av.State = "forbidden"
 		return av, nil
-	case errors.As(err, &ve) && ve.Code == "validation.devsecops.ops_finding_closed":
+	case errors.As(err, &ve) && (ve.Code == "validation.devsecops.ops_finding_closed" || ve.Code == "validation.devsecops.ops_update_closed" || ve.Code == "validation.devsecops.ops_update_not_pending"):
 		av.State = "closed"
 		return av, nil
 	case err != nil:
@@ -431,7 +431,7 @@ func (o *Ops) Catalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*OpsC
 	if out.Settings, err = loadOpsSettings(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select id::text from ops_actions order by array_position(array['prepare_fix','rescan'], kind), lower(name)")
+	rows, err := tx.Query(ctx, "select id::text from ops_actions order by array_position(array['prepare_fix','rescan','renovate'], kind), lower(name)")
 	if err != nil {
 		return nil, err
 	}

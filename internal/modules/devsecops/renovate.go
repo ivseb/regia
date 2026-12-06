@@ -547,13 +547,15 @@ type DependencyUpdate struct {
 	UpdateType string  `json:"update_type"`
 	// State: open (c'è la pull request) o pending_approval (il robot l'ha trovato e la apre solo
 	// quando qualcuno la chiede dal suo cruscotto nel repository).
-	State     string       `json:"state"`
-	Packages  []DepPackage `json:"packages"`
-	Override  bool         `json:"override"`
-	Automerge bool         `json:"automerge"`
-	OpenedAt  time.Time    `json:"opened_at"`
-	SeenAt    time.Time    `json:"seen_at"`
-	Days      int          `json:"days"`
+	State    string       `json:"state"`
+	Packages []DepPackage `json:"packages"`
+	// Impact: il confronto con l'immagine proposta, se la pipeline l'ha mandato.
+	Impact    *UpdateImpact `json:"impact"`
+	Override  bool          `json:"override"`
+	Automerge bool          `json:"automerge"`
+	OpenedAt  time.Time     `json:"opened_at"`
+	SeenAt    time.Time     `json:"seen_at"`
+	Days      int           `json:"days"`
 	// Locked: i pacchetti bloccati da una correzione in corso che l'aggiornamento tocca, con la correzione.
 	Locked []FixLock `json:"locked"`
 	// Risk: ok, locked (litiga con una correzione in corso), override (introduce un override).
@@ -570,7 +572,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select u.id::text, u.service_id::text, sv.name, ae.ref, ae.title, u.ref, u.engine, u.title, u.url, u.update_type, u.state, u.packages, u.override,
-		u.automerge, u.opened_at, u.seen_at
+		u.automerge, u.opened_at, u.seen_at, u.impact
 		from dependency_updates u join services sv on sv.tenant_id = u.tenant_id and sv.id = u.service_id
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
 		where sv.archived_at is null and u.closed_at is null and u.service_id = any($1::uuid[]) order by u.opened_at, u.ref limit 500`, serviceIDs)
@@ -580,12 +582,19 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 	now := s.now()
 	out := []DependencyUpdate{}
 	var u DependencyUpdate
-	var raw []byte
+	var raw, impactRaw []byte
 	_, err = pgx.ForEachRow(rows, []any{&u.ID, &u.ServiceID, &u.Service, &u.ApplicationKey, &u.Application, &u.Ref, &u.Engine, &u.Title, &u.URL, &u.UpdateType, &u.State, &raw, &u.Override, &u.Automerge,
-		&u.OpenedAt, &u.SeenAt}, func() error {
+		&u.OpenedAt, &u.SeenAt, &impactRaw}, func() error {
 		x := u
 		x.Packages = []DepPackage{}
 		_ = json.Unmarshal(raw, &x.Packages)
+		x.Impact = nil
+		if len(impactRaw) > 0 {
+			var im UpdateImpact
+			if json.Unmarshal(impactRaw, &im) == nil {
+				x.Impact = &im
+			}
+		}
 		x.Days = max(0, int(now.Sub(x.OpenedAt).Hours()/24))
 		x.Locked = []FixLock{}
 		for _, l := range locks {
@@ -830,6 +839,29 @@ type DependencyUpdateInput struct {
 	Automerge bool         `json:"automerge,omitempty"`
 	Override  bool         `json:"override,omitempty"`
 	Packages  []DepPackage `json:"packages"`
+	// Impact: il confronto tra l'immagine che gira e quella proposta (facoltativo).
+	Impact *UpdateImpact `json:"impact,omitempty"`
+}
+
+// UpdateImpact è l'effetto di un aggiornamento sulle vulnerabilità, calcolato dalla pipeline.
+type UpdateImpact struct {
+	Closes     SevSplit  `json:"closes"`
+	Adds       SevSplit  `json:"adds"`
+	Remains    SevSplit  `json:"remains"`
+	Target     string    `json:"target,omitempty"`
+	AnalyzedAt time.Time `json:"analyzed_at,omitzero"`
+}
+
+const maxImpactCount = 1000000
+
+// valid dice se i conteggi sono sensati (non negativi, non assurdi).
+func (s SevSplit) valid() bool {
+	for _, n := range []int{s.Critical, s.High, s.Other} {
+		if n < 0 || n > maxImpactCount {
+			return false
+		}
+	}
+	return true
 }
 
 const maxDependencyUpdates = 300
@@ -860,6 +892,7 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	}
 	type upd struct {
 		ref, title, url, kind, state string
+		impact                       []byte
 		opened                       time.Time
 		automerge, override          bool
 		pkgs                         []DepPackage
@@ -898,6 +931,19 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			x.opened = at
 		}
 		x.opened = x.opened.UTC().Truncate(time.Microsecond)
+		if im := u.Impact; im != nil {
+			if !im.Closes.valid() || !im.Adds.valid() || !im.Remains.valid() {
+				return nil, engine.InvalidParams("validation.devsecops.update_impact", "updates", map[string]any{"item": i + 1, "max": maxImpactCount},
+					"aggiornamento %d: i numeri dell'impatto devono stare tra 0 e %d", i+1, maxImpactCount)
+			}
+			c := *im
+			c.Target = clip(c.Target, 300)
+			if c.AnalyzedAt.IsZero() {
+				c.AnalyzedAt = at
+			}
+			c.AnalyzedAt = c.AnalyzedAt.UTC().Truncate(time.Second)
+			x.impact, _ = json.Marshal(c)
+		}
 		for _, p := range u.Packages {
 			n := clip(p.Name, 300)
 			if n == "" || len(x.pkgs) >= 100 {
@@ -928,12 +974,12 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	refs := []string{}
 	for _, u := range ups {
 		raw, _ := json.Marshal(u.pkgs)
-		if _, err := tx.Exec(ctx, `insert into dependency_updates (tenant_id, service_id, ref, engine, title, url, update_type, state, packages, override, automerge, opened_at, seen_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $12, $7, $8, $9, $10, $11)
+		if _, err := tx.Exec(ctx, `insert into dependency_updates (tenant_id, service_id, ref, engine, title, url, update_type, state, packages, override, automerge, opened_at, seen_at, impact)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $12, $7, $8, $9, $10, $11, $13)
 			on conflict (tenant_id, service_id, ref) do update set engine = excluded.engine, title = excluded.title, url = excluded.url,
 			  update_type = excluded.update_type, state = excluded.state, packages = excluded.packages, override = excluded.override, automerge = excluded.automerge,
-			  opened_at = least(dependency_updates.opened_at, excluded.opened_at), seen_at = excluded.seen_at, closed_at = null`,
-			ref.ID, u.ref, engineName, u.title, nullable(u.url), u.kind, raw, u.override, u.automerge, u.opened, at, u.state); err != nil {
+			  opened_at = least(dependency_updates.opened_at, excluded.opened_at), seen_at = excluded.seen_at, impact = excluded.impact, closed_at = null`,
+			ref.ID, u.ref, engineName, u.title, nullable(u.url), u.kind, raw, u.override, u.automerge, u.opened, at, u.state, u.impact); err != nil {
 			return nil, err
 		}
 		refs = append(refs, u.ref)

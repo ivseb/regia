@@ -248,6 +248,9 @@ type CampaignTarget struct {
 	AppID     *string `json:"application_id"`
 	AppKey    *string `json:"application_key"`
 	App       *string `json:"application"`
+	// AppOrigin: internal (sviluppata da noi) o third_party (software di terze parti, si corregge
+	// aggiornando il prodotto); sempre valorizzata, internal se il servizio non ha un'applicazione.
+	AppOrigin string  `json:"application_origin"`
 	Team      *string `json:"team"`
 	// State: lo stato calcolato (late se la scadenza è passata); Phase: lo stato sotto il ritardo.
 	State    string     `json:"state"`
@@ -367,9 +370,10 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	type svcRow struct {
 		name                     string
 		appID, appKey, app, team *string
+		origin                   string
 	}
 	svcs := map[string]svcRow{}
-	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, sv.application_element_id::text, ae.ref, ae.title, t.name
+	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, sv.application_element_id::text, ae.ref, ae.title, t.name, coalesce(a.origin, 'internal')
 		from services sv
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 		left join ext_application a on a.tenant_id = sv.tenant_id and a.element_id = sv.application_element_id
@@ -380,7 +384,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	var sid string
 	var sr svcRow
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &sr.name, &sr.appID, &sr.appKey, &sr.app, &sr.team}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&sid, &sr.name, &sr.appID, &sr.appKey, &sr.app, &sr.team, &sr.origin}, func() error {
 		svcs[sid] = sr
 		return nil
 	}); err != nil {
@@ -482,7 +486,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			continue
 		}
 		sv := svcs[id]
-		t := CampaignTarget{ServiceID: id, Service: sv.name, AppID: sv.appID, AppKey: sv.appKey, App: sv.app, Team: sv.team, Findings: len(fs),
+		t := CampaignTarget{ServiceID: id, Service: sv.name, AppID: sv.appID, AppKey: sv.appKey, App: sv.app, AppOrigin: sv.origin, Team: sv.team, Findings: len(fs),
 			Upstream: isUp, UsesUpstream: uses[id]}
 		t.CanAct = canSecure(actor) || (canAct(actor) && sv.appID != nil && slices.Contains(led, *sv.appID))
 		var active, closed, notAffected, exception int

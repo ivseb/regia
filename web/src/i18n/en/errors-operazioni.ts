@@ -16,5 +16,8 @@ export default {
   "errors.validation.devsecops.ops_rate_service": "At most {max} requests per hour for this service: try again later.",
   "errors.validation.devsecops.ops_rate_tenant": "At most {max} requests per hour for the organization: try again later.",
   "errors.validation.devsecops.ops_sha_changed": "The workflow file has changed: security must approve it again before it can run.",
+  "errors.validation.devsecops.ops_update_closed": "The update is already closed.",
+  "errors.validation.devsecops.ops_update_not_pending": "The update is not waiting for approval: the proposal already exists or Renovate has not found it.",
+  "errors.validation.devsecops.ops_update_branch": "The update's branch is not valid: Regia does not pass it to the workflow.",
   "errors.validation.devsecops.ops_closed": "The operation is already closed.",
 } satisfies Source;

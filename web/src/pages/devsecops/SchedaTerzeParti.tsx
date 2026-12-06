@@ -3,7 +3,7 @@
 // «Sono aggiornato?» (versione che gira e aggiornamenti in attesa di Renovate), «Cosa risolvo
 // aggiornando?» (quante vulnerabilità hanno una correzione a monte) e «Cosa resta, e dove sta»
 // (da guardare per prime, poi i gruppi: prodotto, sistema dell'immagine, librerie).
-// Non afferma mai che l'aggiornamento proposto chiuda le vulnerabilità: l'immagine nuova non si analizza.
+// Dice che cosa chiude un aggiornamento solo se la pipeline ha analizzato l'immagine proposta (impact).
 // Dati: GET /devsecops/elements/{ref}/third-party (thirdparty.go). Nessun pulsante di correzione.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +11,8 @@ import { dsoApi, type TPGroup, type TPHighlight, type TPPackage, type TPService,
 import { tr } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
 import { SevBadge } from "../vulnerabilita/parti";
+import { CercaAggiornamenti, ChiediProposta } from "../vulnerabilita/AzioniRenovate";
+import { ImpattoAggiornamento } from "./ImpattoAggiornamento";
 
 const sum = (s: TPSplit) => s.critical + s.high + s.other;
 
@@ -88,6 +90,8 @@ function Aggiornamento({ u, withService }: { u: TPUpdate; withService: boolean }
         {tr("applicazione.terzeparti.aggiornato.trovato", { quando: ago(u.opened_at) })}
         {withService && ` · ${tr("applicazione.terzeparti.aggiornato.servizio", { name: u.service })}`}
       </span>
+      <ImpattoAggiornamento impact={u.impact} />
+      <ChiediProposta aggiornamento={u} />
     </li>
   );
 }
@@ -106,6 +110,7 @@ function Aggiornato({ d }: { d: ThirdPartySheet }) {
             {d.updates.map((u) => <Aggiornamento key={u.id} u={u} withService={d.services.length > 1} />)}
           </ul>
         )}
+        {d.services.map((s) => <CercaAggiornamenti key={s.id} servizio={s.id} />)}
       </div>
     </section>
   );
@@ -132,7 +137,7 @@ function Risolvo({ d }: { d: ThirdPartySheet }) {
           {tr("applicazione.terzeparti.risolvo.senza_correzione", { count: senza })}
           {senza > 0 && <span className="text-muted"> ({perGravita(d.fix.without_fix)})</span>}
         </p>
-        <p className="m-0 text-[12.5px] text-muted">{tr("applicazione.terzeparti.risolvo.nota")}</p>
+        {!d.updates.some((u) => u.impact) && <p className="m-0 text-[12.5px] text-muted">{tr("applicazione.terzeparti.risolvo.nota")}</p>}
       </div>
     );
   }

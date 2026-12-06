@@ -41,6 +41,28 @@ type DependencyUpdate struct {
 	OpenedAt  time.Time           `json:"opened_at,omitzero"`
 	Automerge bool                `json:"automerge,omitempty"`
 	Packages  []DependencyPackage `json:"packages"`
+	// Impact: il confronto tra l'immagine che gira e quella proposta, se la pipeline l'ha
+	// calcolato. Assente = non analizzato.
+	Impact *UpdateImpact `json:"impact,omitempty"`
+}
+
+// UpdateImpact è l'effetto di un aggiornamento sulle vulnerabilità: quelle che si chiudono,
+// quelle che compaiono e quelle che restano, per coppia vulnerabilità+pacchetto.
+type UpdateImpact struct {
+	Closes  SevCount `json:"closes"`
+	Adds    SevCount `json:"adds"`
+	Remains SevCount `json:"remains"`
+	// Target: il riferimento analizzato (per esempio l'immagine proposta). Facoltativo.
+	Target string `json:"target,omitempty"`
+	// AnalyzedAt: quando è stata fatta l'analisi; se manca vale l'ora dell'invio.
+	AnalyzedAt time.Time `json:"analyzed_at,omitzero"`
+}
+
+// SevCount divide un numero di vulnerabilità per gravità.
+type SevCount struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Other    int `json:"other"`
 }
 
 // DependencyPackage è un pacchetto toccato da un aggiornamento.

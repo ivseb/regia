@@ -10,6 +10,7 @@ export default {
   "errors.validation.devsecops.renovate_config_too_big": "The Renovate configuration file is too large.",
   "errors.validation.devsecops.updates_too_many": "At most {max} updates per submission.",
   "errors.validation.devsecops.update_ref": "Update {item}: the reference is required (the branch or the pull request number).",
+  "errors.validation.devsecops.update_impact": "Update {item}: the impact numbers must be between 0 and {max}.",
   "errors.validation.devsecops.update_state": "Update {item}: the state “{state}” is not valid (open or pending_approval).",
   "errors.validation.devsecops.recipe_strategy": "Invalid path (lockfile, direct, parent, major, override, base_image, os_packages, remove).",
   "errors.validation.devsecops.recipe_parent": "For an indirect dependency, name the parent that brings it in.",

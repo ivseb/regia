@@ -155,6 +155,32 @@ func TestDevsecopsTerzeParti(t *testing.T) {
 		t.Fatalf("da guardare per prime: %v", hl)
 	}
 
+	// Senza confronto l'aggiornamento non ha impatto.
+	if obj(ups[0])["impact"] != nil {
+		t.Fatalf("impatto non atteso: %v", ups[0])
+	}
+	// Un aggiornamento con il confronto dell'immagine proposta: lo si legge nella scheda.
+	upd := map[string]any{"ref": "renovate/frigate", "title": "Aggiorna frigate a 0.14.1", "state": "pending_approval", "update_type": "patch",
+		"packages": []map[string]any{{"name": "ghcr.io/blakeblackshear/frigate", "from": "0.14.0", "to": "0.14.1"}},
+		"impact": map[string]any{"closes": map[string]any{"critical": 8, "high": 40, "other": 72}, "adds": map[string]any{"other": 3},
+			"remains": map[string]any{"critical": 2, "high": 9, "other": 599}, "target": "ghcr.io/blakeblackshear/frigate:0.14.1"}}
+	push("dependency-updates", map[string]any{"service": svc, "engine": "renovate", "updates": []any{upd}})
+	im := obj(obj(list(admin.do("GET", P+key+"/third-party", nil, http.StatusOK)["updates"])[0])["impact"])
+	if im == nil || num(obj(im["closes"])["critical"]) != 8 || num(obj(im["closes"])["high"]) != 40 || num(obj(im["adds"])["other"]) != 3 ||
+		num(obj(im["remains"])["other"]) != 599 || im["target"] != "ghcr.io/blakeblackshear/frigate:0.14.1" || im["analyzed_at"] == nil || im["analyzed_at"] == "" {
+		t.Fatalf("impatto: %v", im)
+	}
+	// Numeri negativi o assurdi: errore di validazione.
+	upd["impact"] = map[string]any{"closes": map[string]any{"critical": -1}}
+	bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/dependency-updates", map[string]any{"format": "regia.devsecops/v1", "service": svc, "engine": "renovate",
+		"updates": []any{upd}}, http.StatusUnprocessableEntity)
+	// L'elenco è autorevole: un invio senza impatto lo toglie.
+	delete(upd, "impact")
+	push("dependency-updates", map[string]any{"service": svc, "engine": "renovate", "updates": []any{upd}})
+	if after := obj(list(admin.do("GET", P+key+"/third-party", nil, http.StatusOK)["updates"])[0]); after["impact"] != nil {
+		t.Fatalf("impatto rimasto: %v", after)
+	}
+
 	// Chi non ha il permesso di lettura riceve 403.
 	senza.do("GET", P+key+"/third-party", nil, http.StatusForbidden)
 }

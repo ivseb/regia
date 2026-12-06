@@ -102,7 +102,8 @@ export type ActionInput = {
   trigger_token?: string;
   remove_trigger_token?: boolean;
 };
-export type RequestInput = { kind: OpKind; service?: string; finding?: string; environment?: string };
+/** «update»: solo per renovate, l'id di un aggiornamento in attesa di approvazione (senza: cerca aggiornamenti sul servizio). */
+export type RequestInput = { kind: OpKind; service?: string; finding?: string; environment?: string; update?: string };
 
 function qs(f: Record<string, string | number | undefined>): string {
   const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${q(String(v))}`);

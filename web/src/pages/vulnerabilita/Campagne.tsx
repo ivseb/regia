@@ -12,7 +12,7 @@ import { ErrorNote, ago } from "../../ui";
 import { Dialog } from "../work-ui";
 import { vulnApi, type CVEDetail } from "../../vulnApi";
 import { campaignApi, type CampaignDetail, type CampaignInput, type CampaignItem, type CampaignTarget, type Recipe } from "../../vulnCampaignApi";
-import { AvviaOperazione } from "./Operazioni";
+import { PreparaCorrezione } from "./Operazioni";
 import { STRADE, giorniAllaScadenza, ordinaBersagli, percentuale, scadenzaPredefinita } from "../../vulnCampaign";
 import { SevBadge, day } from "./parti";
 import { VerdettoBadge } from "./Correzioni";
@@ -187,7 +187,7 @@ function Bersaglio({ t }: { t: CampaignTarget }) {
         ) : t.can_act && t.finding_id && (t.phase === "todo" || t.state === "todo") ? (
           // Operazioni (passo 4): la preparazione si avvia bersaglio per bersaglio; il server la
           // rende idempotente e applica limiti, perimetro e approvazione del workflow.
-          <AvviaOperazione kind="prepare_fix" finding={t.finding_id} compact />
+          <PreparaCorrezione origin={t.application_origin} finding={t.finding_id} compact />
         ) : <span className="text-muted">—</span>}
       </td>
       <td className="py-2 pl-2 text-right tabular">

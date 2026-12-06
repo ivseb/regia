@@ -378,6 +378,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
     switch (a.kind) {
       case "vuln_overdue":
       case "vuln_critical":
+      case "vuln_kev":
         return <Link to="/devsecops/vulnerabilita" search={{ q: name }} className="btn no-underline">{t("scheda.open")}</Link>;
       case "pipeline_gap":
         return <Link to="/devsecops/aderenza" className="btn no-underline">{t("scheda.open")}</Link>;
@@ -403,7 +404,8 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
   const blocks: { attn: boolean; node: ReactNode }[] = [];
   const add = (attn: boolean, node: ReactNode) => blocks.push({ attn, node });
 
-  if (v) {
+  // Il software di terze parti ha la sua scheda («Software di terze parti»): questi numeri la duplicano.
+  if (v && detail.application?.origin !== "third_party") {
     add(
       vulnAttn,
       <Block

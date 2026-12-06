@@ -58,6 +58,8 @@ export type CampaignTarget = {
   application_id: string | null;
   application_key: string | null;
   application: string | null;
+  /** internal o third_party (software di terze parti: si corregge aggiornando il prodotto). */
+  application_origin?: string;
   team: string | null;
   state: string;
   phase: string;
@@ -112,6 +114,7 @@ export type RenovatePolicyView = {
 };
 
 export type DepPackage = { name: string; from?: string; to?: string; dep_type?: string };
+type UpdateSev = { critical: number; high: number; other: number };
 export type DependencyUpdate = {
   id: string;
   service_id: string;
@@ -127,6 +130,8 @@ export type DependencyUpdate = {
   /** open: c'è la pull request; pending_approval: il robot l'ha trovato, la proposta si apre dal suo cruscotto. */
   state: "open" | "pending_approval";
   packages: DepPackage[];
+  /** Il confronto con l'immagine proposta, se la pipeline l'ha mandato. */
+  impact?: { closes: UpdateSev; adds: UpdateSev; remains: UpdateSev; target?: string; analyzed_at: string } | null;
   override: boolean;
   automerge: boolean;
   opened_at: string;

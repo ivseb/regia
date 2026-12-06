@@ -49,12 +49,22 @@ import (
 const (
 	OpsRescan     = "rescan"
 	OpsPrepareFix = "prepare_fix"
+	// OpsRenovate chiede a Renovate, tramite un workflow del repository, di cercare gli
+	// aggiornamenti (task=check) o di aprire la proposta di uno in attesa (task=approve). Regia non
+	// scrive nel repository: è il workflow, col token del repository, ad agire sul cruscotto.
+	OpsRenovate = "renovate"
+)
+
+// Compiti dell'azione renovate, passati al workflow come input «task».
+const (
+	renovateCheck   = "check"
+	renovateApprove = "approve"
 )
 
 // OpsKinds sono i tipi di azione del catalogo.
-var OpsKinds = []string{OpsRescan, OpsPrepareFix}
+var OpsKinds = []string{OpsRescan, OpsPrepareFix, OpsRenovate}
 
-var opsKindName = map[string]string{OpsRescan: "Rilancia l'analisi", OpsPrepareFix: "Prepara la correzione"}
+var opsKindName = map[string]string{OpsRescan: "Rilancia l'analisi", OpsPrepareFix: "Prepara la correzione", OpsRenovate: "Aggiornamenti con Renovate"}
 
 // opsStaleHours: una richiesta avviata senza notizie da tante ore non blocca più quelle nuove.
 const opsStaleHours = 6
@@ -219,7 +229,7 @@ var (
 func (o *Ops) cleanAction(ctx context.Context, tx pgx.Tx, in *OpsActionInput) error {
 	in.Kind = strings.TrimSpace(in.Kind)
 	if !slices.Contains(OpsKinds, in.Kind) {
-		return engine.InvalidValue("kind", "tipo di azione non valido (rescan, prepare_fix)")
+		return engine.InvalidValue("kind", "tipo di azione non valido (rescan, prepare_fix, renovate)")
 	}
 	in.Name = clip(strings.Join(strings.Fields(in.Name), " "), 120)
 	if in.Name == "" {
@@ -565,6 +575,9 @@ type OpsRequestInput struct {
 	Service     string `json:"service"`
 	Finding     string `json:"finding"`
 	Environment string `json:"environment"`
+	// Update è l'id di un aggiornamento (dependency_updates) in attesa di approvazione: solo per
+	// il tipo renovate. Senza, la richiesta è «cerca aggiornamenti» sul servizio.
+	Update string `json:"update"`
 }
 
 // OpsScope dice da dove arriva la richiesta: dal portale del fornitore, con il suo perimetro.
@@ -590,6 +603,9 @@ type opsTarget struct {
 	number                       int
 	action                       *opsAction
 	token                        string
+	// renovate: il compito (check o approve) e, per approve, l'aggiornamento e il suo ramo
+	// (letto dal database, mai dalla richiesta).
+	task, updateID, updateBranch string
 }
 
 // mayRun dice se l'attore può avviare azioni sull'applicazione: la sicurezza ovunque, il team
@@ -616,9 +632,19 @@ func mayRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, 
 func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, in OpsRequestInput) (*opsTarget, error) {
 	t := &opsTarget{kind: strings.TrimSpace(in.Kind), params: map[string]string{}}
 	if !slices.Contains(OpsKinds, t.kind) {
-		return nil, engine.InvalidValue("kind", "azione non valida (rescan, prepare_fix)")
+		return nil, engine.InvalidValue("kind", "azione non valida (rescan, prepare_fix, renovate)")
 	}
 	svcRef := strings.TrimSpace(in.Service)
+	if t.kind == OpsRenovate {
+		// Il cruscotto di Renovate lo muovono il team e la sicurezza, non il portale del fornitore.
+		if scope.Supplier {
+			return nil, engine.ErrNotFound
+		}
+		var err error
+		if svcRef, err = o.resolveRenovate(ctx, tx, t, svcRef, strings.TrimSpace(in.Update)); err != nil {
+			return nil, err
+		}
+	}
 	if t.kind == OpsPrepareFix {
 		fid := strings.TrimSpace(in.Finding)
 		if fid == "" {
@@ -702,6 +728,58 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	}
 	t.paramsKey = sb.String()
 	return t, nil
+}
+
+// renovateBranchRe è il ramo di Renovate come arriva al workflow: prudente, senza spazi né
+// caratteri della shell.
+var renovateBranchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
+
+// resolveRenovate risolve il tipo renovate: senza aggiornamento è «cerca aggiornamenti» sul servizio
+// (che è obbligatorio); con l'aggiornamento è «chiedi la proposta»: deve essere aperto e in attesa
+// di approvazione, il servizio si ricava da lì e il ramo viene dal database. Restituisce il servizio.
+//
+// La regola «mai produzione» riguarda l'ambiente della richiesta, che qui non c'è: un repository
+// infrastrutturale è per natura di produzione, ma chiedere a Renovate di proporre non tocca la
+// produzione (apre al più una pull request, che passa dalle revisioni e dal cancello di rilascio).
+func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *opsTarget, svcRef, updateRef string) (string, error) {
+	if updateRef == "" {
+		if svcRef == "" {
+			return "", engine.Required("service", "indica il servizio")
+		}
+		t.task = renovateCheck
+		t.params["task"] = renovateCheck
+		return svcRef, nil
+	}
+	var svcID, state string
+	var closed bool
+	err := tx.QueryRow(ctx, `select id::text, service_id::text, ref, state, closed_at is not null from dependency_updates where id::text = $1`, updateRef).
+		Scan(&t.updateID, &svcID, &t.updateBranch, &state, &closed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", engine.NotFound("update", "", "aggiornamento sconosciuto")
+	}
+	if err != nil {
+		return "", err
+	}
+	if svcRef != "" && svcRef != svcID {
+		var same bool
+		if err := tx.QueryRow(ctx, "select exists (select 1 from services where id::text = $1 and lower(name) = lower($2))", svcID, svcRef).Scan(&same); err != nil {
+			return "", err
+		}
+		if !same {
+			return "", engine.InvalidValue("service", "l'aggiornamento è di un altro servizio")
+		}
+	}
+	switch {
+	case closed:
+		return "", engine.InvalidCode("validation.devsecops.ops_update_closed", "update", "l'aggiornamento è chiuso")
+	case state != "pending_approval":
+		return "", engine.InvalidCode("validation.devsecops.ops_update_not_pending", "update", "l'aggiornamento non è in attesa di approvazione")
+	case !renovateBranchRe.MatchString(t.updateBranch) || strings.Contains(t.updateBranch, ".."):
+		return "", engine.InvalidCode("validation.devsecops.ops_update_branch", "update", "il ramo dell'aggiornamento non è valido")
+	}
+	t.task = renovateApprove
+	t.params["task"], t.params["update"] = renovateApprove, t.updateID
+	return svcID, nil
 }
 
 // RequestOperation registra e avvia una richiesta. Restituisce la richiesta (nuova o quella
@@ -880,10 +958,11 @@ func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		fin = now
 	}
 	if _, err := tx.Exec(ctx, `insert into ops_requests (tenant_id, id, number, action_id, kind, service_id, application_element_id, finding_id, cve, package,
-		environment_id, environment, params, params_key, status, reason, detail, engine, expected_ref, requested_by, via, created_at, updated_at, finished_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $21, $22)`,
+		environment_id, environment, params, params_key, status, reason, detail, engine, expected_ref, requested_by, via, created_at, updated_at, finished_at,
+		dependency_update_id)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $21, $22, $23)`,
 		t.requestID, t.number, nullable(t.actionID), t.kind, t.svc.ID, t.svc.AppID, nullable(t.findingID), t.cve, t.pkg, nullable(t.envID), t.envName,
-		params, t.paramsKey, status, reason, detail, t.action.Engine, t.expectedRef, nullable(actor.MemberID), t.via, now, fin); err != nil {
+		params, t.paramsKey, status, reason, detail, t.action.Engine, t.expectedRef, nullable(actor.MemberID), t.via, now, fin, nullable(t.updateID)); err != nil {
 		return err
 	}
 	if status == "rejected" {
@@ -898,6 +977,12 @@ func opsInputs(t *opsTarget) map[string]string {
 	in := map[string]string{"regia_operation": t.code}
 	if t.kind == OpsPrepareFix {
 		in["cve"], in["package"], in["fix_branch"] = t.cve, t.pkg, t.expectedRef
+	}
+	if t.kind == OpsRenovate {
+		in["task"] = t.task
+		if t.task == renovateApprove {
+			in["update_branch"] = t.updateBranch
+		}
 	}
 	if t.envName != "" {
 		in["environment"] = t.envName

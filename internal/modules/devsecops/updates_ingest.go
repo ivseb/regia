@@ -44,6 +44,10 @@ func (s *Service) IngestDependencyUpdates(ctx context.Context, tx pgx.Tx, actor 
 	for _, u := range in.Updates {
 		x := DependencyUpdateInput{Ref: u.Ref, Title: u.Title, URL: u.URL, UpdateType: u.UpdateType, State: u.State, OpenedAt: u.OpenedAt, Automerge: u.Automerge,
 			Packages: make([]DepPackage, 0, len(u.Packages))}
+		if u.Impact != nil {
+			x.Impact = &UpdateImpact{Closes: SevSplit(u.Impact.Closes), Adds: SevSplit(u.Impact.Adds), Remains: SevSplit(u.Impact.Remains),
+				Target: u.Impact.Target, AnalyzedAt: u.Impact.AnalyzedAt}
+		}
 		for _, p := range u.Packages {
 			x.Packages = append(x.Packages, DepPackage{Name: p.Name, From: p.From, To: p.To, DepType: p.DepType})
 		}
