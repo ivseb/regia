@@ -1,0 +1,66 @@
+# A cosa serve: esempio completo per Bitbucket Pipelines con i quattro
+#   momenti: analisi dopo la build, cancello prima del deploy in produzione,
+#   dichiarazione del deploy riuscito, azioni avviate da Regia.
+#   Gli step girano dentro l'immagine di regia-ci, quindi si chiama
+#   direttamente regia-ci.
+# Cosa va cambiato: i passi di build e di deploy (segnaposto). Nelle variabili
+#   del repository (Repository settings > Pipelines > Repository variables)
+#   servono REGIA_URL e REGIA_TOKEN, la seconda marcata «Secured».
+#   Regia non sa ancora avviare Bitbucket da sola: la pipeline «regia-rilancia»
+#   si avvia a mano o da API con la variabile REGIA_OPERATION.
+# Stato: scritto seguendo la documentazione di Bitbucket Pipelines, non ancora provato su un'istanza vera.
+
+definitions:
+  steps:
+    - step: &analisi
+        name: Regia, analisi
+        image: ghcr.io/ivseb/regia-ci:latest
+        script:
+          - regia-ci scan --dir .
+    - step: &cancello
+        name: Regia, cancello
+        image: ghcr.io/ivseb/regia-ci:latest
+        script:
+          - regia-ci gate --environment prod
+
+pipelines:
+  branches:
+    main:
+      - step:
+          name: Build
+          script:
+            - echo "qui la tua build e la pubblicazione dell'immagine"
+      - step: *analisi          # 1. analisi dopo la build
+
+  tags:
+    "v*":
+      - step: *cancello         # 2. cancello prima del deploy
+      - step:
+          name: Deploy in produzione
+          deployment: production
+          script:
+            - echo "qui il tuo deploy"
+      - step:
+          name: Regia, deploy riuscito   # 3. dichiarazione
+          image: ghcr.io/ivseb/regia-ci:latest
+          script:
+            - regia-ci deploy --environment prod --status succeeded
+
+  custom:
+    # 4. Azione avviata da Regia: «Rilancia l'analisi».
+    regia-rilancia:
+      - variables:
+          - name: REGIA_OPERATION
+          - name: REGIA_ENVIRONMENT
+      - step:
+          name: Regia, analisi richiesta
+          image: ghcr.io/ivseb/regia-ci:latest
+          script:
+            - regia-ci op-status --status running
+            - |
+              if regia-ci scan --dir .; then
+                regia-ci op-status --status succeeded
+              else
+                regia-ci op-status --status failed
+                exit 1
+              fi

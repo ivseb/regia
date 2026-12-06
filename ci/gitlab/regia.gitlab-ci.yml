@@ -1,0 +1,44 @@
+# A cosa serve: modello per GitLab CI con tre job nascosti da estendere:
+#   .regia-scan (SBOM e vulnerabilità), .regia-gate (cancello di rilascio),
+#   .regia-deploy (dichiara il deploy). Usano l'immagine di regia-ci.
+# Cosa va cambiato: niente. Lo si include dal proprio .gitlab-ci.yml:
+#   include:
+#     - remote: https://raw.githubusercontent.com/ivseb/regia/main/ci/gitlab/regia.gitlab-ci.yml
+#   e si definiscono nel progetto le variabili CI/CD REGIA_URL e REGIA_TOKEN
+#   (la seconda mascherata e protetta). Vedi esempio.gitlab-ci.yml.
+# Stato: scritto seguendo la documentazione di GitLab CI, non ancora provato su un'istanza vera.
+
+.regia-immagine:
+  image:
+    name: ghcr.io/ivseb/regia-ci:latest
+    entrypoint: [""]          # GitLab vuole una shell come punto d'ingresso
+
+# Analisi. Argomenti di scan in REGIA_SCAN_ARGS (predefinito: la cartella del progetto).
+# Se la pipeline arriva da Regia, REGIA_OPERATION è già nell'ambiente.
+.regia-scan:
+  extends: .regia-immagine
+  variables:
+    REGIA_SCAN_ARGS: "--dir ."
+  script:
+    - regia-ci op-status --status running
+    - regia-ci scan $REGIA_SCAN_ARGS
+  after_script:
+    # Senza REGIA_OPERATION op-status non fa nulla.
+    - >-
+      regia-ci op-status --status "$([ "$CI_JOB_STATUS" = success ] && echo succeeded || echo failed)"
+
+# Cancello prima del deploy: il job fallisce se Regia blocca.
+.regia-gate:
+  extends: .regia-immagine
+  variables:
+    REGIA_ENVIRONMENT: prod
+  script:
+    - regia-ci gate --environment "$REGIA_ENVIRONMENT"
+
+# Dichiara il deploy. Da usare nello stesso job del deploy o in un job dopo.
+.regia-deploy:
+  extends: .regia-immagine
+  variables:
+    REGIA_ENVIRONMENT: prod
+  script:
+    - regia-ci deploy --environment "$REGIA_ENVIRONMENT" --status succeeded

@@ -1,0 +1,73 @@
+# A cosa serve: esempio completo per GitLab CI con i quattro momenti:
+#   analisi dopo la build, cancello prima del deploy in produzione,
+#   dichiarazione del deploy riuscito, azioni avviate da Regia.
+# Cosa va cambiato: i job di build e di deploy (segnaposto). Nel progetto
+#   (Settings > CI/CD > Variables) servono REGIA_URL e REGIA_TOKEN.
+#   Per le azioni di Regia serve un trigger token del progetto, che si
+#   inserisce in Regia (Azioni consentite).
+# Stato: scritto seguendo la documentazione di GitLab CI, non ancora provato su un'istanza vera.
+
+include:
+  - remote: https://raw.githubusercontent.com/ivseb/regia/main/ci/gitlab/regia.gitlab-ci.yml
+
+stages: [build, analisi, cancello, deploy]
+
+# Quando la pipeline la avvia Regia arriva con REGIA_OPERATION (e, secondo
+# l'azione, REGIA_CVE, REGIA_PACKAGE, REGIA_FIX_BRANCH, REGIA_ENVIRONMENT).
+# In quel caso si esegue solo l'analisi.
+workflow:
+  rules:
+    - if: $REGIA_OPERATION
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+build:
+  stage: build
+  rules:
+    - if: $REGIA_OPERATION
+      when: never
+    - when: on_success
+  script:
+    - echo "qui la tua build e la pubblicazione dell'immagine"
+
+# 1. Analisi dopo la build.
+analisi:
+  extends: .regia-scan
+  stage: analisi
+  variables:
+    REGIA_SCAN_ARGS: "--image $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules:
+    - if: $REGIA_OPERATION
+      when: never
+    - when: on_success
+
+# 4. «Rilancia l'analisi» avviata da Regia: analizza il sorgente.
+rilancia-analisi:
+  extends: .regia-scan
+  stage: analisi
+  variables:
+    REGIA_SCAN_ARGS: "--dir ."
+  rules:
+    - if: $REGIA_OPERATION
+
+# 2. Cancello prima del deploy in produzione.
+cancello:
+  extends: .regia-gate
+  stage: cancello
+  rules:
+    - if: $CI_COMMIT_TAG
+
+# 3. Deploy e dichiarazione.
+deploy-prod:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - echo "qui il tuo deploy"
+
+dichiara-deploy:
+  extends: .regia-deploy
+  stage: deploy
+  needs: [deploy-prod]
+  rules:
+    - if: $CI_COMMIT_TAG

@@ -2,11 +2,19 @@
 
 Come collegare la pipeline a Regia, passo passo: inviare SBOM e analisi delle vulnerabilità, chiedere il gate prima del rilascio, mandare i risultati dei test, e lasciare che Regia rilanci l'analisi quando serve. Regia non esegue build né scansioni: legge quello che la pipeline produce.
 
-Ci sono tre strade, dalla più semplice:
+La strada consigliata, per **tutti** i sistemi di CI, è il comando `regia-ci`: riconosce da solo il sistema (GitHub Actions, Gitea Actions, GitLab CI, Jenkins, Azure DevOps, Bitbucket Pipelines, CircleCI), ricava repository, commit, ramo, tag e versione, e fa gli invii. Per ogni sistema c'è un involucro sottile e un esempio completo nella cartella [`ci/`](../ci/README.md) del repository di Regia. Le strade sono tre, dalla più semplice:
 
-1. **GitHub Actions con il workflow riusabile** [`ivseb/regia-pipeline`](https://github.com/ivseb/regia-pipeline): poche righe nel repository.
-2. **Gitea Actions** con il workflow pronto dello stesso repository, da copiare.
-3. **Qualunque altro CI** (GitLab CI, Jenkins, Azure DevOps…) con `curl` e `jq`: gli esempi sono in [API DevSecOps per le pipeline](devsecops-api.md#4-uno-step-di-pipeline-completo).
+1. **`regia-ci`** con l'involucro del proprio sistema (sezione 3).
+2. **Il workflow riusabile** [`ivseb/regia-pipeline`](https://github.com/ivseb/regia-pipeline) su GitHub e Gitea, già in uso (sezione 3 bis).
+3. **`curl` e `jq`**, per i sistemi senza Docker: gli esempi sono in [API DevSecOps per le pipeline](devsecops-api.md#4-uno-step-di-pipeline-completo) (sezione 3 ter).
+
+## Onboarding in dieci minuti
+
+1. **Il token.** In Regia crea il membro tecnico con il ruolo **Pipeline** e il suo token (sezione 1).
+2. **I segreti.** Nel CI metti `REGIA_TOKEN` e `REGIA_URL` (sezione 2).
+3. **Incolla.** Dal file di esempio del tuo sistema in [`ci/`](../ci/README.md) copia i momenti che ti servono: analisi dopo la build, cancello prima del deploy in produzione, dichiarazione del deploy. Cambia solo i passi di build e di deploy.
+4. **Prova.** Come primo passo lancia `regia-ci info`: stampa che cosa ha riconosciuto (sistema, repository, commit, ramo, versione) senza usare la rete. Poi metti `--dry-run` davanti al comando (`regia-ci --dry-run scan --dir .`): mostra che cosa invierebbe senza inviare. Se tutto torna, toglilo.
+5. **Guarda in Regia.** Dopo la prima esecuzione, in **DevSecOps → Vulnerabilità → Prepara le vulnerabilità** i passi dell'applicazione diventano «fatto»; nella pagina **Vulnerabilità** compaiono le vulnerabilità del servizio con la versione analizzata; nella scheda dell'applicazione vedi i rilasci, i deploy e le decisioni del gate. Dettagli in «Come verificare che funziona».
 
 ## 1. In Regia: il token
 
@@ -20,9 +28,146 @@ Ci sono tre strade, dalla più semplice:
 
 Su GitHub: **Settings → Secrets and variables → Actions** del repository, oppure una volta sola nell'organizzazione. Su Gitea il segreto si può mettere una volta sola per l'utente o l'organizzazione proprietaria.
 
-## 3a. GitHub Actions: il workflow riusabile
+## 3. `regia-ci` e l'involucro del tuo sistema
 
-Il workflow `vulnerabilita.yml` di `ivseb/regia-pipeline` genera lo SBOM CycloneDX con syft, lo analizza con grype e manda a Regia sia lo SBOM (`POST /api/v1/devsecops/sboms`) sia il report (`POST /api/v1/devsecops/vuln-reports`). Analizza un'immagine pubblicata oppure, senza immagine, il sorgente.
+`regia-ci` è un'immagine (`ghcr.io/ivseb/regia-ci:latest`, con `syft`, `grype` e `git` dentro) e, dal prossimo rilascio, anche un binario. L'involucro del sistema fa solo una cosa: lancia l'immagine passando le variabili del CI. Il token arriva sempre da un segreto.
+
+I comandi:
+
+| Comando | Cosa fa |
+|---|---|
+| `regia-ci info` | stampa che cosa ha riconosciuto, senza rete |
+| `regia-ci scan (--image IMG \| --dir DIR \| --file F)` | SBOM con syft, analisi con grype, e invio di entrambi. Facoltativi `--environment` e `--branch` |
+| `regia-ci sbom --file sbom.cdx.json`, `regia-ci vuln --file grype.json` | per chi ha già i file |
+| `regia-ci check --name NOME --outcome passed\|failed\|skipped [--url U]` | l'esito di un controllo |
+| `regia-ci release`, `regia-ci commits` | il rilascio e i commit |
+| `regia-ci deploy --environment prod [--status succeeded\|failed]` | dichiara il deploy |
+| `regia-ci gate --environment prod [--change X]` | chiede il gate: esce con 0 se passa o avvisa, 1 se è bloccato, 2 per un errore |
+| `regia-ci junit --file junit.xml [--environment ci]` | manda i test (serve `REGIA_APPLICATION`) |
+| `regia-ci op-status --status running\|succeeded\|failed` | dice a Regia come va l'azione che ha avviato; non fa nulla se `REGIA_OPERATION` è vuoto |
+
+Le variabili: `REGIA_URL` e `REGIA_TOKEN` (segreto) servono sempre. Facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `REGIA_APPLICATION`, `REGIA_VERSION` (predefinita il tag senza `v`, altrimenti `git-` e i primi sette caratteri dello sha), `REGIA_ENVIRONMENT`, `REGIA_OPERATION` (la richiesta avviata da Regia). `--dry-run` davanti a qualunque comando non invia nulla.
+
+Ogni sottosezione qui sotto mostra il pezzo minimo; l'esempio completo (analisi, cancello, deploy, azioni di Regia) è nel file indicato. Lo stato di verifica di ogni file è nella tabella di [`ci/README.md`](../ci/README.md): GitHub e Gitea sono da provare nel Home lab, gli altri sono scritti seguendo la documentazione del sistema e non ancora provati su un'istanza vera.
+
+### 3.1 GitHub Actions
+
+Esempio completo: [`ci/github/esempio.yml`](../ci/github/esempio.yml). Il pezzo minimo, dopo la build:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: ivseb/regia/ci/github@main
+  with:
+    comando: scan --image ghcr.io/azienda/app:${{ github.sha }}
+    regia-url: https://regia.azienda.it
+    regia-token: ${{ secrets.REGIA_TOKEN }}
+    docker-socket: "true"      # serve a scan --image su un'immagine costruita nel job
+```
+
+Altri input facoltativi: `service`, `application`, `version`, `environment`.
+
+### 3.2 Gitea Actions
+
+Esempio completo: [`ci/gitea/esempio.yml`](../ci/gitea/esempio.yml). Il runner deve avere Docker; l'immagine di regia-ci si lancia con `docker run`:
+
+```yaml
+- uses: actions/checkout@v4
+- env:
+    REGIA_URL: https://regia.azienda.it
+    REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+  run: |
+    docker run --rm -v "$PWD:/work" -w /work \
+      -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+      -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
+      -e REGIA_URL -e REGIA_TOKEN \
+      ghcr.io/ivseb/regia-ci:latest scan --dir .
+```
+
+Serve Gitea 1.23 o successivo perché Regia possa avviare il workflow.
+
+### 3.3 GitLab CI
+
+Esempio completo: [`ci/gitlab/esempio.gitlab-ci.yml`](../ci/gitlab/esempio.gitlab-ci.yml). Il modello definisce i job nascosti `.regia-scan`, `.regia-gate` e `.regia-deploy`. Nel progetto definisci le variabili CI/CD `REGIA_URL` e `REGIA_TOKEN` (mascherata):
+
+```yaml
+include:
+  - remote: https://raw.githubusercontent.com/ivseb/regia/main/ci/gitlab/regia.gitlab-ci.yml
+
+analisi:
+  extends: .regia-scan
+  stage: test
+  variables:
+    REGIA_SCAN_ARGS: "--image $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+```
+
+### 3.4 Jenkins
+
+Esempio completo: [`ci/jenkins/Jenkinsfile.esempio`](../ci/jenkins/Jenkinsfile.esempio). Metti [`ci/jenkins/vars/regia.groovy`](../ci/jenkins/vars/regia.groovy) in una shared library, crea le credenziali «Secret text» `regia-token` e la variabile `REGIA_URL`:
+
+```groovy
+@Library('regia') _
+pipeline {
+  agent any
+  environment { REGIA_URL = 'https://regia.azienda.it' }
+  stages {
+    stage('Analisi') { steps { regia('scan --dir .') } }
+  }
+}
+```
+
+### 3.5 Azure DevOps
+
+Esempio completo: [`ci/azure-devops/esempio.azure-pipelines.yml`](../ci/azure-devops/esempio.azure-pipelines.yml). Copia [`ci/azure-devops/regia.yml`](../ci/azure-devops/regia.yml) nel repository, crea le variabili `REGIA_URL` e `REGIA_TOKEN` (segreta):
+
+```yaml
+steps:
+  - template: regia.yml
+    parameters:
+      comando: scan --dir .
+```
+
+### 3.6 Bitbucket Pipelines
+
+Esempio completo: [`ci/bitbucket/esempio.bitbucket-pipelines.yml`](../ci/bitbucket/esempio.bitbucket-pipelines.yml). Le variabili `REGIA_URL` e `REGIA_TOKEN` (protetta) sono nelle impostazioni del repository:
+
+```yaml
+- step:
+    name: Regia, analisi
+    image: ghcr.io/ivseb/regia-ci:latest
+    script:
+      - regia-ci scan --dir .
+```
+
+### 3.7 CircleCI
+
+Esempio completo: [`ci/circleci/esempio.config.yml`](../ci/circleci/esempio.config.yml). Le variabili `REGIA_URL` e `REGIA_TOKEN` sono nelle impostazioni del progetto:
+
+```yaml
+jobs:
+  analisi:
+    docker:
+      - image: ghcr.io/ivseb/regia-ci:latest
+    steps:
+      - checkout
+      - run: regia-ci scan --dir .
+```
+
+### 3.8 Qualunque altro sistema con Docker
+
+Lo script [`ci/altri/regia.sh`](../ci/altri/regia.sh) lancia l'immagine passando tutte le variabili `REGIA_*`. Se il sistema non è riconosciuto, imposta a mano `REGIA_SERVICE` e `REGIA_VERSION` e controlla con `regia-ci info`:
+
+```bash
+ci/altri/regia.sh scan --dir .
+```
+
+### Azioni avviate da Regia
+
+Regia sa avviare da sola solo GitHub Actions, Gitea Actions e GitLab CI (sezione 5). Negli esempi, il job «Rilancia l'analisi» riceve `REGIA_OPERATION`, chiama `op-status --status running`, poi `scan`, poi `op-status --status succeeded` o `failed`. Sugli altri sistemi lo stesso job serve se lo lanci tu a mano o da API.
+
+## 3 bis. Il workflow riusabile su GitHub e Gitea
+
+Alternativa già in uso, che resta com'è. Il workflow `vulnerabilita.yml` di `ivseb/regia-pipeline` genera lo SBOM CycloneDX con syft, lo analizza con grype e manda a Regia sia lo SBOM (`POST /api/v1/devsecops/sboms`) sia il report (`POST /api/v1/devsecops/vuln-reports`). Analizza un'immagine pubblicata oppure, senza immagine, il sorgente.
+
 
 Un solo job copre tre momenti:
 
@@ -90,13 +235,13 @@ Gli input:
 
 Un errore di Regia (token, rete) fa fallire il job: così si vede subito. Il riepilogo dell'esecuzione mostra quante vulnerabilità ci sono per gravità.
 
-## 3b. Gitea Actions
+### Gitea Actions
 
 Nel repository `ivseb/regia-pipeline` c'è `gitea/vulnerabilita.yml`: si copia in `.gitea/workflows/` e si adattano `SERVIZIO` e `REGIA_URL`. Analizza il sorgente al commit di `main` (versione `git-1a2b3c4`) a ogni push, ogni settimana e quando lo chiede Regia. Accetta gli stessi input di `workflow_dispatch` del workflow per GitHub, e dice a Regia quando parte e com'è finita. Manda anche il ramo analizzato e, quando l'analisi la chiede Regia per un ambiente, quell'ambiente. Serve Gitea 1.23 o successivo perché Regia possa avviarlo.
 
-## 3c. Altri CI
+## 3 ter. curl e jq: l'ultima strada
 
-Gli stessi invii si fanno con `curl`: lo step completo (SBOM, analisi, rilascio) è in [Uno step di pipeline completo](devsecops-api.md#4-uno-step-di-pipeline-completo). Per i CI senza connettore manda anche i commit (`POST /api/v1/devsecops/commits`): così la scheda delle richieste sa in che rilascio è andato il codice.
+Gli stessi invii si fanno con `curl`: lo step completo (SBOM, analisi, rilascio) è in [Uno step di pipeline completo](devsecops-api.md#4-uno-step-di-pipeline-completo), e il contratto di ogni chiamata in [API DevSecOps per le pipeline](devsecops-api.md). Per i CI senza connettore manda anche i commit (`POST /api/v1/devsecops/commits`): così la scheda delle richieste sa in che rilascio è andato il codice. Il deploy si dichiara con `POST /api/v1/devsecops/deployments`: con `curl` il campo `external_ref` va composto a mano e deve contenere anche l'ambiente (vedi gli errori tipici).
 
 ## 4. Gate di rilascio e test
 
@@ -111,7 +256,9 @@ jq -r '"Gate: \(.result) — \(.summary)"' gate.json
 [ "$code" = "200" ] || { echo "Rilascio bloccato da Regia"; exit 1; }
 ```
 
-`200` vuol dire `pass` o `warn`, `409` vuol dire `fail`. Le regole si scrivono in **Configurazione → Gate di rilascio**; all'inizio conviene la modalità «avvisa», che non blocca mai. Tutto il resto: [Il gate di rilascio](devsecops-api.md#4-bis-il-gate-di-rilascio).
+Con `regia-ci` è una riga sola: `regia-ci gate --environment prod` (aggiungi `--change CHG0045120` se hai il numero del change). Esce con 0 se il gate passa o avvisa, con 1 se è bloccato, con 2 se c'è un errore.
+
+Con `curl`, `200` vuol dire `pass` o `warn`, `409` vuol dire `fail`. Le regole si scrivono in **Configurazione → Gate di rilascio**; all'inizio conviene la modalità «avvisa», che non blocca mai. Tutto il resto: [Il gate di rilascio](devsecops-api.md#4-bis-il-gate-di-rilascio).
 
 **Dopo i test**, il file JUnit:
 
@@ -120,6 +267,8 @@ curl -fsS -X POST "$REGIA_URL/api/v1/testing/junit?application=PAY&version=$VERS
   -H "Authorization: Bearer $REGIA_TOKEN" -H 'Content-Type: application/xml' \
   --data-binary @build/test-results/junit.xml
 ```
+
+Con `regia-ci` (serve `REGIA_APPLICATION`): `regia-ci junit --file build/test-results/junit.xml --environment ci`.
 
 Vedi [API dei test automatici](api-test.md).
 
@@ -138,7 +287,7 @@ In Regia, chi fa sicurezza va in **Configurazione → Regole delle vulnerabilit�
 3. **Verifica i file:** Regia legge il file in ogni repository e ne mostra il contenuto (lo SHA). **Approva** quello giusto. Se il file cambia, l'azione si ferma («File cambiato») finché non si approva il nuovo contenuto.
 4. In **Limiti** si cambiano le richieste all'ora per servizio (6) e per organizzazione (60) e i minuti in cui una riuscita vale ancora (30).
 
-Nel CI il workflow riceve gli input `regia_operation`, `cve`, `package`, `fix_branch` ed `environment` (su GitLab come variabili `REGIA_OPERATION` e simili) e dice a Regia com'è andata con `POST /api/v1/devsecops/ops/requests/{OP-12}/status`. Il workflow riusabile lo fa da solo quando riceve `regia-operation`. Per «Prepara la correzione» il correttore lavora sul ramo `fix_branch` e manda il resoconto `POST /api/v1/devsecops/fix-attempts`, che chiude la richiesta.
+Nel CI il workflow riceve gli input `regia_operation`, `cve`, `package`, `fix_branch` ed `environment` (su GitLab come variabili `REGIA_OPERATION` e simili) e dice a Regia com'è andata con `POST /api/v1/devsecops/ops/requests/{OP-12}/status`. Il workflow riusabile lo fa da solo quando riceve `regia-operation`. Con `regia-ci` si chiamano `regia-ci op-status --status running` all'inizio e `regia-ci op-status --status succeeded` (o `failed`) alla fine: senza `REGIA_OPERATION` non fanno nulla, quindi stanno bene anche nelle esecuzioni normali. Gli esempi in [`ci/`](../ci/README.md) hanno già il job pronto. Per «Prepara la correzione» il correttore lavora sul ramo `fix_branch` e manda il resoconto `POST /api/v1/devsecops/fix-attempts`, che chiude la richiesta.
 
 Da quel momento compaiono i pulsanti **Rilancia l'analisi** e **Prepara la correzione** nel dettaglio di una vulnerabilità, nella vista per CVE, nelle campagne e nell'elenco dei servizi della pagina DevSecOps. Li usano il team dell'applicazione, la sicurezza e il fornitore sulle applicazioni che gli sono affidate.
 
@@ -161,5 +310,7 @@ Da quel momento compaiono i pulsanti **Rilancia l'analisi** e **Prepara la corre
 | «Rilancia l'analisi» non compare | l'azione non è «Pronta» per quel servizio | in Azioni consentite: credenziale di avvio, file verificato e approvato |
 | operazione «Bloccata»: «Il file del workflow è cambiato» | qualcuno ha modificato il workflow | la sicurezza rilegge con «Verifica i file» e approva il nuovo contenuto |
 | operazione «Respinta»: troppe richieste | superato il limite all'ora | aspetta, o alza i limiti in Azioni consentite |
-| operazione «In corso» per ore | il workflow non manda lo stato | passa `regia-operation` al workflow riusabile, o aggiungi la chiamata `…/status` |
+| operazione «In corso» per ore | il workflow non manda lo stato | passa `regia-operation` al workflow riusabile, aggiungi `regia-ci op-status`, o la chiamata `…/status` |
+| `regia-ci info` non riconosce il sistema | l'immagine non vede le variabili del CI | passale all'immagine (l'involucro lo fa già) o imposta a mano `REGIA_SERVICE` e `REGIA_VERSION` |
+| due deploy dello stesso run si sovrascrivono | hanno lo stesso `external_ref`: Regia li prende per lo stesso deploy | `regia-ci` ci mette già l'ambiente; con `curl` aggiungilo a mano (per esempio `$RUN_ID-prod`) |
 | su Gitea l'avvio fallisce | Gitea più vecchio della 1.23, o token senza scrittura | aggiorna Gitea; rifai il token |

@@ -1,0 +1,114 @@
+# A cosa serve: esempio completo per GitHub Actions con i quattro momenti:
+#   analisi dopo la build, cancello prima del deploy in produzione,
+#   dichiarazione del deploy riuscito, azioni avviate da Regia.
+# Cosa va cambiato: i passi di build e di deploy (qui segnaposto), il nome
+#   dell'immagine, l'indirizzo di Regia. Copia il file in
+#   .github/workflows/regia.yml e crea il segreto REGIA_TOKEN.
+# Stato: da provare nel Home lab.
+
+name: Consegna con Regia
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  # Le azioni avviate da Regia («Rilancia l'analisi») arrivano qui.
+  workflow_dispatch:
+    inputs:
+      regia_operation: { type: string, required: false }
+      environment: { type: string, required: false }
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGIA_URL: https://regia.azienda.it
+  IMMAGINE: ghcr.io/${{ github.repository }}   # il nome dell'immagine deve essere in minuscolo
+
+jobs:
+  # 1. Costruzione (i tuoi passi) e analisi subito dopo.
+  build:
+    if: inputs.regia_operation == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ...qui la tua build e la pubblicazione dell'immagine...
+      - name: Analisi (SBOM e vulnerabilità)
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: scan --image ${{ env.IMMAGINE }}:${{ github.sha }} --branch ${{ github.ref_name }}
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+          docker-socket: "true"
+
+  # 2. Cancello prima del deploy in produzione: se Regia blocca, il job fallisce.
+  gate:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ivseb/regia/ci/github@main
+        with:
+          comando: gate --environment prod
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+
+  # 3. Deploy e dichiarazione a Regia.
+  deploy:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      # ...qui il tuo deploy...
+      - name: Dichiara il deploy riuscito
+        if: success()
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: deploy --environment prod --status succeeded
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+      - name: Dichiara il deploy fallito
+        if: failure()
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: deploy --environment prod --status failed
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+
+  # 4. Azione avviata da Regia: «Rilancia l'analisi».
+  #    regia-ci legge REGIA_OPERATION dall'ambiente del job.
+  rilancia:
+    if: inputs.regia_operation != ''
+    runs-on: ubuntu-latest
+    env:
+      REGIA_OPERATION: ${{ inputs.regia_operation }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ivseb/regia/ci/github@main
+        with:
+          comando: op-status --status running
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+      - id: analisi
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: scan --dir .
+          environment: ${{ inputs.environment }}
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+      - if: success()
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: op-status --status succeeded
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}
+      - if: failure()
+        uses: ivseb/regia/ci/github@main
+        with:
+          comando: op-status --status failed
+          regia-url: ${{ env.REGIA_URL }}
+          regia-token: ${{ secrets.REGIA_TOKEN }}

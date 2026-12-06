@@ -1,0 +1,71 @@
+// A cosa serve: esempio completo di Jenkinsfile dichiarativo con i quattro
+//   momenti: analisi dopo la build, cancello prima del deploy in produzione,
+//   dichiarazione del deploy riuscito, azioni avviate da Regia.
+// Cosa va cambiato: i passi di build e di deploy (segnaposto), l'indirizzo
+//   di Regia, il nome della shared library. Serve vars/regia.groovy in una
+//   shared library e le credenziali «Secret text» regia-token.
+//   Regia non sa ancora avviare Jenkins da sola: il parametro REGIA_OPERATION
+//   si usa se qualcuno lancia il job con quel valore (a mano o da API).
+// Stato: scritto seguendo la documentazione di Jenkins, non ancora provato su un'istanza vera.
+
+@Library('regia') _
+
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'REGIA_OPERATION', defaultValue: '', description: 'Richiesta di Regia (OP-12), se avviata da Regia')
+    }
+
+    environment {
+        REGIA_URL = 'https://regia.azienda.it'
+        REGIA_OPERATION = "${params.REGIA_OPERATION}"
+    }
+
+    stages {
+        stage('Build') {
+            when { expression { params.REGIA_OPERATION == '' } }
+            steps {
+                echo 'qui la tua build e la pubblicazione dell\'immagine'
+            }
+        }
+
+        stage('Analisi') {
+            when { expression { params.REGIA_OPERATION == '' } }
+            steps {
+                regia('scan --image registry.azienda.it/app:${GIT_COMMIT}', [dockerSocket: true])
+            }
+        }
+
+        stage('Cancello') {
+            when { buildingTag() }
+            steps {
+                regia('gate --environment prod')
+            }
+        }
+
+        stage('Deploy in produzione') {
+            when { buildingTag() }
+            steps {
+                echo 'qui il tuo deploy'
+            }
+            post {
+                success { regia('deploy --environment prod --status succeeded') }
+                failure { regia('deploy --environment prod --status failed') }
+            }
+        }
+
+        // Azione avviata da Regia: «Rilancia l'analisi».
+        stage('Rilancia l\'analisi') {
+            when { expression { params.REGIA_OPERATION != '' } }
+            steps {
+                regia('op-status --status running')
+                regia('scan --dir .')
+            }
+            post {
+                success { regia('op-status --status succeeded') }
+                failure { regia('op-status --status failed') }
+            }
+        }
+    }
+}

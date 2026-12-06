@@ -1,0 +1,108 @@
+# A cosa serve: esempio completo per Gitea Actions con i quattro momenti:
+#   analisi dopo la build, cancello prima del deploy in produzione,
+#   dichiarazione del deploy riuscito, azioni avviate da Regia.
+#   Lancia regia-ci con «docker run» diretto: l'immagine di regia-ci non ha
+#   node, quindi non si usa come «container:» del job.
+# Cosa va cambiato: i passi di build e di deploy (segnaposto), il nome
+#   dell'immagine, l'indirizzo di Regia. Copia il file in
+#   .gitea/workflows/regia.yml e crea il segreto REGIA_TOKEN
+#   (per utente, organizzazione o repository). Serve Gitea 1.23 o successivo
+#   perché Regia possa avviare il workflow.
+# Il runner deve avere Docker. Il job gira sull'host del runner (etichetta
+#   con schema host o un runner con il socket di Docker).
+# Stato: da provare nel Home lab.
+
+name: Consegna con Regia
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      regia_operation: { type: string, required: false }
+      environment: { type: string, required: false }
+
+env:
+  REGIA_URL: https://gitea.azienda.it   # <- cambia: l'indirizzo di REGIA, non di Gitea
+  IMMAGINE: ghcr.io/ivseb/regia-ci:latest
+
+jobs:
+  analisi:
+    if: inputs.regia_operation == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ...qui la tua build...
+      - name: Analisi (SBOM e vulnerabilità)
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+          RAMO: ${{ github.ref_name }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+            -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
+            -e GITHUB_RUN_NUMBER -e REGIA_URL -e REGIA_TOKEN \
+            "$IMMAGINE" scan --dir . --branch "$RAMO"
+
+  gate:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: analisi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+            -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
+            -e REGIA_URL -e REGIA_TOKEN \
+            "$IMMAGINE" gate --environment prod
+
+  deploy:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ...qui il tuo deploy...
+      - name: Dichiara il deploy
+        if: always()
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+          ESITO: ${{ job.status == 'success' && 'succeeded' || 'failed' }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+            -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
+            -e REGIA_URL -e REGIA_TOKEN \
+            "$IMMAGINE" deploy --environment prod --status "$ESITO"
+
+  # Azione avviata da Regia: «Rilancia l'analisi».
+  rilancia:
+    if: inputs.regia_operation != ''
+    runs-on: ubuntu-latest
+    env:
+      REGIA_OPERATION: ${{ inputs.regia_operation }}
+      REGIA_ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analisi richiesta da Regia
+        env:
+          REGIA_TOKEN: ${{ secrets.REGIA_TOKEN }}
+        run: |
+          ci() {
+            docker run --rm -v "$PWD:/work" -w /work \
+              -e GITHUB_ACTIONS -e GITEA_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+              -e GITHUB_REF_NAME -e GITHUB_REF_TYPE -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
+              -e REGIA_URL -e REGIA_TOKEN -e REGIA_OPERATION -e REGIA_ENVIRONMENT \
+              "$IMMAGINE" "$@"
+          }
+          ci op-status --status running
+          if ci scan --dir .; then
+            ci op-status --status succeeded
+          else
+            ci op-status --status failed
+            exit 1
+          fi

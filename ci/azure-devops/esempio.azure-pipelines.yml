@@ -1,0 +1,86 @@
+# A cosa serve: esempio completo per Azure Pipelines con i quattro momenti:
+#   analisi dopo la build, cancello prima del deploy in produzione,
+#   dichiarazione del deploy riuscito, azioni avviate da Regia.
+# Cosa va cambiato: i passi di build e di deploy (segnaposto). Copia
+#   regia.yml accanto a questo file. Nella pipeline (Variables) servono
+#   REGIA_URL e REGIA_TOKEN, quest'ultima segreta. Regia non sa ancora avviare
+#   Azure DevOps da sola: la variabile REGIA_OPERATION si imposta a mano
+#   (o da API) quando si lancia la pipeline per una richiesta.
+# Stato: scritto seguendo la documentazione di Azure DevOps, non ancora provato su un'istanza vera.
+
+trigger:
+  branches:
+    include: [main]
+  tags:
+    include: ["v*"]
+
+variables:
+  - name: REGIA_OPERATION
+    value: ""           # si valorizza (OP-12) quando la pipeline la lancia una richiesta di Regia
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Costruzione
+    condition: eq(variables['REGIA_OPERATION'], '')
+    jobs:
+      - job: build
+        steps:
+          - script: echo "qui la tua build e la pubblicazione dell'immagine"
+            displayName: Build
+          # 1. Analisi dopo la build.
+          - template: regia.yml
+            parameters:
+              nome: Regia, analisi
+              comando: scan --image registry.azienda.it/app:$(Build.SourceVersion)
+              dockerSocket: true
+
+  - stage: Produzione
+    dependsOn: Costruzione
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v'))
+    jobs:
+      - job: deploy
+        steps:
+          # 2. Cancello prima del deploy.
+          - template: regia.yml
+            parameters:
+              nome: Regia, cancello
+              comando: gate --environment prod
+          - script: echo "qui il tuo deploy"
+            displayName: Deploy
+          # 3. Dichiarazione del deploy.
+          - template: regia.yml
+            parameters:
+              nome: Regia, deploy riuscito
+              comando: deploy --environment prod --status succeeded
+
+  # 4. Azione avviata da Regia: «Rilancia l'analisi».
+  - stage: Rilancia
+    condition: ne(variables['REGIA_OPERATION'], '')
+    jobs:
+      - job: rilancia
+        steps:
+          - template: regia.yml
+            parameters:
+              nome: Regia, operazione in corso
+              comando: op-status --status running
+          - template: regia.yml
+            parameters:
+              nome: Regia, analisi
+              comando: scan --dir .
+          - template: regia.yml
+            parameters:
+              nome: Regia, operazione riuscita
+              comando: op-status --status succeeded
+          # Se l'analisi fallisce Regia deve saperlo: lo step vero e proprio è
+          # scritto qui, con la condizione failed(), perché il template non la espone.
+          - script: |
+              docker run --rm -e REGIA_URL -e REGIA_TOKEN -e REGIA_OPERATION \
+                ghcr.io/ivseb/regia-ci:latest op-status --status failed
+            displayName: Regia, operazione fallita
+            condition: failed()
+            env:
+              REGIA_TOKEN: $(REGIA_TOKEN)
+              REGIA_URL: $(REGIA_URL)
+              REGIA_OPERATION: $(REGIA_OPERATION)

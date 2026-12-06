@@ -1,0 +1,82 @@
+# A cosa serve: azione composita per GitHub Actions che lancia regia-ci
+#   (immagine ghcr.io/ivseb/regia-ci) con una riga di argomenti.
+#   La logica sta in regia-ci: qui c'è solo il modo di lanciarlo.
+# Cosa va cambiato: niente in questo file. Si usa con
+#   uses: ivseb/regia/ci/github@main
+#   e si passano gli input `comando`, `regia-url`, `regia-token`.
+#   Il token arriva sempre da un segreto: secrets.REGIA_TOKEN.
+# Stato: da provare nel Home lab.
+
+name: Regia (regia-ci)
+description: Manda a Regia SBOM, vulnerabilità, deploy ed esiti, e chiede il gate di rilascio.
+
+inputs:
+  comando:
+    description: "La riga di argomenti di regia-ci, per esempio: scan --dir . oppure gate --environment prod"
+    required: true
+  regia-url:
+    description: L'indirizzo di Regia, per esempio https://regia.azienda.it
+    required: true
+  regia-token:
+    description: Il token API di Regia (passa un segreto)
+    required: true
+  service:
+    description: Il nome del servizio in Regia (predefinito il nome del repository)
+    required: false
+    default: ""
+  application:
+    description: Il codice dell'applicazione nel catalogo
+    required: false
+    default: ""
+  version:
+    description: La versione (predefinita il tag senza v, altrimenti git-<sha>)
+    required: false
+    default: ""
+  environment:
+    description: L'ambiente (prod, staging...)
+    required: false
+    default: ""
+  immagine:
+    description: L'immagine di regia-ci da usare
+    required: false
+    default: ghcr.io/ivseb/regia-ci:latest
+  docker-socket:
+    description: "true per montare il socket di Docker (serve a scan --image su un'immagine costruita in locale)"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: regia-ci
+      shell: bash
+      # Tutti i valori passano come variabili d'ambiente, mai dentro il testo dello script.
+      env:
+        REGIA_URL: ${{ inputs.regia-url }}
+        REGIA_TOKEN: ${{ inputs.regia-token }}
+        IN_COMANDO: ${{ inputs.comando }}
+        IN_SERVICE: ${{ inputs.service }}
+        IN_APPLICATION: ${{ inputs.application }}
+        IN_VERSION: ${{ inputs.version }}
+        IN_ENVIRONMENT: ${{ inputs.environment }}
+        IN_IMMAGINE: ${{ inputs.immagine }}
+        IN_SOCKET: ${{ inputs.docker-socket }}
+      run: |
+        set -euo pipefail
+        args=(run --rm -v "$GITHUB_WORKSPACE:/work" -w /work)
+        # Le variabili che regia-ci legge per riconoscere GitHub Actions.
+        for v in GITHUB_ACTIONS GITHUB_REPOSITORY GITHUB_SHA GITHUB_REF GITHUB_REF_NAME \
+                 GITHUB_REF_TYPE GITHUB_HEAD_REF GITHUB_SERVER_URL GITHUB_RUN_ID \
+                 GITHUB_RUN_ATTEMPT GITHUB_RUN_NUMBER GITHUB_EVENT_NAME GITHUB_WORKFLOW \
+                 GITHUB_ACTOR REGIA_OPERATION REGIA_URL REGIA_TOKEN; do
+          args+=(-e "$v")
+        done
+        [ -n "$IN_SERVICE" ]     && args+=(-e "REGIA_SERVICE=$IN_SERVICE")
+        [ -n "$IN_APPLICATION" ] && args+=(-e "REGIA_APPLICATION=$IN_APPLICATION")
+        [ -n "$IN_VERSION" ]     && args+=(-e "REGIA_VERSION=$IN_VERSION")
+        [ -n "$IN_ENVIRONMENT" ] && args+=(-e "REGIA_ENVIRONMENT=$IN_ENVIRONMENT")
+        [ "$IN_SOCKET" = "true" ] && args+=(-v /var/run/docker.sock:/var/run/docker.sock)
+        # $IN_COMANDO senza virgolette: le parole si separano sugli spazi
+        # (niente virgolette dentro la riga di argomenti).
+        # shellcheck disable=SC2086
+        docker "${args[@]}" "$IN_IMMAGINE" $IN_COMANDO

@@ -1,0 +1,99 @@
+# A cosa serve: esempio completo per CircleCI con i quattro momenti: analisi
+#   dopo la build, cancello prima del deploy in produzione, dichiarazione del
+#   deploy riuscito, azioni avviate da Regia. Il comando «regia» lancia
+#   regia-ci con il job che usa l'immagine di regia-ci come executor.
+# Cosa va cambiato: i passi di build e di deploy (segnaposto). Nel progetto
+#   (Project settings > Environment variables) servono REGIA_URL e
+#   REGIA_TOKEN. Regia non sa ancora avviare CircleCI da sola: il parametro
+#   regia_operation si passa a mano o dall'API di CircleCI.
+# Stato: scritto seguendo la documentazione di CircleCI, non ancora provato su un'istanza vera.
+
+version: 2.1
+
+parameters:
+  regia_operation:
+    type: string
+    default: ""
+
+executors:
+  regia:
+    docker:
+      - image: ghcr.io/ivseb/regia-ci:latest
+
+jobs:
+  build:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - run: echo "qui la tua build e la pubblicazione dell'immagine"
+
+  # 1. Analisi dopo la build.
+  analisi:
+    executor: regia
+    steps:
+      - checkout
+      - run: regia-ci scan --dir .
+
+  # 2. Cancello prima del deploy in produzione.
+  cancello:
+    executor: regia
+    steps:
+      - checkout
+      - run: regia-ci gate --environment prod
+
+  # 3. Deploy e dichiarazione.
+  deploy:
+    executor: regia
+    steps:
+      - checkout
+      - run: echo "qui il tuo deploy"
+      - run:
+          name: Dichiara il deploy riuscito
+          command: regia-ci deploy --environment prod --status succeeded
+      - run:
+          name: Dichiara il deploy fallito
+          command: regia-ci deploy --environment prod --status failed
+          when: on_fail
+
+  # 4. Azione avviata da Regia: «Rilancia l'analisi».
+  rilancia:
+    executor: regia
+    environment:
+      REGIA_OPERATION: << pipeline.parameters.regia_operation >>
+    steps:
+      - checkout
+      - run: regia-ci op-status --status running
+      - run: regia-ci scan --dir .
+      - run:
+          command: regia-ci op-status --status succeeded
+          when: on_success
+      - run:
+          command: regia-ci op-status --status failed
+          when: on_fail
+
+workflows:
+  consegna:
+    when:
+      equal: [ "", << pipeline.parameters.regia_operation >> ]
+    jobs:
+      - build
+      - analisi:
+          requires: [build]
+      - cancello:
+          requires: [analisi]
+          filters:
+            tags: { only: /^v.*/ }
+            branches: { ignore: /.*/ }
+      - deploy:
+          requires: [cancello]
+          filters:
+            tags: { only: /^v.*/ }
+            branches: { ignore: /.*/ }
+
+  regia:
+    when:
+      not:
+        equal: [ "", << pipeline.parameters.regia_operation >> ]
+    jobs:
+      - rilancia

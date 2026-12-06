@@ -1,0 +1,38 @@
+# A cosa serve: template di step per Azure DevOps che lancia regia-ci
+#   (immagine ghcr.io/ivseb/regia-ci) con la riga di argomenti del parametro
+#   `comando`.
+# Cosa va cambiato: niente. Si copia nel repository (o si include da un
+#   repository di risorse) e nella pipeline si crea la variabile segreta
+#   REGIA_TOKEN e la variabile REGIA_URL. Serve Docker sull'agente.
+# Stato: scritto seguendo la documentazione di Azure DevOps, non ancora provato su un'istanza vera.
+
+parameters:
+  - name: comando
+    type: string
+  - name: dockerSocket
+    type: boolean
+    default: false
+  - name: nome
+    type: string
+    default: Regia
+
+steps:
+  - script: |
+      set -eu
+      sock=""
+      if [ "$REGIA_DOCKER_SOCKET" = "True" ]; then sock="-v /var/run/docker.sock:/var/run/docker.sock"; fi
+      # $REGIA_COMANDO e $sock senza virgolette: le parole si separano sugli spazi.
+      docker run --rm -v "$PWD:/work" -w /work $sock \
+        -e TF_BUILD -e BUILD_REPOSITORY_NAME -e BUILD_REPOSITORY_URI -e BUILD_SOURCEVERSION \
+        -e BUILD_SOURCEBRANCH -e BUILD_SOURCEBRANCHNAME -e BUILD_BUILDID -e BUILD_BUILDNUMBER \
+        -e SYSTEM_TEAMFOUNDATIONCOLLECTIONURI -e SYSTEM_TEAMPROJECT \
+        -e REGIA_URL -e REGIA_TOKEN -e REGIA_SERVICE -e REGIA_APPLICATION \
+        -e REGIA_VERSION -e REGIA_ENVIRONMENT -e REGIA_OPERATION \
+        ghcr.io/ivseb/regia-ci:latest $REGIA_COMANDO
+    displayName: ${{ parameters.nome }}
+    env:
+      # I segreti di Azure DevOps non passano da soli all'ambiente: si mappano qui.
+      REGIA_TOKEN: $(REGIA_TOKEN)
+      REGIA_URL: $(REGIA_URL)
+      REGIA_COMANDO: ${{ parameters.comando }}
+      REGIA_DOCKER_SOCKET: ${{ parameters.dockerSocket }}
