@@ -39,7 +39,7 @@ import { BarraFasi, TempoPerFase } from "./vulnerabilita/Fasi";
 import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
 import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
-import { AvviaOperazione, Operazioni } from "./vulnerabilita/Operazioni";
+import { Operazioni, PreparaCorrezione } from "./vulnerabilita/Operazioni";
 import { Avviso } from "./vulnerabilita/Avviso";
 import { Rimedi } from "./vulnerabilita/Rimedi";
 import { Percorso } from "./vulnerabilita/Percorso";
@@ -281,7 +281,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               </div>
             )}
             {x.fixes && <CorrezioniDellaVulnerabilita fixes={x.fixes} />}
-            <AvviaOperazione kind="prepare_fix" finding={id} />
+            <PreparaCorrezione origin={x.application_origin} finding={id} />
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">{tr("governance.vulnerabilities.stessa_vulnerabilita_altrove")}</span>
@@ -753,7 +753,9 @@ export function VulnerabilitiesPage() {
   // L'ambiente guardato: ricordato per la sessione, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
   const { env, setEnv, envs } = useAmbiente();
   const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
-  const { origine, setOrigine } = useOrigine();
+  // Si guardano in partenza le applicazioni sviluppate da noi; il software di terze parti (migliaia di
+  // voci) le sommergerebbe. Aperta su un'applicazione precisa (q nell'indirizzo): tutte.
+  const { origine, setOrigine, predefinito: origineBase } = useOrigine({ chiave: "regia.vulnerabilita.origine", predefinito: "internal", soloPagina: !!search.q });
   const [team, setTeam] = useState("");
   const [app, setApp] = useState("");
   const [sevs, setSevs] = useState<string[]>([]);
@@ -803,7 +805,7 @@ export function VulnerabilitiesPage() {
   const righe = useMemo(() => accorpaStessaCVE(items), [items]);
   const toggleGruppo = (ids: string[]) => setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
-  const filtered = !!(team || app || sevs.length || text || mine || kev || origine);
+  const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== origineBase);
   const pickGroup = (kind: "team" | "app", g: Group) => {
     if (kind === "team") setTeam((t) => (t === (g.id || "none") ? "" : g.id || "none"));
     else setApp((a) => (a === g.id ? "" : g.id));
@@ -908,14 +910,14 @@ export function VulnerabilitiesPage() {
               );
             })}
             {filtered && (
-              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); setOrigine(""); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
+              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); setOrigine(origineBase); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
             )}
           </div>
         </section>
 
         {k && (
           <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-6">
-            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={<>{tr(filtered || (env !== ALL_ENVS && !envProd) ? "governance.vulnerabilities.critiche_di_cui_in_produzione" : "governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })}{(k.third_party_open ?? 0) > 0 && origine !== "internal" && <span className="block" data-testid="di-cui-terze-parti">{tr("ambienti.origine.di_cui", { count: k.third_party_open ?? 0 })}</span>}</>} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
+            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={<>{tr(filtered || (env !== ALL_ENVS && !envProd) ? "governance.vulnerabilities.critiche_di_cui_in_produzione" : "governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })}</>} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
             <Kpi i={1} className="max-md:order-first" label={tr("governance.vulnerabilities.oltre_la_scadenza_2")} value={k.overdue} tone={k.overdue > 0 ? "text-danger" : "text-muted"} note={k.no_sla > 0 ? tr("governance.vulnerabilities.senza_sla", { no_sla: k.no_sla }) : tr("governance.vulnerabilities.rispetto_allo_sla")}
               onClick={() => toList("open", "overdue")} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
             <Kpi i={2} label={tr("governance.vulnerabilities.in_scadenza_giorni", { soon_days: k.soon_days })} value={k.soon} tone={k.soon > 0 ? "text-flag" : "text-muted"}
@@ -925,6 +927,13 @@ export function VulnerabilitiesPage() {
             <Kpi i={5} label={tr("vulnerabilita.kpi.kev")} title={tr("vulnerabilita.kev.title")} value={k.kev_open ?? 0} tone={(k.kev_open ?? 0) > 0 ? "text-danger" : "text-muted"} note={tr("vulnerabilita.kpi.kev_nota")}
               onClick={() => { if (kev && view === "vulnerabilita") setKev(false); else { setKev(true); toList("open", ""); } }} active={kev && view === "vulnerabilita"} />
           </section>
+        )}
+
+        {origine === "internal" && (d?.third_party?.open ?? 0) > 0 && (
+          <p className="text-[12.5px] text-muted max-md:order-first" data-testid="riga-terze-parti">
+            {tr("ambienti.origine.terze_riga", { open: d?.third_party?.open ?? 0, critical: d?.third_party?.critical ?? 0, high: d?.third_party?.high ?? 0 })}{" "}
+            <button type="button" className="underline hover:text-fg" onClick={() => setOrigine("third_party")}>{tr("ambienti.origine.mostra")}</button>
+          </p>
         )}
 
         {k && (

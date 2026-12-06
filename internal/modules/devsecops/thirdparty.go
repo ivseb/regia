@@ -1,0 +1,329 @@
+package devsecops
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/architecture"
+)
+
+// La scheda per il software di terze parti (Frigate, Gitea… installati da un repository
+// infrastrutturale): «sono aggiornato?», «cosa risolvo aggiornando?», «cosa resta e dove sta?».
+// I numeri usano la stessa nozione di «da correggere» del cruscotto delle vulnerabilità
+// (VulnFilter.where con openCond: stadi aperti, gravità diversa da info, servizi non archiviati),
+// ristretta all'applicazione: coincidono con la pagina Vulnerabilità filtrata per quell'applicazione.
+
+// ThirdPartyRunning è la versione che gira in un ambiente.
+type ThirdPartyRunning struct {
+	Environment string    `json:"environment"`
+	Production  bool      `json:"production"`
+	Version     string    `json:"version"`
+	Since       time.Time `json:"since"`
+}
+
+// ThirdPartyService è un servizio dell'applicazione con le versioni che girano.
+type ThirdPartyService struct {
+	ID         string              `json:"id"`
+	Name       string              `json:"name"`
+	Running    []ThirdPartyRunning `json:"running"`
+	AnalyzedAt *time.Time          `json:"analyzed_at"` // l'ultima analisi di una versione che gira
+}
+
+// ThirdPartyUpdate è un aggiornamento in attesa secondo Renovate.
+type ThirdPartyUpdate struct {
+	ID         string       `json:"id"`
+	Service    string       `json:"service"`
+	Title      string       `json:"title"`
+	URL        *string      `json:"url"`
+	State      string       `json:"state"` // open | pending_approval
+	UpdateType string       `json:"update_type"`
+	Packages   []DepPackage `json:"packages"`
+	OpenedAt   time.Time    `json:"opened_at"`
+	SeenAt     time.Time    `json:"seen_at"`
+}
+
+// SevSplit divide un numero di vulnerabilità per gravità.
+type SevSplit struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Other    int `json:"other"`
+}
+
+// ThirdPartyFix: quante vulnerabilità da correggere hanno una correzione a monte e quante no.
+type ThirdPartyFix struct {
+	WithFix    SevSplit `json:"with_fix"`
+	WithoutFix SevSplit `json:"without_fix"`
+}
+
+// ThirdPartyTotals sono le vulnerabilità da correggere per gravità.
+type ThirdPartyTotals struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Medium   int `json:"medium"`
+	Low      int `json:"low"`
+	KEV      int `json:"kev"`
+}
+
+// ThirdPartyPackage è un pacchetto di un gruppo, con le sue vulnerabilità aggregate.
+type ThirdPartyPackage struct {
+	Name     string  `json:"name"`
+	Version  *string `json:"installed_version"`
+	FixedIn  *string `json:"fixed_in"` // una qualsiasi tra quelle indicate, la più alta in ordine di testo
+	Critical int     `json:"critical"`
+	High     int     `json:"high"`
+	KEV      int     `json:"kev"`
+	Count    int     `json:"count"`
+}
+
+// ThirdPartyGroup è un gruppo «dove sta»: product, os o libraries (con il sottotipo: pypi, golang…).
+type ThirdPartyGroup struct {
+	Key      string              `json:"key"`
+	Subtype  string              `json:"subtype,omitempty"`
+	Critical int                 `json:"critical"`
+	High     int                 `json:"high"`
+	Other    int                 `json:"other"`
+	KEV      int                 `json:"kev"`
+	WithFix  int                 `json:"with_fix"`
+	Packages []ThirdPartyPackage `json:"packages"`
+	More     int                 `json:"more"` // i pacchetti oltre quelli elencati
+}
+
+// ThirdPartyHighlight è una vulnerabilità da guardare per prima.
+type ThirdPartyHighlight struct {
+	ID       string  `json:"id"`
+	CVE      string  `json:"cve"`
+	Severity string  `json:"severity"`
+	Package  *string `json:"package"`
+	Version  *string `json:"installed_version"`
+	FixedIn  *string `json:"fixed_in"`
+	KEV      bool    `json:"kev"`
+	Service  *string `json:"service"`
+}
+
+// ThirdPartySheet è la risposta della scheda.
+type ThirdPartySheet struct {
+	Services   []ThirdPartyService   `json:"services"`
+	Updates    []ThirdPartyUpdate    `json:"updates"`
+	Fix        ThirdPartyFix         `json:"fix"`
+	Totals     ThirdPartyTotals      `json:"totals"`
+	Groups     []ThirdPartyGroup     `json:"groups"`
+	Highlights []ThirdPartyHighlight `json:"highlights"`
+}
+
+const (
+	tpPackagesPerGroup = 10
+	tpHighlights       = 20
+)
+
+// tpType è il tipo del purl del componente (pkg:<tipo>/…), minuscolo; nullo senza purl.
+const tpType = `lower(substring(c.purl from '^pkg:([^/@?#]+)'))`
+
+// tpKind è il «dove sta»: product (il prodotto stesso), os (pacchetti del sistema dentro
+// l'immagine) o libraries (librerie incluse). Senza purl decide il livello dello scanner; lo stesso
+// vale per pkg:generic, il purl che Regia inventa quando lo scanner non ne dà uno (vulns.go,
+// genericPURL): un pacchetto del sistema senza purl non è «il prodotto».
+const tpKind = `case
+	when ` + tpType + ` in ('github','docker','oci') then 'product'
+	when ` + tpType + ` in ('deb','apk','rpm') then 'os'
+	when ` + tpType + ` is null or ` + tpType + ` = 'generic' then case when f.layer = 'image' then 'os' else 'product' end
+	else 'libraries' end`
+
+// tpSub è il sottotipo delle librerie; vuoto per gli altri gruppi.
+const tpSub = `case when ` + tpType + ` is null or ` + tpType + ` in ('github','docker','oci','generic','deb','apk','rpm') then ''
+	when ` + tpType + ` in ('pypi','golang','npm','maven','gem','cargo','nuget','composer') then ` + tpType + ` else 'other' end`
+
+const tpFrom = vulnFrom + `
+	left join components c on c.tenant_id = f.tenant_id and c.id = f.component_id`
+
+const tpFixed = `(f.fixed_in is not null and f.fixed_in <> '')`
+
+// ThirdPartySheet compone la scheda dell'applicazione. Vale per qualunque applicazione: è la
+// pagina a decidere dove mostrarla.
+func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ThirdPartySheet, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	id, _, _, typ, err := elementRef(ctx, tx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if typ != architecture.AppType {
+		return nil, engine.InvalidCode("validation.devsecops.pipeline_ref_scope", "ref", "il pannello è di un asset logico o di un'applicazione")
+	}
+	out := &ThirdPartySheet{Services: []ThirdPartyService{}, Updates: []ThirdPartyUpdate{}, Groups: []ThirdPartyGroup{}, Highlights: []ThirdPartyHighlight{}}
+
+	// I servizi dell'applicazione e la versione che gira in ogni ambiente.
+	rows, err := tx.Query(ctx, `select id::text, name from services where application_element_id = $1 and archived_at is null order by lower(name)`, id)
+	if err != nil {
+		return nil, err
+	}
+	var svcIDs []string
+	at := map[string]int{}
+	for rows.Next() {
+		var sv ThirdPartyService
+		if err := rows.Scan(&sv.ID, &sv.Name); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		sv.Running = []ThirdPartyRunning{}
+		at[sv.ID] = len(out.Services)
+		svcIDs = append(svcIDs, sv.ID)
+		out.Services = append(out.Services, sv)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(svcIDs) > 0 {
+		only := "d.service_id = any($1::uuid[])"
+		rows, err = tx.Query(ctx, `select run.service_id::text, run.name, run.is_production, run.version, run.started_at
+			from (`+envRunningSQL(only)+`) run order by run.ordinal, run.name`, svcIDs)
+		if err != nil {
+			return nil, err
+		}
+		var sid string
+		var r ThirdPartyRunning
+		if _, err = pgx.ForEachRow(rows, []any{&sid, &r.Environment, &r.Production, &r.Version, &r.Since}, func() error {
+			i := at[sid]
+			out.Services[i].Running = append(out.Services[i].Running, r)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		rows, err = tx.Query(ctx, `select service_id::text, max(scanned_at) from (`+envReportsSQL(only)+`) er group by 1`, svcIDs)
+		if err != nil {
+			return nil, err
+		}
+		var when time.Time
+		if _, err = pgx.ForEachRow(rows, []any{&sid, &when}, func() error {
+			w := when
+			out.Services[at[sid]].AnalyzedAt = &w
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+
+		ups, err := s.openUpdates(ctx, tx, svcIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range ups { // già dal più vecchio
+			out.Updates = append(out.Updates, ThirdPartyUpdate{ID: u.ID, Service: u.Service, Title: u.Title, URL: u.URL, State: u.State,
+				UpdateType: u.UpdateType, Packages: u.Packages, OpenedAt: u.OpenedAt, SeenAt: u.SeenAt})
+		}
+	}
+
+	// Le vulnerabilità da correggere dell'applicazione (stessa condizione del cruscotto).
+	fl := VulnFilter{Scoped: true, Apps: []string{id}}
+	where, args := fl.where(1, "", true, s.now(), 0)
+	where += " and " + fl.openCond()
+
+	if err := tx.QueryRow(ctx, `select
+		count(*) filter (where f.severity = 'critical'), count(*) filter (where f.severity = 'high'),
+		count(*) filter (where f.severity = 'medium'), count(*) filter (where f.severity = 'low'), count(*) filter (where f.kev),
+		count(*) filter (where `+tpFixed+` and f.severity = 'critical'), count(*) filter (where `+tpFixed+` and f.severity = 'high'),
+		count(*) filter (where `+tpFixed+` and f.severity not in ('critical','high')),
+		count(*) filter (where not `+tpFixed+` and f.severity = 'critical'), count(*) filter (where not `+tpFixed+` and f.severity = 'high'),
+		count(*) filter (where not `+tpFixed+` and f.severity not in ('critical','high'))
+		`+vulnFrom+` where `+where, args...).
+		Scan(&out.Totals.Critical, &out.Totals.High, &out.Totals.Medium, &out.Totals.Low, &out.Totals.KEV,
+			&out.Fix.WithFix.Critical, &out.Fix.WithFix.High, &out.Fix.WithFix.Other,
+			&out.Fix.WithoutFix.Critical, &out.Fix.WithoutFix.High, &out.Fix.WithoutFix.Other); err != nil {
+		return nil, err
+	}
+
+	// I gruppi «dove sta».
+	rows, err = tx.Query(ctx, `select `+tpKind+`, `+tpSub+`,
+		count(*) filter (where f.severity = 'critical'), count(*) filter (where f.severity = 'high'),
+		count(*) filter (where f.severity not in ('critical','high')), count(*) filter (where f.kev), count(*) filter (where `+tpFixed+`)
+		`+tpFrom+` where `+where+` group by 1, 2`, args...)
+	if err != nil {
+		return nil, err
+	}
+	gAt := map[string]int{}
+	for rows.Next() {
+		var g ThirdPartyGroup
+		if err := rows.Scan(&g.Key, &g.Subtype, &g.Critical, &g.High, &g.Other, &g.KEV, &g.WithFix); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		g.Packages = []ThirdPartyPackage{}
+		out.Groups = append(out.Groups, g)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rank := map[string]int{"product": 0, "os": 1, "libraries": 2}
+	slices.SortFunc(out.Groups, func(a, b ThirdPartyGroup) int {
+		if rank[a.Key] != rank[b.Key] {
+			return rank[a.Key] - rank[b.Key]
+		}
+		if a.KEV != b.KEV {
+			return b.KEV - a.KEV
+		}
+		if a.Critical != b.Critical {
+			return b.Critical - a.Critical
+		}
+		if a.High != b.High {
+			return b.High - a.High
+		}
+		if a.Subtype < b.Subtype {
+			return -1
+		}
+		if a.Subtype > b.Subtype {
+			return 1
+		}
+		return 0
+	})
+	for i, g := range out.Groups {
+		gAt[g.Key+"|"+g.Subtype] = i
+	}
+
+	// I pacchetti di ogni gruppo, aggregati: i primi tpPackagesPerGroup per sfruttate, critiche, alte.
+	rows, err = tx.Query(ctx, `with base as (
+			select `+tpKind+` as kind, `+tpSub+` as sub, coalesce(nullif(f.package, ''), c.name, '') as pkg, f.installed_version as ver,
+				max(f.fixed_in) filter (where `+tpFixed+`) as fixed, count(*) as cnt,
+				count(*) filter (where f.severity = 'critical') as crit, count(*) filter (where f.severity = 'high') as high, count(*) filter (where f.kev) as kev
+			`+tpFrom+` where `+where+` group by 1, 2, 3, 4
+		), ranked as (
+			select *, row_number() over (partition by kind, sub order by kev desc, crit desc, high desc, cnt desc, pkg, ver) as rn,
+				count(*) over (partition by kind, sub) as n from base
+		)
+		select kind, sub, pkg, ver, fixed, crit, high, kev, cnt, n from ranked where rn <= `+itoa(tpPackagesPerGroup)+` order by kind, sub, rn`, args...)
+	if err != nil {
+		return nil, err
+	}
+	var kind, sub string
+	var n int
+	var p ThirdPartyPackage
+	if _, err = pgx.ForEachRow(rows, []any{&kind, &sub, &p.Name, &p.Version, &p.FixedIn, &p.Critical, &p.High, &p.KEV, &p.Count, &n}, func() error {
+		i := gAt[kind+"|"+sub]
+		out.Groups[i].Packages = append(out.Groups[i].Packages, p)
+		out.Groups[i].More = n - len(out.Groups[i].Packages)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	// Da guardare per prime: tutte le sfruttate, poi critiche e alte del prodotto stesso.
+	rows, err = tx.Query(ctx, `select f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.kev, sv.name
+		`+tpFrom+` where `+where+` and (f.kev or (f.severity in ('critical','high') and `+tpKind+` = 'product'))
+		order by f.kev desc, case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.cve, f.package
+		limit `+itoa(tpHighlights), args...)
+	if err != nil {
+		return nil, err
+	}
+	var h ThirdPartyHighlight
+	if _, err = pgx.ForEachRow(rows, []any{&h.ID, &h.CVE, &h.Severity, &h.Package, &h.Version, &h.FixedIn, &h.KEV, &h.Service}, func() error {
+		out.Highlights = append(out.Highlights, h)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

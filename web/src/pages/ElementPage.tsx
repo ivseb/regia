@@ -69,6 +69,7 @@ const RequirementsSection = lazy(() => import("./Requirements"));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
+const SchedaTerzeParti = lazy(() => import("./devsecops/SchedaTerzeParti").then((m) => ({ default: m.SchedaTerzeParti })));
 const ContestoApplicazione = lazy(() => import("./ContestoApplicazione").then((m) => ({ default: m.ContestoApplicazione })));
 const EaSection = lazy(() => import("./ea/EaSection").then((m) => ({ default: m.EaSection })));
 // Continuità operativa: «Impatto nel tempo» della BIA ed «Esito» del test di resilienza.
@@ -212,6 +213,9 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   if (PLAN_ITEM_TYPES.includes(d.element.type) && has("dettagli")) return "dettagli";
   return has("sintesi") ? "sintesi" : "attivita";
 }
+
+/** Chi può leggere gli elementi vede anche la scheda DevSecOps dell'applicazione (permesso del backend: element.read). */
+const canReadDevsecops = (perms: string[]) => perms.some((p) => p === "*" || p === "tenant.admin" || p === "element.read");
 
 // Una chiave scritta a mano o in un link (DEM-12, WP-3; non un id né un codice di catalogo).
 const ELEMENT_KEY = /^[A-Za-z][A-Za-z0-9_]*-[1-9][0-9]*$/;
@@ -700,6 +704,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
   const el = detail.element;
   const key = el.key || el.id;
   const refresh = useRefreshElement(key);
+  const me = useMe();
   switch (tab) {
     case "sintesi":
       return el.type === "application" ? <Application360 detail={detail} onTab={onTab} /> : <RequestSummaryTab detail={detail} onTab={onTab} />;
@@ -758,6 +763,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             </Suspense>
           )}
           {detail.application && <ApplicationFacts app={detail.application} />}
+          {detail.application?.origin === "third_party" && moduleOn(me.data, "devsecops") && canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
+            <Suspense fallback={<Loading className="text-muted" />}>
+              <SchedaTerzeParti refKey={key} title={el.title} />
+            </Suspense>
+          )}
           {el.type === "test_case" && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <CaseSection refKey={key} />

@@ -24,6 +24,7 @@ export default {
 
   // I tipi di azione.
   "vulnerabilita.op.tipo.rescan": "Rilancia l'analisi",
+  "vulnerabilita.op.terze_parti": "Software di terze parti: si corregge aggiornando il prodotto.",
   "vulnerabilita.op.tipo.prepare_fix": "Prepara la correzione",
 
   // Gli stati e i motivi.

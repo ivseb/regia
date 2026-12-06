@@ -322,6 +322,7 @@ export default {
   "governance.devsecops.cosa_gira_in_produzione_con": "What runs in production, with which vulnerabilities, approved by whom and for which request. Data comes from the pipelines: Regia does not run builds or scans.",
   "governance.devsecops.critiche": "critical",
   "governance.devsecops.cve_critiche": "Critical CVEs",
+  "governance.devsecops.cve_terze_parti": "+ {count} in third-party software",
   "governance.devsecops.cve_critiche_in_produzione": "Critical CVEs in production",
   "governance.devsecops.cve_oggi": "CVEs today",
   "governance.devsecops.da_associare": "{unmapped} to link",

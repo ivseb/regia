@@ -174,8 +174,6 @@ export type KPIs = {
   untriaged?: number;
   /** Dichiarate «non ci riguarda» e ancora nei report. */
   not_affected?: number;
-  /** Di quelle da correggere (open), quelle di applicazioni di terze parti. */
-  third_party_open?: number;
 };
 export type Aging = { severity: Sev; buckets: [number, number, number, number]; overdue: number; total: number };
 export type Group = {
@@ -195,7 +193,10 @@ export type Group = {
   oldest_overdue_days: number;
 };
 export type TrendPoint = { at: string; open: number; overdue: number; opened: number; closed: number };
+/** Il software di terze parti da correggere, contato a prescindere dal filtro di origine. */
+export type TerzeParti = { open: number; critical: number; high: number };
 export type Dashboard = {
+  third_party?: TerzeParti;
   kpis: KPIs;
   aging: Aging[];
   teams: Group[];

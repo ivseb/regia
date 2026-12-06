@@ -102,6 +102,7 @@ export type KPIs = {
   on_pipeline: number;
   unscanned?: number;
   no_checks?: number;
+  third_party_critical?: number;
 };
 export type Env = { id: string; name: string; production: boolean; ordinal: number };
 /** Che cosa è un ambiente, detto da chi configura ("" = non ancora detto). */
@@ -226,7 +227,54 @@ export type Config = {
   can_edit: boolean;
 };
 
+/** La scheda del software di terze parti (GET /devsecops/elements/{ref}/third-party). */
+export type TPRunning = { environment: string; production: boolean; version: string; since: string };
+export type TPService = { id: string; name: string; running: TPRunning[]; analyzed_at: string | null };
+export type TPUpdate = {
+  id: string;
+  service: string;
+  title: string;
+  url: string | null;
+  state: "open" | "pending_approval";
+  update_type: string;
+  packages: { name: string; from?: string; to?: string }[];
+  opened_at: string;
+  seen_at: string;
+};
+export type TPSplit = { critical: number; high: number; other: number };
+export type TPPackage = { name: string; installed_version: string | null; fixed_in: string | null; critical: number; high: number; kev: number; count: number };
+export type TPGroup = {
+  key: "product" | "os" | "libraries";
+  subtype?: string;
+  critical: number;
+  high: number;
+  other: number;
+  kev: number;
+  with_fix: number;
+  packages: TPPackage[];
+  more: number;
+};
+export type TPHighlight = {
+  id: string;
+  cve: string;
+  severity: string;
+  package: string | null;
+  installed_version: string | null;
+  fixed_in: string | null;
+  kev: boolean;
+  service: string | null;
+};
+export type ThirdPartySheet = {
+  services: TPService[];
+  updates: TPUpdate[];
+  fix: { with_fix: TPSplit; without_fix: TPSplit };
+  totals: { critical: number; high: number; medium: number; low: number; kev: number };
+  groups: TPGroup[];
+  highlights: TPHighlight[];
+};
+
 export const dsoApi = {
+  thirdParty: (ref: string) => call<ThirdPartySheet>("GET", `/devsecops/elements/${q(ref)}/third-party`),
   panel: (ref: string) => call<Panel>("GET", `/devsecops/elements/${q(ref)}/panel`),
   overview: () => call<Overview>("GET", "/devsecops/overview"),
   service: (id: string) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}`),

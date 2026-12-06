@@ -12,5 +12,6 @@ export default {
   "ambienti.origine.third_party": "Di terze parti",
   "ambienti.origine.third_party_etichetta": "Di terze parti",
   "ambienti.origine.etichetta_title": "Software di terze parti che gestiamo ma non sviluppiamo noi",
-  "ambienti.origine.di_cui": "di cui di terze parti: {count}",
+  "ambienti.origine.terze_riga": "In software di terze parti: {open} da correggere ({critical} critiche, {high} alte)",
+  "ambienti.origine.mostra": "Mostra",
 } satisfies Source;

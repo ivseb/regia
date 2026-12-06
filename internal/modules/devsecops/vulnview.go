@@ -561,8 +561,15 @@ type VulnKPIs struct {
 	Untriaged int `json:"untriaged"`
 	// NotAffected: dichiarate «non ci riguarda» e ancora presenti nei report.
 	NotAffected int `json:"not_affected"`
-	// ThirdPartyOpen: di quelle da correggere (Open), le vulnerabilità di applicazioni di terze parti.
-	ThirdPartyOpen int `json:"third_party_open"`
+}
+
+// ThirdPartyKPIs: le vulnerabilità da correggere in software di terze parti, contate con tutti i
+// filtri tranne quello di origine (servono a dire «e ce ne sono anche altrove» a chi guarda solo
+// le applicazioni sviluppate da noi).
+type ThirdPartyKPIs struct {
+	Open     int `json:"open"`
+	Critical int `json:"critical"`
+	High     int `json:"high"`
 }
 
 // AgingRow: vulnerabilità da correggere di una gravità per età.
@@ -602,11 +609,13 @@ type TrendPoint struct {
 
 // VulnDashboard è il cruscotto.
 type VulnDashboard struct {
-	KPIs  VulnKPIs     `json:"kpis"`
-	Aging []AgingRow   `json:"aging"`
-	Teams []GroupRow   `json:"teams"`
-	Apps  []GroupRow   `json:"applications"`
-	Trend []TrendPoint `json:"trend"`
+	KPIs VulnKPIs `json:"kpis"`
+	// ThirdParty: il software di terze parti, a prescindere dal filtro di origine.
+	ThirdParty ThirdPartyKPIs `json:"third_party"`
+	Aging      []AgingRow     `json:"aging"`
+	Teams      []GroupRow     `json:"teams"`
+	Apps       []GroupRow     `json:"applications"`
+	Trend      []TrendPoint   `json:"trend"`
 	// Ownerless: le applicazioni con vulnerabilità da correggere e nessun team owner (la coda di
 	// chi fa sicurezza: va trovato un padrone).
 	Ownerless []GroupRow `json:"ownerless"`
@@ -667,12 +676,22 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		count(*) filter (where `+openish+` and f.kev),
 		count(*) filter (where `+openish+` and f.application_element_id is not null and a.owner_team_id is null),
 		count(*) filter (where `+openish+` and f.statement_id is null),
-		count(*) filter (where f.stage = 'not_affected'),
-		count(*) filter (where `+openish+` and a.origin = 'third_party')
+		count(*) filter (where f.stage = 'not_affected')
 		`+vulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
 		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays,
-			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected, &d.KPIs.ThirdPartyOpen)
+			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected)
 	if err != nil {
+		return nil, err
+	}
+	// Le terze parti, senza il filtro di origine: gli altri filtri restano.
+	flTP := fl
+	flTP.Origin = "third_party"
+	whereTP, argsTP := flTP.where(3, actor.MemberID, true, now, pol.SoonDays)
+	if err := tx.QueryRow(ctx, `select count(*) filter (where `+openish+`),
+		count(*) filter (where `+openish+` and f.severity = 'critical'),
+		count(*) filter (where `+openish+` and f.severity = 'high')
+		`+vulnFrom+` where `+whereTP+` and $1::timestamptz is not null and $2::int is not null`, append([]any{now, pol.SoonDays}, argsTP...)...).
+		Scan(&d.ThirdParty.Open, &d.ThirdParty.Critical, &d.ThirdParty.High); err != nil {
 		return nil, err
 	}
 	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.

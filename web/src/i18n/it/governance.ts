@@ -323,6 +323,7 @@ export default {
   "governance.devsecops.cosa_gira_in_produzione_con": "Cosa gira in produzione, con quali vulnerabilità, approvato da chi e per quale richiesta. I dati arrivano dalle pipeline: Regia non esegue build né scansioni.",
   "governance.devsecops.critiche": "critiche",
   "governance.devsecops.cve_critiche": "CVE critiche",
+  "governance.devsecops.cve_terze_parti": "+ {count} in software di terze parti",
   "governance.devsecops.cve_critiche_in_produzione": "CVE critiche in produzione",
   "governance.devsecops.cve_oggi": "CVE oggi",
   "governance.devsecops.da_associare": "{unmapped} da associare",

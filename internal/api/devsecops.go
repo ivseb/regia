@@ -41,6 +41,7 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	// Letture e configurazione (interfaccia).
 	mux.HandleFunc("GET /api/v1/devsecops/overview", inTenant(s.dsoOverview))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/panel", inTenant(s.dsoPanel))
+	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/third-party", inTenant(s.dsoThirdParty))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/pipelines", inTenant(s.dsoPipelines))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/context", inTenant(s.dsoContext))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/commits", inTenant(s.dsoElementCommits))
@@ -265,6 +266,13 @@ func (s *Server) dsoOverview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) dsoPanel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.Panel(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+// dsoThirdParty: la scheda per il software di terze parti (aggiornamenti, correzioni a monte, dove stanno le vulnerabilità).
+func (s *Server) dsoThirdParty(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.ThirdPartySheet(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
 	})
 }
 

@@ -184,6 +184,9 @@ type KPIs struct {
 	// NoChecks: servizi il cui rilascio in produzione non ha nessun esito dei controlli. Lo zero
 	// dei controlli falliti non li riguarda: senza esiti non vuol dire «tutto passato».
 	NoChecks int `json:"no_checks"`
+	// ThirdPartyCritical: CVE critiche in produzione nei servizi di applicazioni di terze parti,
+	// che i tre numeri della panoramica non contano (solo nella panoramica generale).
+	ThirdPartyCritical int `json:"third_party_critical"`
 }
 
 // EnvView è un ambiente.
@@ -594,14 +597,45 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
 	o := &Overview{CanPlan: CanManageReleases(actor), Assets: []AssetSummary{}, Unassigned: AssetSummary{Name: "Senza asset"}}
-	if o.KPIs, err = s.kpis(ctx, tx, ids, rows, st); err != nil {
+	// I tre numeri in testa contano i servizi del codice che scriviamo noi: il software di terze
+	// parti (le sue CVE si correggono aggiornando il prodotto) si legge a parte.
+	tpApps := map[string]bool{}
+	{
+		var appIDs []string
+		for _, r := range rows {
+			if r.ApplicationID != nil {
+				appIDs = append(appIDs, *r.ApplicationID)
+			}
+		}
+		if len(appIDs) > 0 {
+			trows, err := tx.Query(ctx, "select element_id::text from ext_application where origin = 'third_party' and element_id::text = any($1)", appIDs)
+			if err != nil {
+				return nil, err
+			}
+			var id string
+			if _, err := pgx.ForEachRow(trows, []any{&id}, func() error { tpApps[id] = true; return nil }); err != nil {
+				return nil, err
+			}
+		}
+	}
+	var ours []ServiceRow
+	ids := []string{}
+	tpCritical := 0
+	for _, r := range rows {
+		if r.ApplicationID != nil && tpApps[*r.ApplicationID] {
+			if r.CVEToday != nil {
+				tpCritical += r.CVEToday.Critical
+			}
+			continue
+		}
+		ours = append(ours, r)
+		ids = append(ids, r.ID)
+	}
+	if o.KPIs, err = s.kpis(ctx, tx, ids, ours, st); err != nil {
 		return nil, err
 	}
+	o.KPIs.ThirdPartyCritical = tpCritical
 	// Asset → applicazioni.
 	arows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title,
 		coalesce(array_agg(r.target_id::text) filter (where r.target_id is not null), '{}'),

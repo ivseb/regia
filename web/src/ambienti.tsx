@@ -154,26 +154,37 @@ export function AmbienteScelto({ env, setEnv, envs, className }: { env: string; 
 
 const KEY_ORIGINE = "regia.devsecops.origine";
 
-/** L'origine scelta nel filtro: ricordata nel browser (per persona e per dispositivo), «» (tutte) in partenza. */
-export function useOrigine(): { origine: "" | Origine; setOrigine: (o: "" | Origine) => void } {
+/**
+ * L'origine scelta nel filtro: ricordata nel browser (per persona e per dispositivo). In partenza
+ * vale `predefinito` («» = tutte). Una pagina con un predefinito diverso usa una chiave sua, così le
+ * scelte non si pestano; la scelta uguale al predefinito non si scrive. Con `soloPagina` (la pagina
+ * è stata aperta su un'applicazione precisa) si parte da «tutte» e la scelta non viene ricordata.
+ */
+export function useOrigine(opz?: { chiave?: string; predefinito?: "" | Origine; soloPagina?: boolean }): { origine: "" | Origine; setOrigine: (o: "" | Origine) => void; predefinito: "" | Origine } {
+  const chiave = opz?.chiave ?? KEY_ORIGINE;
+  const predefinito = opz?.predefinito ?? "";
+  const soloPagina = !!opz?.soloPagina;
   const [origine, setState] = useState<"" | Origine>(() => {
+    if (soloPagina) return "";
     try {
-      const v = localStorage.getItem(KEY_ORIGINE);
-      return v === "internal" || v === "third_party" ? v : "";
+      const v = localStorage.getItem(chiave);
+      if (v === "all") return "";
+      return v === "internal" || v === "third_party" ? v : predefinito;
     } catch {
-      return "";
+      return predefinito;
     }
   });
   const setOrigine = (o: "" | Origine) => {
     setState(o);
+    if (soloPagina) return;
     try {
-      if (o) localStorage.setItem(KEY_ORIGINE, o);
-      else localStorage.removeItem(KEY_ORIGINE);
+      if (o === predefinito) localStorage.removeItem(chiave);
+      else localStorage.setItem(chiave, o || "all");
     } catch {
       /* senza memoria vale per la pagina */
     }
   };
-  return { origine, setOrigine };
+  return { origine, setOrigine, predefinito };
 }
 
 /** Il filtro «Origine»: tutte, sviluppate da noi, di terze parti. */

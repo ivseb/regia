@@ -312,16 +312,23 @@ func TestDevsecopsInventarioApplicazioni(t *testing.T) {
 		t.Fatalf("vulnerabilità nostre: %s", got)
 	}
 	kpi := func(origin string) (int, int) {
-		k := admin.do("GET", "/api/v1/devsecops/vuln/dashboard?origin="+origin, nil, http.StatusOK)["kpis"].(map[string]any)
-		return int(k["open"].(float64)), int(k["third_party_open"].(float64))
+		d := admin.do("GET", "/api/v1/devsecops/vuln/dashboard?origin="+origin, nil, http.StatusOK)
+		return int(d["kpis"].(map[string]any)["open"].(float64)), int(d["third_party"].(map[string]any)["open"].(float64))
 	}
+	// Le terze parti si contano a prescindere dal filtro di origine.
 	if o, tp := kpi(""); o != 2 || tp != 1 {
 		t.Fatalf("contatori senza filtro: %d aperte, %d di terze parti", o, tp)
 	}
 	if o, tp := kpi("third_party"); o != 1 || tp != 1 {
 		t.Fatalf("contatori di terze parti: %d aperte, %d di terze parti", o, tp)
 	}
-	if o, tp := kpi("internal"); o != 1 || tp != 0 {
+	if o, tp := kpi("internal"); o != 1 || tp != 1 {
 		t.Fatalf("contatori nostri: %d aperte, %d di terze parti", o, tp)
+	}
+
+	// La panoramica non somma le CVE critiche del software di terze parti: le conta a parte.
+	kp := admin.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK)["kpis"].(map[string]any)
+	if nostre, tp := int(kp["critical_cves"].(map[string]any)["now"].(float64)), int(kp["third_party_critical"].(float64)); nostre != 1 || tp != 1 {
+		t.Fatalf("panoramica: %d critiche nostre, %d di terze parti", nostre, tp)
 	}
 }

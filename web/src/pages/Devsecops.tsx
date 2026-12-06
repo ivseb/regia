@@ -87,6 +87,7 @@ function Kpis({ k }: { k: KPIs }) {
         t={k.critical_cves}
         note={
           <>{tr("governance.devsecops.ancora_da_correggere_non_in")}{!!k.unscanned && <> · {k.unscanned} {k.unscanned === 1 ? tr("governance.devsecops.servizio_senza_scansione") : tr("governance.devsecops.servizi_senza_scansione")}{" "}{tr("governance.devsecops.di_quella_versione")}</>}
+            {!!k.third_party_critical && <span className="block" data-testid="cve-terze-parti">{tr("governance.devsecops.cve_terze_parti", { count: k.third_party_critical })}</span>}
           </>
         }
       />

@@ -142,6 +142,17 @@ function Collegamenti({ op }: { op: OpItem }) {
 type Target = { kind: OpKind; service?: string; finding?: string };
 
 /**
+ * «Prepara la correzione» di una vulnerabilità: per il software di terze parti non c'è nulla da
+ * preparare nel nostro codice, si corregge aggiornando il prodotto, e al posto del pulsante c'è una riga.
+ */
+export function PreparaCorrezione({ origin, finding, compact }: { origin?: string | null; finding: string; compact?: boolean }) {
+  if (origin === "third_party") {
+    return <span className={`text-[12.5px] text-muted ${compact ? "mt-1 block" : ""}`} data-testid="correzione-terze-parti">{tr("vulnerabilita.op.terze_parti")}</span>;
+  }
+  return <AvviaOperazione kind="prepare_fix" finding={finding} compact={compact} />;
+}
+
+/**
  * Il pulsante che avvia un'azione consentita. «compact» (righe di tabelle): lo stato viene dal
  * catalogo, una sola chiamata per pagina, e il controllo per il servizio lo fa il server alla
  * richiesta. Altrimenti (dettaglio) chiede al server lo stato per quel servizio e mostra

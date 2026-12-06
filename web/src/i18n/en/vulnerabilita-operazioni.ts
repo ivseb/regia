@@ -24,6 +24,7 @@ export default {
 
   // Action types.
   "vulnerabilita.op.tipo.rescan": "Run the scan again",
+  "vulnerabilita.op.terze_parti": "Third-party software: it is fixed by updating the product.",
   "vulnerabilita.op.tipo.prepare_fix": "Prepare the fix",
 
   // Statuses and reasons.

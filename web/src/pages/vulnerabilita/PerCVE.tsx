@@ -11,7 +11,7 @@ import { STAGE_NAME, vulnApi, type CVEFilters, type CVERow, type Filters, type T
 import { giorniAlla } from "../../vulnTriage";
 import { Due, Segni, SevBadge, day, testoEpss } from "./parti";
 import { StatementList, TriageForm } from "./Triage";
-import { AvviaOperazione } from "./Operazioni";
+import { PreparaCorrezione } from "./Operazioni";
 import { CampagneDellaCVE } from "./Campagne";
 
 const PAGE = 50;
@@ -136,7 +136,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                         <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
                         {it.statement && <span className="block text-muted"><span className="font-mono">{it.statement}</span></span>}
                         {it.exception && <span className="block text-muted"><span className="font-mono">{it.exception}</span></span>}
-                        {["open", "taken", "in_progress"].includes(it.stage) && <AvviaOperazione kind="prepare_fix" finding={it.id} compact />}
+                        {["open", "taken", "in_progress"].includes(it.stage) && <PreparaCorrezione origin={it.application_origin} finding={it.id} compact />}
                       </td>
                       <td className="px-2 py-2">{it.team ?? <span className="text-muted">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
                       <td className="py-2 pl-2 text-right"><Due it={it} soon={soon} /></td>
