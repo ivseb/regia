@@ -1,5 +1,6 @@
+# syntax=docker/dockerfile:1
 # Immagine per le pipeline di CI: regia-ci più syft e grype, per parlare con Regia senza curl e jq.
-# GitLab e Bitbucket vogliono una shell nell'immagine (c'è sh di alpine) e un ENTRYPOINT vuoto.
+# GitLab e Bitbucket vogliono una shell nell'immagine (c'è sh di alpine): il punto d'ingresso la lascia passare.
 #
 #   docker build -f deploy/Dockerfile.ci --build-arg VERSION=1.4.0 -t ghcr.io/ivseb/regia-ci .
 #
@@ -19,7 +20,17 @@ RUN apk add --no-cache ca-certificates git \
 COPY --from=anchore/syft:latest /syft /usr/local/bin/syft
 COPY --from=anchore/grype:latest /grype /usr/local/bin/grype
 COPY --from=build /out/regia-ci /usr/local/bin/regia-ci
+# Punto d'ingresso: «docker run immagine deploy --environment prod» lancia regia-ci con quegli
+# argomenti; se invece il primo argomento è un programma (sh, regia-ci…), come fanno GitLab,
+# Bitbucket e CircleCI quando aprono la loro shell nell'immagine, si esegue quello.
+COPY --chmod=755 <<'SH' /usr/local/bin/regia-ci-avvio
+#!/bin/sh
+case "${1:-help}" in
+  info|scan|sbom|vuln|check|release|deploy|gate|junit|commits|op-status|version|help|-*) exec regia-ci "$@" ;;
+esac
+if command -v "$1" >/dev/null 2>&1; then exec "$@"; fi
+exec regia-ci "$@"
+SH
 USER regia
 WORKDIR /home/regia
-ENTRYPOINT []
-CMD ["regia-ci", "help"]
+ENTRYPOINT ["/usr/local/bin/regia-ci-avvio"]
