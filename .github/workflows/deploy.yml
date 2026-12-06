@@ -201,8 +201,10 @@ jobs:
           VERSIONE: ${{ needs.pacchetto.outputs.versione }}
           AMBIENTE: prod
         run: |
+          # Il riferimento porta l'ambiente: Regia riconosce un deploy dal suo riferimento, e con lo
+          # stesso per prod e demo la seconda dichiarazione sposterebbe la prima.
           jq -nc --arg v "$VERSIONE" --arg e "$AMBIENTE" --arg r "$GITHUB_REPOSITORY" \
-            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#$AMBIENTE" \
             '{format:"regia.devsecops/v1", service:{name:"regia", repository:$r, provider:"github"}, environment:$e,
               version:$v, status:"succeeded", source:"deploy", external_ref:$x, at:(now | todate)}' |
             curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/deployments" -H 'Content-Type: application/json' \
@@ -234,7 +236,7 @@ jobs:
           AMBIENTE: demo
         run: |
           jq -nc --arg v "$VERSIONE" --arg e "$AMBIENTE" --arg r "$GITHUB_REPOSITORY" \
-            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg x "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#$AMBIENTE" \
             '{format:"regia.devsecops/v1", service:{name:"regia", repository:$r, provider:"github"}, environment:$e,
               version:$v, status:"succeeded", source:"deploy", external_ref:$x, at:(now | todate)}' |
             curl -fsS -X POST "${REGIA_URL%/}/api/v1/devsecops/deployments" -H 'Content-Type: application/json' \
