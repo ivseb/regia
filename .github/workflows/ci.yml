@@ -107,7 +107,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/go/bin/go-licenses
-          key: go-licenses-${{ env.GO_LICENSES_VERSION }}-${{ runner.os }}
+          # Il programma riconosce la libreria standard dal Go con cui è compilato: la chiave segue go.mod.
+          key: go-licenses-${{ env.GO_LICENSES_VERSION }}-${{ runner.os }}-${{ hashFiles('go.mod') }}
       - name: Licenze Go (solo permissive)
         run: |
           test -x ~/go/bin/go-licenses || go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}
