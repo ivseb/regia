@@ -46,6 +46,8 @@ export default {
   "configurazione.audit.action.devsecops.change.link": "Cambiamento collegato",
   "configurazione.audit.action.devsecops.change.renumber": "Cambiamento rinumerato",
   "configurazione.audit.action.devsecops.service.create": "Servizio creato",
+  "configurazione.audit.action.devsecops.service.archive": "Servizio archiviato",
+  "configurazione.audit.action.devsecops.service.restore": "Servizio ripristinato",
   "configurazione.audit.action.devsecops.service.map": "Servizio collegato",
   "configurazione.audit.action.devsecops.profile.create": "Profilo DevSecOps creato",
   "configurazione.audit.action.devsecops.profile.update": "Profilo DevSecOps modificato",
