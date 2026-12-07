@@ -1,0 +1,80 @@
+# DevSecOps: i cinque pannelli
+
+Il DevSecOps di Regia risponde a cinque domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
+
+| Pagina | A che cosa risponde |
+|---|---|
+| **Da decidere** | che cosa chiede una decisione a qualcuno, adesso |
+| **Sviluppo** | su quali rami si lavora, se la pipeline passa, se il ramo porta vulnerabilità nuove |
+| **Rilasci e certificazioni** | che cosa esce insieme, che cosa manca, con quali prove |
+| **Ambienti** | quale versione gira dove, e quante vulnerabilità gravi ha |
+| **Vulnerabilità** | che cosa fare per chiuderle |
+
+Il nome di un'applicazione, in ogni pagina, apre il suo **percorso**: le tappe dal ramo alla produzione, con i nomi che usa la sua pipeline.
+
+## Come lo sa
+
+- **La pipeline racconta, Regia ascolta.** Rami, pipeline, analisi, versioni e installazioni arrivano come eventi, da `regia-ci`, da una chiamata HTTP o dai connettori di GitHub, GitLab e Gitea. Gli eventi sono in [API DevSecOps](devsecops-api.md).
+- **Nessun evento è obbligatorio.** Ognuno accende una parte e il resto funziona lo stesso. Ciò che non arriva si vede come «non arriva», mai come «a posto»: l'elenco per applicazione è in **Configurazione → DevSecOps → Collegamenti delle pipeline**.
+- **I nomi restano i tuoi.** Rami, ambienti, fasi e versioni si vedono come li manda la pipeline.
+- **Si seguono i rami, non le persone.** Regia non mostra chi ha scritto il codice. Dice solo se una pull request l'ha aperta un robot.
+
+## Da decidere
+
+Una riga per servizio e motivo: una vulnerabilità sfruttata davvero, una scadenza che il rilascio previsto non rispetta, una versione approvata e non installata, una correzione urgente mai tornata nel ramo principale, un segreto nel codice, una pipeline ferma, una proposta pronta da unire, un ambiente temporaneo dimenticato. Chi non chiede niente non compare.
+
+Si raggruppa per urgenza, prodotto, responsabile o fornitore. **Solo i miei team** lascia le applicazioni dei tuoi team.
+
+## Sviluppo
+
+- **Una riga per ramo o pull request.** Per ognuno: l'esito della pipeline, con le fasi che si aprono, e quante vulnerabilità gravi porta o chiude rispetto alla destinazione.
+- **Chi sta fermo esce dalla vista.** Un ramo unito o chiuso esce subito, uno fermo dopo 30 giorni. Restano sempre il ramo principale, i rami duraturi e quelli legati a un ambiente. I giorni si cambiano in **Configurazione → DevSecOps**.
+- **Chi non ha lavoro in corso** sta dietro un pulsante in fondo.
+- **Aggiornamenti e immagini**: le proposte di Renovate e Dependabot, e le immagini da ricostruire. Un'immagine compare solo se ricostruirla chiude delle vulnerabilità: l'età da sola non conta.
+
+## Rilasci e certificazioni
+
+Un rilascio raccoglie i componenti che escono con lo stesso change, anche uno solo. **Preparato**, **approvato** e **installato** sono tre momenti diversi. Per ogni componente si vedono la versione di partenza e quella di arrivo, le vulnerabilità gravi prima e dopo, e le prove: analisi, prove automatiche, qualità, revisione. Accanto c'è che cosa manca.
+
+Una versione senza change si può certificare da sola. Le certificazioni firmate restano in fondo alla pagina e non cambiano più. **Tutti i rilasci, con i filtri** apre l'elenco completo: vedi [Rilasci](rilasci.md).
+
+## Ambienti
+
+Una riga per prodotto e una colonna per ambiente. In ogni casella le vulnerabilità gravi, la versione, chi lo dice (la pipeline, chi installa, una persona) e da quando. Una versione approvata e non ancora installata si legge nella casella dell'ambiente che la aspetta.
+
+- **I prodotti senza problemi** stanno dietro un pulsante.
+- **Gli ambienti temporanei** hanno una tabella loro, con il ramo da cui vengono e la scadenza.
+- **Indirizzi e installazioni** è l'elenco di ogni installazione, con indirizzo ed esposizione.
+
+## Vulnerabilità
+
+Una riga per **intervento**: un aggiornamento solo può chiudere molte vulnerabilità. Ogni vulnerabilità sta in un posto solo:
+
+- **da fare**: c'è qualcosa da aggiornare, ricostruire, installare o correggere;
+- **già corretta, aspetta il rilascio**: la versione che la chiude c'è, manca installarla;
+- **senza correzione**: nessuno ha ancora pubblicato una versione corretta;
+- **decisa**: qualcuno ha scritto che non ci riguarda o che si accetta per un periodo.
+
+Si parte da critiche e alte. **Anche medie e basse** mostra il resto. Le singole CVE, le correzioni, le eccezioni, le campagne e le azioni chieste si aprono dal fondo della pagina: vedi [Vulnerabilità](vulnerabilita.md).
+
+## I pulsanti: Regia coordina, il repository esegue
+
+Un pulsante chiede al repository di fare qualcosa con i suoi permessi e le sue regole: rilanciare la pipeline, ricostruire l'immagine, chiedere o chiudere una proposta, preparare una correzione, spegnere un ambiente temporaneo.
+
+- **Unire una proposta e preparare un rilascio** hanno un permesso a parte: il responsabile dell'applicazione, chi gestisce i rilasci e l'amministratore.
+- **Non sono obbligatori.** Si può lavorare sempre fuori da Regia: unire sulla piattaforma, rilasciare dalla pipeline. Gli eventi aggiornano le pagine lo stesso.
+- **Se un'azione non è pronta**, al posto del pulsante c'è il collegamento al repository. Le azioni le prepara e le approva la sicurezza in **Configurazione → Regole delle vulnerabilità → Azioni consentite**.
+
+## Dove sono finite le pagine di prima
+
+| Prima | Adesso |
+|---|---|
+| Panoramica | Da decidere |
+| Applicazioni per ambiente | Ambienti |
+| Installazioni | Ambienti → Indirizzi e installazioni |
+| Vulnerabilità → Aggiornamenti | Sviluppo → Aggiornamenti e immagini |
+| Vulnerabilità → per intervento, per applicazione | Vulnerabilità |
+| Aderenza pipeline | Configurazione → DevSecOps → Politica → Chi la segue |
+| Metriche di consegna | in fondo a Rilasci e certificazioni |
+
+Gli indirizzi vecchi rimandano a quelli nuovi.

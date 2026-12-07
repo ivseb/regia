@@ -81,7 +81,7 @@ Disegno e stato in [replica/devsecops.md](../../replica/devsecops.md) §3.3, §3
 - **Aderenza:** `GET /api/v1/devsecops/adherence` (portafoglio) e `GET /api/v1/devsecops/elements/{chiave}/pipeline` (applicazione o asset, con l'elenco «cosa manca» e le pull request).
 - **Adozione** (stessi permessi della modifica): `GET /applications/{id}/adoption`, `GET /adoption/repositories?q=`, `POST /adoption/preview|download|pull-request`, `POST /applications/{id}/adoption/sync`.
 - **Fatti** dell'applicazione: `aderenza_pipeline`, `controlli_mancanti`, `controlli_mancanti_elenco`.
-- **Pagine:** `/configurazione/devsecops/politica` (matrice, versioni, adozione), `/devsecops/aderenza`, sezione «Pipeline e politica» della scheda Produzione.
+- **Pagine:** `/configurazione/devsecops/politica` (matrice, versioni, adozione e, nella scheda «Chi la segue», l'aderenza), sezione «Pipeline e politica» della scheda Produzione.
 - **Dati di esempio:** `scripts/dev-demo-politica.sh [url]`, richiamato da `dev-demo-data.sh`. Per provare anche le pull request: `./bin/regia dev fake-github --enterprise --write` e `FINTO_GH_URL=http://127.0.0.1:8122 scripts/dev-demo-politica.sh`.
 - **Prova:** `go test ./internal/itest -run PipelinePolicy`; il finto GitHub ha le scritture (`internal/devtools/fakegithub/pulls.go`), provate in `go test ./internal/devtools/...`.
 

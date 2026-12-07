@@ -8,13 +8,15 @@ Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (corre
 
 | Vista | Cosa mostra |
 |---|---|
-| **Per vulnerabilità** | l'elenco da lavorare, con scadenza, gravità, servizio e stato |
-| **Per CVE** | una riga per CVE con le applicazioni colpite: prima quelle sfruttate davvero, poi le scadute. Da qui il triage e le campagne |
-| **Correzioni** | i tentativi di correzione con il verdetto e le firme |
+| **Vulnerabilità** (la pagina) | una riga per intervento, con quante vulnerabilità chiude: vedi [i cinque pannelli](devsecops.md#vulnerabilità) |
+| **Elenco completo** | le singole vulnerabilità, con scadenza, gravità, servizio e stato |
+| **Cerca una CVE** | una riga per CVE con le applicazioni colpite: prima quelle sfruttate davvero, poi le scadute. Da qui il triage e le campagne |
+| **Correzioni in corso** | i tentativi di correzione con il verdetto e le firme |
 | **Campagne** | le campagne aperte e chiuse, con l'avanzamento |
-| **Eccezioni e triage** | le eccezioni chieste e le dichiarazioni di triage |
-| **Operazioni** | le azioni che Regia ha avviato nel CI |
-| **Aggiornamenti** | le pull request dei robot delle dipendenze |
+| **Decisioni ed eccezioni** | le eccezioni chieste e le dichiarazioni di triage |
+| **Azioni chieste** | le azioni che Regia ha avviato nel CI |
+
+Le viste dopo la prima si aprono dal fondo della pagina. Le pull request dei robot sono in **DevSecOps → Sviluppo → Aggiornamenti e immagini**.
 
 Il cruscotto in cima si richiude. Mostra, tra l'altro, le correzioni da firmare e ritirate, gli override da togliere e l'**orologio per fase**: il tempo diviso in smistamento, correzione, approvazione e rilascio, con le mediane per team e le critiche chiuse entro 48 ore. Una coda mostra le applicazioni con vulnerabilità e nessun team owner.
 
@@ -22,7 +24,7 @@ Due segni aiutano a scegliere da dove partire: **Sfruttata davvero** (la CVE è 
 
 ## 1. Triage: ci riguarda?
 
-Prima di correggere ci si chiede se la vulnerabilità ci tocca davvero. Dalla vista **Per CVE**, aperta una CVE, **Triage: ci riguarda?**:
+Prima di correggere ci si chiede se la vulnerabilità ci tocca davvero. Da **Cerca una CVE**, aperta una CVE, **Triage: ci riguarda?**:
 
 - **Non ci riguarda**, con il motivo standard (per esempio «il codice vulnerabile non è raggiungibile») e una nota su come lo sai: la vulnerabilità esce dal lavoro da fare.
 - **Ci riguarda: va corretta**: conferma il triage.
@@ -50,15 +52,15 @@ Chi firma: il giallo chi fa sicurezza, oppure anche il referente del team owner 
 
 **Ricontrollo.** Quando arrivano la scansione e lo SBOM della nuova versione, Regia verifica da sé che le CVE dichiarate corrette non ci siano più, che non ne siano comparse di critiche o alte e che le librerie cambiate siano quelle dichiarate.
 
-Nella vista **Correzioni**, aperta una correzione (`FX-12`): i motivi del verdetto a parole, la linea del tempo, e i pulsanti **Firma**, **Respingi** (con il perché: il rilascio resta fermo) e **Ritira** (per una correzione che ha rotto qualcosa: il correttore non la rimette in gioco).
+In **Correzioni in corso**, aperta una correzione (`FX-12`): i motivi del verdetto a parole, la linea del tempo, e i pulsanti **Firma**, **Respingi** (con il perché: il rilascio resta fermo) e **Ritira** (per una correzione che ha rotto qualcosa: il correttore non la rimette in gioco).
 
 **Override da togliere.** Una forzatura di versione (override) che entra nel ramo principale apre un debito: resta aperto finché un resoconto successivo non dice che l'override è stato tolto.
 
 ## 3. Azioni consentite: lo fa il CI
 
-Regia può avviare nel CI due azioni, solo fuori produzione: **Rilancia l'analisi** e **Prepara la correzione**. Le sceglie e le approva la sicurezza in **Configurazione → Regole delle vulnerabilità → Azioni consentite**: file del workflow, ramo, credenziale di avvio, contenuto del file approvato. Come si prepara il CI: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
+Regia può chiedere al CI alcune azioni, mai verso la produzione: **Rilancia l'analisi** e **Prepara la correzione**, più quelle su rami, immagini, proposte e ambienti temporanei ([elenco](devsecops.md#i-pulsanti-regia-coordina-il-repository-esegue)). Le sceglie e le approva la sicurezza in **Configurazione → Regole delle vulnerabilità → Azioni consentite**: file del workflow, ramo, credenziale di avvio, contenuto del file approvato. Come si prepara il CI: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
 
-I pulsanti compaiono nel dettaglio della vulnerabilità, nella vista per CVE, nelle campagne e nell'elenco dei servizi di DevSecOps. Li usano il team dell'applicazione, la sicurezza e il fornitore sulle applicazioni che gli sono affidate (dal portale del fornitore). La vista **Operazioni** tiene la cronologia: in verifica, in corso, riuscita, fallita, bloccata, respinta, con il motivo e il link all'esecuzione.
+I pulsanti compaiono nel dettaglio della vulnerabilità, nella vista per CVE, nelle campagne e nell'elenco dei servizi di DevSecOps. Li usano il team dell'applicazione, la sicurezza e il fornitore sulle applicazioni che gli sono affidate (dal portale del fornitore). La vista **Azioni chieste** tiene la cronologia: in verifica, in corso, riuscita, fallita, bloccata, respinta, con il motivo e il link all'esecuzione.
 
 Un servizio che non esiste più (per esempio un nome sbagliato che compare tra i file che Regia non è riuscita a leggere) si toglie da **Configurazione → DevSecOps → Servizi e applicazioni** con **Archivia**: sparisce da questa verifica e dagli altri elenchi, lo storico resta, e si può **Ripristinare** dal gruppo «Servizi archiviati». Se la pipeline continua a inviare dati, i dati si registrano e il servizio resta archiviato.
 
@@ -68,11 +70,11 @@ La stessa richiesta ripetuta mentre è in corso, o poco dopo una riuscita, ritro
 
 Le regole di Renovate (giorni di stabilità, cosa si unisce da sé, orari, versioni principali con un sì, niente override, pacchetti sotto correzione fermi) stanno in **Configurazione → Regole delle vulnerabilità → Renovate**. Da lì Regia genera il `renovate.json` di ogni servizio e lo propone con una pull request. La guida completa: [Renovate](integrazione-renovate.md).
 
-La vista **Aggiornamenti** raccoglie le pull request aperte da Renovate, Dependabot e dagli autori configurati nei connettori, in tutti i servizi: applicazione, servizio, robot, tipo, pacchetti, età e rischio. In rosso quelle **da guardare** prima di unirle: toccano un pacchetto fermo per una correzione in corso, o introducono un override. Si filtrano per applicazione e per «solo quelle da guardare».
+In **DevSecOps → Sviluppo → Aggiornamenti e immagini** ci sono le proposte di Renovate, Dependabot e degli autori configurati nei connettori: chi le apre, quante sono importanti e quante piccole, quali pacchetti toccano. Una proposta ferma perché le prove non passano, o pronta da unire, compare anche in **Da decidere**.
 
 ## 5. Campagne
 
-Quando la stessa CVE tocca tanti servizi, chi fa sicurezza apre una **campagna** dalla vista **Per CVE** con **Apri una campagna**:
+Quando la stessa CVE tocca tanti servizi, chi fa sicurezza apre una **campagna** da **Cerca una CVE** con **Apri una campagna**:
 
 - **nome**, **responsabile** e **scadenza**: per le critiche, 48 ore; senza una data, la scadenza più vicina delle vulnerabilità;
 - una **ricetta** riusabile per lo stesso pacchetto: la versione sicura, la strada consigliata (aggiornare il file dei lock, la dipendenza diretta, la libreria che la usa, una nuova versione principale, override, immagine di base, pacchetti del sistema operativo, togliere la dipendenza) e le note per i team;

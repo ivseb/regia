@@ -76,7 +76,7 @@ Il software di terze parti installato in casa (Gitea, Traefik, Frigate...) non h
 - `create_applications` (predefinito falso): ogni servizio si associa a un'applicazione e, se non c'è, la crea. `origin`: `third_party` (predefinita con `create_applications`) o `internal`; vale per le applicazioni create, mai per quelle che già esistono.
 - Per ogni servizio `application` è il **codice** dell'applicazione e `application_name` il suo titolo; mancanti, valgono entrambi il nome del servizio. Un'applicazione con quel codice (o quella chiave: `ARC-5`) già in catalogo si usa così com'è, senza cambiarne origine né altro; altrimenti si crea con ciclo di vita `run` (fase «In produzione»), nello stesso spazio e con lo stesso processo delle altre. Il token della pipeline (`devsecops.write`) non può creare applicazioni per nessun'altra via.
 - Un servizio che una persona ha associato a mano a un'applicazione dall'interfaccia resta lì: l'inventario non la sposta e non ne crea un'altra.
-- Regia ricorda quali applicazioni ha creato l'inventario (`ext_application.inventory_source`). Quando un servizio sparisce dall'elenco e l'applicazione **creata dall'inventario** non ha più servizi attivi, passa a ciclo di vita `retired`; quando un servizio torna, torna `run`. Le applicazioni che non ha creato l'inventario non si toccano mai. Un'applicazione `retired` esce dalla verifica di aderenza della pipeline e dall'elenco «senza dati» di «Applicazioni per ambiente»; resta nel catalogo, con la sua storia.
+- Regia ricorda quali applicazioni ha creato l'inventario (`ext_application.inventory_source`). Quando un servizio sparisce dall'elenco e l'applicazione **creata dall'inventario** non ha più servizi attivi, passa a ciclo di vita `retired`; quando un servizio torna, torna `run`. Le applicazioni che non ha creato l'inventario non si toccano mai. Un'applicazione `retired` esce dalla verifica di aderenza della pipeline e dall'elenco «senza dati» di «Ambienti»; resta nel catalogo, con la sua storia.
 - La risposta aggiunge `applications_created`, `applications_retired` e `applications_restored` (i titoli). Nell'audit: `devsecops.application.create`, `devsecops.application.retire`, `devsecops.application.restore`.
 - Le viste (`env-matrix`, `vuln/dashboard`, `vuln/items`, `vuln/by-env`, `vuln/cves`) accettano `origin=third_party` o `origin=internal` (vuoto: tutte; le vulnerabilità senza applicazione contano come `internal`). Il cruscotto aggiunge `kpis.third_party_open`, le vulnerabilità da correggere di applicazioni di terze parti.
 
@@ -84,7 +84,7 @@ Con regia-ci: `regia-ci inventory --source casa-infra --file elenco.txt --create
 
 ### Esito dei controlli — `POST /api/v1/devsecops/check-runs`
 
-Uno per commit ed esecuzione (`run_id`). `mode`: `off`, `warn`, `block`; `outcome`: `passed`, `failed`, `skipped`, `not_run`. Un controllo bloccante fallito ma saltato da una persona ha `skip`.
+Uno per commit ed esecuzione (`run_id`). `mode`: `off`, `warn`, `block`; `outcome`: `passed`, `failed`, `skipped`, `running`, `not_run`. Un controllo bloccante fallito ma saltato da una persona ha `skip`.
 
 ```bash
 curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/check-runs" \
@@ -99,6 +99,56 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/check-runs" \
 ```
 
 Se `verdict` manca, si calcola: `failed` se un controllo `block` è fallito senza eccezione.
+
+Campi facoltativi, per la pagina **Sviluppo**:
+- `status`: `queued`, `running` o `completed` (il predefinito). Finché l'esecuzione non è finita non c'è un verdetto: non conta per il gate né per le metriche.
+- `checks[].stage`: il nome della fase come la chiama la pipeline («Prove», «Collaudo automatico»). Le fasi si vedono nell'ordine in cui arrivano.
+- `target` e `pull_request`: il ramo di destinazione e il numero della pull request.
+
+### Rami e pull request — `POST /api/v1/devsecops/branches`
+
+I rami su cui si lavora. Uno per servizio e `ref`: lo stesso ramo inviato di nuovo si aggiorna. Con i connettori GitHub e Gitea arrivano da soli; GitLab e gli altri sistemi li mandano dalla pipeline.
+
+- `kind`: `branch` o `pull_request`. `number`, `title` e `url` valgono per una pull request.
+- `target`: la destinazione. È il termine di paragone delle vulnerabilità.
+- `state`: `open`, `draft`, `merged`, `closed`, `deleted`.
+- `origin`: `person` o `bot`. L'autore non si manda: si seguono i rami, non le persone.
+- `default`: è il ramo principale. `environment`: l'ambiente che il ramo alimenta. Questi rami restano in vista anche da fermi.
+- `ahead` e `behind`: i commit avanti e indietro rispetto alla destinazione.
+- `at`: l'ultima attività.
+
+Con `"complete": true` l'elenco è intero, e i rami che mancano si considerano chiusi.
+
+```bash
+curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/branches" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" \
+  -d '{"format":"regia.devsecops/v1","service":{"name":"clienti-api"},
+       "items":[{"ref":"feature/ricerca","kind":"pull_request","number":214,"title":"Ricerca dei clienti","target":"develop",
+                 "state":"open","origin":"person","ahead":12,"at":"2026-12-07T15:40:00Z"}]}'
+```
+
+### Segreti e rilievi nel codice — `POST /api/v1/devsecops/findings`
+
+Ciò che un'analisi trova e che non riguarda una libreria. `category`: `secret`, `code`, `config`, `license`. Il risultato va in `report` (un file **SARIF** 2.1.0) oppure in `findings`, un elenco semplice con `rule`, `severity`, `file`, `line`, `summary` e `url`.
+
+Ogni invio è il quadro completo di quella categoria per quel ramo (`branch`) o quella versione (`version`): ciò che non c'è più si chiude da solo. **Il valore di un segreto non si manda e non si conserva mai**: Regia tiene la regola, il file e la riga.
+
+```bash
+jq -n --slurpfile r risultati.sarif '{format:"regia.devsecops/v1", service:{name:"clienti-api"}, category:"secret", branch:"main",
+  scanned_at:(now|todate), report:$r[0]}' \
+| curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/findings" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-
+```
+
+### Percorso — `POST /api/v1/devsecops/lifecycles`
+
+Le tappe di un servizio, dal ramo alla produzione, con i nomi di chi lo gestisce. Di solito non serve: Regia le ricava da rami, ambienti e rilasci. Serve quando un passaggio non lascia traccia, come l'approvazione di uno store. `stages[].kind`: `branch`, `environment`, `approval`, `release`; `ref` è il ramo o l'ambiente.
+
+```json
+{"format": "regia.devsecops/v1", "service": {"name": "app-clienti"},
+ "stages": [{"name": "main", "kind": "branch", "ref": "main"}, {"name": "Prova interna", "kind": "environment", "ref": "prova-interna"},
+            {"name": "Approvazione dello store", "kind": "approval"}, {"name": "Store", "kind": "environment", "ref": "store"}]}
+```
 
 ### SBOM — `POST /api/v1/devsecops/sboms`
 
@@ -118,7 +168,7 @@ Due modi:
 - `report`: l'output JSON di **grype** (`-o json`) o di **trivy** (`--format json`) così com'è;
 - `vulnerabilities`: l'elenco del contratto (`id`, `aliases`, `package`, `purl`, `version`, `fixed_in`, `severity`, `layer`: `image` o `app`; facoltativi `url` dell'avviso e `summary`, il titolo o riassunto dell'avviso che Regia mostra nel triage).
 
-L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la mostra come «in arrivo», senza scadenze e senza contarla negli ambienti. Nella colonna Rami delle applicazioni compaiono solo i rami duraturi (predefiniti: `main`, `master`, `develop`, `release/*`, `hotfix/*`; si cambiano in **Prepara → Ambienti e rami**). Gli ambienti contano l'ultima analisi della versione che ci gira.
+L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la confronta con la destinazione e in **Sviluppo** dice quante vulnerabilità il ramo porta o chiude, senza scadenze e senza contarle negli ambienti. Nella scheda dell'applicazione compaiono solo i rami duraturi (predefiniti: `main`, `master`, `develop`, `release/*`, `hotfix/*`; si cambiano in **Configurazione → DevSecOps**). Gli ambienti contano l'ultima analisi della versione che ci gira.
 
 L'analisi che sa in quale ambiente gira la versione (per esempio quella periodica della produzione) può dirlo con `environment`. Se Regia non ha mai visto deploy del servizio in quell'ambiente, l'analisi fa da dichiarazione: la versione risulta in quell'ambiente. Se li ha visti, valgono i deploy e `environment` non sposta nulla. Il nome si confronta anche con gli alias dell'ambiente (`production` per `prod`), e un ambiente segnato «da ignorare» (per esempio `github-pages`) non conta.
 
@@ -141,6 +191,9 @@ Il registro del rilascio in un ambiente (di solito la produzione). Uno per servi
 
 - `change_number`: il numero di change. Si collega alla richiesta di Regia se coincide con una chiave (`DEM-12`) o con il campo della richiesta scelto in Configurazione → DevSecOps.
 - `change_aliases`: numeri provvisori dello stesso change; il change con quel numero prende il numero definitivo e il provvisorio resta come alias.
+- `change_provisional`: il numero è provvisorio. La pagina Rilasci lo dice, finché non arriva quello definitivo con il provvisorio in `change_aliases`.
+- `state`: `candidate`, `approved`, `published` (il predefinito) o `withdrawn`. Una versione candidata o approvata non è ancora uscita: si vede nel rilascio che si prepara e non conta nelle metriche.
+- `planned_for`: quando è previsto l'arrivo in produzione.
 - `cves_at_release`: i conteggi al momento del rilascio (altrimenti valgono quelli del primo report della versione).
 - `checks`: gli esiti dei controlli del commit rilasciato (altrimenti l'ultimo esito ricevuto per `commit`).
 
@@ -158,12 +211,17 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/releases" \
 
 ### Deploy — `POST /api/v1/devsecops/deployments`
 
-Una versione in esecuzione (o tentata) in un ambiente. Con `external_ref` (es. l'id della sincronizzazione di Argo CD) gli aggiornamenti di stato dello stesso deploy aggiornano la riga; senza, il deploy è identificato da servizio, ambiente, versione e istante. `status`: `running`, `succeeded`, `failed`, `rolled_back`.
+Una versione in esecuzione (o tentata) in un ambiente. Con `external_ref` (es. l'id della sincronizzazione di Argo CD) gli aggiornamenti di stato dello stesso deploy aggiornano la riga; senza, il deploy è identificato da servizio, ambiente, versione e istante. `status`: `running`, `succeeded`, `failed`, `rolled_back`, `waiting`, `removed`.
+
+- `waiting`: la versione è approvata e non ancora installata. L'ambiente continua a mostrare quella che gira, e accanto quella che aspetta. `note` dice che cosa si aspetta.
+- `removed`: in quell'ambiente la versione non gira più.
 
 Un deploy riuscito crea l'**installazione** del servizio in quell'ambiente, o ne cambia la versione. Campi facoltativi:
 - `url`: l'indirizzo a cui risponde. Vale solo se nessuno l'ha già scritto in Regia.
 - `change_number`, `change_title`, `change_aliases`: il change che ha autorizzato l'arrivo in questo ambiente. Se la versione non era mai stata pubblicata, Regia la registra, così la certificazione del change la contiene.
 - `requested_by`, `approved_by`, `approved_at`: chi l'ha chiesto e chi l'ha approvato.
+- `health`: `healthy`, `degraded` o `unknown`, se chi installa lo sa.
+- `temporary`, `branch`, `expires_at`: l'ambiente nasce da un ramo e si spegne. Ha una tabella sua e resta fuori dai numeri degli altri. Se il ramo si chiude o la scadenza passa e nessuno lo spegne, Regia lo segnala.
 
 Se mancano, valgono il change e l'approvazione del rilascio della stessa versione: le pipeline che li inviano con il rilascio non devono cambiare nulla. Un aggiornamento di stato che non li ripete non li cancella.
 
@@ -367,7 +425,21 @@ curl -fsS "$REGIA_URL/api/v1/release-gate?application=API-CLI&request=DEM-12" -H
 
 ## 4 ter. Le operazioni avviate da Regia
 
-Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Regole delle vulnerabilità → Azioni consentite): «Rilancia l'analisi» (`rescan`) e «Prepara la correzione» (`prepare_fix`). Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
+Regia può avviare nel CI solo le azioni del catalogo (Configurazione → Regole delle vulnerabilità → Azioni consentite): quelle della tabella. Non scrive codice e non tocca la produzione: una richiesta verso un ambiente di produzione è respinta, la produzione passa solo dal gate di rilascio (§ 4 bis).
+
+| Azione | Che cosa fa il workflow | Input in più |
+|---|---|---|
+| `rescan` | rifà l'analisi, della versione o di un ramo | `branch`, se è di un ramo |
+| `prepare_fix` | prepara la correzione su un ramo | `cve`, `package`, `fix_branch` |
+| `renovate` | cerca aggiornamenti, o apre la proposta di uno in coda | `task`, `update_branch` |
+| `rerun` | rilancia la pipeline di un ramo | `branch`, `commit` |
+| `rebuild_image` | ricostruisce l'immagine con le basi aggiornate | `version` |
+| `close_update` | chiude una proposta | `branch`, `pull_request` |
+| `merge_update` | unisce una proposta, con le regole della piattaforma | `branch`, `commit`, `pull_request` |
+| `prepare_release` | prepara la versione successiva, senza installarla | |
+| `remove_environment` | spegne un ambiente temporaneo | `environment`, `version` |
+
+`merge_update` e `prepare_release` hanno un permesso a parte: il responsabile del team che ha l'applicazione, chi ha «Gestire i rilasci» e l'amministratore. `merge_update` parte solo se i controlli dell'ultimo commit che Regia conosce sono riusciti; il workflow deve unire quel `commit` e nessun altro. Nessuna azione è obbligatoria: chi unisce e rilascia dalla piattaforma o dalla pipeline continua a farlo, e Regia lo viene a sapere dagli eventi.
 
 Come il CI deve essere pronto:
 - **Il file e il ramo li fissa la sicurezza** nel catalogo, non chi chiede. Su GitHub è un workflow in `.github/workflows/` con l'evento `workflow_dispatch`; su Gitea (Gitea Actions, dalla 1.23) lo stesso, in `.gitea/workflows/` o `.github/workflows/`; su GitLab la pipeline del progetto avviata con un *trigger token*.
@@ -401,4 +473,4 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/ops/requests/$REGIA_OPERATION/sta
   --data "{\"status\":\"succeeded\",\"url\":\"$RUN_URL\"}"
 ```
 
-Le richieste partono dai pulsanti «Rilancia l'analisi» e «Prepara la correzione» nella pagina Vulnerabilità e nel portale del fornitore; il catalogo delle azioni consentite lo gestisce la sicurezza in **Configurazione → Regole delle vulnerabilità**. Guida: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
+Le richieste partono dai pulsanti dei [pannelli DevSecOps](devsecops.md) e, per «Rilancia l'analisi» e «Prepara la correzione», anche dal portale del fornitore; il catalogo delle azioni consentite lo gestisce la sicurezza in **Configurazione → Regole delle vulnerabilità**. Guida: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).

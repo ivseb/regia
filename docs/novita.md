@@ -2,11 +2,23 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 7 dicembre 2026: il DevSecOps in cinque pannelli
+
+**Cinque pagine, cinque domande.** **Da decidere**, **Sviluppo**, **Rilasci e certificazioni**, **Ambienti** e **Vulnerabilità** prendono il posto di panoramica, applicazioni per ambiente, installazioni, aggiornamenti e aderenza. Si vede prima chi chiede qualcosa; chi sta bene sta dietro un pulsante. Il nome di un'applicazione apre il suo percorso, dal ramo alla produzione. Gli indirizzi vecchi rimandano a quelli nuovi. → [DevSecOps: i cinque pannelli](devsecops.md)
+
+**Rami e pull request.** Per ogni ramo la pipeline, fase per fase, e le vulnerabilità che porta o chiude rispetto alla destinazione. I rami fermi escono dalla vista dopo 30 giorni.
+
+**Vulnerabilità per intervento.** Una riga per cosa da fare, con quante ne chiude. Le vulnerabilità già corrette in una versione pronta si contano a parte: manca solo installarla.
+
+**Eventi nuovi per le pipeline.** Rami, pipeline in corso, segreti e rilievi nel codice (SARIF), versioni candidate, change provvisori, versioni approvate e non installate, ambienti temporanei. Chi non li manda non deve cambiare nulla. `regia-ci` ha i comandi `branch` e `findings`. → [API DevSecOps](devsecops-api.md)
+
+**Azioni in più.** Rilanciare una pipeline, ricostruire un'immagine, unire o chiudere una proposta, preparare un rilascio, spegnere un ambiente temporaneo. Unire e preparare un rilascio hanno un permesso a parte. Nessuna è obbligatoria: si può lavorare sempre fuori da Regia.
+
 ## 7 dicembre 2026: pubblicata non vuol dire installata
 
-**Versioni pubblicate.** Una Release senza ambiente non finisce più in produzione da sola. La versione risulta **pubblicata**, e dove gira lo dicono i deploy. In **Applicazioni per ambiente** c'è la colonna «Pubblicata» per le versioni che non girano da nessuna parte; nella pagina **Rilasci** c'è lo stato «Pubblicato», con gli ambienti dove la versione gira adesso. → [Rilasci](rilasci.md)
+**Versioni pubblicate.** Una Release senza ambiente non finisce più in produzione da sola. La versione risulta **pubblicata**, e dove gira lo dicono i deploy. Nella pagina **Rilasci** c'è lo stato «Pubblicato», con gli ambienti dove la versione gira adesso. → [Rilasci](rilasci.md)
 
-**Installazioni.** La scheda **Servizi e rilasci** dell'applicazione separa le **Versioni** dalle **Installazioni**: per ogni ambiente la versione che gira, l'indirizzo, l'esposizione e chi ha autorizzato l'arrivo. Con «Qui non gira più» si dismette una sola installazione; se nessuna pipeline dichiara i deploy, le installazioni si scrivono a mano. Anche un deploy può portare il change e l'approvazione. L'elenco di tutte è in **DevSecOps → Installazioni**. → [Rilasci](rilasci.md)
+**Installazioni.** La scheda **Servizi e rilasci** dell'applicazione separa le **Versioni** dalle **Installazioni**: per ogni ambiente la versione che gira, l'indirizzo, l'esposizione e chi ha autorizzato l'arrivo. Con «Qui non gira più» si dismette una sola installazione; se nessuna pipeline dichiara i deploy, le installazioni si scrivono a mano. Anche un deploy può portare il change e l'approvazione. L'elenco di tutte è in **DevSecOps → Ambienti → Indirizzi e installazioni**. → [Rilasci](rilasci.md)
 
 **Un prodotto, più installazioni.** Le copie dello stesso software di terze parti si riuniscono in un'applicazione sola. La sua scheda dice se girano versioni diverse, e una CVE presente in più copie è una riga sola. → [Rilasci](rilasci.md)
 

@@ -6,6 +6,8 @@
 
 [![Guarda il video: Pianificazione, certificazione, aderenza e metriche (2 min)](video/06b-rilasci.it.jpg)](video/06b-rilasci.it.mp4)
 
+> **I video sono di prima dei cinque pannelli.** Il percorso è lo stesso, cambia da dove si parte. L'elenco con la ricerca e le schede «Da correggere» e «Chiuse e risolte» si apre dal fondo della pagina **Vulnerabilità**, con «Elenco completo»; le eccezioni con «Decisioni ed eccezioni». L'aderenza delle pipeline è in Configurazione → DevSecOps → Politica, scheda «Chi la segue». Le metriche di consegna si aprono dal fondo di **Rilasci e certificazioni**. Le pagine nuove: [DevSecOps: i cinque pannelli](../devsecops.md).
+
 ## In questo capitolo
 
 - Come una scansione della pipeline diventa lavoro in Regia, con una scadenza e un responsabile.
@@ -129,6 +131,7 @@ Dopo il video, ripeti il percorso sui tuoi dati.
 
 ## Per approfondire
 
+- [DevSecOps: i cinque pannelli](../devsecops.md)
 - [Vulnerabilità: dal triage al rilascio](../vulnerabilita.md)
 - [Prepara le vulnerabilità](../prepara-vulnerabilita.md)
 - [Rilasci, note di rilascio e certificazione](../rilasci.md)

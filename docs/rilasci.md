@@ -19,14 +19,14 @@ Serve al release manager, a chi governa le change, ai product owner e all'audito
 Una versione può esistere senza girare da nessuna parte: è il caso di una Release su GitHub, GitLab o Gitea che non dice l'ambiente. Regia la tiene come **pubblicata** e non inventa un deploy.
 - **Dove gira** lo dicono i deploy, oppure i rilasci che dichiarano l'ambiente. La stessa versione può girare in più ambienti.
 - **Nella pagina Rilasci** lo stato è «Pubblicato». Accanto vedi gli ambienti dove la versione gira adesso, oppure «non risulta installata».
-- **In «Applicazioni per ambiente»** una versione che non gira in nessun ambiente sta nella colonna «Pubblicata», finché non ne arriva una più recente.
+- **In DevSecOps → Ambienti** una versione che non gira da nessuna parte sta in fondo, tra quelle che non risultano installate.
 - **Le vulnerabilità** si seguono sulla versione in produzione. Se non c'è, su quella dell'ambiente più vicino alla produzione; se non gira da nessuna parte, sull'ultima pubblicata.
 - **Se le tue Release vanno sempre in un ambiente**, scrivilo nella configurazione del connettore, nel campo dell'ambiente dei rilasci.
 
 ## Le installazioni
 Un'**installazione** è un servizio in un ambiente: Regia in prod, Regia in demo. Stanno nella scheda **Servizi e rilasci** dell'applicazione, accanto alle **Versioni** (che cosa è stato pubblicato, e dove gira).
 
-Tutte insieme sono in **DevSecOps → Installazioni** (`/devsecops/installazioni`): applicazione, ambiente, versione, indirizzo ed esposizione. Si cercano per nome, indirizzo o versione e si filtrano per ambiente, esposizione, team e origine. Indirizzo ed esposizione si completano da lì; per aggiungerne una o dismetterla si apre l'applicazione.
+Tutte insieme sono in **DevSecOps → Ambienti → Indirizzi e installazioni**: applicazione, ambiente, versione, indirizzo ed esposizione. Si cercano per nome, indirizzo o versione e si filtrano per ambiente, esposizione, team e origine. Indirizzo ed esposizione si completano da lì; per aggiungerne una o dismetterla si apre l'applicazione.
 
 - **Nascono dai deploy.** Se nessuna pipeline li dichiara, il release manager le scrive con **Aggiungi un'installazione**: servizio, ambiente e versione.
 - **Indirizzo, esposizione e nota** si cambiano con **Modifica**. Un servizio con un'installazione su Internet ha scadenze più corte per le sue vulnerabilità, come un'applicazione segnata esposta.
@@ -42,7 +42,7 @@ Un software di terze parti installato su più macchine è **un'applicazione con 
 - **Le eccezioni** seguono i servizi. **Le dichiarazioni «non ci riguarda»** delle applicazioni riunite no: valgono per un'applicazione intera, e nessuno le ha valutate per le altre copie. Quelle del prodotto che resta valgono anche per i servizi arrivati. L'anteprima dice quante sono.
 - **Per tornare indietro** riassocia il servizio in Configurazione → DevSecOps: l'applicazione torna in esercizio.
 
-La pagina **Rilasci** (`/rilasci`, da DevSecOps) elenca i rilasci della pipeline e quelli pianificati. Si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
+La pagina **Rilasci e certificazioni** (`/rilasci`) mostra i rilasci in corso, uno per change, con che cosa manca: vedi [DevSecOps: i cinque pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
 
 ## Il ruolo Release manager
 È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:
@@ -54,7 +54,7 @@ La pagina **Rilasci** (`/rilasci`, da DevSecOps) elenca i rilasci della pipeline
 Non ha i permessi della pipeline: non dichiara rilasci, deploy o build. Lo concede l'amministratore in Configurazione → Persone. A chi non ha il ruolo, le pagine mostrano i pulsanti disattivati, con il motivo e il nome di chi può concederlo.
 
 ## La pagina del rilascio
-Si apre da DevSecOps → «Ultimi rilasci», dalla pagina Rilasci o dal blocco «Codice» di un elemento.
+Si apre dalla pagina Rilasci e certificazioni o dal blocco «Codice» di un elemento.
 
 - **Da dove arriva:** l'ambiente e la data, l'esecuzione della pipeline e la pull request. Indica anche di chi era il token che l'ha inviato a Regia, le approvazioni dichiarate dalla pipeline e il link al change in ServiceNow, se il connettore è attivo. Se il rilascio era stato pianificato, dice anche da chi.
 - **Elementi aggiunti a mano:** il release manager cerca l'elemento per nome e scrive perché entra nel rilascio. Accanto all'elemento resta scritto «aggiunto a mano da…», con la data e il motivo. Anche per toglierlo serve un motivo. Le due azioni finiscono nel registro di audit. Gli elementi aggiunti a mano entrano nella certificazione come quelli dei commit.

@@ -6,6 +6,8 @@
 
 [![Watch the video: Planning, certification, adherence and metrics (2 min)](../video/06b-rilasci.en.jpg)](../video/06b-rilasci.en.mp4)
 
+> **The videos predate the five panels.** The path is the same, only the starting point changes. The searchable list, with "To fix" and "Closed and resolved", opens from the bottom of the **Vulnerabilities** page with "Full list"; exceptions with "Decisions and exceptions". Pipeline adherence is in Configuration → DevSecOps → Policy, in the tab that shows who follows it. Delivery metrics open from the bottom of **Releases and certifications**. The new pages: [the five DevSecOps panels](../../devsecops.md) (in Italian).
+
 ## In this chapter
 
 - How a pipeline scan becomes work in Regia, with a due date and an owner.

@@ -268,7 +268,7 @@ Con `--dev` la protezione SSRF è spenta, quindi `http://127.0.0.1` è ammesso.
 
 ## 8. Adozione guidata tramite pull request (facoltativa)
 
-Dall'applicazione (scheda **Produzione → Pipeline e politica → Proponi la pipeline**, oppure da **Aderenza pipeline**) Regia genera i file per il repository e, se può, apre la pull request. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §3.4 e §7.
+Dall'applicazione (scheda **Produzione → Pipeline e politica → Proponi la pipeline**, oppure da **Configurazione → DevSecOps → Politica → Chi la segue**) Regia genera i file per il repository e, se può, apre la pull request. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §3.4 e §7.
 
 ### La App «azioni» (facoltativa)
 

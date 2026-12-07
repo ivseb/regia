@@ -39,9 +39,14 @@ I comandi:
 | `regia-ci info` | stampa che cosa ha riconosciuto, senza rete |
 | `regia-ci scan (--image IMG \| --dir DIR \| --file F)` | SBOM con syft, analisi con grype, e invio di entrambi. Facoltativi `--environment` e `--branch` |
 | `regia-ci sbom --file sbom.cdx.json`, `regia-ci vuln --file grype.json` | per chi ha già i file |
-| `regia-ci check --name NOME --outcome passed\|failed\|skipped [--url U]` | l'esito di un controllo |
-| `regia-ci release`, `regia-ci commits` | il rilascio e i commit |
-| `regia-ci deploy --environment prod [--status succeeded\|failed] [--address URL] [--change CHG] [--approved-by N]` | dichiara il deploy: dove risponde l'installazione e chi ha autorizzato l'arrivo sono facoltativi |
+| `regia-ci branch` | racconta il ramo o la pull request in cui gira la pipeline: numero, titolo e destinazione li ricava dal CI. A mano: `--ref`, `--target`, `--title`, `--number`, `--state`, `--default` (il ramo principale), `--feeds AMBIENTE` |
+| `regia-ci check --name NOME --outcome passed\|failed\|skipped\|running [--stage FASE] [--url U]` | l'esito di un controllo, anche mentre gira; `--stage` è il nome della fase come la chiami tu |
+| `regia-ci findings --category secret\|code\|config\|license --file risultati.sarif` | segreti, errori nel codice, configurazioni e licenze, da un file SARIF. I pezzi di codice si tolgono prima dell'invio |
+| `regia-ci release --environment prod`, `regia-ci commits` | il rilascio e i commit |
+| `regia-ci release --state candidate\|approved\|published\|withdrawn [--change CHG --provisional] [--planned-for DATA]` | una versione non ancora uscita. Quando arriva il numero definitivo: `--change CHG-2240 --change-alias TMP-318` |
+| `regia-ci deploy --environment prod --status waiting [--note TESTO]` | approvata e non ancora installata. `--status removed`: lì non gira più |
+| `regia-ci deploy --environment anteprima-214 --temporary [--expires-at DATA]` | un ambiente temporaneo, legato al ramo in cui gira la pipeline |
+| `regia-ci deploy --environment prod [--status succeeded\|failed] [--health healthy\|degraded] [--address URL] [--change CHG] [--approved-by N]` | dichiara il deploy: dove risponde l'installazione e chi ha autorizzato l'arrivo sono facoltativi |
 | `regia-ci gate --environment prod [--change X]` | chiede il gate: esce con 0 se passa o avvisa, 1 se è bloccato, 2 per un errore |
 | `regia-ci junit --file junit.xml [--environment ci]` | manda i test (serve `REGIA_APPLICATION`) |
 | `regia-ci op-status --status running\|succeeded\|failed` | dice a Regia come va l'azione che ha avviato; non fa nulla se `REGIA_OPERATION` è vuoto |
@@ -174,6 +179,15 @@ Altri due aiuti per questi repository: `regia-ci updates --file aggiornamenti.js
 Per i servizi di terze parti la pipeline può calcolare anche l'effetto di ogni aggiornamento proposto («cosa risolvo aggiornando»), e mandarlo nel campo `impact` della voce di `regia-ci updates`. Per ogni aggiornamento che cambia un'immagine: analizza con syft e grype l'immagine che gira e quella proposta, poi confronta le due liste per coppia vulnerabilità+pacchetto. Le coppie solo nella vecchia sono quelle che si chiudono (`closes`), quelle solo nella nuova compaiono (`adds`), quelle in entrambe restano (`remains`); ognuno si conta per gravità (`critical`, `high`, `other`). `target` è il riferimento dell'immagine analizzata e `analyzed_at` l'ora dell'analisi. Senza `impact` l'aggiornamento risulta «non analizzato»; l'elenco è autorevole, quindi una voce rimandata senza `impact` perde quello salvato. Esempio di voce: `{"ref":"renovate/frigate","impact":{"closes":{"critical":8,"high":40,"other":72},"adds":{"critical":0,"high":0,"other":3},"remains":{"critical":2,"high":9,"other":599},"target":"ghcr.io/blakeblackshear/frigate:0.19.0"},"packages":[...]}`. Dettaglio dei campi in `docs/devsecops-api.md`.
 
 Con l'elenco Regia si tiene allineata da sola: un servizio aggiunto al repository compare, uno tolto si archivia, uno che torna si ripristina; con `--create-applications` lo stesso vale per le applicazioni create dall'inventario (ritirate quando non hanno più servizi attivi, di nuovo in esercizio al ritorno di un servizio), mentre quelle già in catalogo non si toccano mai. Un elenco vuoto non si invia. Da sapere: partendo dalla sola versione dichiarata, il riconoscimento delle vulnerabilità dipende da quanto bene il nome del componente (il CPE) corrisponde al catalogo; conviene controllare servizio per servizio che cosa è coperto.
+
+### Rami e pull request
+
+La pagina **Sviluppo** vuole sapere quali rami esistono. Le strade sono due.
+
+- **Con il connettore GitHub o Gitea** arrivano da soli: Regia legge i rami e le pull request a ogni sincronizzazione.
+- **Con gli altri sistemi, GitLab compreso,** li racconta la pipeline: un passo `regia-ci branch` all'inizio di ogni esecuzione, e uno con `--state merged` (o `closed`, `deleted`) quando il ramo si chiude. Senza il secondo passo il ramo esce comunque dalla vista, dopo 30 giorni senza lavoro.
+
+Per mandare l'elenco intero in una volta, per esempio ogni notte: `regia-ci branch --file rami.json --complete`. I rami che mancano dall'elenco si considerano chiusi.
 
 ### Azioni avviate da Regia
 
