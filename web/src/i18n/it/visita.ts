@@ -54,7 +54,7 @@ export default {
   "visita.step.codice.who": "chi sviluppa, e chiunque voglia sapere se una cosa è già in produzione.",
 
   "visita.step.rilascio.title": "Il rilascio",
-  "visita.step.rilascio.body": "Un rilascio è una versione di un servizio arrivata in produzione. Raccoglie le story e i bug che contiene, e le note si scrivono da questi elementi.",
+  "visita.step.rilascio.body": "Un rilascio è una versione di un servizio: pubblicata, o già installata in un ambiente. Raccoglie le story e i bug che contiene, e le note si scrivono da questi elementi.",
   "visita.step.rilascio.who": "i team e chi gestisce i rilasci.",
 
   "visita.step.vulnerabilita.title": "Le vulnerabilità",

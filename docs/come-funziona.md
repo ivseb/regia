@@ -20,7 +20,7 @@ Epic e story   (nello spazio del team, sulla board)
   ▼
 Commit         (il messaggio cita la chiave della story)
   ▼
-Rilascio       (una versione in produzione: «In produzione dal…»)
+Rilascio       (una versione: pubblicata, poi installata negli ambienti)
   ▼
 Certificazione (le prove del change: rilasci, test, sicurezza, gate)
 ```
@@ -34,7 +34,7 @@ Certificazione (le prove del change: rilasci, test, sicurezza, gate)
 | Progetto e work package | il piano: fasi, date, persone, pezzi di lavoro | project manager; PMO | Progetti |
 | Epic e story | il lavoro del team, diviso in pezzi piccoli | i team di sviluppo | Delivery → Board dei team, Backlog e sprint |
 | Commit | il codice che realizza una story | chi sviluppa, tramite la pipeline | sezione «Codice» della story |
-| Rilascio | una versione di un servizio arrivata in produzione | i team; chi gestisce i rilasci | pagina del rilascio; «In produzione dal…» sulla story |
+| Rilascio | una versione di un servizio: pubblicata, o già installata in un ambiente | i team; chi gestisce i rilasci | pagina del rilascio; «In produzione dal…» sulla story |
 | Certificazione | il documento con le prove di un change | sicurezza, conformità, audit | Certificazione del change |
 
 ### Dove stanno le valutazioni: sulla richiesta o sul progetto
@@ -91,7 +91,7 @@ Per tutti, ogni giorno, il punto di partenza è **Da fare**: ci trovi ciò che a
 - **Story.** Un pezzo di lavoro piccolo e concreto dentro un epic. Quando si chiudono tutte, l'epic è finito.
 - **Chiave.** Il nome breve di un elemento, da citare in link, ricerche e messaggi di commit. Le richieste, i progetti, le applicazioni, i controlli, gli incidenti, i rischi, i fornitori e il lavoro dei team (story, bug, task, epic) usano la chiave del loro spazio: `DEM-12`, `PRJ-3`, `WEB-40`. Gli altri tipi standard hanno un prefisso tutto loro e una numerazione propria per organizzazione, così dalla chiave si capisce cosa sono: impatto `IMP`, requisito `REQ`, valutazione `VAL`, deroga `DER`, programma `PRG`, work package `WP`, attività `ATT`, milestone `MS`, richiesta di modifica `CR`, deliverable `DLV`, stato avanzamento lavori `SAL`, BIA `BIA`, capability `CAP`, asset logico `AST`, test di resilienza `TRS`, evidenza `EVI`, sprint `SPR`, caso di test `TC`. I prefissi sono fissi e non si usano come chiavi di spazio: uno spazio che aveva una di queste chiavi ha preso un numero in coda (`IMP` è diventato `IMP2`, le sue pagine `IMP2-1`, `IMP2-2`...), e la chiave `IMP-1` è dell'impatto, non più della pagina. Gli elementi nati prima con la chiave dello spazio sono stati rinumerati (per esempio `PRJ-7` è diventato `WP-2`): la chiave di prima resta valida e porta all'elemento con la chiave nuova, anche nei link, nelle query salvate e nei commit. I tipi creati dagli amministratori usano la chiave dello spazio.
 - **Commit.** Una modifica al codice. Se il messaggio cita la chiave di una story (per esempio `WEB-2`), la story sa quale codice la realizza.
-- **Rilascio.** Una versione di un servizio arrivata in produzione, con le story e i bug che contiene.
+- **Rilascio.** Una versione di un servizio, con le story e i bug che contiene. Può essere solo pubblicata (esiste, ma non risulta installata) o già installata in uno o più ambienti: lo dicono i deploy.
 - **Change.** La modifica alla produzione autorizzata, con il suo numero (per esempio in ServiceNow). Raccoglie i rilasci che la realizzano.
 - **Gate.** Un controllo che dice se si può andare avanti: il cancello di una fase del progetto o il gate prima della produzione.
 - **Certificazione.** Il documento con le prove di un change: cosa è stato rilasciato, i test, i controlli di sicurezza e il gate. Si firma con un'impronta e resta nello storico.

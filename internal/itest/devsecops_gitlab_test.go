@@ -285,7 +285,7 @@ func TestGitLabConnectorSync(t *testing.T) {
 		r130.CVEsAtRelease == nil || r130.CVEsAtRelease.High != 1 || r130.CVEsAtRelease.FixableHigh != 1 || r130.RequestedBy != "dev-uno" {
 		t.Fatalf("Release 1.3.0: %+v", r130)
 	}
-	if r140.CVEsAtRelease == nil || r140.CVEsAtRelease.Critical != 1 || r140.CVEsAtRelease.FixableCritical != 1 || r140.CVEsAtRelease.Medium != 1 || r140.Environment != "prod" {
+	if r140.CVEsAtRelease == nil || r140.CVEsAtRelease.Critical != 1 || r140.CVEsAtRelease.FixableCritical != 1 || r140.CVEsAtRelease.Medium != 1 || r140.Environment != "" {
 		t.Fatalf("Release 1.4.0: %+v", r140)
 	}
 	// Il report nel formato di GitLab si traduce: CVE preferita, GHSA come alias, correzione ricavata dalla soluzione.

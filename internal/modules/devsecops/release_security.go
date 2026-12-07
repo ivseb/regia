@@ -130,8 +130,8 @@ func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version string) (
 	rows, err := tx.Query(ctx, `
 		with run as (`+envRunningSQL("d.service_id = $1")+`)
 		select e.name, e.is_production, min(d.started_at),
-			(select r.id::text from releases r where r.service_id = $1 and r.environment_id = e.id and lower(r.version) = lower($2)
-			 order by r.released_at limit 1),
+			(select r.release_id::text from release_arrivals r where r.service_id = $1 and r.environment_id = e.id and lower(r.version) = lower($2)
+			 order by r.arrived_at limit 1),
 			run.version, run.started_at
 		from deployments d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id

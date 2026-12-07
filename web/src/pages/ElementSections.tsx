@@ -606,6 +606,8 @@ export function describe(
       return h(added?.reason === "ambiguous" ? "commitCloseAmbiguous" : "commitCloseSkipped", { sha, keyword: s(added?.keyword ?? "") });
     }
     case "release":
+      // Senza ambiente è una versione pubblicata; le voci più vecchie senza il campo erano in produzione.
+      if (added?.environment === "") return t("ambienti.pubblicata.attivita", { service: s(added?.service ?? ""), version: s(added?.version ?? "") });
       return h("release", { env: s(added?.environment ?? h("production")), service: s(added?.service ?? ""), version: s(added?.version ?? "") }).trim();
     case "schedule":
       return h("schedule");

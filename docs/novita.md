@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 7 dicembre 2026: pubblicata non vuol dire installata
+
+**Versioni pubblicate.** Una Release senza ambiente non finisce più in produzione da sola. La versione risulta **pubblicata**, e dove gira lo dicono i deploy. In **Applicazioni per ambiente** c'è la colonna «Pubblicata» per le versioni che non girano da nessuna parte; nella pagina **Rilasci** c'è lo stato «Pubblicato», con gli ambienti dove la versione gira adesso. → [Rilasci](rilasci.md)
+
+**Dati corretti.** All'aggiornamento i rilasci che Regia aveva messo in produzione di sua iniziativa diventano «pubblicati», e i deploy che ne aveva ricavato spariscono. Quelli dichiarati dalle pipeline non si toccano.
+
+**Fase «Attiva».** Le applicazioni del catalogo nascono nella fase «Attiva», che prima si chiamava «In produzione»: la fase dice se l'applicazione è in uso nel catalogo, non dov'è installata.
+
 ## 5 dicembre 2026: chi fa cosa
 
 **Chi fa cosa.** In **Configurazione → Persone → Chi fa cosa**, per ogni modulo acceso, le azioni di tutti i giorni e chi le fa con un ruolo suo. Un'azione che nessuno, a parte chi amministra, può fare è evidenziata, con il ruolo da assegnare lì accanto. Lo ricordano anche la pagina dei moduli quando ne accendi uno, il passo **Persone** di «Inizia da qui» e il «Da fare» dell'amministratore. → [Chi fa cosa](chi-fa-cosa.md)

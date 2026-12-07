@@ -10,17 +10,17 @@
     "phases": [
       {"name": "In progettazione", "category": "todo", "color": "#6B7280"},
       {"name": "In sviluppo", "category": "in_progress", "color": "#6B4FC8"},
-      {"name": "In produzione", "category": "in_progress", "color": "#3A7A1C"},
+      {"name": "Attiva", "category": "in_progress", "color": "#3A7A1C"},
       {"name": "In dismissione", "category": "in_progress", "color": "#9A5200"},
       {"name": "Dismessa", "category": "done", "color": "#1F2937"}
     ],
-    "initial": "In produzione",
+    "initial": "Attiva",
     "transitions": [
       {"from": ["In progettazione"], "to": "In sviluppo", "label": "Avvia lo sviluppo"},
-      {"from": ["In sviluppo"], "to": "In produzione", "label": "Porta in produzione"},
-      {"from": ["In produzione"], "to": "In dismissione", "label": "Avvia la dismissione", "comment_required": true},
+      {"from": ["In sviluppo"], "to": "Attiva", "label": "Rendi attiva"},
+      {"from": ["Attiva"], "to": "In dismissione", "label": "Avvia la dismissione", "comment_required": true},
       {"from": ["In dismissione"], "to": "Dismessa", "label": "Dismetti"},
-      {"from": ["In dismissione"], "to": "In produzione", "label": "Annulla la dismissione"}
+      {"from": ["In dismissione"], "to": "Attiva", "label": "Annulla la dismissione"}
     ]
   }
 }

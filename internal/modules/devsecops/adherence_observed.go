@@ -280,8 +280,8 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select distinct on (r.service_id) r.service_id::text, r.released_at, r.version, en.name
-		from releases r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+	rows, err = tx.Query(ctx, `select distinct on (r.service_id) r.service_id::text, r.released_at, r.version, coalesce(en.name, '')
+		from releases r left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 		where r.service_id = any($1::uuid[]) order by r.service_id, r.released_at desc`, ids)
 	if err != nil {
 		return nil, err

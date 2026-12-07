@@ -27,7 +27,9 @@ type EnvMatrix struct {
 	Envs        []EnvColumn `json:"envs"`
 	Apps        []MatrixApp `json:"apps"`
 	HasBranches bool        `json:"has_branches"`
-	Truncated   bool        `json:"truncated"`
+	// HasPublished: almeno un servizio ha una versione pubblicata che non gira in nessun ambiente.
+	HasPublished bool `json:"has_published"`
+	Truncated    bool `json:"truncated"`
 	// NoData sono le applicazioni del catalogo (negli stessi filtri) senza deploy né analisi:
 	// non hanno righe nella matrice, ma chi guarda deve sapere che esistono.
 	NoData []MatrixAppRef `json:"no_data"`
@@ -60,6 +62,9 @@ type MatrixService struct {
 	Name     string                 `json:"name"`
 	Cells    map[string]*MatrixCell `json:"cells"`
 	Branches []BranchCell           `json:"branches"`
+	// Published è l'ultima versione pubblicata (rilascio senza ambiente), con le sue CVE: non vuol
+	// dire installata. Nil se il servizio non ne ha o se quella versione gira già in un ambiente.
+	Published *MatrixCell `json:"published"`
 }
 
 // MatrixCell è la versione che gira in un ambiente. Senza analisi di quella versione Analyzed è
@@ -167,6 +172,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name, coalesce(a.origin, 'internal')`+envServiceFrom+`
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
+		  or exists (select 1 from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id)
 		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
 		order by lower(ae.title) nulls last, lower(sv.name) limit `+strconv.Itoa(maxMatrixServices+1), args...)
 	if err != nil {
@@ -284,6 +290,45 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			cell.Failed = &FailedDeploy{Version: *failV, At: *failAt}
 		}
 		svc(sid).Cells[env] = &cell
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// L'ultima versione pubblicata che non gira da nessuna parte: Since è la data di pubblicazione.
+	rows, err = tx.Query(ctx, `
+		with pub as (
+			select distinct on (r.service_id) r.service_id, r.id, r.version, r.released_at from releases r
+			where r.service_id = any($1::uuid[]) and r.environment_id is null
+			order by r.service_id, r.released_at desc, r.id desc
+		), rep as (
+			select distinct on (pub.service_id, vr.scanner) pub.service_id, vr.id, vr.scanned_at
+			from pub join vuln_reports vr on vr.service_id = pub.service_id and lower(vr.version) = lower(pub.version)
+			order by pub.service_id, vr.scanner, vr.scanned_at desc
+		)
+		select pub.service_id::text, pub.version, pub.released_at, pub.id::text, max(rep.scanned_at),
+			count(distinct f.id) filter (where f.severity = 'critical'), count(distinct f.id) filter (where f.severity = 'high'),
+			count(distinct f.id) filter (where f.kev), count(distinct f.id) filter (where f.severity = 'critical' and f.fixed_in is not null)
+		from pub
+		left join rep on rep.service_id = pub.service_id
+		left join vuln_report_findings l on l.report_id = rep.id
+		left join findings f on f.id = l.finding_id and `+envOpenCond+`
+		group by 1, 2, 3, 4`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var p MatrixCell
+	_, err = pgx.ForEachRow(rows, []any{&sid, &p.Version, &p.Since, &p.ReleaseID, &p.ScannedAt, &p.Critical, &p.High, &p.KEV, &p.FixableCritical}, func() error {
+		for _, cell := range svc(sid).Cells {
+			if strings.EqualFold(cell.Version, p.Version) {
+				return nil
+			}
+		}
+		cell := p
+		cell.Analyzed = p.ScannedAt != nil
+		svc(sid).Published = &cell
+		out.HasPublished = true
 		return nil
 	})
 	if err != nil {

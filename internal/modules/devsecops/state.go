@@ -61,9 +61,10 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 		from deployments d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
 		left join lateral (
-			select r.id from releases r join environments re on re.tenant_id = r.tenant_id and re.id = r.environment_id and re.is_production
+			select r.id from releases r left join environments re on re.tenant_id = r.tenant_id and re.id = r.environment_id
 			where r.service_id = d.service_id and lower(r.version) = lower(d.version) and r.released_at <= $2
-			order by r.released_at desc limit 1) rr on d.release_id is null
+			  and (r.environment_id is null or re.is_production)
+			order by (r.environment_id is not null) desc, r.released_at desc limit 1) rr on d.release_id is null
 		where d.service_id = any($1) and d.status in ('succeeded', 'running') and d.started_at <= $2
 		order by d.service_id, d.started_at desc`, ids, at)
 	if err != nil {
@@ -84,9 +85,9 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 	}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select r.service_id::text, max(r.released_at) from releases r
+	rows, err = tx.Query(ctx, `select r.service_id::text, max(r.arrived_at) from release_arrivals r
 		join environments e on e.tenant_id = r.tenant_id and e.id = r.environment_id and e.is_production
-		where r.service_id = any($1) and r.released_at <= $2 group by 1`, ids, at)
+		where r.service_id = any($1) and r.arrived_at <= $2 group by 1`, ids, at)
 	if err != nil {
 		return nil, err
 	}

@@ -320,11 +320,11 @@ const certificationRoute = createRoute({
 });
 // Elenco dei rilasci (pipeline e pianificati) e «Pianifica un rilascio» (verifica per compiti).
 const ReleasesPage = lazyRouteComponent(() => import("./pages/Rilasci"), "ReleasesPage");
-const RELEASE_STATI = ["planned", "released", "production", "cancelled"];
+const RELEASE_STATI = ["planned", "published", "released", "production", "cancelled"];
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci",
-  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; app?: string } => {
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; app?: string } => {
     const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
     return {
       app: str(s.app),

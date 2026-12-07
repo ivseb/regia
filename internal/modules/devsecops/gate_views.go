@@ -167,7 +167,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	q := `select d.id::text, d.application_element_id::text, d.request_element_id::text, coalesce(sv.name, ''), d.environment, coalesce(d.version, ''),
 		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at,
-		coalesce((select r.id::text from releases r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+		coalesce((select r.release_id::text from release_arrivals r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			where r.service_id = d.service_id and lower(en.name) = lower(d.environment) and lower(r.version) = lower(d.version) limit 1), '')
 		from gate_decisions d left join members m on m.tenant_id = d.tenant_id and m.id = d.actor_member_id
 		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where true`

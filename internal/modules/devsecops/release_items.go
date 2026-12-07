@@ -255,7 +255,8 @@ func (s *Service) hideUnreadable(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // di questa versione nell'ambiente (o la data del rilascio, se precede); From è l'ultimo
 // deploy riuscito, o rilascio, di un'altra versione prima di To.
 func releaseWindow(ctx context.Context, tx pgx.Tx, releaseID string) (svcID string, w ReleaseWindow, err error) {
-	var envID, version string
+	var envID *string // nullo: versione pubblicata, la finestra si misura tra le versioni del servizio
+	var version string
 	var at time.Time
 	if err = tx.QueryRow(ctx, `select service_id::text, environment_id::text, version, released_at from releases where id = $1`, releaseID).
 		Scan(&svcID, &envID, &version, &at); err != nil {
@@ -280,7 +281,7 @@ func releaseWindow(ctx context.Context, tx pgx.Tx, releaseID string) (svcID stri
 			where d.service_id = $1 and d.environment_id = $2 and d.status = 'succeeded' and d.started_at < $3 and lower(d.version) <> lower($4)
 			union all
 			select r.released_at, r.version from releases r
-			where r.service_id = $1 and r.environment_id = $2 and r.released_at < $3 and lower(r.version) <> lower($4)
+			where r.service_id = $1 and ($2::uuid is null or r.environment_id = $2) and r.released_at < $3 and lower(r.version) <> lower($4)
 		) x order by x.at desc limit 1`, svcID, envID, w.To, version).Scan(&prevAt, &prevVer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return svcID, w, nil
@@ -383,7 +384,8 @@ func productionOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*Ele
 		join services sv on sv.tenant_id = app_tenant() and sv.id = l.service_id
 		left join lateral (
 			select x.version, x.at, x.release_id from (
-				select d.version, d.started_at as at, d.release_id::text as release_id, 0 as pri from deployments d
+				select d.version, d.started_at as at, coalesce(d.release_id, (select r.id from releases r where r.service_id = d.service_id
+					and r.environment_id is null and lower(r.version) = lower(d.version)))::text as release_id, 0 as pri from deployments d
 				join environments en on en.tenant_id = d.tenant_id and en.id = d.environment_id and en.is_production
 				where d.service_id = l.service_id and d.status = 'succeeded' and d.started_at >= l.last_at
 				union all

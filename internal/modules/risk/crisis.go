@@ -154,11 +154,11 @@ func (s *Service) Crisis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			return nil, err
 		}
 		var rel CrisisRelease
-		err = tx.QueryRow(ctx, `select r.version, sv.name, en.name, en.is_production, r.released_at
-			from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+		err = tx.QueryRow(ctx, `select r.version, sv.name, en.name, en.is_production, r.arrived_at
+			from release_arrivals r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-			where sv.application_element_id = $1 and r.released_at <= $2
-			order by en.is_production desc, r.released_at desc limit 1`, imp.ID, now).Scan(&rel.Version, &rel.Service, &rel.Environment, &rel.Production, &rel.At)
+			where sv.application_element_id = $1 and r.arrived_at <= $2
+			order by en.is_production desc, r.arrived_at desc limit 1`, imp.ID, now).Scan(&rel.Version, &rel.Service, &rel.Environment, &rel.Production, &rel.At)
 		if err == nil {
 			rel.Suspect = rel.Production && !rel.At.After(iv.DetectedAt.Add(time.Hour)) && rel.At.After(iv.DetectedAt.Add(-suspectHoursBefore*time.Hour))
 			a.LastRelease = &rel
@@ -286,13 +286,13 @@ func (s *Service) crisisTimeline(ctx context.Context, tx pgx.Tx, iv *IncidentVie
 		ids = append(ids, a.Ref.ID)
 	}
 	if len(ids) > 0 {
-		rows, err := tx.Query(ctx, `select r.released_at, e.title, coalesce(e.ref, ''), r.version, en.name
-			from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+		rows, err := tx.Query(ctx, `select r.arrived_at, e.title, coalesce(e.ref, ''), r.version, en.name
+			from release_arrivals r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			join elements e on e.tenant_id = sv.tenant_id and e.id = sv.application_element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where sv.application_element_id = any($1::uuid[]) and en.is_production
-			  and r.released_at between $2 and $3 order by r.released_at`, ids, iv.DetectedAt.Add(-72*time.Hour), now)
+			  and r.arrived_at between $2 and $3 order by r.arrived_at`, ids, iv.DetectedAt.Add(-72*time.Hour), now)
 		if err != nil {
 			return nil, err
 		}

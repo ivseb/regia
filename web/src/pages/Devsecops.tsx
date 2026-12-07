@@ -4,6 +4,7 @@
 // - DevsecopsPage: /devsecops, il portafoglio;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
+import { nomeAmbiente } from "../ambienti";
 import { useNorme } from "../norme";
 import { EtichettaCritica } from "../EtichettaCritica";
 import { EntitySelect, Select } from "../select";
@@ -393,7 +394,7 @@ function History({ id }: { id: string }) {
       {rels.map((r) => (
         <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b border-hair py-1.5 last:border-b-0 sm:grid-cols-[110px_90px_minmax(0,1fr)_auto]">
           <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular" title={tr("rilasci.apri_rilascio")}>{r.version}</Link>
-          <span className={r.production ? "font-semibold" : "text-muted"}>{r.environment}</span>
+          <span className={r.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
           <span className="col-span-2 text-muted sm:col-span-1">
             {when(r.at)}
             {r.approved_by ? tr("governance.devsecops.approvato_da_2", { approved_by: r.approved_by }) : ""}
@@ -502,7 +503,7 @@ function Changes({ groups }: { groups: ChangeGroup[] }) {
                 <li key={r.id} className="flex flex-wrap gap-x-2">
                   <span className="font-medium">{r.service}</span>
                   <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular" title={tr("rilasci.apri_rilascio")}>{r.version}</Link>
-                  <span className={r.production ? "" : "text-muted"}>{r.environment}</span>
+                  <span className={r.production ? "" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
                   <span className="text-muted tabular">{when(r.at)}</span>
                   {r.approved_by && <span className="text-muted">{tr("governance.devsecops.approvato_da", { approved_by: r.approved_by })}</span>}
                 </li>
@@ -706,7 +707,7 @@ function LatestReleases({ rels, enterprise }: { rels: Release[]; enterprise: boo
             <span className="min-w-0">
               <span className="font-medium">{r.service}</span>{" "}
               <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono text-[12.5px] tabular" title={tr("rilasci.apri_rilascio")}>{r.version}</Link>
-              <span className={`ml-2 text-[12px] ${r.production ? "font-semibold" : "text-muted"}`}>{r.environment}</span>
+              <span className={`ml-2 text-[12px] ${r.production ? "font-semibold" : "text-muted"}`}>{nomeAmbiente(r.environment)}</span>
               {r.application && <span className="block text-[12px] text-muted">{r.application}</span>}
             </span>
             <span className="text-right text-[12px] text-muted tabular md:order-last">{ago(r.at)}</span>

@@ -353,7 +353,7 @@ function IntegrationForm({ it, data, onSaved, onCancel }: { it?: GTIntegration; 
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1.5">
           <span className="label">{t("altro.gitea.env")}</span>
-          <input className="field font-mono" placeholder="prod" /* i18n-ok: valore d'esempio */ value={env} aria-invalid={bad("release_environment")} onChange={(e) => setEnv(e.target.value)} />
+          <input className="field font-mono" placeholder={t("ambienti.pubblicata.campo_vuoto")} title={t("ambienti.pubblicata.campo_aiuto")} value={env} aria-invalid={bad("release_environment")} onChange={(e) => setEnv(e.target.value)} />
         </label>
       </div>
       <label className="flex flex-col gap-1.5">
@@ -986,7 +986,7 @@ function PreviewResult({ p }: { p: Preview }) {
         <dl className="m-0">
           <KV label="Release">
             <Trans
-              k="altro.gitea.releaseLine"
+              k={r.environment ? "altro.gitea.releaseLine" : "ambienti.pubblicata.connettore"}
               params={{ environment: r.environment, date: dateTime(r.at) }}
               slots={{ tag: <span className="font-mono">{p.release_tag}</span>, version: <span className="font-mono">{r.version}</span> }}
             />

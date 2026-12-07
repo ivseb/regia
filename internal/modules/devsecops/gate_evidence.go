@@ -151,11 +151,16 @@ func (s *Service) releaseEvidence(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	sum := sha256.Sum256([]byte(strings.Join(names, ",")))
 	ref := "release:" + releaseID + ":" + hex.EncodeToString(sum[:4])
-	summary := fmt.Sprintf("Il rilascio %s %s in %s del %s ha superato in modalità block i controlli: %s.", service, version, env, at.Format("02/01/2006"), strings.Join(names, ", "))
+	where := "in " + env
+	if env == "" {
+		// Versione pubblicata: se poi lo stesso rilascio dichiara un ambiente, quella è un'altra evidenza.
+		ref, where = ref+":pub", "(pubblicata)"
+	}
+	summary := fmt.Sprintf("Il rilascio %s %s %s del %s ha superato in modalità block i controlli: %s.", service, version, where, at.Format("02/01/2006"), strings.Join(names, ", "))
 	if change != "" {
 		summary += " Change " + change + "."
 	}
-	title := fmt.Sprintf("Rilascio %s %s in %s: controlli superati", service, version, env)
+	title := fmt.Sprintf("Rilascio %s %s %s: controlli superati", service, version, where)
 	if err := s.recordEvidence(ctx, tx, actor, CollectorRelease, ref, title, summary, cleanURL(releaseURL), appKey, at, all); err != nil {
 		return nil, err
 	}

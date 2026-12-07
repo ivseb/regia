@@ -351,7 +351,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 			coalesce(sv.name, ''), g.environment, coalesce(g.version, ''), g.outcome, g.overridden, g.created_at
 		from gate_decisions g left join services sv on sv.tenant_id = g.tenant_id and sv.id = g.service_id
 		where upper(g.change_number) = any($1)
-		   or exists (select 1 from releases r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+		   or exists (select 1 from releases r join release_arrivals ra on ra.release_id = r.id join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id
 		              where r.change_id = $2 and r.service_id = g.service_id and lower(r.version) = lower(g.version) and lower(en.name) = lower(g.environment))
 		order by coalesce(sv.name, ''), g.environment, coalesce(g.version, ''), g.created_at desc`,
 		append([]string{ch.Number}, ch.Aliases...), ch.ID)

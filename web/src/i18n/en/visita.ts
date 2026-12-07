@@ -53,7 +53,7 @@ export default {
   "visita.step.codice.who": "developers, and anyone who wants to know whether something is already in production.",
 
   "visita.step.rilascio.title": "The release",
-  "visita.step.rilascio.body": "A release is a version of a service that reached production. It gathers the stories and bugs it contains, and the notes are written from those items.",
+  "visita.step.rilascio.body": "A release is a version of a service: published, or already installed in an environment. It gathers the stories and bugs it contains, and the notes are written from those items.",
   "visita.step.rilascio.who": "the teams and whoever manages releases.",
 
   "visita.step.vulnerabilita.title": "Vulnerabilities",

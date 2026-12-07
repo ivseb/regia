@@ -4,6 +4,7 @@
 // - Application360: la vista unica dell'applicazione, con ciò che richiede azione in cima e un riquadro per
 //   area che porta al dettaglio.
 // Una richiesta sola per sintesi (schedaApi.ts): i numeri vengono dalle funzioni delle pagine che li mostrano.
+import { nomeAmbiente } from "../ambienti";
 import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -452,7 +453,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
           <ul className="m-0 flex list-none flex-col p-0">
             {r.latest.map((x, i) => (
               <li key={`${x.service}-${x.version}-${i}`} className="flex flex-col border-b border-hair py-1.5">
-                <span className="break-words">{t("scheda.app.releaseLine", { service: x.service, version: x.version, env: x.environment })}</span>
+                <span className="break-words">{t("scheda.app.releaseLine", { service: x.service, version: x.version, env: nomeAmbiente(x.environment) })}</span>
                 <span className="text-[12.5px] text-muted">
                   {ago(x.at)}
                   {x.request_key && <> · {t("scheda.app.releaseRequest", { key: x.request_key })}</>}

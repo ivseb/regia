@@ -39,7 +39,8 @@ type Definition struct {
 
 // ReleaseSpec dice come leggere le Release di GitHub.
 type ReleaseSpec struct {
-	// Environment è l'ambiente dei rilasci quando il registro non lo dice (default "prod").
+	// Environment è l'ambiente dei rilasci quando il registro non lo dice: va indicato solo se
+	// pubblicare una Release vuol dire installarla lì. Vuoto: la Release è una versione pubblicata.
 	Environment string `json:"environment,omitempty"`
 	// TagPrefix si toglie dal tag per ottenere la versione (es. "v": v1.4.0 → 1.4.0).
 	TagPrefix string `json:"tag_prefix,omitempty"`

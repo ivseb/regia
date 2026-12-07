@@ -67,7 +67,7 @@ The work has four moves: register the gateway, declare its dependencies, read th
 - Where: The "Create" button.
 - What: The form closes and the gateway's row appears in the table.
 - Why: The catalogue is the single source: from now on the application can be linked.
-- After: The application gets a key assigned by the system and the stage "In produzione"; it has no team and no links yet.
+- After: The application gets a key assigned by the system and the stage "Attiva"; it has no team and no links yet.
 
 ### 2. The dependencies
 

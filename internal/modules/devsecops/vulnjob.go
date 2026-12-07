@@ -58,6 +58,9 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 				"avvisi_eccezioni", rep.ExceptionNotices, "notifiche", rep.Notifications, "vulnerabilita", rep.Findings, "senza_destinatari", rep.NoRecipients, "triage_scaduti", rep.StatementsEnded)
 		}
 	}
+	if err := s.RealignUndeployed(ctx, d); err != nil {
+		log.Warn("vulnerabilità dei servizi fuori produzione", "errore", err)
+	}
 	run()
 	t := time.NewTicker(interval)
 	defer t.Stop()
@@ -69,6 +72,40 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 			run()
 		}
 	}
+}
+
+// RealignUndeployed riallinea una volta, all'avvio, le vulnerabilità dei servizi che non sono in
+// produzione: la versione seguita può essere cambiata con un aggiornamento di Regia (le versioni
+// pubblicate non sono più «in produzione»), senza che sia arrivato nessun dato nuovo.
+func (s *Service) RealignUndeployed(ctx context.Context, d *db.DB) error {
+	rows, err := d.Owner.Query(ctx, `select s.tenant_id::text, s.id::text from services s
+		where s.archived_at is null and exists (select 1 from findings f where f.tenant_id = s.tenant_id and f.service_id = s.id)
+		  and not exists (select 1 from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
+		    where d.tenant_id = s.tenant_id and d.service_id = s.id and d.status in ('succeeded', 'running'))
+		order by 1, 2`)
+	if err != nil {
+		return err
+	}
+	byTenant := map[string][]string{}
+	var tenant, service string
+	if _, err := pgx.ForEachRow(rows, []any{&tenant, &service}, func() error {
+		byTenant[tenant] = append(byTenant[tenant], service)
+		return nil
+	}); err != nil {
+		return err
+	}
+	var errs []error
+	for t, ids := range byTenant {
+		errs = append(errs, d.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
+			for _, id := range ids {
+				if err := s.refreshFindings(ctx, tx, id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}))
+	}
+	return errors.Join(errs...)
 }
 
 // CheckVulnerabilities controlla tutti i tenant (l'elenco passa dal ruolo di piattaforma, il

@@ -22,7 +22,7 @@ export default {
   "help.term.ciclo": "A test cycle is a round of tests on an application, a version and an environment: who runs which cases and with what result.",
   "help.term.gate": "A gate is a check that says whether you can move on: the gate of a project stage or the gate before production.",
   "help.term.change": "The change is the authorized change to production, with its number (for example in ServiceNow). It gathers the releases that deliver it.",
-  "help.term.rilascio": "A release is a version of a service that reached production, with the stories and bugs it contains.",
+  "help.term.rilascio": "A release is a version of a service, with the stories and bugs it contains. It may be just published or already installed in an environment: deployments say which.",
   "help.term.certificazione": "Certification is the document with the evidence for a change: what was released, the tests, the security checks and the gate.",
   "help.term.baseline": "The baseline is the approved plan, frozen on a given date: date and cost shifts are measured from it.",
   "help.term.sal": "A progress claim is the supplier's statement of how much work is done: whoever decides on the project accepts or rejects it, and payment follows.",

@@ -149,7 +149,7 @@ type ReleaseRow struct {
 	Space        string     `json:"space"`
 	Environment  string     `json:"environment"`
 	Production   bool       `json:"production"`
-	Status       string     `json:"status"` // planned | released | production | cancelled
+	Status       string     `json:"status"` // planned | published | released | production | cancelled
 	At           *time.Time `json:"at"`
 	PlannedFor   *string    `json:"planned_for"`
 	ChangeNumber *string    `json:"change_number"`
@@ -160,6 +160,9 @@ type ReleaseRow struct {
 	// Current: è la versione che gira adesso (l'ultima del servizio in quell'ambiente). Le
 	// versioni superate da una più recente restano «released», non «production».
 	Current bool `json:"current"`
+	// RunningIn: per una versione pubblicata (senza un ambiente suo), gli ambienti dove gira adesso.
+	// Vuoto: non risulta installata.
+	RunningIn []string `json:"running_in"`
 }
 
 // ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
@@ -200,7 +203,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		return nil, engine.ErrForbidden
 	}
 	switch f.Status {
-	case "", "planned", "released", "production", "cancelled":
+	case "", "planned", "published", "released", "production", "cancelled":
 	default:
 		return nil, engine.InvalidValue("status", "stato sconosciuto: %s", f.Status)
 	}
@@ -210,17 +213,23 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	rows, err := tx.Query(ctx, `with x as (
 			select 'release' as kind, r.id::text as id, r.version, sv.name as service, coalesce(ap.title, '') as application, coalesce(xa.code, '') as app_code,
-				coalesce(ap.ref, '') as app_key, '' as space, en.name as environment, en.is_production as production,
-				case when en.is_production and cur.is_current then 'production' else 'released' end as status, r.released_at as at, to_char(p.planned_for, 'YYYY-MM-DD') as planned_for,
+				coalesce(ap.ref, '') as app_key, '' as space, coalesce(en.name, '') as environment, coalesce(en.is_production, pub.production, false) as production,
+				case when r.environment_id is null then case when pub.production then 'production' else 'published' end
+				     when en.is_production and cur.is_current then 'production' else 'released' end as status, r.released_at as at, to_char(p.planned_for, 'YYYY-MM-DD') as planned_for,
 				c.number as change_number, re.ref as request_key, re.title as request_title, p.id::text as plan_id,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and (mi.release_id = r.id or mi.plan_id = p.id)) as manual_items,
-				r.released_at as sort_at, cur.is_current as is_cur
+				r.released_at as sort_at, case when r.environment_id is null then coalesce(cardinality(pub.envs), 0) > 0 else cur.is_current end as is_cur,
+				coalesce(pub.envs, '{}') as running_in
 			from releases r
 			cross join lateral (select not exists (
-				select 1 from releases r2 where r2.tenant_id = r.tenant_id and r2.service_id = r.service_id and r2.environment_id = r.environment_id
+				select 1 from releases r2 where r2.tenant_id = r.tenant_id and r2.service_id = r.service_id and r2.environment_id is not distinct from r.environment_id
 				  and (r2.released_at, r2.id) > (r.released_at, r.id)) as is_current) cur
+			-- Una versione pubblicata non ha un ambiente suo: gira dove un deploy l'ha messa e nessuno l'ha sostituita.
+			left join lateral (select array_agg(run.name order by run.ordinal, run.name) as envs, bool_or(run.is_production) as production
+				from (`+envRunningSQL("d.service_id = r.service_id")+`) run
+				where r.environment_id is null and lower(run.version) = lower(r.version)) pub on true
 			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id and ap.deleted_at is null
 			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 			left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
@@ -234,7 +243,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 				p.status, null::timestamptz, to_char(p.planned_for, 'YYYY-MM-DD'),
 				c.number, re.ref, re.title, p.id::text,
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
-				coalesce(p.planned_for::timestamptz, p.created_at), false
+				coalesce(p.planned_for::timestamptz, p.created_at), false, '{}'::text[]
 			from release_plans p
 			left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
 			left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
@@ -248,10 +257,10 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			where p.release_id is null
 		)
 		select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
-			change_number, request_key, request_title, plan_id, manual_items, is_cur
+			change_number, request_key, request_title, plan_id, manual_items, is_cur, running_in
 		from x
 		where ($1 = '' or strpos(upper(coalesce(change_number, '')), upper($1)) > 0 or upper(coalesce(request_key, '')) = upper($1))
-		  and ($2 = '' or lower(environment) = lower($2))
+		  and ($2 = '' or lower(environment) = lower($2) or $2 in (select lower(n) from unnest(running_in) n))
 		  and (($3 = '' and status <> 'cancelled') or status = $3)
 		  and ($4 = '' or upper(app_key) = upper($4) or lower(app_code) = lower($4))
 		order by (status = 'planned') desc, sort_at desc nulls last, version
@@ -262,7 +271,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseRow, error) {
 		var x ReleaseRow
 		err := r.Scan(&x.Kind, &x.ID, &x.Version, &x.Service, &x.Application, &x.AppCode, &x.AppKey, &x.Space, &x.Environment, &x.Production,
-			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems, &x.Current)
+			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems, &x.Current, &x.RunningIn)
 		if x.At != nil {
 			t := x.At.UTC()
 			x.At = &t
@@ -483,11 +492,11 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	var relID string
 	err = tx.QueryRow(ctx, `select r.id::text from releases r
 		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-		join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-		where lower(r.version) = lower($1) and lower(en.name) = $2
+		left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+		where lower(r.version) = lower($1) and (r.environment_id is null or lower(en.name) = $2)
 		  and (r.service_id::text = $3 or ($3 = '' and $4 <> '' and sv.application_element_id::text = $4) or ($5 <> '' and r.change_id::text = $5))
 		  and not exists (select 1 from release_plans p where p.release_id = r.id)
-		order by r.released_at desc limit 1`, version, env, svcID, appID, changeID).Scan(&relID)
+		order by (r.environment_id is not null) desc, r.released_at desc limit 1`, version, env, svcID, appID, changeID).Scan(&relID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -500,7 +509,7 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 // matchPlan aggancia al rilascio appena ricevuto dalla pipeline il rilascio pianificato con la
-// stessa versione e lo stesso ambiente (o senza ambiente), per lo stesso servizio, la stessa
+// stessa versione e lo stesso ambiente (o senza ambiente, da una parte o dall'altra), per lo stesso servizio, la stessa
 // applicazione o lo stesso change. Se il rilascio ha già un piano, ne riallinea solo il change.
 func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, releaseID string) error {
 	var planID string
@@ -511,9 +520,9 @@ func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if planID == "" {
 		err = tx.QueryRow(ctx, `select p.id::text from releases r
 			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			join release_plans p on p.tenant_id = r.tenant_id and p.status = 'planned' and p.release_id is null
-			 and lower(p.version) = lower(r.version) and (p.environment is null or p.environment = lower(en.name))
+			 and lower(p.version) = lower(r.version) and (p.environment is null or r.environment_id is null or p.environment = lower(en.name))
 			 and (p.service_id = r.service_id or (p.service_id is null and p.application_id = sv.application_element_id)
 			      or (p.change_id is not null and p.change_id = r.change_id))
 			where r.id = $1

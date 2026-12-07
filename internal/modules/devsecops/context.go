@@ -116,9 +116,9 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	}
 	if len(out.Services) > 0 {
 		var rel ContextRelease
-		err = tx.QueryRow(ctx, `select r.id::text, sv.name, r.version, en.name, en.is_production, r.released_at
+		err = tx.QueryRow(ctx, `select r.id::text, sv.name, r.version, coalesce(en.name, ''), coalesce(en.is_production, false), r.released_at
 			from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			where sv.archived_at is null and sv.application_element_id = $1 order by r.released_at desc, r.id limit 1`, id).
 			Scan(&rel.ID, &rel.Service, &rel.Version, &rel.Environment, &rel.Production, &rel.At)
 		switch {

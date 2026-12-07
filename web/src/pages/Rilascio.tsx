@@ -7,6 +7,7 @@
 // manager (stesso indirizzo, id del piano), da dove arriva il rilascio (chi l'ha portato in
 // produzione, il link all'esecuzione e al change esterno, cosa è solo dichiarato dalla pipeline) e
 // permette al release manager di aggiungere e togliere elementi a mano, con il motivo.
+import { nomeAmbiente } from "../ambienti";
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -190,7 +191,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
     <section className="flex max-w-3xl flex-col gap-1 border-l-2 border-rule pl-3 text-[13px]" aria-label={t("ondata.rilasci.provenienza.titolo")} data-testid="provenienza-rilascio">
       <p className="m-0 font-semibold">{t("ondata.rilasci.provenienza.titolo")}</p>
       <p className="m-0">
-        {t("ondata.rilasci.provenienza.pipeline", { ambiente: r.environment, data: date(r.at) })}
+        {r.environment ? t("ondata.rilasci.provenienza.pipeline", { ambiente: r.environment, data: date(r.at) }) : t("ambienti.pubblicata.provenienza", { data: date(r.at) })}
         {r.received_by ? ` ${t("ondata.rilasci.provenienza.inviato_da", { nome: r.received_by })}` : ""}
       </p>
       {(r.release_url || r.pull_request || d.change_url) && (
@@ -242,7 +243,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
     <>
       <section className="flex flex-col gap-1.5" aria-label={t("rilasci.dettagli")}>
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]">
-          <span className={r.production ? "font-semibold" : "text-muted"}>{r.environment}</span>
+          <span className={r.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
           <span className="tabular">{date(r.at)}</span>
           {r.application && <span className="text-muted">{r.application}</span>}
         </p>

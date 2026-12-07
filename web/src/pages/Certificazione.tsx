@@ -4,6 +4,7 @@
 // congela un'istantanea numerata con impronta SHA-256 (?versione=N la mostra).
 // Stampa: il documento sta anche in #print-root (print.css nasconde il resto della pagina),
 // così vale sia il pulsante sia ⌘P; in stampa niente pulsanti né selettore, due colonne compatte.
+import { nomeAmbiente } from "../ambienti";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -411,7 +412,7 @@ function ReleasesSection({ c }: { c: Certification }) {
             <td className="py-1 pr-2 break-words">
               <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular" title={t("rilasci.certificazione.rilasci.apri")}>{r.version}</Link>
             </td>
-            <td className={`py-1 pr-2 break-words ${r.production ? "font-semibold" : "text-muted"}`}>{r.environment}</td>
+            <td className={`py-1 pr-2 break-words ${r.production ? "font-semibold" : "text-muted"}`}>{nomeAmbiente(r.environment)}</td>
             <td className="py-1 tabular">{fmtDate(r.at)}</td>
           </tr>
         ))}
@@ -646,7 +647,7 @@ function SecuritySection({ c }: { c: Certification }) {
       {c.security.map((s, i) => (
         <li key={i} className="flex min-w-0 flex-col border-b border-hair py-1">
           <span className="min-w-0 break-words">
-            {s.service} <span className="font-mono">{s.version}</span> <span className="text-muted">· {s.environment}</span>
+            {s.service} <span className="font-mono">{s.version}</span> <span className="text-muted">· {nomeAmbiente(s.environment)}</span>
           </span>
           {s.cves ? (
             <span className={`font-mono text-[0.9em] tabular ${s.cves.critical > 0 ? "text-danger" : s.cves.high > 0 ? "text-flag" : ""}`}>

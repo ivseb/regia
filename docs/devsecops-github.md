@@ -71,7 +71,7 @@ Con una GitHub App Regia elenca i repository **dall'installazione**: vede esatta
 | Repository GitOps | `org/nome` del repository con `envs/<ambiente>/`; se vuoto valgono quelli del profilo |
 | Intervallo | ogni quanti minuti leggere (da 5 a 1440, predefinito 30) |
 | Controllo verdetto | il check run che decide l'esito di un commit (es. `Verdict`, anche come `ci / Verdict`); se vuoto vale quello del profilo, e senza nessuno conta l'insieme dei controlli |
-| Ambiente dei rilasci | l'ambiente delle Release quando il registro non lo dice (predefinito `prod`) |
+| Ambiente dei rilasci | l'ambiente delle Release quando il registro non lo dice (vuoto: la versione risulta solo pubblicata, e dove gira lo dicono i deploy) |
 | Autori degli aggiornamenti | in *Rete, certificati e webhook*. Le pull request di `renovate[bot]` e `dependabot[bot]` si leggono sempre come aggiornamenti delle dipendenze; qui si aggiungono altri autori (uno per riga), per esempio l'utente di un Renovate self-hosted (§9) |
 
 **Token fine-grained e controlli.** GitHub non offre il permesso «Checks» ai token fine-grained: sui repository privati la lettura dei check run risponde 403. Regia allora ripiega sugli esiti delle GitHub Actions del commit (permesso «Actions» in lettura) e, se mancano anche quelli, sugli stati del commit («Commit statuses» in lettura). La sincronizzazione lo segnala come avviso, non come errore, e la prova di connessione lo dice prima, provando un repository associato.

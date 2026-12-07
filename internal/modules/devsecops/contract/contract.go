@@ -65,14 +65,15 @@ type VulnSummary struct {
 	FixableHigh     int `json:"fixable_high"`
 }
 
-// Release è il registro di un rilascio in un ambiente (di solito la produzione).
+// Release è il registro di un rilascio: in un ambiente, se Environment c'è, altrimenti una versione
+// pubblicata di cui non si sa dove gira.
 type Release struct {
 	Service       Service       `json:"service"`
 	Version       string        `json:"version"`
 	Commit        string        `json:"commit,omitempty"`
 	Image         string        `json:"image,omitempty"`
-	Digest        string        `json:"digest,omitempty"` // sha256:… dell'artefatto rilasciato
-	Environment   string        `json:"environment"`      // es. prod
+	Digest        string        `json:"digest,omitempty"`      // sha256:… dell'artefatto rilasciato
+	Environment   string        `json:"environment,omitempty"` // es. prod; vuoto: solo pubblicata
 	ChangeNumber  string        `json:"change_number,omitempty"`
 	ChangeTitle   string        `json:"change_title,omitempty"`
 	RequestedBy   string        `json:"requested_by,omitempty"`

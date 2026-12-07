@@ -511,7 +511,8 @@ func normSummary(v *contract.VulnSummary) *contract.VulnSummary {
 }
 
 // IngestRelease salva un rilascio (uno per servizio, ambiente e versione), crea il suo
-// deploy, collega il change alla richiesta e verifica i requisiti da evidenza.
+// deploy, collega il change alla richiesta e verifica i requisiti da evidenza. Senza ambiente è
+// una versione pubblicata: niente deploy, perché nessuno ha detto dove gira.
 func (s *Service) IngestRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) error {
 	_, err := s.ingestRelease(ctx, tx, actor, r)
 	return err
@@ -537,9 +538,12 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
 		return nil, err
 	}
-	envID, prod, err := ensureEnv(ctx, tx, r.Environment, st)
-	if err != nil {
-		return nil, err
+	var envID string
+	var prod bool
+	if normEnv(r.Environment) != "" {
+		if envID, prod, err = ensureEnv(ctx, tx, r.Environment, st); err != nil {
+			return nil, err
+		}
 	}
 	at := r.At
 	if at.IsZero() {
@@ -553,15 +557,25 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	hash := hex.EncodeToString(sum[:])
 
 	rc := &Receipt{Kind: "release", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Production: prod}
-	_ = tx.QueryRow(ctx, "select name from environments where id = $1", envID).Scan(&rc.Environment)
+	where := "pubblicata"
+	if envID != "" {
+		_ = tx.QueryRow(ctx, "select name from environments where id = $1", envID).Scan(&rc.Environment)
+		where = "in " + rc.Environment
+	}
 	var existing, oldHash string
-	err = tx.QueryRow(ctx, "select id::text, payload_sha256 from releases where service_id = $1 and environment_id = $2 and lower(version) = lower($3)",
-		ref.ID, envID, version).Scan(&existing, &oldHash)
+	var known bool
+	// Una versione sta in una riga sola finché si può: il primo rilascio che dice l'ambiente prende la
+	// riga della versione pubblicata, e una pubblicazione non si aggiunge a un rilascio che l'ambiente
+	// ce l'ha già (known: non c'è niente da cambiare).
+	err = tx.QueryRow(ctx, `select id::text, payload_sha256, $2::uuid is null and environment_id is not null from releases
+		where service_id = $1 and lower(version) = lower($3) and ($2::uuid is null or environment_id = $2 or environment_id is null)
+		order by (environment_id is not distinct from $2::uuid) desc, released_at desc, id limit 1`,
+		ref.ID, nullable(envID), version).Scan(&existing, &oldHash, &known)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	if existing != "" && oldHash == hash {
-		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s in %s: già ricevuto, nessuna modifica", ref.Name, version, rc.Environment)
+	if existing != "" && (oldHash == hash || known) {
+		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s %s: già ricevuto, nessuna modifica", ref.Name, version, where)
 		_ = tx.QueryRow(ctx, `select coalesce(c.number, ''), coalesce(e.ref, '') from releases r
 			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
 			left join elements e on e.tenant_id = c.tenant_id and e.id = c.request_element_id
@@ -592,7 +606,7 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if r.CVEsAtRelease != nil {
 		cves, _ = json.Marshal(r.CVEsAtRelease)
 	}
-	args := []any{ref.ID, envID, version, nullable(clip(r.Commit, 80)), nullable(clip(r.Image, 500)), nullable(clip(r.Digest, 200)),
+	args := []any{ref.ID, nullable(envID), version, nullable(clip(r.Commit, 80)), nullable(clip(r.Image, 500)), nullable(clip(r.Digest, 200)),
 		nullable(changeID), nullable(normChange(r.ChangeNumber)), nullable(clip(r.RequestedBy, 200)), nullable(clip(r.ApprovedBy, 200)), r.ApprovedAt,
 		nullable(cleanURL(r.PullRequest)), nullable(cleanURL(r.ReleaseURL)), r.At, cves, rawChecks, nullable(checksSource), hash}
 	// received_by: il membro del token che ha inviato il rilascio (migrazione 0190).
@@ -603,10 +617,10 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 			requested_by, approved_by, approved_at, pull_request, release_url, released_at, cves_at_release, checks, checks_source, payload_sha256, received_by)
 			values (app_tenant(), $19, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $20)`, append(args, existing, nullable(actor.MemberID))...)
 	} else {
-		_, err = tx.Exec(ctx, `update releases set version = $3, commit = $4, image = $5, digest = $6, change_id = $7, change_number = $8,
+		_, err = tx.Exec(ctx, `update releases set environment_id = $2, version = $3, commit = $4, image = $5, digest = $6, change_id = $7, change_number = $8,
 			requested_by = $9, approved_by = $10, approved_at = $11, pull_request = $12, release_url = $13, released_at = $14,
 			cves_at_release = $15, checks = $16, checks_source = $17, payload_sha256 = $18, received_by = $20, updated_at = now()
-			where id = $19 and service_id = $1 and environment_id = $2`, append(args, existing, nullable(actor.MemberID))...)
+			where id = $19 and service_id = $1`, append(args, existing, nullable(actor.MemberID))...)
 	}
 	if err != nil {
 		return nil, err
@@ -625,8 +639,10 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		changeID, requestID = deref(planChange), deref(planReq)
 	}
-	// Il rilascio è anche un deploy riuscito nel suo ambiente.
-	if _, err := tx.Exec(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
+	// Il rilascio in un ambiente è anche un deploy riuscito lì; una versione pubblicata no.
+	if envID == "" {
+		// niente deploy
+	} else if _, err := tx.Exec(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
 		external_ref, service_id, digest, source, release_id)
 		values (app_tenant(), $1, $2, $3, $4, 'succeeded', $5, $5, $6, $7, $8, 'release', $9)
 		on conflict (tenant_id, service_id, external_ref) where service_id is not null and external_ref is not null
@@ -649,7 +665,7 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release", "release", existing, map[string]any{"service": ref.ID, "environment": envID,
+	if err := auditEvent(ctx, tx, actor, "devsecops.release", "release", existing, map[string]any{"service": ref.ID, "environment": nullable(envID),
 		"change": changeID, "request": requestID, "created": rc.Created, "checks": len(checks)}); err != nil {
 		return nil, err
 	}
@@ -657,8 +673,8 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if s.req != nil && ref.AppID != "" {
 		passed := evidenceKeys(checks, r.CVEsAtRelease)
 		if len(passed) > 0 {
-			note := fmt.Sprintf("Rilascio %s %s in %s del %s: controlli in modalità block superati (%s).",
-				ref.Name, version, rc.Environment, r.At.Format("02/01/2006"), strings.Join(blockPassed(checks), ", "))
+			note := fmt.Sprintf("Rilascio %s %s %s del %s: controlli in modalità block superati (%s).",
+				ref.Name, version, where, r.At.Format("02/01/2006"), strings.Join(blockPassed(checks), ", "))
 			if rc.Change != "" {
 				note += " Change " + rc.Change + "."
 			}
@@ -676,7 +692,7 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	rc.Summary = fmt.Sprintf("%s %s in %s", ref.Name, version, rc.Environment)
+	rc.Summary = fmt.Sprintf("%s %s %s", ref.Name, version, where)
 	if ref.AppID == "" {
 		rc.Warnings = append(rc.Warnings, "servizio non associato a un'applicazione del catalogo: indicare service.application o associarlo da Configurazione → DevSecOps")
 	}
@@ -835,7 +851,30 @@ func prodVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time)
 	return v, err
 }
 
-// refreshFindings allinea lo stato dei finding del servizio alla versione in produzione:
+// trackedVersion è la versione su cui si seguono le vulnerabilità del servizio: quella in
+// produzione; se non è in produzione, quella che gira nell'ambiente più vicino; se non risulta
+// installato da nessuna parte, l'ultima pubblicata; se non ha mai pubblicato, l'ultima analizzata
+// (non di un ramo). Un'applicazione che si distribuisce soltanto ha comunque vulnerabilità da
+// correggere, e si chiudono con la versione nuova.
+func trackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time) (string, error) {
+	v, err := prodVersion(ctx, tx, serviceID, at)
+	if err != nil || v != "" {
+		return v, err
+	}
+	err = tx.QueryRow(ctx, `select version from (
+			(select run.version, 0 as pri from (`+envRunningSQL("d.service_id = $1")+`) run order by run.ordinal desc, run.started_at desc limit 1)
+			union all
+			(select r.version, 1 from releases r where r.service_id = $1 and r.released_at <= $2 order by r.released_at desc, r.id desc limit 1)
+			union all
+			(select vr.version, 2 from vuln_reports vr where vr.service_id = $1 and vr.branch = '' and vr.scanned_at <= $2 order by vr.scanned_at desc limit 1)
+		) x order by pri limit 1`, serviceID, at).Scan(&v)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+// refreshFindings allinea lo stato dei finding del servizio alla versione seguita (trackedVersion):
 // aperti quelli dell'ultimo report (per scanner) di quella versione, corretti gli altri. Le
 // decisioni di una persona (accettato, falso positivo) non si toccano.
 func (s *Service) refreshFindings(ctx context.Context, tx pgx.Tx, serviceID string) error {
@@ -847,7 +886,7 @@ func (s *Service) refreshFindings(ctx context.Context, tx pgx.Tx, serviceID stri
 }
 
 func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string) error {
-	v, err := prodVersion(ctx, tx, serviceID, s.now().Add(time.Minute))
+	v, err := trackedVersion(ctx, tx, serviceID, s.now().Add(time.Minute))
 	if err != nil || v == "" {
 		return err
 	}

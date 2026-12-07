@@ -71,7 +71,9 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
     tr("contesto.app.ultimo_rilascio"),
     r ? (
       <Link to="/rilasci/$id" params={{ id: r.id }} data-testid="contesto-ultimo-rilascio">
-        {tr("contesto.app.rilascio_valore", { servizio: r.service, versione: r.version, ambiente: r.environment, quando: date(r.at) })}
+        {r.environment
+          ? tr("contesto.app.rilascio_valore", { servizio: r.service, versione: r.version, ambiente: r.environment, quando: date(r.at) })
+          : `${r.service} ${r.version} · ${tr("ambienti.pubblicata.breve")} · ${date(r.at)}`}
       </Link>
     ) : (
       <span className="text-muted">{tr("contesto.app.senza_rilascio")}</span>

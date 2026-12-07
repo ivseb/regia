@@ -26,15 +26,16 @@ export type ReleasesSearch = {
   app?: string;
 };
 
-export const RELEASE_STATUSES: ReleaseStatus[] = ["planned", "released", "production", "cancelled"];
+export const RELEASE_STATUSES: ReleaseStatus[] = ["planned", "published", "released", "production", "cancelled"];
 
 const STATUS_TEXT: Record<ReleaseStatus, Key> = {
   planned: "ondata.rilasci.stato.planned",
+  published: "ambienti.pubblicata.stato",
   released: "ondata.rilasci.stato.released",
   production: "ondata.rilasci.stato.production",
   cancelled: "ondata.rilasci.stato.cancelled",
 };
-const STATUS_TONE: Record<ReleaseStatus, string> = { planned: "text-accent", released: "text-muted", production: "font-semibold", cancelled: "text-muted line-through" };
+const STATUS_TONE: Record<ReleaseStatus, string> = { planned: "text-accent", published: "text-muted", released: "text-muted", production: "font-semibold", cancelled: "text-muted line-through" };
 
 /** «Mario Rossi, Anna Bianchi» oppure «l'amministratore dell'organizzazione». */
 function grantorsText(t: ReturnType<typeof useT>, names: string[] | undefined): string {
@@ -136,6 +137,13 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
   );
 }
 
+/** Dove: l'ambiente del rilascio o, per una versione pubblicata, dove gira adesso. */
+function whereText(t: ReturnType<typeof useT>, r: ReleaseRow): string {
+  if (r.environment) return r.environment;
+  if (r.kind === "plan") return "—";
+  return r.running_in?.length ? t("ambienti.pubblicata.gira_in", { ambienti: r.running_in.join(", ") }) : t("ambienti.pubblicata.non_installata");
+}
+
 function Table({ rows }: { rows: ReleaseRow[] }) {
   const t = useT();
   return (
@@ -169,7 +177,7 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
                 )}
                 {r.service && r.service !== r.application && <span className="block text-[12px] text-muted">{r.service}</span>}
               </td>
-              <td className={`px-3 py-2 ${r.production ? "font-semibold" : "text-muted"}`}>{r.environment || "—"}</td>
+              <td className={`px-3 py-2 ${r.production ? "font-semibold" : "text-muted"}`}>{whereText(t, r)}</td>
               <td className={`px-3 py-2 ${STATUS_TONE[r.status]}`}>{t(STATUS_TEXT[r.status])}</td>
               <td className="px-3 py-2 tabular">
                 {r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : "—"}

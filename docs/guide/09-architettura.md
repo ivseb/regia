@@ -67,7 +67,7 @@ Il lavoro ha quattro tempi: registrare il gateway, dichiarare le sue dipendenze,
 - Dove: Pulsante «Crea».
 - Che cosa: Il modulo si chiude e la riga del gateway compare in tabella.
 - Perché: Il catalogo è la fonte unica: da ora l'applicazione si può collegare.
-- Dopo: L'applicazione ha una chiave assegnata dal sistema e la fase «In produzione»; non ha team né legami.
+- Dopo: L'applicazione ha una chiave assegnata dal sistema e la fase «Attiva»; non ha team né legami.
 
 ### 2. Le dipendenze
 

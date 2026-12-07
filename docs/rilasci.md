@@ -15,7 +15,15 @@ Serve al release manager, a chi governa le change, ai product owner e all'audito
 - **L'aggancio:** quando la pipeline dichiara la stessa versione, nello stesso ambiente e per la stessa applicazione, il rilascio si aggancia a quello pianificato. Prende il change del piano, se la pipeline non ne indica uno, e tiene gli elementi aggiunti a mano. Il gate di rilascio legge anche il change del rilascio pianificato.
 - **Annullare:** un rilascio pianificato e non ancora arrivato si annulla con un motivo. Per cambiare il change o la data, annullalo e pianificalo di nuovo.
 
-La pagina **Rilasci** (`/rilasci`, da DevSecOps) elenca i rilasci della pipeline e quelli pianificati. Si filtrano per change o richiesta, per ambiente e per stato: pianificato, rilasciato, in produzione, annullato.
+## Pubblicata non vuol dire installata
+Una versione può esistere senza girare da nessuna parte: è il caso di una Release su GitHub, GitLab o Gitea che non dice l'ambiente. Regia la tiene come **pubblicata** e non inventa un deploy.
+- **Dove gira** lo dicono i deploy, oppure i rilasci che dichiarano l'ambiente. La stessa versione può girare in più ambienti.
+- **Nella pagina Rilasci** lo stato è «Pubblicato». Accanto vedi gli ambienti dove la versione gira adesso, oppure «non risulta installata».
+- **In «Applicazioni per ambiente»** una versione che non gira in nessun ambiente sta nella colonna «Pubblicata».
+- **Le vulnerabilità** si seguono sulla versione in produzione. Se non c'è, su quella dell'ambiente più vicino alla produzione; se non gira da nessuna parte, sull'ultima pubblicata.
+- **Se le tue Release vanno sempre in un ambiente**, scrivilo nella configurazione del connettore, nel campo dell'ambiente dei rilasci.
+
+La pagina **Rilasci** (`/rilasci`, da DevSecOps) elenca i rilasci della pipeline e quelli pianificati. Si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
 
 ## Il ruolo Release manager
 È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:

@@ -86,7 +86,9 @@ func (d *Definition) AcceptsRepoTag(repo, tag string, prerelease bool) bool {
 }
 
 // ExtractRelease traduce una Release negli oggetti del contratto. Senza profilo (d nil o
-// senza sezione release) usa solo i dati base: tag, data, autore.
+// senza sezione release) usa solo i dati base: tag, data, autore. L'ambiente è quello del registro
+// di rilascio, altrimenti del profilo, altrimenti defaultEnv (l'integrazione); se nessuno lo dice
+// resta vuoto.
 func (d *Definition) ExtractRelease(in ReleaseInput, defaultEnv string) ReleaseOutput {
 	var spec *ReleaseSpec
 	if d != nil {
@@ -100,9 +102,7 @@ func (d *Definition) ExtractRelease(in ReleaseInput, defaultEnv string) ReleaseO
 		}
 		prefix = spec.TagPrefix
 	}
-	if env == "" {
-		env = "prod"
-	}
+	// Senza un ambiente indicato la Release è solo una versione pubblicata: dove gira lo dicono i deploy.
 	version := in.Tag
 	if prefix != "" && strings.HasPrefix(version, prefix) && len(version) > len(prefix) {
 		version = version[len(prefix):]

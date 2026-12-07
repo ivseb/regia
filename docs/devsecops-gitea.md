@@ -33,7 +33,7 @@ Gitea **non permette di leggere i permessi di un token**: la prova di connession
 | Profilo di pipeline | dove la pipeline lascia i suoi allegati (§5). Senza profilo solo tag, data e autore delle release; i controlli si leggono lo stesso |
 | Intervallo | ogni quanti minuti leggere (da 5 a 1440, predefinito 30) |
 | Controllo «verdetto» | il controllo (contesto dello stato del commit) che decide l'esito; se vuoto conta l'insieme dei controlli |
-| Ambiente dei rilasci | l'ambiente delle release quando il profilo non lo dice (predefinito `prod`) |
+| Ambiente dei rilasci | l'ambiente delle release quando il profilo non lo dice (vuoto: la versione risulta solo pubblicata, e dove gira lo dicono i deploy) |
 | Autori degli aggiornamenti | le pull request di `renovate[bot]` e `dependabot[bot]` si leggono sempre come aggiornamenti delle dipendenze; qui si aggiungono altri autori (uno per riga), di solito l'utente con cui gira un Renovate self-hosted (per esempio `renovate`) |
 
 Poi:

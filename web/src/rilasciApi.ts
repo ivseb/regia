@@ -51,7 +51,7 @@ export type ReleasePlan = {
   cancel_reason: string | null;
 };
 
-export type ReleaseStatus = "planned" | "released" | "production" | "cancelled";
+export type ReleaseStatus = "planned" | "published" | "released" | "production" | "cancelled";
 
 /** Riga dell'elenco dei rilasci: della pipeline (kind release) o pianificato (kind plan). */
 export type ReleaseRow = {
@@ -75,6 +75,8 @@ export type ReleaseRow = {
   manual_items: number;
   /** È la versione che gira adesso nel suo ambiente (l'ultima del servizio). */
   current?: boolean;
+  /** Per una versione pubblicata (environment vuoto): gli ambienti dove gira adesso. */
+  running_in?: string[];
 };
 
 export type ReleaseList = {

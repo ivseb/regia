@@ -30,7 +30,6 @@ func Presets() []Preset {
 			Definition: Definition{
 				Format: Format,
 				Release: &ReleaseSpec{
-					Environment:     "prod",
 					TagPrefix:       "v",
 					SBOM:            &AssetSpec{Asset: "sbom.json", Format: "auto"},
 					Vulnerabilities: &AssetSpec{Asset: "vulnerabilities.json", Format: "auto"},

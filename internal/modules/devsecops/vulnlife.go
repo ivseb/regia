@@ -66,14 +66,14 @@ func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []strin
 // report ne hanno cambiato la presenza. Si chiama alla fine di refreshFindings.
 func (s *Service) syncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID string) error {
 	now := s.now()
-	// Spariti dai report della versione in produzione: chiusi da soli.
+	// Spariti dai report della versione seguita (trackedVersion): chiusi da soli.
 	if _, err := tx.Exec(ctx, `
 		with old as (select id, stage from findings where service_id = $1 and status = 'fixed'
 		               and stage in ('open','taken','in_progress','resolved') for update),
 		upd as (update findings f set stage = 'closed', closed_at = coalesce(f.closed_at, $2), closed_reason = 'auto', exception_id = null
 		        from old where f.id = old.id returning f.id, old.stage as from_stage)
 		insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
-		select app_tenant(), id, $2, 'closed_auto', from_stage, 'closed', 'Non compare più nei report della versione in produzione' from upd`,
+		select app_tenant(), id, $2, 'closed_auto', from_stage, 'closed', 'Non compare più nei report della versione seguita' from upd`,
 		serviceID, now); err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func (s *Service) syncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID st
 		upd as (update findings f set stage = 'open', closed_at = null, closed_reason = null, notice_level = 0
 		        from old where f.id = old.id returning f.id, old.stage as from_stage)
 		insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
-		select app_tenant(), id, $2, 'reopened_auto', from_stage, 'open', 'È ricomparsa nei report della versione in produzione' from upd`,
+		select app_tenant(), id, $2, 'reopened_auto', from_stage, 'open', 'È ricomparsa nei report della versione seguita' from upd`,
 		serviceID, now); err != nil {
 		return err
 	}

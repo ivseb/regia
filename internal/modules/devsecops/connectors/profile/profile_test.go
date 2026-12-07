@@ -153,7 +153,7 @@ func TestExtractReleaseWithoutProfile(t *testing.T) {
 	var def *profile.Definition
 	at := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	out := def.ExtractRelease(profile.ReleaseInput{Service: contract.Service{Name: "x"}, Tag: "v2.0.1", Author: "anna", PublishedAt: at}, "")
-	if out.Release.Version != "2.0.1" || out.Release.Environment != "prod" || out.Release.RequestedBy != "anna" || !out.Release.At.Equal(at) {
+	if out.Release.Version != "2.0.1" || out.Release.Environment != "" || out.Release.RequestedBy != "anna" || !out.Release.At.Equal(at) {
 		t.Fatalf("dati base: %+v", out.Release)
 	}
 	if !def.AcceptsTag("qualunque", false) || def.AcceptsTag("x", true) {

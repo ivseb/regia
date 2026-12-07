@@ -5,7 +5,7 @@ import type { Source } from "../types";
 export default {
   "ambienti.matrice.scheda": "Applications",
   "ambienti.matrice.menu": "Applications by environment",
-  "ambienti.matrice.intro": "Where each version of each service runs, environment by environment, with the critical and high vulnerabilities of that version. Environments are the ones that come from deployments, with their own names.",
+  "ambienti.matrice.intro": "Where each version of each service runs, environment by environment, with the critical and high vulnerabilities of that version. Environments are the ones that come from deployments, with their own names. A published version that runs nowhere has its own column.",
   "ambienti.matrice.dove_gira": "Where it runs",
   "ambienti.matrice.aside": "vulnerabilities are those of the version that is running",
   "ambienti.matrice.servizio": "Service",
@@ -38,5 +38,5 @@ export default {
   "ambienti.matrice.solo_miei": "Only my teams",
   "ambienti.matrice.cerca_placeholder": "Application or service",
   "ambienti.matrice.nessun_tuo_team": "No service in your teams has deployments or scans: the ones below belong to all teams.",
-  "ambienti.matrice.senza_dati": { one: "Not listed here, because it has no deployments or scans:", other: "Not listed here, because they have no deployments or scans:" },
+  "ambienti.matrice.senza_dati": { one: "Not listed here, because it has no versions, deployments or scans:", other: "Not listed here, because they have no versions, deployments or scans:" },
 } satisfies Source;

@@ -88,7 +88,7 @@ func TestArchitectureAndImpacts(t *testing.T) {
 		m := a.(map[string]any)
 		apps[m["code"].(string)] = m
 	}
-	if apps["FE-AR"]["team"] != "Web" || apps["FE-AR"]["state"] != "In produzione" || len(apps["PAY"]["assets"].([]any)) != 2 {
+	if apps["FE-AR"]["team"] != "Web" || apps["FE-AR"]["state"] != "Attiva" || len(apps["PAY"]["assets"].([]any)) != 2 {
 		t.Fatalf("catalogo: %v", apps)
 	}
 	var areaID string

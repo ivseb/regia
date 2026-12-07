@@ -35,28 +35,29 @@ type ChangeRef struct {
 
 // ReleaseView è un rilascio.
 type ReleaseView struct {
-	ID            string                 `json:"id"`
-	ServiceID     string                 `json:"service_id"`
-	Service       string                 `json:"service"`
-	ApplicationID *string                `json:"application_id"`
-	Application   *string                `json:"application"`
-	Environment   string                 `json:"environment"`
-	Production    bool                   `json:"production"`
-	Version       string                 `json:"version"`
-	Commit        *string                `json:"commit"`
-	Image         *string                `json:"image"`
-	Digest        *string                `json:"digest"`
-	At            time.Time              `json:"at"`
-	RequestedBy   *string                `json:"requested_by"`
-	ApprovedBy    *string                `json:"approved_by"`
-	ApprovedAt    *time.Time             `json:"approved_at"`
-	PullRequest   *string                `json:"pull_request"`
-	ReleaseURL    *string                `json:"release_url"`
-	Change        *ChangeRef             `json:"change"`
-	ChangeNumber  *string                `json:"change_number"`
-	CVEsDeclared  *contract.VulnSummary  `json:"cves_at_release"`
-	Checks        []contract.CheckResult `json:"checks"`
-	ChecksStatus  string                 `json:"checks_status"`
+	ID            string  `json:"id"`
+	ServiceID     string  `json:"service_id"`
+	Service       string  `json:"service"`
+	ApplicationID *string `json:"application_id"`
+	Application   *string `json:"application"`
+	// Environment vuoto: versione pubblicata, senza un ambiente dichiarato.
+	Environment  string                 `json:"environment"`
+	Production   bool                   `json:"production"`
+	Version      string                 `json:"version"`
+	Commit       *string                `json:"commit"`
+	Image        *string                `json:"image"`
+	Digest       *string                `json:"digest"`
+	At           time.Time              `json:"at"`
+	RequestedBy  *string                `json:"requested_by"`
+	ApprovedBy   *string                `json:"approved_by"`
+	ApprovedAt   *time.Time             `json:"approved_at"`
+	PullRequest  *string                `json:"pull_request"`
+	ReleaseURL   *string                `json:"release_url"`
+	Change       *ChangeRef             `json:"change"`
+	ChangeNumber *string                `json:"change_number"`
+	CVEsDeclared *contract.VulnSummary  `json:"cves_at_release"`
+	Checks       []contract.CheckResult `json:"checks"`
+	ChecksStatus string                 `json:"checks_status"`
 	// ReceivedBy e ReceivedAt: chi ha inviato il rilascio a Regia (il membro del token della
 	// pipeline; vuoto per i rilasci precedenti alla migrazione 0190) e quando.
 	ReceivedBy *string    `json:"received_by"`
@@ -64,7 +65,7 @@ type ReleaseView struct {
 }
 
 const selectRelease = `
-	select r.id::text, r.service_id::text, sv.name, sv.application_element_id::text, ap.title, en.name, en.is_production, r.version,
+	select r.id::text, r.service_id::text, sv.name, sv.application_element_id::text, ap.title, coalesce(en.name, ''), coalesce(en.is_production, false), r.version,
 	       r.commit, r.image, r.digest, r.released_at, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url,
 	       r.change_number, r.cves_at_release, r.checks,
 	       c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source,
@@ -72,7 +73,7 @@ const selectRelease = `
 	from releases r
 	left join members rcv on rcv.tenant_id = r.tenant_id and rcv.id = r.received_by
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-	join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
+	left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 	left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id
 	left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
 	left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))

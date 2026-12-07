@@ -30,7 +30,6 @@ func Presets() []profile.Preset {
 		Definition: profile.Definition{
 			Format: profile.Format,
 			Release: &profile.ReleaseSpec{
-				Environment:     "prod",
 				TagPrefix:       "v",
 				TagFilter:       "v*",
 				SBOM:            &profile.AssetSpec{Asset: "gl-sbom-*.cdx.json", Format: "auto"},

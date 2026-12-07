@@ -275,8 +275,9 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 	if err := tx.QueryRow(ctx, `select count(*) filter (where r.approved_at is not null),
 		count(*) filter (where not exists (select 1 from sboms b where b.tenant_id = r.tenant_id and b.service_id = r.service_id and lower(b.version) = lower(r.version)))
 		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-		join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id and en.is_production
-		where sv.application_element_id = any($1::uuid[]) and r.released_at >= $2`, ids, since).Scan(&appr, &noSbom); err != nil {
+		where sv.application_element_id = any($1::uuid[]) and exists (select 1 from release_arrivals ra
+		  join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id and en.is_production
+		  where ra.release_id = r.id and ra.arrived_at >= $2)`, ids, since).Scan(&appr, &noSbom); err != nil {
 		return nil, err
 	}
 	out["rilasci_approvati_90g"], out["rilasci_senza_sbom"] = float64(appr), float64(noSbom)
@@ -654,8 +655,8 @@ func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			case "release":
 				err = tx.QueryRow(ctx, `select r.id::text, sv.name || ' ' || r.version, coalesce(r.release_url, ''), r.approved_at
 					from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-					join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id and en.is_production
-					where sv.application_element_id = $1 and r.approved_at is not null order by r.approved_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
+					where sv.application_element_id = $1 and r.approved_at is not null and exists (select 1 from release_arrivals ra
+					  join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id and en.is_production where ra.release_id = r.id) order by r.approved_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
 			case "gate":
 				err = tx.QueryRow(ctx, `select id::text, environment || ' ' || coalesce(version, ''), '', created_at
 					from gate_decisions where application_element_id = $1 and outcome = 'pass' order by created_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)

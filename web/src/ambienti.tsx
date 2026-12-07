@@ -7,6 +7,9 @@ import { call } from "./api";
 import { Select } from "./select";
 import { tr } from "./i18n/core";
 
+/** L'ambiente di un rilascio; vuoto è una versione pubblicata, di cui il rilascio non dice dove gira. */
+export const nomeAmbiente = (environment: string): string => environment || tr("ambienti.pubblicata.breve");
+
 /** Un ambiente come lo vede Regia nei deploy, con il suo nome: Regia non impone int, pre o prod. */
 export type EnvColumn = { name: string; production: boolean };
 
@@ -29,10 +32,14 @@ export type MatrixCell = {
 
 /** L'ultima analisi di un ramo: cosa sta arrivando, fuori dai numeri degli ambienti. */
 export type BranchCell = { branch: string; version: string; scanned_at: string; critical: number; high: number };
-export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[] };
+/**
+ * Una riga della matrice. published: l'ultima versione pubblicata (since è la data di pubblicazione),
+ * solo se non gira in nessun ambiente.
+ */
+export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[]; published?: MatrixCell | null };
 /** id vuoto: i servizi senza applicazione (in fondo). */
 export type MatrixApp = { id: string; ref: string | null; title: string; team_id: string | null; team: string | null; origin?: Origine; services: MatrixService[] };
-export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; truncated: boolean; no_data?: { ref: string; title: string; origin?: Origine }[] };
+export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; has_published?: boolean; truncated: boolean; no_data?: { ref: string; title: string; origin?: Origine }[] };
 export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string; origin?: Origine };
 
 /** L'origine di un'applicazione: sviluppata da noi o software di terze parti; vuoto nei filtri: tutte. */

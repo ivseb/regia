@@ -71,7 +71,7 @@ function Counts({ critical, high, kev, fixable }: { critical: number; high: numb
 }
 
 /** Il contenuto di una cella: versione, da quando, CVE della versione, età dell'analisi, deploy fallito. */
-function CellBody({ c }: { c: MatrixCell }) {
+function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       <span className="flex flex-wrap items-baseline gap-x-2">
@@ -80,9 +80,13 @@ function CellBody({ c }: { c: MatrixCell }) {
         ) : (
           <span className="font-mono text-[12.5px] tabular [overflow-wrap:anywhere]">{c.version}</span>
         )}
-        <span className="text-[11.5px] whitespace-nowrap text-muted" title={tr("ambienti.matrice.gira_dal", { day: day(c.since) })}>
-          {tr("ambienti.matrice.da_giorni", { count: daysSince(c.since) })}
-        </span>
+        {published ? (
+          <span className="text-[11.5px] whitespace-nowrap text-muted" title={tr("ambienti.pubblicata.dal", { day: day(c.since) })}>{ago(c.since)}</span>
+        ) : (
+          <span className="text-[11.5px] whitespace-nowrap text-muted" title={tr("ambienti.matrice.gira_dal", { day: day(c.since) })}>
+            {tr("ambienti.matrice.da_giorni", { count: daysSince(c.since) })}
+          </span>
+        )}
       </span>
       {c.analyzed ? (
         <>
@@ -99,6 +103,15 @@ function CellBody({ c }: { c: MatrixCell }) {
         <span className="text-[11.5px] text-flag" data-testid="deploy-fallito">{tr("ambienti.matrice.fallito", { version: c.failed.version, day: day(c.failed.at) })}</span>
       )}
     </span>
+  );
+}
+
+/** L'intestazione «Pubblicata»: pubblicata non vuol dire installata. */
+function PublishedHead() {
+  return (
+    <>
+      {tr("ambienti.pubblicata.colonna")} <span className="font-normal text-muted normal-case">{tr("ambienti.pubblicata.colonna_nota")}</span>
+    </>
   );
 }
 
@@ -157,13 +170,14 @@ export function MatriceAmbienti({ data, env, oneApp, note }: Props) {
   const envs = data.envs;
   // Nella scheda dell'applicazione la colonna è stretta: i rami vanno sotto la tabella.
   const branchCol = data.has_branches && !oneApp;
-  const cols = 1 + envs.length + (branchCol ? 1 : 0);
+  const pubCol = !!data.has_published;
+  const cols = 1 + envs.length + (pubCol ? 1 : 0) + (branchCol ? 1 : 0);
   const hl = (name: string) => (sameEnv(env, name) ? "bg-sel/40" : "");
   const withBranches = oneApp ? data.apps.flatMap((a) => a.services).filter((s) => s.branches.length > 0) : [];
   return (
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto" data-testid="matrice-ambienti">
-        <table className="w-full border-collapse" style={{ minWidth: 180 + envs.length * 170 + (branchCol ? 200 : 0) }}>
+        <table className="w-full border-collapse" style={{ minWidth: 180 + envs.length * 170 + (pubCol ? 170 : 0) + (branchCol ? 200 : 0) }}>
           <thead>
             <tr className="label h-9 text-left align-bottom">
               <th scope="col" className="border-b-2 border-rule pr-3 pb-1">{tr("ambienti.matrice.servizio")}</th>
@@ -172,6 +186,9 @@ export function MatriceAmbienti({ data, env, oneApp, note }: Props) {
                   <EnvName e={e} />
                 </th>
               ))}
+              {pubCol && (
+                <th scope="col" className="border-b-2 border-rule px-3 pb-1" title={tr("ambienti.pubblicata.colonna_title")}><PublishedHead /></th>
+              )}
               {branchCol && (
                 <th scope="col" className="border-b-2 border-rule pl-3 pb-1" title={tr("ambienti.matrice.in_arrivo_title")}>
                   {tr("ambienti.matrice.rami")} <span className="font-normal text-muted normal-case">{tr("ambienti.matrice.in_arrivo")}</span>
@@ -188,7 +205,7 @@ export function MatriceAmbienti({ data, env, oneApp, note }: Props) {
                   </th>
                 </tr>
               )}
-              {a.services.map((s) => <ServiceRow key={s.id} s={s} envs={envs} branches={branchCol} hl={hl} note={note} />)}
+              {a.services.map((s) => <ServiceRow key={s.id} s={s} envs={envs} published={pubCol} branches={branchCol} hl={hl} note={note} />)}
             </tbody>
           ))}
         </table>
@@ -208,7 +225,7 @@ export function MatriceAmbienti({ data, env, oneApp, note }: Props) {
   );
 }
 
-function ServiceRow({ s, envs, branches, hl, note }: { s: MatrixService; envs: EnvColumn[]; branches: boolean; hl: (e: string) => string; note?: CellNote }) {
+function ServiceRow({ s, envs, published, branches, hl, note }: { s: MatrixService; envs: EnvColumn[]; published: boolean; branches: boolean; hl: (e: string) => string; note?: CellNote }) {
   return (
     <tr className="border-b border-hair align-top" data-testid={`riga-${s.name}`}>
       <th scope="row" className="py-2 pr-3 text-left font-medium">{s.name}</th>
@@ -222,6 +239,9 @@ function ServiceRow({ s, envs, branches, hl, note }: { s: MatrixService; envs: E
           </td>
         );
       })}
+      {published && (
+        <td className="px-3 py-2" data-testid={`pubblicata-${s.name}`}>{s.published ? <CellBody c={s.published} published /> : <span className="text-muted">—</span>}</td>
+      )}
       {branches && (
         <td className="py-2 pl-3" data-testid={`rami-${s.name}`}><Branches list={s.branches} /></td>
       )}
@@ -264,6 +284,12 @@ function ServiceCard({ s, envs, env, note }: { s: MatrixService; envs: EnvColumn
             </div>
           ))}
         </dl>
+      )}
+      {s.published && (
+        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-2" data-testid={`pubblicata-${s.name}`}>
+          <span className="label pt-0.5 text-muted" title={tr("ambienti.pubblicata.colonna_title")}>{tr("ambienti.pubblicata.colonna")}</span>
+          <CellBody c={s.published} published />
+        </div>
       )}
       {s.branches.length > 0 && (
         <div className="flex flex-col gap-1" data-testid={`rami-${s.name}`}>

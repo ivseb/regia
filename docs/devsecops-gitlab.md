@@ -32,7 +32,7 @@ Il token è cifrato con la chiave applicativa della cartella dati (`<data>/keys/
 | Profilo di pipeline | dove la pipeline lascia i suoi artefatti (vedi il §5). Senza profilo solo tag, data e autore delle Release; i deploy e i controlli si leggono lo stesso |
 | Intervallo | ogni quanti minuti leggere (da 5 a 1440, predefinito 30) |
 | Job «verdetto» | il job che decide l'esito di un commit; se vuoto conta l'insieme dei job |
-| Ambiente dei rilasci | l'ambiente delle Release quando il profilo non lo dice (predefinito `prod`) |
+| Ambiente dei rilasci | l'ambiente delle Release quando il profilo non lo dice (vuoto: la versione risulta solo pubblicata, e dove gira lo dicono i deploy) |
 | Job con gli artefatti | modelli dei nomi dei job di cui leggere gli artefatti (`dependency_scanning`, `container_*`); vuoto = tutti |
 
 Poi:
