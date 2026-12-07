@@ -173,9 +173,12 @@ Comandi
   sbom        invia una SBOM CycloneDX o SPDX:  --file sbom.cdx.json
   vuln        invia il rapporto di grype o trivy:  --file grype.json [--scanner grype] [--environment e] [--branch b]
   scan        lancia syft e grype e invia SBOM e vulnerabilità:  (--image IMG | --dir DIR | --file F | --sbom SBOM) [--allow-empty]
-  check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped [--url U]
+  branch      racconta il ramo o la pull request in cui gira la pipeline:  [--ref R] [--target T] [--title T] [--number N] [--state open|draft|merged|closed|deleted] [--default] [--feeds AMBIENTE] [--bot] | --file rami.json [--complete]
+  check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped|running [--stage FASE] [--url U]
+  findings    invia segreti, errori nel codice, configurazioni o licenze:  --category secret|code|config|license --file risultati.sarif [--branch b] [--scanner S]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
-  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed] [--ref TESTO] [--address URL] [--change CHG] [--requested-by N] [--approved-by N] [--approved-at DATA]
+              o una versione non ancora uscita:  --state candidate|approved|published|withdrawn [--change CHG --provisional] [--change-title T] [--change-alias VECCHIO] [--planned-for DATA]
+  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed|waiting|removed] [--health healthy|degraded] [--note TESTO] [--temporary [--branch R] [--expires-at DATA]] [--ref TESTO] [--address URL] [--change CHG] [--requested-by N] [--approved-by N] [--approved-at DATA]
   gate        chiede il via libera al rilascio:  --environment prod [--change X]  (uscita 1 se bloccato)
   junit       invia i risultati dei test:  --file junit.xml [--environment ci] [--change X]
   commits     invia i commit letti da git:  [--since RIF]

@@ -15,7 +15,6 @@ type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 /** Che cosa succede e perché conta, a parole. */
 function racconta(d: Decisione): { che: string; perche: string } {
   const terze = tr("pannelli.dec.terze");
-  const giorni = d.days > 0 ? tr("pannelli.da_giorni", { count: d.days }) : "";
   switch (d.code) {
     case "kev":
       return { che: tr("pannelli.dec.kev"), perche: [tr("pannelli.dec.kev.p", { count: d.n }), d.origin === "third_party" ? terze : ""].filter(Boolean).join(" ") };
@@ -24,7 +23,7 @@ function racconta(d: Decisione): { che: string; perche: string } {
     case "waiting":
       return {
         che: d.current ? tr("pannelli.dec.waiting", { version: d.version, env: d.environment, current: d.current }) : tr("pannelli.dec.waiting.vuoto", { version: d.version, env: d.environment }),
-        perche: [d.name && `${d.name}.`, gravi(d.critical, d.high) && tr("pannelli.dec.waiting.p", { gravi: gravi(d.critical, d.high) })].filter(Boolean).join(" ") || giorni,
+        perche: [d.name && `${d.name}.`, gravi(d.critical, d.high) && tr("pannelli.dec.waiting.p", { gravi: gravi(d.critical, d.high) })].filter(Boolean).join(" ") ,
       };
     case "hotfix":
       return { che: tr("pannelli.dec.hotfix"), perche: tr("pannelli.dec.hotfix.p", { branch: d.name }) };
@@ -43,11 +42,11 @@ function racconta(d: Decisione): { che: string; perche: string } {
     case "release":
       return { che: tr("pannelli.dec.release", { name: d.name, count: d.n }), perche: d.count > 0 ? tr("pannelli.dec.release.p", { count: d.count }) : "" };
     case "failed":
-      return { che: d.name ? tr("pannelli.dec.failed", { branch: d.branch ?? "", stage: d.name }) : tr("pannelli.dec.failed.senza", { branch: d.branch ?? "" }), perche: [tr("pannelli.dec.failed.p"), giorni && `${giorni}.`].filter(Boolean).join(" ") };
+      return { che: d.name ? tr("pannelli.dec.failed", { branch: d.branch ?? "", stage: d.name }) : tr("pannelli.dec.failed.senza", { branch: d.branch ?? "" }), perche: tr("pannelli.dec.failed.p") };
     case "blocked":
-      return { che: tr("pannelli.dec.blocked", { count: d.n }), perche: [d.count > 0 && tr("pannelli.dec.blocked.p", { count: d.count }), giorni && `${giorni}.`].filter(Boolean).join(" ") };
+      return { che: tr("pannelli.dec.blocked", { count: d.n }), perche: d.count > 0 ? tr("pannelli.dec.blocked.p", { count: d.count }) : "" };
     case "ready":
-      return { che: tr("pannelli.dec.ready", { count: d.n }), perche: giorni && `${giorni}.` };
+      return { che: tr("pannelli.dec.ready", { count: d.n }), perche: "" };
     case "new_vulns":
       return { che: tr("pannelli.dec.new_vulns", { branch: d.name, count: d.n }), perche: tr("pannelli.dec.new_vulns.p") };
     case "unmerged":
@@ -67,7 +66,7 @@ function racconta(d: Decisione): { che: string; perche: string } {
 function scadenza(d: Decisione): string {
   if (d.due_at) return new Date(d.due_at).getTime() < Date.now() ? tr("pannelli.scaduta", { day: giorno(d.due_at) }) : tr("pannelli.entro", { day: giorno(d.due_at) });
   if (d.planned_for) return tr("pannelli.previsto", { day: giorno(d.planned_for) });
-  return d.since ? tr("pannelli.dal", { day: giorno(d.since) }) : "";
+  return d.since ? tr("pannelli.dal", { day: giorno(d.since) }) : d.days > 0 ? tr("pannelli.da_giorni", { count: d.days }) : "";
 }
 
 /** Il rimando al pannello che ha il dettaglio, già filtrato sull'applicazione. */

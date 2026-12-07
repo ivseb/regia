@@ -49,6 +49,9 @@ function UnaTappa({ t }: { t: Tappa }) {
 
 function Componente({ p, solo }: { p: Percorso; solo: boolean }) {
   const chi = [p.team ? tr("pannelli.per.responsabile", { name: p.team }) : "", p.supplier ?? "", p.origin === "third_party" ? tr("ambienti.origine.third_party_etichetta") : "", p.provider ? nomeProvider(p.provider) : ""].filter(Boolean).join(", ");
+  // I rami che sono già una tappa non si ripetono sotto, se non c'è niente da chiedere.
+  const tappe = new Set(p.stages.map((t) => t.branch?.id));
+  const rami = p.branches.filter((b) => b.attention || !tappe.has(b.id));
   return (
     <Sezione title={solo ? tr("pannelli.per.il_suo") : p.service} note={<>{chi}{p.repository && <>{chi && ", "}<Mono>{p.repository}</Mono></>}</>} testid={`percorso-${p.service}`}>
       {p.stages.length === 0 ? (
@@ -56,10 +59,10 @@ function Componente({ p, solo }: { p: Percorso; solo: boolean }) {
       ) : (
         <ol className="percorso m-0 mt-5 list-none p-0">{p.stages.map((t, i) => <UnaTappa key={`${t.kind}${t.name}${i}`} t={t} />)}</ol>
       )}
-      {p.branches.length > 0 && (
+      {rami.length > 0 && (
         <ul className="m-0 mt-6 list-none border-t border-rule p-0">
-          {p.branches.map((b) => (
-            <li key={b.id} className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          {rami.map((b) => (
+            <li key={b.id} className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_190px]">
               <span className="min-w-0"><NomeRamo b={b} /></span>
               <span><EsitoPipeline p={b.pipeline} /></span>
               <span><Differenza v={b.vulns} /></span>
@@ -88,7 +91,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
         <Sezione title={tr("pannelli.vulnerabilita")}>
           <ul className="m-0 list-none p-0">
             {interventi.map((i) => (
-              <li key={i.id} className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_auto]">
+              <li key={i.id} className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_190px]">
                 <span className="min-w-0"><b className="[overflow-wrap:anywhere]">{titoloIntervento(i)}</b>{items.length > 1 && <span className="block text-[13px] text-muted">{i.service}</span>}</span>
                 <span className="min-w-0">{tr(i.state === "decided" ? "pannelli.per.decise" : "pannelli.per.chiude", { count: i.count })} <span className="text-muted">{dettaglioIntervento(i)}</span></span>
                 <span className="md:text-right"><FaiIntervento i={i} /></span>

@@ -16,6 +16,7 @@ func (a *app) comandi() map[string]func([]string) int {
 		"info": a.cmdInfo, "sbom": a.cmdSBOM, "vuln": a.cmdVuln, "scan": a.cmdScan, "check": a.cmdCheck,
 		"release": a.cmdRelease, "deploy": a.cmdDeploy, "gate": a.cmdGate, "junit": a.cmdJUnit,
 		"commits": a.cmdCommits, "op-status": a.cmdOpStatus, "inventory": a.cmdInventory, "updates": a.cmdUpdates,
+		"branch": a.cmdBranch, "findings": a.cmdFindings,
 	}
 }
 
@@ -336,8 +337,17 @@ func (a *app) cmdCheck(args []string) int {
 	esito := fs.String("outcome", "", "")
 	link := fs.String("url", "", "")
 	modo := fs.String("mode", "block", "")
+	fase := fs.String("stage", "", "")
+	stato := fs.String("status", "completed", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
+	}
+	if *stato != "completed" && *stato != "running" && *stato != "queued" {
+		a.errore("--status deve essere queued, running o completed.")
+		return 2
+	}
+	if *stato != "completed" && *esito == "" {
+		*esito = "running"
 	}
 	if *nome == "" {
 		a.errore("manca --name.")
@@ -345,8 +355,12 @@ func (a *app) cmdCheck(args []string) int {
 	}
 	switch *esito {
 	case "passed", "failed", "skipped":
+	case "running":
+		if *stato == "completed" {
+			*stato = "running"
+		}
 	default:
-		a.errore("--outcome deve essere passed, failed o skipped.")
+		a.errore("--outcome deve essere passed, failed, skipped o running.")
 		return 2
 	}
 	switch *modo {
@@ -368,12 +382,24 @@ func (a *app) cmdCheck(args []string) int {
 	if url != "" {
 		c["url"] = url
 	}
+	if *fase != "" {
+		c["stage"] = *fase
+	}
 	verdetto := "passed"
 	if *esito == "failed" {
 		verdetto = "failed"
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "commit": a.amb.Commit, "verdict": verdetto,
 		"checks": []any{c}, "at": a.adesso()}
+	if *stato != "completed" {
+		corpo["status"] = *stato
+	}
+	if a.amb.NumeroPR > 0 {
+		corpo["pull_request"] = a.amb.NumeroPR
+	}
+	if a.amb.Destinazione != "" {
+		corpo["target"] = a.amb.Destinazione
+	}
 	if r := primo(a.amb.Ramo, a.amb.Tag); r != "" {
 		corpo["ref"] = r
 	}
@@ -394,12 +420,34 @@ func (a *app) cmdRelease(args []string) int {
 	change := fs.String("change", "", "")
 	img := fs.String("image", "", "")
 	digest := fs.String("digest", "", "")
+	stato := fs.String("state", "", "")
+	titolo := fs.String("change-title", "", "")
+	provvisorio := fs.Bool("provisional", false, "")
+	alias := fs.String("change-alias", "", "")
+	prevista := fs.String("planned-for", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	amb, err := a.ambienteObbligatorio()
+	switch *stato {
+	case "", "candidate", "approved", "published", "withdrawn":
+	default:
+		a.errore("--state deve essere candidate, approved, published o withdrawn.")
+		return 2
+	}
+	if *provvisorio && *change == "" {
+		a.errore("--provisional vale per il numero del change: aggiungi --change.")
+		return 2
+	}
+	quando, err := dataFlag(a, "planned-for", *prevista)
 	if err != nil {
 		return 2
+	}
+	// Con --state si parla della versione, non di dove gira: l'ambiente non serve.
+	amb := a.g.ambiente
+	if *stato == "" {
+		if amb, err = a.ambienteObbligatorio(); err != nil {
+			return 2
+		}
 	}
 	svc, err := a.servizio()
 	if err != nil {
@@ -409,11 +457,20 @@ func (a *app) cmdRelease(args []string) int {
 	if err != nil {
 		return 2
 	}
-	corpo := map[string]any{"format": formato, "service": svc, "version": v, "environment": amb, "at": a.adesso()}
+	corpo := map[string]any{"format": formato, "service": svc, "version": v, "at": a.adesso()}
 	set := func(k, val string) {
 		if val != "" {
 			corpo[k] = val
 		}
+	}
+	set("environment", amb)
+	set("state", *stato)
+	set("planned_for", quando)
+	if *provvisorio {
+		corpo["change_provisional"] = true
+	}
+	if l := elenco(*alias); len(l) > 0 {
+		corpo["change_aliases"] = l
 	}
 	set("commit", a.amb.Commit)
 	set("image", *img)
@@ -433,6 +490,7 @@ func (a *app) cmdRelease(args []string) int {
 			}
 		}
 	}
+	set("change_title", *titolo)
 	return a.manda("/api/v1/devsecops/releases", corpo, false)
 }
 
@@ -443,14 +501,31 @@ func (a *app) cmdDeploy(args []string) int {
 	rif := fs.String("ref", "", "")
 	// Dove risponde l'installazione (--url è già l'indirizzo di Regia) e chi ha autorizzato l'arrivo.
 	altri := map[string]*string{"url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
-		"requested_by": fs.String("requested-by", "", ""), "approved_by": fs.String("approved-by", "", ""), "approved_at": fs.String("approved-at", "", "")}
+		"requested_by": fs.String("requested-by", "", ""), "approved_by": fs.String("approved-by", "", ""), "approved_at": fs.String("approved-at", "", ""),
+		"health": fs.String("health", "", ""), "note": fs.String("note", "", ""), "branch": fs.String("branch", "", "")}
+	temporaneo := fs.Bool("temporary", false, "")
+	scade := fs.String("expires-at", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
 	switch *stato {
-	case "running", "succeeded", "failed", "rolled_back":
+	case "running", "succeeded", "failed", "rolled_back", "waiting", "removed":
 	default:
-		a.errore("--status deve essere running, succeeded, failed o rolled_back.")
+		a.errore("--status deve essere running, succeeded, failed, rolled_back, waiting (approvata, non ancora installata) o removed (lì non gira più).")
+		return 2
+	}
+	switch *altri["health"] {
+	case "", "healthy", "degraded", "unknown":
+	default:
+		a.errore("--health deve essere healthy, degraded o unknown.")
+		return 2
+	}
+	fine, err := dataFlag(a, "expires-at", *scade)
+	if err != nil {
+		return 2
+	}
+	if fine != "" && !*temporaneo {
+		a.errore("--expires-at vale per un ambiente temporaneo: aggiungi --temporary.")
 		return 2
 	}
 	amb, err := a.ambienteObbligatorio()
@@ -467,6 +542,15 @@ func (a *app) cmdDeploy(args []string) int {
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "environment": amb, "version": v,
 		"status": *stato, "source": "deploy", "at": a.adesso()}
+	if *temporaneo {
+		corpo["temporary"] = true
+		if *altri["branch"] == "" {
+			*altri["branch"] = a.amb.Ramo
+		}
+		if fine != "" {
+			corpo["expires_at"] = fine
+		}
+	}
 	// Regia riconosce un deploy dal suo external_ref: senza l'ambiente due deploy dello stesso
 	// run (prod e demo) si sovrascriverebbero.
 	// Con --ref il riferimento lo sceglie chi chiama: lo stesso deploy dichiarato più volte

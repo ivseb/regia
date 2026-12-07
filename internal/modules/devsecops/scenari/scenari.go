@@ -113,6 +113,7 @@ func Load(ctx context.Context, tx pgx.Tx, s *devsecops.Service, arch *architectu
 	l.fatturazione()
 	l.quiet()
 	l.certify()
+	l.addresses()
 	return l.n, l.err
 }
 
@@ -139,7 +140,8 @@ func (l *loader) catalog(arch *architecture.Service) {
 		}
 		l.svc[a.service] = contract.Service{Name: a.service, Application: a.code, Repository: "esempio/" + a.service, Provider: a.provider, URL: url}
 		if a.third {
-			l.svc[a.service] = contract.Service{Name: a.service, Application: a.code}
+			// Di terze parti: il repository è quello che descrive l'installazione, non il codice del prodotto.
+			l.svc[a.service] = contract.Service{Name: a.service, Application: a.code, Repository: "esempio/installazioni", Provider: "gitlab"}
 		}
 	}
 	for _, q := range quiet {
@@ -174,6 +176,13 @@ func (l *loader) catalog(arch *architecture.Service) {
 	for _, q := range quiet {
 		assign(q.code, q.supplier)
 	}
+}
+
+// addresses dà un indirizzo alle installazioni: i siti per il pubblico sono esposti su internet, il resto è interno.
+func (l *loader) addresses() {
+	l.exec(`update installations i set exposure = case when sv.name in ('web-spedizioni', 'portale-partner') and e.is_production then 'internet' else 'internal' end,
+			url = 'https://' || sv.name || case when e.name = 'produzione' then '' else '-' || e.name end || '.esempio.test'
+		from services sv, environments e where sv.id = i.service_id and e.id = i.environment_id and i.tenant_id = app_tenant() and sv.name <> 'app-corrieri'`)
 }
 
 func (l *loader) fail(err error) {

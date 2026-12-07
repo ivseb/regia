@@ -30,7 +30,7 @@ const EVENTI: Evento[] = [
     corpo: { service: svc("app-corrieri"), category: "secret", branch: "main", scanned_at: "2026-12-07T06:00:00Z", report: { version: "2.1.0", runs: [] } } },
   { id: "dependency-updates", quando: "pannelli.col.ev.updates", accende: "pannelli.sviluppo", nota: "pannelli.col.ev.updates.nota", path: "dependency-updates", comando: "regia-ci updates --file aggiornamenti.json",
     corpo: { service: svc("web-spedizioni"), engine: "renovate", updates: [{ ref: "renovate/vite-8", update_type: "major", state: "open", packages: [{ name: "vite", from: "7.3.0", to: "8.4.0" }] }] } },
-  { id: "releases", quando: "pannelli.col.ev.releases", accende: "pannelli.rilasci", nota: "pannelli.col.ev.releases.nota", path: "releases", comando: "regia-ci release --version 1.8.0 --state candidate",
+  { id: "releases", quando: "pannelli.col.ev.releases", accende: "pannelli.rilasci", nota: "pannelli.col.ev.releases.nota", path: "releases", comando: "regia-ci release --version-id 1.8.0 --state candidate",
     corpo: { service: svc("motore-tariffe"), version: "1.8.0", state: "candidate", change_number: "TMP-318", change_title: "Tariffe di Natale", change_provisional: true, at: "2026-12-07T10:00:00Z" } },
   { id: "deployments", quando: "pannelli.col.ev.deployments", accende: "pannelli.ambienti", nota: "pannelli.col.ev.deployments.nota", path: "deployments", comando: "regia-ci deploy --environment produzione-estero --status waiting",
     corpo: { service: svc("portale-partner"), environment: "produzione-estero", version: "5.2.0", status: "waiting", source: "gitops", external_ref: "portale-partner/produzione-estero/5.2.0", at: "2026-12-05T16:20:00Z" } },

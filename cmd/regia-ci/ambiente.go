@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -16,6 +17,10 @@ type Ambiente struct {
 	Tag        string `json:"tag"`
 	Esecuzione string `json:"esecuzione"`    // indirizzo dell'esecuzione
 	IDRun      string `json:"id_esecuzione"` // identificativo dell'esecuzione, se la CI lo dà
+	// La pull request per cui gira l'esecuzione, se c'è: numero, titolo e ramo di destinazione.
+	NumeroPR     int    `json:"pull_request,omitempty"`
+	TitoloPR     string `json:"titolo,omitempty"`
+	Destinazione string `json:"destinazione,omitempty"`
 }
 
 // gitFn lancia git e ne restituisce l'uscita (senza il fine riga finale).
@@ -39,6 +44,7 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 		if a.Tag == "" {
 			a.Ramo = primo(env("CI_COMMIT_BRANCH"), env("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"), env("CI_COMMIT_REF_NAME"))
 		}
+		a.pr(env("CI_MERGE_REQUEST_IID"), env("CI_MERGE_REQUEST_TITLE"), env("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"))
 	case env("JENKINS_URL") != "":
 		a = Ambiente{Sistema: "jenkins", Provider: "other", Commit: env("GIT_COMMIT"), Tag: env("TAG_NAME"),
 			Esecuzione: env("BUILD_URL"), IDRun: env("BUILD_NUMBER")}
@@ -49,7 +55,8 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 				a.Provider = prov
 			}
 		}
-		a.Ramo = strings.TrimPrefix(primo(env("BRANCH_NAME"), env("GIT_BRANCH")), "origin/")
+		a.Ramo = strings.TrimPrefix(primo(env("CHANGE_BRANCH"), env("BRANCH_NAME"), env("GIT_BRANCH")), "origin/")
+		a.pr(env("CHANGE_ID"), env("CHANGE_TITLE"), env("CHANGE_TARGET"))
 		if a.Tag != "" && a.Ramo == a.Tag {
 			a.Ramo = ""
 		}
@@ -65,6 +72,7 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 		case env("SYSTEM_PULLREQUEST_SOURCEBRANCH") != "":
 			a.Ramo = strings.TrimPrefix(env("SYSTEM_PULLREQUEST_SOURCEBRANCH"), "refs/heads/")
 		}
+		a.pr(primo(env("SYSTEM_PULLREQUEST_PULLREQUESTNUMBER"), env("SYSTEM_PULLREQUEST_PULLREQUESTID")), "", env("SYSTEM_PULLREQUEST_TARGETBRANCH"))
 		if col := strings.TrimRight(env("SYSTEM_TEAMFOUNDATIONCOLLECTIONURI"), "/"); col != "" && a.IDRun != "" {
 			a.Esecuzione = col + "/" + url.PathEscape(env("SYSTEM_TEAMPROJECT")) + "/_build/results?buildId=" + a.IDRun
 		}
@@ -74,6 +82,7 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 		if o := strings.TrimRight(env("BITBUCKET_GIT_HTTP_ORIGIN"), "/"); o != "" {
 			a.Esecuzione = o + "/pipelines/results/" + a.IDRun
 		}
+		a.pr(env("BITBUCKET_PR_ID"), "", env("BITBUCKET_PR_DESTINATION_BRANCH"))
 	case env("CIRCLECI") != "":
 		a = Ambiente{Sistema: "circleci", Provider: "other", Commit: env("CIRCLE_SHA1"), Ramo: env("CIRCLE_BRANCH"), Tag: env("CIRCLE_TAG"),
 			Esecuzione: env("CIRCLE_BUILD_URL"), IDRun: primo(env("CIRCLE_WORKFLOW_ID"), env("CIRCLE_BUILD_NUM"))}
@@ -107,7 +116,21 @@ func azioniGitHub(env func(string) string) Ambiente {
 	} else {
 		a.Ramo = primo(env("GITHUB_HEAD_REF"), env("GITHUB_REF_NAME"))
 	}
+	// Su una pull request il riferimento è «refs/pull/214/merge».
+	if n, ok := strings.CutPrefix(env("GITHUB_REF"), "refs/pull/"); ok {
+		n, _, _ = strings.Cut(n, "/")
+		a.pr(n, "", env("GITHUB_BASE_REF"))
+	}
 	return a
+}
+
+// pr segna la pull request, se la CI ne dà una (Azure DevOps scrive la destinazione con refs/heads/).
+func (a *Ambiente) pr(numero, titolo, destinazione string) {
+	n, err := strconv.Atoi(strings.TrimSpace(numero))
+	if err != nil || n <= 0 {
+		return
+	}
+	a.NumeroPR, a.TitoloPR, a.Destinazione = n, titolo, strings.TrimPrefix(destinazione, "refs/heads/")
 }
 
 // daGit è il ripiego fuori da ogni CI: legge ciò che git sa del repository locale.

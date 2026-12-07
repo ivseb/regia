@@ -13,7 +13,7 @@ export default {
   "pannelli.amb.in_componenti": { one: "in un componente", other: "in {count} componenti" },
   "pannelli.amb.alcune_mai": "Alcune mai analizzate",
   "pannelli.amb.approvata": "La {version} è approvata dal {day}, non installata",
-  "pannelli.amb.attesa_nota": "La {version} aspetta: {note}",
+  "pannelli.amb.attesa_nota": "La {version} è in attesa. {note}",
   "pannelli.amb.in_arrivo": "La {version} aspetta di essere installata",
   "pannelli.amb.degradata": "Qualcosa non funziona",
   "pannelli.amb.altra_analisi": "Analizzata la {version}, non questa",

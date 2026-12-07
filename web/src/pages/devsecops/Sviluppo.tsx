@@ -16,7 +16,7 @@ export type SviluppoSearch = { vista?: "aggiornamenti"; app?: string; chi?: "per
 
 // i18n-ok: nomi di prodotti.
 const PROVIDER: Record<string, string> = { github: "GitHub", gitlab: "GitLab", gitea: "Gitea", azure: "Azure DevOps", azure_devops: "Azure DevOps", jenkins: "Jenkins", bitbucket: "Bitbucket", circleci: "CircleCI" };
-export const nomeProvider = (p: string): string => PROVIDER[p] ?? p;
+export const nomeProvider = (p: string): string => PROVIDER[p] ?? (p === "other" ? "" : p);
 
 /** Perché il ramo chiede qualcosa a qualcuno, a parole. */
 export function testoAttenzione(a: Attenzione): string {
@@ -136,7 +136,7 @@ export function NomeRamo({ b }: { b: Ramo }) {
           </span>
         </>
       )}
-      {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="no-underline hover:underline"><Mono>{b.ref}</Mono></a> : <Mono>{b.ref}</Mono>}
+      {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="nome"><Mono>{b.ref}</Mono></a> : <Mono>{b.ref}</Mono>}
       {b.target && <span className="text-[13px] text-muted"> {tr("pannelli.svi.verso", { target: b.target })}</span>}
       {b.environment && <span className="block text-[13px] text-muted">{tr("pannelli.svi.alimenta", { env: b.environment })}</span>}
       {b.attention && <span className="block text-[13.5px] font-semibold text-flag" data-testid="attenzione">{testoAttenzione(b.attention)}</span>}
@@ -211,7 +211,7 @@ function VistaAggiornamenti({ app }: { app: string }) {
                   <td className="intera">
                     <NomeServizio name={u.service} app={u.application_ref} />
                     <details className="text-[13.5px]">
-                      <summary className="cursor-pointer text-muted">{tr("pannelli.svi.agg.riassunto", { open: u.open, pending: u.pending })}</summary>
+                      <summary className="cursor-pointer text-muted">{[u.open > 0 ? tr("pannelli.svi.agg.aperte", { count: u.open }) : "", u.pending > 0 ? tr("pannelli.svi.agg.in_attesa", { n: u.pending }) : ""].filter(Boolean).join(", ")}</summary>
                       <ul className="m-0 mt-1.5 flex list-none flex-col gap-1.5 p-0">
                         {u.items.map((i) => (
                           <li key={i.id}>
@@ -266,8 +266,12 @@ function VistaAggiornamenti({ app }: { app: string }) {
   );
 }
 
+/** Solo rami duraturi, con la pipeline superata e niente da chiedere: non c'è lavoro in corso. */
+const fermo = (s: ServizioInSviluppo) => s.branches.every((b) => b.lasting && b.kind === "branch" && !b.attention && b.pipeline.state === "passed" && b.vulns.analyzed && b.vulns.added + b.vulns.fixed === 0);
+
 export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onSearch: (s: SviluppoSearch) => void }) {
   const [regole, setRegole] = useState(false);
+  const [mostra, setMostra] = useState(false);
   const app = search.app ?? "";
   const vista = search.vista ?? "rami";
   // L'elenco intero serve anche alla scelta dell'applicazione: il filtro si fa qui, senza richiamare il server.
@@ -279,6 +283,9 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
     .map((s) => ({ ...s, branches: s.branches.filter((b) => (!search.chi || (search.chi === "robot") === (b.origin === "bot")) && (!search.attenzione || !!b.attention)) }))
     .filter((s) => s.branches.length > 0);
   const filtrato = !!(app || search.chi || search.attenzione);
+  // Chi non ha lavoro in corso sta dietro un pulsante, ma solo se resta qualcosa da vedere.
+  const fermi = filtrato ? [] : services.filter(fermo);
+  const raccolti = fermi.length > 1 && fermi.length < services.length;
   return (
     <Pannello title={tr("pannelli.sviluppo")} testid="pannello-sviluppo">
       <div className="flex flex-col gap-4">
@@ -325,7 +332,14 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
               {filtrato ? tr("pannelli.svi.vuoto_filtri") : <>{tr("pannelli.svi.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></>}
             </p>
           )}
-          {services.length > 0 && <Rami services={services} />}
+          {services.length > 0 && <Rami services={raccolti && !mostra ? services.filter((s) => !fermi.includes(s)) : services} />}
+          {raccolti && (
+            <p className="m-0">
+              <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-left text-accent underline" onClick={() => setMostra((v) => !v)} data-testid="mostra-fermi">
+                {mostra ? tr("pannelli.svi.nascondi") : tr("pannelli.svi.mostra", { count: fermi.length })}
+              </button>
+            </p>
+          )}
           {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}
           {d && (
             <div className="flex flex-col gap-1.5 text-[13.5px] text-muted">

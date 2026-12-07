@@ -80,5 +80,6 @@ if [ -n "${DATA:-}" ]; then
   "${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia}" dev chiavi-precedenti --data "$DATA" --slug demo --types work_package,impact \
     || echo "ATTENZIONE: chiavi di prima non simulate" >&2
 fi
+bash "$(dirname "$0")/dev-demo-scenari.sh" "$B"
 rm -rf $T
 echo "Richieste di esempio create."

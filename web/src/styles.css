@@ -216,11 +216,17 @@
   .pannello { font-size: 14.5px; line-height: 1.5; }
   .pannello h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
   .pannello h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
+  .pannello a:not(.btn) { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  /* Un nome che si apre (applicazione, versione, ramo) resta del colore del testo: sottolineato leggero, pieno al passaggio. */
+  .pannello a.nome { color: inherit; text-decoration-color: var(--muted); text-decoration-thickness: 1px; }
+  .pannello a.nome:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+  .apribile::before { content: "▸"; display: inline-block; width: 1.1em; }
+  details[open] > summary .apribile::before { content: "▾"; }
   .tab-schede { width: 100%; border-collapse: collapse; }
   .tab-schede th { text-align: left; vertical-align: bottom; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 8px 14px 6px 0; border-bottom: 1px solid var(--rule); }
   .tab-schede td { vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
   .tab-schede th:last-child, .tab-schede td:last-child { padding-right: 0; }
-  .tab-schede td.fai { text-align: right; width: 1%; overflow-wrap: normal; }
+  .tab-schede td.fai { text-align: right; width: 1%; overflow-wrap: normal; white-space: nowrap; }
   .tab-schede tr.gruppo td { padding: 22px 0 6px; border-bottom-color: var(--rule); }
   .tab-schede tr.gruppo:hover { background: none; }
   .percorso { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -237,7 +243,7 @@
     .tab-schede td::before { content: attr(data-l); color: var(--muted); font-size: 12.5px; }
     .tab-schede td.intera, .tab-schede td.fai { display: block; width: auto; text-align: left; }
     .tab-schede td.intera::before, .tab-schede td.fai::before { display: none; }
-    .tab-schede td.fai { padding-top: 8px; }
+    .tab-schede td.fai { padding-top: 8px; white-space: normal; }
     .tab-schede td:empty { display: none; }
     .tab-schede tr.gruppo { padding: 20px 0 6px; border-bottom-color: var(--rule); }
     .tab-schede tr.gruppo td { display: block; padding: 0; }

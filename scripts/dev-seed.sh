@@ -24,6 +24,12 @@ $M tenant provision --data "$DATA" --slug classica
 # Tenant per provare l'ambiente di prova (la prova «prova-prova» la crea il test e2e); solo l'account prova@.
 $M tenant create --data "$DATA" --slug prova --name "Azienda con prova S.r.l." --admin-email prova@demo.test --admin-name "Admin Prova" || true
 $M tenant provision --data "$DATA" --slug prova
+# Organizzazione d'esempio per i pannelli DevSecOps: quattro prodotti inventati con rami, pipeline, rilasci e
+# installazioni che divergono (internal/modules/devsecops/scenari). Le date si contano da oggi: rifacendo
+# «regia dev scenari» tornano fresche.
+$M tenant create --data "$DATA" --slug esempio --name "Spedizioni d'esempio" --admin-email admin@demo.test || true
+$M tenant provision --data "$DATA" --slug esempio
+$M dev scenari --data "$DATA" --slug esempio
 $M member add --data "$DATA" --tenant demo --email richiedente@demo.test --name "Luca Neri"   --type requester --roles requester || true
 $M member add --data "$DATA" --tenant demo --email dm@demo.test          --name "Sara Villa"  --roles editor --groups "Demand management" || true
 $M member add --data "$DATA" --tenant demo --email sponsor@demo.test     --name "Marta Ferri" --roles viewer || true

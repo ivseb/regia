@@ -236,7 +236,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 			left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
 			left join changes c on c.tenant_id = r.tenant_id and c.id = coalesce(r.change_id, (select rc.change_id from release_changes rc
-				join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = r.id order by c2.created_at desc limit 1))
+				join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = r.id and c2.kind <> 'version' order by c2.created_at desc limit 1)) and c.kind <> 'version'
 			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 			left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 			left join release_plans p on p.tenant_id = r.tenant_id and p.release_id = r.id

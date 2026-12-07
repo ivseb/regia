@@ -588,7 +588,7 @@ export function VulnerabilitiesPage() {
       <DevsecopsTabs />
       <div className="flex max-w-[1400px] flex-col gap-5 px-4 pt-5 pb-24 md:px-7">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <Link to="/devsecops/vulnerabilita" data-testid="torna-interventi">{tr("pannelli.vul.torna")}</Link>
+          <Link to="/devsecops/vulnerabilita" className="text-accent underline" data-testid="torna-interventi">{tr("pannelli.vul.torna")}</Link>
           {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
           {view === "elenco" && d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
         </div>

@@ -190,7 +190,7 @@ func (l *loader) corrieri() {
 	l.release(c, release{version: "4.3.0", commit: "main", days: 4, approved: 3, checks: passed("test", "quality", "review")})
 	l.deploy(c, "store", "4.3.0", "pipeline", 3, func(d *contract.Deployment) {
 		at := l.ago(3)
-		d.Status, d.ApprovedAt, d.Note = "waiting", &at, "Inviata, aspetta lo store"
+		d.Status, d.ApprovedAt, d.Note = "waiting", &at, "Inviata allo store, in revisione"
 	})
 	l.branches(c,
 		branch{ref: "main", def: true, last: 4},

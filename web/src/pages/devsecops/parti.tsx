@@ -28,13 +28,12 @@ export function Pannello({ title, testid, actions, children }: { title: string; 
   );
 }
 
-export function Sezione({ title, note, aside, testid, children }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; testid?: string; children: ReactNode }) {
+export function Sezione({ title, note, testid, children }: { title: ReactNode; note?: ReactNode; testid?: string; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col" data-testid={testid}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 border-rule pb-2">
+      <div className="flex flex-col gap-1 border-b-2 border-rule pb-2">
         <h2>{title}</h2>
-        {aside}
-        {note && <p className="m-0 w-full max-w-[75ch] text-[13.5px] text-muted">{note}</p>}
+        {note && <p className="m-0 max-w-[90ch] text-[13.5px] text-muted">{note}</p>}
       </div>
       {children}
     </section>
@@ -76,7 +75,7 @@ export function NomeServizio({ name, app, title, origin }: { name: string; app: 
   return (
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
       {app ? (
-        <Link to="/devsecops/applicazioni/$key" params={{ key: app }} className="font-semibold [overflow-wrap:anywhere]" title={title ?? undefined}>{name}</Link>
+        <Link to="/devsecops/applicazioni/$key" params={{ key: app }} className="nome font-semibold [overflow-wrap:anywhere]" title={title ?? undefined}>{name}</Link>
       ) : (
         <span className="font-semibold">{name}</span>
       )}

@@ -171,7 +171,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
             {d.groups.map((g, i) => (
               <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0} data-testid="rilascio">
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
-                  <h2 className="[overflow-wrap:anywhere]">{g.title}</h2>
+                  <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
                   <span className="text-muted">{tr("pannelli.ril.componenti", { count: g.components.length })}, {g.done ? tr("pannelli.ril.concluso") : tr("pannelli.ril.mancano", { count: g.missing.length })}</span>
                   <span className="md:ml-auto">
                     {g.change ? <>{tr("pannelli.ril.change")} <Mono>{g.change}</Mono>{g.provisional && <b className="ml-1.5 text-flag">{tr("pannelli.ril.provvisorio")}</b>}</> : <span className="text-muted">{tr("pannelli.ril.senza_change")}</span>}
@@ -237,7 +237,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
                       <td className="intera">{c.components.map((x, i) => <span key={x.service}>{i > 0 && ", "}<b>{x.service}</b> <Mono>{x.version}</Mono></span>)}</td>
                       <td data-l={tr("pannelli.ril.certificazioni.quando")}><div>{giorno(c.at)}{c.by && <span className="block text-[13px] text-muted">{c.by}</span>}</div></td>
                       <td data-l={tr("pannelli.ril.change")}>{c.own_version ? <span className="text-muted">{tr("pannelli.ril.senza_change")}</span> : <div><Mono>{c.change}</Mono>{c.title && <span className="block text-[13px] text-muted">{c.title}</span>}</div>}</td>
-                      <td className="fai"><Link to="/change/$numero/certificazione" params={{ numero: c.change }} search={{ versione: c.version }}>{tr("pannelli.ril.vedi_prove")}</Link></td>
+                      <td className="fai"><Link to="/change/$numero/certificazione" params={{ numero: c.change }} search={{ versione: c.version }} className="btn py-1.5 no-underline">{tr("pannelli.ril.vedi_prove")}</Link></td>
                     </tr>
                   ))}
                 </tbody>

@@ -66,7 +66,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
       />
       <DevsecopsTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
-        <Link to="/rilasci" className="self-start" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
+        <Link to="/rilasci" className="self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
         <WhoCreates d={d} />
         {d?.can_plan && planning && <PlanForm d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
