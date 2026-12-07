@@ -38,6 +38,9 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/sboms", push(s.dsoPushSBOM))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln-reports", push(s.dsoPushVulnReport))
 	mux.HandleFunc("POST /api/v1/devsecops/commits", push(s.dsoPushCommits))
+	mux.HandleFunc("POST /api/v1/devsecops/branches", push(s.dsoPushBranches))
+	mux.HandleFunc("POST /api/v1/devsecops/findings", push(s.dsoPushFindings))
+	mux.HandleFunc("POST /api/v1/devsecops/lifecycles", push(s.dsoPushLifecycle))
 	// Letture e configurazione (interfaccia).
 	mux.HandleFunc("GET /api/v1/devsecops/overview", inTenant(s.dsoOverview))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/panel", inTenant(s.dsoPanel))
@@ -394,5 +397,47 @@ func (s *Server) dsoUpdateChange(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.UpdateChange(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// dsoPushBranches: i rami e le pull request di un servizio.
+func (s *Server) dsoPushBranches(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Format string `json:"format"`
+		contract.BranchSet
+	}
+	if !decodePush(w, r, &in, &in.Format) {
+		return
+	}
+	s.pushJSON(w, r, p, func(tx pgx.Tx) (*devsecops.Receipt, error) {
+		return s.dso.PushBranches(r.Context(), tx, actorOf(r, p), in.BranchSet)
+	})
+}
+
+// dsoPushFindings: segreti, errori nel codice e nella configurazione, licenze (SARIF o elenco semplice).
+func (s *Server) dsoPushFindings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Format string `json:"format"`
+		contract.CodeScan
+	}
+	if !decodePush(w, r, &in, &in.Format) {
+		return
+	}
+	s.pushJSON(w, r, p, func(tx pgx.Tx) (*devsecops.Receipt, error) {
+		return s.dso.PushCodeScan(r.Context(), tx, actorOf(r, p), in.CodeScan)
+	})
+}
+
+// dsoPushLifecycle: il percorso dichiarato di un servizio.
+func (s *Server) dsoPushLifecycle(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Format string `json:"format"`
+		contract.Lifecycle
+	}
+	if !decodePush(w, r, &in, &in.Format) {
+		return
+	}
+	s.pushJSON(w, r, p, func(tx pgx.Tx) (*devsecops.Receipt, error) {
+		return s.dso.PushLifecycle(r.Context(), tx, actorOf(r, p), in.Lifecycle)
 	})
 }

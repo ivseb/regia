@@ -33,6 +33,8 @@ type EnvMatrix struct {
 	// NoData sono le applicazioni del catalogo (negli stessi filtri) senza deploy né analisi:
 	// non hanno righe nella matrice, ma chi guarda deve sapere che esistono.
 	NoData []MatrixAppRef `json:"no_data"`
+	// Temporary: gli ambienti temporanei, fuori dalle colonne e dai numeri.
+	Temporary []TemporaryEnv `json:"temporary"`
 }
 
 // MatrixAppRef è un'applicazione nominata fuori dalla matrice.
@@ -84,6 +86,26 @@ type MatrixCell struct {
 	// OtherScan c'è solo se questa versione non è mai stata analizzata ma un'altra sì: l'ultima
 	// analisi del servizio, di una versione diversa (per esempio un tag senza rilascio).
 	OtherScan *OtherScan `json:"other_scan"`
+	// Source: chi ha detto che gira qui (gitops, pipeline, manual, release); SignalAt: l'ultimo segnale.
+	Source   string     `json:"source"`
+	SignalAt *time.Time `json:"signal_at"`
+	Health   string     `json:"health"` // healthy | degraded | unknown | ""
+	URL      *string    `json:"url"`
+	Exposure string     `json:"exposure"`
+	// Waiting: una versione approvata e non ancora installata. Con Version vuota non gira ancora niente.
+	Waiting *WaitingCell `json:"waiting"`
+	// Behind: l'ambiente precedente del percorso ha una versione più nuova di questa. Hotfix: questa versione viene
+	// da un ramo che al principale non è mai tornato, quindi l'ambiente precedente non ce l'ha.
+	Behind string `json:"behind"`
+	Hotfix string `json:"hotfix"`
+}
+
+// WaitingCell è una versione approvata che in un ambiente non c'è ancora.
+type WaitingCell struct {
+	Version    string     `json:"version"`
+	At         time.Time  `json:"at"`
+	ApprovedAt *time.Time `json:"approved_at"`
+	Note       string     `json:"note"`
 }
 
 // OtherScan è l'ultima analisi di un servizio fatta su una versione diversa da quella che gira.
@@ -180,7 +202,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	out := &EnvMatrix{Envs: []EnvColumn{}, Apps: []MatrixApp{}, NoData: []MatrixAppRef{}}
+	out := &EnvMatrix{Envs: []EnvColumn{}, Apps: []MatrixApp{}, NoData: []MatrixAppRef{}, Temporary: []TemporaryEnv{}}
 	type pos struct{ app, svc int }
 	at := map[string]pos{}
 	var ids []string
@@ -266,9 +288,12 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			order by d.service_id, d.environment_id, d.started_at desc
 		)
 		select run.service_id::text, run.name, run.is_production, run.ordinal, run.version, run.started_at, run.release_id::text,
+			coalesce((select d.source from deployments d where d.service_id = run.service_id and d.environment_id = run.environment_id and d.version = run.version
+				and d.started_at = run.started_at order by d.received_at desc limit 1), ''), i.signal_at, coalesce(i.health, ''), i.url, coalesce(i.exposure, ''),
 			cnt.scanned_at, coalesce(cnt.critical, 0), coalesce(cnt.high, 0), coalesce(cnt.kev, 0), coalesce(cnt.fixable, 0),
 			fail.version, fail.started_at
 		from run
+		left join installations i on i.service_id = run.service_id and i.environment_id = run.environment_id
 		left join cnt on cnt.service_id = run.service_id and cnt.environment_id = run.environment_id
 		left join fail on fail.service_id = run.service_id and fail.environment_id = run.environment_id and fail.started_at > run.started_at
 		order by run.ordinal, run.name`, ids)
@@ -281,7 +306,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	var failV *string
 	var failAt *time.Time
 	var c MatrixCell
-	_, err = pgx.ForEachRow(rows, []any{&sid, &env, &prod, &ord, &c.Version, &c.Since, &c.ReleaseID, &c.ScannedAt, &c.Critical, &c.High, &c.KEV,
+	_, err = pgx.ForEachRow(rows, []any{&sid, &env, &prod, &ord, &c.Version, &c.Since, &c.ReleaseID, &c.Source, &c.SignalAt, &c.Health, &c.URL, &c.Exposure, &c.ScannedAt, &c.Critical, &c.High, &c.KEV,
 		&c.FixableCritical, &failV, &failAt}, func() error {
 		if !slices.ContainsFunc(out.Envs, func(e EnvColumn) bool { return e.Name == env }) {
 			out.Envs = append(out.Envs, EnvColumn{Name: env, Production: prod})
@@ -407,7 +432,72 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, s.matrixAhead(ctx, tx, actor, fl, out)
+}
+
+// matrixAhead aggiunge ciò che sta tra un ambiente e l'altro: le versioni approvate e non installate, chi è
+// indietro rispetto all'ambiente precedente, le correzioni urgenti mai tornate nel ramo principale, e gli
+// ambienti temporanei.
+func (s *Service) matrixAhead(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter, out *EnvMatrix) error {
+	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	if err != nil {
+		return err
+	}
+	if out.Temporary, err = s.temporaryEnvs(ctx, tx, board); err != nil {
+		return err
+	}
+	by := map[string]*boardService{}
+	for _, b := range board {
+		by[b.ID] = b
+	}
+	type col struct {
+		name string
+		prod bool
+	}
+	var extra []col
+	for i := range out.Apps {
+		for j := range out.Apps[i].Services {
+			sv := &out.Apps[i].Services[j]
+			b := by[sv.ID]
+			if b == nil {
+				continue
+			}
+			for k, r := range b.Running {
+				cell := sv.Cells[r.Env]
+				if cell == nil {
+					continue
+				}
+				if x := b.unmerged(r.Commit); x != nil {
+					cell.Hotfix = x.Ref
+				}
+				if k > 0 && cell.Hotfix == "" {
+					// Il confronto è con l'ambiente precedente più vicino; tra produzioni vale quella più avanti.
+					prev := b.Running[k-1]
+					if compareVersions(prev.Version, r.Version) > 0 && prev.Since.After(r.Since) {
+						cell.Behind = prev.Env
+					}
+				}
+			}
+			for _, w := range b.Waiting {
+				cell := sv.Cells[w.Env]
+				if cell == nil {
+					cell = &MatrixCell{}
+					sv.Cells[w.Env] = cell
+					extra = append(extra, col{w.Env, w.Production})
+				}
+				cell.Waiting = &WaitingCell{Version: w.Version, At: w.At.UTC(), ApprovedAt: w.ApprovedAt, Note: w.Note}
+			}
+		}
+	}
+	for _, c := range extra {
+		if !slices.ContainsFunc(out.Envs, func(e EnvColumn) bool { return e.Name == c.name }) {
+			out.Envs = append(out.Envs, EnvColumn{Name: c.name, Production: c.prod})
+		}
+	}
+	return nil
 }
 
 // matrixNoData elenca le applicazioni del catalogo che la matrice non mostra perché nessun loro
@@ -624,7 +714,7 @@ func (s *Service) Envs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]En
 		return nil, engine.ErrForbidden
 	}
 	rows, err := tx.Query(ctx, `select e.name, e.is_production from environments e
-		where not e.ignored and exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id is not null
+		where not e.ignored and not e.temporary and exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id is not null
 		  and d.status in ('succeeded', 'running'))
 		order by e.ordinal, e.name`)
 	if err != nil {

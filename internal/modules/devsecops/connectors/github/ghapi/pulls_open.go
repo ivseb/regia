@@ -17,12 +17,21 @@ type OpenPull struct {
 	HTMLURL   string    `json:"html_url"`
 	Draft     bool      `json:"draft"`
 	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 	User      struct {
 		Login string `json:"login"`
 	} `json:"user"`
-	Head struct {
-		Ref string `json:"ref"`
-	} `json:"head"`
+	Head PullSide `json:"head"`
+	Base PullSide `json:"base"`
+}
+
+// PullSide è uno dei due rami di una pull request. Repo manca se il fork è stato cancellato.
+type PullSide struct {
+	Ref  string `json:"ref"`
+	SHA  string `json:"sha"`
+	Repo *struct {
+		FullName string `json:"full_name"`
+	} `json:"repo"`
 }
 
 // MaxOpenPulls è il tetto di pull request aperte lette per repository a ogni sincronizzazione.

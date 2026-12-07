@@ -309,7 +309,7 @@ func scanCampaign(row pgx.Row) (CampaignItem, *string, error) {
 // esclusi, e quelli chiusi da un mese prima dell'apertura in poi (chi ha già corretto conta).
 const campaignFindingsSQL = `select f.id::text, f.service_id::text, f.stage, f.severity, f.due_at
 	from findings f
-	where f.service_id is not null and f.severity <> 'info'
+	where f.service_id is not null and f.severity <> 'info' and f.category = 'vulnerability'
 	  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)
 	  and ($1 = '' or f.cve = $1 or $1 = any(f.aliases))
 	  and ($2 = '' or lower(coalesce(f.package, '')) = lower($2))
@@ -685,7 +685,7 @@ func (s *Service) defaultDue(ctx context.Context, tx pgx.Tx, cve, pkg string) (t
 	var due *time.Time
 	if err := tx.QueryRow(ctx, `select (array['info','low','medium','high','critical'])[max(array_position(array['info','low','medium','high','critical'], f.severity))],
 		min(f.due_at) filter (where f.stage in `+openStages+`)
-		from findings f where f.service_id is not null and ($1 = '' or f.cve = $1 or $1 = any(f.aliases)) and ($2 = '' or lower(coalesce(f.package, '')) = lower($2))
+		from findings f where f.service_id is not null and f.category = 'vulnerability' and ($1 = '' or f.cve = $1 or $1 = any(f.aliases)) and ($2 = '' or lower(coalesce(f.package, '')) = lower($2))
 		  and f.stage in `+openStages, cve, pkg).Scan(&sev, &due); err != nil {
 		return now, err
 	}

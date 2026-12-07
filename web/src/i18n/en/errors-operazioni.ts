@@ -18,6 +18,9 @@ export default {
   "errors.validation.devsecops.ops_sha_changed": "The workflow file has changed: security must approve it again before it can run.",
   "errors.validation.devsecops.ops_update_closed": "The update is already closed.",
   "errors.validation.devsecops.ops_update_not_pending": "The update is not waiting for approval: the proposal already exists or Renovate has not found it.",
+  "errors.validation.devsecops.ops_checks_not_passed": "Only a ready proposal can be merged, with the checks passed on its latest commit.",
+  "errors.validation.devsecops.ops_no_pull": "There is no open pull request on this branch.",
+  "errors.validation.devsecops.ops_not_temporary": "Only this application's temporary environments can be shut down from here.",
   "errors.validation.devsecops.ops_update_branch": "The update's branch is not valid: Regia does not pass it to the workflow.",
   "errors.validation.devsecops.ops_closed": "The operation is already closed.",
 } satisfies Source;

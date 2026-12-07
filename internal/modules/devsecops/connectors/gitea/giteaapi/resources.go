@@ -205,3 +205,12 @@ func (c *Client) CombinedStatus(ctx context.Context, repo, ref string) (*Combine
 	}
 	return &s, nil
 }
+
+// CommitTime legge la data di un commit.
+func (c *Client) CommitTime(ctx context.Context, repo, sha string) (time.Time, error) {
+	var out struct {
+		Created time.Time `json:"created"`
+	}
+	err := c.Get(ctx, repoPath(repo)+"/git/commits/"+esc(sha), url.Values{"stat": {"false"}, "files": {"false"}}, &out)
+	return out.Created, err
+}

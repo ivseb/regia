@@ -198,7 +198,7 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	rows, err = tx.Query(ctx, `select distinct on (c.service_id) c.service_id::text, c.at, c.commit, coalesce(c.ref, ''), c.run_id, coalesce(c.url, ''), c.verdict,
 			count(*) filter (where c.at > now() - $2::int * interval '1 day') over (partition by c.service_id)
 		from check_runs c where c.service_id = any($1::uuid[])
-		order by c.service_id, c.at desc`, ids, observedDays)
+		order by c.service_id, (c.pull_request is null) desc, c.at desc`, ids, observedDays)
 	if err != nil {
 		return nil, err
 	}

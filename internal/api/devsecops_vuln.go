@@ -43,7 +43,7 @@ func vulnFilter(r *http.Request, p *auth.Principal) devsecops.VulnFilter {
 	n := func(k string) int { v, _ := strconv.Atoi(q.Get(k)); return v }
 	return devsecops.VulnFilter{Team: q.Get("team"), Application: q.Get("application"), Severity: q.Get("severity"), Stage: q.Get("stage"),
 		Due: q.Get("due"), Q: q.Get("q"), Mine: q.Get("mine") == "1", Sort: q.Get("sort"), Limit: n("limit"), Offset: n("offset"), Env: q.Get("env"),
-		KEV: q.Get("kev") == "1", CVE: q.Get("cve"), Origin: q.Get("origin")}
+		KEV: q.Get("kev") == "1", CVE: q.Get("cve"), Origin: q.Get("origin"), Category: q.Get("category")}
 }
 
 func (s *Server) vulnDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

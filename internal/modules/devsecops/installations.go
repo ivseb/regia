@@ -182,10 +182,13 @@ func (s *Service) AllInstallations(ctx context.Context, tx pgx.Tx, actor engine.
 // markInstalled registra che il servizio gira nell'ambiente dall'istante at. Un'installazione dismessa
 // torna attiva solo se il deploy è successivo alla dismissione: rileggere un deploy vecchio non la riapre.
 func markInstalled(ctx context.Context, tx pgx.Tx, serviceID, envID string, at time.Time) error {
-	_, err := tx.Exec(ctx, `insert into installations (tenant_id, service_id, environment_id) values (app_tenant(), $1, $2)
+	_, err := tx.Exec(ctx, `insert into installations (tenant_id, service_id, environment_id, signal_at) values (app_tenant(), $1, $2, $3)
 		on conflict (tenant_id, service_id, environment_id) do update
-		set retired_at = null, retired_by = null, retired_note = '', updated_at = now()
-		where installations.retired_at < $3`, serviceID, envID, at)
+		set signal_at = greatest(installations.signal_at, $3),
+			retired_at = case when installations.retired_at < $3 then null else installations.retired_at end,
+			retired_by = case when installations.retired_at < $3 then null else installations.retired_by end,
+			retired_note = case when installations.retired_at < $3 then '' else installations.retired_note end,
+			updated_at = case when installations.retired_at < $3 then now() else installations.updated_at end`, serviceID, envID, at)
 	return err
 }
 

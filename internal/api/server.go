@@ -590,6 +590,7 @@ func (s *Server) Handler() http.Handler {
 	// DevSecOps, vulnerabilità governate: SLA, ciclo di vita, eccezioni, cruscotto (devsecops_vuln.go).
 	s.vulnRoutes(mux)
 	s.envRoutes(mux)
+	s.boardRoutes(mux)
 	// DevSecOps, correzioni giudicate: resoconto del correttore, verdetto, firma, ritiro (devsecops_fix.go).
 	s.devsecopsFixRoutes(mux)
 	// DevSecOps, operazioni idempotenti fuori produzione: catalogo, SHA approvati, richieste (devsecops_ops.go).

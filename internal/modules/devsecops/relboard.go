@@ -1,0 +1,639 @@
+package devsecops
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Rilasci e certificazioni: un rilascio raccoglie i componenti che escono insieme, cioè con lo stesso
+// change; senza change è la sola versione. Si vede ciò che sta per uscire, ciò che è approvato e non
+// installato e ciò che è uscito da poco.
+
+// RelComponent è un componente di un rilascio: da quale versione a quale, con le vulnerabilità e le prove.
+type RelComponent struct {
+	ServiceID string  `json:"service_id"`
+	Service   string  `json:"service"`
+	AppRef    *string `json:"application_ref"`
+	App       *string `json:"application"`
+	ReleaseID string  `json:"release_id"`
+	From      string  `json:"from"`
+	To        string  `json:"to"`
+	State     string  `json:"state"` // candidate | approved | published
+	// Before e After: critiche e alte; nil se la versione non è mai stata analizzata.
+	Before *int       `json:"before"`
+	After  *int       `json:"after"`
+	Proofs []RelProof `json:"proofs"`
+	// Installed e Waiting: gli ambienti di produzione dove la versione gira e quelli dove è attesa.
+	Installed []string `json:"installed"`
+	Waiting   []string `json:"waiting"`
+	// Elsewhere: gli altri ambienti dove la versione gira.
+	Elsewhere []string `json:"elsewhere"`
+}
+
+// RelProof è una prova della versione: scan, tests, quality, review.
+type RelProof struct {
+	Key string `json:"key"`
+	OK  bool   `json:"ok"`
+	// State: passed, failed, missing.
+	State string `json:"state"`
+}
+
+// RelPhase è una fase del rilascio: prepared, approved, installed. Done va da 0 a 1.
+type RelPhase struct {
+	Key  string     `json:"key"`
+	Done float64    `json:"done"`
+	At   *time.Time `json:"at"`
+}
+
+// RelMissing è una cosa che manca: hotfix, provisional, scan, tests, quality, review, approval, install, note.
+type RelMissing struct {
+	Code  string   `json:"code"`
+	Names []string `json:"names"`
+	Text  string   `json:"text,omitempty"`
+}
+
+// RelGroup è un rilascio.
+type RelGroup struct {
+	Key         string         `json:"key"`
+	Title       string         `json:"title"`
+	ChangeID    string         `json:"change_id"`
+	Change      string         `json:"change"` // vuoto: senza change
+	Provisional bool           `json:"provisional"`
+	Request     *Ref           `json:"request"`
+	PlannedFor  *time.Time     `json:"planned_for"`
+	At          time.Time      `json:"at"`
+	Components  []RelComponent `json:"components"`
+	Phases      []RelPhase     `json:"phases"`
+	Missing     []RelMissing   `json:"missing"`
+	Done        bool           `json:"done"`
+	CertifiedAt *time.Time     `json:"certified_at"`
+	CertPath    string         `json:"cert_path"`
+	// Before e After: il totale del rilascio, se tutti i componenti sono analizzati.
+	Before *int `json:"before"`
+	After  *int `json:"after"`
+}
+
+// RelUnreleased è un servizio con commit del ramo principale non ancora usciti in una versione.
+type RelUnreleased struct {
+	ServiceID string    `json:"service_id"`
+	Service   string    `json:"service"`
+	AppRef    *string   `json:"application_ref"`
+	Version   string    `json:"version"`
+	Commits   int       `json:"commits"`
+	Since     time.Time `json:"since"`
+}
+
+// RelCert è una certificazione firmata.
+type RelCert struct {
+	Change     string       `json:"change"`
+	Title      string       `json:"title"`
+	OwnVersion bool         `json:"own_version"` // certificata la versione, senza un change
+	Version    int          `json:"version"`
+	At         time.Time    `json:"at"`
+	By         *string      `json:"by"`
+	Path       string       `json:"path"`
+	Components []CertedItem `json:"components"`
+}
+
+// CertedItem è una versione coperta da una certificazione.
+type CertedItem struct {
+	Service string `json:"service"`
+	Version string `json:"version"`
+}
+
+// ReleaseBoard è il pannello Rilasci e certificazioni.
+type ReleaseBoard struct {
+	Groups     []RelGroup      `json:"groups"`
+	Plans      []PlanView      `json:"plans"`
+	Unreleased []RelUnreleased `json:"unreleased"`
+	Certs      []RelCert       `json:"certifications"`
+	CanCertify bool            `json:"can_certify"`
+	CanPlan    bool            `json:"can_plan"`
+	Truncated  bool            `json:"truncated"`
+}
+
+const doneReleaseDays = 14 // un rilascio concluso resta in vista due settimane
+
+type relChange struct {
+	id, number, title string
+	provisional, own  bool
+	aliases           []string
+	request           *Ref
+	certified         *time.Time
+}
+
+func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*relChange, error) {
+	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.title, c.provisional, c.kind = 'version', c.aliases, re.ref, re.title, coalesce(ro.name, ''),
+			(select max(rc.generated_at) from release_certifications rc where rc.change_id = c.id)
+		from changes c
+		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
+		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
+		where c.id = any($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]*relChange{}
+	for rows.Next() {
+		c := &relChange{}
+		var key, title *string
+		var state string
+		if err := rows.Scan(&c.id, &c.number, &c.title, &c.provisional, &c.own, &c.aliases, &key, &title, &state, &c.certified); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if key != nil {
+			c.request = &Ref{Key: *key, Title: deref(title), State: state}
+		}
+		out[c.id] = c
+	}
+	return out, rows.Err()
+}
+
+func isReviewCheck(name string) bool {
+	n := strings.ToLower(name)
+	return strings.Contains(n, "review") || strings.Contains(n, "revisione")
+}
+
+// proofsOf valuta le quattro prove di una versione.
+func proofsOf(v boardVersion, analyzed, testsElsewhere bool) []RelProof {
+	state := func(match func(string) bool) string {
+		st := "missing"
+		for _, c := range v.Checks {
+			if !match(c.Name) {
+				continue
+			}
+			switch c.Outcome {
+			case "failed":
+				return "failed"
+			case "passed":
+				st = "passed"
+			}
+		}
+		return st
+	}
+	out := []RelProof{{Key: "scan", State: "missing"}, {Key: "tests", State: state(isTestCheck)}, {Key: "quality", State: state(isSonarCheck)}, {Key: "review", State: state(isReviewCheck)}}
+	if analyzed {
+		out[0].State = "passed"
+	}
+	if out[1].State == "missing" && testsElsewhere {
+		out[1].State = "passed"
+	}
+	if out[3].State == "missing" && v.PullReq != "" {
+		out[3].State = "passed"
+	}
+	for i := range out {
+		out[i].OK = out[i].State == "passed"
+	}
+	return out
+}
+
+func scanTotal(sc *boardScan) *int {
+	if sc == nil {
+		return nil
+	}
+	n := sc.Critical + sc.High
+	return &n
+}
+
+type relPart struct {
+	b *boardService
+	v boardVersion
+}
+
+// coming sono le versioni di un servizio che interessano al pannello: candidate, in attesa di
+// installazione, l'ultima pubblicata non ancora in produzione, e quella arrivata da poco.
+func (b *boardService) coming(now time.Time) []boardVersion {
+	var out []boardVersion
+	add := func(v boardVersion) {
+		if !slices.ContainsFunc(out, func(x boardVersion) bool { return strings.EqualFold(x.Version, v.Version) }) {
+			out = append(out, v)
+		}
+	}
+	find := func(version string) (boardVersion, bool) {
+		for _, v := range b.Releases {
+			if strings.EqualFold(v.Version, version) {
+				return v, true
+			}
+		}
+		return boardVersion{}, false
+	}
+	for _, v := range b.Candidates {
+		add(v)
+	}
+	for _, w := range b.Waiting {
+		if !w.Production {
+			continue
+		}
+		v, ok := find(w.Version)
+		if !ok {
+			v = boardVersion{Version: w.Version, State: "approved", At: w.At}
+		}
+		if v.ChangeID == "" {
+			v.ChangeID = w.ChangeID
+		}
+		if v.ApprovedAt == nil {
+			v.ApprovedAt = w.ApprovedAt
+		}
+		add(v)
+	}
+	if r := b.lastRelease(); r != nil {
+		recent := daysSince(now, r.At) <= 90
+		switch {
+		case r.Arrived != nil && daysSince(now, *r.Arrived) <= doneReleaseDays:
+			add(*r)
+		case r.Arrived == nil && recent:
+			// Superata da ciò che gira in produzione: non è in attesa di niente.
+			if p := b.prod(); p == nil || p.Since.Before(r.At) {
+				add(*r)
+			}
+		}
+	}
+	return out
+}
+
+func (b *boardService) component(v boardVersion, tests bool) RelComponent {
+	c := RelComponent{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, ReleaseID: v.ID, To: v.Version, State: v.State,
+		Installed: []string{}, Waiting: []string{}, Elsewhere: []string{}}
+	for _, r := range b.Running {
+		switch {
+		case !strings.EqualFold(r.Version, v.Version):
+			if r.Production && c.From == "" {
+				c.From = r.Version
+			}
+		case r.Production:
+			c.Installed = append(c.Installed, r.Env)
+		default:
+			c.Elsewhere = append(c.Elsewhere, r.Env)
+		}
+	}
+	for _, w := range b.Waiting {
+		if w.Production && strings.EqualFold(w.Version, v.Version) {
+			c.Waiting = append(c.Waiting, w.Env)
+		}
+	}
+	if c.From == "" {
+		c.From = v.Previous
+	}
+	if c.From == "" && len(c.Installed) == 0 { // mai stata in produzione: la versione pubblicata prima
+		for _, r := range b.Releases {
+			if !strings.EqualFold(r.Version, v.Version) && r.At.Before(v.At) {
+				c.From = r.Version
+				break
+			}
+		}
+	}
+	c.Before, c.After = scanTotal(b.scan(c.From)), scanTotal(b.scan(v.Version))
+	if c.From == "" {
+		c.Before = nil
+	}
+	c.Proofs = proofsOf(v, c.After != nil, tests)
+	return c
+}
+
+// buildGroups compone i rilasci dalla fotografia.
+func buildGroups(board []*boardService, changes map[string]*relChange, tests map[string]bool, now time.Time) []RelGroup {
+	parts := map[string][]relPart{}
+	var order []string
+	for _, b := range board {
+		if b.Origin == "third_party" {
+			continue
+		}
+		for _, v := range b.coming(now) {
+			key := b.ID + "|" + strings.ToLower(v.Version)
+			if c := changes[v.ChangeID]; c != nil && !c.own {
+				key = c.id
+			}
+			if _, ok := parts[key]; !ok {
+				order = append(order, key)
+			}
+			parts[key] = append(parts[key], relPart{b, v})
+		}
+	}
+	// I componenti dello stesso change già usciti da più di due settimane completano il rilascio.
+	for _, b := range board {
+		for _, v := range b.Releases {
+			ps, ok := parts[v.ChangeID]
+			if v.ChangeID == "" || !ok || slices.ContainsFunc(ps, func(p relPart) bool { return p.b == b }) {
+				continue
+			}
+			parts[v.ChangeID] = append(ps, relPart{b, v})
+		}
+	}
+	out := []RelGroup{}
+	for _, key := range order {
+		out = append(out, groupOf(key, parts[key], changes, tests))
+	}
+	// Prima ciò che non è concluso, poi dal più recente.
+	slices.SortStableFunc(out, func(a, c RelGroup) int {
+		if a.Done != c.Done {
+			if a.Done {
+				return 1
+			}
+			return -1
+		}
+		return c.At.Compare(a.At)
+	})
+	return out
+}
+
+func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[string]bool) RelGroup {
+	g := RelGroup{Key: key, Components: []RelComponent{}, Missing: []RelMissing{}}
+	ch := changes[ps[0].v.ChangeID]
+	if ch != nil {
+		g.ChangeID, g.Request, g.CertifiedAt, g.CertPath = ch.id, ch.request, ch.certified, certPath(ch.number)
+		if !ch.own {
+			g.Change, g.Provisional, g.Title = ch.number, ch.provisional, ch.title
+		}
+	}
+	if g.Title == "" {
+		g.Title = ps[0].b.Name + " " + ps[0].v.Version
+		if len(ps) > 1 && g.Change != "" {
+			g.Title = g.Change
+		}
+	}
+	before, after, complete := 0, 0, true
+	var prepared, approved, installedAt *time.Time
+	approvals, installs, targets, publishedOnly := 0, 0, 0, true
+	miss := map[string][]string{}
+	var notes []string
+	last := func(dst **time.Time, t *time.Time) {
+		if t != nil && (*dst == nil || t.After(**dst)) {
+			x := t.UTC()
+			*dst = &x
+		}
+	}
+	for _, p := range ps {
+		c := p.b.component(p.v, tests[key+"|"+deref(p.b.AppID)])
+		g.Components = append(g.Components, c)
+		if c.After == nil || c.Before == nil {
+			complete = false
+		} else {
+			before, after = before+*c.Before, after+*c.After
+		}
+		at := p.v.At
+		last(&prepared, &at)
+		last(&approved, p.v.ApprovedAt)
+		last(&installedAt, p.v.Arrived)
+		if at.After(g.At) {
+			g.At = at.UTC()
+		}
+		if p.v.PlannedFor != nil && (g.PlannedFor == nil || p.v.PlannedFor.After(*g.PlannedFor)) {
+			g.PlannedFor = p.v.PlannedFor
+		}
+		if p.v.ApprovedAt != nil || p.v.ApprovedBy != "" || p.v.State == "approved" || len(c.Installed) > 0 {
+			approvals++
+		}
+		if p.v.State != "published" {
+			publishedOnly = false
+		}
+		prodEnvs := 0
+		for _, r := range p.b.Running {
+			if r.Production {
+				prodEnvs++
+			}
+		}
+		for _, w := range p.b.Waiting {
+			if w.Production && !slices.ContainsFunc(p.b.Running, func(r boardRun) bool { return r.EnvID == w.EnvID }) {
+				prodEnvs++
+			}
+			if w.Production && strings.EqualFold(w.Version, p.v.Version) && w.Note != "" {
+				notes = append(notes, w.Note)
+			}
+		}
+		targets += max(1, prodEnvs)
+		installs += len(c.Installed)
+		for _, pr := range c.Proofs {
+			if !pr.OK {
+				miss[pr.Key] = append(miss[pr.Key], c.Service)
+			}
+		}
+		// Ciò che gira in produzione viene da un ramo mai tornato nel principale: questa versione non ce l'ha.
+		if len(c.Installed) == 0 {
+			for _, r := range p.b.Running {
+				if r.Production {
+					if x := p.b.unmerged(r.Commit); x != nil {
+						miss["hotfix"] = append(miss["hotfix"], c.Service)
+						break
+					}
+				}
+			}
+		}
+		for _, e := range c.Waiting {
+			if !slices.Contains(miss["install"], e) {
+				miss["install"] = append(miss["install"], e)
+			}
+		}
+	}
+	if complete {
+		g.Before, g.After = &before, &after
+	}
+	frac := func(n, of int) float64 {
+		if of == 0 {
+			return 0
+		}
+		return min(1, float64(n)/float64(of))
+	}
+	g.Phases = []RelPhase{{Key: "prepared", Done: 1, At: prepared}, {Key: "approved", Done: frac(approvals, len(ps)), At: approved},
+		{Key: "installed", Done: frac(installs, targets), At: installedAt}}
+	g.Done = installs >= targets
+	// Una versione pubblicata senza change e senza approvazione non aspetta una firma: la fase non c'è.
+	needsApproval := g.Change != "" || !publishedOnly || approvals > 0
+	if !needsApproval {
+		g.Phases = slices.Delete(g.Phases, 1, 2)
+	}
+	add := func(code string) {
+		if n := miss[code]; len(n) > 0 {
+			slices.Sort(n)
+			g.Missing = append(g.Missing, RelMissing{Code: code, Names: slices.Compact(n)})
+		}
+	}
+	if g.Done {
+		return g
+	}
+	add("hotfix")
+	if g.Provisional {
+		g.Missing = append(g.Missing, RelMissing{Code: "provisional", Names: []string{g.Change}})
+	}
+	for _, k := range []string{"scan", "tests", "quality", "review"} {
+		add(k)
+	}
+	switch {
+	case needsApproval && approvals < len(ps):
+		g.Missing = append(g.Missing, RelMissing{Code: "approval", Names: []string{}})
+	case len(miss["install"]) > 0:
+		add("install")
+	default:
+		g.Missing = append(g.Missing, RelMissing{Code: "install", Names: []string{}})
+	}
+	for _, n := range notes {
+		g.Missing = append(g.Missing, RelMissing{Code: "note", Names: []string{}, Text: n})
+	}
+	return g
+}
+
+// relData legge i change e le prove che servono ai rilasci della fotografia.
+func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardService) ([]RelGroup, error) {
+	ids := []string{}
+	for _, b := range board {
+		for _, v := range slices.Concat(b.Candidates, b.Releases) {
+			if v.ChangeID != "" && !slices.Contains(ids, v.ChangeID) {
+				ids = append(ids, v.ChangeID)
+			}
+		}
+		for _, w := range b.Waiting {
+			if w.ChangeID != "" && !slices.Contains(ids, w.ChangeID) {
+				ids = append(ids, w.ChangeID)
+			}
+		}
+	}
+	changes, err := loadRelChanges(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	// I risultati delle prove arrivati per change, dagli strumenti di test.
+	rows, err := tx.Query(ctx, `select distinct c.id::text, coalesce(s.application_element_id::text, '') from changes c
+		join test_sets s on s.tenant_id = c.tenant_id and (s.change_number = c.number or s.change_number = any(c.aliases))
+		where c.id = any($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	tests := map[string]bool{}
+	var cid, app string
+	if _, err := pgx.ForEachRow(rows, []any{&cid, &app}, func() error { tests[cid+"|"+app] = true; return nil }); err != nil {
+		return nil, err
+	}
+	return buildGroups(board, changes, tests, s.now()), nil
+}
+
+// ReleaseBoardOf compone il pannello.
+func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter) (*ReleaseBoard, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	fl.Origin = "internal"
+	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	if err != nil {
+		return nil, err
+	}
+	out := &ReleaseBoard{Unreleased: []RelUnreleased{}, Certs: []RelCert{}, CanCertify: canCertify(actor), CanPlan: CanManageReleases(actor), Truncated: truncated}
+	if out.Groups, err = s.relGroups(ctx, tx, board); err != nil {
+		return nil, err
+	}
+	if out.Plans, err = s.loadPlans(ctx, tx, "p.status = 'planned' order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
+		return nil, err
+	}
+	// Un piano per cui la pipeline ha già mandato qualcosa è già tra i rilasci.
+	svc := map[string]bool{}
+	for _, b := range board {
+		svc[b.Name] = true
+	}
+	out.Plans = slices.DeleteFunc(out.Plans, func(p PlanView) bool {
+		if fl.Application != "" && deref(p.ApplicationKey) != fl.Application && deref(p.ApplicationID) != fl.Application {
+			return true
+		}
+		return slices.ContainsFunc(out.Groups, func(g RelGroup) bool {
+			return p.Change != nil && g.ChangeID == p.Change.ID || slices.ContainsFunc(g.Components, func(c RelComponent) bool {
+				return strings.EqualFold(c.To, p.Version) && deref(c.AppRef) == deref(p.ApplicationKey) && p.ApplicationKey != nil
+			})
+		})
+	})
+	for _, b := range board {
+		if r := b.lastRelease(); r != nil && b.Unreleased > 0 {
+			out.Unreleased = append(out.Unreleased, RelUnreleased{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Version: r.Version, Commits: b.Unreleased, Since: r.At.UTC()})
+		}
+	}
+	slices.SortStableFunc(out.Unreleased, func(a, c RelUnreleased) int { return c.Commits - a.Commits })
+	out.Certs, err = recentCerts(ctx, tx, svc, fl.Application != "" || fl.Team != "" || fl.Mine)
+	return out, err
+}
+
+func recentCerts(ctx context.Context, tx pgx.Tx, visible map[string]bool, filtered bool) ([]RelCert, error) {
+	rows, err := tx.Query(ctx, `select distinct on (rc.change_id) c.id::text, c.number, c.title, c.kind = 'version', rc.version, rc.generated_at, m.display_name
+		from release_certifications rc join changes c on c.tenant_id = rc.tenant_id and c.id = rc.change_id
+		left join members m on m.tenant_id = rc.tenant_id and m.id = rc.generated_by
+		order by rc.change_id, rc.version desc`)
+	if err != nil {
+		return nil, err
+	}
+	out := []RelCert{}
+	pos := map[string]int{}
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		c := RelCert{Components: []CertedItem{}}
+		if err := rows.Scan(&id, &c.Change, &c.Title, &c.OwnVersion, &c.Version, &c.At, &c.By); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		c.At, c.Path = c.At.UTC(), certPath(c.Change)+"?version="+url.QueryEscape(itoa(c.Version))
+		pos[id] = len(out)
+		ids = append(ids, id)
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = tx.Query(ctx, `select distinct rc.change_id::text, sv.name, r.version from release_changes rc join releases r on r.id = rc.release_id
+		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where rc.change_id = any($1::uuid[]) order by 2, 3`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var id string
+	var it CertedItem
+	if _, err := pgx.ForEachRow(rows, []any{&id, &it.Service, &it.Version}, func() error {
+		c := &out[pos[id]]
+		c.Components = append(c.Components, it)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	out = slices.DeleteFunc(out, func(c RelCert) bool {
+		seen := slices.ContainsFunc(c.Components, func(i CertedItem) bool { return visible[i.Service] })
+		return !seen && (filtered || len(c.Components) > 0)
+	})
+	slices.SortStableFunc(out, func(a, c RelCert) int { return c.At.Compare(a.At) })
+	if len(out) > 50 {
+		out = out[:50]
+	}
+	return out, nil
+}
+
+// CertifyRelease certifica una versione pubblicata. Se ha un change vale la certificazione del change;
+// altrimenti Regia ne tiene uno suo, che non è il change di un altro sistema: serve solo a conservare il documento.
+func (s *Service) CertifyRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, releaseID string) (*Certification, error) {
+	if !canCertify(actor) {
+		return nil, engine.ErrForbidden
+	}
+	var svcID, service, version string
+	var number *string
+	err := tx.QueryRow(ctx, `select sv.id::text, sv.name, r.version, (select c.number from release_changes rc join changes c on c.id = rc.change_id where rc.release_id = r.id order by (c.kind = 'change') desc, c.created_at desc limit 1)
+		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where r.id::text = $1`, releaseID).Scan(&svcID, &service, &version, &number)
+	if err == pgx.ErrNoRows {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if number == nil {
+		n := normChange(service + "@" + version)
+		id, _, err := s.ensureChange(ctx, tx, actor, n, service+" "+version, nil, Settings{})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, "update changes set kind = 'version' where id = $1", id); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, "update releases set change_id = $1 where service_id = $2 and lower(version) = lower($3) and change_id is null", id, svcID, version); err != nil {
+			return nil, err
+		}
+		number = &n
+	}
+	return s.GenerateCertification(ctx, tx, actor, *number)
+}

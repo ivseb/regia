@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/secretbox"
 )
 
@@ -53,7 +55,26 @@ const (
 	// aggiornamenti (task=check) o di aprire la proposta di uno in attesa (task=approve). Regia non
 	// scrive nel repository: è il workflow, col token del repository, ad agire sul cruscotto.
 	OpsRenovate = "renovate"
+	// OpsRerun rilancia la pipeline di un ramo; OpsRebuild ricostruisce l'immagine con le basi aggiornate.
+	OpsRerun   = "rerun"
+	OpsRebuild = "rebuild_image"
+	// OpsCloseUpdate e OpsMergeUpdate chiudono o uniscono una proposta già aperta. Unisce la piattaforma git, con
+	// le sue regole: Regia controlla solo che i controlli siano riusciti e che chi chiede possa farlo.
+	OpsCloseUpdate = "close_update"
+	OpsMergeUpdate = "merge_update"
+	// OpsPrepareRelease chiede al repository di preparare la versione successiva. Non la installa.
+	OpsPrepareRelease = "prepare_release"
+	// OpsRemoveEnv spegne un ambiente dichiarato temporaneo.
+	OpsRemoveEnv = "remove_environment"
 )
+
+// opsGuarded sono le azioni con il permesso a parte: il responsabile dell'applicazione, chi gestisce i rilasci e
+// l'amministratore. Non sono l'unica strada: unire e rilasciare dalla piattaforma o dalla pipeline resta uguale, e
+// Regia lo viene a sapere dagli eventi.
+var opsGuarded = []string{OpsMergeUpdate, OpsPrepareRelease}
+
+// opsSupplier sono le azioni del portale del fornitore.
+var opsSupplier = []string{OpsRescan, OpsPrepareFix}
 
 // Compiti dell'azione renovate, passati al workflow come input «task».
 const (
@@ -62,9 +83,11 @@ const (
 )
 
 // OpsKinds sono i tipi di azione del catalogo.
-var OpsKinds = []string{OpsRescan, OpsPrepareFix, OpsRenovate}
+var OpsKinds = []string{OpsRescan, OpsPrepareFix, OpsRenovate, OpsRerun, OpsRebuild, OpsCloseUpdate, OpsMergeUpdate, OpsPrepareRelease, OpsRemoveEnv}
 
-var opsKindName = map[string]string{OpsRescan: "Rilancia l'analisi", OpsPrepareFix: "Prepara la correzione", OpsRenovate: "Aggiornamenti con Renovate"}
+var opsKindName = map[string]string{OpsRescan: "Rilancia l'analisi", OpsPrepareFix: "Prepara la correzione", OpsRenovate: "Aggiornamenti con Renovate",
+	OpsRerun: "Rilancia la pipeline", OpsRebuild: "Ricostruisci l'immagine", OpsCloseUpdate: "Chiudi una proposta", OpsMergeUpdate: "Unisci una proposta",
+	OpsPrepareRelease: "Prepara il rilascio", OpsRemoveEnv: "Spegni un ambiente temporaneo"}
 
 // opsStaleHours: una richiesta avviata senza notizie da tante ore non blocca più quelle nuove.
 const opsStaleHours = 6
@@ -229,7 +252,7 @@ var (
 func (o *Ops) cleanAction(ctx context.Context, tx pgx.Tx, in *OpsActionInput) error {
 	in.Kind = strings.TrimSpace(in.Kind)
 	if !slices.Contains(OpsKinds, in.Kind) {
-		return engine.InvalidValue("kind", "tipo di azione non valido (rescan, prepare_fix, renovate)")
+		return engine.InvalidValue("kind", "tipo di azione non valido (%s)", strings.Join(OpsKinds, ", "))
 	}
 	in.Name = clip(strings.Join(strings.Fields(in.Name), " "), 120)
 	if in.Name == "" {
@@ -576,8 +599,11 @@ type OpsRequestInput struct {
 	Finding     string `json:"finding"`
 	Environment string `json:"environment"`
 	// Update è l'id di un aggiornamento (dependency_updates) in attesa di approvazione: solo per
-	// il tipo renovate. Senza, la richiesta è «cerca aggiornamenti» sul servizio.
+	// il tipo renovate. Senza, la richiesta è «cerca aggiornamenti» sul servizio. Per close_update e merge_update è la
+	// proposta aperta, che si può indicare anche con il suo ramo.
 	Update string `json:"update"`
+	// Branch è un ramo che Regia conosce: per rerun, close_update, merge_update e, facoltativo, rescan.
+	Branch string `json:"branch"`
 }
 
 // OpsScope dice da dove arriva la richiesta: dal portale del fornitore, con il suo perimetro.
@@ -606,6 +632,9 @@ type opsTarget struct {
 	// renovate: il compito (check o approve) e, per approve, l'aggiornamento e il suo ramo
 	// (letto dal database, mai dalla richiesta).
 	task, updateID, updateBranch string
+	// branch, commit e pull: il ramo letto dal database, per le azioni che ne hanno uno; version: ciò che gira.
+	branch, commit, version string
+	pull                    int
 }
 
 // mayRun dice se l'attore può avviare azioni sull'applicazione: la sicurezza ovunque, il team
@@ -632,14 +661,13 @@ func mayRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, 
 func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, in OpsRequestInput) (*opsTarget, error) {
 	t := &opsTarget{kind: strings.TrimSpace(in.Kind), params: map[string]string{}}
 	if !slices.Contains(OpsKinds, t.kind) {
-		return nil, engine.InvalidValue("kind", "azione non valida (rescan, prepare_fix, renovate)")
+		return nil, engine.InvalidValue("kind", "azione non valida (%s)", strings.Join(OpsKinds, ", "))
 	}
 	svcRef := strings.TrimSpace(in.Service)
+	if scope.Supplier && !slices.Contains(opsSupplier, t.kind) { // le altre le muovono il team e la sicurezza
+		return nil, engine.ErrNotFound
+	}
 	if t.kind == OpsRenovate {
-		// Il cruscotto di Renovate lo muovono il team e la sicurezza, non il portale del fornitore.
-		if scope.Supplier {
-			return nil, engine.ErrNotFound
-		}
 		var err error
 		if svcRef, err = o.resolveRenovate(ctx, tx, t, svcRef, strings.TrimSpace(in.Update)); err != nil {
 			return nil, err
@@ -689,6 +717,9 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		return nil, engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
 	}
 	via, ok, err := mayRun(ctx, tx, actor, scope, t.svc.AppID)
+	if err == nil && slices.Contains(opsGuarded, t.kind) {
+		via, ok, err = mayMerge(ctx, tx, actor, t.svc.AppID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -700,6 +731,9 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	}
 	t.via = via
 	t.params["service"] = t.svc.ID
+	if err := o.resolveBranch(ctx, tx, t, strings.TrimSpace(in.Branch), strings.TrimSpace(in.Update)); err != nil {
+		return nil, err
+	}
 	if env := strings.TrimSpace(in.Environment); env != "" {
 		var isProd bool
 		err := tx.QueryRow(ctx, "select id::text, name, is_production from environments where id::text = $1 or lower(name) = lower($1) order by id::text = $1 desc limit 1", env).
@@ -717,6 +751,18 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		t.production = isProd || st.isProduction(t.envName)
 		t.params["environment"] = t.envID
 	}
+	if t.kind == OpsRemoveEnv {
+		if t.envID == "" {
+			return nil, engine.Required("environment", "indica l'ambiente da spegnere")
+		}
+		if err := tx.QueryRow(ctx, `select coalesce((select d.version from environments e join deployments_live d on d.tenant_id = e.tenant_id and d.environment_id = e.id
+			where e.id::text = $1 and e.temporary and d.service_id::text = $2 order by d.started_at desc limit 1), '')`, t.envID, t.svc.ID).Scan(&t.version); err != nil {
+			return nil, err
+		}
+		if t.version == "" && !t.production { // per la produzione il rifiuto è quello di tutte le azioni, e resta scritto
+			return nil, engine.InvalidCode("validation.devsecops.ops_not_temporary", "environment", "si spengono da qui solo gli ambienti temporanei del servizio")
+		}
+	}
 	keys := make([]string, 0, len(t.params))
 	for k := range t.params {
 		keys = append(keys, k)
@@ -728,6 +774,123 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	}
 	t.paramsKey = sb.String()
 	return t, nil
+}
+
+// mayMerge è il permesso a parte: il responsabile del team che ha l'applicazione, chi gestisce i rilasci,
+// l'amministratore.
+func mayMerge(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID *string) (string, bool, error) {
+	if actor.Has(rbac.TenantAdmin) || actor.Has(rbac.ReleaseManage) {
+		return "release", true, nil
+	}
+	if appID == nil || actor.MemberID == "" {
+		return "", false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		where a.element_id = $1::uuid and t.lead_id = $2::uuid)`, *appID, actor.MemberID).Scan(&ok)
+	return "team", ok, err
+}
+
+// resolveBranch legge dal database il ramo delle azioni che ne hanno uno: alla pipeline arriva quello, mai il
+// testo della richiesta.
+func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch, update string) error {
+	switch t.kind {
+	case OpsRescan:
+		if branch == "" {
+			return nil
+		}
+	case OpsRebuild:
+		return tx.QueryRow(ctx, `select coalesce((select run.version from (`+envRunningSQL("d.service_id = $1::uuid")+`) run order by run.is_production desc, run.started_at limit 1), '')`, t.svc.ID).Scan(&t.version)
+	case OpsRerun, OpsCloseUpdate, OpsMergeUpdate:
+		if update != "" {
+			err := tx.QueryRow(ctx, "select id::text, ref from dependency_updates where id::text = $1 and service_id = $2::uuid and closed_at is null", update, t.svc.ID).Scan(&t.updateID, &branch)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return engine.InvalidCode("validation.devsecops.ops_update_closed", "update", "l'aggiornamento è chiuso")
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if branch == "" {
+			return engine.Required("branch", "indica il ramo")
+		}
+	default:
+		return nil
+	}
+	var state, kind string
+	err := tx.QueryRow(ctx, "select ref, commit, state, kind, coalesce(number, 0) from branches where service_id = $1::uuid and ref = $2", t.svc.ID, cleanRef(branch)).
+		Scan(&t.branch, &t.commit, &state, &kind, &t.pull)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("branch", "", "ramo sconosciuto")
+	}
+	if err != nil {
+		return err
+	}
+	if !renovateBranchRe.MatchString(t.branch) || strings.Contains(t.branch, "..") {
+		return engine.InvalidCode("validation.devsecops.ops_update_branch", "branch", "il nome del ramo non è valido")
+	}
+	t.params["branch"] = t.branch
+	if state != "open" && state != "draft" {
+		return engine.InvalidCode("validation.devsecops.ops_update_closed", "branch", "il ramo è già unito o chiuso")
+	}
+	if t.kind != OpsCloseUpdate && t.kind != OpsMergeUpdate {
+		return nil
+	}
+	if kind != "pull_request" {
+		return engine.InvalidCode("validation.devsecops.ops_no_pull", "branch", "su questo ramo non c'è una pull request aperta")
+	}
+	if t.kind == OpsCloseUpdate {
+		return nil
+	}
+	// Si unisce solo ciò che ha i controlli riusciti sull'ultimo commit che Regia conosce.
+	t.params["commit"] = t.commit
+	var passed bool
+	if err := tx.QueryRow(ctx, `select coalesce(bool_and(c.verdict = 'passed'), false) from check_runs c where c.service_id = $1::uuid and $2 <> ''
+		and lower(left(c.commit, least(length(c.commit), length($2)))) = lower(left($2, least(length(c.commit), length($2))))`, t.svc.ID, t.commit).Scan(&passed); err != nil {
+		return err
+	}
+	if !passed || state == "draft" {
+		return engine.InvalidCode("validation.devsecops.ops_checks_not_passed", "branch", "si unisce solo una proposta pronta, con i controlli riusciti sull'ultimo commit")
+	}
+	return nil
+}
+
+// Ready dice quali azioni chi guarda può chiedere adesso, servizio per servizio: i pannelli mostrano il pulsante
+// solo dove funziona, e altrove il collegamento alla piattaforma.
+func (o *Ops) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[string][]string, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	rows, err := tx.Query(ctx, `select sv.id::text, a.kind, a.engine,
+			exists (select 1 from ext_application x join teams t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
+				where x.element_id = sv.application_element_id and t.lead_id = $1::uuid),
+			exists (select 1 from ext_application x join team_members tm on tm.tenant_id = x.tenant_id and tm.team_id = x.owner_team_id
+				where x.element_id = sv.application_element_id and tm.member_id = $1::uuid and (tm.valid_to is null or tm.valid_to >= current_date))
+		from services sv join lateral (
+			select distinct on (a.kind) a.* from ops_actions a where a.enabled and (coalesce(sv.provider, '') in ('', 'other') or a.engine in (sv.provider, 'simulated'))
+			order by a.kind, (a.engine = sv.provider) desc nulls last, a.created_at) a on true
+		left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id
+		left join ops_file_states fs on fs.action_id = a.id and fs.service_id = sv.id
+		where sv.archived_at is null and coalesce(sv.repository, '') <> '' and (a.trigger_secret_enc is not null or coalesce(`+integrationTriggerSQL+`, false))
+		  and exists (select 1 from ops_action_shas s where s.action_id = a.id and (coalesce(fs.sha, '') = '' or s.sha = fs.sha)) and coalesce(fs.error, '') <> '`+opsFileMissing+`'
+		order by sv.id, a.kind`, nullable(actor.MemberID))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	var sid, kind, eng string
+	var lead, member bool
+	_, err = pgx.ForEachRow(rows, []any{&sid, &kind, &eng, &lead, &member}, func() error {
+		ok := canSecure(actor) || canAct(actor) && (lead || member)
+		if slices.Contains(opsGuarded, kind) {
+			ok = lead || actor.Has(rbac.TenantAdmin) || actor.Has(rbac.ReleaseManage)
+		}
+		if ok && o.engines[eng] != nil {
+			out[sid] = append(out[sid], kind)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // renovateBranchRe è il ramo di Renovate come arriva al workflow: prudente, senza spazi né
@@ -986,6 +1149,18 @@ func opsInputs(t *opsTarget) map[string]string {
 	}
 	if t.envName != "" {
 		in["environment"] = t.envName
+	}
+	if t.branch != "" {
+		in["branch"] = t.branch
+	}
+	if t.kind == OpsRerun || t.kind == OpsMergeUpdate {
+		in["commit"] = t.commit
+	}
+	if t.pull > 0 && (t.kind == OpsCloseUpdate || t.kind == OpsMergeUpdate) {
+		in["pull_request"] = strconv.Itoa(t.pull)
+	}
+	if t.version != "" {
+		in["version"] = t.version
 	}
 	return in
 }

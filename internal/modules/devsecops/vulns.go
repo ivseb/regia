@@ -238,8 +238,12 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 		"image": layer["image"], "app": layer["app"]})
 	id := db.NewID()
 	reportEnv := normEnv(strings.TrimSpace(in.Environment))
-	if _, err := tx.Exec(ctx, `insert into vuln_reports (tenant_id, id, service_id, version, digest, scanner, scanned_at, counts, total, branch, environment)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, ref.ID, version, digest, scanner, at, rawCounts, len(vs), clip(strings.TrimSpace(in.Branch), 200), reportEnv); err != nil {
+	if _, err := tx.Exec(ctx, `insert into vuln_reports (tenant_id, id, service_id, version, digest, scanner, scanned_at, counts, total, branch, environment, commit, target)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, id, ref.ID, version, digest, scanner, at, rawCounts, len(vs),
+		clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200), reportEnv, clip(in.Commit, 80), cleanRef(in.Target)); err != nil {
+		return nil, err
+	}
+	if err := seeBranch(ctx, tx, ref.ID, in.Branch, in.Target, in.Commit, 0, at); err != nil {
 		return nil, err
 	}
 	if reportEnv != "" {

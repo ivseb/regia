@@ -236,7 +236,8 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	case errors.Is(err, engine.ErrForbidden):
 		av.State = "forbidden"
 		return av, nil
-	case errors.As(err, &ve) && (ve.Code == "validation.devsecops.ops_finding_closed" || ve.Code == "validation.devsecops.ops_update_closed" || ve.Code == "validation.devsecops.ops_update_not_pending"):
+	case errors.As(err, &ve) && (ve.Code == "validation.devsecops.ops_finding_closed" || ve.Code == "validation.devsecops.ops_update_closed" || ve.Code == "validation.devsecops.ops_update_not_pending" ||
+		ve.Code == "validation.devsecops.ops_checks_not_passed" || ve.Code == "validation.devsecops.ops_no_pull" || ve.Code == "validation.devsecops.ops_not_temporary"):
 		av.State = "closed"
 		return av, nil
 	case err != nil:

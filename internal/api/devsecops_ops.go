@@ -46,6 +46,7 @@ func (s *Server) devsecopsOpsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/devsecops/ops/settings", h(s.opsSaveSettings))
 	// Pulsanti, richieste e cronologia.
 	mux.HandleFunc("GET /api/v1/devsecops/ops/availability", h(s.opsAvailability))
+	mux.HandleFunc("GET /api/v1/devsecops/ops/ready", h(s.opsReady))
 	mux.HandleFunc("GET /api/v1/devsecops/ops/requests", h(s.opsList))
 	mux.HandleFunc("POST /api/v1/devsecops/ops/requests", h(s.opsRequest))
 	mux.HandleFunc("GET /api/v1/devsecops/ops/requests/{id}", h(s.opsGet))
@@ -207,7 +208,8 @@ func (s *Server) opsSaveSettings(o *devsecops.Ops, w http.ResponseWriter, r *htt
 
 func opsInputOf(r *http.Request) devsecops.OpsRequestInput {
 	q := r.URL.Query()
-	return devsecops.OpsRequestInput{Kind: q.Get("kind"), Service: q.Get("service"), Finding: q.Get("finding"), Environment: q.Get("environment"), Update: q.Get("update")}
+	return devsecops.OpsRequestInput{Kind: q.Get("kind"), Service: q.Get("service"), Finding: q.Get("finding"), Environment: q.Get("environment"), Update: q.Get("update"),
+		Branch: q.Get("branch")}
 }
 
 func opsFilterOf(r *http.Request) devsecops.OpsFilter {
@@ -220,6 +222,14 @@ func opsFilterOf(r *http.Request) devsecops.OpsFilter {
 func (s *Server) opsAvailability(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return o.Availability(r.Context(), tx, actorOf(r, p), devsecops.OpsScope{}, opsInputOf(r))
+	})
+}
+
+// opsReady: quali azioni si possono chiedere adesso, per servizio.
+func (s *Server) opsReady(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		m, err := o.Ready(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"services": m}, err
 	})
 }
 

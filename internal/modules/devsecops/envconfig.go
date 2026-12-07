@@ -86,10 +86,12 @@ func branchIsDurable(patterns []string, branch string) bool {
 	return false
 }
 
-// BranchSettings sono i rami duraturi; Default: valgono quelli predefiniti.
+// BranchSettings sono i rami duraturi (Default: valgono quelli predefiniti) e dopo quanti giorni un ramo
+// fermo esce dalla vista. Days a zero in salvataggio lascia il valore che c'è.
 type BranchSettings struct {
 	Durable []string `json:"durable_branches"`
 	Default bool     `json:"default"`
+	Days    int      `json:"branch_days"`
 }
 
 // Branches restituisce i rami duraturi.
@@ -98,14 +100,15 @@ func (s *Service) Branches(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, engine.ErrForbidden
 	}
 	var bs []string
-	err := tx.QueryRow(ctx, "select durable_branches from devsecops_settings").Scan(&bs)
+	days := defaultBranchDays
+	err := tx.QueryRow(ctx, "select durable_branches, branch_days from devsecops_settings").Scan(&bs, &days)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if bs == nil {
-		return &BranchSettings{Durable: slices.Clone(DefaultDurableBranches), Default: true}, nil
+		return &BranchSettings{Durable: slices.Clone(DefaultDurableBranches), Default: true, Days: days}, nil
 	}
-	return &BranchSettings{Durable: bs}, nil
+	return &BranchSettings{Durable: bs, Days: days}, nil
 }
 
 // SaveBranches salva i rami duraturi. Un elenco vuoto vuol dire nessun ramo nella matrice.
@@ -127,22 +130,27 @@ func (s *Service) SaveBranches(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(out) > 50 {
 		return nil, engine.OutOfRange("durable_branches", 0, 50, "al massimo 50 modelli di ramo")
 	}
+	if in.Days != 0 && (in.Days < 1 || in.Days > 365) {
+		return nil, engine.OutOfRange("branch_days", 1, 365, "i giorni vanno da 1 a 365")
+	}
 	// Senza impostazioni salvate i tempi di supporto dei runtime sono quelli predefiniti:
 	// la riga nuova li copia, così non spariscono.
 	raw, err := json.Marshal(defaultRuntimes)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into devsecops_settings (tenant_id, runtimes, durable_branches, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, now())
-		on conflict (tenant_id) do update set durable_branches = excluded.durable_branches, updated_by = excluded.updated_by, updated_at = now()`,
-		raw, out, nullable(actor.MemberID)); err != nil {
+	var days int
+	if err := tx.QueryRow(ctx, `insert into devsecops_settings (tenant_id, runtimes, durable_branches, branch_days, updated_by, updated_at)
+		values (app_tenant(), $1, $2, coalesce(nullif($4, 0), $5), $3, now())
+		on conflict (tenant_id) do update set durable_branches = excluded.durable_branches, branch_days = coalesce(nullif($4, 0), devsecops_settings.branch_days),
+			updated_by = excluded.updated_by, updated_at = now() returning branch_days`,
+		raw, out, nullable(actor.MemberID), in.Days, defaultBranchDays).Scan(&days); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", map[string]any{"durable_branches": out}); err != nil {
+	if err := auditEvent(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", map[string]any{"durable_branches": out, "branch_days": days}); err != nil {
 		return nil, err
 	}
-	return &BranchSettings{Durable: out}, nil
+	return &BranchSettings{Durable: out, Days: days}, nil
 }
 
 // declareFromReport: un'analisi che dice l'ambiente (l'analisi periodica di prod) fa da

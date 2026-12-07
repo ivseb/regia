@@ -910,7 +910,7 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	for _, id := range g.svcIDs {
 		var raw []byte
 		var commit string
-		q := "select checks, commit from check_runs where service_id = $1 order by at desc limit 1"
+		q := "select checks, commit from check_runs where service_id = $1 order by (pull_request is null) desc, at desc limit 1"
 		args := []any{id}
 		if g.in.Commit != "" {
 			q = "select checks, commit from check_runs where service_id = $1 and commit = $2 order by at desc limit 1"

@@ -138,6 +138,12 @@ type repoCursors struct {
 	RenovateSHA string `json:"renovate_sha,omitempty"`
 	// Workflows è l'impronta dell'elenco dei workflow consegnato l'ultima volta (workflows.go).
 	Workflows string `json:"workflows,omitempty"`
+	// Branches è l'impronta dei rami consegnati l'ultima volta; PullChecks, per pull request, il commit di cui
+	// si conosce l'esito definitivo; HeadSHA e HeadAt sono la testa del ramo principale e la sua data.
+	Branches   string            `json:"branches,omitempty"`
+	PullChecks map[string]string `json:"pull_checks,omitempty"`
+	HeadSHA    string            `json:"head_sha,omitempty"`
+	HeadAt     time.Time         `json:"head_at,omitzero"`
 }
 
 type gitopsCursor struct {
@@ -609,6 +615,9 @@ type repoObjects struct {
 	updates []contract.DependencyUpdates
 	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
 	renovate *contract.RenovateConfigRead
+	// branches: il ramo principale e le pull request aperte, se cambiati; pullChecks: i loro controlli.
+	branches   *contract.BranchSet
+	pullChecks []contract.CheckRun
 }
 
 const maxReleasesPerSync = 50
@@ -738,6 +747,19 @@ func (s *Service) bareTags(ctx context.Context, cl *ghapi.Client, def *profile.D
 	return out, warns, nil
 }
 
+func checkInputs(runs []ghapi.CheckRun) []profile.CheckRunInput {
+	out := make([]profile.CheckRunInput, 0, len(runs))
+	for _, x := range runs {
+		ci := profile.CheckRunInput{ID: strconv.FormatInt(x.ID, 10), Name: x.Name, Status: x.Status, Conclusion: x.Conclusion,
+			URL: x.HTMLURL, Summary: x.Output.Title}
+		if x.CompletedAt != nil {
+			ci.CompletedAt = x.CompletedAt.UTC()
+		}
+		out = append(out, ci)
+	}
+	return out
+}
+
 // syncRepo legge da GitHub ciò che è cambiato in un repository (nessuna scrittura).
 func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput, r repoRow, sc Scope) (repoObjects, repoCursors, []string, error) {
 	var objs repoObjects
@@ -745,7 +767,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
 	next := repoCursors{Releases: map[string]string{}, Deployments: map[string]string{}, ChecksSHA: cur.ChecksSHA, Commits: cur.Commits, Updates: cur.Updates,
-		RenovateSHA: cur.RenovateSHA, Workflows: cur.Workflows}
+		RenovateSHA: cur.RenovateSHA, Workflows: cur.Workflows, Branches: cur.Branches, PullChecks: cur.PullChecks, HeadSHA: cur.HeadSHA, HeadAt: cur.HeadAt}
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
@@ -867,16 +889,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 				// Token fine-grained: niente permesso «Checks», si leggono Actions o stati del commit.
 				warns = append(warns, fmt.Sprintf("check run non leggibili con questo token (403): controlli letti da %s", map[string]string{"actions": "GitHub Actions", "statuses": "stati del commit"}[via]))
 			}
-			inputs := make([]profile.CheckRunInput, 0, len(runs))
-			for _, x := range runs {
-				ci := profile.CheckRunInput{ID: strconv.FormatInt(x.ID, 10), Name: x.Name, Status: x.Status, Conclusion: x.Conclusion,
-					URL: x.HTMLURL, Summary: x.Output.Title}
-				if x.CompletedAt != nil {
-					ci.CompletedAt = x.CompletedAt.UTC()
-				}
-				inputs = append(inputs, ci)
-			}
-			cr, ready := def.BuildCheckRun(svc, sha, r.DefaultBranch, inputs, in.verdict)
+			cr, ready := def.BuildCheckRun(svc, sha, r.DefaultBranch, checkInputs(runs), in.verdict)
 			if ready {
 				if cr.At.IsZero() {
 					cr.At = s.o.Now().UTC()
@@ -958,6 +971,35 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 		if rn.File != nil || rn.OpenPulls != nil {
 			objs.renovate = rn
 		}
+		if rn.OpenPulls != nil {
+			if head != "" && head != cur.HeadSHA {
+				if next.HeadAt, err = cl.CommitTime(ctx, r.FullName, head); err != nil || next.HeadAt.IsZero() {
+					if _, ok := ghapi.IsRateLimited(err); ok || ctx.Err() != nil {
+						return objs, cur, warns, err
+					}
+					next.HeadAt = s.o.Now().UTC()
+				}
+				next.HeadSHA = head
+			}
+			set, fp := BuildBranches(svc, r.DefaultBranch, next.HeadSHA, next.HeadAt, pulls, in.it.Config.UpdateAuthors)
+			if sc.Full || fp != cur.Branches {
+				objs.branches, next.Branches = &set, fp
+			}
+			done := cur.PullChecks
+			if sc.Full {
+				done = nil
+			}
+			objs.pullChecks, next.PullChecks, err = PullChecks(ctx, svc, def, in.verdict, pulls, done, s.o.Now().UTC(), func(ctx context.Context, sha string) ([]profile.CheckRunInput, error) {
+				runs, _, err := cl.ChecksWithFallback(ctx, r.FullName, sha)
+				return checkInputs(runs), err
+			})
+			if err != nil {
+				if _, ok := ghapi.IsRateLimited(err); ok || ctx.Err() != nil {
+					return objs, cur, warns, err
+				}
+				warns = append(warns, "controlli delle pull request: "+err.Error())
+			}
+		}
 	}
 	if sc.Checks && r.DefaultBranch != "" {
 		ws, err := s.stepWorkflows(ctx, cl, r, svc, cur, &next, &objs, sc.Full)
@@ -1031,6 +1073,16 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 		}
 		if err := ingestWorkflows(ctx, tx, ing, act, objs.workflows); err != nil {
 			return err
+		}
+		if bi, ok := ing.(contract.BranchIngestor); ok && objs.branches != nil {
+			if err := bi.IngestBranches(ctx, tx, act, *objs.branches); err != nil {
+				return err
+			}
+		}
+		for _, c := range objs.pullChecks {
+			if err := ing.IngestCheckRun(ctx, tx, act, c); err != nil {
+				return err
+			}
 		}
 		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
 			for _, u := range objs.updates {

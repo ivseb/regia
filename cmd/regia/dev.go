@@ -37,13 +37,17 @@ func cmdDev(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "chiavi-precedenti" { // chiavi di prima della numerazione per tipo: dev_chiavi.go
 		return cmdDevChiaviPrecedenti(ctx, args[1:])
 	}
+	if len(args) > 0 && args[0] == "scenari" { // gli scenari DevSecOps d'esempio: dev_scenari.go
+		return cmdDevScenari(ctx, args[1:])
+	}
 	if len(args) == 0 || args[0] != "fake-github" {
 		return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
 			"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
 			"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
 			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]\n" +
 			"     regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]\n" +
-			"     regia dev chiavi-precedenti [--data cartella] [--slug demo] [--types work_package,impact]")
+			"     regia dev chiavi-precedenti [--data cartella] [--slug demo] [--types work_package,impact]\n" +
+			"     regia dev scenari [--data cartella] [--slug esempio]")
 	}
 	fs := flag.NewFlagSet("dev fake-github", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8122", "indirizzo di ascolto")

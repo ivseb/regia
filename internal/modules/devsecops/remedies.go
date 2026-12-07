@@ -99,9 +99,25 @@ func (s *Service) Remedies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	all, out, err := s.remedyRows(ctx, tx, actor, fl)
 	if err != nil {
 		return nil, err
+	}
+	out.Items, out.Findings, out.WithFix = groupRemedies(all, s.now())
+	if err := remedyWhere(ctx, tx, all, out.Items); err != nil {
+		return nil, err
+	}
+	if err := s.remedyPaths(ctx, tx, out.Items); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// remedyRows legge le vulnerabilità da correggere del filtro, una riga per vulnerabilità.
+func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) ([]remedyRow, *RemedyList, error) {
+	pol, err := loadVulnPolicy(ctx, tx)
+	if err != nil {
+		return nil, nil, err
 	}
 	now := s.now()
 	// Si guardano solo le da correggere: un rimedio è un lavoro da fare.
@@ -112,36 +128,29 @@ func (s *Service) Remedies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id
 		where f.service_id is not null and `+where+` order by f.cve, f.id limit `+strconv.Itoa(maxRemedyFindings+1), args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var all []remedyRow
 	for rows.Next() {
 		var r remedyRow
 		if err := rows.Scan(&r.ID, &r.CVE, &r.Sev, &r.Pkg, &r.Installed, &r.FixedIn, &r.Layer, &r.Due, &r.KEV, &r.ServiceID, &r.Service, &r.AppID, &r.AppKey, &r.App, &r.PURL); err != nil {
 			rows.Close()
-			return nil, err
+			return nil, nil, err
 		}
 		all = append(all, r)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := &RemedyList{Items: []Remedy{}}
 	if err := tx.QueryRow(ctx, "select count(*)::int "+vulnFrom+" where f.service_id is null and f.source like 'manual:%' and "+where, args...).Scan(&out.Manual); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(all) > maxRemedyFindings {
 		all, out.Truncated = all[:maxRemedyFindings], true
 	}
-	out.Items, out.Findings, out.WithFix = groupRemedies(all, now)
-	if err := remedyWhere(ctx, tx, all, out.Items); err != nil {
-		return nil, err
-	}
-	if err := s.remedyPaths(ctx, tx, out.Items); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return all, out, nil
 }
 
 // groupRemedies raggruppa le righe per servizio e intervento e ordina i gruppi: prima le

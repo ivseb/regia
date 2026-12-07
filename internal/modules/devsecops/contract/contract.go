@@ -31,10 +31,12 @@ type Service struct {
 type CheckResult struct {
 	Name    string         `json:"name"`              // es. test, lint, secrets, dependencies, sonar, semgrep, image
 	Mode    string         `json:"mode,omitempty"`    // off | warn | block
-	Outcome string         `json:"outcome"`           // passed | failed | skipped | not_run
+	Outcome string         `json:"outcome"`           // passed | failed | skipped | not_run; running solo mentre la pipeline gira
 	Skip    *SkipException `json:"skip,omitempty"`    // eccezione concessa (es. etichetta skip-checks)
 	Summary string         `json:"summary,omitempty"` // una riga leggibile
 	URL     string         `json:"url,omitempty"`
+	// Stage: la fase della pipeline a cui appartiene (Costruzione, Prove, Analisi…), nell'ordine in cui arriva.
+	Stage string `json:"stage,omitempty"`
 }
 
 // SkipException è un controllo bloccante fallito ma saltato da una persona.
@@ -53,6 +55,11 @@ type CheckRun struct {
 	Verdict string        `json:"verdict"` // passed | failed
 	Checks  []CheckResult `json:"checks"`
 	At      time.Time     `json:"at"`
+	// Status: queued | running | completed (predefinito). Finché non è completed non c'è un verdetto.
+	Status string `json:"status,omitempty"`
+	// Target e PullRequest: il ramo di destinazione e il numero della pull request, se la pipeline gira per una.
+	Target      string `json:"target,omitempty"`
+	PullRequest int    `json:"pull_request,omitempty"`
 }
 
 // VulnSummary riassume le vulnerabilità di un artefatto.
@@ -87,6 +94,13 @@ type Release struct {
 	// ChangeAliases: numeri provvisori dello stesso change, sostituiti da ChangeNumber
 	// (es. un numero temporaneo della pipeline prima di quello definitivo). Facoltativo.
 	ChangeAliases []string `json:"change_aliases,omitempty"`
+	// ChangeProvisional: il numero del change è provvisorio, quello definitivo deve ancora arrivare.
+	ChangeProvisional bool `json:"change_provisional,omitempty"`
+	// State: candidate | approved | published (predefinito) | withdrawn. Una versione candidata o approvata non
+	// è ancora uscita.
+	State string `json:"state,omitempty"`
+	// PlannedFor: quando è previsto l'arrivo in produzione.
+	PlannedFor *time.Time `json:"planned_for,omitempty"`
 }
 
 // Deployment è una versione in esecuzione (o tentata) in un ambiente.
@@ -95,7 +109,7 @@ type Deployment struct {
 	Environment string    `json:"environment"`
 	Version     string    `json:"version"`
 	Digest      string    `json:"digest,omitempty"`
-	Status      string    `json:"status"` // running | succeeded | failed | rolled_back
+	Status      string    `json:"status"` // running | succeeded | failed | rolled_back | waiting (approvata, non ancora installata) | removed (qui non gira più)
 	At          time.Time `json:"at"`
 	Source      string    `json:"source,omitempty"` // gitops | pipeline | manual
 	ExternalRef string    `json:"external_ref,omitempty"`
@@ -109,6 +123,15 @@ type Deployment struct {
 	RequestedBy   string     `json:"requested_by,omitempty"`
 	ApprovedBy    string     `json:"approved_by,omitempty"`
 	ApprovedAt    *time.Time `json:"approved_at,omitempty"`
+	// Health: healthy | degraded | unknown, se chi installa lo sa.
+	Health string `json:"health,omitempty"`
+	// Temporary: l'ambiente nasce da un ramo e si spegne; resta fuori dai numeri degli altri. Branch è il ramo da
+	// cui viene, ExpiresAt quando scade.
+	Temporary bool       `json:"temporary,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	Branch    string     `json:"branch,omitempty"`
+	// Note: che cosa si aspetta, per un'installazione in attesa (per esempio «approvazione dello store»).
+	Note string `json:"note,omitempty"`
 }
 
 // SBOM è la distinta dei componenti di un artefatto.
@@ -147,6 +170,9 @@ type VulnReport struct {
 	// Branch: il ramo analizzato (develop, release/1.4, la pull request), se l'analisi non è di
 	// una versione in un ambiente. Dice cosa sta arrivando.
 	Branch string `json:"branch,omitempty"`
+	// Commit analizzato e Target, il ramo di destinazione: il confronto lo fa Regia.
+	Commit string `json:"commit,omitempty"`
+	Target string `json:"target,omitempty"`
 	// Environment: l'ambiente in cui gira la versione analizzata (l'analisi periodica di prod).
 	// Se Regia non ha ancora visto deploy del servizio in quell'ambiente, ne prende nota.
 	Environment     string          `json:"environment,omitempty"`

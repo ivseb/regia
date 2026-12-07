@@ -1,0 +1,381 @@
+package devsecops
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Sviluppo: una riga per ogni ramo o pull request attiva. Si seguono i rami, non le persone.
+
+// DevBranch è una riga del pannello.
+type DevBranch struct {
+	ID      string `json:"id"`
+	Service string `json:"service_id"`
+	Ref     string `json:"ref"`
+	Kind    string `json:"kind"` // branch | pull_request
+	Number  int    `json:"number"`
+	Title   string `json:"title"`
+	Target  string `json:"target"`
+	State   string `json:"state"`  // open | draft
+	Origin  string `json:"origin"` // person | bot
+	Default bool   `json:"default"`
+	// Lasting: resta in vista anche fermo (principale, duraturo o legato a un ambiente).
+	Lasting     bool       `json:"lasting"`
+	Environment string     `json:"environment"`
+	Ahead       *int       `json:"ahead"`
+	Behind      *int       `json:"behind"`
+	URL         *string    `json:"url"`
+	OpenedAt    *time.Time `json:"opened_at"`
+	LastAt      time.Time  `json:"last_at"`
+	Pipeline    Pipeline   `json:"pipeline"`
+	Vulns       BranchDiff `json:"vulns"`
+	// Updates: gli aggiornamenti in attesa, sulla riga del ramo principale.
+	Updates int `json:"updates"`
+	// Attention: perché la riga chiede qualcosa a qualcuno; nil se non c'è niente da fare.
+	Attention *Attention `json:"attention"`
+}
+
+// BranchDiff confronta le critiche e le alte del ramo con quelle della sua destinazione.
+type BranchDiff struct {
+	Analyzed bool `json:"analyzed"`
+	// Base: con che cosa si confronta. branch, production, environment, published; vuoto se non c'è un termine di paragone.
+	Base      string     `json:"base"`
+	BaseName  string     `json:"base_name"`
+	Added     int        `json:"added"`
+	Fixed     int        `json:"fixed"`
+	Critical  int        `json:"critical"`
+	High      int        `json:"high"`
+	ScannedAt *time.Time `json:"scanned_at"`
+}
+
+// Attention è un motivo, con i numeri per dirlo, e l'azione che lo risolve.
+type Attention struct {
+	// Code: new_vulns, failed, blocked, ready, hotfix, unmerged, review, never_ran, never_scanned.
+	Code string `json:"code"`
+	N    int    `json:"n"`
+	Days int    `json:"days"`
+	Name string `json:"name"`
+	// Action: rerun, merge_update, rescan o open (si apre la pagina del repository).
+	Action string `json:"action"`
+	// Update: l'aggiornamento (dependency_updates) a cui si riferisce l'azione.
+	Update string `json:"update,omitempty"`
+}
+
+// DevService è un servizio con le sue righe.
+type DevService struct {
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Provider string      `json:"provider"`
+	AppRef   *string     `json:"application_ref"`
+	App      *string     `json:"application"`
+	TeamID   *string     `json:"team_id"`
+	Team     *string     `json:"team"`
+	Branches []DevBranch `json:"branches"`
+}
+
+// Development è il pannello Sviluppo.
+type Development struct {
+	Services []DevService `json:"services"`
+	// Closed e Stale: i rami fuori dalla vista, già uniti o chiusi negli ultimi 90 giorni e fermi da più di Days giorni.
+	Closed    int  `json:"closed"`
+	Stale     int  `json:"stale"`
+	Days      int  `json:"days"`
+	Truncated bool `json:"truncated"`
+	// Silent: i servizi nostri di cui non arriva nessun ramo.
+	Silent []MatrixAppRef `json:"silent"`
+}
+
+const (
+	defaultBranchDays = 30
+	readyDays         = 2 // una proposta pronta e non unita si segnala dopo due giorni
+	reviewDays        = 3 // una pull request che aspetta la revisione, dopo tre
+)
+
+func daysSince(now, at time.Time) int { return max(0, int(now.Sub(at).Hours()/24)) }
+
+// branchDiff confronta un ramo con la destinazione, se è stata analizzata, altrimenti con ciò che gira.
+func (b *boardService) branchDiff(x *boardBranch) BranchDiff {
+	out := BranchDiff{}
+	sc := b.branchScans[x.Ref]
+	if sc == nil {
+		return out
+	}
+	at := sc.At.UTC()
+	out.Analyzed, out.Critical, out.High, out.ScannedAt = true, sc.Critical, sc.High, &at
+	var base *boardScan
+	if !x.Default {
+		target := x.Target
+		if target == "" {
+			if d := b.defaultBranch(); d != nil {
+				target = d.Ref
+			}
+		}
+		if target != "" && target != x.Ref {
+			if base = b.branchScans[target]; base != nil {
+				out.Base, out.BaseName = "branch", target
+			}
+		}
+	}
+	if base == nil {
+		kind, v := b.reference()
+		if base = b.scan(v); base != nil {
+			out.Base, out.BaseName = kind, v
+		}
+	}
+	if base != nil {
+		out.Added, out.Fixed = sc.diff(base)
+	}
+	return out
+}
+
+// lasting: il ramo resta in vista anche fermo.
+func (x *boardBranch) lasting() bool { return x.Default || x.Durable || x.Environment != "" }
+
+func (b *boardService) attention(x *boardBranch, d BranchDiff, now time.Time) *Attention {
+	update := func() *DependencyUpdate {
+		for i := range b.Updates {
+			if b.Updates[i].Ref == x.Ref && b.Updates[i].State == "open" {
+				return &b.Updates[i]
+			}
+		}
+		return nil
+	}
+	p := x.Pipeline
+	u := update()
+	upID := ""
+	if u != nil {
+		upID = u.ID
+	}
+	bot := x.Origin == "bot" || u != nil
+	switch {
+	case d.Analyzed && d.Added > 0 && !x.lasting():
+		return &Attention{Code: "new_vulns", N: d.Added, Action: "open"}
+	case p.State == PipelineFailed && bot:
+		return &Attention{Code: "blocked", N: d.Fixed, Days: daysSince(now, *p.At), Name: p.Stage, Action: "rerun", Update: upID}
+	case p.State == PipelineFailed:
+		return &Attention{Code: "failed", Days: daysSince(now, *p.At), Name: p.Stage, Action: "rerun"}
+	}
+	// Uscita da un ramo che al principale non è mai tornato.
+	for _, r := range b.Running {
+		if r.Production {
+			if m := b.unmerged(r.Commit); m != nil && m.ID == x.ID {
+				return &Attention{Code: "hotfix", Name: r.Version, N: intOr(x.Ahead), Action: "open"}
+			}
+		}
+	}
+	if r := b.lastRelease(); r != nil {
+		if m := b.unmerged(r.Commit); m != nil && m.ID == x.ID {
+			return &Attention{Code: "unmerged", Name: r.Version, N: intOr(x.Ahead), Action: "open"}
+		}
+	}
+	since := x.LastAt
+	if p.At != nil && p.At.After(since) {
+		since = *p.At
+	}
+	pr := x.Kind == "pull_request" && x.State == "open"
+	switch {
+	case pr && bot && p.State == PipelinePassed && daysSince(now, since) >= readyDays:
+		return &Attention{Code: "ready", Days: daysSince(now, since), Action: "merge_update", Update: upID}
+	case pr && p.State == PipelinePassed && daysSince(now, since) >= reviewDays:
+		return &Attention{Code: "review", Days: daysSince(now, since), Action: "open"}
+	case p.State == PipelineNone && !x.Default && (b.anyRun || x.Kind == "pull_request") && daysSince(now, x.LastAt) >= 1:
+		return &Attention{Code: "never_ran", Days: daysSince(now, x.LastAt), Action: "rerun"}
+	case x.Default && !d.Analyzed && b.Origin != "third_party":
+		return &Attention{Code: "never_scanned", Action: "rescan"}
+	}
+	return nil
+}
+
+func branchStaleDays(ctx context.Context, tx pgx.Tx) (int, error) {
+	n := defaultBranchDays
+	err := tx.QueryRow(ctx, "select branch_days from devsecops_settings").Scan(&n)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return defaultBranchDays, nil
+	}
+	return n, err
+}
+
+// devBranches sono le righe in vista di un servizio, dal ramo principale in poi, con quelle fuori.
+func (b *boardService) devBranches(now time.Time, days int) (rows []DevBranch, closed, stale int) {
+	rows = []DevBranch{}
+	for i := range b.Branches {
+		x := &b.Branches[i]
+		if x.State != "open" && x.State != "draft" {
+			if daysSince(now, x.LastAt) <= 90 {
+				closed++
+			}
+			continue
+		}
+		if !x.lasting() && daysSince(now, x.LastAt) > days {
+			stale++
+			continue
+		}
+		d := b.branchDiff(x)
+		r := DevBranch{ID: x.ID, Service: b.ID, Ref: x.Ref, Kind: x.Kind, Number: x.Number, Title: x.Title, Target: x.Target, State: x.State, Origin: x.Origin,
+			Default: x.Default, Lasting: x.lasting(), Environment: x.Environment, Ahead: x.Ahead, Behind: x.Behind, URL: x.URL, OpenedAt: x.OpenedAt, LastAt: x.LastAt.UTC(),
+			Pipeline: x.Pipeline, Vulns: d, Attention: b.attention(x, d, now)}
+		if x.Default {
+			r.Updates = len(b.Updates)
+		}
+		rows = append(rows, r)
+	}
+	slices.SortStableFunc(rows, func(a, c DevBranch) int {
+		rank := func(r DevBranch) int {
+			switch {
+			case r.Default:
+				return 0
+			case r.Lasting:
+				return 1
+			case r.Origin == "bot":
+				return 3
+			}
+			return 2
+		}
+		if d := rank(a) - rank(c); d != 0 {
+			return d
+		}
+		return c.LastAt.Compare(a.LastAt)
+	})
+	return rows, closed, stale
+}
+
+// DevelopmentOf compone il pannello Sviluppo.
+func (s *Service) DevelopmentOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter) (*Development, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	fl.Origin = "internal" // il software di terze parti non ha rami nostri
+	days, err := branchStaleDays(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	if err != nil {
+		return nil, err
+	}
+	out := &Development{Services: []DevService{}, Days: days, Truncated: truncated, Silent: []MatrixAppRef{}}
+	now := s.now()
+	for _, b := range board {
+		rows, closed, stale := b.devBranches(now, days)
+		out.Closed, out.Stale = out.Closed+closed, out.Stale+stale
+		if len(b.Branches) == 0 {
+			out.Silent = append(out.Silent, MatrixAppRef{Ref: deref(b.AppRef), Title: b.Name, Origin: b.Origin})
+			continue
+		}
+		if len(rows) > 0 {
+			out.Services = append(out.Services, DevService{ID: b.ID, Name: b.Name, Provider: b.Provider, AppRef: b.AppRef, App: b.App, TeamID: b.TeamID, Team: b.Team, Branches: rows})
+		}
+	}
+	slices.SortStableFunc(out.Silent, func(a, c MatrixAppRef) int {
+		return strings.Compare(strings.ToLower(a.Title), strings.ToLower(c.Title))
+	})
+	return out, nil
+}
+
+// UpdatesRow riassume per servizio le versioni più nuove proposte dagli strumenti.
+type UpdatesRow struct {
+	ServiceID string  `json:"service_id"`
+	Service   string  `json:"service"`
+	AppRef    *string `json:"application_ref"`
+	// Engines: chi propone (renovate, dependabot, other).
+	Engines []string `json:"engines"`
+	Major   int      `json:"major"`
+	Minor   int      `json:"minor"`
+	// Open: le proposte con una pull request aperta; Pending quelle che lo strumento apre solo se qualcuno lo chiede.
+	Open    int                `json:"open"`
+	Pending int                `json:"pending"`
+	Items   []DependencyUpdate `json:"items"`
+}
+
+// ImageRow è un'immagine che conviene ricostruire: farlo chiude vulnerabilità dei pacchetti di sistema.
+type ImageRow struct {
+	ServiceID string    `json:"service_id"`
+	Service   string    `json:"service"`
+	AppRef    *string   `json:"application_ref"`
+	Version   string    `json:"version"`
+	BuiltAt   time.Time `json:"built_at"`
+	Days      int       `json:"days"`
+	Closes    int       `json:"closes"`
+}
+
+// UpdatesBoard è la seconda vista di Sviluppo.
+type UpdatesBoard struct {
+	Items  []UpdatesRow `json:"items"`
+	Images []ImageRow   `json:"images"`
+}
+
+// UpdatesOf compone la vista Aggiornamenti. Un'immagine si segnala solo se ricostruirla chiude qualcosa, non
+// per la sola età.
+func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter) (*UpdatesBoard, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	fl.Origin = "internal"
+	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	if err != nil {
+		return nil, err
+	}
+	out := &UpdatesBoard{Items: []UpdatesRow{}, Images: []ImageRow{}}
+	by := map[string]*boardService{}
+	for _, b := range board {
+		by[b.ID] = b
+		if len(b.Updates) == 0 {
+			continue
+		}
+		r := UpdatesRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Engines: []string{}, Items: b.Updates}
+		for _, u := range b.Updates {
+			if !slices.Contains(r.Engines, u.Engine) {
+				r.Engines = append(r.Engines, u.Engine)
+			}
+			if u.UpdateType == "major" {
+				r.Major++
+			} else {
+				r.Minor++
+			}
+			if u.State == "open" {
+				r.Open++
+			} else {
+				r.Pending++
+			}
+		}
+		out.Items = append(out.Items, r)
+	}
+	rem, err := s.Remedies(ctx, tx, actor, VulnFilter{Team: fl.Team, Application: fl.Application, Q: "", Origin: "internal"})
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	for _, r := range rem.Items {
+		b := by[r.ServiceID]
+		if r.Kind != RemedyImage || b == nil {
+			continue
+		}
+		row := ImageRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Closes: r.Findings}
+		_, row.Version = b.reference()
+		for _, v := range b.Releases {
+			if strings.EqualFold(v.Version, row.Version) {
+				row.BuiltAt = v.At.UTC()
+			}
+		}
+		if row.BuiltAt.IsZero() {
+			for _, x := range b.Running {
+				if strings.EqualFold(x.Version, row.Version) && (row.BuiltAt.IsZero() || x.Since.Before(row.BuiltAt)) {
+					row.BuiltAt = x.Since.UTC()
+				}
+			}
+		}
+		if !row.BuiltAt.IsZero() {
+			row.Days = daysSince(now, row.BuiltAt)
+		}
+		out.Images = append(out.Images, row)
+	}
+	slices.SortStableFunc(out.Images, func(a, c ImageRow) int { return c.Closes - a.Closes })
+	return out, nil
+}

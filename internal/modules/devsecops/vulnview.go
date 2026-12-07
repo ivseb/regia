@@ -41,6 +41,9 @@ type VulnFilter struct {
 	// Origin: solo le applicazioni di terze parti (third_party) o solo quelle sviluppate da noi
 	// (internal, comprese le vulnerabilità senza applicazione); vuoto = tutte.
 	Origin string
+	// Category: vuoto = le vulnerabilità delle librerie e delle immagini; code = segreti, errori nel codice e
+	// nella configurazione, licenze; una categoria precisa; all = tutto.
+	Category string
 }
 
 // originCond è la condizione sull'origine dell'applicazione (col: la colonna, può essere nulla se
@@ -84,7 +87,7 @@ func envRunningSQL(cond string) string {
 	return `select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, e.name, e.ordinal, e.is_production,
 			d.version, d.started_at, d.release_id
 		from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.service_id is not null and d.status in ('succeeded', 'running') and not e.ignored` + cond + `
+		where d.service_id is not null and d.status in ('succeeded', 'running') and not e.ignored and not e.temporary` + cond + `
 		order by d.service_id, d.environment_id, d.started_at desc`
 }
 
@@ -108,6 +111,15 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		return "$" + strconv.Itoa(first+len(args)-1)
 	}
 	cond = append(cond, "f.severity <> 'info'")
+	switch fl.Category {
+	case "":
+		cond = append(cond, "f.category = 'vulnerability'")
+	case "all":
+	case "code":
+		cond = append(cond, "f.category <> 'vulnerability'")
+	default:
+		cond = append(cond, "f.category = "+arg(fl.Category))
+	}
 	cond = append(cond, "(sv.id is null or sv.archived_at is null)") // i servizi archiviati non contano più
 	if fl.Scoped {
 		apps := fl.Apps
@@ -151,7 +163,7 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		// Tutti gli ambienti: la condizione sta in openCond.
 	default:
 		// I rilievi a mano non hanno una versione: valgono in ogni ambiente.
-		cond = append(cond, "(f.source like 'manual:%' or f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
+		cond = append(cond, "(f.source like 'manual:%' or f.category <> 'vulnerability' or f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
 			envReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er)))")
 	}
 	if !forDashboard {
@@ -263,6 +275,10 @@ type VulnItem struct {
 	// Updates: gli aggiornamenti delle dipendenze aperti (pull request del robot) che portano
 	// avanti il pacchetto della vulnerabilità: «c'è una PR che la chiude».
 	Updates []VulnUpdate `json:"updates,omitempty"`
+	// Category: vulnerability, oppure secret, code, config, license. File e Line: dove sta un rilievo del codice.
+	Category string `json:"category"`
+	File     string `json:"file,omitempty"`
+	Line     int    `json:"line,omitempty"`
 }
 
 // VulnUpdate è una pull request aperta che aggiorna il pacchetto della vulnerabilità.
@@ -285,13 +301,14 @@ const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version,
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
 	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason,
 	f.kev, round(f.epss::numeric, 4)::float8, case when vst.id is null then null else 'VEX-' || vst.number end, vst.status, f.summary,
-	coalesce(a.origin, 'internal')`
+	coalesce(a.origin, 'internal'), f.category, case when f.category = 'vulnerability' then '' else coalesce(f.details ->> 'file', '') end,
+	case when f.category = 'vulnerability' then 0 else coalesce((f.details ->> 'line')::int, 0) end`
 
 func scanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 	var v VulnItem
 	err := row.Scan(&v.ID, &v.CVE, &v.Severity, &v.Package, &v.Version, &v.FixedIn, &v.Layer, &v.URL, &v.Stage, &v.FirstSeen, &v.DueAt, &v.SLADays,
 		&v.ServiceID, &v.Service, &v.AppID, &v.AppKey, &v.App, &v.Criticality, &v.DORA, &v.TeamID, &v.Team, &v.TeamManual, &v.AssigneeID, &v.Assignee,
-		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus, &v.Description, &v.AppOrigin)
+		&v.Exception, &v.ExcStatus, &v.ExcUntil, &v.ClosedAt, &v.ClosedBy, &v.KEV, &v.EPSS, &v.Statement, &v.StatementStatus, &v.Description, &v.AppOrigin, &v.Category, &v.File, &v.Line)
 	v.StageName = StageNames[v.Stage]
 	if v.DueAt != nil && (v.Stage == "open" || v.Stage == "taken" || v.Stage == "in_progress") {
 		d := int(v.DueAt.Sub(now).Hours() / 24)

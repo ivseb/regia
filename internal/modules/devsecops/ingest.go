@@ -290,6 +290,11 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if _, err := tx.Exec(ctx, "update deployments set change_id = $1 where change_id = $2", id, c.id); err != nil {
 				return "", "", err
 			}
+			for _, t := range []string{"release_candidates", "deployments_waiting"} {
+				if _, err := tx.Exec(ctx, "update "+t+" set change_id = $1 where change_id = $2", id, c.id); err != nil {
+					return "", "", err
+				}
+			}
 			if _, err := tx.Exec(ctx, "delete from changes where id = $1", c.id); err != nil {
 				return "", "", err
 			}
@@ -400,7 +405,7 @@ func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 			return nil, engine.InvalidValue("checks", "controllo %s: esito non ammesso (passed, failed, skipped, not_run)", c.Name)
 		}
 		c.Outcome = o
-		c.Summary, c.URL = clip(c.Summary, 500), cleanURL(c.URL)
+		c.Summary, c.URL, c.Stage = clip(c.Summary, 500), cleanURL(c.URL), clip(strings.TrimSpace(c.Stage), 80)
 		if c.Skip != nil {
 			c.Skip.By, c.Skip.Reason = clip(c.Skip.By, 120), clip(c.Skip.Reason, 1000)
 			if c.Skip.By == "" {
@@ -422,6 +427,13 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	commit := clip(c.Commit, 80)
 	if commit == "" {
 		return nil, engine.Required("commit", "serve il commit")
+	}
+	switch status := strings.ToLower(strings.TrimSpace(c.Status)); status {
+	case "", "completed":
+	case "queued", "running":
+		return s.ingestActiveRun(ctx, tx, actor, c, status)
+	default:
+		return nil, engine.InvalidValue("status", "stato non ammesso (queued, running, completed)")
 	}
 	checks, err := normChecks(c.Checks)
 	if err != nil {
@@ -452,12 +464,19 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	raw, _ := json.Marshal(checks)
 	var id string
 	var inserted bool
-	if err := tx.QueryRow(ctx, `insert into check_runs (tenant_id, id, service_id, commit, ref, run_id, url, verdict, checks, at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
+	if err := tx.QueryRow(ctx, `insert into check_runs (tenant_id, id, service_id, commit, ref, run_id, url, verdict, checks, at, target, pull_request)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, 0))
 		on conflict (tenant_id, service_id, commit, run_id) do update set ref = excluded.ref, url = excluded.url, verdict = excluded.verdict,
-		checks = excluded.checks, at = excluded.at, received_at = now()
+		checks = excluded.checks, at = excluded.at, target = excluded.target, pull_request = excluded.pull_request, received_at = now()
 		returning id::text, (xmax = 0)`,
-		db.NewID(), ref.ID, commit, nullable(clip(c.Ref, 200)), clip(c.RunID, 120), nullable(cleanURL(c.URL)), verdict, raw, at).Scan(&id, &inserted); err != nil {
+		db.NewID(), ref.ID, commit, nullable(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), clip(c.RunID, 120), nullable(cleanURL(c.URL)), verdict, raw, at,
+		cleanRef(c.Target), max(c.PullRequest, 0)).Scan(&id, &inserted); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, "delete from check_runs_active where service_id = $1 and commit = $2 and run_id = $3", ref.ID, commit, clip(c.RunID, 120)); err != nil {
+		return nil, err
+	}
+	if err := seeBranch(ctx, tx, ref.ID, c.Ref, c.Target, commit, c.PullRequest, at); err != nil {
 		return nil, err
 	}
 	if inserted {
@@ -544,6 +563,14 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
 		return nil, err
 	}
+	switch r.State = strings.ToLower(strings.TrimSpace(r.State)); r.State {
+	case "", "published":
+		r.State = ""
+	case "candidate", "approved", "withdrawn":
+		return s.ingestCandidate(ctx, tx, actor, ref, r, version, checks, st)
+	default:
+		return nil, engine.InvalidValue("state", "stato non ammesso (candidate, approved, published, withdrawn)")
+	}
 	var envID string
 	var prod bool
 	if normEnv(r.Environment) != "" {
@@ -580,6 +607,10 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	// È uscita: non è più una candidata. Ciò che la candidata sapeva, e il rilascio non ripete, resta.
+	if err := s.publishCandidate(ctx, tx, ref.ID, &r); err != nil {
+		return nil, err
+	}
 	if existing != "" && (oldHash == hash || known) {
 		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s %s: già ricevuto, nessuna modifica", ref.Name, version, where)
 		_ = tx.QueryRow(ctx, `select coalesce(c.number, ''), coalesce(e.ref, '') from releases r
@@ -590,6 +621,9 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	changeID, requestID, err := s.ensureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
 	if err != nil {
+		return nil, err
+	}
+	if err := markProvisional(ctx, tx, changeID, r.ChangeProvisional); err != nil {
 		return nil, err
 	}
 	// Controlli del commit rilasciato: dal rilascio, altrimenti dall'ultimo esito del commit.
@@ -632,6 +666,9 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	rc.ID, rc.Changed = existing, true
+	if _, err := tx.Exec(ctx, "update releases set planned_for = coalesce($2, planned_for), withdrawn_at = null where id = $1", existing, r.PlannedFor); err != nil {
+		return nil, err
+	}
 	// Il rilascio pianificato con la stessa versione si aggancia (plans.go); se la pipeline non
 	// dichiara il change, vale quello del piano.
 	if err := s.matchPlan(ctx, tx, actor, existing); err != nil {
@@ -757,7 +794,8 @@ func evidenceKeys(checks []contract.CheckResult, cves *contract.VulnSummary) []s
 
 var deployStatus = map[string]string{"running": "running", "in_progress": "running", "succeeded": "succeeded", "success": "succeeded",
 	"synced": "succeeded", "healthy": "succeeded", "failed": "failed", "failure": "failed", "error": "failed",
-	"rolled_back": "rolled_back", "rollback": "rolled_back"}
+	"rolled_back": "rolled_back", "rollback": "rolled_back",
+	"waiting": "waiting", "pending": "waiting", "removed": "removed"}
 
 var deploySources = map[string]bool{"gitops": true, "pipeline": true, "manual": true}
 
@@ -775,7 +813,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	status, ok := deployStatus[strings.ToLower(strings.TrimSpace(d.Status))]
 	if !ok {
-		return nil, engine.InvalidValue("status", "stato non ammesso (running, succeeded, failed, rolled_back)")
+		return nil, engine.InvalidValue("status", "stato non ammesso (running, succeeded, failed, rolled_back, waiting, removed)")
 	}
 	source := strings.ToLower(strings.TrimSpace(d.Source))
 	if !deploySources[source] {
@@ -800,6 +838,13 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if at.IsZero() {
 		at = s.now()
 	}
+	if err := s.describeEnv(ctx, tx, envID, prod, d); err != nil {
+		return nil, err
+	}
+	health := strings.ToLower(strings.TrimSpace(d.Health))
+	if health != "" && health != "healthy" && health != "degraded" && health != "unknown" {
+		return nil, engine.InvalidValue("health", "salute non ammessa (healthy, degraded, unknown)")
+	}
 	var finished any
 	if status != "running" {
 		finished = at
@@ -807,6 +852,9 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	extRef := clip(d.ExternalRef, 300)
 	if strings.HasPrefix(extRef, "release:") {
 		extRef = "x-" + extRef // riservato ai deploy dei rilasci
+	}
+	if status == "removed" {
+		return s.removeDeployment(ctx, tx, actor, ref, envID, version, at)
 	}
 	changeID, requestID, err := s.ensureChange(ctx, tx, actor, d.ChangeNumber, d.ChangeTitle, d.ChangeAliases, st)
 	if err != nil {
@@ -824,6 +872,9 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 				return nil, err
 			}
 		}
+	}
+	if status == "waiting" {
+		return s.waitDeployment(ctx, tx, actor, ref, envID, changeID, version, source, extRef, at, d)
 	}
 	auth := []any{nullable(changeID), nullable(clip(d.RequestedBy, 200)), nullable(clip(d.ApprovedBy, 200)), d.ApprovedAt}
 	// Un aggiornamento di stato che non ripete change e approvazione non li cancella.
@@ -857,11 +908,19 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 		if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {
 			return nil, err
 		}
+		if health != "" {
+			if _, err := tx.Exec(ctx, "update installations set health = $3 where service_id = $1 and environment_id = $2 and signal_at <= $4", ref.ID, envID, health, at); err != nil {
+				return nil, err
+			}
+		}
 		if u := cleanURL(d.URL); u != "" {
 			if _, err := tx.Exec(ctx, "update installations set url = $3, updated_at = now() where service_id = $1 and environment_id = $2 and url is null", ref.ID, envID, u); err != nil {
 				return nil, err
 			}
 		}
+	}
+	if err := clearWaiting(ctx, tx, ref.ID, envID, extRef, version, status, at); err != nil {
+		return nil, err
 	}
 	// Anche fuori produzione: può essere cambiata la versione seguita (trackedVersion).
 	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
@@ -914,7 +973,7 @@ func trackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Ti
 	err = tx.QueryRow(ctx, `select version from (
 			(select run.version, 0 as pri from (`+envRunningSQL("d.service_id = $1")+`) run order by run.ordinal desc, run.started_at desc limit 1)
 			union all
-			(select r.version, 1 from releases r where r.service_id = $1 and r.released_at <= $2 order by r.released_at desc, r.id desc limit 1)
+			(select r.version, 1 from releases r where r.service_id = $1 and r.released_at <= $2 and r.withdrawn_at is null order by r.released_at desc, r.id desc limit 1)
 			union all
 			(select vr.version, 2 from vuln_reports vr where vr.service_id = $1 and vr.branch = '' and vr.scanned_at <= $2 order by vr.scanned_at desc limit 1)
 		) x order by pri limit 1`, serviceID, at).Scan(&v)
@@ -925,8 +984,8 @@ func trackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Ti
 }
 
 // refreshFindings allinea lo stato dei finding del servizio alla versione seguita (trackedVersion):
-// aperti quelli dell'ultimo report (per scanner) di quella versione, corretti gli altri. Le
-// decisioni di una persona (accettato, falso positivo) non si toccano.
+// aperti quelli dell'ultimo report (per scanner) di quella versione e di quelle che girano nelle altre
+// produzioni, corretti gli altri. Le decisioni di una persona (accettato, falso positivo) non si toccano.
 func (s *Service) refreshFindings(ctx context.Context, tx pgx.Tx, serviceID string) error {
 	if err := s.refreshStatus(ctx, tx, serviceID); err != nil {
 		return err
@@ -944,15 +1003,18 @@ func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string
 	if err := tx.QueryRow(ctx, "select count(*) from vuln_reports where service_id = $1 and lower(version) = lower($2)", serviceID, v).Scan(&reports); err != nil || reports == 0 {
 		return err
 	}
+	// Con più produzioni (paesi, clienti, sedi) una vulnerabilità resta aperta finché gira in almeno una.
 	_, err = tx.Exec(ctx, `
-		with rep as (
-			select distinct on (scanner) id from vuln_reports where service_id = $1 and lower(version) = lower($2)
-			order by scanner, scanned_at desc
+		with versions as (
+			select lower($2::text) as v union select lower(run.version) from (`+envRunningSQL("d.service_id = $1")+`) run where run.is_production
+		), rep as (
+			select distinct on (lower(version), scanner) id from vuln_reports where service_id = $1 and lower(version) in (select v from versions)
+			order by lower(version), scanner, scanned_at desc
 		), cur as (
 			select distinct l.finding_id from vuln_report_findings l join rep on rep.id = l.report_id
 		)
 		update findings f set status = case when exists (select 1 from cur where cur.finding_id = f.id) then 'open' else 'fixed' end
-		where f.service_id = $1 and f.status in ('open', 'fixed')
+		where f.service_id = $1 and f.category = 'vulnerability' and f.status in ('open', 'fixed')
 		  and (f.status = 'open') is distinct from exists (select 1 from cur where cur.finding_id = f.id)`, serviceID, v)
 	return err
 }

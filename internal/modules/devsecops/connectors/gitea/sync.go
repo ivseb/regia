@@ -126,6 +126,12 @@ type repoCursors struct {
 	// RenovateSHA è la testa del ramo principale all'ultima lettura del file di Renovate: il file
 	// si rilegge solo quando il ramo cambia.
 	RenovateSHA string `json:"renovate_sha,omitempty"`
+	// Branches è l'impronta dei rami consegnati l'ultima volta; PullChecks, per pull request, il commit di cui
+	// si conosce l'esito definitivo; HeadSHA e HeadAt sono la testa del ramo principale e la sua data.
+	Branches   string            `json:"branches,omitempty"`
+	PullChecks map[string]string `json:"pull_checks,omitempty"`
+	HeadSHA    string            `json:"head_sha,omitempty"`
+	HeadAt     time.Time         `json:"head_at,omitzero"`
 }
 
 type claim struct {
@@ -522,7 +528,10 @@ type repoObjects struct {
 	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
 	updates []contract.DependencyUpdates
 	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
-	renovate    *contract.RenovateConfigRead
+	renovate *contract.RenovateConfigRead
+	// branches: il ramo principale e le pull request aperte, se cambiati; pullChecks: i loro controlli.
+	branches    *contract.BranchSet
+	pullChecks  []contract.CheckRun
 	warnings    []string
 	attachments int
 	// per l'anteprima
@@ -616,7 +625,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
 	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits, Updates: cur.Updates,
-		RenovateSHA: cur.RenovateSHA}
+		RenovateSHA: cur.RenovateSHA, Branches: cur.Branches, PullChecks: cur.PullChecks, HeadSHA: cur.HeadSHA, HeadAt: cur.HeadAt}
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
@@ -765,6 +774,38 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 		if rn.File != nil || rn.OpenPulls != nil {
 			objs.renovate = rn
 		}
+		if rn.OpenPulls != nil {
+			if head != "" && head != cur.HeadSHA {
+				if next.HeadAt, err = cl.CommitTime(ctx, r.FullName, head); err != nil || next.HeadAt.IsZero() {
+					if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
+						return objs, cur, err
+					}
+					next.HeadAt = s.o.Now().UTC()
+				}
+				next.HeadSHA = head
+			}
+			set, fp := ghconn.BuildBranches(svc, r.DefaultBranch, next.HeadSHA, next.HeadAt, pulls, in.it.Config.UpdateAuthors)
+			if sc.Full || fp != cur.Branches {
+				objs.branches, next.Branches = &set, fp
+			}
+			done := cur.PullChecks
+			if sc.Full {
+				done = nil
+			}
+			objs.pullChecks, next.PullChecks, err = ghconn.PullChecks(ctx, svc, def, in.verdict, pulls, done, s.o.Now().UTC(), func(ctx context.Context, sha string) ([]profile.CheckRunInput, error) {
+				cs, err := cl.CombinedStatus(ctx, r.FullName, sha)
+				if err != nil {
+					return nil, err
+				}
+				return statusInputs(cs.Statuses), nil
+			})
+			if err != nil {
+				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
+					return objs, cur, err
+				}
+				objs.warnings = append(objs.warnings, "controlli delle pull request: "+err.Error())
+			}
+		}
 	}
 	return objs, next, nil
 }
@@ -812,6 +853,16 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 		}
 		if err := ingestCommitLog(ctx, tx, ing, act, serviceOf(r.Repo), objs.commitLog); err != nil {
 			return err
+		}
+		if bi, ok := ing.(contract.BranchIngestor); ok && objs.branches != nil {
+			if err := bi.IngestBranches(ctx, tx, act, *objs.branches); err != nil {
+				return err
+			}
+		}
+		for _, c := range objs.pullChecks {
+			if err := ing.IngestCheckRun(ctx, tx, act, c); err != nil {
+				return err
+			}
 		}
 		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
 			for _, u := range objs.updates {
