@@ -12,12 +12,12 @@ import { Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { day } from "../vulnerabilita/parti";
 
-const ESPOSIZIONI: Esposizione[] = ["", "internal", "internet"];
-const esposizioneText = (e: Esposizione) =>
+export const ESPOSIZIONI: Esposizione[] = ["", "internal", "internet"];
+export const esposizioneText = (e: Esposizione) =>
   e === "internet" ? tr("ambienti.installazioni.esposizione.internet") : e === "internal" ? tr("ambienti.installazioni.esposizione.internal") : tr("ambienti.installazioni.esposizione.ignota");
 
 /** Dopo una modifica cambia ciò che gira: si ricarica tutto il DevSecOps. */
-function useRicarica() {
+export function useRicarica() {
   const qc = useQueryClient();
   return () => {
     for (const k of ["devsecops", "dso-panel", "dso-overview", "releases", "vuln"]) qc.invalidateQueries({ queryKey: [k] });
@@ -128,7 +128,7 @@ function Campi({ url, setUrl, exposure, setExposure, note, setNote }: { url: str
   );
 }
 
-function Dettagli({ i, pending, onSave, onClose }: { i: Installazione; pending: boolean; onSave: (x: InstallazioneInput) => void; onClose: () => void }) {
+export function Dettagli({ i, pending, onSave, onClose }: { i: Installazione; pending: boolean; onSave: (x: InstallazioneInput) => void; onClose: () => void }) {
   const [url, setUrl] = useState(i.url ?? "");
   const [exposure, setExposure] = useState<Esposizione>(i.exposure);
   const [note, setNote] = useState(i.note);

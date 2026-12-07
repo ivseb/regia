@@ -3,6 +3,7 @@ package devsecops
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,11 +20,16 @@ import (
 
 // Installation è un'installazione con la versione che ci gira; se è dismessa, l'ultima che ci girava.
 type Installation struct {
-	ID          string `json:"id"`
-	ServiceID   string `json:"service_id"`
-	Service     string `json:"service"`
-	Environment string `json:"environment"`
-	Production  bool   `json:"production"`
+	ID        string `json:"id"`
+	ServiceID string `json:"service_id"`
+	Service   string `json:"service"`
+	// L'applicazione del servizio; nil se non è associato.
+	AppRef      *string `json:"application_ref"`
+	App         *string `json:"application"`
+	AppOrigin   string  `json:"application_origin"` // internal | third_party
+	Team        *string `json:"team"`
+	Environment string  `json:"environment"`
+	Production  bool    `json:"production"`
 	// Ignored: l'ambiente è segnato «da ignorare», quindi non entra nella matrice né nei numeri.
 	Ignored  bool      `json:"ignored"`
 	URL      *string   `json:"url"`
@@ -52,12 +58,15 @@ type InstallationList struct {
 	Grantors []string `json:"grantors"`
 }
 
-const installationsSQL = `select i.id::text, sv.id::text, sv.name, e.name, e.is_production, e.ignored, i.url, i.exposure, i.note,
+const installationsSQL = `select i.id::text, sv.id::text, sv.name, ae.ref, ae.title, coalesce(a.origin, 'internal'), t.name, e.name, e.is_production, e.ignored, i.url, i.exposure, i.note,
 		d.version, d.started_at, coalesce(d.source, 'pipeline'), rel.id::text, c.number,
 		coalesce(d.requested_by, rel.requested_by), coalesce(d.approved_by, rel.approved_by), coalesce(d.approved_at, rel.approved_at),
 		i.retired_at, m.display_name, i.retired_note
 	from installations i
 	join services sv on sv.tenant_id = i.tenant_id and sv.id = i.service_id
+	left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
+	left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
+	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 	join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id
 	join lateral (select * from deployments d where d.service_id = i.service_id and d.environment_id = i.environment_id
 		and d.status in ('succeeded', 'running') order by d.started_at desc limit 1) d on true
@@ -68,14 +77,18 @@ const installationsSQL = `select i.id::text, sv.id::text, sv.name, e.name, e.is_
 	left join members m on m.tenant_id = i.tenant_id and m.id = i.retired_by
 	where `
 
+// maxInstallations: oltre, l'elenco si tronca (e lo dice).
+const maxInstallations = 500
+
 func loadInstallations(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Installation, error) {
-	rows, err := tx.Query(ctx, installationsSQL+where+` order by (i.retired_at is not null), e.ordinal desc, e.name, lower(sv.name)`, args...)
+	rows, err := tx.Query(ctx, installationsSQL+where+` order by (i.retired_at is not null), lower(ae.title) nulls last, e.ordinal desc, e.name, lower(sv.name)
+		limit `+strconv.Itoa(maxInstallations+1), args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Installation, error) {
 		var x Installation
-		err := r.Scan(&x.ID, &x.ServiceID, &x.Service, &x.Environment, &x.Production, &x.Ignored, &x.URL, &x.Exposure, &x.Note,
+		err := r.Scan(&x.ID, &x.ServiceID, &x.Service, &x.AppRef, &x.App, &x.AppOrigin, &x.Team, &x.Environment, &x.Production, &x.Ignored, &x.URL, &x.Exposure, &x.Note,
 			&x.Version, &x.Since, &x.Source, &x.ReleaseID, &x.Change, &x.RequestedBy, &x.ApprovedBy, &x.ApprovedAt,
 			&x.RetiredAt, &x.RetiredBy, &x.RetiredNote)
 		x.Since = x.Since.UTC()
@@ -103,6 +116,67 @@ func (s *Service) Installations(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.Grantors, err = grantors(ctx, tx)
 	}
 	return out, err
+}
+
+// InstallationFilter sono i filtri dell'elenco di tutte le installazioni.
+type InstallationFilter struct {
+	Team, Origin, Env string
+	Q                 string // applicazione, servizio, indirizzo o versione
+	Exposure          string // internal | internet | none (non indicata); vuoto: tutte
+	Retired           bool   // anche le dismesse
+}
+
+// InstallationPage è l'elenco di tutta l'organizzazione (DevSecOps → Installazioni).
+type InstallationPage struct {
+	Items     []Installation `json:"items"`
+	Envs      []string       `json:"envs"` // gli ambienti con almeno un'installazione, anche ignorati
+	CanManage bool           `json:"can_manage"`
+	Truncated bool           `json:"truncated"`
+}
+
+// AllInstallations elenca le installazioni dei servizi attivi che chi guarda può vedere.
+func (s *Service) AllInstallations(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl InstallationFilter) (*InstallationPage, error) {
+	if !actor.Has(PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	out := &InstallationPage{CanManage: CanManageReleases(actor)}
+	rows, err := tx.Query(ctx, `select e.name from environments e where exists (select 1 from installations i
+		where i.tenant_id = e.tenant_id and i.environment_id = e.id) order by e.ordinal desc, e.name`)
+	if err != nil {
+		return nil, err
+	}
+	if out.Envs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return nil, err
+	}
+	var args []any
+	where := envServiceScope(fl.Team, "", fl.Origin, false, "", "", &args)
+	arg := func(v string) string {
+		args = append(args, v)
+		return "$" + strconv.Itoa(len(args))
+	}
+	if q := strings.ToLower(strings.TrimSpace(fl.Q)); q != "" {
+		where += " and position(" + arg(q) + "::text in lower(concat_ws(' ', sv.name, ae.title, ae.ref, i.url, d.version))) > 0"
+	}
+	if fl.Env != "" {
+		where += " and lower(e.name) = lower(" + arg(fl.Env) + ")"
+	}
+	switch fl.Exposure {
+	case "":
+	case "none":
+		where += " and i.exposure = ''"
+	default:
+		where += " and i.exposure = " + arg(fl.Exposure)
+	}
+	if !fl.Retired {
+		where += " and i.retired_at is null"
+	}
+	if out.Items, err = loadInstallations(ctx, tx, where, args...); err != nil {
+		return nil, err
+	}
+	if out.Truncated = len(out.Items) > maxInstallations; out.Truncated {
+		out.Items = out.Items[:maxInstallations]
+	}
+	return out, nil
 }
 
 // markInstalled registra che il servizio gira nell'ambiente dall'istante at. Un'installazione dismessa

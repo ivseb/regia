@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -139,6 +140,56 @@ func TestInstallazioni(t *testing.T) {
 	x := admin.do("POST", "/api/v1/devsecops/installations", map[string]any{"service": "cabina", "environment": "cliente", "version": "1.0.0", "exposure": "internal"}, http.StatusCreated)
 	if x["source"] != "manual" || x["exposure"] != "internal" || runs("cliente") != "1.0.0" {
 		t.Fatalf("dichiarata a mano: %v", x)
+	}
+
+	// --- L'elenco di tutta l'organizzazione, coi filtri; le dismesse solo a richiesta.
+	all := func(c *user, query string) string {
+		t.Helper()
+		var out []string
+		for _, x := range list(c.do("GET", "/api/v1/devsecops/installations?"+query, nil, http.StatusOK)["items"]) {
+			out = append(out, obj(x)["service"].(string)+"@"+obj(x)["environment"].(string))
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/deployments", map[string]any{"format": "regia.devsecops/v1", "service": map[string]any{"name": "sciolto"},
+		"version": "9.9.0", "environment": "staging", "status": "succeeded", "at": ago(3)}, http.StatusAccepted)
+	admin.do("PATCH", "/api/v1/devsecops/installations/"+inst()["staging"]["id"].(string), map[string]any{"retired": true, "reason": "spento"}, http.StatusOK)
+	for query, want := range map[string]string{
+		"":                            "cabina@cliente cabina@prod sciolto@staging",
+		"retired=1":                   "cabina@cliente cabina@prod cabina@staging sciolto@staging",
+		"environment=PROD":            "cabina@prod",
+		"exposure=internet":           "cabina@prod",
+		"exposure=none":               "sciolto@staging",
+		"q=CABINA.example":            "cabina@prod", // l'indirizzo
+		"q=9.9":                       "sciolto@staging",
+		"q=%25":                       "", // niente caratteri jolly
+		"team=none&exposure=internal": "cabina@cliente",
+		"origin=third_party":          "",
+	} {
+		if got := all(admin, query); got != want {
+			t.Errorf("elenco con %q: %q, atteso %q", query, got, want)
+		}
+	}
+
+	// --- Un'applicazione riservata non compare a chi non può vederla: né qui né nella matrice.
+	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "rita@" + slug + ".test", Name: "Rita", Password: testPassword, Roles: []string{"release_manager"}}); err != nil {
+		t.Fatal(err)
+	}
+	rita := login(t, srv.URL, "rita@"+slug+".test", testPassword)
+	if got := all(rita, ""); !strings.Contains(got, "cabina@prod") {
+		t.Fatalf("prima della riservatezza: %q", got)
+	}
+	appID := obj(admin.do("GET", "/api/v1/elements/"+app, nil, http.StatusOK)["element"])["id"].(string)
+	admin.do("PUT", "/api/v1/elements/"+appID+"/confidential", map[string]any{"on": true, "members": []string{}}, http.StatusOK)
+	if got := all(rita, "retired=1"); got != "sciolto@staging" {
+		t.Fatalf("riservata, elenco: %q", got)
+	}
+	if m := jsonText(rita.do("GET", "/api/v1/devsecops/env-matrix", nil, http.StatusOK)); strings.Contains(m, "Cabina") || strings.Contains(m, "cabina") {
+		t.Fatalf("riservata, matrice: %s", m)
+	}
+	if got := all(admin, ""); !strings.Contains(got, "cabina@prod") {
+		t.Fatalf("chi può vederla la vede ancora: %q", got)
 	}
 }
 

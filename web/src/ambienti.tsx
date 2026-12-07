@@ -53,6 +53,11 @@ export type Installazione = {
   id: string;
   service_id: string;
   service: string;
+  /** L'applicazione del servizio; null se non è associato. */
+  application_ref: string | null;
+  application: string | null;
+  application_origin: Origine;
+  team: string | null;
   environment: string;
   production: boolean;
   ignored: boolean;
@@ -71,6 +76,8 @@ export type Installazione = {
   retired_by: string | null;
   retired_note: string;
 };
+/** I filtri dell'elenco di tutte le installazioni; exposure «none»: non indicata. */
+export type InstallazioniFiltri = { team?: string; origin?: Origine; environment?: string; q?: string; exposure?: string; retired?: boolean };
 export type InstallazioneInput = { url?: string; exposure?: Esposizione; note?: string; retired?: boolean; reason?: string };
 
 export type EnvSevCount = { critical: number; high: number };
@@ -126,6 +133,7 @@ export const envApi = {
   /** Stessi filtri del cruscotto delle vulnerabilità (team, application, severity, q, mine, kev). */
   security: (f: Record<string, string | boolean | undefined> = {}) => call<EnvSecurity>("GET", `/devsecops/vuln/by-env${qs(f)}`),
   installations: (application: string) => call<{ items: Installazione[]; can_manage: boolean; grantors: string[] }>("GET", `/devsecops/elements/${encodeURIComponent(application)}/installations`),
+  allInstallations: (f: InstallazioniFiltri = {}) => call<{ items: Installazione[]; envs: string[]; can_manage: boolean; truncated: boolean }>("GET", `/devsecops/installations${qs(f)}`),
   newInstallation: (input: InstallazioneInput & { service: string; environment: string; version: string }) => call<Installazione>("POST", "/devsecops/installations", input),
   updateInstallation: (id: string, input: InstallazioneInput) => call<Installazione>("PATCH", `/devsecops/installations/${encodeURIComponent(id)}`, input),
   /** Cosa porta la promozione, servizio per servizio, tra un ambiente e il successivo. */

@@ -1,0 +1,162 @@
+// DevSecOps, scheda «Installazioni» (/devsecops/installazioni): tutte le installazioni dell'organizzazione,
+// una riga per servizio e ambiente, con indirizzo ed esposizione da completare sul posto. Aggiunta e
+// dismissione restano nella scheda dell'applicazione (Installazioni.tsx), accanto alle sue versioni.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { EtichettaTerzeParti, FiltroOrigine, envApi, useOrigine, type Installazione, type InstallazioneInput } from "../../ambienti";
+import { api } from "../../api";
+import { useDebounced } from "../../casaApi";
+import { crumbs } from "../../crumbs";
+import { tr } from "../../i18n/core";
+import { Select } from "../../select";
+import { PageHeader } from "../../shell";
+import { ErrorNote, Loading } from "../../ui";
+import { DevsecopsTabs } from "../portafoglio-ui";
+import { day } from "../vulnerabilita/parti";
+import { Dettagli, ESPOSIZIONI, esposizioneText, useRicarica } from "./Installazioni";
+
+export function InstallazioniPage() {
+  const [typed, setTyped] = useState("");
+  const q = useDebounced(typed.trim(), 300);
+  const [team, setTeam] = useState("");
+  const [environment, setEnvironment] = useState("");
+  const [exposure, setExposure] = useState("");
+  const [retired, setRetired] = useState(false);
+  const { origine, setOrigine } = useOrigine();
+  const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams, staleTime: 60_000 });
+  const filters = { q, team, environment, exposure, retired, origin: origine || undefined };
+  const list = useQuery({ queryKey: ["devsecops", "installazioni-tutte", filters], queryFn: () => envApi.allInstallations(filters), placeholderData: keepPreviousData });
+  const d = list.data;
+  const filtered = !!(q || team || environment || exposure || origine);
+  return (
+    <>
+      <PageHeader path={crumbs("devsecops")} title={tr("ambienti.installazioni.titolo")} />
+      <DevsecopsTabs />
+      <div className="flex min-w-0 flex-col gap-6 px-4 pt-4 pb-24 md:px-7" data-testid="elenco-installazioni">
+        <p className="m-0 max-w-3xl text-muted">{tr("ambienti.elenco.intro")}</p>
+        <section aria-label={tr("governance.vulnerabilities.filtri")} className="flex flex-wrap items-end gap-x-4 gap-y-2.5 border-b border-hair pb-4">
+          <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+            <span className="label text-muted">{tr("governance.risks.cerca")}</span>
+            <input className="field py-1.5" type="search" placeholder={tr("ambienti.elenco.cerca")} value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </label>
+          <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
+            <span className="label text-muted">{tr("ambienti.installazioni.ambiente")}</span>
+            <Select className="field py-1.5" value={environment} onChange={(e) => setEnvironment(e.target.value)}>
+              <option value="">{tr("ambienti.elenco.tutti_ambienti")}</option>
+              {(d?.envs ?? []).map((e) => <option key={e} value={e}>{e}</option>)}
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
+            <span className="label text-muted">{tr("ambienti.installazioni.esposizione")}</span>
+            <Select className="field py-1.5" value={exposure} onChange={(e) => setExposure(e.target.value)}>
+              <option value="">{tr("ambienti.elenco.tutte_esposizioni")}</option>
+              {ESPOSIZIONI.map((e) => <option key={e} value={e || "none"}>{esposizioneText(e)}</option>)}
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-[1_1_170px] flex-col gap-1">
+            <span className="label text-muted">{tr("governance.requirements.team")}</span>
+            <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
+              <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
+              <option value="none">{tr("governance.vulnerabilities.senza_team")}</option>
+              {(teams.data?.items ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </Select>
+          </label>
+          <FiltroOrigine origine={origine} setOrigine={setOrigine} className="flex-[1_1_170px]" />
+          <label className="flex min-h-[36px] items-center gap-2 text-[13px]">
+            <input type="checkbox" className="size-4" checked={retired} onChange={(e) => setRetired(e.target.checked)} />
+            {tr("ambienti.elenco.anche_dismesse")}
+          </label>
+        </section>
+
+        <ErrorNote error={list.error} />
+        {list.isPending && <Loading className="m-0 text-muted" rows={4} />}
+        {d && d.items.length === 0 && <p className="m-0 max-w-2xl text-muted">{filtered ? tr("ambienti.elenco.vuoto_filtri") : tr("ambienti.elenco.vuoto")}</p>}
+        {d && d.items.length > 0 && (
+          <div className={`flex min-w-0 flex-col gap-2 ${list.isPlaceholderData ? "opacity-60" : ""}`}>
+            <p className="m-0 text-[12.5px] text-muted" role="status">
+              {d.truncated ? tr("ambienti.elenco.troncato", { n: d.items.length }) : tr("ambienti.elenco.conteggio", { count: d.items.length })}
+            </p>
+            {/* Stretta: ogni riga diventa un blocco, senza scorrere di lato. */}
+            <table className="w-full border-collapse text-[13.5px] max-md:block">
+              <thead className="max-md:hidden">
+                <tr className="label h-9 text-left">
+                  <th scope="col" className="border-b-2 border-rule pr-3">{tr("ambienti.elenco.applicazione")}</th>
+                  <th scope="col" className="border-b-2 border-rule px-3">{tr("ambienti.installazioni.ambiente")}</th>
+                  <th scope="col" className="border-b-2 border-rule px-3">{tr("ambienti.elenco.versione")}</th>
+                  <th scope="col" className="border-b-2 border-rule px-3">{tr("ambienti.installazioni.indirizzo")}</th>
+                  <th scope="col" className="border-b-2 border-rule px-3">{tr("ambienti.installazioni.esposizione")}</th>
+                  {d.can_manage && <th scope="col" className="border-b-2 border-rule pl-3"><span className="sr-only">{tr("ambienti.elenco.azioni")}</span></th>}
+                </tr>
+              </thead>
+              <tbody className="max-md:block">
+                {d.items.map((i) => <Riga key={i.id} i={i} canManage={d.can_manage} />)}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+const CELLA = "px-3 py-2 max-md:block max-md:px-0 max-md:py-0.5";
+
+function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const ricarica = useRicarica();
+  const save = useMutation({
+    mutationFn: (x: InstallazioneInput) => envApi.updateInstallation(i.id, x),
+    onSuccess: () => {
+      setEditing(false);
+      ricarica();
+    },
+  });
+  const retired = !!i.retired_at;
+  const name = i.application || i.service;
+  return (
+    <>
+      <tr className={`align-top max-md:block max-md:py-2.5 ${editing ? "" : "border-b border-hair"} ${retired ? "text-muted" : ""}`} data-testid={`installazione-${i.service}-${i.environment}`}>
+        <td className={`${CELLA} pl-0`}>
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            {i.application_ref ? <Link to="/e/$key" params={{ key: i.application_ref }} search={{ scheda: "produzione" }} className="font-semibold">{name}</Link> : <span className="font-semibold">{name}</span>}
+            <EtichettaTerzeParti origin={i.application_origin} />
+          </span>
+          {!i.application_ref ? (
+            <span className="block text-[12px] text-muted">{tr("ambienti.elenco.senza_applicazione")}</span>
+          ) : (
+            i.service !== name && <span className="block text-[12px] break-all text-muted">{i.service}</span>
+          )}
+        </td>
+        <td className={CELLA}>
+          {i.environment}
+          {i.ignored && <span className="ml-2 border border-hair px-1 text-[11px] whitespace-nowrap text-muted" title={tr("ambienti.installazioni.ignorato_title")}>{tr("ambienti.installazioni.ignorato")}</span>}
+        </td>
+        <td className={CELLA}>
+          <span className="font-mono break-all tabular">{i.version}</span>
+          <span className="block text-[12px] text-muted tabular max-md:ml-2 max-md:inline">{retired ? tr("ambienti.elenco.fino_al", { day: day(i.retired_at!) }) : tr("ambienti.elenco.dal", { day: day(i.since) })}</span>
+        </td>
+        <td className={CELLA}>{i.url ? <a href={i.url} target="_blank" rel="noreferrer" className="break-all">{i.url}</a> : <span className="text-muted">{tr("ambienti.installazioni.senza_indirizzo")}</span>}</td>
+        <td className={`${CELLA} ${i.exposure === "internet" && !retired ? "font-semibold" : "text-muted"}`}>
+          <span className="md:hidden">{tr("ambienti.installazioni.esposizione")}: </span>
+          {esposizioneText(i.exposure)}
+        </td>
+        {canManage && (
+          <td className="py-1.5 pl-3 text-right max-md:block max-md:pt-2 max-md:pl-0 max-md:text-left">
+            {!retired && !editing && (
+              <button type="button" className="btn py-1 text-[12.5px]" aria-label={tr("ambienti.elenco.modifica_nome", { service: i.service, environment: i.environment })} onClick={() => setEditing(true)}>{tr("ambienti.installazioni.modifica")}</button>
+            )}
+          </td>
+        )}
+      </tr>
+      {editing && (
+        <tr className="border-b border-hair max-md:block">
+          <td colSpan={6} className="pt-3 pb-4 max-md:block">
+            <Dettagli i={i} pending={save.isPending} onSave={(x) => save.mutate(x)} onClose={() => setEditing(false)} />
+            <ErrorNote error={save.error} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}

@@ -413,7 +413,9 @@ const pipelineAdherenceRoute = createRoute({ getParentRoute: () => rootRoute, pa
 // Viste per ambiente: dove gira ogni versione di ogni servizio, con le CVE e i rami in arrivo.
 const ApplicazioniPage = lazyRouteComponent(() => import("./pages/devsecops/Applicazioni"), "ApplicazioniPage");
 const applicazioniRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/applicazioni", component: ApplicazioniPage });
-const pipelineRoutes = [pipelinePolicyRoute, pipelineAdherenceRoute, applicazioniRoute];
+const InstallazioniPage = lazyRouteComponent(() => import("./pages/devsecops/ElencoInstallazioni"), "InstallazioniPage");
+const installazioniRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/installazioni", component: InstallazioniPage });
+const pipelineRoutes = [pipelinePolicyRoute, pipelineAdherenceRoute, applicazioniRoute, installazioniRoute];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
 // /richieste/CHIAVE come alias per le richieste. La scheda aperta sta nella query.

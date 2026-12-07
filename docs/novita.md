@@ -6,7 +6,7 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 **Versioni pubblicate.** Una Release senza ambiente non finisce più in produzione da sola. La versione risulta **pubblicata**, e dove gira lo dicono i deploy. In **Applicazioni per ambiente** c'è la colonna «Pubblicata» per le versioni che non girano da nessuna parte; nella pagina **Rilasci** c'è lo stato «Pubblicato», con gli ambienti dove la versione gira adesso. → [Rilasci](rilasci.md)
 
-**Installazioni.** La scheda **Servizi e rilasci** dell'applicazione separa le **Versioni** dalle **Installazioni**: per ogni ambiente la versione che gira, l'indirizzo, l'esposizione e chi ha autorizzato l'arrivo. Con «Qui non gira più» si dismette una sola installazione; se nessuna pipeline dichiara i deploy, le installazioni si scrivono a mano. Anche un deploy può portare il change e l'approvazione. → [Rilasci](rilasci.md)
+**Installazioni.** La scheda **Servizi e rilasci** dell'applicazione separa le **Versioni** dalle **Installazioni**: per ogni ambiente la versione che gira, l'indirizzo, l'esposizione e chi ha autorizzato l'arrivo. Con «Qui non gira più» si dismette una sola installazione; se nessuna pipeline dichiara i deploy, le installazioni si scrivono a mano. Anche un deploy può portare il change e l'approvazione. L'elenco di tutte è in **DevSecOps → Installazioni**. → [Rilasci](rilasci.md)
 
 **Un prodotto, più installazioni.** Le copie dello stesso software di terze parti si riuniscono in un'applicazione sola. La sua scheda dice se girano versioni diverse, e una CVE presente in più copie è una riga sola. → [Rilasci](rilasci.md)
 

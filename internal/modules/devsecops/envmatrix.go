@@ -127,13 +127,14 @@ const maxBranches = 6
 // maxMatrixServices: oltre, la matrice si tronca (e lo dice).
 const maxMatrixServices = 400
 
-// envServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione.
+// envServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione. I
+// servizi di un'applicazione riservata si vedono solo se chi guarda può vedere l'applicazione.
 func envServiceScope(team, application, origin string, mine bool, member, q string, args *[]any) string {
 	arg := func(v any) string {
 		*args = append(*args, v)
 		return "$" + strconv.Itoa(len(*args))
 	}
-	cond := []string{"sv.archived_at is null"}
+	cond := []string{"sv.archived_at is null", "(ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))"}
 	switch {
 	case team == "none":
 		cond = append(cond, "a.owner_team_id is null")
@@ -425,7 +426,8 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return "$" + strconv.Itoa(len(args))
 	}
 	// Un'applicazione ritirata dall'inventario (senza più servizi attivi) non è «senza dati»: non c'è più.
-	cond := "ae.deleted_at is null and ae.id <> all($1::uuid[]) and coalesce(a.lifecycle, '') <> 'retired'"
+	cond := "ae.deleted_at is null and ae.id <> all($1::uuid[]) and coalesce(a.lifecycle, '') <> 'retired'" +
+		" and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))"
 	switch {
 	case fl.Team == "none":
 		cond += " and a.owner_team_id is null"

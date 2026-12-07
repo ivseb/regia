@@ -15,6 +15,7 @@ import (
 func (s *Server) envRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/envs", inTenant(s.envList))
 	mux.HandleFunc("GET /api/v1/devsecops/env-matrix", inTenant(s.envMatrix))
+	mux.HandleFunc("GET /api/v1/devsecops/installations", inTenant(s.envInstallations))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/by-env", inTenant(s.vulnByEnv))
 	mux.HandleFunc("GET /api/v1/devsecops/promotion", inTenant(s.envPromotion))
 	mux.HandleFunc("GET /api/v1/devsecops/config/branches", inTenant(s.envBranches))
@@ -50,6 +51,14 @@ func (s *Server) envMatrix(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	fl := devsecops.MatrixFilter{Team: q.Get("team"), Application: q.Get("application"), Mine: q.Get("mine") == "1", Q: q.Get("q"), Origin: q.Get("origin")}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.EnvMatrix(r.Context(), tx, actorOf(r, p), fl)
+	})
+}
+
+func (s *Server) envInstallations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	fl := devsecops.InstallationFilter{Team: q.Get("team"), Origin: q.Get("origin"), Env: q.Get("environment"), Q: q.Get("q"), Exposure: q.Get("exposure"), Retired: q.Get("retired") == "1"}
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.AllInstallations(r.Context(), tx, actorOf(r, p), fl)
 	})
 }
 

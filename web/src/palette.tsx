@@ -405,6 +405,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("palette.page.incidents"), "/rischi", { tab: "incidenti" }],
       [t("palette.page.devsecops"), "/devsecops"],
       [t("ambienti.palette"), "/devsecops/applicazioni"],
+      [t("ambienti.elenco.palette"), "/devsecops/installazioni"],
       [t("palette.page.dora"), "/devsecops/metriche"],
       [t("palette.page.vulns"), "/devsecops/vulnerabilita"],
       [t("palette.page.adherence"), "/devsecops/aderenza"],
