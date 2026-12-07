@@ -46,15 +46,19 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // DevSecOps: sette voci (con «Applicazioni», «Installazioni» e «Rilasci»); Panoramica non resta attiva sulle sottopagine.
+  // DevSecOps: cinque pannelli; «Da decidere» non resta attivo sugli altri.
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveCount(7); // con «Applicazioni», «Installazioni» e «Rilasci»
-  await dso.getByRole("link", { name: "Metriche di consegna" }).click();
+  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Sviluppo", "Rilasci e certificazioni", "Ambienti", "Vulnerabilità"]);
+  await expect(dso.getByRole("link", { name: "Da decidere" })).toHaveAttribute("aria-current", "page");
+  await dso.getByRole("link", { name: "Rilasci e certificazioni" }).click();
+  await expect(page).toHaveURL(/\/rilasci$/);
+  await expect(dso.getByRole("link", { name: "Rilasci e certificazioni" })).toHaveAttribute("aria-current", "page");
+  await expect(dso.getByRole("link", { name: "Da decidere" })).not.toHaveAttribute("aria-current", "page");
+  // Le metriche stanno in fondo ai rilasci.
+  await page.locator("main").getByRole("link", { name: "Metriche di consegna" }).click();
   await expect(page).toHaveURL(/\/devsecops\/metriche/);
-  await expect(dso.getByRole("link", { name: "Metriche di consegna" })).toHaveAttribute("aria-current", "page");
-  await expect(dso.getByRole("link", { name: "Panoramica" })).not.toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "DevSecOps", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Rischi e conformità: le schede che i permessi lasciano (l'amministratore le vede tutte).

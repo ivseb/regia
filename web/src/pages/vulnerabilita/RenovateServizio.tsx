@@ -66,29 +66,12 @@ function ServiceRenovate({ id }: { id: string }) {
   );
 }
 
-/** Il robot che ha aperto la pull request, per nome (i motori noti; gli altri autori così come sono). */
-export function nomeRobot(engine: string): string {
-  return ROBOT[engine] ?? engine;
-}
-const ROBOT: Record<string, string> = { renovate: "Renovate", dependabot: "Dependabot" }; // i18n-ok: nomi di prodotto
-
-/**
- * Un aggiornamento in attesa. Con contesto (la vista «Aggiornamenti» della pagina Vulnerabilità)
- * dice anche applicazione, servizio e robot.
- */
-export function Aggiornamento({ u, contesto = false }: { u: DependencyUpdate; contesto?: boolean }) {
+/** Un aggiornamento in attesa. */
+function Aggiornamento({ u }: { u: DependencyUpdate }) {
   const red = u.risk !== "ok";
   const inAttesa = u.state === "pending_approval";
   return (
     <li className={`border-b border-hair py-2 pl-3 ${red ? "border-l-4 border-l-danger" : "border-l-4 border-l-transparent"}`} data-testid="aggiornamento" data-rischio={u.risk} data-stato={u.state}>
-      {contesto && (
-        <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="aggiornamento-contesto">
-          {u.application_key ? <Link to="/e/$key" params={{ key: u.application_key }} search={{ scheda: "produzione" }}>{u.application ?? u.application_key}</Link>
-            : <span>{tr("governance.vulnerabilities.senza_applicazione")}</span>}
-          <span>· {u.service}</span>
-          <span>· {tr(inAttesa ? "vulnerabilita.agg.robot_trovata" : "vulnerabilita.agg.robot", { robot: nomeRobot(u.engine) })}</span>
-        </span>
-      )}
       <span className="flex flex-wrap items-baseline gap-x-2">
         {u.url ? <a href={u.url} target="_blank" rel="noreferrer" className="font-semibold">{u.title}</a> : <span className="font-semibold">{u.title}</span>}
         <span className="text-[12px] font-semibold" data-testid="aggiornamento-stato">{tr(inAttesa ? "vulnerabilita.agg.stato.da_approvare" : "vulnerabilita.agg.stato.aperta")}</span>

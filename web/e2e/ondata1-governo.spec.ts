@@ -144,7 +144,7 @@ test("heatmap: il clic su una cella elenca i rischi, con le frecce da inerente a
 
 test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo del blocco", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/devsecops");
+  await page.goto("/rilasci?elenco=1");
   const gate = page.getByRole("region", { name: "Gate di rilascio" });
   await expect(gate.getByRole("heading", { name: "Gate di rilascio" })).toBeVisible();
   // Le decisioni precedenti dello stesso rilascio stanno nella cronologia, non accanto allo stato.
@@ -160,24 +160,15 @@ test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo de
   await expect(gate.getByLabel("Perché si rilascia lo stesso")).toHaveValue(/Si rilascia lo stesso nonostante/);
 });
 
-test("vulnerabilità a 375 px: indicatori e «oltre la scadenza» prima dei filtri", async ({ page }) => {
+test("vulnerabilità a 375 px: prima che cosa fare, e nell'elenco i filtri dietro un pulsante", async ({ page }) => {
   await page.setViewportSize(MOBILE);
   await login(page, "sicurezza");
   await page.goto("/devsecops/vulnerabilita");
-  const summary = page.getByRole("region", { name: "In sintesi" });
-  await expect(summary).toBeVisible();
-  await expect(summary).toBeInViewport();
-  // Le posizioni si misurano a pagina ferma: l'ingresso della pagina (shell.tsx) la sposta di 6 px per 0,25 s.
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-  // Il primo indicatore è «Oltre la scadenza»: sta in alto a sinistra, prima di «Da correggere».
-  const overdue = (await summary.getByRole("button", { name: /^Oltre la scadenza/ }).boundingBox())!;
-  const open = (await summary.getByRole("button", { name: /^Da correggere/ }).boundingBox())!;
-  expect(overdue.y).toBeLessThanOrEqual(open.y);
-  expect(overdue.x).toBeLessThan(open.x);
-  const top = (await summary.boundingBox())!.y;
+  await expect(page.getByTestId("interventi-riepilogo")).toBeInViewport();
+  await expectNoHorizontalScroll(page);
+  await page.getByTestId("vulnerabilita-altro").getByRole("link", { name: "Elenco completo" }).click();
   const filtersButton = page.getByRole("button", { name: /^Filtri/ });
   await expect(filtersButton).toBeVisible();
-  expect((await filtersButton.boundingBox())!.y, "i filtri vengono dopo gli indicatori").toBeGreaterThan(top);
   expect((await filtersButton.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await expect(page.locator("#filtri-vulnerabilita")).toBeHidden();
   await filtersButton.click();

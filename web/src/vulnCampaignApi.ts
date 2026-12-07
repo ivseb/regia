@@ -202,6 +202,4 @@ export const campaignApi = {
   renovateService: (id: string) => call<RenovateServiceView>("GET", `/devsecops/renovate/services/${q(id)}`),
   readRenovate: (id: string) => call<RenovateServiceView>("POST", `/devsecops/renovate/services/${q(id)}/read`),
   proposeRenovate: (id: string) => call<RenovateServiceView>("POST", `/devsecops/renovate/services/${q(id)}/propose`),
-  dependencyUpdates: (application = "", service = "", risky = false) =>
-    call<{ items: DependencyUpdate[] }>("GET", `/devsecops/dependency-updates${qs({ application, service, risky })}`),
 };

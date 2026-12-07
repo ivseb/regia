@@ -21,12 +21,14 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
 
   await login(page, "rilasci");
 
-  // Da DevSecOps alla pagina Rilasci: in testa, chi crea un rilascio e da dove.
+  // Da DevSecOps ai rilasci, e da lì a tutti i rilasci: in testa, chi crea un rilascio e da dove.
   await page.goto("/devsecops");
-  await page.getByTestId("vai-rilasci").getByRole("link", { name: "Rilasci", exact: true }).click();
+  const scheda = page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Rilasci e certificazioni" });
+  await scheda.click();
   await expect(page).toHaveURL(/\/rilasci$/);
-  // «Rilasci» è anche una scheda di DevSecOps, accanto alla panoramica.
-  await expect(page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Rilasci", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(scheda).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("apri-pianifica")).toBeVisible();
+  await page.getByTestId("tutti-i-rilasci").click();
   await expect(page.getByTestId("chi-crea-rilasci")).toContainText("Dalla pipeline");
   await expect(page.getByTestId("chi-crea-rilasci")).not.toContainText("Non hai il ruolo");
 

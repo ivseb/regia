@@ -148,52 +148,6 @@ export type ServiceHistory = ServiceRow & {
   history: Release[];
 };
 
-export type AssetSummary = {
-  id: string;
-  key: string;
-  name: string;
-  applications: number;
-  services: number;
-  on_pipeline: number;
-  critical: number;
-  high: number;
-  blocking: number;
-  stale: number;
-  unsupported_runtimes: number;
-  last_release: string | null;
-  dora: boolean;
-};
-
-export type VulnRow = {
-  id: string;
-  severity: string;
-  package: string | null;
-  version: string | null;
-  fixed_in: string | null;
-  layer: "image" | "app" | null;
-  url: string | null;
-  first_seen: string;
-  service_id: string;
-  service: string;
-  prod_version: string;
-  application_id: string | null;
-  application_key: string | null;
-  application: string | null;
-  criticality: string | null;
-  supports_critical_function: boolean;
-};
-
-export type Overview = {
-  kpis: KPIs;
-  assets: AssetSummary[];
-  unassigned: AssetSummary;
-  critical: VulnRow[];
-  releases: Release[];
-  unmapped_services: number;
-  /** Chi guarda può pianificare un rilascio. */
-  can_plan?: boolean;
-};
-
 export type RuntimeEOL = { name: string; version: string; end_of_support: string };
 export type Settings = {
   production_envs: string[];
@@ -290,7 +244,6 @@ export const dsoApi = {
   thirdParty: (ref: string) => call<ThirdPartySheet>("GET", `/devsecops/elements/${q(ref)}/third-party`),
   join: (ref: string, applications: string[], dry_run: boolean) => call<JoinResult>("POST", `/devsecops/elements/${q(ref)}/join`, { applications, dry_run }),
   panel: (ref: string) => call<Panel>("GET", `/devsecops/elements/${q(ref)}/panel`),
-  overview: () => call<Overview>("GET", "/devsecops/overview"),
   service: (id: string) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}`),
   config: () => call<Config>("GET", "/devsecops/config"),
   saveSettings: (s: Pick<Settings, "production_envs" | "stale_days" | "change_field" | "runtimes">) => call<Settings>("PUT", "/devsecops/config/settings", s),

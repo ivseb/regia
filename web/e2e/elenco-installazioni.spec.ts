@@ -1,4 +1,4 @@
-// DevSecOps → Installazioni (pages/devsecops/ElencoInstallazioni.tsx): l'elenco di tutta l'organizzazione, con
+// DevSecOps → Ambienti → Indirizzi e installazioni (pages/devsecops/ElencoInstallazioni.tsx): l'elenco di tutta l'organizzazione, con
 // ricerca per indirizzo, filtri, esposizione da completare sul posto e le dismesse a richiesta. Larga e stretta.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, scegli, uniq } from "./fixtures";
@@ -21,8 +21,9 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
   await login(page, "admin");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/devsecops");
-  await page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Installazioni" }).click();
-  await expect(page).toHaveURL(/\/devsecops\/installazioni$/);
+  await page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Ambienti" }).click();
+  await page.getByTestId("vai-installazioni").click();
+  await expect(page).toHaveURL(/\/devsecops\/ambienti\?vista=installazioni$/);
   const elenco = page.getByTestId("elenco-installazioni");
   const cerca = elenco.getByRole("searchbox");
   const prod = page.getByTestId(`installazione-${svc}-prod`);

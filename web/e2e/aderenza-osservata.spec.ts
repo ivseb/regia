@@ -1,4 +1,4 @@
-// /devsecops/aderenza senza politica: la guida dice a cosa serve la pagina, la tabella dà il colpo
+// Configurazione → Politica della pipeline → Aderenza, senza politica: la guida dice a cosa serve la pagina, la tabella dà il colpo
 // d'occhio (una riga per servizio, una colonna per famiglia di controlli) e i nomi dei job, a
 // decine, stanno in elenchi richiudibili con le varianti riunite. I dati sono simulati sulla
 // forma di un portafoglio vero (job di GitHub Actions con matrici).
@@ -46,7 +46,7 @@ async function apri(page: Page) {
     route.fulfill({ json: { configured: false, version: 0, apps: zero, services: zero, unassigned_services: 0, gaps: [], assets: [], applications: [], truncated: false, observed } }),
   );
   await login(page, "admin");
-  await page.goto("/devsecops/aderenza");
+  await page.goto("/configurazione/devsecops/politica?tab=aderenza");
   await expect(page.getByTestId("aderenza-guida")).toBeVisible();
 }
 

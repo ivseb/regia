@@ -1,24 +1,8 @@
-// Il flusso di correzione (src/vulnRimedi.ts): l'avviso di una CVE, i rimedi, il percorso
-// delle dipendenze e la scheda d'impatto. `pnpm test` (node:test).
+// Il flusso di correzione (src/vulnRimedi.ts): l'avviso di una CVE, le righe accorpate e
+// l'ambito dei pacchetti. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accorpaStessaCVE, altriServiziConPacchetto, altroveRaggruppato, ambitoDelPacchetto, avvisoDellaCVE, perApplicazione, restanoSenzaCorrezione, riepilogoRimedi } from "../src/vulnRimedi.ts";
-
-const r = (kind: "image" | "library" | "no_fix", findings: number, service: string, application?: string | null) =>
-  ({ kind, findings, service, application_key: application ? application.toLowerCase() : null, application: application ?? null });
-
-test("rimedi: il riepilogo conta gli interventi e le vulnerabilità che chiudono, a parte quelle da decidere", () => {
-  assert.deepEqual(riepilogoRimedi(null), { interventi: 0, chiuse: 0, daDecidere: 0, vulnDaDecidere: 0 });
-  const items = [r("library", 3, "orders", "Ordini"), r("image", 5, "orders", "Ordini"), r("no_fix", 2, "orders", "Ordini"), r("no_fix", 1, "web")];
-  assert.deepEqual(riepilogoRimedi(items), { interventi: 2, chiuse: 8, daDecidere: 2, vulnDaDecidere: 3 });
-});
-
-test("rimedi: raggruppati per applicazione, o per servizio se non ce n'è una, nell'ordine dato", () => {
-  const items = [r("library", 1, "orders", "Ordini"), r("library", 1, "web"), r("image", 2, "orders-batch", "Ordini"), r("no_fix", 1, "web")];
-  const g = perApplicazione(items);
-  assert.deepEqual(g.map((x) => [x.nome, x.items.length]), [["Ordini", 2], ["web", 2]]);
-  assert.deepEqual(perApplicazione(undefined), []);
-});
+import { accorpaStessaCVE, altroveRaggruppato, ambitoDelPacchetto, avvisoDellaCVE } from "../src/vulnRimedi.ts";
 
 test("avviso: la prima descrizione che c'è e gli indirizzi distinti, solo http(s)", () => {
   assert.deepEqual(avvisoDellaCVE(null), { description: "", urls: [] });
@@ -61,25 +45,6 @@ test("la stessa vulnerabilità altrove: una riga per applicazione, pacchetti sen
     { nome: "web", packages: ["busybox"] },
     { nome: "—", packages: [] },
   ]);
-});
-
-const pk = (id: string, kind: "image" | "library" | "no_fix", pkg: string, current: string, service_id: string, findings = 1) =>
-  ({ id, kind, package: pkg, current, service: service_id.toUpperCase(), service_id, findings });
-
-test("scheda d'impatto: gli altri servizi con lo stesso pacchetto e le vulnerabilità che restano senza correzione", () => {
-  const items = [
-    pk("1", "library", "go-jose", "4.1.4", "s1"),
-    pk("2", "library", "go-jose", "4.1.2", "s2"),
-    pk("3", "library", "go-jose", "4.1.4", "s1"),
-    pk("4", "no_fix", "go-jose", "4.1.4", "s1", 2),
-    pk("5", "no_fix", "go-jose", "4.0.0", "s1"),
-    pk("6", "library", "lodash", "4.17.20", "s3"),
-    pk("7", "image", "go-jose", "", "s4"),
-  ];
-  assert.deepEqual(altriServiziConPacchetto(items, items[0]), ["S2"]);
-  assert.deepEqual(altriServiziConPacchetto(null, items[0]), []);
-  assert.equal(restanoSenzaCorrezione(items, items[0]), 2);
-  assert.equal(restanoSenzaCorrezione(items, items[5]), 0);
 });
 
 test("ambito dello SBOM: si dice solo ciò che lo SBOM dichiara", () => {

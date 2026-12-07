@@ -1,5 +1,5 @@
 // Giro sul Home lab, resa: il rilievo di penetration test inserito a mano entra nell'elenco delle
-// vulnerabilità; l'elenco per rimedio, il dialogo del rilievo, i rilasci con «cosa è stato
+// vulnerabilità; gli interventi, il dialogo del rilievo, i rilasci con «cosa è stato
 // rilasciato» e il contesto dell'applicazione non scorrono in orizzontale a 375 px.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "./fixtures";
@@ -14,7 +14,7 @@ test("vulnerabilità: un rilievo di penetration test si aggiunge a mano e compar
   const app = items[0];
   const ref = uniq("PT").toUpperCase();
   await login(page, "admin");
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilita?vista=elenco");
   await page.getByTestId("nuovo-rilievo").click();
   const dialog = page.getByRole("dialog", { name: "Aggiungi un rilievo a mano" });
   const registra = dialog.getByRole("button", { name: "Registra il rilievo" });
@@ -37,29 +37,26 @@ test("vulnerabilità: un rilievo di penetration test si aggiunge a mano e compar
   await expect(info).toContainText("Verifiche Srl");
 });
 
-test("a 375 px rimedi, rilievo, rilasci e contesto dell'applicazione non scorrono in orizzontale", async ({ page, playwright, baseURL }) => {
+test("a 375 px interventi, rilievo, rilasci e contesto dell'applicazione non scorrono in orizzontale", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await page.setViewportSize(MOBILE);
   await login(page, "admin");
 
-  await page.goto("/devsecops/vulnerabilita");
-  await page.getByRole("button", { name: "Per rimedio", exact: true }).click();
+  await page.goto("/devsecops/vulnerabilita?tutte=1");
+  await expect(page.getByTestId("intervento").first()).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);
-  const rimedio = page.getByRole("button", { name: /^(Aggiorna|Ricostruisci) / }).first();
-  if (await rimedio.count()) {
-    await rimedio.click();
-    await reteFerma(page);
-    await expectNoHorizontalScroll(page);
-  }
+  await page.getByTestId("vulnerabilita-altro").getByRole("link", { name: "Elenco completo" }).click();
   await page.getByTestId("nuovo-rilievo").click();
   await expect(page.getByTestId("rilievo-form")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.keyboard.press("Escape");
 
-  await page.goto("/rilasci");
-  await reteFerma(page);
-  await expectNoHorizontalScroll(page);
+  for (const path of ["/rilasci", "/rilasci?elenco=1"]) {
+    await page.goto(path);
+    await reteFerma(page);
+    await expectNoHorizontalScroll(page);
+  }
   const rel = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/devsecops/releases");
   if (rel.items.length > 0) {
     await page.goto(`/rilasci/${rel.items[0].id}`);

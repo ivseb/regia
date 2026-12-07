@@ -279,7 +279,7 @@ func TestDevsecopsAzioniPannelli(t *testing.T) {
 		svc  string
 		want string
 	}{{"admin", admin, "web-spedizioni", all}, {"responsabile", lead, "web-spedizioni", all}, {"collega", mate, "web-spedizioni", team}, {"sicurezza", sic, "web-spedizioni", team},
-		{"rilasci", rel, "web-spedizioni", "merge_update,prepare_release"}, {"responsabile di un altro team", lead, "magazzino-core", ""}, {"terze parti", admin, "fatturazione", ""}} {
+		{"rilasci", rel, "web-spedizioni", "merge_update,prepare_release"}, {"responsabile di un altro team", lead, "magazzino-core", ""}, {"senza repository", admin, "contabilita", ""}} {
 		if got := ready(c.x, c.svc); got != c.want {
 			t.Errorf("%s su %s: %q, atteso %q", c.who, c.svc, got, c.want)
 		}

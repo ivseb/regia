@@ -271,7 +271,7 @@ test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa
   const pr = `https://git.example.test/org/${uniq("repo").replace(/\s+/g, "-")}/pull/7`;
   await call(req, "POST", "/api/v1/problems/links", { kind: "adherence", ref: app!.key, action: "adoption_pr", target_ref: pr, target_label: "Adozione della pipeline" });
   await login(page, "admin");
-  await page.goto("/devsecops/aderenza");
+  await page.goto("/configurazione/devsecops/politica?tab=aderenza");
   const row = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(app!.name) }) }).first();
   await row.getByRole("button", { name: new RegExp(app!.name) }).first().click();
   const region = row.getByRole("region", { name: "Lavoro e azioni collegate" });
@@ -282,7 +282,7 @@ test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa
   await pickTeam(page, dialog);
   await dialog.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(region.getByRole("link", { name: /^[A-Z]+-\d+/ }).first()).toBeVisible();
+  await expect(region.getByRole("link", { name: /^[A-Z][A-Z0-9]*-\d+/ }).first()).toBeVisible();
   await expect(region).toContainText("Pull request");
 });
 

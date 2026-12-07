@@ -163,6 +163,6 @@ test("⌘K trova le vulnerabilità per identificativo", async ({ page }) => {
   await expect(option).toBeVisible();
   const cve = /CVE-2026-4\d+/.exec(await option.innerText())![0];
   await option.click();
-  await expect(page).toHaveURL(new RegExp(`/devsecops/vulnerabilita\\?q=${cve}`));
+  await expect(page).toHaveURL(new RegExp(`/devsecops/vulnerabilita\\?.*q=${cve}`));
   await expect(page.getByText(cve).first()).toBeVisible();
 });

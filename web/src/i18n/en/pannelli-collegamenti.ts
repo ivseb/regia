@@ -26,7 +26,7 @@ export default {
   "pannelli.col.con_comando": "With the command",
   "pannelli.col.con_chiamata": "Or with a call",
   "pannelli.col.ev.branches": "A branch is opened, updated or closed",
-  "pannelli.col.ev.branches.nota": "A pull request too. With GitHub, GitLab and Gitea it can come in by itself, through a connector.",
+  "pannelli.col.ev.branches.nota": "A pull request too. With GitHub and Gitea it can come in by itself, through a connector.",
   "pannelli.col.ev.checks": "A pipeline starts or ends",
   "pannelli.col.ev.checks.nota": "With its stages, if there are any. The names are the pipeline's own.",
   "pannelli.col.ev.vulns": "A vulnerability analysis ends",

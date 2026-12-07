@@ -171,8 +171,6 @@ export default {
   "vulnerabilita.rnv.tipo.other": "altro",
   "vulnerabilita.rnv.tutti": "Gli aggiornamenti di tutte le applicazioni",
 
-  "vulnerabilita.agg.robot": "aperta da {robot}",
-  "vulnerabilita.agg.robot_trovata": "trovata da {robot}",
   "vulnerabilita.agg.stato.da_approvare": "Da approvare",
   "vulnerabilita.agg.stato.aperta": "Proposta aperta",
   "vulnerabilita.agg.stato.spiega": "Da approvare: Renovate l'ha trovato ma apre la proposta solo quando la chiedi dal suo cruscotto nel repository.",

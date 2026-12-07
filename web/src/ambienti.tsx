@@ -1,5 +1,5 @@
 // Viste per ambiente di DevSecOps: tipi e chiamate della matrice applicazioni × ambienti
-// (GET /devsecops/env-matrix), della sicurezza per ambiente (GET /devsecops/vuln/by-env) e il
+// (GET /devsecops/env-matrix) e il
 // selettore «Stai guardando», ricordato solo per la sessione del browser (internal/modules/devsecops/envmatrix.go).
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -97,16 +97,6 @@ export type Installazione = {
 export type InstallazioniFiltri = { team?: string; origin?: Origine; environment?: string; q?: string; exposure?: string; retired?: boolean };
 export type InstallazioneInput = { url?: string; exposure?: Esposizione; note?: string; retired?: boolean; reason?: string };
 
-export type EnvSevCount = { critical: number; high: number };
-export type EnvSummary = EnvColumn & { critical: number; high: number; kev: number; fixable_critical: number; exceptions: number; versions: number; never_analyzed: number };
-export type EnvSecurity = {
-  envs: EnvColumn[];
-  /** Mappa di calore team × ambiente; team_id vuoto: senza team. */
-  teams: { team_id: string; team: string; cells: Record<string, EnvSevCount> }[];
-  summary: EnvSummary[];
-  never_analyzed: { environment: string; service_id: string; service: string; version: string; since: string }[];
-};
-
 /** Una CVE che cambia con la promozione; fixed_in vuoto: nessuna versione corretta nota. */
 export type PromoCVE = { cve: string; severity: string; package: string; fixed_in: string; kev: boolean };
 /** Un componente dell'SBOM; from c'è solo per i cambiati (la versione di prima). */
@@ -148,7 +138,6 @@ export const envApi = {
   envs: () => call<{ items: EnvColumn[] }>("GET", "/devsecops/envs"),
   matrix: (f: MatrixFilters = {}) => call<EnvMatrix>("GET", `/devsecops/env-matrix${qs(f)}`),
   /** Stessi filtri del cruscotto delle vulnerabilità (team, application, severity, q, mine, kev). */
-  security: (f: Record<string, string | boolean | undefined> = {}) => call<EnvSecurity>("GET", `/devsecops/vuln/by-env${qs(f)}`),
   installations: (application: string) => call<{ items: Installazione[]; can_manage: boolean; grantors: string[] }>("GET", `/devsecops/elements/${encodeURIComponent(application)}/installations`),
   allInstallations: (f: InstallazioniFiltri = {}) => call<{ items: Installazione[]; envs: string[]; can_manage: boolean; truncated: boolean }>("GET", `/devsecops/installations${qs(f)}`),
   newInstallation: (input: InstallazioneInput & { service: string; environment: string; version: string }) => call<Installazione>("POST", "/devsecops/installations", input),
@@ -193,11 +182,6 @@ export function useAmbiente(): { env: string; setEnv: (e: string) => void; envs:
     }
   };
   return { env: known ? env : ALL_ENVS, setEnv, envs };
-}
-
-/** Il nome da mostrare per un valore del selettore. */
-export function envLabel(env: string): string {
-  return env === ALL_ENVS ? tr("ambienti.tutti") : env;
 }
 
 /** Il selettore «Stai guardando»: gli ambienti con una versione che ci gira, più «tutti». */

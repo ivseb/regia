@@ -102,9 +102,11 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
     await expect(page.getByRole("heading", { level: 1 })).toContainText(change);
     await expect(page.getByRole("link", { name: key }).first()).toBeVisible();
 
-    // Anche da «Ultimi rilasci» in /devsecops la versione porta alla pagina del rilascio.
-    await page.goto("/devsecops");
-    await page.getByRole("link", { name: version, exact: true }).first().click();
+    // Anche dal pannello dei rilasci la versione porta alla pagina del rilascio.
+    await page.goto("/rilasci");
+    const gruppo = page.getByTestId("rilascio").filter({ hasText: change });
+    if ((await gruppo.getAttribute("open")) === null) await gruppo.locator("summary").first().click();
+    await gruppo.getByRole("link", { name: version, exact: true }).first().click();
     await expect(page).toHaveURL(/\/rilasci\//);
     await expect(page.getByTestId("elementi-rilascio").getByRole("link", { name: key })).toBeVisible();
   } finally {

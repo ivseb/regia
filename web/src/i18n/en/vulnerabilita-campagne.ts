@@ -162,8 +162,6 @@ export default {
   "vulnerabilita.rnv.tipo.other": "other",
   "vulnerabilita.rnv.tutti": "Updates of all applications",
 
-  "vulnerabilita.agg.robot": "opened by {robot}",
-  "vulnerabilita.agg.robot_trovata": "found by {robot}",
   "vulnerabilita.agg.stato.da_approvare": "To approve",
   "vulnerabilita.agg.stato.aperta": "Proposal open",
   "vulnerabilita.agg.stato.spiega": "To approve: Renovate found it but only opens the proposal when you ask for it from its dashboard in the repository.",

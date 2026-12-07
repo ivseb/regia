@@ -160,7 +160,7 @@ jobs:
         run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
 
   dichiara-prova:
-    name: Regia, deploy in prod
+    name: Regia, deploy nell'istanza
     needs: [pacchetto, prova]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -168,7 +168,8 @@ jobs:
       - name: Dichiara il deploy
         uses: ivseb/regia/ci/github@main
         with:
-          comando: deploy --environment prod
+          # Il nome dell'ambiente come lo conosce Regia: variabile del repository, «prod» se manca.
+          comando: deploy --environment ${{ vars.REGIA_AMBIENTE || 'prod' }}
           regia-url: ${{ env.REGIA_URL }}
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia

@@ -69,18 +69,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   // --- L'amministratore apre la vista «Correzioni» filtrata sul servizio.
   await login(page, "admin");
   await page.goto(`/devsecops/vulnerabilita?q=${svc}`);
-  // Il cruscotto è chiuso in partenza: accanto al pulsante restano i richiami con i numeri da guardare.
-  const apri = page.getByRole("button", { name: "Mostra il cruscotto" });
-  await expect(apri).toHaveAttribute("aria-expanded", "false");
-  const richiami = page.getByRole("list", { name: "Da guardare" });
-  await expect(richiami.getByRole("button", { name: /correzion\w+ da firmare/ })).toBeVisible();
-  await expect(richiami.getByRole("button", { name: /override da togliere/ })).toBeVisible();
-  await apri.click();
-  const sintesi = page.getByRole("region", { name: "Cruscotto" }).getByRole("region", { name: "Cruscotto" });
-  await expect(page.getByRole("button", { name: "Nascondi il cruscotto" })).toHaveAttribute("aria-expanded", "true");
-  await expect(sintesi.getByRole("button", { name: /^Correzioni da firmare/ })).toBeVisible();
-  await expect(sintesi.getByRole("button", { name: /^Override da togliere/ })).toBeVisible();
-  await page.getByRole("tab", { name: "Correzioni" }).click();
+  await page.getByTestId("vulnerabilita-viste").getByRole("button", { name: "Correzioni in corso" }).click();
   await expect(page).toHaveURL(/vista=correzioni/);
   await page.getByRole("group", { name: "Stato delle correzioni" }).getByRole("button", { name: "Da firmare" }).click();
   const riga = page.getByTestId("riga-correzione").filter({ hasText: fx.code });

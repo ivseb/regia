@@ -116,7 +116,7 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   await call(sec.req, "POST", "/api/v1/devsecops/vuln/bulk", { ids: [scelta.id], action: "false_positive", note: "Prova e2e" });
 
   await login(page, "sicurezza");
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilita?vista=elenco");
   await page.getByRole("button", { name: "Chiuse e risolte" }).click();
   await page.getByRole("checkbox", { name: new RegExp(scelta.cve) }).first().check();
   const barra = page.getByRole("region", { name: "Azioni sulle vulnerabilità selezionate" });

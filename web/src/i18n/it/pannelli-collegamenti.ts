@@ -26,7 +26,7 @@ export default {
   "pannelli.col.con_comando": "Con il comando",
   "pannelli.col.con_chiamata": "Oppure con una chiamata",
   "pannelli.col.ev.branches": "Si apre, si aggiorna o si chiude un ramo",
-  "pannelli.col.ev.branches.nota": "Anche una pull request. Con GitHub, GitLab e Gitea può arrivare da sola, con un connettore.",
+  "pannelli.col.ev.branches.nota": "Anche una pull request. Con GitHub e Gitea può arrivare da sola, con un connettore.",
   "pannelli.col.ev.checks": "Parte o finisce una pipeline",
   "pannelli.col.ev.checks.nota": "Con le sue fasi, se ci sono. I nomi sono quelli della pipeline.",
   "pannelli.col.ev.vulns": "Finisce un'analisi delle vulnerabilità",

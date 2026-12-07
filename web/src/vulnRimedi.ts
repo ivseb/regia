@@ -1,5 +1,5 @@
-// Regole pure per capire cosa correggere e come (DevSecOps: flusso di correzione; pages/vulnerabilita/
-// Rimedi.tsx e Avviso.tsx; internal/modules/devsecops/remedies.go). Niente import: le prove
+// Regole pure per capire cosa correggere e come (pages/Vulnerabilities.tsx, pages/vulnerabilita/Avviso.tsx
+// e Percorso.tsx). Niente import: le prove
 // (web/test/vulnRimedi.test.ts) le usano così come sono.
 
 /** Il minimo che serve di una vulnerabilità per scrivere l'avviso: descrizione e indirizzo. */
@@ -65,34 +65,6 @@ export function altroveRaggruppato<T extends { application?: string | null; serv
   return out;
 }
 
-/** Il minimo di un rimedio per cercare gli altri che toccano lo stesso pacchetto. */
-export type RimedioPacchetto = { id: string; kind: "image" | "library" | "no_fix"; package: string; current: string; service: string; service_id: string; findings: number };
-
-/**
- * I servizi, oltre a questo, dove gira lo stesso pacchetto con vulnerabilità da correggere: anche lì,
- * dopo l'aggiornamento, va ritestato. Solo ciò che si vede nell'elenco: se un servizio ha il
- * pacchetto senza vulnerabilità, Regia non lo sa da qui.
- */
-export function altriServiziConPacchetto(items: RimedioPacchetto[] | null | undefined, r: RimedioPacchetto): string[] {
-  const out: string[] = [];
-  for (const x of items ?? []) {
-    if (x.id !== r.id && x.kind !== "image" && x.package === r.package && x.service_id !== r.service_id && !out.includes(x.service)) out.push(x.service);
-  }
-  return out;
-}
-
-/**
- * Le vulnerabilità dello stesso pacchetto, nello stesso servizio e alla stessa versione, che nessuna
- * versione corregge: l'aggiornamento non le chiude e vanno decise a parte.
- */
-export function restanoSenzaCorrezione(items: RimedioPacchetto[] | null | undefined, r: RimedioPacchetto): number {
-  let n = 0;
-  for (const x of items ?? []) {
-    if (x.kind === "no_fix" && x.service_id === r.service_id && x.package === r.package && x.current === r.current) n += x.findings;
-  }
-  return n;
-}
-
 /**
  * Cosa dice lo SBOM dell'ambito di un pacchetto, se lo dice: solo «development» ed «excluded»
  * dicono che non finisce nel prodotto, «optional» che potrebbe non servire. Mai una deduzione
@@ -100,49 +72,4 @@ export function restanoSenzaCorrezione(items: RimedioPacchetto[] | null | undefi
  */
 export function ambitoDelPacchetto(scope: string | null | undefined): "development" | "excluded" | "optional" | null {
   return scope === "development" || scope === "excluded" || scope === "optional" ? scope : null;
-}
-
-/** Il minimo di un rimedio per riassumere e raggruppare l'elenco. */
-export type RimedioBreve = {
-  kind: "image" | "library" | "no_fix";
-  findings: number;
-  application_key?: string | null;
-  application?: string | null;
-  service: string;
-};
-
-/**
- * Il riassunto dell'elenco: quanti interventi servono, quante vulnerabilità chiudono, e quante
- * restano da decidere perché nessuna versione le corregge.
- */
-export function riepilogoRimedi(items: RimedioBreve[] | null | undefined): { interventi: number; chiuse: number; daDecidere: number; vulnDaDecidere: number } {
-  let interventi = 0, chiuse = 0, daDecidere = 0, vulnDaDecidere = 0;
-  for (const r of items ?? []) {
-    if (r.kind === "no_fix") {
-      daDecidere++;
-      vulnDaDecidere += r.findings;
-    } else {
-      interventi++;
-      chiuse += r.findings;
-    }
-  }
-  return { interventi, chiuse, daDecidere, vulnDaDecidere };
-}
-
-/**
- * I rimedi raggruppati per applicazione (quelli senza applicazione per servizio), nell'ordine in cui
- * compaiono: ogni gruppo tiene l'ordine di gravità dato dal server.
- */
-export function perApplicazione<T extends RimedioBreve>(items: T[] | null | undefined): { key: string; nome: string; items: T[] }[] {
-  const out: { key: string; nome: string; items: T[] }[] = [];
-  for (const r of items ?? []) {
-    const key = r.application_key ? `app:${r.application_key}` : `svc:${r.service}`;
-    let g = out.find((x) => x.key === key);
-    if (!g) {
-      g = { key, nome: r.application ?? r.service, items: [] };
-      out.push(g);
-    }
-    g.items.push(r);
-  }
-  return out;
 }

@@ -78,8 +78,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   // --- Chi fa sicurezza apre la vista per CVE: la CVE è sfruttata davvero, su due applicazioni, senza triage.
   await login(page, "sicurezza");
   await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
-  await expect(page.getByRole("region", { name: "In sintesi" }).getByRole("button", { name: /^Sfruttate davvero/ })).toBeVisible();
-  await page.getByRole("tab", { name: "Per CVE" }).click();
+  await page.getByRole("button", { name: "Cerca una CVE" }).click();
   await expect(page).toHaveURL(/vista=cve/);
   const riga = page.getByTestId("riga-cve").filter({ hasText: cve });
   await expect(riga).toHaveCount(1);
@@ -135,8 +134,8 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await expect(page.getByTestId("dettaglio-cve").getByRole("row").filter({ hasText: nameA })).toContainText("non ci riguarda");
 
   // --- Vulnerabilità: resta da correggere solo quella dell'applicazione B, con la barra delle fasi.
-  await page.getByRole("tab", { name: "Vulnerabilità", exact: true }).click();
-  await expect(page).not.toHaveURL(/vista=/);
+  await page.getByRole("button", { name: "Elenco completo" }).click();
+  await expect(page).toHaveURL(/vista=elenco/);
   const voci = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await expect(voci).toHaveCount(1);
   const voce = voci.filter({ hasText: nameB });

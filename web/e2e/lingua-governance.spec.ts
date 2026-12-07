@@ -3,7 +3,7 @@
 // lasciano parole italiane tipiche dell'interfaccia. La lingua viene dal browser
 // (Accept-Language), perché la persona non ha scelto: non tocca gli altri test.
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { apiAs, call, login, uniq } from "./fixtures";
+import { apiAs, call, login, reteFerma, uniq } from "./fixtures";
 
 test.use({ locale: "en-US" });
 
@@ -83,29 +83,34 @@ test("incidente in inglese: banda, impatto e notifiche normative", async ({ page
   await noItalian(page, "incidente, notifiche", notices);
 });
 
-test("vulnerabilità in inglese: indicatori, filtri ed elenco", async ({ page }) => {
+test("vulnerabilità in inglese: che cosa fare, elenco e decisioni", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/devsecops/vulnerabilita");
-  await expect(page.getByRole("heading", { name: "Vulnerabilities", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vulnerabilities", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByTestId("interventi-riepilogo")).toBeVisible();
+  await noItalian(page, "vulnerabilità, che cosa fare");
+  await page.getByTestId("vulnerabilita-altro").getByRole("link", { name: "Full list" }).click();
   await expect(page.getByText("Severity", { exact: true })).toBeVisible();
-  await expect(page.getByText("Past due").first()).toBeVisible();
-  await noItalian(page, "vulnerabilità");
-  await page.getByRole("tab", { name: "Decisions" }).click();
+  await noItalian(page, "vulnerabilità, elenco");
+  await page.getByRole("button", { name: "Decisions and exceptions" }).click();
   await expect(page.getByText("Vulnerability exceptions")).toBeVisible();
   await noItalian(page, "vulnerabilità, eccezioni");
 });
 
-test("DevSecOps in inglese: pannello, metriche e aderenza della pipeline", async ({ page }) => {
+test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/devsecops");
-  await expect(page.getByRole("heading", { name: "DevSecOps", exact: true })).toBeVisible();
-  await expect(page.getByText("Critical vulnerabilities in production")).toBeVisible();
-  await noItalian(page, "DevSecOps");
+  for (const [path, title] of [["/devsecops", "To decide"], ["/devsecops/sviluppo", "Development"], ["/rilasci", "Releases and certifications"], ["/devsecops/ambienti", "Environments"], ["/configurazione/collegamenti", "Pipeline connections"]]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
+    await reteFerma(page);
+    await noItalian(page, title);
+  }
   await page.goto("/devsecops/metriche");
   await expect(page.getByRole("heading", { name: "Delivery metrics" })).toBeVisible();
   await noItalian(page, "metriche DORA");
-  await page.goto("/devsecops/aderenza");
-  await expect(page.getByRole("heading", { name: "Pipeline adherence" })).toBeVisible();
+  await page.goto("/configurazione/devsecops/politica?tab=aderenza");
+  await expect(page.getByRole("heading", { name: "Pipeline policy", exact: true })).toBeVisible();
+  await reteFerma(page);
   await noItalian(page, "aderenza");
 });
 
