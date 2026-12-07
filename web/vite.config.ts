@@ -10,6 +10,8 @@ export default defineConfig({
     outDir: "../internal/webui/dist/app",
     emptyOutDir: true,
     sourcemap: false,
+    // I caratteri restano file: dentro il CSS (data:) la politica di sicurezza della pagina li blocca.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
   },
   server: {
     proxy: { "/api": "http://127.0.0.1:8080" },

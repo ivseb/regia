@@ -85,6 +85,8 @@ test("Ambienti e Vulnerabilità: prima chi ha qualcosa, il resto a richiesta", a
 
   await page.goto("/devsecops/vulnerabilita");
   await expect(page.getByTestId("interventi-todo").getByTestId("intervento").first()).toBeVisible();
+  // Già corretta: si dice dove gira la versione nuova, non la vecchia.
+  await expect(page.getByTestId("interventi-ready").getByRole("row").filter({ hasText: "2026.11.2" })).toContainText("Gira già in collaudo");
   const n = await page.getByTestId("intervento").count();
   await page.getByLabel("Anche medie e basse").check();
   await expect.poll(() => page.getByTestId("intervento").count()).toBeGreaterThan(n);

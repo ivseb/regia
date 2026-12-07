@@ -35,7 +35,7 @@ export default {
   "pannelli.vul.installare": "Install {version}",
   "pannelli.vul.prodotto": "Version {version}",
   "pannelli.vul.versione": "Version {version}",
-  "pannelli.vul.gira_in": "The old version runs in {envs}",
+  "pannelli.vul.gira_in": "Already running in {envs}",
   "pannelli.vul.con_rilascio": "Goes out with \"{title}\"",
   "pannelli.vul.fino_al": "Until {day}",
   "pannelli.vul.file": "In {file}",
