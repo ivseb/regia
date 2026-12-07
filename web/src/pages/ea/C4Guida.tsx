@@ -53,7 +53,7 @@ export function C4Fonti({ model, canWrite, onOpen }: { model: C4Model; canWrite:
   const poor = empty === counted.length;
   const goto = (r: Row) => {
     if (r.to === "deps") return <Link to="/architettura/dipendenze" className="text-accent underline">{t("altro.c4g.src.goDeps")}</Link>;
-    if (r.to === "services") return <Link to="/devsecops/applicazioni" className="text-accent underline">{t("altro.c4g.src.goServices")}</Link>;
+    if (r.to === "services") return <Link to="/devsecops/ambienti" className="text-accent underline">{t("altro.c4g.src.goServices")}</Link>;
     if (r.to === "element" && root) return <Link to="/e/$key" params={{ key: root.key }} className="text-accent underline">{t("altro.c4g.src.goElement")}</Link>;
     return null;
   };

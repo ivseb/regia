@@ -133,7 +133,7 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
       return <Link to="/test/cicli/$id" params={{ id: it.context_id ?? "" }} className={className}>{children}</Link>;
     case "vuln":
     case "vuln_team":
-      return <Link to="/devsecops/vulnerabilita" search={{ q: it.key }} className={className}>{children}</Link>;
+      return <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: it.key }} className={className}>{children}</Link>;
     case "breach":
       return <Link to="/privacy" search={{ scheda: "violazioni" }} className={className}>{children}</Link>;
     case "audit":

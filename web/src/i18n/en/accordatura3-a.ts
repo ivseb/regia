@@ -4,13 +4,6 @@ import type { Source } from "../types";
 
 export default {
   // Collapsible dashboard.
-  "accordatura3.vulnerabilita.cruscotto.mostra": "Show the dashboard",
-  "accordatura3.vulnerabilita.cruscotto.nascondi": "Hide the dashboard",
-  "accordatura3.vulnerabilita.cruscotto.titolo": "Dashboard",
-  "accordatura3.vulnerabilita.cruscotto.richiami": "Worth a look",
-  "accordatura3.vulnerabilita.cruscotto.senza_triage": { one: "{count} without triage", other: "{count} without triage" },
-  "accordatura3.vulnerabilita.cruscotto.da_firmare": { one: "{count} fix to sign off", other: "{count} fixes to sign off" },
-  "accordatura3.vulnerabilita.cruscotto.override": { one: "{count} override to remove", other: "{count} overrides to remove" },
 
   // Vulnerability detail.
   "accordatura3.vulnerabilita.dettaglio.azioni": "Actions on this vulnerability",

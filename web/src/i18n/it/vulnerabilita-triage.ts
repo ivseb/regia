@@ -25,19 +25,8 @@ export default {
   "vulnerabilita.dettaglio.triage": "Triage",
 
   // Indicatori del cruscotto.
-  "vulnerabilita.kpi.kev": "Sfruttate davvero",
-  "vulnerabilita.kpi.kev_nota": "da correggere per prime",
-  "vulnerabilita.kpi.untriaged": "Senza triage",
-  "vulnerabilita.kpi.untriaged_nota": "nessuno ha detto se ci riguardano",
-  "vulnerabilita.kpi.ownerless": "Senza padrone",
-  "vulnerabilita.kpi.ownerless_nota": "da correggere, l'applicazione non ha un team",
-  "vulnerabilita.kpi.not_affected": "Non ci riguardano",
-  "vulnerabilita.kpi.not_affected_nota": "escluse con il triage",
 
   // Coda delle applicazioni senza padrone.
-  "vulnerabilita.padrone.titolo": "Applicazioni senza padrone",
-  "vulnerabilita.padrone.spiega": "Hanno vulnerabilità da correggere ma nessun team owner: nessuno riceve gli avvisi. Apri l'applicazione e assegnale un team.",
-  "vulnerabilita.padrone.tocca": "tocca una riga per aprire l'applicazione",
 
   // Orologio per fase.
   "vulnerabilita.fase.triage": "Smistamento",

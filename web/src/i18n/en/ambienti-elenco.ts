@@ -2,7 +2,6 @@ import type { Source } from "../types";
 
 export default {
   "ambienti.elenco.palette": "DevSecOps: installations",
-  "ambienti.elenco.intro": "Every service in every environment: the running version, the address and whether it can be reached from the Internet. To add one or say it no longer runs, open the application.",
   "ambienti.elenco.conteggio": { one: "{count} installation", other: "{count} installations" },
   "ambienti.elenco.cerca": "Application, service, address or version",
   "ambienti.elenco.tutti_ambienti": "All",

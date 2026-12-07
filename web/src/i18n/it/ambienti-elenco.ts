@@ -3,7 +3,6 @@ import type { Source } from "../types";
 
 export default {
   "ambienti.elenco.palette": "DevSecOps: installazioni",
-  "ambienti.elenco.intro": "Ogni servizio in ogni ambiente: la versione che gira, l'indirizzo e se è raggiungibile da Internet. Per aggiungerne una o dire che non gira più, apri l'applicazione.",
   "ambienti.elenco.conteggio": { one: "{count} installazione", other: "{count} installazioni" },
   "ambienti.elenco.cerca": "Applicazione, servizio, indirizzo o versione",
   "ambienti.elenco.tutti_ambienti": "Tutti",

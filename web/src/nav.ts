@@ -64,7 +64,7 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
   if (DELIVERY_PAGES.includes(to)) return write || team;
   if (to === "/tempo" || to === "/tempo/report") return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
   if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
-  if (DEVSECOPS_TABS.includes(to)) return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
+  if (DEVSECOPS_TABS.includes(to) || to === "/devsecops/metriche") return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   return true;
 }
 
@@ -140,12 +140,11 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const devsecops: NavItem[] = readEl
     ? [
         { to: "/devsecops", label: tr("shell.nav.devsecops") },
-        { to: "/devsecops/applicazioni", label: tr("ambienti.matrice.menu") },
-        { to: "/devsecops/installazioni", label: tr("ambienti.installazioni.titolo") },
-        { to: "/rilasci", label: tr("ondata.rilasci.titolo") },
-        { to: "/devsecops/aderenza", label: tr("shell.nav.adherence") },
+        { to: "/devsecops/sviluppo", label: tr("pannelli.sviluppo") },
+        { to: "/rilasci", label: tr("pannelli.rilasci") },
+        { to: "/devsecops/ambienti", label: tr("pannelli.ambienti") },
+        { to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") },
         { to: "/devsecops/metriche", label: tr("shell.nav.metrics") },
-        { to: "/devsecops/vulnerabilita", label: tr("shell.nav.vulns") },
       ]
     : [];
   const documents: NavItem[] = [{ to: "/documenti", label: tr("shell.nav.documents") }];
@@ -190,6 +189,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(dsoAdmin
       ? [
           { to: "/configurazione/devsecops", label: tr("shell.nav.devsecops") },
+          { to: "/configurazione/collegamenti", label: tr("pannelli.col.titolo") },
           { to: "/configurazione/gate", label: tr("shell.nav.gate") },
           { to: "/configurazione/vulnerabilita", label: tr("shell.nav.vulnCfg") },
           { to: "/configurazione/devsecops/politica", label: tr("shell.nav.policy") },
@@ -267,12 +267,12 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
 /** Pagine che escono dal menu: si raggiungono dalle testate delle pagine e da ⌘K. */
-const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo"]);
+const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo", "/devsecops/metriche"]);
 const PORTFOLIO = ["/cabina", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
-export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/applicazioni", "/devsecops/installazioni", "/rilasci", "/devsecops/aderenza", "/devsecops/metriche", "/devsecops/vulnerabilita"];
+export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/sviluppo", "/rilasci", "/devsecops/ambienti", "/devsecops/vulnerabilita"];
 export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio"];
 
 /**
@@ -308,7 +308,7 @@ const GROUPS: Group[] = [
   // Con «Comitati» da sola (voce solo) il Portafoglio resta attivo solo sulle sue schede.
   { of: (to) => PORTFOLIO.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.portfolio"), also: m.map((x) => x.to!) })) },
   { of: (to) => FINANCE.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.financeBudget"), also: FINANCE })) },
-  // DevSecOps: Panoramica, Aderenza, Metriche e Vulnerabilità sono schede; la voce ha il nome della sezione,
+  // DevSecOps: i cinque pannelli sono schede (Da decidere, Sviluppo, Rilasci, Ambienti, Vulnerabilità); la voce ha il nome della sezione,
   // quindi la testata stessa è il collegamento (shell.tsx).
   { of: (to) => DEVSECOPS_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DEVSECOPS_TABS), label: tr("shell.nav.devsecops"), also: DEVSECOPS_TABS })) },
   // Rischi e conformità: le schede sono le pagine che i permessi lasciano (grc.audit, grc.read, privacy.read).

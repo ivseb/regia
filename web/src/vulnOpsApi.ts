@@ -33,7 +33,7 @@ export type OpItem = {
   fix_id: string | null;
   fix_code: string | null;
   requested_by: string | null;
-  via: "team" | "security" | "supplier";
+  via: "team" | "security" | "supplier" | "release";
   created_at: string;
   updated_at: string;
   finished_at: string | null;
@@ -103,7 +103,7 @@ export type ActionInput = {
   remove_trigger_token?: boolean;
 };
 /** «update»: solo per renovate, l'id di un aggiornamento in attesa di approvazione (senza: cerca aggiornamenti sul servizio). */
-export type RequestInput = { kind: OpKind; service?: string; finding?: string; environment?: string; update?: string };
+export type RequestInput = { kind: OpKind; service?: string; finding?: string; environment?: string; update?: string; branch?: string };
 
 function qs(f: Record<string, string | number | undefined>): string {
   const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${q(String(v))}`);

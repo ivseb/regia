@@ -63,6 +63,16 @@ export function AzioniConsentite() {
   );
 }
 
+/** Che cosa riceve il workflow, per le azioni nuove (ops.go, opsInputs). */
+const INGRESSI: Partial<Record<OpKind, string>> = {
+  rerun: "regia_operation, branch, commit",
+  rebuild_image: "regia_operation, version",
+  close_update: "regia_operation, branch, pull_request",
+  merge_update: "regia_operation, branch, commit, pull_request",
+  prepare_release: "regia_operation, branch, version",
+  remove_environment: "regia_operation, environment, branch",
+};
+
 function Contenuto({ c }: { c: Catalog }) {
   const [adding, setAdding] = useState(false);
   return (
@@ -236,6 +246,8 @@ function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
             {OP_KINDS.map((k) => <option key={k} value={k}>{OP_KIND_NAME[k]}</option>)}
           </Select>
           {x.kind === "renovate" && <span className="text-[12px] text-muted" data-testid="aiuto-renovate">{tr("vulnerabilita.op.azione.aiuto.renovate")}</span>}
+          {INGRESSI[x.kind] && <span className="text-[12px] text-muted">{tr("pannelli.az.ingressi", { inputs: INGRESSI[x.kind]! })}</span>}
+          {(x.kind === "merge_update" || x.kind === "prepare_release") && <span className="text-[12px] text-muted">{tr("pannelli.az.a_parte")}</span>}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.op.azione.nome")}</span>
@@ -258,7 +270,7 @@ function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
         )}
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.op.azione.file")}</span>
-          <input className="field font-mono" required value={x.workflow} placeholder={FILE_ESEMPIO[x.engine ?? ""] ?? ""}onChange={(e) => set({ workflow: e.target.value })} />
+          <input className="field font-mono" required value={x.workflow} placeholder={FILE_ESEMPIO[x.engine ?? ""] ?? ""} onChange={(e) => set({ workflow: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.op.azione.ramo")}</span>

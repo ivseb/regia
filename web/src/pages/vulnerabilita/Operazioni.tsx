@@ -19,6 +19,12 @@ export const OP_KIND_NAME: Record<OpKind, string> = {
   get rescan() { return tr("vulnerabilita.op.tipo.rescan"); },
   get prepare_fix() { return tr("vulnerabilita.op.tipo.prepare_fix"); },
   get renovate() { return tr("vulnerabilita.op.tipo.renovate"); },
+  get rerun() { return tr("pannelli.az.rerun"); },
+  get rebuild_image() { return tr("pannelli.az.rebuild_image"); },
+  get close_update() { return tr("pannelli.az.close_update"); },
+  get merge_update() { return tr("pannelli.az.merge_update"); },
+  get prepare_release() { return tr("pannelli.az.prepare_release"); },
+  get remove_environment() { return tr("pannelli.az.remove_environment"); },
 };
 
 const STATUS_NAME: Record<string, string> = {
@@ -43,6 +49,7 @@ const VIA_NAME: Record<string, string> = {
   get team() { return tr("vulnerabilita.op.via.team"); },
   get security() { return tr("vulnerabilita.op.via.security"); },
   get supplier() { return tr("vulnerabilita.op.via.supplier"); },
+  get release() { return tr("pannelli.az.via.release"); },
 };
 
 /** Perché il pulsante è spento, a parole. */

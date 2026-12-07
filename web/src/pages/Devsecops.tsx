@@ -1,12 +1,9 @@
 // DevSecOps, fase 1 (piano, passo 21; replica/devsecops.md §3.1): cosa gira in produzione per
 // un asset o un'applicazione, con quali CVE, approvato da chi e per quale richiesta.
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
-// - DevsecopsPage: /devsecops, il portafoglio;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
 import { nomeAmbiente } from "../ambienti";
-import { useNorme } from "../norme";
-import { EtichettaCritica } from "../EtichettaCritica";
 import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -20,7 +17,6 @@ import {
   type Config,
   type Env,
   type KPIs,
-  type Overview,
   type Panel,
   type Release,
   type RuntimeEOL,
@@ -30,14 +26,12 @@ import {
 import { PageHeader, useMe } from "../shell";
 import { enterpriseOn } from "../modules";
 import { ModuleChip } from "../moduleIcon";
-import { Criticality, ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
+import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { useNarrow } from "./timeline";
-import { GateRecent } from "./GatePanel";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
-import { DevsecopsTabs } from "./portafoglio-ui";
 import { AvviaOperazione } from "./vulnerabilita/Operazioni";
 import { AmbientiERami } from "./vulnerabilita/AmbientiERami";
 import { DoveGiraApplicazione, type CellNote } from "./devsecops/MatriceAmbienti";
@@ -563,164 +557,6 @@ function PlannedService({ panel }: { panel: Panel }) {
       <button type="button" className="btn" onClick={() => setOpen(false)}>{tr("governance.compliance.annulla")}</button>
       <div className="basis-full"><ErrorNote error={create.error} /></div>
     </form>
-  );
-}
-
-// ---------------------------------------------------------------------
-// /devsecops: il portafoglio
-
-export function DevsecopsPage() {
-  const o = useQuery({ queryKey: ["dso-overview"], queryFn: dsoApi.overview });
-  const enterprise = useEnterprise();
-  const d = o.data;
-  const narrow = useNarrow();
-  return (
-    <>
-      <PageHeader path={crumbs("governance", "devsecops")} title={tr("governance.devsecops.devsecops")} />
-      <DevsecopsTabs />
-      <div className="flex flex-col gap-8 px-4 pb-10 md:px-7">
-        <p className="m-0 max-w-3xl text-muted">{tr("governance.devsecops.cosa_gira_in_produzione_con")}</p>
-        {/* Verifica per compiti: da qui il release manager trova l'elenco dei rilasci e «Pianifica un rilascio». */}
-        <p className="m-0 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-rule pl-3 text-[13.5px]" data-testid="vai-rilasci">
-          <span>{tr("ondata.rilasci.da_devsecops")}</span>
-          <Link to="/rilasci" className="btn py-1 no-underline">{tr("ondata.rilasci.titolo")}</Link>
-          {d?.can_plan && <Link to="/rilasci" search={{ pianifica: true }} className="btn py-1 no-underline">{tr("ondata.rilasci.pianifica")}</Link>}
-        </p>
-        <ErrorNote error={o.error} />
-        {o.isPending && <Loading className="m-0 text-muted" />}
-        {d && (
-          <>
-            <Kpis k={d.kpis} />
-            {d.unmapped_services > 0 && (
-              <p className="m-0 border-l-2 border-rule pl-3">
-                <span className="font-semibold">{d.unmapped_services}</span>{" "}{tr("governance.devsecops.servizi_senza_applicazione_del_catalogo")}{" "}<Link to="/configurazione/devsecops">{tr("governance.devsecops.associali")}</Link>.
-              </p>
-            )}
-            {/* Senza demand né GRC gli asset logici non servono: niente riga «Senza asset», e la tabella solo se ce ne sono. */}
-            {(enterprise || d.assets.length > 0) && (
-              <AssetsTable assets={enterprise && d.unassigned.services > 0 ? [...d.assets, d.unassigned] : d.assets} narrow={narrow} />
-            )}
-            <CriticalTable rows={d.critical} narrow={narrow} />
-            <LatestReleases rels={d.releases} enterprise={enterprise} />
-            <GateRecent />
-          </>
-        )}
-      </div>
-    </>
-  );
-}
-
-function AssetsTable({ assets, narrow }: { assets: Overview["assets"]; narrow: boolean }) {
-  const norme = useNorme();
-  return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.per_asset")}>
-      <SectionTitle>{tr("governance.devsecops.per_asset")}</SectionTitle>
-      {assets.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_asset_logico_nel_catalogo")}</p>}
-      <div className="overflow-x-auto">
-        <table className={`w-full border-collapse ${narrow ? "" : "min-w-[760px]"}`}>
-          <thead>
-            <tr className="label h-9 text-left">
-              <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.devsecops.asset")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.devsecops.servizi")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.devsecops.cve_critiche")}</th>
-              {!narrow && <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.devsecops.alte")}</th>}
-              {!narrow && <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.compliance.controlli")}</th>}
-              {!narrow && <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.devsecops.fermi")}</th>}
-              {!narrow && <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.devsecops.runtime")}</th>}
-              {!narrow && <th scope="col" className="border-b-2 border-rule pl-3">{tr("governance.devsecops.ultimo_rilascio")}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {assets.map((a) => (
-              <tr key={a.id || "senza"} className="border-b border-hair">
-                <td className="py-2 pr-3">
-                  {a.key ? (
-                    <Link to="/e/$key" params={{ key: a.key }} search={{ scheda: "produzione" }} className="font-medium no-underline">{a.name}</Link>
-                  ) : (
-                    <span className="font-medium text-muted">{a.name}</span>
-                  )}
-                  {a.dora && <EtichettaCritica className="ml-2" title={norme.dora ? tr("governance.devsecops.supporta_una_funzione_essenziale_o") : tr("common.criticaTitle")} />}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular" title={tr("governance.devsecops.sulla_pipeline_su", { on_pipeline: a.on_pipeline, services: a.services })}>
-                  {a.on_pipeline}<span className="text-muted">/{a.services}</span>
-                </td>
-                <td className={`px-3 py-2 text-right font-mono tabular ${a.critical > 0 ? "font-semibold text-danger" : "text-muted"}`}>{a.critical}</td>
-                {!narrow && <td className={`px-3 py-2 text-right font-mono tabular ${a.high > 0 ? "" : "text-muted"}`}>{a.high}</td>}
-                {!narrow && <td className={`px-3 py-2 text-right font-mono tabular ${a.blocking > 0 ? "font-semibold" : "text-muted"}`}>{a.blocking}</td>}
-                {!narrow && <td className={`px-3 py-2 text-right font-mono tabular ${a.stale > 0 ? "font-semibold" : "text-muted"}`}>{a.stale}</td>}
-                {!narrow && <td className={`px-3 py-2 text-right font-mono tabular ${a.unsupported_runtimes > 0 ? "font-semibold text-danger" : "text-muted"}`}>{a.unsupported_runtimes}</td>}
-                {!narrow && <td className="py-2 pl-3 tabular text-muted">{a.last_release ? ago(a.last_release) : "—"}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-
-function CriticalTable({ rows, narrow }: { rows: Overview["critical"]; narrow: boolean }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.vulnerabilita_critiche_in_produzione")}>
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.prima_le_applicazioni_con_funzioni")}</span>}>{tr("governance.devsecops.vulnerabilita_critiche_in_produzione")}</SectionTitle>
-      {rows.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessuna_vulnerabilita_critica_nelle_versioni")}</p>}
-      {rows.length > 0 && (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {rows.map((v) => (
-            <li key={v.id + v.service_id + (v.package ?? "")}
-              className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-b border-hair py-2 md:grid-cols-[170px_minmax(0,1fr)_minmax(0,1fr)_120px]">
-              <span className="flex items-baseline gap-2">
-                {v.url ? <a href={v.url} target="_blank" rel="noreferrer" className="font-mono text-[12.5px] font-semibold">{v.id}</a>
-                  : <span className="font-mono text-[12.5px] font-semibold">{v.id}</span>}
-                {v.supports_critical_function && <EtichettaCritica />}
-              </span>
-              <span className="min-w-0">
-                <span className="font-medium">{v.package}</span> <span className="font-mono text-[12px] tabular text-muted">{v.version}</span>
-                <span className="text-[12px] text-muted"> · {v.layer === "image" ? tr("governance.devsecops.immagine") : tr("governance.requirements.applicazione_3")}</span>
-                {v.fixed_in ? <span className="block text-[12px]">{tr("governance.devsecops.corretta_in")}{" "}<span className="font-mono">{v.fixed_in}</span></span>
-                  : <span className="block text-[12px] text-muted">{tr("governance.devsecops.nessuna_correzione_disponibile")}</span>}
-              </span>
-              <span className="min-w-0">
-                <span className="font-medium">{v.service}</span> <span className="font-mono text-[12px] text-muted">{v.prod_version}</span>
-                {v.application_key && (
-                  <span className="block text-[12px]">
-                    <Link to="/e/$key" params={{ key: v.application_key }} search={{ scheda: "produzione" }} className="no-underline">{v.application}</Link>
-                    {!narrow && <span className="ml-2"><Criticality value={v.criticality} /></span>}
-                  </span>
-                )}
-              </span>
-              <span className="text-[12px] text-muted tabular md:text-right">{tr("governance.devsecops.dal", { when: when(v.first_seen) })}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function LatestReleases({ rels, enterprise }: { rels: Release[]; enterprise: boolean }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.ultimi_rilasci")}>
-      <SectionTitle aside={<Link to="/rilasci" className="text-[12.5px]">{tr("ondata.rilasci.tutti")}</Link>}>{tr("governance.devsecops.ultimi_rilasci")}</SectionTitle>
-      {rels.length === 0 && <p className="m-0 text-muted">{tr("governance.devsecops.nessun_rilascio_ricevuto_collega_una")}</p>}
-      <ul className="m-0 flex list-none flex-col p-0">
-        {rels.map((r) => (
-          <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b border-hair py-2 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <span className="min-w-0">
-              <span className="font-medium">{r.service}</span>{" "}
-              <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono text-[12.5px] tabular" title={tr("rilasci.apri_rilascio")}>{r.version}</Link>
-              <span className={`ml-2 text-[12px] ${r.production ? "font-semibold" : "text-muted"}`}>{nomeAmbiente(r.environment)}</span>
-              {r.application && <span className="block text-[12px] text-muted">{r.application}</span>}
-            </span>
-            <span className="text-right text-[12px] text-muted tabular md:order-last">{ago(r.at)}</span>
-            {/* Change e approvazione sono parole da azienda: senza demand né GRC si mostrano solo se il rilascio le dichiara. */}
-            <span className="min-w-0 text-[12.5px]">{(enterprise || r.change || r.change_number) && <ChangeLink r={r} />}</span>
-            <span className="min-w-0 text-[12.5px]">{r.approved_by ? tr("governance.devsecops.approvato_da", { approved_by: r.approved_by }) : enterprise && <span className="text-muted">{tr("governance.devsecops.approvazione_non_dichiarata")}</span>}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

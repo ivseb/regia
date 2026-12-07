@@ -221,6 +221,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
       setNuovo("");
       qc.setQueryData(["dso-config", "branches"], b);
       void qc.invalidateQueries({ queryKey: ["devsecops"] });
+      void qc.invalidateQueries({ queryKey: ["pannelli"] });
     },
   });
   const b = q.data;
@@ -228,7 +229,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
   const aggiungi = () => {
     const n = nuovo.trim();
     if (!n || list.includes(n)) return setNuovo("");
-    save.mutate([...list, n]);
+    save.mutate({ durable_branches: [...list, n] });
   };
   const predefiniti = list.length === RAMI_PREDEFINITI.length && list.every((x, i) => x === RAMI_PREDEFINITI[i]);
   return (
@@ -244,7 +245,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                 {r}
                 {!ro && (
                   <button type="button" className="text-muted hover:text-danger" aria-label={tr("ambienti.rami.togli", { name: r })} disabled={save.isPending}
-                    onClick={() => save.mutate(list.filter((x) => x !== r))}>
+                    onClick={() => save.mutate({ durable_branches: list.filter((x) => x !== r) })}>
                     ×
                   </button>
                 )}
@@ -261,12 +262,25 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
               <input className="field min-w-0 flex-1 py-1 font-mono" aria-label={tr("ambienti.rami.ramo_nuovo")} placeholder={tr("ambienti.rami.ramo_esempio")} value={nuovo} onChange={(e) => setNuovo(e.target.value)} />
               <button className="btn" disabled={!nuovo.trim() || save.isPending}>{tr("ambienti.rami.aggiungi")}</button>
               {!b.default && !predefiniti && (
-                <button type="button" className="text-[12.5px] text-accent underline" disabled={save.isPending} onClick={() => save.mutate(RAMI_PREDEFINITI)}>
+                <button type="button" className="text-[12.5px] text-accent underline" disabled={save.isPending} onClick={() => save.mutate({ durable_branches: RAMI_PREDEFINITI })}>
                   {tr("ambienti.rami.ripristina")}
                 </button>
               )}
             </form>
           )}
+          <label className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px]" data-testid="giorni-rami">
+            {tr("pannelli.svi.giorni")}
+            <input key={b.branch_days} type="number" min={1} max={365} className="field w-20 py-1 font-mono" disabled={ro || save.isPending} defaultValue={b.branch_days}
+              onBlur={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isInteger(n) && n > 0 && n !== b.branch_days) save.mutate({ durable_branches: list, branch_days: n });
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                e.currentTarget.blur();
+              }} />
+          </label>
           <ErrorNote error={save.error} />
         </>
       )}

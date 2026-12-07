@@ -25,19 +25,8 @@ export default {
   "vulnerabilita.dettaglio.triage": "Triage",
 
   // Dashboard indicators.
-  "vulnerabilita.kpi.kev": "Actually exploited",
-  "vulnerabilita.kpi.kev_nota": "fix these first",
-  "vulnerabilita.kpi.untriaged": "Not triaged",
-  "vulnerabilita.kpi.untriaged_nota": "nobody has said whether they affect us",
-  "vulnerabilita.kpi.ownerless": "Without an owner",
-  "vulnerabilita.kpi.ownerless_nota": "to fix, the application has no team",
-  "vulnerabilita.kpi.not_affected": "Not affecting us",
-  "vulnerabilita.kpi.not_affected_nota": "excluded by triage",
 
   // Queue of applications without an owner.
-  "vulnerabilita.padrone.titolo": "Applications without an owner",
-  "vulnerabilita.padrone.spiega": "They have vulnerabilities to fix but no owner team: nobody receives the alerts. Open the application and assign it a team.",
-  "vulnerabilita.padrone.tocca": "select a row to open the application",
 
   // Per-phase clock.
   "vulnerabilita.fase.triage": "Triage",

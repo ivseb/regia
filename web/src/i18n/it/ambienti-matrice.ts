@@ -3,9 +3,6 @@
 import type { Source } from "../types";
 
 export default {
-  "ambienti.matrice.scheda": "Applicazioni",
-  "ambienti.matrice.menu": "Applicazioni per ambiente",
-  "ambienti.matrice.intro": "Dove gira ogni versione di ogni servizio, ambiente per ambiente, con le vulnerabilità critiche e alte di quella versione. Gli ambienti sono quelli che arrivano dai deploy, con i loro nomi. Una versione pubblicata che non gira da nessuna parte sta nella sua colonna.",
   "ambienti.matrice.dove_gira": "Dove gira",
   "ambienti.matrice.aside": "le vulnerabilità sono quelle della versione che gira",
   "ambienti.matrice.servizio": "Servizio",
@@ -30,13 +27,5 @@ export default {
   "ambienti.matrice.senza_applicazione": "Servizi senza applicazione",
   "ambienti.matrice.n_servizi": { one: "{count} servizio", other: "{count} servizi" },
   "ambienti.matrice.apri_scheda": "Apri la scheda dell'applicazione",
-  "ambienti.matrice.troncata": "Sono mostrati i primi {n} servizi: restringi con i filtri per vedere gli altri.",
-  "ambienti.matrice.vuoto": "Nessun servizio con deploy o analisi: i servizi arrivano dalle pipeline e dai connettori.",
-  "ambienti.matrice.vuoto_miei": "Nessun servizio con deploy o analisi nelle applicazioni dei tuoi team.",
-  "ambienti.matrice.vuoto_filtri": "Nessun servizio con questi filtri.",
-  "ambienti.matrice.mostra_tutti": "Mostra tutti i team",
   "ambienti.matrice.solo_miei": "Solo i miei team",
-  "ambienti.matrice.cerca_placeholder": "Applicazione o servizio",
-  "ambienti.matrice.nessun_tuo_team": "Nei tuoi team non c'è nessun servizio con deploy o analisi: qui sotto ci sono quelli di tutti i team.",
-  "ambienti.matrice.senza_dati": { one: "Non compare qui, perché non ha né versioni né deploy né analisi:", other: "Non compaiono qui, perché non hanno né versioni né deploy né analisi:" },
 } satisfies Source;

@@ -7,7 +7,6 @@ export default {
   "ondata.rilasci.titolo": "Rilasci",
   "ondata.rilasci.titolo_pianificato": "{nome} (pianificato)",
   "ondata.rilasci.tutti": "Tutti i rilasci",
-  "ondata.rilasci.da_devsecops": "I rilasci, dalla pipeline e pianificati, con i loro elementi e la certificazione:",
   "ondata.rilasci.pianifica": "Pianifica un rilascio",
   "ondata.rilasci.elenco": "Elenco dei rilasci",
   "ondata.rilasci.conteggio": { one: "{count} rilascio", other: "{count} rilasci" },

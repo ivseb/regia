@@ -38,9 +38,12 @@ type Intervention struct {
 	Package string `json:"package"`
 	Current string `json:"current"`
 	Target  string `json:"target"`
-	Title   string `json:"title"` // il testo del rilievo, per ciò che non è una libreria
-	File    string `json:"file"`
-	Line    int    `json:"line"`
+	// Jump: patch, minor, major; un major può chiedere modifiche al codice. Notes: dove leggere le note di rilascio.
+	Jump  string       `json:"jump"`
+	Notes *ReleaseLink `json:"notes"`
+	Title string       `json:"title"` // il testo del rilievo, per ciò che non è una libreria
+	File  string       `json:"file"`
+	Line  int          `json:"line"`
 
 	Count       int        `json:"count"`
 	Critical    int        `json:"critical"`
@@ -312,7 +315,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 			rs = append(rs, rowByID[id])
 		}
 		sum(&it, rs)
-		it.ID, it.Package, it.Current, it.Target, it.Path = r.ID, r.Package, r.Current, r.Target, r.Path
+		it.ID, it.Package, it.Current, it.Target, it.Path, it.Jump, it.Notes = r.ID, r.Package, r.Current, r.Target, r.Path, r.Jump, r.Release
 		if r.Kind == RemedyLibrary {
 			it.Update = b.updateFor(r.Package)
 		}

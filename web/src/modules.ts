@@ -29,7 +29,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   projects: ["/progetti", "/configurazione/progetti"],
   work: ["/delivery", "/tempo"],
   knowledge: ["/documenti", "/elenco/documenti"],
-  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori"],
+  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori"],
   grc: ["/conformita", "/audit-spazio", "/privacy", "/rischi", "/crisi", "/elenco/rischi", "/elenco/incidenti", "/elenco/controlli", "/configurazione/azioni/norma"],
   architecture: ["/architettura", "/elenco/applicazioni", "/elenco/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
@@ -103,7 +103,7 @@ export function pathAfterSwitch(me: Me | undefined | null, path: string): string
 const AUDITOR_PATHS = [
   // Richieste, Portafoglio, Progetti e Finanza e budget: il revisore legge tutto, in sola lettura (Voltaria, G17).
   "/richieste", "/cabina", "/progetti", "/finanza", "/budget",
-  "/governance", "/conformita", "/audit-spazio", "/rischi", "/crisi", "/devsecops", "/architettura", "/documenti", "/elenco",
+  "/governance", "/conformita", "/audit-spazio", "/rischi", "/crisi", "/devsecops", "/rilasci", "/architettura", "/documenti", "/elenco",
   "/configurazione/audit", "/notifiche", "/profilo",
 ];
 

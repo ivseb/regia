@@ -33,6 +33,7 @@ type JourneyStage struct {
 type Journey struct {
 	ServiceID  string         `json:"service_id"`
 	Service    string         `json:"service"`
+	App        *string        `json:"application"`
 	Provider   string         `json:"provider"`
 	Repository string         `json:"repository"`
 	Team       *string        `json:"team"`
@@ -73,7 +74,7 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	out := make([]Journey, 0, len(board))
 	for _, b := range board {
 		rows, _, _ := b.devBranches(s.now(), days)
-		j := Journey{ServiceID: b.ID, Service: b.Name, Provider: b.Provider, Repository: b.Repository, Team: b.Team, Supplier: b.Supplier, Origin: b.Origin,
+		j := Journey{ServiceID: b.ID, Service: b.Name, App: b.App, Provider: b.Provider, Repository: b.Repository, Team: b.Team, Supplier: b.Supplier, Origin: b.Origin,
 			Declared: len(b.Stages) > 0, Stages: []JourneyStage{}, Branches: rows}
 		if j.Declared {
 			for _, st := range b.Stages {

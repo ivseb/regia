@@ -53,7 +53,7 @@ function itLink(url: string | undefined): string | undefined {
  */
 function derogaTarget(kind: string, requestKey?: string): { to: string; search?: Record<string, string>; label: string } | null {
   if (kind === "requirements" && requestKey) return { to: `/e/${requestKey}`, search: { scheda: "requisiti" }, label: tr("governance.gatepanel.chiedi_deroga") };
-  if (kind === "vulnerabilities") return { to: "/devsecops/vulnerabilita", label: tr("governance.gatepanel.chiedi_deroga") };
+  if (kind === "vulnerabilities") return { to: "/devsecops/vulnerabilita", search: { vista: "elenco" }, label: tr("governance.gatepanel.chiedi_deroga") };
   return null;
 }
 

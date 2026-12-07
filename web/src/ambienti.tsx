@@ -28,6 +28,23 @@ export type MatrixCell = {
   failed: { version: string; at: string } | null;
   /** Solo se questa versione non è mai stata analizzata ma un'altra sì: l'ultima analisi del servizio. */
   other_scan?: { version: string; scanned_at: string } | null;
+  /** Chi ha detto che gira qui (pipeline, gitops, inventory, scan, manual) e quando l'ha detto l'ultima volta. */
+  source?: string;
+  signal_at?: string | null;
+  health?: "" | "healthy" | "degraded" | "unknown";
+  exposure?: Esposizione;
+  url?: string | null;
+  /** La versione approvata, o in arrivo, che qui non è ancora installata. */
+  waiting?: { version: string; at: string; approved_at: string | null; note: string } | null;
+  /** L'ambiente che nel percorso viene prima e ha una versione più nuova. */
+  behind?: string;
+  /** Il ramo della correzione urgente da cui viene questa versione, se il ramo principale non ce l'ha. */
+  hotfix?: string;
+};
+/** Un ambiente nato da un ramo: non conta nei numeri. forgotten: perché non serve più. */
+export type AmbienteTemporaneo = {
+  id: string; name: string; service_id: string; service: string; application_ref: string | null; version: string;
+  branch: string; branch_state: string; last_at: string; expires_at: string | null; forgotten: "" | "branch" | "expired";
 };
 
 /** L'ultima analisi di un ramo: cosa sta arrivando, fuori dai numeri degli ambienti. */
@@ -39,7 +56,7 @@ export type BranchCell = { branch: string; version: string; scanned_at: string; 
 export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[]; published?: MatrixCell | null };
 /** id vuoto: i servizi senza applicazione (in fondo). */
 export type MatrixApp = { id: string; ref: string | null; title: string; team_id: string | null; team: string | null; origin?: Origine; services: MatrixService[] };
-export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; has_published?: boolean; truncated: boolean; no_data?: { ref: string; title: string; origin?: Origine }[] };
+export type EnvMatrix = { envs: EnvColumn[]; apps: MatrixApp[]; has_branches: boolean; has_published?: boolean; truncated: boolean; temporary?: AmbienteTemporaneo[]; no_data?: { ref: string; title: string; origin?: Origine }[] };
 export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string; origin?: Origine };
 
 /** L'origine di un'applicazione: sviluppata da noi o software di terze parti; vuoto nei filtri: tutte. */
@@ -117,7 +134,7 @@ export type Promotion = {
   changed: PromoComponent[];
 };
 
-function qs(f: Record<string, string | boolean | undefined>): string {
+export function qs(f: Record<string, string | boolean | undefined>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) {
     if (v === undefined || v === "" || v === false) continue;

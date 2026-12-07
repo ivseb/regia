@@ -3,9 +3,6 @@
 import type { Source } from "../types";
 
 export default {
-  "ambienti.matrice.scheda": "Applications",
-  "ambienti.matrice.menu": "Applications by environment",
-  "ambienti.matrice.intro": "Where each version of each service runs, environment by environment, with the critical and high vulnerabilities of that version. Environments are the ones that come from deployments, with their own names. A published version that runs nowhere has its own column.",
   "ambienti.matrice.dove_gira": "Where it runs",
   "ambienti.matrice.aside": "vulnerabilities are those of the version that is running",
   "ambienti.matrice.servizio": "Service",
@@ -30,13 +27,5 @@ export default {
   "ambienti.matrice.senza_applicazione": "Services without an application",
   "ambienti.matrice.n_servizi": { one: "{count} service", other: "{count} services" },
   "ambienti.matrice.apri_scheda": "Open the application page",
-  "ambienti.matrice.troncata": "Showing the first {n} services: narrow down with the filters to see the others.",
-  "ambienti.matrice.vuoto": "No services with deployments or scans: services come from pipelines and connectors.",
-  "ambienti.matrice.vuoto_miei": "No services with deployments or scans in your teams' applications.",
-  "ambienti.matrice.vuoto_filtri": "No services match these filters.",
-  "ambienti.matrice.mostra_tutti": "Show all teams",
   "ambienti.matrice.solo_miei": "Only my teams",
-  "ambienti.matrice.cerca_placeholder": "Application or service",
-  "ambienti.matrice.nessun_tuo_team": "No service in your teams has deployments or scans: the ones below belong to all teams.",
-  "ambienti.matrice.senza_dati": { one: "Not listed here, because it has no versions, deployments or scans:", other: "Not listed here, because they have no versions, deployments or scans:" },
 } satisfies Source;

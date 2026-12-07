@@ -1,6 +1,6 @@
 // Aderenza della pipeline alla politica e adozione guidata (DevSecOps, fase 3;
 // replica/devsecops.md §3.3 e §3.4).
-// - AdherencePage: /devsecops/aderenza, il portafoglio per applicazione e per asset;
+// - Aderenza: la scheda «Chi la segue» della politica, per applicazione e per asset;
 // - PipelineSection: la sezione «Pipeline» della scheda Produzione di un'applicazione o di un asset,
 //   con l'elenco guidato «cosa manca» e il pulsante «Proponi la pipeline»;
 // - AdoptionWizard: la procedura che genera i file, ne mostra le differenze e apre la pull request.
@@ -25,14 +25,11 @@ import {
   type PreviewFile,
   type Status,
 } from "../policyApi";
-import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago, Loading, useInvioUnico } from "../ui";
 import { StatusBadge, StatusCounts, useDebounced } from "./PipelinePolicy";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { crumbs } from "../crumbs";
-import { DevsecopsTabs } from "./portafoglio-ui";
 import { AderenzaGuida, ObservedSection } from "./aderenza/Osservata";
 
 const STATUSES: Status[] = ["fuori_politica", "parziale", "non_in_pipeline", "aderente"];
@@ -82,7 +79,8 @@ function ServiceRows({ app }: { app: AppAdherence }) {
 // ---------------------------------------------------------------------
 // Portafoglio
 
-export function AdherencePage() {
+/** Chi segue la politica: la scheda «Chi la segue» di Configurazione → Politica della pipeline. */
+export function Aderenza() {
   const q = useQuery({ queryKey: ["pol-adherence"], queryFn: polApi.adherence });
   const d = q.data;
   const [view, setView] = useState<"app" | "asset">("app");
@@ -92,9 +90,7 @@ export function AdherencePage() {
   const apps = (d?.applications ?? []).filter((a) => !filter || a.status === filter);
   return (
     <>
-      <PageHeader path={crumbs("governance", "devsecops", "adherence")} title={tr("governance.pipelineadherence.aderenza_della_pipeline")} actions={<Link to="/configurazione/devsecops/politica" search={{ tab: "matrice" }} className="btn no-underline">{tr("governance.pipelineadherence.politica")}</Link>} />
-      <DevsecopsTabs />
-      <div className="flex max-w-6xl flex-col gap-7 px-4 pb-10 md:px-7">
+      <div className="flex min-w-0 flex-col gap-7">
         <ErrorNote error={q.error} />
         {q.isPending && <Loading className="m-0 text-muted" />}
         {d && !d.configured && <AderenzaGuida obs={d.observed} />}
@@ -222,7 +218,7 @@ export function PipelineSection({ refKey }: { refKey: string }) {
       <SectionTitle
         aside={
           <span className="flex gap-3 text-[12.5px]">
-            <Link to="/devsecops/aderenza">{tr("governance.pipelineadherence.aderenza")}</Link>
+            <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }}>{tr("governance.pipelineadherence.aderenza")}</Link>
             {v.can_configure && <Link to="/configurazione/devsecops/politica" search={{ tab: "matrice" }}>{tr("governance.pipelineadherence.politica")}</Link>}
           </span>
         }

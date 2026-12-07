@@ -380,9 +380,9 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
       case "vuln_overdue":
       case "vuln_critical":
       case "vuln_kev":
-        return <Link to="/devsecops/vulnerabilita" search={{ q: name }} className="btn no-underline">{t("scheda.open")}</Link>;
+        return <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: name }} className="btn no-underline">{t("scheda.open")}</Link>;
       case "pipeline_gap":
-        return <Link to="/devsecops/aderenza" className="btn no-underline">{t("scheda.open")}</Link>;
+        return <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="btn no-underline">{t("scheda.open")}</Link>;
       case "incident_open":
         return s.incidents[0] ? <Link to="/e/$key" params={{ key: s.incidents[0].key }} className="btn no-underline">{t("scheda.open")}</Link> : <span />;
       case "risk_over": {
@@ -413,7 +413,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
         key="vulns"
         title={t("scheda.app.vulns")}
         attention={vulnAttn}
-        aside={<Link to="/devsecops/vulnerabilita" search={{ q: name }} className="text-[12.5px]">{t("scheda.app.vulnAll")}</Link>}
+        aside={<Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: name }} className="text-[12.5px]">{t("scheda.app.vulnAll")}</Link>}
       >
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           <Stat label={t("scheda.app.vulnOpen")} value={v.open} />
@@ -428,7 +428,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
           <ul className="m-0 flex list-none flex-col p-0">
             {v.items.map((i) => (
               <li key={i.id} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
-                <Link to="/devsecops/vulnerabilita" search={{ q: i.cve }} className={`${keyCls} no-underline`}>{i.cve}</Link>
+                <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: i.cve }} className={`${keyCls} no-underline`}>{i.cve}</Link>
                 <span className="min-w-0 flex-[1_1_10rem] break-words">{i.package ?? ""}</span>
                 <span className="text-[12.5px] text-muted">
                   {lookup(`scheda.app.sev.${i.severity}`) ?? i.severity}
@@ -499,7 +499,7 @@ function Application360Body({ detail, s, onTab }: { detail: ElementDetail; s: Ap
     const p = s.pipeline;
     add(
       pipeAttn,
-      <Block key="pipeline" title={t("scheda.app.pipeline")} attention={pipeAttn} aside={<Link to="/devsecops/aderenza" className="text-[12.5px]">{t("scheda.app.pipelineAll")}</Link>}>
+      <Block key="pipeline" title={t("scheda.app.pipeline")} attention={pipeAttn} aside={<Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="text-[12.5px]">{t("scheda.app.pipelineAll")}</Link>}>
         {!p.configured ? (
           <p className="m-0 text-muted">{t("scheda.app.pipelineNone")}</p>
         ) : (

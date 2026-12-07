@@ -1,4 +1,4 @@
-// DevSecOps, scheda «Installazioni» (/devsecops/installazioni): tutte le installazioni dell'organizzazione,
+// DevSecOps, «Indirizzi ed esposizione» dentro Ambienti (Ambienti.tsx): tutte le installazioni dell'organizzazione,
 // una riga per servizio e ambiente, con indirizzo ed esposizione da completare sul posto. Aggiunta e
 // dismissione restano nella scheda dell'applicazione (Installazioni.tsx), accanto alle sue versioni.
 import { useState } from "react";
@@ -7,16 +7,13 @@ import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { EtichettaTerzeParti, FiltroOrigine, envApi, useOrigine, type Installazione, type InstallazioneInput } from "../../ambienti";
 import { api } from "../../api";
 import { useDebounced } from "../../casaApi";
-import { crumbs } from "../../crumbs";
 import { tr } from "../../i18n/core";
 import { Select } from "../../select";
-import { PageHeader } from "../../shell";
 import { ErrorNote, Loading } from "../../ui";
-import { DevsecopsTabs } from "../portafoglio-ui";
 import { day } from "../vulnerabilita/parti";
 import { Dettagli, ESPOSIZIONI, esposizioneText, useRicarica } from "./Installazioni";
 
-export function InstallazioniPage() {
+export function ElencoInstallazioni() {
   const [typed, setTyped] = useState("");
   const q = useDebounced(typed.trim(), 300);
   const [team, setTeam] = useState("");
@@ -30,11 +27,7 @@ export function InstallazioniPage() {
   const d = list.data;
   const filtered = !!(q || team || environment || exposure || origine);
   return (
-    <>
-      <PageHeader path={crumbs("devsecops")} title={tr("ambienti.installazioni.titolo")} />
-      <DevsecopsTabs />
-      <div className="flex min-w-0 flex-col gap-6 px-4 pt-4 pb-24 md:px-7" data-testid="elenco-installazioni">
-        <p className="m-0 max-w-3xl text-muted">{tr("ambienti.elenco.intro")}</p>
+      <div className="flex min-w-0 flex-col gap-6 text-[13.5px]" data-testid="elenco-installazioni">
         <section aria-label={tr("governance.vulnerabilities.filtri")} className="flex flex-wrap items-end gap-x-4 gap-y-2.5 border-b border-hair pb-4">
           <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
             <span className="label text-muted">{tr("governance.risks.cerca")}</span>
@@ -96,7 +89,6 @@ export function InstallazioniPage() {
           </div>
         )}
       </div>
-    </>
   );
 }
 

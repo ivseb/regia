@@ -13,7 +13,7 @@ import { PlanPage } from "./pages/Plan";
 import { Roadmap } from "./pages/Roadmap";
 import { Notifications } from "./pages/Notifications";
 import { Profile } from "./pages/Profile";
-import { lazyRouteComponent, useSearch } from "@tanstack/react-router";
+import { lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-router";
 import { SCHEDE_VULN, type SchedaVuln } from "./vulnConfigSchede";
 import { ElementPage, TAB_KEYS, type TabKey } from "./pages/ElementPage";
 import { lazy, Suspense } from "react";
@@ -270,7 +270,50 @@ const requirementsConfigRoute = createRoute({
 const requirementRoutes = [verifyInboxRoute, requirementsConfigRoute];
 
 // DevSecOps (piano, passo 21): portafoglio e configurazione, caricati alla prima visita.
-const DevsecopsPage = lazyRouteComponent(() => import("./pages/Devsecops"), "DevsecopsPage");
+const DeciderePage = lazyRouteComponent(() => import("./pages/devsecops/Decidere"), "DeciderePage");
+const SviluppoPage = lazyRouteComponent(() => import("./pages/devsecops/Sviluppo"), "SviluppoPage");
+const AmbientiPage = lazyRouteComponent(() => import("./pages/devsecops/Ambienti"), "AmbientiPage");
+const InterventiPage = lazyRouteComponent(() => import("./pages/devsecops/Interventi"), "InterventiPage");
+const PercorsoApplicazionePage = lazyRouteComponent(() => import("./pages/devsecops/PercorsoApplicazione"), "PercorsoApplicazionePage");
+const CollegamentiPage = lazyRouteComponent(() => import("./pages/devsecops/Collegamenti"), "CollegamentiPage");
+const testo = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+const vero = (v: unknown) => (v === true || v === "1" || v === 1 || v === "true" ? true : undefined);
+const sviluppoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/sviluppo",
+  validateSearch: (s: Record<string, unknown>): { vista?: "aggiornamenti"; app?: string; chi?: "persone" | "robot"; attenzione?: boolean } => ({
+    vista: s.vista === "aggiornamenti" ? s.vista : undefined,
+    app: testo(s.app),
+    chi: s.chi === "persone" || s.chi === "robot" ? s.chi : undefined,
+    attenzione: vero(s.attenzione),
+  }),
+  component: function SviluppoRoute() {
+    const search = sviluppoRoute.useSearch();
+    const navigate = sviluppoRoute.useNavigate();
+    return <SviluppoPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
+const ambientiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/ambienti",
+  validateSearch: (s: Record<string, unknown>): { tipo?: "produzione" | "altri" | "tutti"; app?: string; vista?: "installazioni" } => ({
+    tipo: s.tipo === "produzione" || s.tipo === "altri" || s.tipo === "tutti" ? s.tipo : undefined,
+    app: testo(s.app),
+    vista: s.vista === "installazioni" ? s.vista : undefined,
+  }),
+  component: function AmbientiRoute() {
+    const search = ambientiRoute.useSearch();
+    const navigate = ambientiRoute.useNavigate();
+    return <AmbientiPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
+const percorsoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/applicazioni/$key",
+  component: function PercorsoRoute() {
+    return <PercorsoApplicazionePage application={percorsoRoute.useParams().key} />;
+  },
+});
 const DevsecopsConfigPage = lazyRouteComponent(() => import("./pages/Devsecops"), "DevsecopsConfigPage");
 const GateConfigPage = lazyRouteComponent(() => import("./pages/GateConfig"), "GateConfigPage");
 const CalendariPage = lazyRouteComponent(() => import("./pages/Calendari"), "CalendariPage");
@@ -318,20 +361,23 @@ const certificationRoute = createRoute({
     return <CertificationPage number={numero} version={versione} onVersion={(v) => navigate({ search: v ? { versione: v } : {} })} />;
   },
 });
-// Elenco dei rilasci (pipeline e pianificati) e «Pianifica un rilascio» (verifica per compiti).
+// «Rilasci e certificazioni»: il pannello; con ?elenco o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».
+const RilasciPannello = lazyRouteComponent(() => import("./pages/devsecops/RilasciPannello"), "RilasciPannello");
 const ReleasesPage = lazyRouteComponent(() => import("./pages/Rilasci"), "ReleasesPage");
 const RELEASE_STATI = ["planned", "published", "released", "production", "cancelled"];
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci",
-  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; app?: string } => {
-    const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; app?: string; elenco?: boolean; rilascio?: string } => {
+    const str = testo;
     return {
+      elenco: vero(s.elenco),
+      rilascio: str(s.rilascio),
       app: str(s.app),
       change: str(s.change),
       ambiente: str(s.ambiente),
       stato: RELEASE_STATI.includes(s.stato as string) ? (s.stato as "planned") : undefined,
-      pianifica: s.pianifica === true || s.pianifica === "1" || s.pianifica === 1 ? true : undefined,
+      pianifica: vero(s.pianifica),
       applicazione: str(s.applicazione),
       versione: str(s.versione),
     };
@@ -339,7 +385,9 @@ const releasesRoute = createRoute({
   component: function ReleasesRoute() {
     const search = releasesRoute.useSearch();
     const navigate = releasesRoute.useNavigate();
-    return <ReleasesPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+    const elenco = search.elenco || search.change || search.ambiente || search.stato || search.app || search.pianifica;
+    if (!elenco) return <RilasciPannello aperto={search.rilascio} />;
+    return <ReleasesPage search={search} onSearch={(next) => navigate({ search: { ...next, elenco: true }, replace: true })} />;
   },
 });
 const devsecopsRoutes = [
@@ -347,7 +395,11 @@ const devsecopsRoutes = [
   releaseRoute,
   certificationRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/gate", component: GateConfigPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DevsecopsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
+  sviluppoRoute,
+  ambientiRoute,
+  percorsoRoute,
+  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/collegamenti", component: CollegamentiPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/devsecops", component: DevsecopsConfigPage }),
   doraRoute,
 ];
@@ -357,27 +409,41 @@ const VulnerabilitiesPage = lazyRouteComponent(() => import("./pages/Vulnerabili
 const VulnerabilityConfigPage = lazyRouteComponent(() => import("./pages/VulnerabilityConfig"), "VulnerabilityConfigPage");
 // «Prepara le vulnerabilità»: per ogni applicazione i passi perché Regia veda e governi le vulnerabilità.
 const PreparaVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilita/Prepara"), "PreparaPage");
+type VistaVuln = "elenco" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne";
+const VISTE_VULN: VistaVuln[] = ["elenco", "cve", "correzioni", "eccezioni", "operazioni", "campagne"];
+type VulnSearch = { vista?: VistaVuln; q?: string; app?: string; tutte?: boolean; cve?: string; fx?: string; op?: string; cmp?: string };
 const vulnerabilityRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/devsecops/vulnerabilita",
-    // q: filtro iniziale (la palette ⌘K apre la pagina sulla vulnerabilità cercata).
-    // vista: «cve» (vista per CVE), «correzioni» o «eccezioni»; cve: la CVE aperta nella vista per
-    // CVE; fx: la correzione aperta (FX-n) nella vista delle correzioni; op: l'operazione aperta
-    // (OP-n) nella vista «operazioni»; cmp: la campagna aperta (CMP-n) nella vista «campagne»;
-    // «aggiornamenti»: le pull request aperte dai robot delle dipendenze. Le schede visibili sono
-    // meno delle viste (Vulnerabilities.tsx): «correzioni» e «aggiornamenti» sono le due sezioni di
-    // «Correzioni in corso», «eccezioni» è la scheda «Decisioni», «operazioni» non ha scheda. Tutti i
-    // valori restano validi: link vecchi e altre pagine li usano ancora.
-    validateSearch: (s: Record<string, unknown>): { q?: string; vista?: "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string } => ({
-      ...(typeof s.q === "string" && s.q ? { q: s.q } : {}),
-      ...(s.vista === "cve" || s.vista === "ambienti" || s.vista === "correzioni" || s.vista === "eccezioni" || s.vista === "operazioni" || s.vista === "campagne" || s.vista === "aggiornamenti" ? { vista: s.vista } : {}),
-      ...(s.vista === "cve" && typeof s.cve === "string" && s.cve ? { cve: s.cve } : {}),
-      ...(s.vista === "correzioni" && typeof s.fx === "string" && s.fx ? { fx: s.fx } : {}),
-      ...(s.vista === "operazioni" && typeof s.op === "string" && s.op ? { op: s.op } : {}),
-      ...(s.vista === "campagne" && typeof s.cmp === "string" && s.cmp ? { cmp: s.cmp } : {}),
-    }),
-    component: VulnerabilitiesPage,
+    // Senza vista: che cosa fare, per intervento (Interventi.tsx), con app (chiave) e tutte (anche medie e basse).
+    // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
+    // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
+    validateSearch: (s: Record<string, unknown>): VulnSearch => {
+      const vista = VISTE_VULN.includes(s.vista as VistaVuln) ? (s.vista as VistaVuln) : testo(s.q) ? "elenco" : undefined;
+      return {
+        ...(vista ? { vista } : {}),
+        ...(testo(s.q) ? { q: testo(s.q) } : {}),
+        ...(!vista && testo(s.app) ? { app: testo(s.app) } : {}),
+        ...(!vista && vero(s.tutte) ? { tutte: true } : {}),
+        ...(vista === "cve" && testo(s.cve) ? { cve: testo(s.cve) } : {}),
+        ...(vista === "correzioni" && testo(s.fx) ? { fx: testo(s.fx) } : {}),
+        ...(vista === "operazioni" && testo(s.op) ? { op: testo(s.op) } : {}),
+        ...(vista === "campagne" && testo(s.cmp) ? { cmp: testo(s.cmp) } : {}),
+      };
+    },
+    // Indirizzi di prima: la vista per ambiente è Ambienti, gli aggiornamenti dei robot sono in Sviluppo.
+    beforeLoad: ({ location }) => {
+      const prima = (location.search as Record<string, unknown>).vista ?? new URLSearchParams(location.searchStr).get("vista");
+      if (prima === "ambienti") throw redirect({ to: "/devsecops/ambienti" });
+      if (prima === "aggiornamenti") throw redirect({ to: "/devsecops/sviluppo", search: { vista: "aggiornamenti" } });
+    },
+    component: function VulnRoute() {
+      const search = useSearch({ strict: false }) as VulnSearch;
+      const navigate = useNavigate();
+      if (search.vista) return <VulnerabilitiesPage />;
+      return <InterventiPage search={search} onSearch={(next) => navigate({ to: "/devsecops/vulnerabilita", search: next, replace: true })} />;
+    },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -394,9 +460,8 @@ const vulnerabilityRoutes = [
 
 // DevSecOps fase 3: politica centrale della pipeline (Configurazione) e aderenza (Governo).
 const PipelinePolicyPage = lazyRouteComponent(() => import("./pages/PipelinePolicy"), "PipelinePolicyPage");
-const AdherencePage = lazyRouteComponent(() => import("./pages/PipelineAdherence"), "AdherencePage");
-type PolicyTabKey = "matrice" | "versioni" | "adozione";
-const POLICY_TAB_KEYS: PolicyTabKey[] = ["matrice", "versioni", "adozione"];
+type PolicyTabKey = "matrice" | "versioni" | "adozione" | "aderenza";
+const POLICY_TAB_KEYS: PolicyTabKey[] = ["matrice", "versioni", "adozione", "aderenza"];
 export const pipelinePolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/devsecops/politica",
@@ -409,13 +474,15 @@ export const pipelinePolicyRoute = createRoute({
     return <PipelinePolicyPage tab={tab ?? "matrice"} from={da} />;
   },
 });
-const pipelineAdherenceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/aderenza", component: AdherencePage });
-// Viste per ambiente: dove gira ogni versione di ogni servizio, con le CVE e i rami in arrivo.
-const ApplicazioniPage = lazyRouteComponent(() => import("./pages/devsecops/Applicazioni"), "ApplicazioniPage");
-const applicazioniRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/applicazioni", component: ApplicazioniPage });
-const InstallazioniPage = lazyRouteComponent(() => import("./pages/devsecops/ElencoInstallazioni"), "InstallazioniPage");
-const installazioniRoute = createRoute({ getParentRoute: () => rootRoute, path: "/devsecops/installazioni", component: InstallazioniPage });
-const pipelineRoutes = [pipelinePolicyRoute, pipelineAdherenceRoute, applicazioniRoute, installazioniRoute];
+// Indirizzi di prima (segnalibri, avvisi già inviati): portano alla pagina che ha preso il loro posto.
+const rimando = (path: string, to: string, search?: Record<string, string>) =>
+  createRoute({ getParentRoute: () => rootRoute, path, beforeLoad: () => { throw redirect({ to, search } as never); } });
+const pipelineRoutes = [
+  pipelinePolicyRoute,
+  rimando("/devsecops/aderenza", "/configurazione/devsecops/politica", { tab: "aderenza" }),
+  rimando("/devsecops/applicazioni", "/devsecops/ambienti"),
+  rimando("/devsecops/installazioni", "/devsecops/ambienti", { vista: "installazioni" }),
+];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
 // /richieste/CHIAVE come alias per le richieste. La scheda aperta sta nella query.

@@ -1,0 +1,255 @@
+// DevSecOps, «Rilasci e certificazioni» (/rilasci): un rilascio raccoglie i componenti che escono con lo
+// stesso change, anche uno solo (internal/modules/devsecops/relboard.go). Approvato e installato sono due
+// momenti. Sotto: il lavoro non ancora rilasciato e le certificazioni firmate. L'elenco di tutti i rilasci,
+// con i filtri, resta in pages/Rilasci.tsx.
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { tr } from "../../i18n/core";
+import { pannelliApi, type Componente, type Rilascio } from "../../pannelliApi";
+import { ErrorNote, Loading } from "../../ui";
+import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
+
+const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
+  scan: () => tr("pannelli.ril.prova.scan"),
+  tests: () => tr("pannelli.ril.prova.tests"),
+  quality: () => tr("pannelli.ril.prova.quality"),
+  review: () => tr("pannelli.ril.prova.review"),
+};
+
+function manca(m: Rilascio["missing"][number]): string {
+  const names = m.names.join(", ");
+  switch (m.code) {
+    case "hotfix":
+      return tr("pannelli.ril.manca.hotfix", { names });
+    case "provisional":
+      return tr("pannelli.ril.manca.provisional", { names });
+    case "scan":
+      return tr("pannelli.ril.manca.scan", { names });
+    case "tests":
+      return tr("pannelli.ril.manca.tests", { names });
+    case "quality":
+      return tr("pannelli.ril.manca.quality", { names });
+    case "review":
+      return tr("pannelli.ril.manca.review", { names });
+    case "approval":
+      return tr("pannelli.ril.manca.approval");
+    case "install":
+      return tr("pannelli.ril.manca.install");
+    default:
+      return m.text ?? "";
+  }
+}
+
+function faseTesto(g: Rilascio, f: Rilascio["phases"][number]): string {
+  if (f.done >= 1) return f.at ? giorno(f.at) : tr("pannelli.ril.fase.fatto");
+  if (f.key === "installed") {
+    const in_ = [...new Set(g.components.flatMap((c) => c.installed))];
+    const att = [...new Set(g.components.flatMap((c) => c.waiting))];
+    if (f.done > 0) return tr("pannelli.ril.fase.in_parte", { fatti: in_.join(", "), mancano: att.join(", ") || "…" });
+    if (g.planned_for) return tr("pannelli.ril.fase.previsto", { day: giorno(g.planned_for) });
+  }
+  return tr("pannelli.ril.fase.non_ancora");
+}
+const FASE: Record<Rilascio["phases"][number]["key"], () => string> = {
+  prepared: () => tr("pannelli.ril.fase.prepared"),
+  approved: () => tr("pannelli.ril.fase.approved"),
+  installed: () => tr("pannelli.ril.fase.installed"),
+};
+
+/** «8 → 1»: quante erano e quante restano; senza un'analisi si dice. */
+function PrimaDopo({ before, after, grande }: { before: number | null; after: number | null; grande?: boolean }) {
+  if (after === null) return <span className="text-muted">{tr("pannelli.mai_analizzata")}</span>;
+  const tono = after > 0 ? "text-flag" : "text-ok";
+  return <span className={`tabular ${grande ? `text-[26px] leading-tight font-bold ${tono}` : ""}`}>{before !== null && <>{before} → </>}<b className={tono}>{after}</b></span>;
+}
+
+function CertificaVersione({ c }: { c: Componente }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const m = useMutation({
+    mutationFn: () => pannelliApi.certifica(c.release_id),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["pannelli"] });
+      const numero = (r as { change?: { number?: string } }).change?.number;
+      if (numero) navigate({ to: "/change/$numero/certificazione", params: { numero } });
+    },
+  });
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <button type="button" className="btn py-1.5" disabled={m.isPending} onClick={() => m.mutate()} data-testid="certifica-versione">{tr("pannelli.ril.certifica", { service: c.service, version: c.to })}</button>
+      <ErrorNote error={m.error} />
+    </span>
+  );
+}
+
+function CorpoRilascio({ g, canCertify }: { g: Rilascio; canCertify: boolean }) {
+  const daCertificare = canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
+  return (
+    <div className="flex flex-col gap-5 pt-4 pb-7">
+      <ol className="m-0 grid list-none grid-cols-1 gap-1.5 p-0 md:grid-cols-3">
+        {g.phases.map((f) => (
+          <li key={f.key} className={`flex flex-col border-t-4 pt-2 pr-3 ${f.done >= 1 ? "border-ok" : f.done > 0 ? "border-flag" : "border-hair"}`}>
+            <b>{FASE[f.key]()}</b>
+            <span className="text-[13.5px] text-muted">{faseTesto(g, f)}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="grid grid-cols-1 gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <table className="tab-schede self-start">
+          <thead>
+            <tr>
+              <th scope="col">{tr("pannelli.ril.col.componente")}</th>
+              <th scope="col">{tr("pannelli.ril.col.da")}</th>
+              <th scope="col">{tr("pannelli.ril.col.a")}</th>
+              <th scope="col">{tr("pannelli.ril.col.gravi")}</th>
+              <th scope="col">{tr("pannelli.ril.col.prove")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.components.map((c) => {
+              const ok = c.proofs.filter((p) => p.ok).length;
+              const mancano = c.proofs.filter((p) => !p.ok);
+              return (
+                <tr key={c.service_id}>
+                  <td className="intera"><NomeServizio name={c.service} app={c.application_ref} title={c.application} /></td>
+                  <td data-l={tr("pannelli.ril.col.da")}>{c.from ? <Mono>{c.from}</Mono> : <span className="text-muted">{tr("pannelli.ril.prima_volta")}</span>}</td>
+                  <td data-l={tr("pannelli.ril.col.a")}>
+                    <div>
+                      {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
+                      {c.elsewhere.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.gia_in", { envs: c.elsewhere.join(", ") })}</span>}
+                    </div>
+                  </td>
+                  <td data-l={tr("pannelli.ril.col.gravi")}><PrimaDopo before={c.before} after={c.after} /></td>
+                  <td data-l={tr("pannelli.ril.col.prove")}>
+                    <div>
+                      <span className={mancano.length ? "font-semibold text-flag" : "text-ok"}>{tr("pannelli.ril.prove_su", { ok, total: c.proofs.length })}</span>
+                      {mancano.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.manca", { names: mancano.map((p) => PROVA[p.key]() + (p.state === "failed" ? ` (${tr("pannelli.svi.fase.failed")})` : "")).join(", ") })}</span>}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="flex flex-col gap-4">
+          {g.after !== null && (
+            <p className="m-0">
+              <PrimaDopo before={g.before} after={g.after} grande />
+              <span className="block text-[13.5px] text-muted">{tr("pannelli.ril.prima_dopo")}</span>
+            </p>
+          )}
+          {g.missing.length > 0 && (
+            <div>
+              <h3>{tr("pannelli.ril.che_manca")}</h3>
+              <ul className="mt-2 mb-0 flex list-disc flex-col gap-1 pl-5">{g.missing.map((m) => <li key={m.code + m.names.join()}>{manca(m)}</li>)}</ul>
+            </div>
+          )}
+          {g.certified_at && <p className="m-0 font-semibold text-ok">{tr("pannelli.ril.certificato", { day: giorno(g.certified_at) })}</p>}
+          <div className="flex flex-wrap gap-2">
+            {g.change && <Link to="/change/$numero/certificazione" params={{ numero: g.change }} className="btn py-1.5 no-underline">{tr(g.certified_at ? "pannelli.ril.vedi_prove" : "pannelli.ril.prepara_certificazione")}</Link>}
+            {daCertificare.map((c) => <CertificaVersione key={c.service_id} c={c} />)}
+            {g.request && <Link to="/e/$key" params={{ key: g.request.key }} className="btn py-1.5 no-underline">{tr("pannelli.ril.richiesta", { key: g.request.key })}</Link>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RilasciPannello({ aperto }: { aperto?: string }) {
+  const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci() });
+  const d = q.data;
+  return (
+    <Pannello title={tr("pannelli.rilasci")} testid="pannello-rilasci" actions={d?.can_plan && <Link to="/rilasci" search={{ pianifica: true }} className="btn no-underline" data-testid="apri-pianifica">{tr("ondata.rilasci.pianifica")}</Link>}>
+      <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.ril.intro")}</p>
+      <ErrorNote error={q.error} />
+      {q.isPending && <Loading rows={5} />}
+      {d && (
+        <>
+          <div className="flex flex-col border-t-2 border-rule">
+            {d.groups.length === 0 && <p className="mt-4 mb-0 max-w-[70ch] text-muted" data-testid="rilasci-vuoto">{tr("pannelli.ril.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></p>}
+            {d.groups.map((g, i) => (
+              <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0} data-testid="rilascio">
+                <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
+                  <h2 className="[overflow-wrap:anywhere]">{g.title}</h2>
+                  <span className="text-muted">{tr("pannelli.ril.componenti", { count: g.components.length })}, {g.done ? tr("pannelli.ril.concluso") : tr("pannelli.ril.mancano", { count: g.missing.length })}</span>
+                  <span className="md:ml-auto">
+                    {g.change ? <>{tr("pannelli.ril.change")} <Mono>{g.change}</Mono>{g.provisional && <b className="ml-1.5 text-flag">{tr("pannelli.ril.provvisorio")}</b>}</> : <span className="text-muted">{tr("pannelli.ril.senza_change")}</span>}
+                  </span>
+                </summary>
+                <CorpoRilascio g={g} canCertify={d.can_certify} />
+              </details>
+            ))}
+            {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}
+          </div>
+          {d.plans.length > 0 && (
+            <Sezione title={tr("pannelli.ril.piani")} note={tr("pannelli.ril.piani.nota")}>
+              <ul className="m-0 list-none p-0">
+                {d.plans.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 border-b border-hair py-2.5">
+                    <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold">{p.application ?? p.space ?? ""} <Mono>{p.version}</Mono></Link>
+                    <span className="text-muted">{[p.environment, p.planned_for ? tr("pannelli.previsto", { day: giorno(p.planned_for) }) : tr("pannelli.ril.senza_data")].filter(Boolean).join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </Sezione>
+          )}
+          {d.unreleased.length > 0 && (
+            <Sezione title={tr("pannelli.ril.fermo")} note={tr("pannelli.ril.fermo.nota")} testid="non-rilasciato">
+              <table className="tab-schede">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-[40%]">{tr("pannelli.col.applicazione")}</th>
+                    <th scope="col">{tr("pannelli.ril.fermo.versione")}</th>
+                    <th scope="col">{tr("pannelli.ril.fermo.commit")}</th>
+                    <th scope="col"><span className="sr-only">{tr("pannelli.col.azione")}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.unreleased.map((u) => (
+                    <tr key={u.service_id}>
+                      <td className="intera"><NomeServizio name={u.service} app={u.application_ref} /></td>
+                      <td data-l={tr("pannelli.ril.fermo.versione")}><div><Mono>{u.version}</Mono> <span className="text-[13px] text-muted">{tr("pannelli.ril.fermo.del", { day: giorno(u.since) })}</span></div></td>
+                      <td data-l={tr("pannelli.ril.fermo.commit")} className="tabular">{u.commits}</td>
+                      <td className="fai"><Azione r={{ kind: "prepare_release", service: u.service_id }} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Sezione>
+          )}
+          <Sezione title={tr("pannelli.ril.certificazioni")} note={tr("pannelli.ril.certificazioni.nota")} testid="certificazioni">
+            {d.certifications.length === 0 ? (
+              <p className="mt-4 mb-0 text-muted">{tr("pannelli.ril.certificazioni.vuoto")}</p>
+            ) : (
+              <table className="tab-schede">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-[50%]">{tr("pannelli.ril.certificazioni.versioni")}</th>
+                    <th scope="col">{tr("pannelli.ril.certificazioni.quando")}</th>
+                    <th scope="col">{tr("pannelli.ril.change")}</th>
+                    <th scope="col"><span className="sr-only">{tr("pannelli.col.azione")}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.certifications.map((c) => (
+                    <tr key={c.change + c.version}>
+                      <td className="intera">{c.components.map((x, i) => <span key={x.service}>{i > 0 && ", "}<b>{x.service}</b> <Mono>{x.version}</Mono></span>)}</td>
+                      <td data-l={tr("pannelli.ril.certificazioni.quando")}><div>{giorno(c.at)}{c.by && <span className="block text-[13px] text-muted">{c.by}</span>}</div></td>
+                      <td data-l={tr("pannelli.ril.change")}>{c.own_version ? <span className="text-muted">{tr("pannelli.ril.senza_change")}</span> : <div><Mono>{c.change}</Mono>{c.title && <span className="block text-[13px] text-muted">{c.title}</span>}</div>}</td>
+                      <td className="fai"><Link to="/change/$numero/certificazione" params={{ numero: c.change }} search={{ versione: c.version }}>{tr("pannelli.ril.vedi_prove")}</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Sezione>
+          <p className="m-0 flex flex-wrap gap-x-5 gap-y-1.5">
+            <Link to="/rilasci" search={{ elenco: true }} data-testid="tutti-i-rilasci">{tr("pannelli.ril.tutti")}</Link>
+            <Link to="/devsecops/metriche">{tr("shell.nav.metrics")}</Link>
+          </p>
+        </>
+      )}
+    </Pannello>
+  );
+}

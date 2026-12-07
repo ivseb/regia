@@ -208,3 +208,39 @@
   .entra, .disegna, .cresce, .avviso-entra { animation: none; }
   .btn:hover, .solleva:hover { transform: none; }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Pannelli DevSecOps (pages/devsecops): testo un po' più grande, titoli di sezione con la riga
+   forte, tabelle che sul telefono diventano schede (l'etichetta viene da data-l) e il percorso. */
+@layer components {
+  .pannello { font-size: 14.5px; line-height: 1.5; }
+  .pannello h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+  .pannello h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
+  .tab-schede { width: 100%; border-collapse: collapse; }
+  .tab-schede th { text-align: left; vertical-align: bottom; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 8px 14px 6px 0; border-bottom: 1px solid var(--rule); }
+  .tab-schede td { vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
+  .tab-schede th:last-child, .tab-schede td:last-child { padding-right: 0; }
+  .tab-schede td.fai { text-align: right; width: 1%; overflow-wrap: normal; }
+  .tab-schede tr.gruppo td { padding: 22px 0 6px; border-bottom-color: var(--rule); }
+  .tab-schede tr.gruppo:hover { background: none; }
+  .percorso { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .tappa { border-top: 4px solid var(--hair); padding: 12px 18px 0 0; display: grid; gap: 6px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+  .tappa[data-tono="good"] { border-color: var(--ok); }
+  .tappa[data-tono="warn"] { border-color: var(--flag); }
+  .tappa[data-tono="bad"] { border-color: var(--danger); }
+  @media (max-width: 767px) {
+    .percorso { grid-auto-flow: row; gap: 20px; }
+    .tab-schede, .tab-schede tbody { display: block; }
+    .tab-schede thead { display: none; }
+    .tab-schede tr { display: block; border-bottom: 1px solid var(--hair); padding: 12px 0; }
+    .tab-schede td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 3px 0; border: 0; }
+    .tab-schede td::before { content: attr(data-l); color: var(--muted); font-size: 12.5px; }
+    .tab-schede td.intera, .tab-schede td.fai { display: block; width: auto; text-align: left; }
+    .tab-schede td.intera::before, .tab-schede td.fai::before { display: none; }
+    .tab-schede td.fai { padding-top: 8px; }
+    .tab-schede td:empty { display: none; }
+    .tab-schede tr.gruppo { padding: 20px 0 6px; border-bottom-color: var(--rule); }
+    .tab-schede tr.gruppo td { display: block; padding: 0; }
+    .tab-schede tr.gruppo td::before { display: none; }
+  }
+}

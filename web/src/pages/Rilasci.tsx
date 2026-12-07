@@ -12,6 +12,7 @@ import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
+import { GateRecent } from "./GatePanel";
 import { DevsecopsTabs } from "./portafoglio-ui";
 
 export type ReleasesSearch = {
@@ -22,6 +23,8 @@ export type ReleasesSearch = {
   pianifica?: boolean;
   applicazione?: string;
   versione?: string;
+  /** L'elenco di tutti i rilasci; senza, /rilasci è il pannello (devsecops/RilasciPannello.tsx). */
+  elenco?: boolean;
   /** Filtro dell'elenco per applicazione (chiave). */
   app?: string;
 };
@@ -62,7 +65,8 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
         }
       />
       <DevsecopsTabs />
-      <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pb-10 md:px-7">
+      <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
+        <Link to="/rilasci" className="self-start" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
         <WhoCreates d={d} />
         {d?.can_plan && planning && <PlanForm d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
@@ -76,6 +80,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           {d && d.items.length > 0 && <Table rows={d.items} />}
           {d?.truncated && <p className="m-0 text-[12.5px] text-muted">{t("ondata.rilasci.troncato")}</p>}
         </section>
+        <GateRecent />
       </div>
     </>
   );

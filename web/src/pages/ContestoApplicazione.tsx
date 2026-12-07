@@ -107,7 +107,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             <span className={c.vulns.high ? "font-semibold" : "text-muted"}>{tr("contesto.app.vuln_alte", { count: c.vulns.high })}</span>
           </>
         )}
-        <Link to="/devsecops/vulnerabilita" search={{ q: app.name }} className="text-[12.5px]">{tr("contesto.app.vuln_vedi")}</Link>
+        <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: app.name }} className="text-[12.5px]">{tr("contesto.app.vuln_vedi")}</Link>
       </span>,
     ]);
   }

@@ -1,9 +1,6 @@
-// Vulnerabilità governate (DevSecOps, fase 2; replica/devsecops.md §3.2): cruscotto con
-// anzianità, scadute e in scadenza per team e applicazione, andamento, elenco filtrabile con
-// azioni in blocco (prendi in carico, assegna, chiedi un'eccezione) e registro delle eccezioni.
-// Passo 2: segni «sfruttata davvero» ed EPSS, triage riusabile (dichiarazioni VEX), vista per CVE
-// e orologio per fase (le parti nuove stanno in pages/vulnerabilita/). Passo 3: correzioni giudicate
-// (vista «Correzioni», indicatori nel cruscotto e correzioni nel dettaglio della vulnerabilità).
+// Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilita?vista=…): l'elenco completo con le azioni in
+// blocco, la ricerca per CVE, le correzioni giudicate, le decisioni (eccezioni e dichiarazioni VEX), le campagne
+// e le azioni chieste ai repository. Si parte da devsecops/Interventi.tsx, che dice che cosa fare.
 // I dati vengono dai report delle pipeline: Regia non esegue scansioni.
 import { Select } from "../select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -15,200 +12,35 @@ import {
   SEV_NAME,
   STAGE_NAME,
   vulnApi,
-  type Aging,
   type Dashboard,
   type Detail,
   type Exception,
   type Filters,
-  type Group,
   type Item,
-  type TrendPoint,
 } from "../vulnApi";
 import { PageHeader } from "../shell";
-import { ModuleChip } from "../moduleIcon";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../ui";
 import { useNarrow } from "./timeline";
 import { Dialog } from "./work-ui";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
-import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portafoglio-ui";
-import { Due, SEV_MARK, Segni, SevBadge, day, num, testoEpss } from "./vulnerabilita/parti";
-import { BarraFasi, TempoPerFase } from "./vulnerabilita/Fasi";
+import { Due, SEV_MARK, Segni, SevBadge, day, testoEpss } from "./vulnerabilita/parti";
+import { BarraFasi } from "./vulnerabilita/Fasi";
 import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
 import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
 import { Operazioni, PreparaCorrezione } from "./vulnerabilita/Operazioni";
 import { Avviso } from "./vulnerabilita/Avviso";
-import { Rimedi } from "./vulnerabilita/Rimedi";
 import { Percorso } from "./vulnerabilita/Percorso";
 import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRimedi";
 import { Campagne } from "./vulnerabilita/Campagne";
-import { campaignApi } from "../vulnCampaignApi";
-import { AggiornamentiDipendenze } from "./vulnerabilita/AggiornamentiDipendenze";
 import type { CVEFilters } from "../vulnApi";
 import { ALL_ENVS, AmbienteScelto, EtichettaTerzeParti, FiltroOrigine, useAmbiente, useOrigine } from "../ambienti";
-import { PerAmbiente } from "./vulnerabilita/PerAmbiente";
 import { NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
+import { AssignDialog } from "./devsecops/Assegna";
 import { ChiPuoFarlo } from "./ChiPuoFarlo";
-
-// ---------------------------------------------------------------------
-// Numeri in alto
-
-function Kpi({ label, value, tone, note, onClick, active, className = "", i, title }: { i?: number; label: string; value: ReactNode; tone?: string; note?: ReactNode; onClick?: () => void; active?: boolean; className?: string; title?: string }) {
-  const body = (
-    <>
-      <span aria-hidden="true" className="absolute -left-px -right-px -top-px h-1 bg-mc" />
-      <span className="label flex items-center gap-2 text-muted"><ModuleChip module="devsecops" size="sm" />{label}</span>
-      <span className={`font-mono text-[30px] leading-none font-semibold tabular ${tone ?? "text-fg"}`}>{value}</span>
-      {note && <span className="text-[12px] text-muted">{note}</span>}
-    </>
-  );
-  const tile = "entra relative flex min-w-0 flex-col gap-1.5 border border-hair px-3.5 pb-3 pt-3 m-devsecops";
-  const st = { background: "linear-gradient(color-mix(in srgb, var(--mc) 6%, var(--bg)), var(--bg))", animationDelay: `${(i ?? 0) * 60}ms` };
-  if (!onClick) return <div className={`${tile} ${className}`} style={st} title={title}>{body}</div>;
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} title={title}
-      style={st} className={`${tile} cursor-pointer items-start text-left text-fg ${active ? "outline outline-2 -outline-offset-2 outline-accent" : ""} ${className}`}>
-      {body}
-    </button>
-  );
-}
-
-// ---------------------------------------------------------------------
-// Anzianità e andamento
-
-const buckets = () => [tr("governance.vulnerabilities.fino_a_7_giorni"), "8–30", "31–90", tr("governance.vulnerabilities.oltre_90")];
-const BUCKET_TONE = ["bg-fg/20", "bg-fg/40", "bg-fg/65", "bg-fg"];
-
-function AgingChart({ rows }: { rows: Aging[] }) {
-  const max = Math.max(1, ...rows.map((r) => r.total));
-  return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.anzianita_delle_vulnerabilita_da_correggere")}>
-      <SectionTitle>{tr("governance.vulnerabilities.anzianita")}</SectionTitle>
-      <div className="flex flex-col gap-2.5">
-        {rows.map((r) => (
-          <div key={r.severity} className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-3">
-            <SevBadge sev={r.severity} />
-            <div className="flex h-4 w-full bg-hair/50" role="img"
-              aria-label={`${SEV_NAME[r.severity]}: ${buckets().map((b, i) => `${r.buckets[i]} ${b}`).join(", ")}`}>
-              {r.buckets.map((n, i) => (n > 0 ? <span key={i} title={`${n} · ${buckets()[i]}`} className={`h-full ${BUCKET_TONE[i]}`} style={{ width: `${(n / max) * 100}%` }} /> : null))}
-            </div>
-            <span className="min-w-[70px] text-right text-[12.5px] tabular">
-              <span className="font-mono font-semibold">{r.total}</span>
-              {r.overdue > 0 && <span className="ml-1 text-danger">{tr("governance.vulnerabilities.scadute", { count: r.overdue })}</span>}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted">
-        <span>{tr("governance.vulnerabilities.dalla_prima_rilevazione")}</span>
-        {buckets().map((b, i) => (
-          <span key={b} className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className={`inline-block size-2.5 ${BUCKET_TONE[i]}`} />
-            {b}
-          </span>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function TrendChart({ points }: { points: TrendPoint[] }) {
-  const W = 480, H = 130, L = 30, B = 20, T = 8, R = 6;
-  const max = Math.max(4, ...points.map((p) => p.open));
-  const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, points.length - 1);
-  const y = (v: number) => T + (1 - v / max) * (H - T - B);
-  const line = (f: (p: TrendPoint) => number) => points.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(f(p)).toFixed(1)}`).join(" ");
-  const last = points[points.length - 1];
-  return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.andamento_delle_ultime_dodici_settimane")}>
-      <SectionTitle aside={last && <span className="text-[12px] text-muted tabular">{tr("governance.vulnerabilities.ultima_settimana_nuove_chiuse", { opened: last.opened, closed: last.closed })}</span>}>{tr("governance.vulnerabilities.andamento_12_settimane")}</SectionTitle>
-      {points.length > 1 ? (
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img"
-          aria-label={tr("governance.vulnerabilities.aperte_da_a_scadute_da", { p: points[0].open, open: last.open, p2: points[0].overdue, overdue: last.overdue })}>
-          {[0, 0.5, 1].map((f) => (
-            <g key={f}>
-              <line x1={L} x2={W - R} y1={y(max * f)} y2={y(max * f)} className="stroke-hair" strokeWidth="1" />
-              <text x={L - 5} y={y(max * f) + 4} textAnchor="end" className="fill-muted font-mono" fontSize="10">{Math.round(max * f)}</text>
-            </g>
-          ))}
-          <path d={line((p) => p.open)} fill="none" className="stroke-fg" strokeWidth="2" />
-          <path d={line((p) => p.overdue)} fill="none" className="stroke-danger" strokeWidth="2" strokeDasharray="5 3" />
-          {last && <circle cx={x(points.length - 1)} cy={y(last.open)} r="3.5" className="fill-fg" />}
-          {last && <circle cx={x(points.length - 1)} cy={y(last.overdue)} r="3.5" className="fill-danger" />}
-          <text x={L} y={H - 4} className="fill-muted" fontSize="10">{new Date(points[0].at).toLocaleDateString(loc(), { day: "2-digit", month: "short" })}</text>
-          <text x={W - R} y={H - 4} textAnchor="end" className="fill-muted" fontSize="10">{new Date(last.at).toLocaleDateString(loc(), { day: "2-digit", month: "short" })}</text>
-        </svg>
-      ) : (
-        <p className="m-0 text-muted">{tr("governance.vulnerabilities.l_andamento_comparira_con_i")}</p>
-      )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted">
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-0.5 w-5 bg-fg" />{tr("governance.vulnerabilities.da_correggere")}</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-0.5 w-5 border-t-2 border-dashed border-danger" />{tr("governance.vulnerabilities.oltre_la_scadenza")}</span>
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------
-// Team e applicazioni
-
-function Count({ n, tone }: { n: number; tone?: string }) {
-  return <span className={`font-mono tabular ${n > 0 ? tone ?? "" : "text-muted"}`}>{n}</span>;
-}
-
-function GroupTable({ title, rows, kind, onPick, active, narrow, hint, intro, id }: { title: string; rows: Group[]; kind: "team" | "app"; onPick: (g: Group) => void; active?: string; narrow: boolean; hint?: string; intro?: string; id?: string }) {
-  return (
-    <section id={id} className="flex min-w-0 flex-col gap-2" aria-label={title}>
-      <SectionTitle aside={<span className="text-[12px] text-muted">{hint ?? tr("governance.vulnerabilities.tocca_una_riga_per_filtrare")}</span>}>{title}</SectionTitle>
-      {intro && <p className="m-0 text-[12.5px] text-muted">{intro}</p>}
-      {rows.length === 0 && <p className="m-0 text-muted">{tr("governance.vulnerabilities.nessuna_vulnerabilita_da_correggere")}</p>}
-      {rows.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[13px]">
-            <thead>
-              <tr className="label h-8 text-left text-muted">
-                <th scope="col" className="border-b-2 border-rule pr-3 font-semibold">{kind === "team" ? tr("governance.requirements.team") : tr("governance.requirements.applicazione")}</th>
-                <th scope="col" className="border-b-2 border-rule px-2 text-right font-semibold">{tr("governance.vulnerabilities.aperte")}</th>
-                <th scope="col" className="border-b-2 border-rule px-2 text-right font-semibold">{tr("governance.vulnerabilities.scadute_2")}</th>
-                <th scope="col" className="border-b-2 border-rule px-2 text-right font-semibold">{tr("governance.vulnerabilities.in_scad")}</th>
-                {!narrow && <th scope="col" className="border-b-2 border-rule px-2 text-right font-semibold" title={tr("governance.vulnerabilities.critiche_e_alte")}>C+A</th>}
-                {!narrow && kind === "app" && <th scope="col" className="border-b-2 border-rule pl-2 text-right font-semibold">{tr("governance.vulnerabilities.ecc")}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((g) => (
-                <tr key={g.id || g.name} className={`cursor-pointer border-b border-hair hover:bg-sel ${active && active === (g.id || "none") ? "bg-sel" : ""}`} onClick={() => onPick(g)}>
-                  <td className="py-2 pr-3">
-                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-fg" onClick={(e) => { e.stopPropagation(); onPick(g); }}>
-                      {g.name}
-                    </button>
-                    {kind === "app" && <>{" "}<EtichettaTerzeParti origin={g.origin} /></>}
-                    {kind === "app" && (
-                      <span className="block text-[11.5px] text-muted">
-                        <span className="font-mono">{g.key}</span>
-                        {g.team ? ` · ${g.team}` : ""}
-                        {g.criticality ? <> · <Criticality value={g.criticality} critical={g.dora} /></> : ""}
-                      </span>
-                    )}
-                    {g.oldest_overdue_days > 0 && <span className="block text-[11.5px] text-danger">{tr("governance.vulnerabilities.la_piu_vecchia_scaduta_da", { oldest_overdue_days: g.oldest_overdue_days })}</span>}
-                  </td>
-                  <td className="px-2 py-2 text-right"><Count n={g.open} /></td>
-                  <td className="px-2 py-2 text-right"><Count n={g.overdue} tone="font-semibold text-danger" /></td>
-                  <td className="px-2 py-2 text-right"><Count n={g.soon} tone="font-semibold text-flag" /></td>
-                  {!narrow && <td className="px-2 py-2 text-right"><Count n={g.critical} /></td>}
-                  {!narrow && kind === "app" && <td className="py-2 pl-2 text-right"><Count n={g.exceptions} /></td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
 
 // ---------------------------------------------------------------------
 // Dettaglio di una vulnerabilità
@@ -515,37 +347,6 @@ function BulkBar({ ids, canAct, canSecure, stage, onDone, onClear }: { ids: stri
   );
 }
 
-function AssignDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: (r: { changed: number; skipped: number; notes: string[] }) => void }) {
-  const cfg = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config });
-  const [team, setTeam] = useState("");
-  const [who, setWho] = useState("");
-  const m = useMutation({ mutationFn: () => vulnApi.bulk({ ids, action: "assign", team, assignee: who }), onSuccess: onDone });
-  return (
-    <Dialog title={tr("governance.vulnerabilities.assegna_n", { count: ids.length })} onClose={onClose}>
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.requirements.team")}</span>
-          <Select className="field" value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="">{tr("governance.vulnerabilities.non_cambiare")}</option>
-            <option value="auto">{tr("governance.vulnerabilities.quello_proprietario_dell_applicazione_automatico")}</option>
-            {cfg.data?.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.vulnerabilities.persona")}</span>
-          <Select className="field" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">{tr("governance.vulnerabilities.non_cambiare")}</option>
-            {cfg.data?.members.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </Select>
-          <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.una_vulnerabilita_aperta_a_cui")}</span>
-        </label>
-        <ErrorNote error={m.error} />
-        <div className="flex gap-2"><button className="btn btn-primary" disabled={m.isPending || (!team && !who)}>{tr("governance.vulnerabilities.assegna_3")}</button><button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button></div>
-      </form>
-    </Dialog>
-  );
-}
-
 function NoteDialog({ ids, action, canSecure, onClose, onDone }: { ids: string[]; action: "false_positive" | "resolve" | "reopen"; canSecure: boolean; onClose: () => void; onDone: (r: BulkDone) => void }) {
   const [note, setNote] = useState("");
   const fp = action === "false_positive";
@@ -707,49 +508,34 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 // La pagina
 
 const PAGE = 50;
-const CHIAVE_CRUSCOTTO = "regia.vulnerabilita.cruscotto";
 
-type Vista = "vulnerabilita" | "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti";
-/** Le viste i cui numeri seguono l'ambiente scelto in «Stai guardando». */
-const VISTE_PER_AMBIENTE: Vista[] = ["vulnerabilita", "ambienti"];
+type Vista = "elenco" | "cve" | "correzioni" | "eccezioni" | "campagne" | "operazioni";
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
-type PageSearch = { q?: string; vista?: "cve" | "ambienti" | "correzioni" | "eccezioni" | "operazioni" | "campagne" | "aggiornamenti"; cve?: string; fx?: string; op?: string; cmp?: string };
+type PageSearch = { q?: string; vista?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
 
-/**
- * Le schede: cinque fisse, più «Campagne» solo se ce n'è almeno una. Le viste dell'indirizzo restano
- * tutte valide (link vecchi e altre pagine): «aggiornamenti» è la seconda sezione di «Correzioni in
- * corso», «eccezioni» è la scheda «Decisioni», «operazioni» si apre da un collegamento e non ha scheda.
- */
-type Scheda = Exclude<Vista, "aggiornamenti" | "operazioni">;
-const schedaDi = (v: Vista): Scheda | null => (v === "aggiornamenti" ? "correzioni" : v === "operazioni" ? null : v);
-const SCHEDE: { key: Scheda; label: string }[] = [
-  { key: "vulnerabilita", get label() { return tr("vulnerabilita.schede.vulnerabilita"); } },
-  { key: "cve", get label() { return tr("vulnerabilita.schede.cve"); } },
-  { key: "ambienti", get label() { return tr("vulnerabilita.schede.ambienti"); } },
-  { key: "correzioni", get label() { return tr("vulnerabilita.schede.correzioni"); } },
-  { key: "eccezioni", get label() { return tr("vulnerabilita.schede.decisioni"); } },
-  { key: "campagne", get label() { return tr("vulnerabilita.schede.campagne"); } },
-];
-/** Le due sezioni di «Correzioni in corso»: ognuna è una vista dell'indirizzo. */
-const SEZIONI_CORREZIONI: { key: "correzioni" | "aggiornamenti"; label: string }[] = [
-  { key: "correzioni", get label() { return tr("vulnerabilita.schede.sez_correzioni"); } },
-  { key: "aggiornamenti", get label() { return tr("vulnerabilita.schede.sez_aggiornamenti"); } },
+/** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventi.tsx), che dice che cosa fare. */
+const SCHEDE: { key: Vista; label: string }[] = [
+  { key: "elenco", get label() { return tr("pannelli.vul.vai.elenco"); } },
+  { key: "cve", get label() { return tr("pannelli.vul.vai.cve"); } },
+  { key: "correzioni", get label() { return tr("pannelli.vul.vai.correzioni"); } },
+  { key: "eccezioni", get label() { return tr("pannelli.vul.vai.eccezioni"); } },
+  { key: "campagne", get label() { return tr("pannelli.vul.vai.campagne"); } },
+  { key: "operazioni", get label() { return tr("pannelli.vul.vai.operazioni"); } },
 ];
 
 export function VulnerabilitiesPage() {
   const narrow = useNarrow();
   const search = useSearch({ strict: false }) as PageSearch;
   const navigate = useNavigate();
-  const view: Vista = search.vista ?? "vulnerabilita";
+  const view: Vista = search.vista ?? "elenco";
   const openCve = search.cve ?? "";
   const openFx = search.fx ?? "";
   const openCmp = search.cmp ?? "";
   // La vista, la CVE e la correzione aperte stanno nell'indirizzo: si condividono e tornano con «indietro».
   const go = (v: Vista, open = "") =>
-    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v === "vulnerabilita" ? undefined : v, cve: v === "cve" && open ? open : undefined, fx: v === "correzioni" && open ? open : undefined, op: v === "operazioni" && open ? open : undefined, cmp: v === "campagne" && open ? open : undefined } });
-  const setView = (v: Vista) => { if (v !== view) go(v, v === "cve" ? openCve : v === "correzioni" ? openFx : v === "operazioni" ? (search.op ?? "") : v === "campagne" ? openCmp : ""); };
+    navigate({ to: "/devsecops/vulnerabilita", search: { q: search.q, vista: v, cve: v === "cve" && open ? open : undefined, fx: v === "correzioni" && open ? open : undefined, op: v === "operazioni" && open ? open : undefined, cmp: v === "campagne" && open ? open : undefined } });
+  const setView = (v: Vista) => { if (v !== view) go(v); };
   const [fixStage, setFixStage] = useState<FixStage>("open");
-  const toFixes = (s: FixStage) => { setFixStage(s); setView("correzioni"); };
   // L'ambiente guardato: ricordato per la sessione, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
   const { env, setEnv, envs } = useAmbiente();
   const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
@@ -772,237 +558,111 @@ export function VulnerabilitiesPage() {
   const [sort, setSort] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [sel, setSel] = useState<string[]>([]);
-  // Le «da correggere» si leggono per vulnerabilità o raggruppate per rimedio (l'intervento che le chiude).
-  const [raggruppa, setRaggruppa] = useState<"vulnerabilita" | "rimedio">("vulnerabilita");
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  // Il cruscotto (indicatori secondari e grafici) è chiuso in partenza; la scelta resta nel browser.
-  const [dashOpen, setDashOpen] = useState(() => {
-    try { return localStorage.getItem(CHIAVE_CRUSCOTTO) === "1"; } catch { return false; }
-  });
-  const toggleDash = () => setDashOpen((v) => {
-    try { localStorage.setItem(CHIAVE_CRUSCOTTO, v ? "0" : "1"); } catch { /* memoria del browser non disponibile */ }
-    return !v;
-  });
   useEffect(() => {
     const t = setTimeout(() => setText(typed), 300);
     return () => clearTimeout(t);
   }, [typed]);
   const base: Filters = { team, application: app, severity: sevs.join(","), q: text, mine, origin: origine };
-  // Il cruscotto e l'elenco seguono l'ambiente scelto; le altre viste restano sulla produzione.
   const dashF: Filters = { ...base, env };
+  // Il cruscotto del server dà le scelte dei filtri, i permessi e i giorni della scadenza vicina.
   const dash = useQuery({ queryKey: ["vuln", "dashboard", dashF], queryFn: () => vulnApi.dashboard(dashF), placeholderData: keepPreviousData });
-  const listF: Filters = { ...dashF, kev, stage: stage === "closed" ? "closed" : stage, due: stage === "open" ? due : "", sort, limit };
-  const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData });
+  const listF: Filters = { ...dashF, kev, stage, due: stage === "open" ? due : "", sort, limit };
+  const list = useQuery({ queryKey: ["vuln", "items", listF], queryFn: () => vulnApi.items(listF), placeholderData: keepPreviousData, enabled: view === "elenco" });
   const d: Dashboard | undefined = dash.data;
   const soon = d?.kpis.soon_days ?? 7;
   useEffect(() => setLimit(PAGE), [team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
   useEffect(() => setSel([]), [team, app, sevs, text, mine, kev, origine, stage, due, sort, env]);
   const items = list.data?.items ?? [];
-  const perRimedio = raggruppa === "rimedio" && stage === "open";
   // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
   const righe = useMemo(() => accorpaStessaCVE(items), [items]);
   const toggleGruppo = (ids: string[]) => setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
   const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== origineBase);
-  const pickGroup = (kind: "team" | "app", g: Group) => {
-    if (kind === "team") setTeam((t) => (t === (g.id || "none") ? "" : g.id || "none"));
-    else setApp((a) => (a === g.id ? "" : g.id));
-    if (view === "eccezioni") setView("vulnerabilita");
-  };
-  const toList = (s: StageTab, dd: string) => { setView("vulnerabilita"); setStage(s); setDue(dd); };
-  // Dalla vista «Per ambiente»: l'elenco di un ambiente, o di un team in un ambiente (id vuoto: senza team).
-  const toEnvList = (e: string) => { setEnv(e); toList("open", ""); };
-  const toCell = (teamId: string, e: string) => { setTeam(teamId || "none"); toEnvList(e); };
-  const k = d?.kpis;
-  const verso = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-  const toDebts = () => { setView("correzioni"); verso("override-da-togliere"); };
-  const toUntriaged = () => { setCveStage("untriaged"); setView("cve"); };
-  const toOwnerless = () => { if (!dashOpen) toggleDash(); verso("senza-padrone"); };
-  const richiami = [
-    { key: "senza-triage", n: k?.untriaged ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.senza_triage", { count: n }), onClick: toUntriaged },
-    { key: "da-firmare", n: d?.fixes?.pending ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.da_firmare", { count: n }), onClick: () => toFixes("pending") },
-    { key: "override", n: d?.fixes?.override_debts ?? 0, label: (n: number) => tr("accordatura3.vulnerabilita.cruscotto.override", { count: n }), onClick: toDebts },
-  ].filter((r) => r.n > 0).map((r) => ({ key: r.key, label: r.label(r.n), onClick: r.onClick }));
-  const sevName = useMemo(() => SEVERITIES.map((s) => ({ key: s, label: SEV_NAME[s] })), []);
-  // «Campagne» compare solo se ne esiste almeno una (aperta o chiusa), o se la si sta già guardando.
-  const campagne = useQuery({ queryKey: ["vuln-campaigns", "list", "all"], queryFn: () => campaignApi.campaigns("all") });
-  const conCampagne = (campagne.data?.items.length ?? 0) > 0 || view === "campagne";
-  const scheda = schedaDi(view);
-  const schede = SCHEDE.filter((s) => s.key !== "campagne" || conCampagne);
+  const conFiltri = view === "elenco" || view === "cve";
   return (
     <>
-      <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={tr("governance.vulnerabilities.vulnerabilita")} actions={
-        <>
-          <Link to="/devsecops/vulnerabilita/prepara" className="btn no-underline" data-testid="vai-prepara">{tr("prepara.link")}</Link>
-          <Link to="/devsecops" className="btn no-underline">{tr("governance.vulnerabilities.pannello_devsecops")}</Link>
-          {d?.can_configure && <Link to="/configurazione/vulnerabilita" className="btn no-underline">{tr("governance.vulnerabilities.politica_e_sla")}</Link>}
-        </>
-      } />
+      <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={SCHEDE.find((s) => s.key === view)?.label ?? ""} />
       <DevsecopsTabs />
-      <div className="flex max-w-[1400px] flex-col gap-7 px-4 pb-24 md:px-7">
-        <p className="m-0 max-w-3xl text-muted max-md:hidden">{tr("governance.vulnerabilities.le_vulnerabilita_che_le_pipeline")}</p>
-        {/* Il cruscotto è lungo: chi viene per l'elenco ci salta senza scorrere. */}
+      <div className="flex max-w-[1400px] flex-col gap-5 px-4 pt-5 pb-24 md:px-7">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <a href="#vulnerabilita-schede" className="text-[12.5px] text-accent underline" data-testid="vai-elenco">{tr("vulnerabilita.schede.vai_elenco")}</a>
+          <Link to="/devsecops/vulnerabilita" data-testid="torna-interventi">{tr("pannelli.vul.torna")}</Link>
           {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
-          {d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
+          {view === "elenco" && d?.can_secure && <NuovoRilievo onDone={(r) => setMsg(tr("rilievi.registrato", { code: r.cve }))} />}
         </div>
+        <nav aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-1.5" data-testid="vulnerabilita-viste">
+          {SCHEDE.map(({ key, label }) => (
+            <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
+              className={`cursor-pointer border px-2.5 py-1 text-[13.5px] max-md:min-h-[44px] ${view === key ? "border-fg bg-fg font-semibold text-bg" : "border-hair bg-transparent text-fg hover:bg-sel"}`}>
+              {label}
+            </button>
+          ))}
+        </nav>
         <ErrorNote error={dash.error} />
 
-        {/* L'ambiente guardato sta fuori dal pannello dei filtri: sul telefono è la prima cosa. */}
-        <div className="flex flex-col gap-1.5 border-l-2 border-accent pl-3 max-md:order-first md:flex-row md:flex-wrap md:items-center md:gap-x-5">
-          <AmbienteScelto env={env} setEnv={setEnv} envs={envs} />
-          <p className="m-0 text-[12.5px]" data-testid="numeri-di" aria-live="polite">
-            <span className="font-semibold">
-              {env === ALL_ENVS ? tr("ambienti.vuln.numeri_di_tutti") : envProd ? tr("ambienti.vuln.numeri_di_prod", { env }) : tr("ambienti.vuln.numeri_di", { env })}
-            </span>
-            <span className="text-muted">
-              {" · "}
-              {!VISTE_PER_AMBIENTE.includes(view) ? tr("ambienti.vuln.vista_non_segue") : env === ALL_ENVS ? tr("ambienti.vuln.spiega_tutti") : tr("ambienti.vuln.spiega_env", { env })}
-            </span>
-          </p>
-        </div>
-
-        {/* Sul telefono i filtri stanno dietro un pulsante e vengono dopo gli indicatori. */}
-        <button type="button" className="btn max-md:order-[-5] min-h-[44px] justify-center self-start md:hidden" aria-expanded={showFilters} aria-controls="filtri-vulnerabilita" onClick={() => setShowFilters((v) => !v)}>{tr("governance.vulnerabilities.filtri")}{filtered ? tr("governance.vulnerabilities.attivi") : ""}
-        </button>
-        <section id="filtri-vulnerabilita" aria-label={tr("governance.vulnerabilities.filtri")} className={`${showFilters ? "flex" : "max-md:hidden md:flex"} flex-col gap-2.5 border-b border-hair pb-4 max-md:order-[-4]`}>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
-            <label className="flex flex-col gap-1">
-              <span className="label text-muted">{tr("governance.requirements.team")}</span>
-              <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
-                <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
-                <option value="none">{tr("governance.vulnerabilities.senza_team")}</option>
-                {d?.filters.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </Select>
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="label text-muted">{tr("governance.requirements.applicazione")}</span>
-              <Select className="field py-1.5" value={app} onChange={(e) => setApp(e.target.value)}>
-                <option value="">{tr("governance.vulnerabilities.tutte_le_applicazioni")}</option>
-                {d?.filters.applications.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </Select>
-            </label>
-            <FiltroOrigine origine={origine} setOrigine={setOrigine} />
-            <label className="flex flex-col gap-1">
-              <span className="label text-muted">{tr("governance.risks.cerca")}</span>
-              <input className="field py-1.5" type="search" placeholder={tr("governance.vulnerabilities.cve_pacchetto_servizio")} value={typed} onChange={(e) => setTyped(e.target.value)} />
-            </label>
-            <div className="flex flex-col justify-end gap-1.5 pb-1 text-[13px]">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="size-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />{tr("governance.vulnerabilities.solo_quelle_assegnate_a_me")}</label>
-              <label className="flex items-center gap-2" title={tr("vulnerabilita.kev.title")}>
-                <input type="checkbox" className="size-4" checked={kev} onChange={(e) => setKev(e.target.checked)} />{tr("vulnerabilita.filtro.solo_sfruttate")}</label>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr("governance.vulnerabilities.gravita")}>
-            <span className="label text-muted">{tr("governance.vulnerabilities.gravita")}</span>
-            {sevName.map((s) => {
-              const on = sevs.includes(s.key);
-              return (
-                <button key={s.key} type="button" aria-pressed={on} onClick={() => setSevs((v) => (on ? v.filter((x) => x !== s.key) : [...v, s.key]))}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-1 text-[12.5px] font-semibold ${on ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
-                  <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK[s.key]}`} />
-                  {s.label}
-                </button>
-              );
-            })}
-            {filtered && (
-              <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); setOrigine(origineBase); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
-            )}
-          </div>
-        </section>
-
-        {k && (
-          <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-2 gap-3 max-md:order-first md:grid-cols-3 lg:grid-cols-6">
-            <Kpi i={0} label={tr("governance.vulnerabilities.da_correggere_2")} value={k.open} note={<>{tr(filtered || (env !== ALL_ENVS && !envProd) ? "governance.vulnerabilities.critiche_di_cui_in_produzione" : "governance.vulnerabilities.critiche_di_cui_sulla_versione", { critical_open: k.critical_open, p: k.critical_prod ?? 0 })}</>} onClick={() => toList("open", "")} active={view === "vulnerabilita" && stage === "open" && due === ""} />
-            <Kpi i={1} className="max-md:order-first" label={tr("governance.vulnerabilities.oltre_la_scadenza_2")} value={k.overdue} tone={k.overdue > 0 ? "text-danger" : "text-muted"} note={k.no_sla > 0 ? tr("governance.vulnerabilities.senza_sla", { no_sla: k.no_sla }) : tr("governance.vulnerabilities.rispetto_allo_sla")}
-              onClick={() => toList("open", "overdue")} active={view === "vulnerabilita" && stage === "open" && due === "overdue"} />
-            <Kpi i={2} label={tr("governance.vulnerabilities.in_scadenza_giorni", { soon_days: k.soon_days })} value={k.soon} tone={k.soon > 0 ? "text-flag" : "text-muted"}
-              onClick={() => toList("open", "soon")} active={view === "vulnerabilita" && stage === "open" && due === "soon"} />
-            <Kpi i={3} label={tr("governance.vulnerabilities.eccezioni_in_vigore")} value={k.exceptions} note={k.exceptions_pending > 0 ? tr("governance.vulnerabilities.in_approvazione_2", { exceptions_pending: k.exceptions_pending }) : tr("governance.vulnerabilities.nessuna_in_attesa")} onClick={() => setView("eccezioni")} active={view === "eccezioni"} />
-            <Kpi i={4} label={tr("governance.vulnerabilities.tempo_di_correzione")} value={k.mttr_days == null ? "—" : tr("governance.vulnerabilities.gg", { days: num(k.mttr_days, 0) })} note={tr("governance.vulnerabilities.chiuse_in_30_giorni", { count: k.resolved_30d })} />
-            <Kpi i={5} label={tr("vulnerabilita.kpi.kev")} title={tr("vulnerabilita.kev.title")} value={k.kev_open ?? 0} tone={(k.kev_open ?? 0) > 0 ? "text-danger" : "text-muted"} note={tr("vulnerabilita.kpi.kev_nota")}
-              onClick={() => { if (kev && view === "vulnerabilita") setKev(false); else { setKev(true); toList("open", ""); } }} active={kev && view === "vulnerabilita"} />
-          </section>
-        )}
-
-        {origine === "internal" && (d?.third_party?.open ?? 0) > 0 && (
-          <p className="text-[12.5px] text-muted max-md:order-first" data-testid="riga-terze-parti">
-            {tr("ambienti.origine.terze_riga", { open: d?.third_party?.open ?? 0, critical: d?.third_party?.critical ?? 0, high: d?.third_party?.high ?? 0 })}{" "}
-            <button type="button" className="underline hover:text-fg" onClick={() => setOrigine("third_party")}>{tr("ambienti.origine.mostra")}</button>
-          </p>
-        )}
-
-        {k && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 max-md:order-[-3]" data-testid="barra-cruscotto">
-            <button type="button" className="btn py-1.5" aria-expanded={dashOpen} aria-controls="cruscotto-vulnerabilita" onClick={toggleDash}>
-              {dashOpen ? tr("accordatura3.vulnerabilita.cruscotto.nascondi") : tr("accordatura3.vulnerabilita.cruscotto.mostra")}
+        {conFiltri && (
+          <>
+            {/* Sul telefono i filtri stanno dietro un pulsante. */}
+            <button type="button" className="btn min-h-[44px] justify-center self-start md:hidden" aria-expanded={showFilters} aria-controls="filtri-vulnerabilita" onClick={() => setShowFilters((v) => !v)}>{tr("governance.vulnerabilities.filtri")}{filtered ? tr("governance.vulnerabilities.attivi") : ""}
             </button>
-            {richiami.length > 0 && (
-              <ul className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-[12.5px]" aria-label={tr("accordatura3.vulnerabilita.cruscotto.richiami")}>
-                {richiami.map((r) => (
-                  <li key={r.key} className="tabular">
-                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-flag underline" onClick={r.onClick}>{r.label}</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {d && k && dashOpen && (
-          <div id="cruscotto-vulnerabilita" className="flex flex-col gap-7 max-md:order-[-2]" role="region" aria-label={tr("accordatura3.vulnerabilita.cruscotto.titolo")}>
-            <section aria-label={tr("accordatura3.vulnerabilita.cruscotto.titolo")} className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-            <Kpi i={6} label={tr("vulnerabilita.kpi.untriaged")} value={k.untriaged ?? 0} tone={(k.untriaged ?? 0) > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.kpi.untriaged_nota")}
-              onClick={toUntriaged} active={view === "cve" && cveStage === "untriaged"} />
-            <Kpi i={7} label={tr("vulnerabilita.kpi.ownerless")} value={k.ownerless ?? 0} tone={(k.ownerless ?? 0) > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.kpi.ownerless_nota")}
-              onClick={(d?.ownerless?.length ?? 0) > 0 ? toOwnerless : undefined} />
-            <Kpi i={8} label={tr("vulnerabilita.kpi.not_affected")} value={k.not_affected ?? 0} tone={(k.not_affected ?? 0) > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.kpi.not_affected_nota")}
-              onClick={() => { setCveStage(""); setView("cve"); }} active={view === "cve" && cveStage === ""} />
-            {d?.fixes && (
-              <>
-                <Kpi i={9} label={tr("vulnerabilita.fx.kpi.pending")} value={d.fixes.pending} tone={d.fixes.pending > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.fx.kpi.pending_nota")}
-                  onClick={() => toFixes("pending")} active={view === "correzioni" && fixStage === "pending"} />
-                <Kpi i={10} label={tr("vulnerabilita.fx.kpi.withdrawn")} value={d.fixes.withdrawn} tone={d.fixes.withdrawn > 0 ? "text-fg" : "text-muted"} note={tr("vulnerabilita.fx.kpi.withdrawn_nota", { count: d.fixes.total })}
-                  onClick={() => toFixes("withdrawn")} active={view === "correzioni" && fixStage === "withdrawn"} />
-                <Kpi i={11} label={tr("vulnerabilita.fx.kpi.debts")} value={d.fixes.override_debts} tone={d.fixes.override_debts > 0 ? "text-flag" : "text-muted"} note={tr("vulnerabilita.fx.kpi.debts_nota")}
-                  onClick={toDebts} />
-              </>
-            )}
+            <section id="filtri-vulnerabilita" aria-label={tr("governance.vulnerabilities.filtri")} className={`${showFilters ? "flex" : "max-md:hidden md:flex"} flex-col gap-2.5 border-b border-hair pb-4`}>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
+                <label className="flex flex-col gap-1">
+                  <span className="label text-muted">{tr("governance.requirements.team")}</span>
+                  <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
+                    <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
+                    <option value="none">{tr("governance.vulnerabilities.senza_team")}</option>
+                    {d?.filters.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </Select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="label text-muted">{tr("governance.requirements.applicazione")}</span>
+                  <Select className="field py-1.5" value={app} onChange={(e) => setApp(e.target.value)}>
+                    <option value="">{tr("governance.vulnerabilities.tutte_le_applicazioni")}</option>
+                    {d?.filters.applications.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </Select>
+                </label>
+                <FiltroOrigine origine={origine} setOrigine={setOrigine} />
+                <label className="flex flex-col gap-1">
+                  <span className="label text-muted">{tr("governance.risks.cerca")}</span>
+                  <input className="field py-1.5" type="search" placeholder={tr("governance.vulnerabilities.cve_pacchetto_servizio")} value={typed} onChange={(e) => setTyped(e.target.value)} />
+                </label>
+                <div className="flex flex-col justify-end gap-1.5 pb-1 text-[13px]">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" className="size-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />{tr("governance.vulnerabilities.solo_quelle_assegnate_a_me")}</label>
+                  <label className="flex items-center gap-2" title={tr("vulnerabilita.kev.title")}>
+                    <input type="checkbox" className="size-4" checked={kev} onChange={(e) => setKev(e.target.checked)} />{tr("vulnerabilita.filtro.solo_sfruttate")}</label>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr("governance.vulnerabilities.gravita")}>
+                <span className="label text-muted">{tr("governance.vulnerabilities.gravita")}</span>
+                {SEVERITIES.map((key) => ({ key, label: SEV_NAME[key] })).map((s) => {
+                  const on = sevs.includes(s.key);
+                  return (
+                    <button key={s.key} type="button" aria-pressed={on} onClick={() => setSevs((v) => (on ? v.filter((x) => x !== s.key) : [...v, s.key]))}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-1 text-[12.5px] font-semibold ${on ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
+                      <span aria-hidden="true" className={`inline-block size-2.5 ${SEV_MARK[s.key]}`} />
+                      {s.label}
+                    </button>
+                  );
+                })}
+                {filtered && (
+                  <button type="button" className="ml-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => { setTeam(""); setApp(""); setSevs([]); setTyped(""); setMine(false); setKev(false); setOrigine(origineBase); }}>{tr("governance.vulnerabilities.azzera_i_filtri")}</button>
+                )}
+              </div>
+              {view === "elenco" && (
+                <div className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
+                  <AmbienteScelto env={env} setEnv={setEnv} envs={envs} />
+                  <p className="m-0 text-[12.5px] text-muted" data-testid="numeri-di" aria-live="polite">
+                    {env === ALL_ENVS ? tr("ambienti.vuln.numeri_di_tutti") : envProd ? tr("ambienti.vuln.numeri_di_prod", { env }) : tr("ambienti.vuln.numeri_di", { env })}
+                  </p>
+                </div>
+              )}
             </section>
-            <div className="grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-2">
-            <AgingChart rows={d.aging} />
-            <TrendChart points={d.trend} />
-            <GroupTable title={tr("governance.vulnerabilities.per_team")} rows={d.teams} kind="team" narrow={narrow} onPick={(g) => pickGroup("team", g)} active={team} />
-            <GroupTable title={tr("governance.vulnerabilities.per_applicazione")} rows={d.applications} kind="app" narrow={narrow} onPick={(g) => pickGroup("app", g)} active={app} />
-            {(d.ownerless?.length ?? 0) > 0 && (
-              <GroupTable id="senza-padrone" title={tr("vulnerabilita.padrone.titolo")} intro={tr("vulnerabilita.padrone.spiega")} hint={tr("vulnerabilita.padrone.tocca")}
-                rows={d.ownerless ?? []} kind="app" narrow={narrow} onPick={(g) => g.key && navigate({ to: "/e/$key", params: { key: g.key } })} />
-            )}
-            {d.phases && <TempoPerFase all={d.phases} teams={d.phase_teams ?? []} days={d.phase_days ?? 90} />}
-          </div>
-          </div>
+          </>
         )}
-
-        {/* La riga delle schede; «Tutte le operazioni» sta a destra, fuori dalla tablist. */}
-        <div id="vulnerabilita-schede" className="flex scroll-mt-16 flex-wrap items-end justify-between gap-x-4 border-b-2 border-rule md:sticky md:top-0 md:z-20 md:bg-bg">
-          <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex flex-wrap gap-x-1">
-            {schede.map(({ key, label }) => (
-              <button key={key} role="tab" aria-selected={scheda === key} type="button" onClick={() => { if (scheda !== key) setView(key); }}
-                className={`-mb-0.5 cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13.5px] font-semibold ${scheda === key ? "border-accent text-accent" : "border-transparent text-muted"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {view !== "operazioni" && (
-            <button type="button" className="cursor-pointer border-0 bg-transparent px-1 py-2 text-[12.5px] text-muted underline hover:text-fg" onClick={() => setView("operazioni")} data-testid="vai-operazioni">
-              {tr("vulnerabilita.schede.tutte_operazioni")}
-            </button>
-          )}
-        </div>
 
         {view === "eccezioni" && (
           <div className="flex flex-col gap-8">
@@ -1011,47 +671,15 @@ export function VulnerabilitiesPage() {
             <StatementsRegistry />
           </div>
         )}
-
-        {(view === "correzioni" || view === "aggiornamenti") && (
-          <div className="flex flex-col gap-3" data-testid="correzioni-in-corso">
-            <div role="group" aria-label={tr("vulnerabilita.schede.sezione")} className="flex flex-wrap gap-1">
-              {SEZIONI_CORREZIONI.map((t) => (
-                <button key={t.key} type="button" aria-pressed={view === t.key} onClick={() => setView(t.key)}
-                  className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${view === t.key ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilita.schede.correzioni_spiega")}</p>
-            {view === "correzioni" ? (
-              <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />
-            ) : (
-              <AggiornamentiDipendenze application={app} />
-            )}
-          </div>
-        )}
-
-        {view === "operazioni" && (
-          <div className="flex flex-col gap-3">
-            <SectionTitle aside={
-              <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] text-muted underline hover:text-fg" onClick={() => setView("vulnerabilita")}>
-                {tr("vulnerabilita.schede.torna")}
-              </button>
-            }>{tr("vulnerabilita.schede.operazioni_titolo")}</SectionTitle>
-            <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />
-          </div>
-        )}
+        {view === "correzioni" && <Correzioni base={{ application: app, q: text }} stage={fixStage} setStage={setFixStage} openFx={openFx} onOpen={(fx) => go("correzioni", fx)} />}
+        {view === "operazioni" && <Operazioni base={{ application: app, q: text }} openOp={search.op ?? ""} onOpen={(op) => go("operazioni", op)} />}
         {view === "campagne" && <Campagne openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
-        {view === "ambienti" && (
-          <PerAmbiente filtri={{ team, application: app, severity: sevs.join(","), q: text, mine, kev, origin: origine }} env={env} narrow={narrow} onCella={toCell} onAmbiente={toEnvList} />
-        )}
-
         {view === "cve" && (
           <PerCVE base={{ ...base, kev }} stage={cveStage} setStage={setCveStage} due={cveDue} setDue={setCveDue} sort={cveSort} setSort={setCveSort}
             soon={soon} openCve={openCve} onOpen={(c) => go("cve", c)} />
         )}
 
-        {view === "vulnerabilita" && (
+        {view === "elenco" && (
           <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.elenco_delle_vulnerabilita")}>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div role="group" aria-label={tr("governance.vulnerabilities.stadio")} className="flex flex-wrap gap-1">
@@ -1063,16 +691,6 @@ export function VulnerabilitiesPage() {
                 ))}
               </div>
               {stage === "open" && (
-                <div role="group" aria-label={tr("rimedi.raggruppa.titolo")} className="flex flex-wrap gap-1" data-testid="raggruppa">
-                  {(["vulnerabilita", "rimedio"] as const).map((g) => (
-                    <button key={g} type="button" aria-pressed={raggruppa === g} onClick={() => setRaggruppa(g)}
-                      className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${raggruppa === g ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}>
-                      {g === "rimedio" ? tr("rimedi.raggruppa.per_rimedio") : tr("rimedi.raggruppa.per_vulnerabilita")}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {stage === "open" && !perRimedio && (
                 <label className="flex items-center gap-2 text-[12.5px]">
                   <span className="label text-muted">{tr("governance.requirements.scadenza")}</span>
                   <Select className="field w-auto py-1" value={due} onChange={(e) => setDue(e.target.value)}>
@@ -1083,7 +701,7 @@ export function VulnerabilitiesPage() {
                   </Select>
                 </label>
               )}
-              {!perRimedio && <label className="flex items-center gap-2 text-[12.5px]">
+              <label className="flex items-center gap-2 text-[12.5px]">
                 <span className="label text-muted">{tr("governance.vulnerabilities.ordina")}</span>
                 <Select className="field w-auto py-1" value={sort} onChange={(e) => setSort(e.target.value)}>
                   <option value="">{tr("governance.vulnerabilities.per_scadenza")}</option>
@@ -1091,11 +709,9 @@ export function VulnerabilitiesPage() {
                   <option value="age">{tr("governance.vulnerabilities.per_anzianita")}</option>
                   <option value="application">{tr("governance.vulnerabilities.per_applicazione_2")}</option>
                 </Select>
-              </label>}
-              <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data && !perRimedio ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.total }) : ""}</span>
+              </label>
+              <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.total }) : ""}</span>
             </div>
-            {perRimedio && <Rimedi filtri={{ ...dashF, kev }} />}
-            {!perRimedio && <>
             <ErrorNote error={list.error} />
             {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
             {/* Chi vede le vulnerabilità senza poterle prendere in carico: chi lo fa e a chi chiedere il ruolo. */}
@@ -1120,11 +736,10 @@ export function VulnerabilitiesPage() {
             {list.data && list.data.total > items.length && (
               <button type="button" className="btn self-start" onClick={() => setLimit((l) => l + PAGE)}>{tr("governance.vulnerabilities.mostra_altre", { p: list.data.total - items.length })}</button>
             )}
-            </>}
           </section>
         )}
       </div>
-      <BulkBar ids={view === "vulnerabilita" ? sel : []} canAct={!!d?.can_act} canSecure={!!d?.can_secure} stage={stage} onClear={() => setSel([])} onDone={(m) => { setMsg(m); setSel([]); }} />
+      <BulkBar ids={view === "elenco" ? sel : []} canAct={!!d?.can_act} canSecure={!!d?.can_secure} stage={stage} onClear={() => setSel([])} onDone={(m) => { setMsg(m); setSel([]); }} />
     </>
   );
 }

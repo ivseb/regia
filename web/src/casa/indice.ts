@@ -72,6 +72,7 @@ const DEFS: Def[] = [
   { id: "rates", goal: "finance", to: "/finanza", search: { tab: "tariffe" }, perms: ["finance.read"], editPerms: ["finance.write"] },
   { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
   { id: "dsoSettings", goal: "devsecops", to: "/configurazione/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
+  { id: "collegamenti", goal: "devsecops", to: "/configurazione/collegamenti", perms: ["devsecops.admin", "tenant.admin"], title: "pannelli.col.titolo", description: "pannelli.col.indice.d", keywords: "pannelli.col.indice.k" },
   { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.gate.k" },
   { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.vulns.k" },
   // «Prepara le vulnerabilità»: la lista di controllo per applicazione (collegamento, scansioni, azioni, Renovate).

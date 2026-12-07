@@ -300,7 +300,7 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
     <section className="flex min-w-0 flex-col gap-3" aria-label={tr("rilascio.sicurezza.titolo")} data-testid="sicurezza-versione">
       <SectionTitle
         aside={
-          <Link to="/devsecops/vulnerabilita" search={{ q: s.service }} className="text-[12.5px]" data-testid="sicurezza-versione-link">
+          <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: s.service }} className="text-[12.5px]" data-testid="sicurezza-versione-link">
             {tr("rilascio.sicurezza.vedi_vulnerabilita", { servizio: s.service })}
           </Link>
         }

@@ -3,7 +3,7 @@
 // gli SHA da approvare, i limiti validi. Le chiamate all'API stanno in vulnOpsApi.ts.
 // Niente import: le prove (web/test/vulnOps.test.ts) le usano così come sono.
 
-export type OpKind = "rescan" | "prepare_fix" | "renovate";
+export type OpKind = "rescan" | "prepare_fix" | "renovate" | "rerun" | "rebuild_image" | "close_update" | "merge_update" | "prepare_release" | "remove_environment";
 export type OpStatus = "checking" | "running" | "succeeded" | "failed" | "blocked" | "rejected";
 export type OpGroup = "active" | "succeeded" | "failed" | "stopped";
 /** Lo stato di un'azione per un servizio, come lo dice il server (GET …/ops/availability). */
@@ -11,7 +11,7 @@ export type OpAvailability = "ready" | "none" | "read_only" | "unapproved" | "bl
 /** Lo stato di un'azione del catalogo. */
 export type ActionState = "ready" | "read_only" | "unapproved" | "blocked" | "disabled";
 
-export const OP_KINDS: OpKind[] = ["rescan", "prepare_fix", "renovate"];
+export const OP_KINDS: OpKind[] = ["rescan", "prepare_fix", "renovate", "rerun", "rebuild_image", "close_update", "merge_update", "prepare_release", "remove_environment"];
 
 /** Il gruppo di uno stato, come i filtri della cronologia: in corso, riuscite, fallite, fermate. */
 export function gruppoStato(s: string): OpGroup {

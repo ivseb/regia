@@ -4,7 +4,7 @@
 // - Matrice: l'editor; Versioni: lo storico con le differenze leggibili;
 // - Adozione: i template che Regia propone ai repository (sezione «adoption» del profilo).
 import { Select } from "../select";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
@@ -34,11 +34,14 @@ import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 
-export type PolicyTab = "matrice" | "versioni" | "adozione";
+export type PolicyTab = "matrice" | "versioni" | "adozione" | "aderenza";
+// Caricata a parte: PipelineAdherence importa da qui.
+const Aderenza = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.Aderenza })));
 const TABS: { key: PolicyTab; label: string }[] = [
   { key: "matrice", get label() { return tr("governance.risks.matrice"); } },
   { key: "versioni", get label() { return tr("governance.compliance.versioni"); } },
   { key: "adozione", get label() { return tr("governance.pipelinepolicy.adozione"); } },
+  { key: "aderenza", get label() { return tr("pannelli.col.chi_segue"); } },
 ];
 const crit = (): [string, string][] => [["low", tr("governance.pipelinepolicy.bassa")], ["medium", tr("governance.pipelinepolicy.media")], ["high", tr("governance.pipelinepolicy.alta")], ["critical", tr("governance.pipelinepolicy.critica")]];
 
@@ -191,7 +194,6 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
       <PageHeader
         path={crumbs("configuration", "devsecops", "policy")}
         title={tr("governance.pipelinepolicy.politica_della_pipeline")}
-        actions={<Link to="/devsecops/aderenza" className="btn no-underline">{tr("governance.pipelinepolicy.vedi_l_aderenza")}</Link>}
       />
       <div role="tablist" aria-label={tr("governance.compliance.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
         {TABS.map((t) => (
@@ -213,6 +215,7 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
         {st.data && tab === "matrice" && <MatrixTab state={st.data} fromVersion={from} />}
         {st.data && tab === "versioni" && <VersionsTab state={st.data} />}
         {st.data && tab === "adozione" && <AdoptionTab state={st.data} />}
+        {tab === "aderenza" && <Suspense fallback={null}><Aderenza /></Suspense>}
       </div>
     </>
   );

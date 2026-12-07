@@ -144,12 +144,6 @@ export default {
   "vulnerabilita.fx.debito.giorni": { one: "{count} day", other: "{count} days" },
 
   // Dashboard indicators.
-  "vulnerabilita.fx.kpi.pending": "Fixes to sign off",
-  "vulnerabilita.fx.kpi.pending_nota": "yellow and red, the release waits",
-  "vulnerabilita.fx.kpi.withdrawn": "Withdrawn fixes",
-  "vulnerabilita.fx.kpi.withdrawn_nota": { one: "in 90 days, out of {count} fix", other: "in 90 days, out of {count} fixes" },
-  "vulnerabilita.fx.kpi.debts": "Overrides to remove",
-  "vulnerabilita.fx.kpi.debts_nota": "forced dependencies in the main branch",
 
   // Policy (Settings › Vulnerabilities).
   "vulnerabilita.fx.politica.titolo": "Fixes: when a sign-off is needed",

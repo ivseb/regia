@@ -144,12 +144,6 @@ export default {
   "vulnerabilita.fx.debito.giorni": { one: "{count} giorno", other: "{count} giorni" },
 
   // Indicatori del cruscotto.
-  "vulnerabilita.fx.kpi.pending": "Correzioni da firmare",
-  "vulnerabilita.fx.kpi.pending_nota": "gialle e rosse, il rilascio aspetta",
-  "vulnerabilita.fx.kpi.withdrawn": "Correzioni ritirate",
-  "vulnerabilita.fx.kpi.withdrawn_nota": { one: "in 90 giorni, su {count} correzione", other: "in 90 giorni, su {count} correzioni" },
-  "vulnerabilita.fx.kpi.debts": "Override da togliere",
-  "vulnerabilita.fx.kpi.debts_nota": "forzature nel ramo principale",
 
   // Politica (Configurazione › Vulnerabilità).
   "vulnerabilita.fx.politica.titolo": "Correzioni: quando serve una firma",

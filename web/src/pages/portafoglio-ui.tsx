@@ -1,6 +1,6 @@
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
-// Portafoglio e Governance; «Finanza e budget» con Finanza e Budget; «DevSecOps» con Panoramica,
-// Aderenza, Metriche e Vulnerabilità; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
+// Portafoglio e Governance; «Finanza e budget» con Finanza e Budget; «DevSecOps» con i suoi cinque
+// pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
@@ -12,7 +12,7 @@ import { useT } from "../i18n/react";
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
-/** `labels`: il nome della scheda quando non è quello della voce del menu completo (Panoramica). */
+/** `labels`: il nome della scheda quando non è quello della voce del menu completo (Da decidere). */
 function PageTabs({ paths, label, labels = {} }: { paths: string[]; label: string; labels?: Record<string, string> }) {
   const me = useMe();
   const tn = useTypeNames();
@@ -55,10 +55,10 @@ export function FinanceTabs() {
   return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
-/** Schede di DevSecOps: Panoramica, Applicazioni (dove gira ogni versione), Installazioni, Rilasci, Aderenza della pipeline, Metriche di consegna, Vulnerabilità. */
+/** Schede di DevSecOps: Da decidere, Sviluppo, Rilasci e certificazioni, Ambienti, Vulnerabilità. */
 export function DevsecopsTabs() {
   const t = useT();
-  return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("shell.menu.overview"), "/devsecops/applicazioni": t("ambienti.matrice.scheda") }} />;
+  return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("pannelli.decidere") }} />;
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */

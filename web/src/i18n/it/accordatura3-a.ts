@@ -4,13 +4,6 @@ import type { Source } from "../types";
 
 export default {
   // Cruscotto richiudibile.
-  "accordatura3.vulnerabilita.cruscotto.mostra": "Mostra il cruscotto",
-  "accordatura3.vulnerabilita.cruscotto.nascondi": "Nascondi il cruscotto",
-  "accordatura3.vulnerabilita.cruscotto.titolo": "Cruscotto",
-  "accordatura3.vulnerabilita.cruscotto.richiami": "Da guardare",
-  "accordatura3.vulnerabilita.cruscotto.senza_triage": { one: "{count} senza triage", other: "{count} senza triage" },
-  "accordatura3.vulnerabilita.cruscotto.da_firmare": { one: "{count} correzione da firmare", other: "{count} correzioni da firmare" },
-  "accordatura3.vulnerabilita.cruscotto.override": { one: "{count} override da togliere", other: "{count} override da togliere" },
 
   // Dettaglio di una vulnerabilità.
   "accordatura3.vulnerabilita.dettaglio.azioni": "Azioni su questa vulnerabilità",

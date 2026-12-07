@@ -12,6 +12,4 @@ export default {
   "ambienti.origine.third_party": "Third-party",
   "ambienti.origine.third_party_etichetta": "Third-party",
   "ambienti.origine.etichetta_title": "Third-party software that we run but did not build",
-  "ambienti.origine.terze_riga": "In third-party software: {open} to fix ({critical} critical, {high} high)",
-  "ambienti.origine.mostra": "Show",
 } satisfies Source;

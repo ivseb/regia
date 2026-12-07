@@ -118,7 +118,8 @@ export type EnvConfig = Env & {
 };
 export type EnvPatch = { production?: boolean; ordinal?: number; kind?: EnvKind; ignored?: boolean; aliases?: string[] };
 /** I rami duraturi (glob alla shell); default = valgono quelli predefiniti. */
-export type Branches = { durable_branches: string[]; default: boolean };
+/** branch_days: dopo quanti giorni senza lavoro un ramo esce dal pannello Sviluppo. */
+export type Branches = { durable_branches: string[]; default: boolean; branch_days: number };
 export type ChangeGroup = { change: ChangeRef | null; releases: Release[]; last: string };
 
 export type AppRef = {
@@ -295,7 +296,7 @@ export const dsoApi = {
   saveSettings: (s: Pick<Settings, "production_envs" | "stale_days" | "change_field" | "runtimes">) => call<Settings>("PUT", "/devsecops/config/settings", s),
   updateEnv: (id: string, body: EnvPatch) => call<void>("PATCH", `/devsecops/environments/${q(id)}`, body),
   branches: () => call<Branches>("GET", "/devsecops/config/branches"),
-  saveBranches: (durable_branches: string[]) => call<Branches>("PUT", "/devsecops/config/branches", { durable_branches }),
+  saveBranches: (b: { durable_branches: string[]; branch_days?: number }) => call<Branches>("PUT", "/devsecops/config/branches", b),
   mapService: (id: string, application: string) => call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { application }),
   archiveService: (id: string, archived: boolean, note?: string) =>
     call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { archived, note: note ?? "" }),

@@ -8,7 +8,6 @@ export default {
   "ondata.rilasci.titolo": "Releases",
   "ondata.rilasci.titolo_pianificato": "{nome} (planned)",
   "ondata.rilasci.tutti": "All releases",
-  "ondata.rilasci.da_devsecops": "Releases, from the pipeline and planned, with their items and certification:",
   "ondata.rilasci.pianifica": "Plan a release",
   "ondata.rilasci.elenco": "Release list",
   "ondata.rilasci.conteggio": { one: "{count} release", other: "{count} releases" },
