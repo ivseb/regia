@@ -53,6 +53,7 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/devsecops/environments/{id}", inTenant(s.dsoUpdateEnvironment))
 	mux.HandleFunc("PATCH /api/v1/devsecops/changes/{id}", inTenant(s.dsoUpdateChange))
 	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/installations", inTenant(s.dsoInstallations))
+	mux.HandleFunc("POST /api/v1/devsecops/elements/{ref}/join", inTenant(s.dsoJoinProduct))
 	mux.HandleFunc("POST /api/v1/devsecops/installations", inTenant(s.dsoNewInstallation))
 	mux.HandleFunc("PATCH /api/v1/devsecops/installations/{id}", inTenant(s.dsoUpdateInstallation))
 }
@@ -327,6 +328,16 @@ func (s *Server) dsoUpdateService(w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) dsoInstallations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.Installations(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+func (s *Server) dsoJoinProduct(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.JoinInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.JoinProduct(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in)
 	})
 }
 

@@ -10,4 +10,7 @@ export default {
   "errors.validation.devsecops.vex_revoked": "La dichiarazione è già stata ritirata.",
   "errors.validation.devsecops.vex_security_only": "Una dichiarazione per tutte le applicazioni la scrive solo chi fa sicurezza: scegli un'applicazione del tuo team.",
   "errors.validation.devsecops.vex_not_lead": "Puoi dichiarare solo per le applicazioni del team che guidi; per le altre chiedi a chi fa sicurezza.",
+  "errors.validation.devsecops.join_self": "Non puoi riunire un'applicazione con sé stessa.",
+  "errors.validation.devsecops.join_third_party": "Si riuniscono solo applicazioni di terze parti.",
+  "errors.validation.devsecops.join_confidential": "Le applicazioni da riunire devono avere la stessa riservatezza.",
 } satisfies Source;

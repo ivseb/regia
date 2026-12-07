@@ -212,6 +212,9 @@ export type Application = {
   assets: string[];
   /** internal (sviluppata da noi) o third_party (software di terze parti). */
   origin?: "internal" | "third_party";
+  /** Riunita in un'altra applicazione (lo stesso prodotto): chiave e nome. */
+  joined_into?: string | null;
+  joined_into_title?: string | null;
 };
 /** Modifica di un'applicazione (PATCH): i campi assenti restano; clear svuota RTO, RPO e gli altri. */
 export type ApplicationInput = Partial<{

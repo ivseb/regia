@@ -10,4 +10,7 @@ export default {
   "errors.validation.devsecops.vex_revoked": "The statement has already been withdrawn.",
   "errors.validation.devsecops.vex_security_only": "Only security can write a statement for all applications: choose an application of your team.",
   "errors.validation.devsecops.vex_not_lead": "You can only declare for the applications of the team you lead; for the others ask security.",
+  "errors.validation.devsecops.join_self": "You cannot join an application with itself.",
+  "errors.validation.devsecops.join_third_party": "Only third-party applications can be joined.",
+  "errors.validation.devsecops.join_confidential": "The applications to join must have the same confidentiality.",
 } satisfies Source;

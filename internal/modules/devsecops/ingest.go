@@ -153,6 +153,9 @@ func (s *Service) remap(ctx context.Context, tx pgx.Tx, actor engine.Actor, serv
 		return err
 	}
 	if newApp != "" {
+		if err := unjoin(ctx, tx, actor, newApp); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `insert into component_usages (tenant_id, application_element_id, component_id)
 			select distinct app_tenant(), $2::uuid, sc.component_id from sbom_components sc join sboms b on b.tenant_id = sc.tenant_id and b.id = sc.sbom_id
 			where b.service_id = $1 on conflict do nothing`, serviceID, newApp); err != nil {

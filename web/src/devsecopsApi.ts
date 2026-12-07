@@ -271,9 +271,12 @@ export type TPHighlight = {
   installed_version: string | null;
   fixed_in: string | null;
   kev: boolean;
-  service: string | null;
+  services: string[];
 };
+/** Le applicazioni riunite in un prodotto, o l'anteprima (products.go). */
+export type JoinResult = { applications: { key: string; title: string; services: string[] }[]; statements_lost: number; statements_gained: number };
 export type ThirdPartySheet = {
+  can_join: boolean;
   services: TPService[];
   updates: TPUpdate[];
   fix: { with_fix: TPSplit; without_fix: TPSplit };
@@ -284,6 +287,7 @@ export type ThirdPartySheet = {
 
 export const dsoApi = {
   thirdParty: (ref: string) => call<ThirdPartySheet>("GET", `/devsecops/elements/${q(ref)}/third-party`),
+  join: (ref: string, applications: string[], dry_run: boolean) => call<JoinResult>("POST", `/devsecops/elements/${q(ref)}/join`, { applications, dry_run }),
   panel: (ref: string) => call<Panel>("GET", `/devsecops/elements/${q(ref)}/panel`),
   overview: () => call<Overview>("GET", "/devsecops/overview"),
   service: (id: string) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}`),

@@ -226,7 +226,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                 </td>
                 <td className="px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
                 <td className="px-3 py-2 text-[12.5px]">{a.assets.join(", ") || "—"}</td>
-                <td className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.state}</td>
+                <td className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.joined_into ? <span className="text-muted">{tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}</span> : a.state}</td>
               </tr>
             ))}
             {apps.data?.items.length === 0 && (

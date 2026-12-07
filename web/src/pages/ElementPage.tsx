@@ -69,6 +69,7 @@ const RequirementsSection = lazy(() => import("./Requirements"));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
+const RiunitaIn = lazy(() => import("./devsecops/RiunisciProdotto").then((m) => ({ default: m.RiunitaIn })));
 const SchedaTerzeParti = lazy(() => import("./devsecops/SchedaTerzeParti").then((m) => ({ default: m.SchedaTerzeParti })));
 const ContestoApplicazione = lazy(() => import("./ContestoApplicazione").then((m) => ({ default: m.ContestoApplicazione })));
 const EaSection = lazy(() => import("./ea/EaSection").then((m) => ({ default: m.EaSection })));
@@ -711,7 +712,8 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
       // Software di terze parti: la sua scheda apre la sintesi, prima dei numeri grezzi.
       return (
         <>
-          {detail.application?.origin === "third_party" && moduleOn(me.data, "devsecops") && canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
+          {detail.application?.joined_into && <Suspense fallback={null}><RiunitaIn app={detail.application} /></Suspense>}
+          {detail.application?.origin === "third_party" && !detail.application.joined_into && moduleOn(me.data, "devsecops") && canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <SchedaTerzeParti refKey={key} title={el.title} />
             </Suspense>

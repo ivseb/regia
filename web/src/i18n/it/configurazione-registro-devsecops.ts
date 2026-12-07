@@ -54,6 +54,7 @@ export default {
   "configurazione.audit.action.devsecops.service.map": "Servizio collegato",
   "configurazione.audit.action.devsecops.application.create": "Applicazione creata dall'inventario",
   "configurazione.audit.action.devsecops.application.retire": "Applicazione ritirata dall'inventario",
+  "configurazione.audit.action.devsecops.application.join": "Applicazione riunita in un'altra",
   "configurazione.audit.action.devsecops.application.restore": "Applicazione di nuovo in esercizio",
   "configurazione.audit.action.devsecops.profile.create": "Profilo DevSecOps creato",
   "configurazione.audit.action.devsecops.profile.update": "Profilo DevSecOps modificato",

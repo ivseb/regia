@@ -13,6 +13,7 @@ import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
 import { SevBadge } from "../vulnerabilita/parti";
 import { CercaAggiornamenti, ChiediProposta } from "../vulnerabilita/AzioniRenovate";
 import { ImpattoAggiornamento } from "./ImpattoAggiornamento";
+import { RiunisciProdotto } from "./RiunisciProdotto";
 
 const sum = (s: TPSplit) => s.critical + s.high + s.other;
 
@@ -36,12 +37,23 @@ function Kev() {
 // ---------------------------------------------------------------------
 // 1. Sono aggiornato?
 
+/** «0.14.0 su 2 installazioni, 0.13.0 su 1 installazione»; vuoto se la versione è una sola. */
+function versioniDiverse(services: TPService[]): string {
+  const n = new Map<string, number>();
+  for (const s of services) for (const r of s.running) n.set(r.version, (n.get(r.version) ?? 0) + 1);
+  if (n.size < 2) return "";
+  return [...n].sort((a, b) => b[1] - a[1]).map(([version, count]) => tr("applicazione.prodotto.versione_su", { version, count })).join(", ");
+}
+
 function Versioni({ services }: { services: TPService[] }) {
   const running = services.filter((s) => s.running.length > 0);
   if (running.length === 0) {
     return <p className="m-0 text-muted">{services.length === 0 ? tr("applicazione.terzeparti.aggiornato.nessun_deploy") : tr("applicazione.terzeparti.aggiornato.nessuna_versione")}</p>;
   }
+  const diverse = services.length > 1 ? versioniDiverse(running) : "";
   return (
+    <>
+    {diverse && <p className="m-0 max-w-2xl font-semibold text-flag" data-testid="terzeparti-versioni-diverse">{tr("applicazione.prodotto.versioni_diverse", { elenco: diverse })}</p>}
     <ul className="m-0 flex list-none flex-col p-0">
       {running.map((s) => (
         <li key={s.id} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
@@ -62,6 +74,7 @@ function Versioni({ services }: { services: TPService[] }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -96,11 +109,12 @@ function Aggiornamento({ u, withService }: { u: TPUpdate; withService: boolean }
   );
 }
 
-function Aggiornato({ d }: { d: ThirdPartySheet }) {
+function Aggiornato({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; title: string }) {
   return (
     <section className="flex flex-col gap-3" data-testid="terzeparti-aggiornato">
       <SectionTitle>{tr("applicazione.terzeparti.aggiornato.titolo")}</SectionTitle>
       <Versioni services={d.services} />
+      {d.can_join && d.services.length > 0 && <RiunisciProdotto refKey={refKey} title={title} />}
       <div className="flex flex-col gap-1">
         <span className="label text-muted">{tr("applicazione.terzeparti.aggiornato.in_attesa")}</span>
         {d.updates.length === 0 ? (
@@ -110,7 +124,7 @@ function Aggiornato({ d }: { d: ThirdPartySheet }) {
             {d.updates.map((u) => <Aggiornamento key={u.id} u={u} withService={d.services.length > 1} />)}
           </ul>
         )}
-        {d.services.map((s) => <CercaAggiornamenti key={s.id} servizio={s.id} />)}
+        {d.services.map((s) => <CercaAggiornamenti key={s.id} servizio={s.id} nome={d.services.length > 1 ? s.name : undefined} />)}
       </div>
     </section>
   );
@@ -137,6 +151,7 @@ function Risolvo({ d }: { d: ThirdPartySheet }) {
           {tr("applicazione.terzeparti.risolvo.senza_correzione", { count: senza })}
           {senza > 0 && <span className="text-muted"> ({perGravita(d.fix.without_fix)})</span>}
         </p>
+        {d.services.length > 1 && <p className="m-0 text-[12.5px] text-muted">{tr("applicazione.prodotto.conta_per_servizio")}</p>}
         {!d.updates.some((u) => u.impact) && <p className="m-0 text-[12.5px] text-muted">{tr("applicazione.terzeparti.risolvo.nota")}</p>}
       </div>
     );
@@ -152,13 +167,14 @@ function Risolvo({ d }: { d: ThirdPartySheet }) {
 // ---------------------------------------------------------------------
 // 3. Cosa resta, e dove sta
 
-function Prima({ h }: { h: TPHighlight }) {
+function Prima({ h, withServices }: { h: TPHighlight; withServices: boolean }) {
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1">
       <Link to="/devsecops/vulnerabilita" search={{ vista: "cve", cve: h.cve }} className="font-mono font-semibold [overflow-wrap:anywhere]">{h.cve}</Link>
       <SevBadge sev={h.severity} />
       {h.package && <span className="font-mono text-muted [overflow-wrap:anywhere]">{h.package}{h.installed_version ? ` ${h.installed_version}` : ""}</span>}
       <span className="text-muted">{h.fixed_in ? tr("applicazione.terzeparti.resta.corretta_in", { version: h.fixed_in }) : tr("applicazione.terzeparti.resta.senza_correzione")}</span>
+      {withServices && h.services.length > 0 && <span className="text-[12.5px] text-muted [overflow-wrap:anywhere]">{tr("applicazione.prodotto.su", { elenco: h.services.join(", ") })}</span>}
       {h.kev && <Kev />}
     </li>
   );
@@ -236,7 +252,7 @@ function Resta({ d, title }: { d: ThirdPartySheet; title: string }) {
             <div className="flex flex-col gap-1">
               <span className="label text-muted">{tr("applicazione.terzeparti.resta.prime")}</span>
               <p className="m-0 text-[12.5px] text-muted">{tr("applicazione.terzeparti.resta.prime_spiega")}</p>
-              <ul className="m-0 flex list-none flex-col p-0">{d.highlights.map((h) => <Prima key={h.id} h={h} />)}</ul>
+              <ul className="m-0 flex list-none flex-col p-0">{d.highlights.map((h) => <Prima key={h.id} h={h} withServices={d.services.length > 1} />)}</ul>
             </div>
           )}
           <div className="flex flex-col gap-2">
@@ -257,7 +273,7 @@ export function SchedaTerzeParti({ refKey, title }: { refKey: string; title: str
   if (!sheet.data) return <ErrorNote error={sheet.error} />;
   return (
     <section className="flex flex-col gap-6" data-testid="scheda-terzeparti" aria-label={tr("applicazione.terzeparti.titolo")}>
-      <Aggiornato d={sheet.data} />
+      <Aggiornato d={sheet.data} refKey={refKey} title={title} />
       <Risolvo d={sheet.data} />
       <Resta d={sheet.data} title={title} />
     </section>

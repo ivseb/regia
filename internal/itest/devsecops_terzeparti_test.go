@@ -181,6 +181,79 @@ func TestDevsecopsTerzeParti(t *testing.T) {
 		t.Fatalf("impatto rimasto: %v", after)
 	}
 
+	// Lo stesso prodotto su un'altra macchina, arrivato come un'altra applicazione: si riuniscono in una.
+	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;origine\nFR2;Frigate garage;di terze parti\nNOI;Nostra;sviluppata da noi\n"}, http.StatusOK)
+	keys := map[string]string{}
+	apps := func(code string) map[string]any {
+		for _, a := range list(admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"]) {
+			keys[obj(a)["code"].(string)] = obj(a)["key"].(string)
+		}
+		for _, a := range list(admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"]) {
+			if obj(a)["code"] == code {
+				return obj(a)
+			}
+		}
+		return nil
+	}
+	apps("")
+	svc2 := map[string]any{"name": "frigate-garage", "application": "FR2", "repository": "casa/infra"}
+	push("deployments", map[string]any{"service": svc2, "version": "0.13.0", "environment": "prod", "status": "succeeded", "at": at})
+	push("vuln-reports", map[string]any{"service": svc2, "version": "0.13.0", "scanned_at": time.Now().UTC().Format(time.RFC3339), "report": map[string]any{"matches": []any{
+		match("CVE-2026-81001", "Critical", "frigate", "go-module", "pkg:github/blakeblackshear/frigate@0.14.0", true, ""),
+		match("CVE-2026-81009", "High", "libssl3", "deb", "pkg:deb/debian/libssl3@3.0.1", false, ""),
+	}}})
+	until := time.Now().UTC().AddDate(0, 1, 0).Format("2006-01-02")
+	admin.do("POST", "/api/v1/devsecops/vuln/statements", map[string]any{"cve": "CVE-2026-81009", "application": keys["FR2"], "status": "not_affected",
+		"justification": "component_not_present", "note": "Non c'è", "until": until}, http.StatusCreated)
+	join := func(c *user, want int, body map[string]any) map[string]any {
+		t.Helper()
+		return c.do("POST", P+key+"/join", body, want)
+	}
+	join(senza, http.StatusForbidden, map[string]any{"applications": []string{keys["FR2"]}})
+	join(admin, http.StatusUnprocessableEntity, map[string]any{"applications": []string{keys["NOI"]}})
+	join(admin, http.StatusUnprocessableEntity, map[string]any{"applications": []string{key}})
+	join(admin, http.StatusUnprocessableEntity, map[string]any{"applications": []string{}})
+	// L'anteprima non cambia nulla.
+	prev := join(admin, http.StatusOK, map[string]any{"applications": []string{keys["FR2"]}, "dry_run": true})
+	if a := obj(list(prev["applications"])[0]); len(list(a["services"])) != 1 || num(prev["statements_lost"]) != 1 || num(prev["statements_gained"]) != 0 {
+		t.Fatalf("anteprima: %v", prev)
+	}
+	if n := len(list(admin.do("GET", P+key+"/third-party", nil, http.StatusOK)["services"])); n != 1 {
+		t.Fatalf("l'anteprima ha spostato i servizi: %d", n)
+	}
+	join(admin, http.StatusOK, map[string]any{"applications": []string{keys["FR2"]}})
+	s = admin.do("GET", P+key+"/third-party", nil, http.StatusOK)
+	tot = obj(s["totals"])
+	// 5 gravi e 1 media di prima, più la sfruttata e la alta (la dichiarazione era dell'altra applicazione) del garage.
+	if len(list(s["services"])) != 2 || num(tot["critical"]) != 4 || num(tot["high"]) != 3 || num(tot["kev"]) != 2 {
+		t.Fatalf("dopo l'unione: servizi %v, totali %v", s["services"], tot)
+	}
+	// La stessa CVE su due installazioni è una riga sola, con i due servizi.
+	if hl = list(s["highlights"]); len(hl) != 2 || len(list(obj(hl[0])["services"])) != 2 {
+		t.Fatalf("da guardare per prime dopo l'unione: %v", hl)
+	}
+	if n := len(list(admin.do("GET", P+key+"/installations", nil, http.StatusOK)["items"])); n != 2 {
+		t.Fatalf("installazioni dopo l'unione: %d", n)
+	}
+	if a := apps("FR2"); a["joined_into"] != key || a["joined_into_title"] != "Frigate" {
+		t.Fatalf("l'applicazione rimasta vuota: %v", a)
+	}
+	// La pipeline continua a dichiarare l'applicazione di prima: vince chi l'ha riunita.
+	push("deployments", map[string]any{"service": svc2, "version": "0.14.0", "environment": "prod", "status": "succeeded"})
+	if n := len(list(admin.do("GET", P+key+"/third-party", nil, http.StatusOK)["services"])); n != 2 {
+		t.Fatalf("l'invio successivo ha separato i servizi: %d", n)
+	}
+
+	// Si torna indietro riassociando il servizio: l'applicazione riunita torna in esercizio.
+	for _, sv := range list(admin.do("GET", P+key+"/third-party", nil, http.StatusOK)["services"]) {
+		if obj(sv)["name"] == "frigate-garage" {
+			admin.do("PATCH", "/api/v1/devsecops/services/"+obj(sv)["id"].(string), map[string]any{"application": "FR2"}, http.StatusOK)
+		}
+	}
+	if a := apps("FR2"); a["joined_into"] != nil {
+		t.Fatalf("dopo il ripristino: %v", a)
+	}
+
 	// Chi non ha il permesso di lettura riceve 403.
 	senza.do("GET", P+key+"/third-party", nil, http.StatusForbidden)
 }

@@ -772,7 +772,17 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	}
 	out := &a360Out{Key: el.Key, ID: el.ID, Owners: []a360Owner{}, Actions: []SummaryAction{}, Requests: []a360Impact{}, Risks: []sumRisk{},
 		Incidents: []a360Incident{}, Documents: []a360Doc{}}
-	add := func(a SummaryAction) { out.Actions = append(out.Actions, a) }
+	// Riunita in un'altra applicazione: i suoi servizi sono là, e anche ciò che c'è da fare su di loro.
+	var joined bool
+	if err := tx.QueryRow(ctx, "select coalesce((select joined_into is not null from ext_application where element_id = $1), false)", el.ID).Scan(&joined); err != nil {
+		return nil, err
+	}
+	add := func(a SummaryAction) {
+		if joined && slices.Contains([]string{"no_owner", "no_service", "gate_fail", "gate_override", "pipeline_gap"}, a.Kind) {
+			return
+		}
+		out.Actions = append(out.Actions, a)
+	}
 
 	// Responsabili: titolari dei ruoli sull'elemento, e il team con il suo responsabile.
 	if sh, err := engine.Stakeholders(ctx, tx, el.ID); err == nil {

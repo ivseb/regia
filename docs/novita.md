@@ -8,6 +8,8 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 **Installazioni.** La scheda **Servizi e rilasci** dell'applicazione separa le **Versioni** dalle **Installazioni**: per ogni ambiente la versione che gira, l'indirizzo, l'esposizione e chi ha autorizzato l'arrivo. Con «Qui non gira più» si dismette una sola installazione; se nessuna pipeline dichiara i deploy, le installazioni si scrivono a mano. Anche un deploy può portare il change e l'approvazione. → [Rilasci](rilasci.md)
 
+**Un prodotto, più installazioni.** Le copie dello stesso software di terze parti si riuniscono in un'applicazione sola. La sua scheda dice se girano versioni diverse, e una CVE presente in più copie è una riga sola. → [Rilasci](rilasci.md)
+
 **Dati corretti.** All'aggiornamento i rilasci che Regia aveva messo in produzione di sua iniziativa diventano «pubblicati», e i deploy che ne aveva ricavato spariscono. Quelli dichiarati dalle pipeline non si toccano.
 
 **Fase «Attiva».** Le applicazioni del catalogo nascono nella fase «Attiva», che prima si chiamava «In produzione»: la fase dice se l'applicazione è in uso nel catalogo, non dov'è installata.

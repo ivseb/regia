@@ -199,6 +199,9 @@ type Application struct {
 	// Origin: internal (sviluppata da noi) o third_party (software di terze parti, per esempio quello
 	// dichiarato da un inventario dei servizi).
 	Origin string `json:"origin"`
+	// JoinedInto: riunita in un'altra applicazione (devsecops, JoinProduct); vuota se no o se chi legge non la vede.
+	JoinedInto      *string `json:"joined_into"`
+	JoinedIntoTitle *string `json:"joined_into_title"`
 }
 
 const selectApp = `
@@ -208,19 +211,20 @@ const selectApp = `
 	       coalesce((select array_agg(ae.title order by ae.title) from relations r
 	                 join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
 	                 join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
-	                 where r.target_id = e.id), '{}'), a.origin
+	                 where r.target_id = e.id), '{}'), a.origin, je.ref, je.title
 	from elements e
 	join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+	left join elements je on je.tenant_id = a.tenant_id and je.id = a.joined_into and je.deleted_at is null and (je.confidential_root_id is null or conf_viewer_ok(je.confidential_root_id))
 	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
 
 func scanApps(rows pgx.Rows) ([]Application, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Application, error) {
 		var a Application
 		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.State, &a.StateCategory, &a.Code, &a.Criticality, &a.CriticalFunction,
-			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets, &a.Origin)
+			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets, &a.Origin, &a.JoinedInto, &a.JoinedIntoTitle)
 		a.DataKinds, a.DataGuided = ParseDataKinds(deref(a.DataClassification))
 		return a, err
 	})

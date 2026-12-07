@@ -94,21 +94,23 @@ type ThirdPartyGroup struct {
 	More     int                 `json:"more"` // i pacchetti oltre quelli elencati
 }
 
-// ThirdPartyHighlight è una vulnerabilità da guardare per prima.
+// ThirdPartyHighlight è una vulnerabilità da guardare per prima: una riga per CVE e pacchetto, con i
+// servizi che ce l'hanno (lo stesso prodotto installato in più posti non la ripete).
 type ThirdPartyHighlight struct {
-	ID       string  `json:"id"`
-	CVE      string  `json:"cve"`
-	Severity string  `json:"severity"`
-	Package  *string `json:"package"`
-	Version  *string `json:"installed_version"`
-	FixedIn  *string `json:"fixed_in"`
-	KEV      bool    `json:"kev"`
-	Service  *string `json:"service"`
+	ID       string   `json:"id"`
+	CVE      string   `json:"cve"`
+	Severity string   `json:"severity"`
+	Package  *string  `json:"package"`
+	Version  *string  `json:"installed_version"`
+	FixedIn  *string  `json:"fixed_in"`
+	KEV      bool     `json:"kev"`
+	Services []string `json:"services"`
 }
 
 // ThirdPartySheet è la risposta della scheda.
 type ThirdPartySheet struct {
 	Services   []ThirdPartyService   `json:"services"`
+	CanJoin    bool                  `json:"can_join"` // può riunire qui altre applicazioni (JoinProduct)
 	Updates    []ThirdPartyUpdate    `json:"updates"`
 	Fix        ThirdPartyFix         `json:"fix"`
 	Totals     ThirdPartyTotals      `json:"totals"`
@@ -157,7 +159,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	if typ != architecture.AppType {
 		return nil, engine.InvalidCode("validation.devsecops.pipeline_ref_scope", "ref", "il pannello è di un asset logico o di un'applicazione")
 	}
-	out := &ThirdPartySheet{Services: []ThirdPartyService{}, Updates: []ThirdPartyUpdate{}, Groups: []ThirdPartyGroup{}, Highlights: []ThirdPartyHighlight{}}
+	out := &ThirdPartySheet{CanJoin: CanConfigure(actor), Services: []ThirdPartyService{}, Updates: []ThirdPartyUpdate{}, Groups: []ThirdPartyGroup{}, Highlights: []ThirdPartyHighlight{}}
 
 	// I servizi dell'applicazione e la versione che gira in ogni ambiente.
 	rows, err := tx.Query(ctx, `select id::text, name from services where application_element_id = $1 and archived_at is null order by lower(name)`, id)
@@ -314,15 +316,18 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 
 	// Da guardare per prime: tutte le sfruttate, poi critiche e alte del prodotto stesso.
-	rows, err = tx.Query(ctx, `select f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.kev, sv.name
+	const sev = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end"
+	rows, err = tx.Query(ctx, `select min(f.id::text), f.cve, (array_agg(f.severity order by `+sev+` desc))[1], f.package, f.installed_version,
+			max(f.fixed_in), bool_or(f.kev), coalesce(array_agg(distinct sv.name) filter (where sv.name is not null), '{}')
 		`+tpFrom+` where `+where+` and (f.kev or (f.severity in ('critical','high') and `+tpKind+` = 'product'))
-		order by f.kev desc, case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.cve, f.package
+		group by f.cve, f.package, f.installed_version
+		order by bool_or(f.kev) desc, max(`+sev+`) desc, f.cve, f.package
 		limit `+itoa(tpHighlights), args...)
 	if err != nil {
 		return nil, err
 	}
 	var h ThirdPartyHighlight
-	if _, err = pgx.ForEachRow(rows, []any{&h.ID, &h.CVE, &h.Severity, &h.Package, &h.Version, &h.FixedIn, &h.KEV, &h.Service}, func() error {
+	if _, err = pgx.ForEachRow(rows, []any{&h.ID, &h.CVE, &h.Severity, &h.Package, &h.Version, &h.FixedIn, &h.KEV, &h.Services}, func() error {
 		out.Highlights = append(out.Highlights, h)
 		return nil
 	}); err != nil {

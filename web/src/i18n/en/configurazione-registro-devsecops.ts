@@ -52,6 +52,7 @@ export default {
   "configurazione.audit.action.devsecops.service.map": "Service linked",
   "configurazione.audit.action.devsecops.application.create": "Application created by the inventory",
   "configurazione.audit.action.devsecops.application.retire": "Application retired by the inventory",
+  "configurazione.audit.action.devsecops.application.join": "Application joined into another",
   "configurazione.audit.action.devsecops.application.restore": "Application back in service",
   "configurazione.audit.action.devsecops.profile.create": "DevSecOps profile created",
   "configurazione.audit.action.devsecops.profile.update": "DevSecOps profile changed",

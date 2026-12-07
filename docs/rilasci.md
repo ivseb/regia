@@ -31,6 +31,14 @@ Un'**installazione** è un servizio in un ambiente: Regia in prod, Regia in demo
 - **Qui non gira più** dismette l'installazione, con un motivo. La versione esce dai numeri di quell'ambiente e la storia resta. Se arriva un deploy nuovo, l'installazione torna attiva da sola. Per smettere di seguire del tutto un servizio, archivialo in Configurazione → DevSecOps.
 - **Ambiente ignorato:** l'installazione si vede nella scheda, ma non entra nella matrice né nei numeri.
 
+### Lo stesso prodotto in più posti
+Un software di terze parti installato su più macchine è **un'applicazione con più servizi**, uno per copia: ogni copia ha la sua versione, la sua installazione e le sue analisi.
+- **Dall'inventario:** dai lo stesso `application` a più servizi.
+- **Se esistono già come applicazioni separate:** apri quella da tenere e usa **Riunisci altre copie di questo prodotto**. Regia mostra prima quali servizi passano. Serve il permesso di configurare il DevSecOps.
+- **Le altre applicazioni** risultano riunite e rimandano a questa. La loro storia resta, e gli invii successivi non le separano di nuovo.
+- **Le eccezioni** seguono i servizi. **Le dichiarazioni «non ci riguarda»** delle applicazioni riunite no: valgono per un'applicazione intera, e nessuno le ha valutate per le altre copie. Quelle del prodotto che resta valgono anche per i servizi arrivati. L'anteprima dice quante sono.
+- **Per tornare indietro** riassocia il servizio in Configurazione → DevSecOps: l'applicazione torna in esercizio.
+
 La pagina **Rilasci** (`/rilasci`, da DevSecOps) elenca i rilasci della pipeline e quelli pianificati. Si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
 
 ## Il ruolo Release manager
