@@ -88,12 +88,13 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	var total, prod int
 	var last *time.Time
 	var changes, services []string
-	err := tx.QueryRow(ctx, `select count(r.id), count(r.id) filter (where exists (select 1 from release_arrivals ra
+	err := tx.QueryRow(ctx, `select count(distinct r.id), count(distinct r.id) filter (where exists (select 1 from release_arrivals ra
 			join environments e on e.tenant_id = ra.tenant_id and e.id = ra.environment_id and e.is_production where ra.release_id = r.id)), max(r.released_at),
 		coalesce(array_agg(distinct c.number) filter (where c.number is not null), '{}'),
 		coalesce(array_agg(distinct sv.name) filter (where sv.name is not null), '{}')
 		from changes c
-		left join releases r on r.tenant_id = c.tenant_id and r.change_id = c.id
+		left join release_changes rc on rc.tenant_id = c.tenant_id and rc.change_id = c.id
+		left join releases r on r.tenant_id = rc.tenant_id and r.id = rc.release_id
 		left join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		where c.request_element_id = $1`, el.ID).Scan(&total, &prod, &last, &changes, &services)
 	if err != nil {

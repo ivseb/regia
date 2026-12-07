@@ -51,7 +51,7 @@ type EnvConfig struct {
 }
 
 const envConfigSQL = `select e.id::text, e.name, e.is_production, e.ordinal, e.kind, e.ignored, e.aliases,
-		(select count(distinct d.service_id)::int from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id),
+		(select count(distinct d.service_id)::int from deployments_live d where d.tenant_id = e.tenant_id and d.environment_id = e.id),
 		(select max(d.started_at) from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id)
 	from environments e order by e.ignored, e.ordinal, e.name`
 
@@ -153,7 +153,7 @@ func (s *Service) declareFromReport(ctx context.Context, tx pgx.Tx, ref svcRef, 
 	if err != nil {
 		return err
 	}
-	envID, prod, err := ensureEnv(ctx, tx, env, st)
+	envID, _, err := ensureEnv(ctx, tx, env, st)
 	if err != nil {
 		return err
 	}
@@ -172,8 +172,8 @@ func (s *Service) declareFromReport(ctx context.Context, tx pgx.Tx, ref svcRef, 
 		db.NewID(), nullable(ref.AppID), envID, version, at, "scan:"+env+":"+version, ref.ID, nullable(digest)); err != nil {
 		return err
 	}
-	if prod {
-		return s.refreshFindings(ctx, tx, ref.ID)
+	if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {
+		return err
 	}
-	return nil
+	return s.refreshFindings(ctx, tx, ref.ID)
 }

@@ -160,6 +160,13 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/releases" \
 
 Una versione in esecuzione (o tentata) in un ambiente. Con `external_ref` (es. l'id della sincronizzazione di Argo CD) gli aggiornamenti di stato dello stesso deploy aggiornano la riga; senza, il deploy è identificato da servizio, ambiente, versione e istante. `status`: `running`, `succeeded`, `failed`, `rolled_back`.
 
+Un deploy riuscito crea l'**installazione** del servizio in quell'ambiente, o ne cambia la versione. Campi facoltativi:
+- `url`: l'indirizzo a cui risponde. Vale solo se nessuno l'ha già scritto in Regia.
+- `change_number`, `change_title`, `change_aliases`: il change che ha autorizzato l'arrivo in questo ambiente. Se la versione non era mai stata pubblicata, Regia la registra, così la certificazione del change la contiene.
+- `requested_by`, `approved_by`, `approved_at`: chi l'ha chiesto e chi l'ha approvato.
+
+Se mancano, valgono il change e l'approvazione del rilascio della stessa versione: le pipeline che li inviano con il rilascio non devono cambiare nulla. Un aggiornamento di stato che non li ripete non li cancella.
+
 ```bash
 curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/deployments" \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" \

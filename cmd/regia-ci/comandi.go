@@ -441,6 +441,9 @@ func (a *app) cmdDeploy(args []string) int {
 	stato := fs.String("status", "succeeded", "")
 	digest := fs.String("digest", "", "")
 	rif := fs.String("ref", "", "")
+	// Dove risponde l'installazione (--url è già l'indirizzo di Regia) e chi ha autorizzato l'arrivo.
+	altri := map[string]*string{"url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
+		"requested_by": fs.String("requested-by", "", ""), "approved_by": fs.String("approved-by", "", ""), "approved_at": fs.String("approved-at", "", "")}
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -476,6 +479,11 @@ func (a *app) cmdDeploy(args []string) int {
 	}
 	if *digest != "" {
 		corpo["digest"] = *digest
+	}
+	for k, v := range altri {
+		if *v != "" {
+			corpo[k] = *v
+		}
 	}
 	return a.manda("/api/v1/devsecops/deployments", corpo, false)
 }

@@ -67,6 +67,12 @@ type ArrivedEnv struct {
 	// ReplacedBy e ReplacedAt: la versione che gira adesso al suo posto, da quando.
 	ReplacedBy *string    `json:"replaced_by"`
 	ReplacedAt *time.Time `json:"replaced_at"`
+	// RetiredAt: l'installazione è stata dismessa, lì non gira più niente.
+	RetiredAt *time.Time `json:"retired_at"`
+	// Change e approvazione di quell'arrivo, se il deploy li dichiara.
+	Change     *string    `json:"change"`
+	ApprovedBy *string    `json:"approved_by"`
+	ApprovedAt *time.Time `json:"approved_at"`
 }
 
 // releaseSecurity completa il dettaglio di un rilascio della pipeline con la sicurezza della
@@ -132,12 +138,16 @@ func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version string) (
 		select e.name, e.is_production, min(d.started_at),
 			(select r.release_id::text from release_arrivals r where r.service_id = $1 and r.environment_id = e.id and lower(r.version) = lower($2)
 			 order by r.arrived_at limit 1),
-			run.version, run.started_at
+			run.version, run.started_at, i.retired_at,
+			(array_agg(c.number order by d.started_at desc) filter (where c.number is not null))[1],
+			(array_agg(d.approved_by order by d.started_at desc) filter (where d.approved_by is not null))[1], max(d.approved_at)
 		from deployments d
+		left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 		left join run on run.environment_id = e.id
+		left join installations i on i.tenant_id = d.tenant_id and i.service_id = d.service_id and i.environment_id = d.environment_id
 		where d.service_id = $1 and lower(d.version) = lower($2) and d.status = 'succeeded'
-		group by e.id, e.name, e.is_production, e.ordinal, run.version, run.started_at
+		group by e.id, e.name, e.is_production, e.ordinal, run.version, run.started_at, i.retired_at
 		order by e.ordinal, min(d.started_at), e.name`, serviceID, version)
 	if err != nil {
 		return nil, err
@@ -146,7 +156,7 @@ func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version string) (
 	var a ArrivedEnv
 	var runV *string
 	var runAt *time.Time
-	_, err = pgx.ForEachRow(rows, []any{&a.Environment, &a.Production, &a.At, &a.ReleaseID, &runV, &runAt}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&a.Environment, &a.Production, &a.At, &a.ReleaseID, &runV, &runAt, &a.RetiredAt, &a.Change, &a.ApprovedBy, &a.ApprovedAt}, func() error {
 		x := a
 		x.At = x.At.UTC()
 		x.Current = runV != nil && strings.EqualFold(*runV, version)

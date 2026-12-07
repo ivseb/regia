@@ -191,6 +191,12 @@ export type ArrivedEnv = {
   current: boolean;
   replaced_by: string | null;
   replaced_at: string | null;
+  /** L'installazione è stata dismessa: lì non gira più niente. */
+  retired_at?: string | null;
+  /** Il change e l'approvazione di quell'arrivo, se il deploy li dichiara. */
+  change?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
 };
 
 export type ElementProduction = {

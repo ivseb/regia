@@ -75,7 +75,8 @@ const selectRelease = `
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 	left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 	left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id
-	left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
+	left join changes c on c.tenant_id = r.tenant_id and c.id = coalesce(r.change_id, (select rc.change_id from release_changes rc
+	  join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = r.id order by c2.created_at desc limit 1))
 	left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 	left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id`
@@ -332,7 +333,7 @@ func groupByChange(rels []ReleaseView) []ChangeGroup {
 
 func envsOf(ctx context.Context, tx pgx.Tx, svcIDs []string) ([]EnvView, error) {
 	rows, err := tx.Query(ctx, `select e.id::text, e.name, e.is_production, e.ordinal from environments e
-		where exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id = any($1))
+		where exists (select 1 from deployments_live d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id = any($1))
 		order by e.ordinal, e.name`, svcIDs)
 	if err != nil {
 		return nil, err
@@ -423,9 +424,9 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 	erows, err := tx.Query(ctx, `
 		select x.service_id::text, e.name, ok.version, ok.started_at, x.status, x.started_at from (
 			select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, d.status, d.started_at
-			from deployments d where d.service_id = any($1) order by d.service_id, d.environment_id, d.started_at desc) x
+			from deployments_live d where d.service_id = any($1) order by d.service_id, d.environment_id, d.started_at desc) x
 		join environments e on e.tenant_id = app_tenant() and e.id = x.environment_id
-		left join lateral (select d.version, d.started_at from deployments d where d.service_id = x.service_id and d.environment_id = x.environment_id
+		left join lateral (select d.version, d.started_at from deployments_live d where d.service_id = x.service_id and d.environment_id = x.environment_id
 			and d.status in ('succeeded', 'running') order by d.started_at desc limit 1) ok on true`, ids)
 	if err != nil {
 		return nil, err

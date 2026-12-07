@@ -76,14 +76,14 @@ func (fl VulnFilter) openCond() string {
 const envOpenCond = `(f.stage in ('open','taken','in_progress','resolved') or (f.stage = 'closed' and f.closed_reason = 'auto'))`
 
 // envRunningSQL: per ogni servizio e ambiente, la versione che gira (l'ultimo deploy riuscito o
-// in corso). cond restringe i deploy (per esempio ai servizi della pagina).
+// in corso, se l'installazione non è dismessa). cond restringe i deploy (per esempio ai servizi della pagina).
 func envRunningSQL(cond string) string {
 	if cond != "" {
 		cond = " and " + cond
 	}
 	return `select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, e.name, e.ordinal, e.is_production,
 			d.version, d.started_at, d.release_id
-		from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+		from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 		where d.service_id is not null and d.status in ('succeeded', 'running') and not e.ignored` + cond + `
 		order by d.service_id, d.environment_id, d.started_at desc`
 }

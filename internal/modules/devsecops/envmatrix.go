@@ -63,7 +63,8 @@ type MatrixService struct {
 	Cells    map[string]*MatrixCell `json:"cells"`
 	Branches []BranchCell           `json:"branches"`
 	// Published è l'ultima versione pubblicata (rilascio senza ambiente), con le sue CVE: non vuol
-	// dire installata. Nil se il servizio non ne ha o se quella versione gira già in un ambiente.
+	// dire installata. Nil se il servizio non ne ha, se quella versione gira già in un ambiente o se ciò
+	// che gira è arrivato dopo.
 	Published *MatrixCell `json:"published"`
 }
 
@@ -320,10 +321,24 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var p MatrixCell
 	_, err = pgx.ForEachRow(rows, []any{&sid, &p.Version, &p.Since, &p.ReleaseID, &p.ScannedAt, &p.Critical, &p.High, &p.KEV, &p.FixableCritical}, func() error {
-		for _, cell := range svc(sid).Cells {
+		// Già installata da qualche parte, o superata da ciò che gira (in produzione, se c'è): non è in attesa.
+		var last, lastProd time.Time
+		for env, cell := range svc(sid).Cells {
 			if strings.EqualFold(cell.Version, p.Version) {
 				return nil
 			}
+			if cell.Since.After(last) {
+				last = cell.Since
+			}
+			if cell.Since.After(lastProd) && slices.ContainsFunc(out.Envs, func(e EnvColumn) bool { return e.Name == env && e.Production }) {
+				lastProd = cell.Since
+			}
+		}
+		if !lastProd.IsZero() {
+			last = lastProd
+		}
+		if last.After(p.Since) {
+			return nil
 		}
 		cell := p
 		cell.Analyzed = p.ScannedAt != nil

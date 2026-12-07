@@ -99,6 +99,16 @@ type Deployment struct {
 	At          time.Time `json:"at"`
 	Source      string    `json:"source,omitempty"` // gitops | pipeline | manual
 	ExternalRef string    `json:"external_ref,omitempty"`
+	// URL è l'indirizzo a cui risponde l'installazione. Vale solo se nessuno l'ha già scritto.
+	URL string `json:"url,omitempty"`
+	// Il change e l'approvazione che hanno autorizzato l'arrivo in questo ambiente. Se mancano valgono
+	// quelli del rilascio della stessa versione.
+	ChangeNumber  string     `json:"change_number,omitempty"`
+	ChangeTitle   string     `json:"change_title,omitempty"`
+	ChangeAliases []string   `json:"change_aliases,omitempty"`
+	RequestedBy   string     `json:"requested_by,omitempty"`
+	ApprovedBy    string     `json:"approved_by,omitempty"`
+	ApprovedAt    *time.Time `json:"approved_at,omitempty"`
 }
 
 // SBOM è la distinta dei componenti di un artefatto.

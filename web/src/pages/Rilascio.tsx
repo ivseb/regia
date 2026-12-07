@@ -349,7 +349,11 @@ function Arrived({ d }: { d: ReleaseDetail }) {
               <span className="text-ok">{tr("rilascio.sicurezza.arrivata.gira")}</span>
             ) : a.replaced_by ? (
               <span className="text-muted">{tr("rilascio.sicurezza.arrivata.sostituita", { versione: a.replaced_by, data: a.replaced_at ? date(a.replaced_at) : "—" })}</span>
+            ) : a.retired_at ? (
+              <span className="text-muted">{tr("rilascio.sicurezza.arrivata.dismessa", { data: date(a.retired_at) })}</span>
             ) : null}
+            {a.change && <span className="font-mono text-[12.5px]">{a.change}</span>}
+            {a.approved_by && <span className="text-[12.5px]">{tr("ambienti.installazioni.approvata", { nome: a.approved_by })}</span>}
             {a.release_id && a.release_id !== d.release.id && (
               <Link to="/rilasci/$id" params={{ id: a.release_id }} className="text-[12.5px]">{tr("rilascio.sicurezza.arrivata.rilascio")}</Link>
             )}

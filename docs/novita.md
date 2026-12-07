@@ -6,6 +6,8 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 **Versioni pubblicate.** Una Release senza ambiente non finisce più in produzione da sola. La versione risulta **pubblicata**, e dove gira lo dicono i deploy. In **Applicazioni per ambiente** c'è la colonna «Pubblicata» per le versioni che non girano da nessuna parte; nella pagina **Rilasci** c'è lo stato «Pubblicato», con gli ambienti dove la versione gira adesso. → [Rilasci](rilasci.md)
 
+**Installazioni.** La scheda **Servizi e rilasci** dell'applicazione separa le **Versioni** dalle **Installazioni**: per ogni ambiente la versione che gira, l'indirizzo, l'esposizione e chi ha autorizzato l'arrivo. Con «Qui non gira più» si dismette una sola installazione; se nessuna pipeline dichiara i deploy, le installazioni si scrivono a mano. Anche un deploy può portare il change e l'approvazione. → [Rilasci](rilasci.md)
+
 **Dati corretti.** All'aggiornamento i rilasci che Regia aveva messo in produzione di sua iniziativa diventano «pubblicati», e i deploy che ne aveva ricavato spariscono. Quelli dichiarati dalle pipeline non si toccano.
 
 **Fase «Attiva».** Le applicazioni del catalogo nascono nella fase «Attiva», che prima si chiamava «In produzione»: la fase dice se l'applicazione è in uso nel catalogo, non dov'è installata.

@@ -257,7 +257,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	}
 	d := &CertData{Change: *ch, Sections: st.CertSections, Items: []ReleaseItem{}, Tests: []TestRun{}, Sonar: []CertCheck{},
 		Security: []CertSecurity{}, Gate: []CertGate{}, Approvals: []CertApproval{}, At: s.now()}
-	if d.Releases, err = loadReleases(ctx, tx, "r.change_id = $1 order by r.released_at, sv.name", ch.ID); err != nil {
+	if d.Releases, err = loadReleases(ctx, tx, "r.id in (select rc.release_id from release_changes rc where rc.change_id = $1) order by r.released_at, sv.name", ch.ID); err != nil {
 		return nil, err
 	}
 	// Elementi: dai rilasci di produzione (se non ce ne sono, da tutti), senza doppioni.
@@ -352,7 +352,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		from gate_decisions g left join services sv on sv.tenant_id = g.tenant_id and sv.id = g.service_id
 		where upper(g.change_number) = any($1)
 		   or exists (select 1 from releases r join release_arrivals ra on ra.release_id = r.id join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id
-		              where r.change_id = $2 and r.service_id = g.service_id and lower(r.version) = lower(g.version) and lower(en.name) = lower(g.environment))
+		              where r.id in (select rc.release_id from release_changes rc where rc.change_id = $2) and r.service_id = g.service_id and lower(r.version) = lower(g.version) and lower(en.name) = lower(g.environment))
 		order by coalesce(sv.name, ''), g.environment, coalesce(g.version, ''), g.created_at desc`,
 		append([]string{ch.Number}, ch.Aliases...), ch.ID)
 	if err != nil {

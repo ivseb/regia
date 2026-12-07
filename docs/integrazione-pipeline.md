@@ -41,7 +41,7 @@ I comandi:
 | `regia-ci sbom --file sbom.cdx.json`, `regia-ci vuln --file grype.json` | per chi ha già i file |
 | `regia-ci check --name NOME --outcome passed\|failed\|skipped [--url U]` | l'esito di un controllo |
 | `regia-ci release`, `regia-ci commits` | il rilascio e i commit |
-| `regia-ci deploy --environment prod [--status succeeded\|failed]` | dichiara il deploy |
+| `regia-ci deploy --environment prod [--status succeeded\|failed] [--address URL] [--change CHG] [--approved-by N]` | dichiara il deploy: dove risponde l'installazione e chi ha autorizzato l'arrivo sono facoltativi |
 | `regia-ci gate --environment prod [--change X]` | chiede il gate: esce con 0 se passa o avvisa, 1 se è bloccato, 2 per un errore |
 | `regia-ci junit --file junit.xml [--environment ci]` | manda i test (serve `REGIA_APPLICATION`) |
 | `regia-ci op-status --status running\|succeeded\|failed` | dice a Regia come va l'azione che ha avviato; non fa nulla se `REGIA_OPERATION` è vuoto |

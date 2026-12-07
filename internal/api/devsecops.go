@@ -52,6 +52,9 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/devsecops/config/settings", inTenant(s.dsoSaveSettings))
 	mux.HandleFunc("PATCH /api/v1/devsecops/environments/{id}", inTenant(s.dsoUpdateEnvironment))
 	mux.HandleFunc("PATCH /api/v1/devsecops/changes/{id}", inTenant(s.dsoUpdateChange))
+	mux.HandleFunc("GET /api/v1/devsecops/elements/{ref}/installations", inTenant(s.dsoInstallations))
+	mux.HandleFunc("POST /api/v1/devsecops/installations", inTenant(s.dsoNewInstallation))
+	mux.HandleFunc("PATCH /api/v1/devsecops/installations/{id}", inTenant(s.dsoUpdateInstallation))
 }
 
 // decodePush legge un invio della pipeline: JSON (anche gzip), fino a maxPushBody, con il
@@ -318,6 +321,32 @@ func (s *Server) dsoUpdateService(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.UpdateService(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+func (s *Server) dsoInstallations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.Installations(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+func (s *Server) dsoNewInstallation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.NewInstallation
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		return s.dso.DeclareInstallation(r.Context(), tx, actorOf(r, p), in)
+	})
+}
+
+func (s *Server) dsoUpdateInstallation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.InstallationInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.dso.UpdateInstallation(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

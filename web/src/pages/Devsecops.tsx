@@ -41,6 +41,7 @@ import { DevsecopsTabs } from "./portafoglio-ui";
 import { AvviaOperazione } from "./vulnerabilita/Operazioni";
 import { AmbientiERami } from "./vulnerabilita/AmbientiERami";
 import { DoveGiraApplicazione, type CellNote } from "./devsecops/MatriceAmbienti";
+import { InstallazioniApplicazione, VersioniApplicazione } from "./devsecops/Installazioni";
 import { CosaPortaLaPromozione } from "./devsecops/Promozione";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
@@ -212,6 +213,8 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
           l'asset logico raggruppa più applicazioni e la matrice filtra per applicazione: lì resta la tabella degli ambienti. */}
       {!isAsset && <DoveGiraApplicazione application={refKey} note={deployNote(p.services)} />}
+      {!isAsset && <InstallazioniApplicazione application={refKey} services={p.services.map((s) => ({ id: s.id, name: s.name }))} />}
+      {!isAsset && <VersioniApplicazione application={refKey} manyServices={p.services.length > 1} />}
       {!isAsset && <CosaPortaLaPromozione application={refKey} />}
       <ProductionTable panel={p} />
       {isAsset && <Environments services={p.services} envs={p.environments} />}

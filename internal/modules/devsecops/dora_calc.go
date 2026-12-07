@@ -190,7 +190,7 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 	// precedente con la stessa versione si ignora: è il gemello di un rilascio registrato due volte.
 	q := `select d.id::text, d.service_id::text, sv.name, coalesce(d.application_element_id, sv.application_element_id)::text,
 		d.version, d.started_at, d.status, d.release_id::text, d.caused_incident_element_id::text, coalesce(d.source, ''),
-		r.commit, r.change_number, coalesce(r.pull_request, ''), r.release_url, coalesce(c.title, ''), c.created_at, req.created_at,
+		r.commit, coalesce(c.number, r.change_number), coalesce(r.pull_request, ''), r.release_url, coalesce(c.title, ''), c.created_at, req.created_at,
 		(select min(cr.at) from check_runs cr where cr.tenant_id = r.tenant_id and cr.service_id = r.service_id and cr.commit = r.commit),
 		(select min(ec.committed_at) from element_commits ec where ec.tenant_id = d.tenant_id and ec.service_id = d.service_id
 		   and ec.committed_at <= d.started_at
@@ -202,7 +202,7 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
 		join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
 		left join releases r on r.tenant_id = d.tenant_id and r.id = d.release_id
-		left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
+		left join changes c on c.tenant_id = r.tenant_id and c.id = coalesce(d.change_id, r.change_id)
 		left join elements req on req.tenant_id = c.tenant_id and req.id = c.request_element_id
 		where d.service_id is not null and d.status <> 'running' and d.started_at >= $1 and d.started_at < $2`
 	args := []any{from, to}

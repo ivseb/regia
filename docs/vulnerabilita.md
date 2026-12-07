@@ -1,6 +1,6 @@
 # Vulnerabilità: dal triage al rilascio
 
-Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità vale una volta per servizio e componente, qualunque scanner l'abbia trovata, e ha una scadenza che dipende dalla gravità e dalla criticità dell'applicazione (le regole sono in **Configurazione → Regole delle vulnerabilità**).
+Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità vale una volta per servizio e componente, qualunque scanner l'abbia trovata, e ha una scadenza che dipende dalla gravità e dalla criticità dell'applicazione, ed è più corta se il servizio ha un'installazione esposta su Internet (le regole sono in **Configurazione → Regole delle vulnerabilità**).
 
 Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (correzioni giudicate) → **farlo fare al CI** (azioni consentite) → **tenere le dipendenze in ordine** (Renovate) → **la stessa CVE su tanti servizi** (campagne). Per mettere in condizione un parco di applicazioni c'è [Prepara le vulnerabilità](prepara-vulnerabilita.md).
 

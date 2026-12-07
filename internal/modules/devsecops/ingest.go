@@ -284,6 +284,9 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if _, err := tx.Exec(ctx, "update releases set change_id = $1 where change_id = $2", id, c.id); err != nil {
 				return "", "", err
 			}
+			if _, err := tx.Exec(ctx, "update deployments set change_id = $1 where change_id = $2", id, c.id); err != nil {
+				return "", "", err
+			}
 			if _, err := tx.Exec(ctx, "delete from changes where id = $1", c.id); err != nil {
 				return "", "", err
 			}
@@ -643,12 +646,16 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if envID == "" {
 		// niente deploy
 	} else if _, err := tx.Exec(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-		external_ref, service_id, digest, source, release_id)
-		values (app_tenant(), $1, $2, $3, $4, 'succeeded', $5, $5, $6, $7, $8, 'release', $9)
+		external_ref, service_id, digest, source, release_id, change_id, requested_by, approved_by, approved_at)
+		values (app_tenant(), $1, $2, $3, $4, 'succeeded', $5, $5, $6, $7, $8, 'release', $9, $10, $11, $12, $13)
 		on conflict (tenant_id, service_id, external_ref) where service_id is not null and external_ref is not null
 		do update set application_element_id = excluded.application_element_id, version = excluded.version, started_at = excluded.started_at,
-		finished_at = excluded.finished_at, digest = excluded.digest`,
-		db.NewID(), nullable(ref.AppID), envID, version, r.At, "release:"+existing, ref.ID, nullable(clip(r.Digest, 200)), existing); err != nil {
+		finished_at = excluded.finished_at, digest = excluded.digest, change_id = excluded.change_id, requested_by = excluded.requested_by,
+		approved_by = excluded.approved_by, approved_at = excluded.approved_at`,
+		db.NewID(), nullable(ref.AppID), envID, version, r.At, "release:"+existing, ref.ID, nullable(clip(r.Digest, 200)), existing,
+		nullable(changeID), nullable(clip(r.RequestedBy, 200)), nullable(clip(r.ApprovedBy, 200)), r.ApprovedAt); err != nil {
+		return nil, err
+	} else if err := markInstalled(ctx, tx, ref.ID, envID, r.At); err != nil {
 		return nil, err
 	}
 	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
@@ -798,37 +805,77 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if strings.HasPrefix(extRef, "release:") {
 		extRef = "x-" + extRef // riservato ai deploy dei rilasci
 	}
+	changeID, requestID, err := s.ensureChange(ctx, tx, actor, d.ChangeNumber, d.ChangeTitle, d.ChangeAliases, st)
+	if err != nil {
+		return nil, err
+	}
+	// Chi autorizza un arrivo parla di una versione che esiste: se nessuno l'ha mai pubblicata si registra,
+	// altrimenti il change e la certificazione non avrebbero un rilascio da mostrare.
+	if changeID != "" || d.ApprovedAt != nil || strings.TrimSpace(d.ApprovedBy) != "" {
+		var known bool
+		if err := tx.QueryRow(ctx, "select exists (select 1 from releases where service_id = $1 and lower(version) = lower($2))", ref.ID, version).Scan(&known); err != nil {
+			return nil, err
+		}
+		if !known {
+			if _, err := s.ingestRelease(ctx, tx, actor, contract.Release{Service: contract.Service{Name: ref.Name}, Version: version, Digest: d.Digest, At: at}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	auth := []any{nullable(changeID), nullable(clip(d.RequestedBy, 200)), nullable(clip(d.ApprovedBy, 200)), d.ApprovedAt}
+	// Un aggiornamento di stato che non ripete change e approvazione non li cancella.
+	const keepAuth = `, change_id = coalesce(excluded.change_id, deployments.change_id), requested_by = coalesce(excluded.requested_by, deployments.requested_by),
+			approved_by = coalesce(excluded.approved_by, deployments.approved_by), approved_at = coalesce(excluded.approved_at, deployments.approved_at)`
 	var id string
 	var inserted bool
 	if extRef != "" {
 		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			external_ref, service_id, digest, source)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			external_ref, service_id, digest, source, change_id, requested_by, approved_by, approved_at)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 			on conflict (tenant_id, service_id, external_ref) where service_id is not null and external_ref is not null
 			do update set status = excluded.status, environment_id = excluded.environment_id, version = excluded.version,
-			finished_at = coalesce(excluded.finished_at, deployments.finished_at), digest = coalesce(excluded.digest, deployments.digest)
+			finished_at = coalesce(excluded.finished_at, deployments.finished_at), digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
 			returning id::text, (xmax = 0)`,
-			db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, extRef, ref.ID, nullable(clip(d.Digest, 200)), source).Scan(&id, &inserted)
+			append([]any{db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, extRef, ref.ID, nullable(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
 	} else {
 		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			service_id, digest, source)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			service_id, digest, source, change_id, requested_by, approved_by, approved_at)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 			on conflict (tenant_id, service_id, environment_id, version, started_at) where service_id is not null and external_ref is null
 			do update set status = excluded.status, finished_at = coalesce(excluded.finished_at, deployments.finished_at),
-			digest = coalesce(excluded.digest, deployments.digest)
+			digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
 			returning id::text, (xmax = 0)`,
-			db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, ref.ID, nullable(clip(d.Digest, 200)), source).Scan(&id, &inserted)
+			append([]any{db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, ref.ID, nullable(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if prod {
-		if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+	if status == "succeeded" || status == "running" {
+		if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {
+			return nil, err
+		}
+		if u := cleanURL(d.URL); u != "" {
+			if _, err := tx.Exec(ctx, "update installations set url = $3, updated_at = now() where service_id = $1 and environment_id = $2 and url is null", ref.ID, envID, u); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// Anche fuori produzione: può essere cambiata la versione seguita (trackedVersion).
+	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+		return nil, err
+	}
+	if inserted && requestID != "" {
+		var number, env string
+		if err := tx.QueryRow(ctx, "select c.number, e.name from changes c, environments e where c.id = $1 and e.id = $2", changeID, envID).Scan(&number, &env); err != nil {
+			return nil, err
+		}
+		if err := engine.AddActivity(ctx, tx, requestID, actor.MemberID, "release", "devsecops",
+			map[string]any{"service": ref.Name, "version": version, "environment": env, "change": number}, nil); err != nil {
 			return nil, err
 		}
 	}
 	if inserted {
-		if err := auditEvent(ctx, tx, actor, "devsecops.deployment", "deployment", id, map[string]any{"service": ref.ID, "environment": envID, "status": status}); err != nil {
+		if err := auditEvent(ctx, tx, actor, "devsecops.deployment", "deployment", id, map[string]any{"service": ref.ID, "environment": envID, "status": status, "change": nullable(changeID)}); err != nil {
 			return nil, err
 		}
 	}
@@ -842,7 +889,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 // riuscito (o in corso) in un ambiente di produzione.
 func prodVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time) (string, error) {
 	var v string
-	err := tx.QueryRow(ctx, `select d.version from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+	err := tx.QueryRow(ctx, `select d.version from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 		where d.service_id = $1 and e.is_production and d.status in ('succeeded', 'running') and d.started_at <= $2
 		order by d.started_at desc limit 1`, serviceID, at).Scan(&v)
 	if errors.Is(err, pgx.ErrNoRows) {

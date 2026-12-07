@@ -80,7 +80,7 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 func (s *Service) RealignUndeployed(ctx context.Context, d *db.DB) error {
 	rows, err := d.Owner.Query(ctx, `select s.tenant_id::text, s.id::text from services s
 		where s.archived_at is null and exists (select 1 from findings f where f.tenant_id = s.tenant_id and f.service_id = s.id)
-		  and not exists (select 1 from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
+		  and not exists (select 1 from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
 		    where d.tenant_id = s.tenant_id and d.service_id = s.id and d.status in ('succeeded', 'running'))
 		order by 1, 2`)
 	if err != nil {

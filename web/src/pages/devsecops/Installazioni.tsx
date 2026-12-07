@@ -1,0 +1,243 @@
+// Scheda dell'applicazione: «Installazioni» (un servizio in un ambiente, con indirizzo, esposizione, chi ha
+// autorizzato la versione e la dismissione) e «Versioni» (che cosa è stato pubblicato, e dove gira).
+// Due fatti separati: una versione può non girare da nessuna parte, e la stessa può girare in più posti
+// (internal/modules/devsecops/installations.go).
+import { useId, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { envApi, type Esposizione, type Installazione, type InstallazioneInput } from "../../ambienti";
+import { tr } from "../../i18n/core";
+import { grantorNames, rilasciApi, type ReleaseRow } from "../../rilasciApi";
+import { Select } from "../../select";
+import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { day } from "../vulnerabilita/parti";
+
+const ESPOSIZIONI: Esposizione[] = ["", "internal", "internet"];
+const esposizioneText = (e: Esposizione) =>
+  e === "internet" ? tr("ambienti.installazioni.esposizione.internet") : e === "internal" ? tr("ambienti.installazioni.esposizione.internal") : tr("ambienti.installazioni.esposizione.ignota");
+
+/** Dopo una modifica cambia ciò che gira: si ricarica tutto il DevSecOps. */
+function useRicarica() {
+  const qc = useQueryClient();
+  return () => {
+    for (const k of ["devsecops", "dso-panel", "dso-overview", "releases", "vuln"]) qc.invalidateQueries({ queryKey: [k] });
+  };
+}
+
+export function InstallazioniApplicazione({ application, services }: { application: string; services: { id: string; name: string }[] }) {
+  const q = useQuery({ queryKey: ["devsecops", "installazioni", application], queryFn: () => envApi.installations(application) });
+  const [adding, setAdding] = useState(false);
+  if (q.isPending) return <Loading className="m-0 text-muted" rows={2} />;
+  if (!q.data) return <ErrorNote error={q.error} />;
+  const { items, can_manage } = q.data;
+  return (
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("ambienti.installazioni.titolo")} data-testid="installazioni">
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.installazioni.aside")}</span>}>{tr("ambienti.installazioni.titolo")}</SectionTitle>
+      {items.length === 0 && <p className="m-0 max-w-2xl text-muted">{tr("ambienti.installazioni.nessuna")}</p>}
+      <ul className="m-0 flex list-none flex-col p-0">
+        {items.map((i) => <Riga key={i.id} i={i} manyServices={services.length > 1} canManage={can_manage} />)}
+      </ul>
+      {can_manage && services.length > 0 && !adding && (
+        <button type="button" className="btn self-start py-1.5" onClick={() => setAdding(true)}>{tr("ambienti.installazioni.aggiungi")}</button>
+      )}
+      {adding && <Nuova services={services} onClose={() => setAdding(false)} />}
+      {!can_manage && (
+        <p className="m-0 max-w-2xl text-[12.5px] text-muted">{tr("ambienti.installazioni.senza_ruolo", { nomi: grantorNames(q.data.grantors, tr("ambienti.installazioni.amministratore")) })}</p>
+      )}
+    </section>
+  );
+}
+
+function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: boolean; canManage: boolean }) {
+  const [mode, setMode] = useState<"" | "edit" | "retire">("");
+  const ricarica = useRicarica();
+  const save = useMutation({
+    mutationFn: (in_: InstallazioneInput) => envApi.updateInstallation(i.id, in_),
+    onSuccess: () => {
+      setMode("");
+      ricarica();
+    },
+  });
+  const retired = !!i.retired_at;
+  return (
+    <li className="flex min-w-0 flex-col gap-2 border-b border-hair py-2.5" data-testid={`installazione-${i.service}-${i.environment}`}>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[14px]">
+            <span className={retired ? "text-muted" : "font-semibold"}>{i.environment}</span>
+            {i.production && !/prod/i.test(i.environment) && <span className="text-[12px] text-muted">{tr("ambienti.installazioni.produzione")}</span>}
+            {manyServices && <span className="break-all text-muted">{i.service}</span>}
+            <span className={`tabular ${retired ? "text-muted" : ""}`}>
+              {retired ? tr("ambienti.installazioni.girava", { version: i.version, day: day(i.retired_at!) }) : tr("ambienti.installazioni.gira", { version: i.version, day: day(i.since) })}
+            </span>
+            {i.ignored && <span className="border border-hair px-1 text-[11px] text-muted" title={tr("ambienti.installazioni.ignorato_title")}>{tr("ambienti.installazioni.ignorato")}</span>}
+          </span>
+          {retired ? (
+            <span className="text-[12.5px] text-muted">{tr("ambienti.installazioni.dismessa_da", { day: day(i.retired_at!), nome: i.retired_by || "—", motivo: i.retired_note })}</span>
+          ) : (
+            <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px]">
+              {i.url ? <a href={i.url} target="_blank" rel="noreferrer" className="break-all">{i.url}</a> : <span className="text-muted">{tr("ambienti.installazioni.senza_indirizzo")}</span>}
+              {i.exposure && <span className={i.exposure === "internet" ? "font-semibold" : "text-muted"}>{esposizioneText(i.exposure)}</span>}
+              {i.change && <Link to="/change/$numero/certificazione" params={{ numero: i.change }}>{tr("ambienti.installazioni.change", { number: i.change })}</Link>}
+              {i.requested_by && <span className="text-muted">{tr("ambienti.installazioni.chiesta", { nome: i.requested_by })}</span>}
+              {i.approved_by && <span>{tr("ambienti.installazioni.approvata", { nome: i.approved_by })}</span>}
+              {i.source === "manual" && <span className="text-muted">{tr("ambienti.installazioni.a_mano")}</span>}
+            </span>
+          )}
+          {i.note && <span className="max-w-2xl text-[12.5px] text-muted">{i.note}</span>}
+        </div>
+        {canManage && mode === "" && (
+          <span className="flex flex-wrap gap-2">
+            {retired ? (
+              <button type="button" className="btn py-1 text-[12.5px]" disabled={save.isPending} onClick={() => save.mutate({ retired: false })}>{tr("ambienti.installazioni.riattiva")}</button>
+            ) : (
+              <>
+                <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setMode("edit")}>{tr("ambienti.installazioni.modifica")}</button>
+                <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setMode("retire")}>{tr("ambienti.installazioni.dismetti")}</button>
+              </>
+            )}
+          </span>
+        )}
+      </div>
+      {mode === "edit" && <Dettagli i={i} pending={save.isPending} onSave={(x) => save.mutate(x)} onClose={() => setMode("")} />}
+      {mode === "retire" && <Dismetti pending={save.isPending} onSave={(reason) => save.mutate({ retired: true, reason })} onClose={() => setMode("")} />}
+      <ErrorNote error={save.error} />
+    </li>
+  );
+}
+
+function Campi({ url, setUrl, exposure, setExposure, note, setNote }: { url: string; setUrl: (s: string) => void; exposure: Esposizione; setExposure: (e: Esposizione) => void; note: string; setNote: (s: string) => void }) {
+  return (
+    <>
+      <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
+        <span className="label">{tr("ambienti.installazioni.indirizzo")}</span>
+        <input className="field" type="url" maxLength={2000} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+      </label>
+      <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1">
+        <span className="label">{tr("ambienti.installazioni.esposizione")}</span>
+        <Select className="field" value={exposure} onChange={(e) => setExposure(e.target.value as Esposizione)}>
+          {ESPOSIZIONI.map((e) => <option key={e} value={e}>{esposizioneText(e)}</option>)}
+        </Select>
+      </label>
+      <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
+        <span className="label">{tr("ambienti.installazioni.nota")}</span>
+        <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <p className="m-0 basis-full text-[12px] text-muted">{tr("ambienti.installazioni.esposizione_aiuto")}</p>
+    </>
+  );
+}
+
+function Dettagli({ i, pending, onSave, onClose }: { i: Installazione; pending: boolean; onSave: (x: InstallazioneInput) => void; onClose: () => void }) {
+  const [url, setUrl] = useState(i.url ?? "");
+  const [exposure, setExposure] = useState<Esposizione>(i.exposure);
+  const [note, setNote] = useState(i.note);
+  return (
+    <form className="flex flex-wrap items-end gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); onSave({ url: url.trim(), exposure, note: note.trim() }); }}>
+      <Campi {...{ url, setUrl, exposure, setExposure, note, setNote }} />
+      <button className="btn btn-primary" disabled={pending}>{tr("ambienti.installazioni.salva")}</button>
+      <button type="button" className="btn" onClick={onClose}>{tr("ambienti.installazioni.annulla")}</button>
+    </form>
+  );
+}
+
+function Dismetti({ pending, onSave, onClose }: { pending: boolean; onSave: (reason: string) => void; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  return (
+    <form className="flex flex-wrap items-end gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); onSave(reason.trim()); }}>
+      <label className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
+        <span className="label">{tr("ambienti.installazioni.motivo")}</span>
+        <input className="field" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+      </label>
+      <button className="btn btn-danger" disabled={pending || !reason.trim()}>{tr("ambienti.installazioni.conferma_dismetti")}</button>
+      <button type="button" className="btn" onClick={onClose}>{tr("ambienti.installazioni.annulla")}</button>
+      <p className="m-0 basis-full text-[12px] text-muted">{tr("ambienti.installazioni.motivo_aiuto")}</p>
+    </form>
+  );
+}
+
+function Nuova({ services, onClose }: { services: { id: string; name: string }[]; onClose: () => void }) {
+  const envs = useQuery({ queryKey: ["devsecops", "envs"], queryFn: envApi.envs, staleTime: 60_000 });
+  const listId = useId();
+  const [service, setService] = useState(services[0].id);
+  const [environment, setEnvironment] = useState("");
+  const [version, setVersion] = useState("");
+  const [url, setUrl] = useState("");
+  const [exposure, setExposure] = useState<Esposizione>("");
+  const [note, setNote] = useState("");
+  const ricarica = useRicarica();
+  const create = useMutation({
+    mutationFn: () => envApi.newInstallation({ service, environment: environment.trim(), version: version.trim(), ...(url.trim() && { url: url.trim() }), ...(exposure && { exposure }), ...(note.trim() && { note: note.trim() }) }),
+    onSuccess: () => {
+      ricarica();
+      onClose();
+    },
+  });
+  return (
+    <form className="flex flex-wrap items-end gap-3 border border-hair p-3" data-testid="nuova-installazione" onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate(); }}>
+      {services.length > 1 && (
+        <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
+          <span className="label">{tr("ambienti.installazioni.servizio")}</span>
+          <Select className="field" value={service} onChange={(e) => setService(e.target.value)}>
+            {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </Select>
+        </label>
+      )}
+      <label className="flex min-w-0 flex-[1_1_180px] flex-col gap-1">
+        <span className="label">{tr("ambienti.installazioni.ambiente")}</span>
+        <input className="field" required maxLength={60} list={listId} value={environment} onChange={(e) => setEnvironment(e.target.value)} title={tr("ambienti.installazioni.ambiente_aiuto")} />
+        <datalist id={listId}>{(envs.data?.items ?? []).map((e) => <option key={e.name} value={e.name} />)}</datalist>
+      </label>
+      <label className="flex min-w-0 flex-[1_1_180px] flex-col gap-1">
+        <span className="label">{tr("ambienti.installazioni.versione")}</span>
+        <input className="field" required maxLength={200} value={version} onChange={(e) => setVersion(e.target.value)} />
+      </label>
+      <Campi {...{ url, setUrl, exposure, setExposure, note, setNote }} />
+      <button className="btn btn-primary" disabled={create.isPending}>{tr("ambienti.installazioni.salva")}</button>
+      <button type="button" className="btn" onClick={onClose}>{tr("ambienti.installazioni.annulla")}</button>
+      <div className="basis-full"><ErrorNote error={create.error} /></div>
+    </form>
+  );
+}
+
+type Versione = { id: string; service: string; version: string; at: string | null; envs: string[] };
+
+/** Una riga per servizio e versione: lo stesso rilascio può essere registrato in più ambienti. */
+function versioni(rows: ReleaseRow[]): Versione[] {
+  const out = new Map<string, Versione>();
+  for (const r of rows) {
+    if (r.kind !== "release") continue;
+    const k = `${r.service}\n${r.version.toLowerCase()}`;
+    const v = out.get(k) ?? { id: r.id, service: r.service, version: r.version, at: r.at, envs: [] };
+    const here = r.environment ? (r.current ? [r.environment] : []) : (r.running_in ?? []);
+    for (const e of here) if (!v.envs.includes(e)) v.envs.push(e);
+    out.set(k, v);
+  }
+  return [...out.values()];
+}
+
+const MAX_VERSIONI = 8;
+
+export function VersioniApplicazione({ application, manyServices }: { application: string; manyServices: boolean }) {
+  const q = useQuery({ queryKey: ["devsecops", "versioni", application], queryFn: () => rilasciApi.list({ application }) });
+  if (q.isPending) return <Loading className="m-0 text-muted" rows={2} />;
+  if (!q.data) return <ErrorNote error={q.error} />;
+  const list = versioni(q.data.items);
+  return (
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("ambienti.versioni.titolo")} data-testid="versioni">
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.versioni.aside")}</span>}>{tr("ambienti.versioni.titolo")}</SectionTitle>
+      {list.length === 0 && <p className="m-0 text-muted">{tr("ambienti.versioni.nessuna")}</p>}
+      <ul className="m-0 flex list-none flex-col p-0">
+        {list.slice(0, MAX_VERSIONI).map((v) => (
+          <li key={v.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13.5px]">
+            <Link to="/rilasci/$id" params={{ id: v.id }} className="min-w-[90px] break-all font-mono tabular">{v.version}</Link>
+            {manyServices && <span className="break-all text-muted">{v.service}</span>}
+            {v.at && <span className="tabular text-muted">{day(v.at)}</span>}
+            <span className={v.envs.length ? "" : "text-muted"}>{v.envs.length ? tr("ambienti.versioni.gira_in", { ambienti: v.envs.join(", ") }) : tr("ambienti.versioni.non_gira")}</span>
+          </li>
+        ))}
+      </ul>
+      {list.length > 0 && <Link to="/rilasci" search={{ app: application }} className="self-start text-[12.5px]">{tr("ambienti.versioni.tutte")}</Link>}
+    </section>
+  );
+}

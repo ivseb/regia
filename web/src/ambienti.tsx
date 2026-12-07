@@ -34,7 +34,7 @@ export type MatrixCell = {
 export type BranchCell = { branch: string; version: string; scanned_at: string; critical: number; high: number };
 /**
  * Una riga della matrice. published: l'ultima versione pubblicata (since è la data di pubblicazione),
- * solo se non gira in nessun ambiente.
+ * solo se non gira in nessun ambiente e ciò che gira non è arrivato dopo.
  */
 export type MatrixService = { id: string; name: string; cells: Record<string, MatrixCell>; branches: BranchCell[]; published?: MatrixCell | null };
 /** id vuoto: i servizi senza applicazione (in fondo). */
@@ -44,6 +44,34 @@ export type MatrixFilters = { team?: string; application?: string; mine?: boolea
 
 /** L'origine di un'applicazione: sviluppata da noi o software di terze parti; vuoto nei filtri: tutte. */
 export type Origine = "internal" | "third_party";
+
+/** Esposizione di un'installazione; vuota: non indicata. */
+export type Esposizione = "" | "internal" | "internet";
+
+/** Un servizio in un ambiente, con la versione che ci gira (se dismessa, l'ultima che ci girava). */
+export type Installazione = {
+  id: string;
+  service_id: string;
+  service: string;
+  environment: string;
+  production: boolean;
+  ignored: boolean;
+  url: string | null;
+  exposure: Esposizione;
+  note: string;
+  version: string;
+  since: string;
+  source: string;
+  release_id: string | null;
+  change: string | null;
+  requested_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  retired_at: string | null;
+  retired_by: string | null;
+  retired_note: string;
+};
+export type InstallazioneInput = { url?: string; exposure?: Esposizione; note?: string; retired?: boolean; reason?: string };
 
 export type EnvSevCount = { critical: number; high: number };
 export type EnvSummary = EnvColumn & { critical: number; high: number; kev: number; fixable_critical: number; exceptions: number; versions: number; never_analyzed: number };
@@ -97,6 +125,9 @@ export const envApi = {
   matrix: (f: MatrixFilters = {}) => call<EnvMatrix>("GET", `/devsecops/env-matrix${qs(f)}`),
   /** Stessi filtri del cruscotto delle vulnerabilità (team, application, severity, q, mine, kev). */
   security: (f: Record<string, string | boolean | undefined> = {}) => call<EnvSecurity>("GET", `/devsecops/vuln/by-env${qs(f)}`),
+  installations: (application: string) => call<{ items: Installazione[]; can_manage: boolean; grantors: string[] }>("GET", `/devsecops/elements/${encodeURIComponent(application)}/installations`),
+  newInstallation: (input: InstallazioneInput & { service: string; environment: string; version: string }) => call<Installazione>("POST", "/devsecops/installations", input),
+  updateInstallation: (id: string, input: InstallazioneInput) => call<Installazione>("PATCH", `/devsecops/installations/${encodeURIComponent(id)}`, input),
   /** Cosa porta la promozione, servizio per servizio, tra un ambiente e il successivo. */
   promotion: (application: string) => call<{ items: Promotion[] }>("GET", `/devsecops/promotion${qs({ application })}`),
 };

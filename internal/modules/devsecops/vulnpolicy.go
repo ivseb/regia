@@ -258,13 +258,14 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // dueCalc è la tabella dei giorni di SLA per ogni vulnerabilità da correggere. Parametri:
 // $1 matrice, $2 percentuale DORA, $3 percentuale di esposizione, $4 campo di esposizione,
-// $5 valori di esposizione, $6 servizio (nullo = tutti), $8 istante corrente.
+// $5 valori di esposizione (è esposto anche un servizio con un'installazione su Internet), $6 servizio (nullo = tutti), $8 istante corrente.
 const dueCalc = `
 	with calc as (
 		select f.id, f.severity, coalesce(a.criticality, 'none') as crit, a.owner_team_id,
 		       case when base.v is null then null else greatest(1, round(base.v
 		         * (case when coalesce(a.supports_critical_function, false) then $2::numeric / 100 else 1 end)
-		         * (case when $4::text <> '' and lower(coalesce(ae.fields ->> $4::text, '')) = any($5::text[]) then $3::numeric / 100 else 1 end)))::int end as days,
+		         * (case when ($4::text <> '' and lower(coalesce(ae.fields ->> $4::text, '')) = any($5::text[]))
+		           or exists (select 1 from installations i where i.tenant_id = f.tenant_id and i.service_id = f.service_id and i.exposure = 'internet' and i.retired_at is null) then $3::numeric / 100 else 1 end)))::int end as days,
 		       f.first_seen
 		from findings f
 		left join ext_application a on a.tenant_id = f.tenant_id and a.element_id = f.application_element_id

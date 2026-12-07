@@ -272,7 +272,9 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 	}
 	out["gate_superati_90g"], out["gate_falliti_90g"] = float64(pass), float64(fail)
 	var appr, noSbom int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where r.approved_at is not null),
+	if err := tx.QueryRow(ctx, `select count(*) filter (where exists (select 1 from release_approvals ap
+		    left join environments ae on ae.tenant_id = ap.tenant_id and ae.id = ap.environment_id
+		    where ap.release_id = r.id and (ap.environment_id is null or ae.is_production))),
 		count(*) filter (where not exists (select 1 from sboms b where b.tenant_id = r.tenant_id and b.service_id = r.service_id and lower(b.version) = lower(r.version)))
 		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		where sv.application_element_id = any($1::uuid[]) and exists (select 1 from release_arrivals ra
@@ -653,10 +655,12 @@ func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			var err error
 			switch src {
 			case "release":
-				err = tx.QueryRow(ctx, `select r.id::text, sv.name || ' ' || r.version, coalesce(r.release_url, ''), r.approved_at
+				err = tx.QueryRow(ctx, `select r.id::text, sv.name || ' ' || r.version, coalesce(r.release_url, ''), ap.approved_at
 					from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-					where sv.application_element_id = $1 and r.approved_at is not null and exists (select 1 from release_arrivals ra
-					  join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id and en.is_production where ra.release_id = r.id) order by r.approved_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
+					join release_approvals ap on ap.tenant_id = r.tenant_id and ap.release_id = r.id
+					left join environments ae on ae.tenant_id = ap.tenant_id and ae.id = ap.environment_id
+					where sv.application_element_id = $1 and (ap.environment_id is null or ae.is_production) and exists (select 1 from release_arrivals ra
+					  join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id and en.is_production where ra.release_id = r.id) order by ap.approved_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
 			case "gate":
 				err = tx.QueryRow(ctx, `select id::text, environment || ' ' || coalesce(version, ''), '', created_at
 					from gate_decisions where application_element_id = $1 and outcome = 'pass' order by created_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)

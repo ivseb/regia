@@ -265,6 +265,19 @@ func TestDeploy(t *testing.T) {
 	}
 }
 
+// deploy con l'indirizzo, il change e l'approvazione dell'arrivo.
+func TestDeployAutorizzato(t *testing.T) {
+	p := nuova(t, nil, nil)
+	if c := p.a.run([]string{"deploy", "--environment", "prod", "--address", "https://clienti.example", "--change", "CHG1", "--approved-by", "Bruno", "--approved-at", "2026-12-07T10:00:00Z"}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	c := p.uno(t)
+	if campo(t, c.Corpo, "url") != "https://clienti.example" || campo(t, c.Corpo, "change_number") != "CHG1" || campo(t, c.Corpo, "approved_by") != "Bruno" ||
+		campo(t, c.Corpo, "approved_at") != "2026-12-07T10:00:00Z" || strings.Contains(string(c.Grezzo), "requested_by") {
+		t.Errorf("corpo: %s", c.Grezzo)
+	}
+}
+
 // deploy --ref: il riferimento lo sceglie chi chiama, con l'ambiente in fondo.
 func TestDeployConRef(t *testing.T) {
 	p := nuova(t, map[string]string{"REGIA_ENVIRONMENT": "prod"}, nil)

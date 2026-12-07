@@ -65,7 +65,9 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 			where r.service_id = d.service_id and lower(r.version) = lower(d.version) and r.released_at <= $2
 			  and (r.environment_id is null or re.is_production)
 			order by (r.environment_id is not null) desc, r.released_at desc limit 1) rr on d.release_id is null
+		left join installations i on i.tenant_id = d.tenant_id and i.service_id = d.service_id and i.environment_id = d.environment_id
 		where d.service_id = any($1) and d.status in ('succeeded', 'running') and d.started_at <= $2
+		  and (i.retired_at is null or i.retired_at > $2 or i.retired_at < d.started_at) -- a quell'istante non era dismessa
 		order by d.service_id, d.started_at desc`, ids, at)
 	if err != nil {
 		return nil, err

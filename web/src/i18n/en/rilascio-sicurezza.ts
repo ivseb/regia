@@ -31,6 +31,7 @@ export default {
   "rilascio.sicurezza.arrivata.dal": "since {data}",
   "rilascio.sicurezza.arrivata.gira": "still running",
   "rilascio.sicurezza.arrivata.sostituita": "then replaced by {versione} on {data}",
+  "rilascio.sicurezza.arrivata.dismessa": "installation retired on {data}",
   "rilascio.sicurezza.arrivata.rilascio": "release",
   "rilascio.sicurezza.arrivata.aiuto": "For each environment, the first successful deploy of {versione} of {servizio}.",
 } satisfies Source;
