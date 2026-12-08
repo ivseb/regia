@@ -78,6 +78,9 @@ film(F, async (s) => {
     await s.spot(page.getByTestId("pianifica-rilascio"));
   });
   const form = page.getByTestId("pianifica-rilascio");
+  await s.step({ en: "When several applications go out together, one release covers them all, under one change.", it: "Se escono insieme più applicazioni, un solo rilascio le tiene tutte, con un solo change." }, async () => {
+    await s.spot(page.getByTestId("che-cosa-esce"));
+  });
   await s.step({ en: "A name and a planned date: the release goes live in January, after the year-end freeze.", it: "Un nome e una data prevista: il rilascio va in produzione a gennaio, dopo il congelamento di fine anno." }, async () => {
     await s.type(form.getByLabel(t("Name or version", "Nome o versione")), NAME);
     const when = form.getByLabel(t("Planned date", "Data prevista"));

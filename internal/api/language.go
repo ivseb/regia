@@ -192,11 +192,21 @@ func (s *Server) setTenantLanguage(w http.ResponseWriter, r *http.Request, p *au
 	s.getLanguage(w, r, p)
 }
 
-// langCtx lega al contesto la lingua effettiva di chi chiama (scelta del membro, poi tenant, poi
-// italiano): il motore e i moduli la leggono con i18n.Lang per i testi che compongono (nomi dei
+// withBrowserLang porta nel contesto la lingua del browser, per chi non ne ha mai scelta una (langCtx).
+func withBrowserLang(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if l := parseAcceptLanguage(r.Header.Get("Accept-Language")); l != "" {
+			r = r.WithContext(i18n.WithBrowser(r.Context(), l))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// langCtx lega al contesto la lingua effettiva di chi chiama, la stessa dell'interfaccia (scelta del membro,
+// poi tenant, poi browser, poi italiano): il motore e i moduli la leggono con i18n.Lang per i testi che compongono (nomi dei
 // fatti e delle azioni, «Sistema» nella storia). Un errore di lettura lascia l'italiano.
 func langCtx(ctx context.Context, tx pgx.Tx, p *auth.Principal) context.Context {
-	lang, err := i18n.MemberLang(ctx, tx, p.MemberID)
+	lang, err := i18n.CallerLang(ctx, tx, p.MemberID)
 	if err != nil {
 		lang = i18n.Default
 	}

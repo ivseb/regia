@@ -129,6 +129,13 @@ func TestDevsecopsRitocchi(t *testing.T) {
 	if len(gaps) == 0 || obj(gaps[0])["name"] != "Automated tests" {
 		t.Fatalf("controlli in inglese: %s", jsonString(gaps))
 	}
+	// Chi non ha scelto una lingua ha quella del browser, nell'interfaccia e nei testi del server.
+	admin.do("PUT", "/api/v1/me/language", map[string]any{"locale": ""}, http.StatusOK)
+	admin.c.Transport = headerTransport{"Accept-Language", "en-GB,en;q=0.9"}
+	if n := obj(list(admin.do("GET", "/api/v1/devsecops/adherence", nil, http.StatusOK)["gaps"])[0])["name"]; n != "Automated tests" {
+		t.Fatalf("controlli con il browser in inglese: %v", n)
+	}
+	admin.c.Transport = nil
 	admin.do("PUT", "/api/v1/me/language", map[string]any{"locale": "it"}, http.StatusOK)
 	panel = admin.do("GET", "/api/v1/devsecops/elements/"+app+"/gate", nil, http.StatusOK)
 	if r := list(obj(list(panel["decisions"])[0])["reasons"]); obj(r[0])["label"] != "Vulnerabilità" {

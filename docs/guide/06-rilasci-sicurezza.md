@@ -81,7 +81,7 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 
 21. **Legge a che punto è un rilascio.** Preparato, approvato e installato sono tre momenti diversi. Sotto ci sono la versione di partenza e quella di arrivo, le vulnerabilità gravi e le prove; accanto, «Che cosa manca».
 
-22. **Pianifica «App mobile 3.2.0».** I rilasci arrivano dalle pipeline, o li pianifica una persona. Irene preme «Pianifica un rilascio» e compila il modulo: nome «App mobile 3.2.0», data prevista 12/01/2027, applicazione «App mobile clienti» e la richiesta «Bonifici istantanei nell'app mobile». Il motivo: legare il codice che esce al bisogno di business che l'ha chiesto. Preme «Pianifica».
+22. **Pianifica «App mobile 3.2.0».** I rilasci arrivano dalle pipeline, o li pianifica una persona. Irene preme «Pianifica un rilascio» e compila il modulo: nome «App mobile 3.2.0», data prevista 12/01/2027, applicazione «App mobile clienti» e la richiesta «Bonifici istantanei nell'app mobile». Il motivo: legare il codice che esce al bisogno di business che l'ha chiesto. Preme «Pianifica». Se uscissero insieme più applicazioni sceglierebbe «Più applicazioni di un asset»: un solo change e una sola data, con la versione di ognuna.
 
 23. **Il rilascio esiste.** La pagina mostra «(pianificato)», la data, chi l'ha pianificato e il change, che è la chiave della richiesta. Quando la pipeline dichiarerà la stessa versione, il rilascio si aggancerà a questo.
 

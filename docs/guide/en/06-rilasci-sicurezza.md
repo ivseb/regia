@@ -81,7 +81,7 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 21. **She reads where a release stands.** Prepared, approved and installed are three different moments. Below are the version it starts from and the one it moves to, the serious vulnerabilities and the evidence; next to them, "What is missing".
 
-22. **She plans "App mobile 3.2.0".** Releases come from the pipelines, or a person plans them. Irene presses "Plan a release" and fills in the form: name "App mobile 3.2.0", planned date 12 January 2027, application "App mobile clienti" and the request "Instant transfers in the mobile app". Why: to tie the code that goes out to the business need that asked for it. She presses "Plan".
+22. **She plans "App mobile 3.2.0".** Releases come from the pipelines, or a person plans them. Irene presses "Plan a release" and fills in the form: name "App mobile 3.2.0", planned date 12 January 2027, application "App mobile clienti" and the request "Instant transfers in the mobile app". Why: to tie the code that goes out to the business need that asked for it. She presses "Plan". If several applications went out together she would choose "Several applications of an asset": one change and one date, with the version of each.
 
 23. **The release exists.** The page shows "(planned)", the date, who planned it and the change, which is the request's key. When the pipeline declares the same version, the release attaches to this one.
 

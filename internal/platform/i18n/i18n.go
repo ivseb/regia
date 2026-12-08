@@ -69,21 +69,53 @@ func Lang(ctx context.Context) string {
 	return Default
 }
 
+type browserKey struct{}
+
+// WithBrowser lega al contesto la lingua del browser di chi chiama: vale solo per ciò che legge lui, e solo
+// se né lui né l'organizzazione ne hanno scelta una.
+func WithBrowser(ctx context.Context, lang string) context.Context {
+	if !OK(lang) {
+		return ctx
+	}
+	return context.WithValue(ctx, browserKey{}, lang)
+}
+
+// CallerLang è la lingua di chi chiama, la stessa che vede nell'interfaccia: la sua scelta, quella
+// dell'organizzazione, quella del browser, poi l'italiano. Per un'altra persona si usa MemberLang.
+func CallerLang(ctx context.Context, tx pgx.Tx, memberID string) (string, error) {
+	member, tenant, err := chosen(ctx, tx, memberID)
+	if err != nil {
+		return Default, err
+	}
+	if l, ok := ctx.Value(browserKey{}).(string); ok && (member == nil || !OK(*member)) && (tenant == nil || !OK(*tenant)) {
+		return l, nil
+	}
+	return Resolve(member, tenant), nil
+}
+
 // MemberLang è la lingua effettiva di un membro nel tenant della transazione.
 func MemberLang(ctx context.Context, tx pgx.Tx, memberID string) (string, error) {
-	var member, tenant *string
+	member, tenant, err := chosen(ctx, tx, memberID)
+	if err != nil {
+		return Default, err
+	}
+	return Resolve(member, tenant), nil
+}
+
+// chosen sono le scelte del membro e dell'organizzazione (questa si legge solo se serve).
+func chosen(ctx context.Context, tx pgx.Tx, memberID string) (member, tenant *string, err error) {
 	if memberID != "" {
 		err := tx.QueryRow(ctx, "select locale from members where id = $1", memberID).Scan(&member)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return Default, err
+			return nil, nil, err
 		}
 	}
 	if member == nil || !OK(*member) {
 		if err := tx.QueryRow(ctx, "select locale from tenant_language").Scan(&tenant); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return Default, err
+			return nil, nil, err
 		}
 	}
-	return Resolve(member, tenant), nil
+	return member, tenant, nil
 }
 
 // TenantLang è la lingua predefinita del tenant della transazione (italiano se non scelta).

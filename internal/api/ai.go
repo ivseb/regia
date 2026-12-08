@@ -367,7 +367,7 @@ func (s *Server) aiAskStream(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) memberLang(r *http.Request, p *auth.Principal) string {
 	lang := i18n.Default
 	_ = s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		if l, err := i18n.MemberLang(r.Context(), tx, p.MemberID); err == nil {
+		if l, err := i18n.CallerLang(r.Context(), tx, p.MemberID); err == nil {
 			lang = l
 		}
 		return nil
