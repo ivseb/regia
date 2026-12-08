@@ -76,6 +76,8 @@ export default {
   "pannelli.dec.failed.p": "While it is stuck no new version can come out.",
   "pannelli.dec.blocked": { one: "One update is stuck because the tests fail", other: "{count} updates are stuck because the tests fail" },
   "pannelli.dec.blocked.p": { one: "One vulnerability would be closed.", other: "{count} vulnerabilities would be closed." },
+  "pannelli.dec.never_ran": { one: "Tests never started on one update", other: "Tests never started on {count} updates" },
+  "pannelli.dec.never_ran.p": "Without tests nobody knows whether merging breaks something.",
   "pannelli.dec.ready": { one: "One update has passed the tests and is waiting to be merged", other: "{count} updates have passed the tests and are waiting to be merged" },
   "pannelli.dec.new_vulns": { one: "Branch {branch} brings one new vulnerability", other: "Branch {branch} brings {count} new vulnerabilities" },
   "pannelli.dec.new_vulns.p": "Better to stop it before the branch is merged.",

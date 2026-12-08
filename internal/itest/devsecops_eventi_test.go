@@ -195,4 +195,33 @@ func TestDevsecopsEventiPipeline(t *testing.T) {
 	if x := j[0].(map[string]any); x["declared"] != true || len(x["stages"].([]any)) != 3 {
 		t.Fatalf("percorso: %s", jsonString(j))
 	}
+
+	// Molte pipeline analizzano la versione e non dicono il ramo: il principale non è «mai analizzato».
+	codes := func() string {
+		out := []string{}
+		for _, x := range admin.do("GET", "/api/v1/devsecops/decisions", nil, http.StatusOK)["items"].([]any) {
+			branch, _ := x.(map[string]any)["branch"].(string)
+			out = append(out, x.(map[string]any)["code"].(string)+" "+branch)
+		}
+		return strings.Join(out, ",")
+	}
+	if v := rows()["main"]["vulns"].(map[string]any); v["analyzed"] != false || !strings.Contains(codes(), "never_scanned main") {
+		t.Fatalf("prima di ogni analisi: %s, %s", jsonString(v), codes())
+	}
+	vulns := []any{map[string]any{"id": "CVE-2099-0001", "severity": "high", "package": "libprova", "version": "1.0.0"}}
+	push("vuln-reports", ok, map[string]any{"version": "0.9.0", "scanner": "grype", "scanned_at": at(0.15), "vulnerabilities": vulns})
+	if v := rows()["main"]["vulns"].(map[string]any); v["analyzed"] != true || v["version"] != "0.9.0" || v["base"] != "" || v["high"].(float64) != 1 || strings.Contains(codes(), "never_scanned main") {
+		t.Fatalf("analizzata solo la versione: %s, %s", jsonString(v), codes())
+	}
+	// Il commit nel nome della versione è quello del ramo: è l'analisi del ramo.
+	push("vuln-reports", ok, map[string]any{"version": "git-" + c1[:7], "scanner": "grype", "scanned_at": at(0.1), "vulnerabilities": []any{}})
+	if v := rows()["main"]["vulns"].(map[string]any); v["analyzed"] != true || v["version"] != "" || v["high"].(float64) != 0 {
+		t.Fatalf("analizzato il commit del ramo: %s", jsonString(v))
+	}
+
+	// Una proposta su cui le prove non sono mai partite non è una proposta con le prove rotte.
+	push("branches", ok, map[string]any{"items": []any{br("renovate/libprova-2", "pull_request", "open", 60, map[string]any{"number": 8, "title": "Aggiorna libprova", "target": "main", "origin": "bot"})}})
+	if l := codes(); !strings.Contains(l, "never_ran") || strings.Contains(l, "blocked") {
+		t.Fatalf("prove mai partite: %s", l)
+	}
 }

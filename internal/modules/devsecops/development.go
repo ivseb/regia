@@ -45,6 +45,8 @@ type DevBranch struct {
 // BranchDiff confronta le critiche e le alte del ramo con quelle della sua destinazione.
 type BranchDiff struct {
 	Analyzed bool `json:"analyzed"`
+	// Version: i numeri sono di questa versione e non del ramo (il principale, quando la pipeline analizza solo le versioni).
+	Version string `json:"version"`
 	// Base: con che cosa si confronta. branch, production, environment, published; vuoto se non c'è un termine di paragone.
 	Base      string     `json:"base"`
 	BaseName  string     `json:"base_name"`
@@ -105,6 +107,10 @@ func (b *boardService) branchDiff(x *boardBranch) BranchDiff {
 	out := BranchDiff{}
 	sc := b.branchScans[x.Ref]
 	if sc == nil {
+		if v := b.scan(b.lastScanned); v != nil && x == b.defaultBranch() {
+			at := v.At.UTC()
+			return BranchDiff{Analyzed: true, Version: b.lastScanned, Critical: v.Critical, High: v.High, ScannedAt: &at}
+		}
 		return out
 	}
 	at := sc.At.UTC()

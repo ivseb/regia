@@ -76,6 +76,8 @@ export default {
   "pannelli.dec.failed.p": "Finché è ferma non escono versioni nuove.",
   "pannelli.dec.blocked": { one: "Un aggiornamento è fermo perché le prove non passano", other: "{count} aggiornamenti sono fermi perché le prove non passano" },
   "pannelli.dec.blocked.p": { one: "Chiuderebbe una vulnerabilità.", other: "Chiuderebbero {count} vulnerabilità." },
+  "pannelli.dec.never_ran": { one: "Su un aggiornamento le prove non sono mai partite", other: "Su {count} aggiornamenti le prove non sono mai partite" },
+  "pannelli.dec.never_ran.p": "Senza prove non si sa se unirli rompe qualcosa.",
   "pannelli.dec.ready": { one: "Un aggiornamento ha superato le prove e aspetta di essere unito", other: "{count} aggiornamenti hanno superato le prove e aspettano di essere uniti" },
   "pannelli.dec.new_vulns": { one: "Il ramo {branch} porta una vulnerabilità nuova", other: "Il ramo {branch} porta {count} vulnerabilità nuove" },
   "pannelli.dec.new_vulns.p": "Meglio fermarla prima di unire il ramo.",

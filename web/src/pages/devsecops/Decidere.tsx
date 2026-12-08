@@ -45,6 +45,8 @@ function racconta(d: Decisione): { che: string; perche: string } {
       return { che: d.name ? tr("pannelli.dec.failed", { branch: d.branch ?? "", stage: d.name }) : tr("pannelli.dec.failed.senza", { branch: d.branch ?? "" }), perche: tr("pannelli.dec.failed.p") };
     case "blocked":
       return { che: tr("pannelli.dec.blocked", { count: d.n }), perche: d.count > 0 ? tr("pannelli.dec.blocked.p", { count: d.count }) : "" };
+    case "never_ran":
+      return { che: tr("pannelli.dec.never_ran", { count: d.n }), perche: tr("pannelli.dec.never_ran.p") };
     case "ready":
       return { che: tr("pannelli.dec.ready", { count: d.n }), perche: "" };
     case "new_vulns":

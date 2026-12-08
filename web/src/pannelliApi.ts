@@ -9,7 +9,7 @@ export type Decisione = {
   id: string;
   code:
     | "kev" | "late_release" | "waiting" | "hotfix" | "secret" | "vendor" | "due" | "rebuild" | "updates" | "release"
-    | "failed" | "blocked" | "ready" | "new_vulns" | "unmerged" | "temporary" | "never_scanned" | "degraded";
+    | "failed" | "blocked" | "never_ran" | "ready" | "new_vulns" | "unmerged" | "temporary" | "never_scanned" | "degraded";
   service_id: string;
   service: string;
   application_ref: string | null;
@@ -53,6 +53,8 @@ export type Pipeline = {
 };
 export type Confronto = {
   analyzed: boolean;
+  /** I numeri sono di questa versione, non del ramo. */
+  version: string;
   base: "" | "branch" | "production" | "environment" | "published";
   base_name: string;
   added: number;

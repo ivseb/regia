@@ -100,7 +100,14 @@ function rispetto(v: Confronto): string {
 /** Le vulnerabilità che il ramo porta o chiude rispetto alla sua destinazione. */
 export function Differenza({ v }: { v: Confronto }) {
   if (!v.analyzed) return <span className="text-muted">{tr("pannelli.svi.non_si_sa")}</span>;
-  if (!v.base) return <span className={v.critical > 0 ? "text-danger" : ""}>{tr("pannelli.svi.senza_confronto", { critical: v.critical, high: v.high })}</span>;
+  if (!v.base) {
+    return (
+      <>
+        <span className={v.critical > 0 ? "text-danger" : ""}>{tr("pannelli.svi.senza_confronto", { critical: v.critical, high: v.high })}</span>
+        {v.version && <span className="block text-[13px] text-muted">{tr("pannelli.svi.della_versione", { version: v.version })}</span>}
+      </>
+    );
+  }
   return (
     <>
       {v.added + v.fixed === 0 ? (

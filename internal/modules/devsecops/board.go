@@ -3,6 +3,7 @@ package devsecops
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,6 +38,7 @@ type boardService struct {
 
 	scans       map[string]*boardScan // per versione minuscola
 	branchScans map[string]*boardScan // per ramo
+	lastScanned string                // l'ultima versione analizzata senza dire il ramo
 	anyRun      bool                  // almeno un controllo ricevuto negli ultimi 90 giorni
 	Unreleased  int                   // commit del ramo principale dopo l'ultima versione pubblicata
 	LastCommit  *time.Time
@@ -545,6 +547,20 @@ const scanJoin = ` from rep left join vuln_report_findings l on l.report_id = re
 // pubblicate) e dei rami aperti.
 func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
 	var svcs, vers, bsvcs, refs []string
+	// Molte pipeline analizzano la versione e non dicono il ramo: serve per il ramo principale.
+	lastCommit := map[string]string{}
+	rows, err := tx.Query(ctx, `select distinct on (service_id) service_id::text, version, commit from vuln_reports
+		where service_id = any($1::uuid[]) and branch = '' order by service_id, scanned_at desc`, ids)
+	if err != nil {
+		return err
+	}
+	var id, version, commit string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &version, &commit}, func() error {
+		by[id].lastScanned, lastCommit[id] = version, commit
+		return nil
+	}); err != nil {
+		return err
+	}
 	for id, b := range by {
 		seen := map[string]bool{}
 		add := func(v string) {
@@ -566,6 +582,7 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 			add(v.Version)
 			add(v.Previous)
 		}
+		add(b.lastScanned)
 		for _, x := range b.Branches {
 			if x.State == "open" || x.State == "draft" {
 				bsvcs, refs = append(bsvcs, id), append(refs, x.Ref)
@@ -597,9 +614,41 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, svcs, vers, func(sid, v string, sc *boardScan) { by[sid].scans[v] = sc }); err != nil {
 		return err
 	}
-	return read(`with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
+	if err := read(`with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
 		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w
 			join vuln_reports r on r.service_id = w.sid and regexp_replace(r.branch, '^refs/heads/', '') = w.v
 			order by w.sid, w.v, r.scanner, r.scanned_at desc)
-		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, bsvcs, refs, func(sid, v string, sc *boardScan) { by[sid].branchScans[v] = sc })
+		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, bsvcs, refs, func(sid, v string, sc *boardScan) { by[sid].branchScans[v] = sc }); err != nil {
+		return err
+	}
+	// Se l'ultima versione analizzata è proprio il commit del ramo principale, è l'analisi del ramo.
+	for id, b := range by {
+		d, sc := b.defaultBranch(), b.scan(b.lastScanned)
+		if d == nil || sc == nil || !sameCommit(d.Commit, b.commitOf(b.lastScanned, lastCommit[id])) {
+			continue
+		}
+		if own := b.branchScans[d.Ref]; own == nil || own.At.Before(sc.At) {
+			b.branchScans[d.Ref] = sc
+		}
+	}
+	return nil
+}
+
+// versionCommit è il commit scritto nel nome della versione: git-1a2b3c4, 1.4.0-12-g1a2b3c4.
+var versionCommit = regexp.MustCompile(`(?i)(?:^git-|-g)([0-9a-f]{7,40})$`)
+
+// commitOf è il commit di una versione: detto dall'analisi, scritto nel nome, o quello del rilascio.
+func (b *boardService) commitOf(version, reported string) string {
+	if reported != "" {
+		return reported
+	}
+	if m := versionCommit.FindStringSubmatch(version); m != nil {
+		return m[1]
+	}
+	for _, r := range b.Releases {
+		if strings.EqualFold(r.Version, version) {
+			return r.Commit
+		}
+	}
+	return ""
 }

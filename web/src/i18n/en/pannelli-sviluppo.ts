@@ -23,6 +23,7 @@ export default {
   "pannelli.svi.altro_strumento": "another tool",
   "pannelli.svi.non_si_sa": "Never analysed",
   "pannelli.svi.senza_confronto": "{critical} critical, {high} high",
+  "pannelli.svi.della_versione": "in {version}, the last version analysed",
   "pannelli.svi.nessuna_differenza": "No difference",
   "pannelli.svi.nuove": { one: "{count} new", other: "{count} new" },
   "pannelli.svi.chiuse": { one: "{count} closed", other: "{count} closed" },

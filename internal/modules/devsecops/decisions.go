@@ -29,7 +29,8 @@ type Decision struct {
 	//   updates        N aggiornamenti chiudono Count vulnerabilità
 	//   release        il rilascio Name è quasi pronto: mancano N cose
 	//   failed         la pipeline del ramo principale è ferma su Name da Days giorni
-	//   blocked        N proposte di aggiornamento ferme
+	//   blocked        N proposte di aggiornamento ferme, le prove non passano
+	//   never_ran      N proposte di aggiornamento su cui le prove non sono mai partite
 	//   ready          N proposte pronte da unire
 	//   new_vulns      la pull request Name porta N vulnerabilità nuove
 	//   unmerged       Version è uscita dal ramo Name, che non è mai tornato nel principale
@@ -175,7 +176,7 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 var decisionRank = map[string]int{"kev": 0, "secret": 1, "degraded": 2, "late_release": 3, "due": 4, "waiting": 5, "hotfix": 6, "vendor": 7, "release": 8, "failed": 9,
-	"blocked": 10, "ready": 11, "new_vulns": 12, "rebuild": 13, "updates": 14, "unmerged": 15, "never_scanned": 16, "temporary": 17}
+	"blocked": 10, "never_ran": 11, "ready": 12, "new_vulns": 13, "rebuild": 14, "updates": 15, "unmerged": 16, "never_scanned": 17, "temporary": 18}
 
 func productKey(ref *string, service string) string {
 	if ref != nil {
@@ -308,7 +309,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 	}
 
 	// Rami.
-	var blocked, ready []Attention
+	var blocked, neverRan, ready []Attention
 	rows, _, _ := b.devBranches(now, staleDays)
 	for _, r := range rows {
 		a := r.Attention
@@ -341,7 +342,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 			blocked = append(blocked, *a)
 		case "never_ran":
 			if r.Origin == "bot" {
-				blocked = append(blocked, *a)
+				neverRan = append(neverRan, *a)
 			}
 		case "ready":
 			ready = append(ready, *a)
@@ -349,7 +350,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 			out = append(out, Decision{Code: "never_scanned", Branch: r.Ref, Action: "rescan", Panel: "sviluppo"})
 		}
 	}
-	for code, l := range map[string][]Attention{"blocked": blocked, "ready": ready} {
+	for code, l := range map[string][]Attention{"blocked": blocked, "never_ran": neverRan, "ready": ready} {
 		if len(l) == 0 {
 			continue
 		}
