@@ -168,7 +168,7 @@ export type Rilascio = {
   before: number | null;
   after: number | null;
 };
-export type Certificazione = { change: string; title: string; own_version: boolean; version: number; at: string; by: string | null; path: string; components: { service: string; version: string }[] };
+export type Certificazione = { change: string; title: string; own_version: boolean; version: number; at: string; by: string | null; path: string; components: { service: string; version: string; planned: boolean }[] };
 export type PannelloRilasci = {
   groups: Rilascio[];
   plans: { id: string; version: string; application: string | null; application_key: string | null; space: string | null; planned_for: string | null; environment: string }[];

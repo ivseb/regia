@@ -1,0 +1,226 @@
+package devsecops
+
+import (
+	"regia/internal/platform/i18n"
+)
+
+// L'inglese delle frasi che il DevSecOps compone in italiano: motivi ed esito del gate, lista guidata della
+// pipeline, metriche di consegna (i18n.Phrase). Chi cambia una frase in gate_*.go, adherence.go o dora.go
+// cambia anche la riga qui: TestFrasiInglesi la trova.
+func init() {
+	i18n.RegisterPhrases([][2]string{
+		// Nomi delle regole
+		{"Requisiti di progetto", "Project requirements"},
+		{"Vulnerabilità", "Vulnerabilities"},
+		{"Change approvato", "Approved change"},
+		{"Finestra di rilascio", "Release window"},
+		{"Controlli della pipeline", "Pipeline checks"},
+		{"Test del change", "Tests of the change"},
+		{"Qualità del codice", "Code quality"},
+		{"Condizione", "Condition"},
+		{"Regole dell'ambiente", "Environment rules"},
+
+		// Esito
+		{"Nessuna regola configurata per l'ambiente {env}: il gate lascia passare.", "No rule set for the {env} environment: the gate lets it through."},
+		{"Il gate è spento per l'ambiente {env}.", "The gate is off for the {env} environment."},
+		{"Superato con un override approvato ({x}).", "Passed with an approved override ({x})."},
+		{"Tutte le regole dell'ambiente {env} sono soddisfatte.", "Every rule of the {env} environment is met."},
+		{"1 regola non soddisfatta: il gate è in modalità avviso e non blocca.", "1 rule not met: the gate is in warning mode and does not block."},
+		{"{n} regole non soddisfatte: il gate è in modalità avviso e non blocca.", "{n} rules not met: the gate is in warning mode and does not block."},
+		{"1 regola con un avviso: il rilascio può procedere.", "1 rule with a warning: the release can go ahead."},
+		{"{n} regole con un avviso: il rilascio può procedere.", "{n} rules with a warning: the release can go ahead."},
+		{"Il rilascio è bloccato: {x}.", "The release is blocked: {x}."},
+		{"0 regole non soddisfatte", "no rule left unmet"},
+		{"1 regola non soddisfatta", "1 rule not met"},
+		{"{n} regole non soddisfatte", "{n} rules not met"},
+
+		// Requisiti
+		{"Il modulo dei requisiti non è attivo.", "The requirements module is not active."},
+		{"L'applicazione non ha impatti in {key}: nessun requisito da verificare.", "The application has no impacts in {key}: no requirement to check."},
+		{"Tutti i requisiti applicabili sono verificati o coperti da una deroga valida.", "Every applicable requirement is verified or covered by a valid exception."},
+		{"Nessun impatto in corso per l'applicazione: nessun requisito da verificare.", "No impact in progress for the application: no requirement to check."},
+		{"… e un altro impatto con requisiti da completare.", "… and one more impact with requirements to complete."},
+		{"… e altri {n} impatti con requisiti da completare.", "… and {n} more impacts with requirements to complete."},
+		{"{req}, impatto «{imp}» · {key}: {x}", "{req}, impact “{imp}” · {key}: {x}"},
+		{"requisiti non verificati né in deroga: {x} e altri {n}", "requirements neither verified nor under exception: {x} and {n} more"},
+		{"requisiti non verificati né in deroga: {x}", "requirements neither verified nor under exception: {x}"},
+		{"{x} (da accettare)", "{x} (to accept)"},
+		{"{x} (da realizzare)", "{x} (to build)"},
+		{"{x} (da verificare)", "{x} (to verify)"},
+		{"{x} (verificato)", "{x} (verified)"},
+		{"{x} (in deroga)", "{x} (under exception)"},
+
+		// Vulnerabilità
+		{"Nessun servizio dell'applicazione è sulla pipeline: non c'è una scansione delle vulnerabilità.", "No service of the application is on the pipeline: there is no vulnerability scan."},
+		{"Nessun servizio sulla pipeline: nessuna vulnerabilità nota.", "No service on the pipeline: no known vulnerability."},
+		{"Nessun report delle vulnerabilità per {x}.", "No vulnerability report for {x}."},
+		{"Nessuna scansione da valutare.", "No scan to evaluate."},
+		{"{n} servizi senza CVE oltre la soglia.", "{n} services with no CVE over the threshold."},
+		{"{x}: la correzione {list}.", "{x}: the fix {list}."},
+		{"{x} (rossa", "{x} (red"}, {"{x} (gialla", "{x} (yellow"}, // «FX-3 (rossa, respinta)» è un elenco: si traduce a pezzi
+		{"respinta)", "rejected)"}, {"aspetta la firma)", "waiting for sign-off)"},
+		{"{x}: nessuna CVE critica o alta con correzione disponibile oltre la soglia.", "{x}: no critical or high CVE with a fix available over the threshold."},
+		{"{x}: nessuna CVE critica con correzione disponibile oltre la soglia.", "{x}: no critical CVE with a fix available over the threshold."},
+		{"{x}: nessuna CVE critica o alta oltre la soglia.", "{x}: no critical or high CVE over the threshold."},
+		{"{x}: nessuna CVE critica oltre la soglia.", "{x}: no critical CVE over the threshold."},
+		{"{x}: {n} CVE {sev} (se ne tollerano {n2}).", "{x}: {n} {sev} ({n2} tolerated)."},
+		{"{x}: {n} CVE {sev}.", "{x}: {n} {sev}."},
+		{"critica o alta con correzione disponibile", "critical or high CVE with a fix available"},
+		{"critiche o alte con correzione disponibile", "critical or high CVEs with a fix available"},
+		{"critica con correzione disponibile", "critical CVE with a fix available"},
+		{"critiche con correzione disponibile", "critical CVEs with a fix available"},
+		{"critica o alta", "critical or high CVE"},
+		{"critiche o alte", "critical or high CVEs"},
+		{"critica", "critical CVE"},
+		{"critiche", "critical CVEs"},
+
+		// Change
+		{"Il change {x} è approvato in ServiceNow.", "Change {x} is approved in ServiceNow."},
+		{"Il change {x} è stato rifiutato in ServiceNow.", "Change {x} was rejected in ServiceNow."},
+		{"Il change {x} è annullato in ServiceNow.", "Change {x} is canceled in ServiceNow."},
+		{"Il change {x} non ha ancora un'approvazione in ServiceNow.", "Change {x} has no approval in ServiceNow yet."},
+		{"Il change {x} non è approvato in ServiceNow (approvazione: «{st}»).", "Change {x} is not approved in ServiceNow (approval: “{st}”)."},
+		{"Il change {x} non è tra quelli letti da ServiceNow: controlla il numero o la sincronizzazione del connettore.", "Change {x} is not among those read from ServiceNow: check the number or the connector sync."},
+		{"Nessun numero di change: serve per controllare l'approvazione in ServiceNow.", "No change number: it is needed to check the approval in ServiceNow."},
+		{"Nessuna richiesta di change collegata: la regola non si applica.", "No change request linked: the rule does not apply."},
+		{"Nessuna richiesta di change collegata: indica il numero di change o la richiesta del rilascio.", "No change request linked: give the change number or the request of the release."},
+		{"Il change {x} non è collegato a nessuna richiesta di Regia.", "Change {x} is not linked to any request in Regia."},
+		{"La richiesta {key} è in fase «{st}»: serve una tra {list}.", "Request {key} is in stage “{st}”: it needs one of {list}."},
+		{"La richiesta {key} è in fase «{st}».", "Request {key} is in stage “{st}”."},
+
+		// Finestra
+		{"Oggi c'è un blocco dei rilasci: {x} (dal {a} al {b}).", "Releases are blocked today: {x} (from {a} to {b})."},
+		{"blocco dei rilasci", "release freeze"},
+		{"Fuori dalla finestra di rilascio ({x}): oggi è {day}.", "Outside the release window ({x}): today is {day}."},
+		{"Fuori dalla finestra di rilascio ({x}): sono le {a}.", "Outside the release window ({x}): it is {a}."},
+		{"Dentro la finestra di rilascio ({x}).", "Inside the release window ({x})."},
+		{"tutti i giorni {x}", "every day {x}"},
+		{"lun–{x}", "Mon–{x}"}, {"mar–{x}", "Tue–{x}"}, {"mer–{x}", "Wed–{x}"}, {"gio–{x}", "Thu–{x}"}, {"ven–{x}", "Fri–{x}"},
+		{"lun {x}", "Mon {x}"}, {"mar {x}", "Tue {x}"}, {"mer {x}", "Wed {x}"}, {"gio {x}", "Thu {x}"}, {"ven {x}", "Fri {x}"}, {"sab {x}", "Sat {x}"}, {"dom {x}", "Sun {x}"},
+		{"lun", "Mon"}, {"mar", "Tue"}, {"mer", "Wed"}, {"gio", "Thu"}, {"ven", "Fri"}, {"sab", "Sat"}, {"dom", "Sun"},
+
+		// Condizione
+		{"La condizione riguarda la richiesta, ma nessuna richiesta è collegata al rilascio.", "The condition is about the request, but no request is linked to the release."},
+		{"La condizione è vera per {x}.", "The condition is true for {x}."},
+		{"La condizione «{c}» non è vera per {x}.", "The condition “{c}” is not true for {x}."},
+		{"{label}: non soddisfatta per {x} (condizione: {c}).", "{label}: not met for {x} (condition: {c})."},
+		{"l'applicazione {x}", "application {x}"},
+		{"la richiesta {x}", "request {x}"},
+
+		// Controlli
+		{"Nessun servizio dell'applicazione è sulla pipeline: nessun esito dei controlli.", "No service of the application is on the pipeline: no check results."},
+		{"Nessun esito dei controlli per {x}.", "No check results for {x}."},
+		{"{x}: controlli non superati o non eseguiti: {list}.", "{x}: checks failed or not run: {list}."},
+		{"{x}: superati {list}.", "{x}: passed {list}."},
+
+		// Test del change
+		{"Nessun numero di change: servono i test del change.", "No change number: the tests of the change are needed."},
+		{"Nessun numero di change: la regola non si applica.", "No change number: the rule does not apply."},
+		{"Nessun test per il change {x}: controlla il numero di change nei test set di ALM o nei cicli di test, e lo strumento dei test scelto.", "No tests for change {x}: check the change number in the ALM test sets or in the test cycles, and the chosen test tool."},
+		{"Nessun test per il change {x}: la regola non si applica.", "No tests for change {x}: the rule does not apply."},
+		{"Change {x}: {tot}. Non va: {list}.", "Change {x}: {tot}. Not good: {list}."},
+		{"Change {x}: {tot}.", "Change {x}: {tot}."},
+		{"{n} test in {n2} test set", "{n} tests in {n2} test sets"},
+		{"eseguiti {n} ({n2}%)", "run {n} ({n2}%)"},
+		{"superati {n}", "passed {n}"},
+		{"falliti {n}", "failed {n}"},
+		{"bloccati {n}", "blocked {n}"},
+		{"non eseguiti {n}", "not run {n}"},
+		{"difetti aperti critici {n}", "open critical defects {n}"},
+		{"difetti aperti critici o alti {n}", "open critical or high defects {n}"},
+		{"difetti aperti di gravità media o superiore {n}", "open defects of medium severity or above {n}"},
+		{"difetti aperti di qualunque gravità {n}", "open defects of any severity {n}"},
+		{"{n} falliti (tollerati {n2})", "{n} failed ({n2} tolerated)"},
+		{"{n} bloccati (tollerati {n2})", "{n} blocked ({n2} tolerated)"},
+		{"eseguiti il {n}% (minimo {n2}%)", "{n}% run (minimum {n2}%)"},
+		{"{n} difetti aperti critici (tollerati {n2})", "{n} open critical defects ({n2} tolerated)"},
+		{"{n} difetti aperti critici o alti (tollerati {n2})", "{n} open critical or high defects ({n2} tolerated)"},
+		{"{n} difetti aperti di gravità media o superiore (tollerati {n2})", "{n} open defects of medium severity or above ({n2} tolerated)"},
+		{"{n} difetti aperti di qualunque gravità (tollerati {n2})", "{n} open defects of any severity ({n2} tolerated)"},
+
+		// Sonar
+		{"Nessun progetto Sonar letto per l'applicazione: associa i progetti in Configurazione → Integrazioni → Sonar.", "No Sonar project read for the application: link the projects in Configuration → Integrations → Sonar."},
+		{"Nessun progetto Sonar associato all'applicazione: la regola non si applica.", "No Sonar project linked to the application: the rule does not apply."},
+		{"Sonar, {n} progetti su {n2} a posto. Non va: {list}.", "Sonar, {n} projects out of {n2} in order. Not good: {list}."},
+		{"Quality gate Sonar superato per tutti i {n} progetti dell'applicazione.", "Sonar quality gate passed for all {n} projects of the application."},
+		{"Quality gate Sonar superato per «{x}».", "Sonar quality gate passed for “{x}”."},
+		{"«{p}»: {list}", "“{p}”: {list}"},
+		{"quality gate non superato", "quality gate failed"},
+		{"quality gate non superato ({x})", "quality gate failed ({x})"},
+		{"nessun quality gate calcolato", "no quality gate computed"},
+		{"nessuna analisi", "no analysis"},
+		{"ultima analisi di {n} giorni fa (al massimo {n2})", "last analysis {n} days ago (at most {n2})"},
+
+		// Lista guidata della pipeline
+		{"La politica della pipeline è definita", "The pipeline policy is defined"},
+		{"Nessuna politica salvata: non si sa cosa richiedere a questa applicazione.", "No policy saved: there is nothing to ask of this application."},
+		{"Classe «{x}», versione {n} della politica.", "Class “{x}”, version {n} of the policy."},
+		{"Un repository è associato all'applicazione", "A repository is linked to the application"},
+		{"Nessun servizio o repository collegato: la pipeline non può essere letta.", "No service or repository linked: the pipeline cannot be read."},
+		{"1 servizio collegato.", "1 service linked."},
+		{"{n} servizi collegati.", "{n} services linked."},
+		{"La pipeline invia gli esiti dei controlli", "The pipeline sends the check results"},
+		{"Nessun esito ricevuto: il repository non ha ancora una pipeline che lo dichiari.", "No result received: the repository has no pipeline declaring it yet."},
+		{"{n} servizi su {n2} hanno inviato almeno un esito.", "{n} services out of {n2} have sent at least one result."},
+		{"I controlli richiesti dalla politica girano", "The checks required by the policy are running"},
+		{"Tutti i controlli richiesti sono presenti nella modalità giusta.", "Every required check is there in the right mode."},
+		{"Mancano o sono troppo deboli: {list}.", "Missing or too weak: {list}."},
+		{"{x} (spento)", "{x} (off)"},
+		{"{x} (avviso)", "{x} (warning)"},
+		{"{x} (bloccante)", "{x} (blocking)"},
+		{"I rilasci arrivano da una pipeline", "Releases come from a pipeline"},
+		{"1 rilascio registrato.", "1 release recorded."},
+		{"{n} rilasci registrati.", "{n} releases recorded."},
+		{"Nessun rilascio registrato.", "No release recorded."},
+		{"Le SBOM sono allegate ai rilasci", "SBOMs are attached to the releases"},
+		{"1 SBOM ricevuta.", "1 SBOM received."},
+		{"{n} SBOM ricevute.", "{n} SBOMs received."},
+		{"Nessuna SBOM ricevuta.", "No SBOM received."},
+
+		// Metriche di consegna
+		{"Frequenza di rilascio", "Deployment frequency"},
+		{"rilasci a settimana", "releases per week"},
+		{"Deploy riusciti in produzione", "Successful deployments to production"},
+		{"Lead time delle modifiche", "Lead time for changes"},
+		{"giorni", "days"},
+		{"Dall'inizio della modifica al deploy in produzione (mediana)", "From the start of the change to the production deployment (median)"},
+		{"Tasso di fallimento", "Change failure rate"},
+		{"Deploy in produzione seguiti da incidente, rollback o hotfix", "Production deployments followed by an incident, rollback or hotfix"},
+		{"Tempo di ripristino", "Time to restore"},
+		{"ore", "hours"},
+		{"Dall'incidente al servizio ripristinato (mediana)", "From the incident to the service restored (median)"},
+		{"Tutta l'organizzazione", "The whole organisation"},
+	})
+}
+
+// localizeReasons mette nella lingua di chi legge i motivi di una decisione.
+func localizeReasons(lang string, rs []GateReason) {
+	for i := range rs {
+		rs[i].Label, rs[i].Message = i18n.Phrase(lang, rs[i].Label), i18n.Phrase(lang, rs[i].Message)
+	}
+}
+
+// In è lo stesso esito nella lingua indicata. Ciò che si registra resta in italiano.
+func (o *GateOutcome) In(lang string) *GateOutcome {
+	if o != nil && lang != i18n.Default {
+		localizeReasons(lang, o.Reasons)
+		o.Summary = i18n.Phrase(lang, o.Summary)
+	}
+	return o
+}
+
+// in è la politica con i nomi di partenza nella lingua di chi legge; un nome scelto dall'organizzazione resta il suo.
+func (d *PolicyDef) in(lang string) *PolicyDef {
+	if d == nil || lang == i18n.Default {
+		return d
+	}
+	c := clonePolicy(d)
+	for i := range c.Controls {
+		c.Controls[i].Name, c.Controls[i].Help = i18n.Name(lang, c.Controls[i].Name), i18n.Name(lang, c.Controls[i].Help)
+	}
+	for i := range c.Classes {
+		c.Classes[i].Name = i18n.Name(lang, c.Classes[i].Name)
+	}
+	c.Fallback.Name = i18n.Name(lang, c.Fallback.Name)
+	return &c
+}

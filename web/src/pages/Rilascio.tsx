@@ -13,7 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { grantorNames, rilasciApi, type ReleaseDetail, type ReleaseItem, type VersionScan } from "../rilasciApi";
 import { tr } from "../i18n/core";
-import { NOTE_GROUPS, notesFileName, releaseNotesMarkdown } from "../releaseNotes";
+import { NOTE_GROUPS, notesFileName, releaseName, releaseNotesMarkdown } from "../releaseNotes";
 import { aiApi } from "../aiApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
@@ -68,7 +68,7 @@ export function ReleasePage({ id }: { id: string }) {
   const q = useQuery({ queryKey: ["release", id], queryFn: () => rilasciApi.release(id), retry: false });
   const d = q.data;
   const planned = d?.plan && d.plan.status !== "released";
-  const title = d ? `${d.release.service} ${d.release.version}` : t("rilasci.titolo");
+  const title = d ? releaseName(d.release.service, d.release.version) : t("rilasci.titolo");
   return (
     <>
       <PageHeader path={`${crumbs("devsecops")} / ${t("ondata.rilasci.titolo")}`} title={planned ? t("ondata.rilasci.titolo_pianificato", { nome: title }) : title} />

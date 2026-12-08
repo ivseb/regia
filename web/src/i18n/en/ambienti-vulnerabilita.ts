@@ -12,6 +12,7 @@ export default {
 
 
   "ambienti.vuln.riga.corretta_in_prod": "not in the production version, running here",
+  "ambienti.vuln.riga.corretta_altrove": "closed in a newer version, but still running here",
   "ambienti.vuln.riga.risolta_qui_gira": "marked as resolved, still running here",
   "ambienti.vuln.riga.non_gira": "not running in any known environment",
 } satisfies Source;

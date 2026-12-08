@@ -202,14 +202,22 @@ function DoveGira({ where }: { where?: Item["where"] }) {
 /**
  * Con un ambiente scelto l'elenco comprende le vulnerabilità già chiuse secondo la produzione
  * (risolte, o chiuse da sole perché la versione in produzione non le ha più) che girano ancora
- * lì: una nota discreta lo dice.
+ * lì: una nota discreta lo dice. Con tutti gli ambienti vale per qualunque posto in cui gira.
  */
 function NotaAmbiente({ it, env }: { it: Item; env: string }) {
-  if (!env || env === ALL_ENVS) return null;
-  const qui = it.where?.find((w) => w.environment.toLowerCase() === env.toLowerCase());
-  if (!qui || qui.production) return null;
+  if (!env) return null;
   const auto = it.stage === "closed" && it.closed_reason === "auto";
   if (!auto && it.stage !== "resolved") return null;
+  if (env === ALL_ENVS) {
+    if (!it.where?.length) return null;
+    return (
+      <span className="block text-[11.5px] text-muted" data-testid="corretta-altrove">
+        {auto ? tr("ambienti.vuln.riga.corretta_altrove") : tr("ambienti.vuln.riga.risolta_qui_gira")}
+      </span>
+    );
+  }
+  const qui = it.where?.find((w) => w.environment.toLowerCase() === env.toLowerCase());
+  if (!qui || qui.production) return null;
   return (
     <span className="block text-[11.5px] text-muted" data-testid="corretta-in-produzione">
       {auto ? tr("ambienti.vuln.riga.corretta_in_prod") : tr("ambienti.vuln.riga.risolta_qui_gira")}

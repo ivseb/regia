@@ -232,7 +232,7 @@ func (b *boardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 			}
 		}
 	}
-	if r := b.lastRelease(); r != nil {
+	if r := b.lastRelease(); r != nil && !b.onTrial(r.Version) {
 		if m := b.unmerged(r.Commit); m != nil && m.ID == x.ID {
 			return &Attention{Code: "unmerged", Name: r.Version, N: intOr(x.Ahead), Action: "open"}
 		}

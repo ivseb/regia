@@ -111,6 +111,7 @@ type RelCert struct {
 type CertedItem struct {
 	Service string `json:"service"`
 	Version string `json:"version"`
+	Planned bool   `json:"planned"` // decisa da una persona: la pipeline non l'ha ancora mandata
 }
 
 // ReleaseBoard è il pannello Rilasci e certificazioni.
@@ -623,11 +624,11 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	slices.SortStableFunc(out.Unreleased, func(a, c RelUnreleased) int { return c.Commits - a.Commits })
-	out.Certs, err = recentCerts(ctx, tx, svc, fl.Application != "" || fl.Team != "" || fl.Mine)
+	out.Certs, err = s.recentCerts(ctx, tx, svc, fl.Application != "" || fl.Team != "" || fl.Mine)
 	return out, err
 }
 
-func recentCerts(ctx context.Context, tx pgx.Tx, visible map[string]bool, filtered bool) ([]RelCert, error) {
+func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string]bool, filtered bool) ([]RelCert, error) {
 	rows, err := tx.Query(ctx, `select distinct on (rc.change_id) c.id::text, c.number, c.title, c.kind = 'version', rc.version, rc.generated_at, m.display_name
 		from release_certifications rc join changes c on c.tenant_id = rc.tenant_id and c.id = rc.change_id
 		left join members m on m.tenant_id = rc.tenant_id and m.id = rc.generated_by
@@ -674,6 +675,29 @@ func recentCerts(ctx context.Context, tx pgx.Tx, visible map[string]bool, filter
 	slices.SortStableFunc(out, func(a, c RelCert) int { return c.At.Compare(a.At) })
 	if len(out) > 50 {
 		out = out[:50]
+	}
+	// Certificato prima che la pipeline mandi qualcosa: valgono le versioni pianificate con quel change.
+	if slices.ContainsFunc(out, func(c RelCert) bool { return len(c.Components) == 0 }) {
+		plans, err := s.loadPlans(ctx, tx, "p.status <> 'cancelled' and p.change_id = any($1::uuid[]) order by ap.title, p.version", ids)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			c := &out[i]
+			if len(c.Components) > 0 {
+				continue
+			}
+			for _, p := range plans {
+				if p.Change == nil || p.Change.Number != c.Change {
+					continue
+				}
+				name := deref(p.Application)
+				if name == "" {
+					name = deref(p.Space)
+				}
+				c.Components = append(c.Components, CertedItem{Service: name, Version: p.Version, Planned: true})
+			}
+		}
 	}
 	return out, nil
 }

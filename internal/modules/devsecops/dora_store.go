@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 )
 
 // RecomputeReport dice quanto è stato calcolato.
@@ -227,7 +228,7 @@ func subjectName(ctx context.Context, tx pgx.Tx, scope, id string) (string, erro
 	var q string
 	switch scope {
 	case ScopeTenant:
-		return "Tutta l'organizzazione", nil
+		return i18n.Phrase(i18n.Lang(ctx), "Tutta l'organizzazione"), nil
 	case ScopeTeam:
 		q = `select name from teams where id::text = $1`
 	case ScopeService:
@@ -388,6 +389,7 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	dash.Computed = computed != nil
 	dash.ComputedAt = computed
 	for _, m := range Metrics {
+		m.Name, m.Unit, m.Hint = i18n.Phrase(i18n.Lang(ctx), m.Name), i18n.Phrase(i18n.Lang(ctx), m.Unit), i18n.Phrase(i18n.Lang(ctx), m.Hint)
 		c := MetricCard{MetricDef: m, Series: []SeriesPt{}, Ladder: st.Thresholds[m.Key]}
 		for b := from; !b.After(cur); b = bucketEnd(b, period) {
 			pt := SeriesPt{At: b, Partial: b.Equal(cur)}

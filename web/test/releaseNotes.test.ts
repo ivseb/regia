@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setLang, tr } from "../src/i18n/core.ts";
 
 await setLang("it", false);
-import { notesFileName, releaseNotesMarkdown } from "../src/releaseNotes.ts";
+import { notesFileName, releaseName, releaseNotesMarkdown } from "../src/releaseNotes.ts";
 import type { ReleaseDetail, ReleaseItem } from "../src/rilasciApi.ts";
 
 const item = (key: string, title: string, group: ReleaseItem["group"]): ReleaseItem => ({
@@ -39,4 +39,12 @@ test("un gruppo vuoto non compare; senza elementi lo dice", () => {
 
 test("il nome del file è pulito", () => {
   assert.equal(notesFileName("acme/portale", "1.1.0+build 7"), "note-acme-portale-1.1.0-build-7.md");
+});
+
+test("il nome di un rilascio non ripete l'applicazione", () => {
+  assert.equal(releaseName("portale", "1.1.0"), "portale 1.1.0");
+  assert.equal(releaseName("App mobile clienti", "3.2.0"), "App mobile clienti 3.2.0");
+  assert.equal(releaseName("App mobile clienti", "App mobile 3.2.0"), "App mobile 3.2.0");
+  assert.equal(releaseName("App mobile clienti", "Rilascio di dicembre"), "App mobile clienti, Rilascio di dicembre");
+  assert.equal(releaseName("", "3.2.0"), "3.2.0");
 });

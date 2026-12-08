@@ -6,10 +6,21 @@ export const NOTE_GROUPS: NoteGroup[] = ["new", "fix", "other"];
 
 type Tr = (key: string, params?: Record<string, string | number>) => string;
 
+/**
+ * Applicazione e versione insieme, senza ripetersi: di un rilascio pianificato la versione può essere un nome
+ * («App mobile 3.2.0» dell'applicazione «App mobile clienti», «Rilascio di dicembre»).
+ */
+export function releaseName(service: string, version: string): string {
+  const nome = /\s/.test(version.trim());
+  const prima = (s: string) => s.trim().split(/\s+/)[0].toLowerCase();
+  if (!service || (nome && prima(service) === prima(version))) return version;
+  return nome ? `${service}, ${version}` : `${service} ${version}`;
+}
+
 export function releaseNotesMarkdown(d: ReleaseDetail, t: Tr, day: (iso: string) => string): string {
   const r = d.release;
   const planned = d.plan && d.plan.status !== "released";
-  const lines = [`# ${r.service} ${r.version}`, "", t(planned ? "ondata.rilasci.note_pianificato" : r.environment ? "rilasci.note.meta" : "ambienti.pubblicata.note", { ambiente: r.environment, data: day(r.at) })];
+  const lines = [`# ${releaseName(r.service, r.version)}`, "", t(planned ? "ondata.rilasci.note_pianificato" : r.environment ? "rilasci.note.meta" : "ambienti.pubblicata.note", { ambiente: r.environment, data: day(r.at) })];
   if (r.change) lines.push("", t("rilasci.note.change", { change: r.change.number }));
   for (const g of NOTE_GROUPS) {
     const items = d.items.filter((i) => i.group === g);

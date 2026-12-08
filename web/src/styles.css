@@ -228,6 +228,7 @@
   .tab-schede th { text-align: left; vertical-align: bottom; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 8px 14px 6px 0; border-bottom: 1px solid var(--rule); }
   .tab-schede td { vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
   .tab-schede th:last-child, .tab-schede td:last-child { padding-right: 0; }
+  .tab-schede td.corta { overflow-wrap: break-word; }
   .tab-schede td.fai { text-align: right; width: 1%; overflow-wrap: normal; white-space: nowrap; }
   .tab-schede tr.gruppo td { padding: 22px 0 6px; border-bottom-color: var(--rule); }
   .tab-schede tr.gruppo:hover { background: none; }

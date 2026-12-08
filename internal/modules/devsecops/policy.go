@@ -98,17 +98,7 @@ func DefaultPolicy() PolicyDef {
 // DefaultPolicyIn è la politica di partenza con nomi e spiegazioni nella lingua indicata.
 func DefaultPolicyIn(lang string) PolicyDef {
 	d := DefaultPolicy()
-	if lang == i18n.Default {
-		return d
-	}
-	for i := range d.Controls {
-		d.Controls[i].Name, d.Controls[i].Help = i18n.Name(lang, d.Controls[i].Name), i18n.Name(lang, d.Controls[i].Help)
-	}
-	for i := range d.Classes {
-		d.Classes[i].Name = i18n.Name(lang, d.Classes[i].Name)
-	}
-	d.Fallback.Name = i18n.Name(lang, d.Fallback.Name)
-	return d
+	return *d.in(lang)
 }
 
 // PolicyProblem è un errore di validazione, con il punto della definizione.

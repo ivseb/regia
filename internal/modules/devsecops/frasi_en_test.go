@@ -1,0 +1,96 @@
+package devsecops
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"regia/internal/platform/i18n"
+)
+
+// Ogni frase che il gate e la lista della pipeline compongono deve avere l'inglese: le frasi si leggono
+// dal codice, così una nuova senza traduzione si vede qui.
+func TestFrasiInglesi(t *testing.T) {
+	verb := regexp.MustCompile(`%(\d*)[a-z]`)
+	skip := map[string]bool{ // pezzi di frase, provati sotto interi
+		"%s: il gate è in modalità avviso e non blocca.": true, ": nessun requisito da verificare.": true, "%s: nessuna CVE %s oltre la soglia.": true,
+	}
+	n := 0
+	for _, file := range []string{"gate_eval.go", "gate_quality.go", "gate_tests.go", "adherence.go"} {
+		f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || (file == "adherence.go" && fn.Name.Name != "checklist") {
+				continue
+			}
+			ast.Inspect(fn, func(x ast.Node) bool {
+				lit, ok := x.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING || strings.HasPrefix(lit.Value, "`") {
+					return true
+				}
+				s, _ := strconv.Unquote(lit.Value)
+				// Solo le frasi intere: con la maiuscola in testa o un segnaposto, e il punto in fondo.
+				if !strings.HasSuffix(s, ".") || !strings.Contains(s, " ") || skip[s] || strings.HasPrefix(s, " ") || strings.HasPrefix(s, "select") {
+					return true
+				}
+				n++
+				it := strings.ReplaceAll(verb.ReplaceAllStringFunc(s, func(v string) string {
+					if v == "%d" {
+						return "7"
+					}
+					return "X-1"
+				}), "%%", "%")
+				if en := i18n.Phrase(i18n.En, it); en == it {
+					t.Errorf("%s: manca l'inglese di %q", file, s)
+				}
+				return true
+			})
+		}
+	}
+	if n < 30 {
+		t.Fatalf("frasi trovate nel codice: %d, troppo poche: la prova non guarda più nel posto giusto", n)
+	}
+	for _, k := range []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCodeQuality, RuleCondition} {
+		if l := RuleLabel(k); i18n.Phrase(i18n.En, l) == l {
+			t.Errorf("manca l'inglese della regola %q", l)
+		}
+	}
+	for _, m := range Metrics {
+		for _, x := range []string{m.Name, m.Hint} {
+			if i18n.Phrase(i18n.En, x) == x {
+				t.Errorf("manca l'inglese di %q", x)
+			}
+		}
+	}
+	for it, en := range map[string]string{
+		summarize(&GateOutcome{Result: "fail", Reasons: []GateReason{{Status: "fail"}, {Status: "fail"}}}, "block"):                                                                                                                  "The release is blocked: 2 rules not met.",
+		summarize(&GateOutcome{Result: "warn", RawResult: "fail", Reasons: []GateReason{{Status: "fail"}}}, "warn"):                                                                                                                  "1 rule not met: the gate is in warning mode and does not block.",
+		summarize(&GateOutcome{Overridden: true, Reasons: []GateReason{{Status: "fail"}}}, "block"):                                                                                                                                  "Passed with an approved override (1 rule not met).",
+		"api 1.4.0: " + cveDescr(1, false, true) + ".":                                                                                                                                                                               "api 1.4.0: 1 critical or high CVE with a fix available.",
+		"api 1.4.0: " + cveDescr(3, true, false) + " (se ne tollerano 2).":                                                                                                                                                           "api 1.4.0: 3 critical CVEs (2 tolerated).",
+		"api 1.4.0: la correzione FX-3 (rossa, respinta), FX-4 (gialla, aspetta la firma).":                                                                                                                                          "api 1.4.0: the fix FX-3 (red, rejected), FX-4 (yellow, waiting for sign-off).",
+		"Dentro la finestra di rilascio (" + windowText(windowParams{Days: []int{1, 2, 3, 4, 5}, From: "07:00", To: "20:00", Timezone: "Europe/Rome"}) + ").":                                                                        "Inside the release window (Mon–Fri 07:00–20:00, Europe/Rome).",
+		"Fuori dalla finestra di rilascio (lun, gio 07:00–20:00, Europe/Rome): oggi è sab.":                                                                                                                                          "Outside the release window (Mon, Thu 07:00–20:00, Europe/Rome): today is Sat.",
+		"Il change CHG-1 non è collegato a nessuna richiesta di Regia. " + (*snChange)(nil).why("CHG-1"):                                                                                                                             "Change CHG-1 is not linked to any request in Regia. Change CHG-1 is not among those read from ServiceNow: check the number or the connector sync.",
+		"Portale · DEM-3, impatto «Area riservata» · DEM-8: requisiti non verificati né in deroga: REQ-1 «Log» (da verificare), REQ-2 «MFA» (da realizzare) e altri 2":                                                               "Portale · DEM-3, impact “Area riservata” · DEM-8: requirements neither verified nor under exception: REQ-1 «Log» (to verify), REQ-2 «MFA» (to build) and 2 more",
+		"Change CHG-1: 10 test in 2 test set, eseguiti 8 (80%), superati 7, falliti 1, bloccati 0, non eseguiti 2, difetti aperti critici o alti 3. Non va: 1 falliti (tollerati 0); 3 difetti aperti critici o alti (tollerati 0).": "Change CHG-1: 10 tests in 2 test sets, run 8 (80%), passed 7, failed 1, blocked 0, not run 2, open critical or high defects 3. Not good: 1 failed (0 tolerated); 3 open critical or high defects (0 tolerated).",
+		"Mancano o sono troppo deboli: Segreti nel codice (bloccante), Test automatici (avviso).":                                                                                                                                    "Missing or too weak: Secrets in code (blocking), Automated tests (warning).",
+		"L'applicazione non ha impatti in DEM-3: nessun requisito da verificare.":                                                                                                                                                    "The application has no impacts in DEM-3: no requirement to check.",
+		"api 1.4.0: nessuna CVE critica o alta con correzione disponibile oltre la soglia.":                                                                                                                                          "api 1.4.0: no critical or high CVE with a fix available over the threshold.",
+		"Una frase scritta dall'organizzazione.":                                                                                                                                                                                     "Una frase scritta dall'organizzazione.",
+	} {
+		if got := i18n.Phrase(i18n.En, it); got != en {
+			t.Errorf("%q\n  esce   %q\n  attesa %q", it, got, en)
+		}
+		if got := i18n.Phrase(i18n.It, it); got != it {
+			t.Errorf("in italiano cambia: %q", got)
+		}
+	}
+}

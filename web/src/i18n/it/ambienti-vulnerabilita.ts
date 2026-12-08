@@ -12,6 +12,7 @@ export default {
 
 
   "ambienti.vuln.riga.corretta_in_prod": "non è nella versione in produzione, qui gira",
+  "ambienti.vuln.riga.corretta_altrove": "chiusa in una versione più nuova, ma qui gira ancora",
   "ambienti.vuln.riga.risolta_qui_gira": "segnata come risolta, qui gira ancora",
   "ambienti.vuln.riga.non_gira": "non gira in nessun ambiente noto",
 } satisfies Source;

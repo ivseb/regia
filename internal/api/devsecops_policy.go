@@ -118,7 +118,7 @@ func (s *Server) polVersion(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 func (s *Server) polAdherence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.Adherence(r.Context(), tx, actorOf(r, p))
+		return s.dso.Adherence(langCtx(r.Context(), tx, p), tx, actorOf(r, p))
 	})
 }
 
@@ -128,7 +128,7 @@ func (s *Server) polPipeline(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	var v *devsecops.PipelineView
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		v, err = s.dso.PipelineOf(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+		v, err = s.dso.PipelineOf(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"))
 		return err
 	})
 	if err != nil {

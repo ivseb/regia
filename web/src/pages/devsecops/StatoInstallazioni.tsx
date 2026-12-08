@@ -107,7 +107,7 @@ export function TabellaInstallazioni({ items, perAmbiente, testid }: { items: In
               </span>
             </td>
             <td data-l={col.storia}><Lineetta series={x.series} label={tr("pannelli.cru.storia_di", { name: `${x.service}, ${x.environment}` })} /></td>
-            <td data-l={col.controlli}>
+            <td data-l={col.controlli} className="corta">
               <span className="min-w-0">
                 <span className={bloccata(x) ? "font-semibold text-danger" : x.checks === "warn" ? "text-flag" : x.checks === "ok" ? "text-ok" : "text-muted"}>{tr(`pannelli.cru.controlli.${x.checks}`)}</span>
                 {x.runtimes.map((r) => (
@@ -117,7 +117,7 @@ export function TabellaInstallazioni({ items, perAmbiente, testid }: { items: In
                 ))}
               </span>
             </td>
-            <td data-l={col.analisi}>
+            <td data-l={col.analisi} className="corta">
               <span className="min-w-0">
                 <Analisi x={x} />
                 {(perAmbiente || !x.today || x.old_scan) && <span className="mt-1.5 block"><Azione r={{ kind: "rescan", service: x.service_id, environment: x.environment_id }} /></span>}

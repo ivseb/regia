@@ -45,7 +45,17 @@ export function interpolate(text: string, params?: Params): string {
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 }
 
+/** In italiano l'articolo davanti a 8 e 11 si elide: «L'8 novembre», «dall'11 al 15». Solo dove un numero è entrato nel testo. */
+export function elidi(text: string): string {
+  return text.replace(/(?<![\p{L}\d])(il|dal|al|del|nel|sul) (?=8|11(?!\d))/giu, (_, a: string) => (a.toLowerCase() === "il" ? (a[0] === "I" ? "L'" : "l'") : `${a}l'`));
+}
+
 function pick(entry: Entry, params?: Params): string {
+  const text = scegli(entry, params);
+  return params && lang === "it" ? elidi(text) : text;
+}
+
+function scegli(entry: Entry, params?: Params): string {
   if (typeof entry === "string") return interpolate(entry, params);
   const count = Number(params?.count ?? 0);
   const rule = new Intl.PluralRules(lang).select(count);

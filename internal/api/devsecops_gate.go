@@ -11,6 +11,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 )
 
@@ -67,6 +68,7 @@ func (s *Server) gateDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		var err error
 		out, err = s.dso.Decide(r.Context(), tx, actorOf(r, p), in.input())
+		out.In(i18n.Lang(langCtx(r.Context(), tx, p))) // la decisione è già registrata: qui cambia solo la risposta
 		return err
 	})
 	if err != nil {
@@ -98,7 +100,8 @@ func (s *Server) gatePreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.Evaluate(r.Context(), tx, a, in.input(), in.Policy)
+		out, err := s.dso.Evaluate(r.Context(), tx, a, in.input(), in.Policy)
+		return out.In(i18n.Lang(langCtx(r.Context(), tx, p))), err
 	})
 }
 
@@ -144,7 +147,7 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.dso.Decisions(r.Context(), tx, actorOf(r, p), devsecops.DecisionFilter{
+		items, err := s.dso.Decisions(langCtx(r.Context(), tx, p), tx, actorOf(r, p), devsecops.DecisionFilter{
 			Application: q.Get("application"), Request: q.Get("request"), Result: q.Get("result"), Limit: limit})
 		return map[string]any{"items": items}, err
 	})
@@ -172,7 +175,7 @@ func (s *Server) gateRevokeOverride(w http.ResponseWriter, r *http.Request, p *a
 
 func (s *Server) gatePanel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.GatePanel(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+		return s.dso.GatePanel(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"))
 	})
 }
 

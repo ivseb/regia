@@ -470,7 +470,7 @@ func (s *Service) matrixAhead(ctx context.Context, tx pgx.Tx, actor engine.Actor
 				if cell == nil {
 					continue
 				}
-				if x := b.unmerged(r.Commit); x != nil {
+				if x := b.unmerged(r.Commit); x != nil && r.Production { // in prova è il giro normale, non una correzione urgente
 					cell.Hotfix = x.Ref
 				}
 				if k > 0 && cell.Hotfix == "" {

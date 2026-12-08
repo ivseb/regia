@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { errorText, interpolate, lookup, setLang, tr } from "../src/i18n/core.ts";
+import { elidi, errorText, interpolate, lookup, setLang, tr } from "../src/i18n/core.ts";
 import { fmtCurrency, fmtDate, fmtDuration, loc } from "../src/i18n/format.ts";
 import { browserLang } from "../src/i18n/languages.ts";
 import itAll from "../src/i18n/it/index.ts";
@@ -137,4 +137,14 @@ test("lingua del browser: la prima supportata, altrimenti l'italiano", () => {
   assert.equal(browserLang(["fr", "de"]), "it");
   assert.equal(browserLang([]), "it");
   assert.equal(enAll["auth.login.title"], "Sign in");
+});
+
+test("in italiano l'articolo si elide davanti a 8 e 11, e solo lì", async () => {
+  await setLang("it", false);
+  assert.equal(tr("pannelli.scaduta", { day: "8 novembre" }), "Scaduta l'8 novembre");
+  assert.equal(tr("pannelli.dal", { day: "11 dicembre" }), "Dall'11 dicembre");
+  assert.equal(elidi("Il 8 novembre, del 11/12, al 80%"), "L'8 novembre, dell'11/12, all'80%");
+  for (const s of ["Dal 1 dicembre", "il 18 marzo", "dal 110", "il 08/12/2026", "vigil 8"]) assert.equal(elidi(s), s);
+  await setLang("en", false);
+  assert.equal(tr("pannelli.dal", { day: "November 8" }), "Since November 8");
 });

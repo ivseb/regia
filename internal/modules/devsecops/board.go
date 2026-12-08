@@ -184,6 +184,20 @@ func (b *boardService) unmerged(commit string) *boardBranch {
 	return nil
 }
 
+// onTrial: la versione gira solo fuori dalla produzione. Provare un ramo prima di unirlo è il giro normale.
+func (b *boardService) onTrial(version string) bool {
+	trial := false
+	for _, r := range b.Running {
+		if strings.EqualFold(r.Version, version) {
+			if r.Production {
+				return false
+			}
+			trial = true
+		}
+	}
+	return trial
+}
+
 func sameCommit(a, b string) bool {
 	a, b = strings.ToLower(a), strings.ToLower(b)
 	n := min(len(a), len(b))

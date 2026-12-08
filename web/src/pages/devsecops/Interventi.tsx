@@ -36,7 +36,7 @@ const MOTORE: Record<string, string> = { renovate: "Renovate", dependabot: "Depe
 export function titoloIntervento(i: Intervento): string {
   switch (i.kind) {
     case "image":
-      return tr("pannelli.vul.ricostruire");
+      return tr(i.state === "nofix" ? "pannelli.vul.immagine_senza" : "pannelli.vul.ricostruire");
     case "vendor":
       return i.target ? tr("pannelli.vul.installare", { version: i.target }) : tr("pannelli.vul.prodotto", { version: i.current });
     case "version":
@@ -69,7 +69,7 @@ export function dettaglioIntervento(i: Intervento): string {
     else out.push(u.packages > 1 ? tr("pannelli.vul.in_coda_gruppo", { chi, count: u.packages }) : tr("pannelli.vul.in_coda", { chi }));
   } else if (i.kind === "library" && i.target) {
     out.push(i.path?.kind === "transitive" && i.path.via?.length ? tr("pannelli.vul.portata_da", { via: i.path.via[0] }) : tr("pannelli.vul.nessuno_propone"));
-  } else if (i.kind === "image") out.push(tr("pannelli.dec.rebuild.p"));
+  } else if (i.kind === "image") out.push(tr(i.state === "nofix" ? "pannelli.vul.immagine_senza.p" : "pannelli.dec.rebuild.p"));
   else if (i.kind === "vendor") out.push(i.target ? tr("pannelli.dec.terze") : tr("pannelli.vul.nessuna_versione"));
   if (i.in_progress) out.push(tr("pannelli.vul.in_lavorazione"));
   return out.join(". ");
@@ -202,7 +202,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
             {stati.map((s) => <span key={s} className={`min-w-1 ${COLORE[s]}`} style={{ flex: n(s) }} />)}
           </div>
           <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0">
-            {stati.map((s) => <li key={s} className="inline-flex items-baseline gap-1.5"><span aria-hidden="true" className={`inline-block size-2.5 ${COLORE[s]}`} /><b className="tabular">{n(s)}</b> {TITOLO[s]().toLowerCase()}</li>)}
+            {stati.map((s) => <li key={s} className="inline-flex items-baseline gap-1.5"><span aria-hidden="true" className={`inline-block size-2.5 ${COLORE[s]}`} /><b className="tabular">{n(s)}</b> {tr(`pannelli.vul.legenda.${s}`, { count: n(s) })}</li>)}
           </ul>
         </div>
       )}

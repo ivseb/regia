@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/i18n"
 )
 
 // Aderenza alla politica (replica/devsecops.md §3.3, fase 3): per ogni servizio, i controlli
@@ -350,6 +351,7 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err != nil {
 		return nil, err
 	}
+	def = def.in(i18n.Lang(ctx))
 	if o.Observed, err = observedPipelines(ctx, tx, actor, def); err != nil {
 		return nil, err
 	}
@@ -664,6 +666,7 @@ func (s *Service) PipelineOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
+	def = def.in(i18n.Lang(ctx))
 	v.Configured, v.Version = def != nil, ver
 	exposure := ""
 	if def != nil {
@@ -686,6 +689,9 @@ func (s *Service) PipelineOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if ap.Items, err = s.checklist(ctx, tx, def, ver, a, ap.Application); err != nil {
 			return nil, err
 		}
+		for i := range ap.Items {
+			ap.Items[i].Label, ap.Items[i].Detail = i18n.Phrase(i18n.Lang(ctx), ap.Items[i].Label), i18n.Phrase(i18n.Lang(ctx), ap.Items[i].Detail)
+		}
 		v.Applications = append(v.Applications, ap)
 	}
 	return v, nil
@@ -704,7 +710,7 @@ func (s *Service) checklist(ctx context.Context, tx pgx.Tx, def *PolicyDef, ver 
 	if len(a.Services) == 0 {
 		add("repository", "Un repository è associato all'applicazione", "todo", "Nessun servizio o repository collegato: la pipeline non può essere letta.", "repository")
 	} else {
-		add("repository", "Un repository è associato all'applicazione", "ok", plural(len(a.Services), "servizio", "servizi")+" collegati.", "")
+		add("repository", "Un repository è associato all'applicazione", "ok", plural(len(a.Services), "servizio collegato", "servizi collegati")+".", "")
 	}
 	runs := 0
 	for _, sv := range a.Services {

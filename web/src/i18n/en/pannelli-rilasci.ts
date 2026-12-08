@@ -92,6 +92,7 @@ export default {
   "pannelli.ril.fermo.del": "of {day}",
   "pannelli.ril.certificazioni": "Signed certifications",
   "pannelli.ril.certificazioni.nota": "They state what evidence there was on the day of signing. They no longer change.",
+  "pannelli.ril.certificazioni.pianificata": "(planned)",
   "pannelli.ril.certificazioni.vuoto": "No signed certifications.",
   "pannelli.ril.certificazioni.versioni": "Versions",
   "pannelli.ril.certificazioni.quando": "Signed",

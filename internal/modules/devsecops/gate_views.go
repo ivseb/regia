@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/i18n"
 )
 
 // ---------------------------------------------------------------------------
@@ -262,6 +263,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		r.v.Reasons = []GateReason{}
 		_ = json.Unmarshal(r.reasons, &r.v.Reasons)
+		localizeReasons(i18n.Lang(ctx), r.v.Reasons)
 		if o, ok := ovs[r.v.ID]; ok {
 			oc := o
 			r.v.Override = &oc
@@ -397,7 +399,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				}
 				return nil, err
 			}
-			p.Cells = append(p.Cells, GateCell{Application: out.Application, Environment: e.Name, Production: e.Production, Outcome: out})
+			p.Cells = append(p.Cells, GateCell{Application: out.Application, Environment: e.Name, Production: e.Production, Outcome: out.In(i18n.Lang(ctx))})
 		}
 	}
 	if p.Decisions, err = s.Decisions(ctx, tx, actor, f); err != nil {

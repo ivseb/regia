@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
 import { pannelliApi, type Componente, type Rilascio } from "../../pannelliApi";
+import { releaseName } from "../../releaseNotes";
 import { ErrorNote, Loading } from "../../ui";
 import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
 
@@ -211,7 +212,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
               <ul className="m-0 list-none p-0">
                 {d.plans.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 border-b border-hair py-2.5">
-                    <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold">{p.application ?? p.space ?? ""} <Mono>{p.version}</Mono></Link>
+                    <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold">{releaseName(p.application ?? p.space ?? "", p.version)}</Link>
                     <span className="text-muted">{[p.environment, p.planned_for ? tr("pannelli.previsto", { day: giorno(p.planned_for) }) : tr("pannelli.ril.senza_data")].filter(Boolean).join(", ")}</span>
                   </li>
                 ))}
@@ -258,7 +259,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
                 <tbody>
                   {d.certifications.map((c) => (
                     <tr key={c.change + c.version}>
-                      <td className="intera">{c.components.map((x, i) => <span key={x.service}>{i > 0 && ", "}<b>{x.service}</b> <Mono>{x.version}</Mono></span>)}</td>
+                      <td className="intera">{c.components.map((x, i) => <span key={x.service + x.version}>{i > 0 && ", "}{x.planned ? <><b>{releaseName(x.service, x.version)}</b> <span className="text-muted">{tr("pannelli.ril.certificazioni.pianificata")}</span></> : <><b>{x.service}</b> <Mono>{x.version}</Mono></>}</span>)}</td>
                       <td data-l={tr("pannelli.ril.certificazioni.quando")}><div>{giorno(c.at)}{c.by && <span className="block text-[13px] text-muted">{c.by}</span>}</div></td>
                       <td data-l={tr("pannelli.ril.change")}>{c.own_version ? <span className="text-muted">{tr("pannelli.ril.senza_change")}</span> : <div><Mono>{c.change}</Mono>{c.title && <span className="block text-[13px] text-muted">{c.title}</span>}</div>}</td>
                       <td className="fai"><Link to="/change/$numero/certificazione" params={{ numero: c.change }} search={{ versione: c.version }} className="btn py-1.5 no-underline">{tr("pannelli.ril.vedi_prove")}</Link></td>

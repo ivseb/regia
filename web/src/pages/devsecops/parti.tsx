@@ -84,7 +84,8 @@ export function NomeServizio({ name, app, title, origin }: { name: string; app: 
   );
 }
 
-export const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] tabular [overflow-wrap:anywhere]">{children}</span>;
+/** Versioni, rami e codici. I corti non si spezzano a metà; i lunghi vanno a capo dove serve. */
+export const Mono = ({ children }: { children: ReactNode }) => <span className={`font-mono text-[13px] tabular ${typeof children === "string" && children.length <= 16 ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"}`}>{children}</span>;
 
 /** Una scelta a pulsanti affiancati, con un solo valore acceso. */
 export function Scelta<T extends string>({ label, value, options, onChange, testid }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; testid?: string }) {
