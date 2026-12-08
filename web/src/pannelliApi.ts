@@ -3,6 +3,7 @@
 // ambienti sta in ambienti.tsx. Il server manda codici e numeri; le frasi le compone la pagina.
 import { call } from "./api";
 import { qs, type MatrixCell, type MatrixFilters, type Origine } from "./ambienti";
+import type { Cruscotto, Periodo } from "./cruscotto";
 import type { OpKind } from "./vulnOps";
 
 export type Decisione = {
@@ -92,6 +93,12 @@ export type Ramo = {
   pipeline: Pipeline;
   vulns: Confronto;
   updates: number;
+  /** Dove gira una versione di questo ramo; exact: proprio l'ultimo commit. */
+  runs: { environment: string; production: boolean; version: string; exact: boolean; temporary: boolean }[];
+  /** Solo per il ramo principale: l'ultima versione pubblicata e i commit arrivati dopo. */
+  released: string;
+  released_at: string | null;
+  unreleased: number;
   attention: Attenzione | null;
 };
 export type ServizioInSviluppo = {
@@ -242,6 +249,7 @@ export type SegnaliServizio = { service_id: string; service: string; provider: s
 const get = <T>(path: string, f: MatrixFilters & { severity?: string } = {}) => call<T>("GET", `/devsecops/${path}${qs(f)}`);
 
 export const pannelliApi = {
+  cruscotto: (days: Periodo, f: MatrixFilters = {}) => call<Cruscotto>("GET", `/devsecops/dashboard${qs({ ...f, days: String(days) })}`),
   decisioni: (f?: MatrixFilters) => get<Decisioni>("decisions", f),
   sviluppo: (f?: MatrixFilters) => get<Sviluppo>("development", f),
   aggiornamenti: (f?: MatrixFilters) => get<Aggiornamenti>("development/updates", f),

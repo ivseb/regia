@@ -17,8 +17,10 @@ func (l *loader) spedizioni() {
 	// web-spedizioni
 	w := "web-spedizioni"
 	old := join(l.vs(1, "critical", "app", "axios", "1.6.0", "1.6.8"), l.vs(2, "high", "app", "nodemailer", "6.9.0", "6.9.9"), l.vs(2, "high", "image", "libssl3", "3.0.11", "3.0.15"))
+	l.before(w, "3.3.0", "produzione", "gitops", 74, 31, join(l.vs(2, "critical", "app", "vite-plugin-mappe", "2.0.1", "2.0.4"), l.vs(5, "high", "app", "leaflet", "1.7.0", "1.8.0")))
 	l.release(w, release{version: "3.4.1", days: 32, change: "CHG-2164", title: "Ritiri e resi", approved: 33, checks: passed("test", "quality", "review")})
 	l.deploy(w, "produzione", "3.4.1", "gitops", 31, healthy)
+	l.history(w, "3.4.1", 31, 3, old)
 	l.scan(w, "3.4.1", "", "", 3, old)
 	l.deploy(w, "preproduzione", "3.5.0", "gitops", 6, healthy)
 	l.scan(w, "3.5.0", "", "", 6, nil)
@@ -55,8 +57,10 @@ func (l *loader) spedizioni() {
 	a := "api-spedizioni"
 	token := l.vs(1, "high", "app", "libreria-token", "5.2.0", "5.3.0")
 	gone := join(l.vs(2, "critical", "app", "body-parser", "1.19.0", "1.20.3"), l.vs(3, "high", "app", "express", "4.17.0", "4.21.0"), l.vs(2, "high", "image", "zlib1g", "1.2.11", "1.2.13"))
+	l.before(a, "2.8.2", "produzione", "gitops", 80, 31, join(l.vs(1, "critical", "app", "fastify", "4.10.0", "4.28.1"), l.vs(4, "high", "app", "undici", "5.20.0", "6.21.1")))
 	l.release(a, release{version: "2.9.0", days: 32, change: "CHG-2164", title: "Ritiri e resi", approved: 33, checks: passed("test", "quality", "review")})
 	l.deploy(a, "produzione", "2.9.0", "gitops", 31, healthy)
+	l.history(a, "2.9.0", 31, 2, gone)
 	l.scan(a, "2.9.0", "", "", 2, join(gone, token))
 	l.deploy(a, "preproduzione", "2.10.0", "gitops", 5, healthy)
 	l.scan(a, "2.10.0", "", "", 2, token)
@@ -81,8 +85,10 @@ func (l *loader) spedizioni() {
 	img := l.vs(3, "high", "image", "libc6", "2.36-9", "2.36-13")
 	l.release(m, release{version: "1.7.1", days: 60, change: "CHG-2102", title: "Tariffe di autunno", approved: 61, checks: passed("test", "quality", "review")})
 	l.deploy(m, "produzione", "1.7.1", "gitops", 59, healthy)
+	l.known(m, "1.7.1", 59, 17, join(l.vs(1, "critical", "app", "decimal", "10.2.0", "10.4.3"), l.vs(5, "high", "image", "zlib1g", "1.2.13-1", "1.3.1-1")))
 	l.release(m, release{version: "1.7.2", commit: "hotfix/arrotondamento", days: 17, change: "CHG-2189", title: "Arrotondamento delle tariffe", approved: 17.1, checks: passed("test", "quality", "review")})
 	l.deploy(m, "produzione", "1.7.2", "gitops", 16.9, healthy)
+	l.history(m, "1.7.2", 16.9, 4, img)
 	l.scan(m, "1.7.2", "", "", 4, img)
 	l.deploy(m, "preproduzione", "1.8.0", "gitops", 4.5, healthy)
 	l.deploy(m, "integrazione", "1.8.0", "gitops", 5, healthy)
@@ -114,6 +120,7 @@ func (l *loader) partner() {
 	l.release(p, release{version: "5.1.0", days: 26, change: "CHG-2171", title: "Portale partner 5.1", approved: 26, checks: passed("test", "quality", "review")})
 	l.deploy(p, "produzione", "5.1.0", "pipeline", 25, healthy)
 	l.deploy(p, "produzione-estero", "5.1.0", "pipeline", 25, healthy)
+	l.history(p, "5.1.0", 25, 3, old)
 	l.scan(p, "5.1.0", "", "", 3, old)
 	l.deploy(p, "preproduzione", "5.2.0", "pipeline", 4, healthy)
 	l.scan(p, "5.2.0", "", "", 3.5, nil)
@@ -151,6 +158,7 @@ func (l *loader) magazzino() {
 	zip := l.vs(2, "high", "app", "lettore-archivi", "1.21", "")
 	l.release(g, release{version: "2026.10.1", days: 48, change: "CHG-2139", title: "Magazzino, ottobre", approved: 49, checks: passed("test", "review")})
 	l.deploy(g, "produzione", "2026.10.1", "manual", 48, nil)
+	l.history(g, "2026.10.1", 48, 5, join(libs, img, zip))
 	l.scan(g, "2026.10.1", "", "", 5, join(crit, libs, img, zip))
 	l.deploy(g, "collaudo", "2026.11.2", "manual", 11, nil)
 	l.scan(g, "2026.11.2", "", "", 5, zip)
@@ -184,6 +192,7 @@ func (l *loader) corrieri() {
 	lanes := []string{"lint", "unit", "scan"}
 	l.release(c, release{version: "4.2.0", days: 30, checks: passed("test", "quality", "review"), approved: 30})
 	l.deploy(c, "store", "4.2.0", "pipeline", 28, nil)
+	l.history(c, "4.2.0", 28, 3, old)
 	l.scan(c, "4.2.0", "", "", 3, old)
 	l.deploy(c, "prova-interna", "4.3.0", "pipeline", 4, healthy)
 	l.scan(c, "4.3.0", "", "", 3.5, nil)
@@ -212,7 +221,9 @@ func (l *loader) corrieri() {
 func (l *loader) fatturazione() {
 	f := "fatturazione"
 	l.deploy(f, "produzione", "11.4", "gitops", 120, healthy)
-	l.scan(f, "11.4", "", "", 5, join(l.vs(2, "critical", "image", "tomcat", "9.0.70", "9.0.98"), l.vs(9, "high", "image", "openjdk", "17.0.5", "17.0.13"), l.vs(6, "high", "image", "libxml2", "2.9.10", "2.9.14")))
+	old := join(l.vs(2, "critical", "image", "tomcat", "9.0.70", "9.0.98"), l.vs(9, "high", "image", "openjdk", "17.0.5", "17.0.13"), l.vs(6, "high", "image", "libxml2", "2.9.10", "2.9.14"))
+	l.history(f, "11.4", 26, 5, old)
+	l.scan(f, "11.4", "", "", 5, old)
 	l.updates(f, "renovate", update{ref: "renovate/fatturazione-11", title: "Fatturazione 11.6", typ: "minor", pkg: "fatturazione", from: "11.4", to: "11.6", days: 9})
 	l.alive(f, "produzione", 5)
 }
@@ -230,6 +241,7 @@ func (l *loader) quiet() {
 			l.scan(s, "", "main", "", 1, nil)
 		}
 		l.deploy(s, "produzione", q.version, src, days-0.5, healthy)
+		l.history(s, q.version, days-0.5, 1, nil)
 		l.scan(s, q.version, "", "", 1, l.vs(1+i%3, "medium", "app", "libreria-comune", "2.1.0", "2.4.0"))
 		l.alive(s, "produzione", 6)
 	}

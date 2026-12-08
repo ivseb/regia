@@ -74,6 +74,7 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	out := make([]Journey, 0, len(board))
 	for _, b := range board {
 		rows, _, _ := b.devBranches(s.now(), days)
+		addTemporary(b.ID, rows, m.Temporary)
 		j := Journey{ServiceID: b.ID, Service: b.Name, App: b.App, Provider: b.Provider, Repository: b.Repository, Team: b.Team, Supplier: b.Supplier, Origin: b.Origin,
 			Declared: len(b.Stages) > 0, Stages: []JourneyStage{}, Branches: rows}
 		if j.Declared {

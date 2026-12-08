@@ -99,7 +99,7 @@ test("vulnerabilità in inglese: che cosa fare, elenco e decisioni", async ({ pa
 
 test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline", async ({ page }) => {
   await login(page, "admin");
-  for (const [path, title] of [["/devsecops", "To decide"], ["/devsecops/sviluppo", "Development"], ["/rilasci", "Releases and certifications"], ["/devsecops/ambienti", "Environments"], ["/configurazione/collegamenti", "Pipeline connections"]]) {
+  for (const [path, title] of [["/devsecops", "To decide"], ["/devsecops/cruscotto", "Dashboard"], ["/devsecops/sviluppo", "Development"], ["/rilasci", "Releases and certifications"], ["/devsecops/ambienti", "Environments"], ["/configurazione/collegamenti", "Pipeline connections"]]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
     await reteFerma(page);

@@ -204,6 +204,9 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-7">
       <Kpis k={p.kpis} />
+      {isAsset
+        ? <Link to="/devsecops/cruscotto" search={{ asset: refKey }} className="btn self-start no-underline" data-testid="vai-cruscotto">{tr("pannelli.cru.vai_cruscotto")}</Link>
+        : <Link to="/devsecops/applicazioni/$key" params={{ key: refKey }} className="btn self-start no-underline" data-testid="vai-stato">{tr("pannelli.cru.vai_stato")}</Link>}
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
           l'asset logico raggruppa più applicazioni e la matrice filtra per applicazione: lì resta la tabella degli ambienti. */}
       {!isAsset && <DoveGiraApplicazione application={refKey} note={deployNote(p.services)} />}

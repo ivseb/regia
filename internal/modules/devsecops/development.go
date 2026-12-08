@@ -36,10 +36,59 @@ type DevBranch struct {
 	LastAt      time.Time  `json:"last_at"`
 	Pipeline    Pipeline   `json:"pipeline"`
 	Vulns       BranchDiff `json:"vulns"`
+	// Runs: dove gira una versione uscita da questo ramo. Released e Unreleased valgono per il ramo principale:
+	// l'ultima versione pubblicata e quanti commit sono arrivati dopo.
+	Runs       []BranchRun `json:"runs"`
+	Released   string      `json:"released"`
+	ReleasedAt *time.Time  `json:"released_at"`
+	Unreleased int         `json:"unreleased"`
 	// Updates: gli aggiornamenti in attesa, sulla riga del ramo principale.
 	Updates int `json:"updates"`
 	// Attention: perché la riga chiede qualcosa a qualcuno; nil se non c'è niente da fare.
 	Attention *Attention `json:"attention"`
+}
+
+// BranchRun è un ambiente in cui gira una versione del ramo. Exact: gira proprio l'ultimo commit del ramo.
+type BranchRun struct {
+	Environment string `json:"environment"`
+	Production  bool   `json:"production"`
+	Version     string `json:"version"`
+	Exact       bool   `json:"exact"`
+	// Temporary: l'ambiente è nato per questo ramo e si spegne con lui.
+	Temporary bool `json:"temporary"`
+}
+
+// addTemporary aggiunge ai rami gli ambienti temporanei nati per loro.
+func addTemporary(service string, rows []DevBranch, temps []TemporaryEnv) {
+	for _, t := range temps {
+		for i := range rows {
+			if t.ServiceID == service && t.Branch != "" && rows[i].Ref == t.Branch {
+				rows[i].Runs = append(rows[i].Runs, BranchRun{Environment: t.Name, Version: t.Version, Temporary: true})
+			}
+		}
+	}
+}
+
+// branchRuns: dove gira il ramo. Un ramo secondario si riconosce dal commit o dall'ambiente che alimenta; tutto ciò
+// che non viene da un ramo secondario è uscito dal principale.
+func (b *boardService) branchRuns(x *boardBranch) []BranchRun {
+	out := []BranchRun{}
+	feeds := func(y *boardBranch, r boardRun) bool {
+		return y.Environment != "" && strings.EqualFold(y.Environment, r.Env) || sameCommit(y.Commit, r.Commit)
+	}
+	def := b.defaultBranch()
+	for _, r := range b.Running {
+		mine := feeds(x, r)
+		if x == def && !mine {
+			mine = !slices.ContainsFunc(b.Branches, func(y boardBranch) bool {
+				return y.ID != x.ID && (y.State == "open" || y.State == "draft") && feeds(&y, r)
+			})
+		}
+		if mine {
+			out = append(out, BranchRun{Environment: r.Env, Production: r.Production, Version: r.Version, Exact: sameCommit(x.Commit, r.Commit)})
+		}
+	}
+	return out
 }
 
 // BranchDiff confronta le critiche e le alte del ramo con quelle della sua destinazione.
@@ -226,9 +275,13 @@ func (b *boardService) devBranches(now time.Time, days int) (rows []DevBranch, c
 		d := b.branchDiff(x)
 		r := DevBranch{ID: x.ID, Service: b.ID, Ref: x.Ref, Kind: x.Kind, Number: x.Number, Title: x.Title, Target: x.Target, State: x.State, Origin: x.Origin,
 			Default: x.Default, Lasting: x.lasting(), Environment: x.Environment, Ahead: x.Ahead, Behind: x.Behind, URL: x.URL, OpenedAt: x.OpenedAt, LastAt: x.LastAt.UTC(),
-			Pipeline: x.Pipeline, Vulns: d, Attention: b.attention(x, d, now)}
+			Pipeline: x.Pipeline, Vulns: d, Attention: b.attention(x, d, now), Runs: b.branchRuns(x)}
 		if x.Default {
-			r.Updates = len(b.Updates)
+			r.Updates, r.Unreleased = len(b.Updates), b.Unreleased
+			if l := b.lastRelease(); l != nil {
+				at := l.At.UTC()
+				r.Released, r.ReleasedAt = l.Version, &at
+			}
 		}
 		rows = append(rows, r)
 	}
@@ -268,8 +321,13 @@ func (s *Service) DevelopmentOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	out := &Development{Services: []DevService{}, Days: days, Truncated: truncated, Silent: []MatrixAppRef{}}
 	now := s.now()
+	temps, err := s.temporaryEnvs(ctx, tx, board)
+	if err != nil {
+		return nil, err
+	}
 	for _, b := range board {
 		rows, closed, stale := b.devBranches(now, days)
+		addTemporary(b.ID, rows, temps)
 		out.Closed, out.Stale = out.Closed+closed, out.Stale+stale
 		if len(b.Branches) == 0 {
 			out.Silent = append(out.Silent, MatrixAppRef{Ref: deref(b.AppRef), Title: b.Name, Origin: b.Origin})

@@ -3,6 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "pannelli.decidere": "Da decidere",
+  "pannelli.cruscotto": "Cruscotto",
   "pannelli.sviluppo": "Sviluppo",
   "pannelli.rilasci": "Rilasci e certificazioni",
   "pannelli.ambienti": "Ambienti",

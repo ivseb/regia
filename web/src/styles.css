@@ -137,6 +137,8 @@
    --mc è il colore del modulo corrente: lo impostano le classi .m-* e data-modulo (shell.tsx). */
 :root { --tint: 11%; --ease: cubic-bezier(.2, .7, .2, 1); --mc: var(--m-platform); }
 [data-theme="dark"] { --tint: 16%; }
+:root { --g-critica: #a0261b; --g-alta: #d97a1c; --g-barre: #6b7280; }
+[data-theme="dark"] { --g-critica: #d9463e; --g-alta: #cf8f35; --g-barre: #8a919e; }
 .m-demand, [data-modulo="demand"] { --mc: var(--m-demand); }
 .m-work, [data-modulo="work"] { --mc: var(--m-work); }
 .m-budget, [data-modulo="budget"] { --mc: var(--m-budget); }
@@ -229,6 +231,15 @@
   .tab-schede td.fai { text-align: right; width: 1%; overflow-wrap: normal; white-space: nowrap; }
   .tab-schede tr.gruppo td { padding: 22px 0 6px; border-bottom-color: var(--rule); }
   .tab-schede tr.gruppo:hover { background: none; }
+  /* Grafici del cruscotto (pages/devsecops/grafici.tsx): due colori soli, critiche e alte, distinguibili anche per i daltonici. */
+  .grafico { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+  .grafico text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .grafico .griglia { stroke: var(--hair); stroke-width: 1; }
+  .grafico .base { stroke: var(--rule); stroke-width: 1; }
+  .griglia-calda { border-collapse: separate; border-spacing: 2px; }
+  .griglia-calda button { width: 100%; min-height: 48px; cursor: pointer; border: 0; padding: 6px 10px; text-align: left; color: var(--fg); background: color-mix(in srgb, var(--g-critica) calc(var(--peso) * 1%), var(--side)); }
+  .griglia-calda button:hover { outline: 2px solid var(--fg); outline-offset: -2px; }
+  .griglia-calda button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -3px; }
   .percorso { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .tappa { border-top: 4px solid var(--hair); padding: 12px 18px 0 0; display: grid; gap: 6px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
   .tappa[data-tono="good"] { border-color: var(--ok); }

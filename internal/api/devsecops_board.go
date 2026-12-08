@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
@@ -10,7 +11,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// I cinque pannelli DevSecOps. Il server manda codici e numeri: le frasi le compone la pagina, nella lingua
+// I pannelli DevSecOps. Il server manda codici e numeri: le frasi le compone la pagina, nella lingua
 // di chi legge.
 
 func (s *Server) boardRoutes(mux *http.ServeMux) {
@@ -19,6 +20,16 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 			tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return f(tx, r, actorOf(r, p), boardFilter(r)) })
 		}))
 	}
+	read("dashboard", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+		days := 0
+		if v := r.URL.Query().Get("days"); v != "" {
+			var err error
+			if days, err = strconv.Atoi(v); err != nil || days <= 0 {
+				return nil, engine.InvalidValue("days", "il periodo è un numero di giorni")
+			}
+		}
+		return s.dso.ServiceDashboardOf(r.Context(), tx, a, fl, days)
+	})
 	read("decisions", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.DecisionsOf(r.Context(), tx, a, fl)
 	})

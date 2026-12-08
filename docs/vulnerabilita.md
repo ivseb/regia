@@ -8,7 +8,7 @@ Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (corre
 
 | Vista | Cosa mostra |
 |---|---|
-| **Vulnerabilità** (la pagina) | una riga per intervento, con quante vulnerabilità chiude: vedi [i cinque pannelli](devsecops.md#vulnerabilità) |
+| **Vulnerabilità** (la pagina) | una riga per intervento, con quante vulnerabilità chiude: vedi [i pannelli](devsecops.md#vulnerabilità) |
 | **Elenco completo** | le singole vulnerabilità, con scadenza, gravità, servizio e stato |
 | **Cerca una CVE** | una riga per CVE con le applicazioni colpite: prima quelle sfruttate davvero, poi le scadute. Da qui il triage e le campagne |
 | **Correzioni in corso** | i tentativi di correzione con il verdetto e le firme |

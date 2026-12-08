@@ -308,7 +308,7 @@ function ServiceCard({ s, envs, env, note }: { s: MatrixService; envs: EnvColumn
  * se nessun servizio ha deploy o analisi (la scheda ha già il suo messaggio).
  */
 export function DoveGiraApplicazione({ application, note }: { application: string; note?: CellNote }) {
-  const m = useQuery({ queryKey: ["devsecops", "env-matrix", { application }], queryFn: () => envApi.matrix({ application }) });
+  const m = useQuery({ queryKey: ["devsecops", "env-matrix", { application }], queryFn: () => envApi.matrix({ application }), refetchInterval: 60_000 });
   if (m.isPending) return <Loading className="m-0 text-muted" rows={2} />;
   if (!m.data) return <ErrorNote error={m.error} />;
   if (m.data.apps.length === 0) return null;

@@ -46,11 +46,11 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // DevSecOps: cinque pannelli; «Da decidere» non resta attivo sugli altri.
+  // DevSecOps: sei pannelli; «Da decidere» non resta attivo sugli altri.
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Sviluppo", "Rilasci e certificazioni", "Ambienti", "Vulnerabilità"]);
+  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Cruscotto", "Sviluppo", "Rilasci e certificazioni", "Ambienti", "Vulnerabilità"]);
   await expect(dso.getByRole("link", { name: "Da decidere" })).toHaveAttribute("aria-current", "page");
   await dso.getByRole("link", { name: "Rilasci e certificazioni" }).click();
   await expect(page).toHaveURL(/\/rilasci$/);

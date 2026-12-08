@@ -1,6 +1,6 @@
-// Il percorso di un'applicazione (/devsecops/applicazioni/$key): per ogni componente le tappe dal ramo alla
-// produzione, con i nomi che usa la sua pipeline (internal/modules/devsecops/journey.go), poi ciò che c'è da
-// fare sulle vulnerabilità e i rami attivi. Si apre dal nome dell'applicazione in tutti i pannelli.
+// Il percorso di un'applicazione (/devsecops/applicazioni/$key): in cima che cosa gira in ogni ambiente e a che punto è
+// ogni ramo, con la sicurezza di oggi (StatoInstallazioni.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
+// tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
@@ -9,7 +9,8 @@ import { ErrorNote, Loading } from "../../ui";
 import { Cella } from "./Ambienti";
 import { FaiIntervento, dettaglioIntervento, titoloIntervento } from "./Interventi";
 import { Mono, Pannello, Sezione, giorno, quando } from "./parti";
-import { Differenza, EsitoPipeline, FaiSulRamo, NomeRamo, nomeProvider } from "./Sviluppo";
+import { StatoApplicazione } from "./StatoInstallazioni";
+import { Differenza, EsitoPipeline, nomeProvider } from "./Sviluppo";
 
 const TIPO: Record<Tappa["kind"], () => string> = {
   branch: () => tr("pannelli.per.ramo"),
@@ -49,27 +50,12 @@ function UnaTappa({ t }: { t: Tappa }) {
 
 function Componente({ p, solo }: { p: Percorso; solo: boolean }) {
   const chi = [p.team ? tr("pannelli.per.responsabile", { name: p.team }) : "", p.supplier ?? "", p.origin === "third_party" ? tr("ambienti.origine.third_party_etichetta") : "", p.provider ? nomeProvider(p.provider) : ""].filter(Boolean).join(", ");
-  // I rami che sono già una tappa non si ripetono sotto, se non c'è niente da chiedere.
-  const tappe = new Set(p.stages.map((t) => t.branch?.id));
-  const rami = p.branches.filter((b) => b.attention || !tappe.has(b.id));
   return (
     <Sezione title={solo ? tr("pannelli.per.il_suo") : p.service} note={<>{chi}{p.repository && <>{chi && ", "}<Mono>{p.repository}</Mono></>}</>} testid={`percorso-${p.service}`}>
       {p.stages.length === 0 ? (
         <p className="mt-4 mb-0 text-muted">{tr("pannelli.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></p>
       ) : (
         <ol className="percorso m-0 mt-5 list-none p-0">{p.stages.map((t, i) => <UnaTappa key={`${t.kind}${t.name}${i}`} t={t} />)}</ol>
-      )}
-      {rami.length > 0 && (
-        <ul className="m-0 mt-6 list-none border-t border-rule p-0">
-          {rami.map((b) => (
-            <li key={b.id} className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_190px]">
-              <span className="min-w-0"><NomeRamo b={b} /></span>
-              <span><EsitoPipeline p={b.pipeline} /></span>
-              <span><Differenza v={b.vulns} /></span>
-              <span className="md:text-right"><FaiSulRamo b={b} /></span>
-            </li>
-          ))}
-        </ul>
       )}
     </Sezione>
   );
@@ -86,7 +72,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={6} />}
       {q.data && items.length === 0 && <p className="m-0 max-w-[70ch] text-muted">{tr("pannelli.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("pannelli.come_si_collega")}</Link></p>}
-      {items.map((p) => <Componente key={p.service_id} p={p} solo={items.length === 1} />)}
+      {q.data && items.length > 0 && <StatoApplicazione application={application} />}
       {interventi.length > 0 && (
         <Sezione title={tr("pannelli.vulnerabilita")}>
           <ul className="m-0 list-none p-0">
@@ -99,6 +85,12 @@ export function PercorsoApplicazionePage({ application }: { application: string 
             ))}
           </ul>
         </Sezione>
+      )}
+      {items.length > 0 && (
+        <details data-testid="tappe">
+          <summary className="cursor-pointer font-semibold text-accent">{tr("pannelli.per.tappe")}</summary>
+          <div className="mt-6 flex flex-col gap-10">{items.map((p) => <Componente key={p.service_id} p={p} solo={items.length === 1} />)}</div>
+        </details>
       )}
     </Pannello>
   );

@@ -1,5 +1,5 @@
-// I cinque pannelli DevSecOps sugli scenari dell'organizzazione «esempio» (internal/modules/devsecops/scenari):
-// che cosa chiede una decisione, i rami con la loro pull request, i rilasci con la change provvisoria, gli
+// I pannelli DevSecOps sugli scenari dell'organizzazione «esempio» (internal/modules/devsecops/scenari):
+// che cosa chiede una decisione, il cruscotto coi grafici, i rami con la loro pull request, i rilasci con la change provvisoria, gli
 // ambienti che divergono, le vulnerabilità per intervento, il percorso di un'applicazione e i collegamenti.
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
@@ -35,7 +35,49 @@ test("da «Da decidere» al pannello giusto, e il percorso dell'applicazione", a
   await page.goto("/devsecops/sviluppo");
   await page.getByTestId("tabella-rami").getByRole("link", { name: "web-spedizioni" }).first().click();
   await expect(page.getByTestId("percorso-applicazione")).toBeVisible();
-  await expect(page.getByTestId("percorso-applicazione")).toContainText("produzione");
+  // In cima che cosa gira, con la sicurezza di oggi; poi ogni ramo con dove gira.
+  await expect(page.getByTestId("stato-api-spedizioni-produzione")).toContainText("uscite dopo il rilascio");
+  await expect(page.getByTestId("stato-api-spedizioni-preproduzione")).toContainText("questa ne chiude");
+  await expect(page.getByTestId("ramo-feature/ritiro-serale")).toContainText("ambiente temporaneo");
+  await expect(page.getByTestId("ramo-hotfix/arrotondamento")).toContainText("1.7.2");
+  await page.getByTestId("tappe").locator("summary").first().click();
+  await expect(page.getByTestId("percorso-web-spedizioni")).toBeVisible();
+});
+
+test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'indirizzo", async ({ page }) => {
+  await login(page, "admin", "esempio");
+  await page.goto("/devsecops/cruscotto");
+  const righe = page.locator('[data-testid^="stato-"]');
+  await expect(page.getByTestId("andamento-critical")).toBeVisible();
+  await expect(page.getByTestId("numero-critiche")).toContainText("in più di una settimana fa");
+  const tutte = await righe.count();
+  // Un numero filtra la tabella.
+  await page.getByTestId("numero-critiche").click();
+  await expect(page).toHaveURL(/solo=critiche/);
+  await expect.poll(() => righe.count()).toBeLessThan(tutte);
+  await page.getByTestId("togli-filtri").click();
+  await expect.poll(() => righe.count()).toBe(tutte);
+  // Una casella filtra tutta la pagina.
+  await page.getByTestId("griglia-per").getByRole("button", { name: "Per asset" }).click();
+  await page.getByTestId("casella-Spedire un pacco-preproduzione").click();
+  await expect(page).toHaveURL(/env=preproduzione/);
+  await expect(page.getByTestId("stato-web-spedizioni-preproduzione")).toBeVisible();
+  await expect(page.getByTestId("stato-magazzino-core-produzione")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("stato-web-spedizioni-preproduzione")).toBeVisible();
+  // I rilasci si raggruppano per change, anche con più servizi.
+  await page.goto("/devsecops/cruscotto?giorni=90");
+  await expect(page.getByTestId("rilasci").getByTestId("uscita").filter({ hasText: "CHG-2164" })).toContainText("api-spedizioni");
+});
+
+test("la scheda di un asset apre il cruscotto già filtrato", async ({ page }) => {
+  await login(page, "admin", "esempio");
+  await page.goto("/devsecops/cruscotto?per=asset");
+  await expect(page.getByTestId("griglia")).toContainText("Consegnare un pacco");
+  await page.goto("/e/AST-1?scheda=produzione");
+  await page.getByTestId("vai-cruscotto").click();
+  await expect(page).toHaveURL(/cruscotto\?asset=AST-1/);
+  await expect(page.getByTestId("togli-filtri")).toBeVisible();
 });
 
 test("Sviluppo: i rami con la pull request, il robot, le differenze di vulnerabilità e i filtri", async ({ page }) => {
@@ -103,7 +145,7 @@ test("un'azione chiesta da un pannello parte e si ritrova tra le azioni chieste"
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
 });
 
-const PAGINE = ["/devsecops", "/devsecops/sviluppo", "/devsecops/sviluppo?vista=aggiornamenti", "/rilasci", "/devsecops/ambienti?tipo=tutti", "/devsecops/vulnerabilita", "/configurazione/collegamenti"];
+const PAGINE = ["/devsecops", "/devsecops/cruscotto", "/devsecops/cruscotto?per=asset&env=tutti&giorni=90", "/devsecops/applicazioni/ARC-1", "/devsecops/sviluppo", "/devsecops/sviluppo?vista=aggiornamenti", "/rilasci", "/devsecops/ambienti?tipo=tutti", "/devsecops/vulnerabilita", "/configurazione/collegamenti"];
 for (const width of [1440, 375]) {
   test(`i pannelli a ${width} px: niente scorrimento di lato, niente errori di accessibilità`, async ({ page }) => {
     test.setTimeout(120_000);

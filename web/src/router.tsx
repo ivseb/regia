@@ -21,6 +21,7 @@ import { validateListSearch, type ListSearch } from "./views/ElementList";
 import { Lists } from "./pages/Lists";
 import { ListsIndex } from "./pages/ListsIndex";
 import { NotFound } from "./pages/NotFound";
+import { PERIODI, SOLO, type CruscottoSearch } from "./cruscotto";
 import { isAzione } from "./azioniProntaModel";
 import { Loading } from "./ui";
 import { api } from "./api";
@@ -273,11 +274,30 @@ const requirementRoutes = [verifyInboxRoute, requirementsConfigRoute];
 const DeciderePage = lazyRouteComponent(() => import("./pages/devsecops/Decidere"), "DeciderePage");
 const SviluppoPage = lazyRouteComponent(() => import("./pages/devsecops/Sviluppo"), "SviluppoPage");
 const AmbientiPage = lazyRouteComponent(() => import("./pages/devsecops/Ambienti"), "AmbientiPage");
+const CruscottoPage = lazyRouteComponent(() => import("./pages/devsecops/Cruscotto"), "CruscottoPage");
 const InterventiPage = lazyRouteComponent(() => import("./pages/devsecops/Interventi"), "InterventiPage");
 const PercorsoApplicazionePage = lazyRouteComponent(() => import("./pages/devsecops/PercorsoApplicazione"), "PercorsoApplicazionePage");
 const CollegamentiPage = lazyRouteComponent(() => import("./pages/devsecops/Collegamenti"), "CollegamentiPage");
 const testo = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const vero = (v: unknown) => (v === true || v === "1" || v === 1 || v === "true" ? true : undefined);
+const cruscottoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/cruscotto",
+  validateSearch: (s: Record<string, unknown>): CruscottoSearch => ({
+    asset: testo(s.asset),
+    area: testo(s.area),
+    env: testo(s.env),
+    app: testo(s.app),
+    solo: SOLO.find((x) => x === s.solo),
+    per: s.per === "area" || s.per === "asset" || s.per === "app" ? s.per : undefined,
+    giorni: PERIODI.find((x) => x === Number(s.giorni)),
+  }),
+  component: function CruscottoRoute() {
+    const search = cruscottoRoute.useSearch();
+    const navigate = cruscottoRoute.useNavigate();
+    return <CruscottoPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const sviluppoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/sviluppo",
@@ -396,6 +416,7 @@ const devsecopsRoutes = [
   certificationRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/gate", component: GateConfigPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
+  cruscottoRoute,
   sviluppoRoute,
   ambientiRoute,
   percorsoRoute,

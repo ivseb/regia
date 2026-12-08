@@ -106,6 +106,7 @@ func Load(ctx context.Context, tx pgx.Tx, s *devsecops.Service, arch *architectu
 	real := s.Now
 	defer func() { s.Now = real }()
 	l.catalog(arch)
+	l.assets(arch)
 	l.spedizioni()
 	l.partner()
 	l.magazzino()
@@ -175,6 +176,44 @@ func (l *loader) catalog(arch *architecture.Service) {
 	}
 	for _, q := range quiet {
 		assign(q.code, q.supplier)
+	}
+}
+
+// assets sono i prodotti come li vede chi li usa: ognuno mette insieme più applicazioni.
+func (l *loader) assets(arch *architecture.Service) {
+	for _, a := range []struct {
+		name, note string
+		codes      []string
+	}{
+		{"Spedire un pacco", "Dal preventivo alla prenotazione: sito, partner e listini.", []string{"SPED", "PARTNER", "LISTINI"}},
+		{"Consegnare un pacco", "Dal magazzino al destinatario.", []string{"MAG", "CORR", "FLOTTA", "PESA"}},
+	} {
+		if l.err != nil {
+			return
+		}
+		list, err := arch.Assets(l.ctx, l.tx)
+		l.fail(err)
+		id := ""
+		for _, x := range list {
+			if x.Name == a.name {
+				id = x.ID
+			}
+		}
+		if id != "" || l.err != nil {
+			continue
+		}
+		id, err = arch.CreateAsset(l.ctx, l.tx, l.actor, architecture.AssetInput{Name: a.name, Description: a.note, Kind: "service"})
+		l.fail(err)
+		for _, code := range a.codes {
+			if l.err != nil {
+				return
+			}
+			var app string
+			l.fail(l.tx.QueryRow(l.ctx, "select element_id::text from ext_application where tenant_id = app_tenant() and code = $1", code).Scan(&app))
+			if l.err == nil {
+				l.fail(arch.AddComponent(l.ctx, l.tx, l.actor, id, app, "composed_of"))
+			}
+		}
 	}
 }
 
@@ -356,6 +395,39 @@ func (l *loader) scan(svc, version, branch, target string, days float64, list []
 	}
 	_, err := l.s.PushVulnReport(l.ctx, l.tx, l.actor, r)
 	l.sent("analisi di "+svc+" "+version+branch, err)
+}
+
+// history manda le analisi settimanali di una versione, da quando è installata (from giorni fa) all'ultima
+// (to giorni fa, esclusa). Le vulnerabilità alte escono a poco a poco, come succede a una versione ferma; le
+// critiche restano alla sola ultima analisi, così le scadenze dell'esempio non si spostano.
+func (l *loader) history(svc, version string, from, to float64, list []vuln) {
+	var days []float64
+	for d := from; d > to+1; d -= 7 {
+		days = append(days, d)
+	}
+	var high []vuln
+	for _, v := range list {
+		if v.sev == "high" {
+			high = append(high, v)
+		}
+	}
+	for i, d := range days {
+		l.scan(svc, version, "", "", d, high[:len(high)*i/len(days)])
+	}
+}
+
+// before racconta la versione di prima: installata from giorni fa, sostituita to giorni fa, con le sue
+// vulnerabilità note dall'inizio.
+func (l *loader) before(svc, version, env, source string, from, to float64, list []vuln) {
+	l.deploy(svc, env, version, source, from, healthy)
+	l.known(svc, version, from, to, list)
+}
+
+// known manda le stesse vulnerabilità a ogni analisi settimanale.
+func (l *loader) known(svc, version string, from, to float64, list []vuln) {
+	for d := from; d > to+1; d -= 7 {
+		l.scan(svc, version, "", "", d, list)
+	}
 }
 
 func passed(names ...string) []contract.CheckResult {

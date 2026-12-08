@@ -1,16 +1,23 @@
-# DevSecOps: i cinque pannelli
+# DevSecOps: i pannelli
 
-Il DevSecOps di Regia risponde a cinque domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
+Il DevSecOps di Regia risponde a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
 
 | Pagina | A che cosa risponde |
 |---|---|
 | **Da decidere** | che cosa chiede una decisione a qualcuno, adesso |
+| **Cruscotto** | come sta ciò che gira, in grafico, su tutte le applicazioni |
 | **Sviluppo** | su quali rami si lavora, se la pipeline passa, se il ramo porta vulnerabilità nuove |
 | **Rilasci e certificazioni** | che cosa esce insieme, che cosa manca, con quali prove |
 | **Ambienti** | quale versione gira dove, e quante vulnerabilità gravi ha |
 | **Vulnerabilità** | che cosa fare per chiuderle |
 
-Il nome di un'applicazione, in ogni pagina, apre il suo **percorso**: le tappe dal ramo alla produzione, con i nomi che usa la sua pipeline.
+Il nome di un'applicazione, in ogni pagina, apre la sua pagina:
+
+- **Che cosa gira adesso**: per ogni ambiente la versione, da quando, il change e chi ha approvato, le vulnerabilità di oggi e quelle del giorno del rilascio, quando è stata analizzata. Fuori dalla produzione dice che cosa cambierebbe: quante ne chiude e quante ne porta.
+- **Rami**: per ogni ramo dove gira, anche in un ambiente temporaneo, le sue vulnerabilità, la pipeline e quanti commit non sono ancora usciti.
+- **Le tappe dal ramo alla produzione**, con i nomi che usa la sua pipeline.
+
+La pagina si aggiorna da sola ogni minuto. I numeri valgono per l'ultima analisi ricevuta, di cui si legge la data; oltre 8 giorni l'analisi è segnata come vecchia. Le CVE escono anche quando il codice non cambia: per vederle subito conviene che la pipeline analizzi ogni giorno le versioni installate.
 
 ## Come lo sa
 
@@ -24,6 +31,16 @@ Il nome di un'applicazione, in ogni pagina, apre il suo **percorso**: le tappe d
 Una riga per servizio e motivo: una vulnerabilità sfruttata davvero, una scadenza che il rilascio previsto non rispetta, una versione approvata e non installata, una correzione urgente mai tornata nel ramo principale, un segreto nel codice, una pipeline ferma, una proposta pronta da unire, un ambiente temporaneo dimenticato. Chi non chiede niente non compare.
 
 Si raggruppa per urgenza, prodotto, responsabile o fornitore. **Solo i miei team** lascia le applicazioni dei tuoi team.
+
+## Cruscotto
+
+Parte dalla produzione. I filtri (asset, area, ambiente, origine, periodo) valgono per tutta la pagina e restano nell'indirizzo, quindi una vista si può mandare a qualcuno.
+
+- **I numeri in cima**: vulnerabilità critiche e alte, servizi usciti con un controllo bloccante non passato, servizi fermi da tempo, installazioni da analizzare. Accanto c'è il confronto con una settimana fa. Un clic su un numero lascia nella tabella solo i servizi che lo fanno salire.
+- **Andamento**: le critiche e le alte delle versioni che giravano ogni giorno, per 30 giorni, 3 mesi o un anno. Non contano quelle su cui qualcuno ha già deciso. Se prima si analizzavano meno installazioni, la pagina lo dice.
+- **Dove sono**: area, asset o applicazione per riga e ambienti in colonna. Un clic su una casella filtra la pagina.
+- **Servizio per servizio**: versione, change, vulnerabilità di oggi e del rilascio divise tra immagine e codice, andamento, controlli, data dell'analisi.
+- **Che cosa è uscito**: le versioni installate nel periodo, raggruppate per change.
 
 ## Sviluppo
 

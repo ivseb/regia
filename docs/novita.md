@@ -2,9 +2,15 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 8 dicembre 2026: il cruscotto DevSecOps
+
+**Cruscotto.** Vulnerabilità, versioni e rilasci di tutte le applicazioni in grafico, con il confronto di una settimana fa. Si filtra per asset, area, ambiente, origine e periodo, anche con un clic sui numeri e sulle caselle. Dalla scheda di un asset si apre già filtrato. → [DevSecOps: i pannelli](devsecops.md#cruscotto)
+
+**Rami e installazioni di un'applicazione.** La pagina di un'applicazione comincia da che cosa gira in ogni ambiente, con le vulnerabilità di oggi e quelle del giorno del rilascio. Sotto, per ogni ramo, dove gira e quanto manca da rilasciare. Si aggiorna da sola. → [DevSecOps: i pannelli](devsecops.md)
+
 ## 7 dicembre 2026: il DevSecOps in cinque pannelli
 
-**Cinque pagine, cinque domande.** **Da decidere**, **Sviluppo**, **Rilasci e certificazioni**, **Ambienti** e **Vulnerabilità** prendono il posto di panoramica, applicazioni per ambiente, installazioni, aggiornamenti e aderenza. Si vede prima chi chiede qualcosa; chi sta bene sta dietro un pulsante. Il nome di un'applicazione apre il suo percorso, dal ramo alla produzione. Gli indirizzi vecchi rimandano a quelli nuovi. → [DevSecOps: i cinque pannelli](devsecops.md)
+**Cinque pagine, cinque domande.** **Da decidere**, **Sviluppo**, **Rilasci e certificazioni**, **Ambienti** e **Vulnerabilità** prendono il posto di panoramica, applicazioni per ambiente, installazioni, aggiornamenti e aderenza. Si vede prima chi chiede qualcosa; chi sta bene sta dietro un pulsante. Il nome di un'applicazione apre il suo percorso, dal ramo alla produzione. Gli indirizzi vecchi rimandano a quelli nuovi. → [DevSecOps: i pannelli](devsecops.md)
 
 **Rami e pull request.** Per ogni ramo la pipeline, fase per fase, e le vulnerabilità che porta o chiude rispetto alla destinazione. I rami fermi escono dalla vista dopo 30 giorni.
 

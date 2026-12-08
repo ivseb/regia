@@ -104,14 +104,18 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
   };
   const originale = (await leggi()).matrix.critical.high;
   try {
-    await scrivi(31);
-    await scrivi(32);
     await login(page, "admin");
-    await page.goto("/configurazione/vulnerabilita?scheda=storico");
     const riquadro = page.getByTestId("ultime-modifiche");
     // Il riquadro elenca le modifiche di tutta l'area DevSecOps: in parallelo la prima riga può
     // essere di un altro test. La nostra è la più recente della politica delle vulnerabilità.
     const riga = riquadro.locator("li").filter({ hasText: "Politica delle vulnerabilità modificata" }).first();
+    // Sono solo cinque: se le modifiche degli altri test la spingono fuori, si rifà.
+    await expect(async () => {
+      await scrivi(31);
+      await scrivi(32);
+      await page.goto("/configurazione/vulnerabilita?scheda=storico");
+      await expect(riga.getByTestId("ripristina-valori")).toBeVisible({ timeout: 4_000 });
+    }).toPass({ timeout: 30_000 });
     await riga.getByTestId("ripristina-valori").click();
     const pannello = riga.getByTestId("ripristino-pannello");
     const riga0 = pannello.getByTestId("ripristino-cambi").locator("tbody tr");
