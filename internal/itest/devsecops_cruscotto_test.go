@@ -81,6 +81,9 @@ func TestDevsecopsCruscotto(t *testing.T) {
 	push("bottega-api", "BOT", "releases", map[string]any{"version": "1.1.0", "commit": sha2, "at": at(2.1)})
 	deploy("bottega-api", "BOT", "collaudo", "1.1.0", 2)
 	scan("bottega-api", "BOT", "1.1.0", 1, b, c)
+	// Due analisi di prima dell'arrivo: la prima è vuota, e non è com'era la versione quando è stata installata.
+	scan("bottega-api", "BOT", "1.1.0", 2.09)
+	scan("bottega-api", "BOT", "1.1.0", 2.05, b, c)
 	// L'altra applicazione dello stesso asset gira e nessuno l'ha mai analizzata.
 	deploy("magazzino", "MAG", "prod", "3.0.0", 5)
 	push("bottega-api", "BOT", "branches", map[string]any{"items": []any{
@@ -116,14 +119,17 @@ func TestDevsecopsCruscotto(t *testing.T) {
 	if len(series) != len(out["points"].([]any)) || series[0] != nil || jsonString(series[15]) != "[0,0]" || jsonString(series[25]) != "[1,0]" || jsonString(series[30]) != "[1,1]" {
 		t.Fatalf("andamento: %s", jsonString(series))
 	}
+	if r := by["bottega-api collaudo"]["at_release"]; n(r, "critical") != 0 || n(r, "high") != 2 {
+		t.Fatalf("all'arrivo in collaudo: %s", jsonString(r))
+	}
 	if v := by["bottega-api collaudo"]["versus"].(map[string]any); v["version"] != "1.0.0" || v["same"] != false || v["known"] != true || n(v, "added") != 1 || n(v, "fixed") != 1 {
 		t.Fatalf("rispetto alla produzione: %s", jsonString(v))
 	}
 	if m := by["magazzino prod"]; m["today"] != nil || m["at_release"] != nil || m["scanned_at"] != nil || m["series"].([]any)[30] != nil || len(m["assets"].([]any)) != 1 {
 		t.Fatalf("mai analizzata non vuol dire pulita: %s", jsonString(m))
 	}
-	if r := out["releases"].([]any); len(r) != 2 {
-		t.Fatalf("arrivi: %s", jsonString(r))
+	if r := out["releases"].([]any); len(r) != 3 || r[1].(map[string]any)["version"] != "3.0.0" || r[1].(map[string]any)["release_id"] != "" {
+		t.Fatalf("arrivi, anche senza rilascio: %s", jsonString(r))
 	}
 
 	// I filtri e il periodo.

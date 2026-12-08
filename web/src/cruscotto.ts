@@ -151,7 +151,7 @@ export type UscitaInsieme = { key: string; change: string; title: string; at: st
 export function perChange(items: Arrivo[]): UscitaInsieme[] {
   const by = new Map<string, UscitaInsieme>();
   for (const r of items) {
-    const key = r.change ? `c:${r.change}` : `r:${r.release_id}`;
+    const key = r.change ? `c:${r.change}` : `r:${r.release_id || `${r.service_id} ${r.version}`}`;
     const g = by.get(key) ?? { key, change: r.change, title: r.change_title, at: r.at, items: [] };
     g.items.push(r);
     by.set(key, g);

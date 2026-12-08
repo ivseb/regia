@@ -65,7 +65,8 @@ type DashInstall struct {
 	ScannedAt *time.Time  `json:"scanned_at"`
 	// OldScan: l'ultima analisi ha più di scanFreshDays giorni, quindi le CVE uscite dopo non si vedono.
 	OldScan bool `json:"old_scan"`
-	// AtRelease: com'era la stessa versione al rilascio (dichiarato dalla pipeline, o la prima analisi).
+	// AtRelease: com'era la stessa versione quando è arrivata: dichiarato dalla pipeline, o l'ultima analisi di prima
+	// dell'arrivo, o la prima di dopo.
 	AtRelease *Pair `json:"at_release"`
 	// Days è da quanti giorni gira in produzione senza un rilascio nuovo; Stale: oltre la soglia configurata.
 	Days  int  `json:"days"`
@@ -101,7 +102,7 @@ type DashRelease struct {
 	ServiceID   string    `json:"service_id"`
 	Environment string    `json:"environment"`
 	Version     string    `json:"version"`
-	ReleaseID   string    `json:"release_id"`
+	ReleaseID   string    `json:"release_id"` // vuoto: la pipeline ha detto solo che l'ha installata
 	At          time.Time `json:"at"`
 	Change      string    `json:"change"`
 	ChangeTitle string    `json:"change_title"`
@@ -251,18 +252,18 @@ func dashAssets(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, board []*
 // ogni scanner sulla versione che girava allora), poi conta una volta sola ogni gruppo di analisi diverso: tra un
 // rilascio e l'altro sono quasi sempre le stesse.
 func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.Time) error {
-	svcs, envs := make([]string, len(out.Installs)), make([]string, len(out.Installs))
+	svcs, envs, since := make([]string, len(out.Installs)), make([]string, len(out.Installs)), make([]time.Time, len(out.Installs))
 	for i, x := range out.Installs {
-		svcs[i], envs[i] = x.ServiceID, x.EnvID
+		svcs[i], envs[i], since[i] = x.ServiceID, x.EnvID, x.Since
 	}
 	// Gli istanti: quelli dell'andamento, poi sette giorni fa.
 	points := append(slices.Clone(out.Points), now.AddDate(0, 0, -7))
 	week := len(points) - 1
 	points[week-1] = now.Add(time.Minute) // l'ultimo punto è adesso, con ciò che è appena arrivato
 	rows, err := tx.Query(ctx, `
-		with inst as (select * from unnest($1::uuid[], $2::uuid[]) with ordinality as i(sid, eid, n)),
+		with inst as (select * from unnest($1::uuid[], $2::uuid[], $5::timestamptz[]) with ordinality as i(sid, eid, since, n)),
 		run as (
-			select i.n, i.sid, p.k, p.t, v.version from inst i cross join unnest($3::timestamptz[]) with ordinality as p(t, k)
+			select i.n, i.sid, i.since, p.k, p.t, v.version from inst i cross join unnest($3::timestamptz[]) with ordinality as p(t, k)
 			cross join lateral (select d.version from deployments d where d.service_id = i.sid and d.environment_id = i.eid
 				and d.status in ('succeeded', 'running') and d.started_at <= p.t order by d.started_at desc limit 1) v
 		),
@@ -275,11 +276,12 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 		)
 		select n::int - 1, k::int - 1, array_agg(id::text order by id), max(scanned_at) from valid group by 1, 2
 		union all
-		-- la prima analisi di ogni scanner sulla versione che gira adesso
+		-- la versione che gira adesso com'era al suo arrivo: per ogni scanner l'ultima analisi di prima, o la prima di dopo
 		select n::int - 1, -1, array_agg(id::text order by id), max(scanned_at) from (
 			select distinct on (run.n, rep.scanner) run.n, rep.id, rep.scanned_at, rep.scanner from run
-			join rep on rep.sid = run.sid and rep.v = lower(run.version) where run.k = $4 + 1 order by run.n, rep.scanner, rep.scanned_at) x group by 1`,
-		svcs, envs, points, week-1)
+			join rep on rep.sid = run.sid and rep.v = lower(run.version) where run.k = $4 + 1
+			order by run.n, rep.scanner, rep.scanned_at > run.since, abs(extract(epoch from rep.scanned_at - run.since))) x group by 1`,
+		svcs, envs, points, week-1, since)
 	if err != nil {
 		return err
 	}
@@ -444,12 +446,17 @@ func dashStates(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []str
 // dashArrivals: quali versioni sono arrivate in quali ambienti nel periodo, dalla più recente.
 func dashArrivals(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []string, from time.Time) error {
 	// La stessa versione può avere un rilascio con l'ambiente e uno senza: è un arrivo solo.
-	rows, err := tx.Query(ctx, `select * from (select distinct on (a.service_id, a.environment_id, lower(a.version)) a.service_id::text, e.name, a.version, a.release_id::text, a.arrived_at as at, coalesce(c.number, r.change_number, ''), coalesce(c.title, '')
-		from release_arrivals a join environments e on e.tenant_id = a.tenant_id and e.id = a.environment_id and not e.ignored and not e.temporary
-		join releases r on r.tenant_id = a.tenant_id and r.id = a.release_id and r.withdrawn_at is null
+	rows, err := tx.Query(ctx, `select * from (select distinct on (a.service_id, a.environment_id, lower(a.version)) a.service_id::text, e.name, a.version, coalesce(a.release_id::text, ''), a.arrived_at as at, coalesce(c.number, r.change_number, ''), coalesce(c.title, '')
+		from (select tenant_id, release_id, service_id, version, environment_id, arrived_at from release_arrivals
+			union all
+			select d.tenant_id, null, d.service_id, min(d.version), d.environment_id, min(d.started_at) from deployments d
+			where d.service_id = any($1::uuid[]) and d.status = 'succeeded'
+			  and not exists (select 1 from releases r where r.tenant_id = d.tenant_id and r.service_id = d.service_id and lower(r.version) = lower(d.version) and r.withdrawn_at is null)
+			group by d.tenant_id, d.service_id, lower(d.version), d.environment_id) a join environments e on e.tenant_id = a.tenant_id and e.id = a.environment_id and not e.ignored and not e.temporary
+		left join releases r on r.tenant_id = a.tenant_id and r.id = a.release_id
 		left join changes c on c.tenant_id = r.tenant_id and c.kind <> 'version' and c.id = coalesce(r.change_id, (select rc.change_id from release_changes rc
 			join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id and c2.kind <> 'version' where rc.release_id = r.id order by c2.created_at desc limit 1))
-		where a.service_id = any($1::uuid[]) and a.arrived_at >= $2
+		where a.service_id = any($1::uuid[]) and a.arrived_at >= $2 and r.withdrawn_at is null
 		order by a.service_id, a.environment_id, lower(a.version), a.arrived_at, c.id nulls last) x order by at desc, 4 limit $3`, ids, from, maxDashReleases)
 	if err != nil {
 		return err

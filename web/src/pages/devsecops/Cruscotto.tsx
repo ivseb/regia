@@ -174,7 +174,7 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
               <li key={u.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-hair py-2 first:pt-0" data-testid="uscita">
                 <span className="min-w-0">
                   {u.change && <b className="block [overflow-wrap:anywhere]">{u.change}{u.title && `, ${u.title}`}</b>}
-                  {u.items.slice(0, 6).map((r) => <span key={r.release_id + r.environment} className="mr-3 inline-block text-[13.5px]">{chiavi.get(`${r.service_id} ${r.environment}`)} <Link to="/rilasci/$id" params={{ id: r.release_id }} className="nome"><Mono>{r.version}</Mono></Link>{u.items.some((y) => y.service_id === r.service_id && y.environment !== r.environment) && <span className="text-muted"> {r.environment}</span>}</span>)}
+                  {u.items.slice(0, 6).map((r) => <span key={r.service_id + r.version + r.environment} className="mr-3 inline-block text-[13.5px]">{chiavi.get(`${r.service_id} ${r.environment}`)} {r.release_id ? <Link to="/rilasci/$id" params={{ id: r.release_id }} className="nome"><Mono>{r.version}</Mono></Link> : <Mono>{r.version}</Mono>}{u.items.some((y) => y.service_id === r.service_id && y.environment !== r.environment) && <span className="text-muted"> {r.environment}</span>}</span>)}
                   {u.items.length > 6 && <span className="text-[13.5px] text-muted">{tr("pannelli.e_altri", { count: u.items.length - 6 })}</span>}
                 </span>
                 <span className="text-[13px] whitespace-nowrap text-muted">{giorno(u.at)}</span>
