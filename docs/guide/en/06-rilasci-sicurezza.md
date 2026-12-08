@@ -1,20 +1,20 @@
 # Releases and security: from a critical vulnerability to the release
 
-*Chapter 6 · 4 minutes (two videos) · for security staff, release managers and anyone who needs to know why a release is on hold*
+*Chapter 6 · 5 minutes (two videos) · for security staff, release managers and anyone who needs to know why a release is on hold*
 
 [![Watch the video: From a critical vulnerability to the fix (2 min)](../video/06-rilasci-sicurezza.en.jpg)](../video/06-rilasci-sicurezza.en.mp4)
 
-[![Watch the video: Planning, certification, adherence and metrics (2 min)](../video/06b-rilasci.en.jpg)](../video/06b-rilasci.en.mp4)
-
-> **The videos predate the five panels.** The path is the same, only the starting point changes. The searchable list, with "To fix" and "Closed and resolved", opens from the bottom of the **Vulnerabilities** page with "Full list"; exceptions with "Decisions and exceptions". Pipeline adherence is in Configuration → DevSecOps → Policy, in the tab that shows who follows it. Delivery metrics open from the bottom of **Releases and certifications**. The new pages: [the five DevSecOps panels](../../devsecops.md) (in Italian).
+[![Watch the video: Planning, certification and metrics (2 min)](../video/06b-rilasci.en.jpg)](../video/06b-rilasci.en.mp4)
 
 ## In this chapter
 
+- How to see what needs a decision, and how everything that is running is doing, in the Dashboard.
 - How a pipeline scan becomes work in Regia, with a due date and an owner.
 - How to take on a vulnerability, and why a critical one with a fix stops the release.
 - How to request an exception for what cannot be fixed, and who has to approve it.
+- How to follow the fix, from the branch to production.
 - How to plan a release, see the items it contains and generate its certification.
-- How to read pipeline adherence and delivery metrics.
+- How to read the delivery metrics, and which pipelines follow the organisation's policy.
 
 ## Before you start
 
@@ -29,7 +29,7 @@
 
 Demo S.p.A. is a bank. It is about to release "App mobile 3.2.0", the app version that brings instant transfers to customers. The release is planned for 12 January 2027, after the year-end freeze.
 
-Transfers go through one service, the instant payments API, already in production at version 1.4.0. On Friday the pipeline scans it and sends Regia two findings. The first is critical: the `jsonwebtoken` library 9.0.2 accepts forged tokens, an attack already seen in the wild, and a fix exists, 9.0.3. The second is high, in the TLS library `libssl3` of the base image, and has no fixed version yet.
+Transfers go through one service, the instant payments API, in production for twelve days at version 1.4.0. On the day of the release it was clean. But vulnerabilities are discovered even when the code does not change: a few hours ago the pipeline scanned the running version again and found two. The first is critical: the `jsonwebtoken` library 9.0.2 accepts forged tokens, an attack already seen in the wild, and a fix exists, 9.0.3. The second is high, in the TLS library `libssl3` of the base image, and has no fixed version yet.
 
 Giulia Sala, from security, has three things to do: get the critical one fixed by its deadline, explain to the team why the release is on hold, and put a decision in writing for the second. Then Irene Fabbri, the release manager, plans the release with everything it contains and checks how the pipelines behave. A bank's mobile app is at stake: a release with an open critical must not go out, and a decision taken by word of mouth is not enough when an audit arrives.
 
@@ -37,55 +37,69 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 ### Part one: from the scan to the fix
 
-1. **Giulia opens DevSecOps → Vulnerabilities.** She uses the left menu, then the "Vulnerabilities" tab at the top. Why: what pipelines find in the production versions becomes work here, with a due date, a team and a path to the fix. Nobody typed anything: the two findings came from the scan.
+1. **Giulia opens DevSecOps.** The first page is "To decide": only what needs a decision from someone, most urgent first. The instant payments API is there: updating one library closes a vulnerability, and there is a date to do it by. Nobody typed anything: the data came from the pipeline.
 
-2. **She searches for the service.** In the "Search" field she types `instant-payments-api`. The list and the dashboard now show that service only: two findings, one critical and one high.
+2. **She looks at the Dashboard.** It shows how everything running in production is doing. The numbers are at the top: critical and high vulnerabilities, services released with a blocking check not passed, services not released for a while, installations to scan. Next to them is the comparison with a week ago; below, the trend day by day.
 
-3. **She reads the dashboard.** At the top: what is to fix, past due, expiring in the next seven days, exceptions in force and actually exploited. It tells her what to do first.
+3. **She presses the number of critical ones.** The table further down keeps only the services behind it. One is `instant-payments-api`. The filter stays in the address, so the same view can be sent to a colleague.
 
-4. **She opens the critical one.** She clicks the vulnerability. The detail shows the fix ("fix with 9.0.3"), the "Actually exploited" tag with its likelihood of attack (82%) and the fix deadline, the SLA: 2 days for this critical, 4 for the high one. The deadline comes from the SLA policy, which depends on severity and on the application's criticality.
+4. **She opens the application page.** Pressing the service name is enough. "What is running now" says, for each environment, the version, since when, with which change and who approved it. Next to it are today's vulnerabilities and those on the day of the release: 1.4.0 was clean, and two came out later.
 
-5. **She takes it on.** She presses "Take on". From now on it is hers, and the history records who and when.
+5. **She moves to Vulnerabilities.** There is one row per thing to do, not one per vulnerability: a single update can close many. The API's row says "jsonwebtoken, 9.0.2 → 9.0.3" and "Actually exploited".
 
-6. **She assigns it.** She presses "Assign…", chooses the team "Payments" and the person "Anna Moretti", and confirms with "Assign". Why: Anna, in that team, will upgrade the library. The vulnerability moves to "taken on" with her name.
+6. **She searches for the service in the full list.** "Full list" is at the bottom of the page and has the vulnerabilities one by one. In the "Search" field she types `instant-payments-api`: two are left, one critical and one high.
 
-7. **She sees why it blocks the release.** She opens the application's "Release gate" tab. The gate is the question the pipeline asks Regia before deploying to production. Here the answer is "blocked": the vulnerability rule is not met, because a critical with an available fix is open. Giulia shows it to the team, so they know what to do to unblock.
+7. **She opens the critical one.** The detail shows the fix ("fix with 9.0.3"), the "Actually exploited" tag, the likelihood of attack (82%) and the time allowed to fix it, the SLA: 2 days for this critical, 4 for the high one. The days depend on severity and on how much the application matters.
 
-8. **She moves to the one without a fix.** Back in Vulnerabilities she opens the high one on `libssl3`. It has no fixed version: waiting is not a plan, a written decision is needed.
+8. **She takes it on.** She presses "Take on". From now on it is hers, and the history records who and when.
 
-9. **She requests the exception.** She presses "Request exception", writes the reason (no fixed version of the TLS library exists; transfers go through the gateway, which does not expose it), sets "Valid until" to a date 45 days away and presses "Request approval". There is always an end date, and it cannot exceed the maximum set by the policy.
+9. **She assigns it.** She presses "Assign…", chooses the team "Payments" and the person "Anna Moretti", and confirms with "Assign". Why: Anna will upgrade the library.
 
-10. **She sees who has to approve it.** She opens the "Decisions" tab: the request shows as "pending approval" with the name of who must decide, first Elena Conti.
+10. **She sees why it blocks the release.** She opens the application's "Release gate" tab. The gate is the question the pipeline asks Regia before installing in production. Here the answer is "blocked": a critical with an available fix is open. Giulia shows it to the team, so they know what to do to unblock.
 
-11. **Elena approves.** Now as Elena Conti, the architect: the request is in her To do. She presses "Approve", writes a note ("the gateway does not expose the library, review at expiry") and sends it with "Send". The step passes to Federica Gatti, the risk manager.
+11. **She moves to the one without a fix.** Back in the list she opens the high one on `libssl3`. It has no fixed version: waiting is not a plan, a written decision is needed.
 
-12. **Federica signs and the exception comes into force.** This happens off camera. Once both have signed, in "Decisions" the exception shows as "in force" until the chosen date; the vulnerability leaves "To fix" and moves to "Under exception".
+12. **She requests the exception.** She presses "Request exception", writes the reason (no fixed version of the TLS library exists; transfers go through the gateway, which does not expose it), sets "Valid until" to a date 45 days away and presses "Request approval". There is always an end date, and it cannot exceed the maximum set by the policy.
 
-13. **The fix arrives.** Anna ships the upgrade: the pipeline declares version 1.4.1 in production and sends a new scan, without the critical.
+13. **She sees who has to approve it.** She opens "Decisions and exceptions": the request is "pending approval", with the name of who decides first, Elena Conti.
 
-14. **The critical closes by itself.** In "Closed and resolved" Giulia searches for the vulnerability: it shows "closed automatically", because the scan no longer finds it. Nobody had to remember to close it.
+14. **Elena approves.** Now as Elena Conti, the architect: the request is in her To do. She presses "Approve", writes a note ("the gateway does not expose the library, review at expiry") and sends it with "Send". The step passes to Federica Gatti, the risk manager.
 
-### Part two: the release, adherence and metrics
+15. **Federica signs and the exception comes into force.** This happens off camera. Once both have signed, in "Decisions and exceptions" the exception shows as "in force" until the chosen date.
 
-15. **Irene opens Releases.** From DevSecOps, the "Releases" tab. It lists the releases declared by pipelines and those planned by hand.
+16. **The fix is in a branch.** Anna makes the upgrade in a branch of the code and opens a pull request. On the application page, under "Branches", you read that the branch closes one vulnerability compared with the main one, that the pipeline passed and that the trial version, 1.4.1-rc.1, already runs in staging.
 
-16. **She plans "App mobile 3.2.0".** She presses "Plan a release" and fills in the form: name "App mobile 3.2.0", planned date 12 January 2027, application "App mobile clienti" and the request "Instant transfers in the mobile app". Why: to tie the code that goes out to the business need that asked for it. She presses "Plan".
+17. **1.4.1 goes to production.** The branch is merged and the pipeline reports the new version, with a new scan. In "What is running now" production is at 1.4.1 with nothing serious left: the critical one is fixed, the high one is covered by the exception.
 
-17. **The release exists.** The page shows "(planned)", the date, who planned it and the change, which is the request's key. When the pipeline declares the same version, the release attaches to this one.
+18. **The critical closes by itself.** In the full list, under "Closed and resolved", Giulia searches for the vulnerability: it shows "closed automatically", because the scan no longer finds it. Nobody had to remember to close it.
 
-18. **She adds the items.** A release's items come from commits that mention their key. For those that did not, Irene presses "Add items", searches for the story "Confirm instant transfers with fingerprint", writes the reason ("The commit did not mention the key") and presses "Add". She does the same with "Receipt of instant transfers in the app". Each item keeps who added it, when and why.
+19. **Configuration.** The last caption is a reminder: deadlines and who approves exceptions are this organisation's own, and you change them in Configuration → Vulnerability rules.
 
-19. **She reads the release notes.** Below the items, the notes are built from them: what goes out, in words that people who talk to customers can read. They can be copied or downloaded as Markdown.
+### Part two: the release, its certification and the metrics
 
-20. **She opens the certification.** From the link on the release page. The certification gathers items, tests, checks and gate decisions in one document, for whoever approves the change.
+20. **Irene opens Releases and certifications.** It is one of the DevSecOps tabs. A release gathers what goes out together, even a single component.
 
-21. **She generates it.** She presses "Generate certification". If items are missing, or the change has no request, Regia asks for confirmation with "Generate anyway". The generated version stays as it is, with its fingerprint and the name of who generated it; the verdict also says what is missing (here, the test results).
+21. **She reads where a release stands.** Prepared, approved and installed are three different moments. Below are the version it starts from and the one it moves to, the serious vulnerabilities and the evidence; next to them, "What is missing".
 
-22. **She looks at pipeline adherence.** In DevSecOps → "Pipeline adherence": which checks every pipeline should run (tests, quality, secrets, dependencies, static analysis, image) and which it really runs. Today's gaps become tomorrow's gate blocks.
+22. **She plans "App mobile 3.2.0".** Releases come from the pipelines, or a person plans them. Irene presses "Plan a release" and fills in the form: name "App mobile 3.2.0", planned date 12 January 2027, application "App mobile clienti" and the request "Instant transfers in the mobile app". Why: to tie the code that goes out to the business need that asked for it. She presses "Plan".
 
-23. **She looks at delivery metrics.** In "Delivery metrics": the four DORA measures (deployment frequency, lead time for changes, change failure rate, time to restore), computed from releases, checks and incidents already in Regia. Each number explains what it counted and what is missing when it cannot be computed.
+23. **The release exists.** The page shows "(planned)", the date, who planned it and the change, which is the request's key. When the pipeline declares the same version, the release attaches to this one.
 
-24. **Configuration.** The closing caption says it: deadlines, approvers and gate rules are this organisation's own and you change them in Configuration.
+24. **She adds the items.** A release's items come from commits that mention their key. For those that did not, Irene presses "Add items", searches for the story "Confirm instant transfers with fingerprint", writes the reason ("The commit did not mention the key") and presses "Add". She does the same with "Receipt of instant transfers in the app". Each item keeps who added it, when and why.
+
+25. **She reads the release notes.** Below the items, the notes are built from them: what goes out, in words that people who talk to customers can read. They can be copied or downloaded as Markdown.
+
+26. **She opens the certification.** From the link on the release page. The certification gathers items, tests, checks and gate decisions in one document, for whoever approves the change.
+
+27. **She generates it.** She presses "Generate certification". If items are missing, or the change has no request, Regia asks for confirmation with "Generate anyway". The generated version stays as it is, with its fingerprint and the name of who generated it; the verdict also says what is missing (here, the test results).
+
+28. **She finds the release under "Planned".** On the Releases and certifications page the planned release has its own row, with the date, until the pipeline reports that version. Signed certifications stay below.
+
+29. **She looks at the delivery metrics.** The link is at the bottom of the same page. They are the four DORA measures: how often you release, how long a change takes to reach production, how many releases go wrong, how long it takes to restore. Each number explains what it counted, and what is missing when it cannot be computed.
+
+30. **She sees who follows the policy.** In Configuration → DevSecOps → Policy, the "Who follows it" tab: which checks every pipeline should run (tests, quality, secrets, dependencies, static analysis, image) and which it really runs. Today's gaps become tomorrow's gate blocks.
+
+31. **Configuration.** The closing caption says it here too: gate rules, release settings and the policy are this organisation's own.
 
 ### Who does what in the example
 
@@ -102,17 +116,19 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 The process shown is the one in the example. In Regia the organisation adapts it to itself, without changing code. For this topic you can change:
 
-- **Fix times (SLA).** In Configuration → Vulnerabilities, the "Deadlines" tab: days by severity and by application criticality, the notice period, automatic assignment to the owning team and escalations (who is told before and after the deadline). Before saving you see how many of today's vulnerabilities would be overdue.
+- **Fix times (SLA).** In Configuration → Vulnerability rules, the "Deadlines" tab: days by severity and by application criticality, the notice period, automatic assignment to the owning team and escalations (who is told before and after the deadline). Before saving you see how many of today's vulnerabilities would be overdue.
 - **Exceptions.** In the "Exceptions" tab of the same page: the maximum duration, and who approves depending on the risk level, with one or more steps in sequence. In the example one rule calls for Elena Conti and then Federica Gatti.
 - **Fixes, CI actions and Renovate.** In the other tabs: how fixes are prepared, which actions Regia may start in CI (outside production only, approved by security) and the policy for automatic dependency updates. See [Prepare vulnerabilities](../../prepara-vulnerabilita.md) (in Italian).
 - **Gate and branch rules.** In Configuration → Release gate: for each environment the mode (block, warn, off) and the rules (vulnerabilities, pipeline checks, approved change, release window, requirements, free conditions); and who may approve an override. Branches and environments are described in "Prepare → Environments and branches".
-- **DevSecOps policy.** In Configuration → DevSecOps → Policy: which checks every pipeline must run (the basis of adherence); in Configuration → DevSecOps also the certification sections and the closing keywords.
+- **DevSecOps policy.** In Configuration → DevSecOps → Policy: which checks every pipeline must run; the "Who follows it" tab says who really runs them. In Configuration → DevSecOps also the certification sections and the closing keywords.
 - **Integrations.** GitHub, GitLab and Gitea to read repositories and pipelines; Sonar for code quality; ServiceNow for changes and incidents; ALM for tests: [GitHub](../../devsecops-github.md), [GitLab](../../devsecops-gitlab.md), [Gitea](../../devsecops-gitea.md), [Sonar](../../devsecops-sonar.md), [ServiceNow](../../devsecops-servicenow.md), [ALM](../../devsecops-alm.md) (all in Italian).
 - **Who configures.** The "Configure DevSecOps" permission (the "DevSecOps lead" role) lets someone change times, gate and policy without being an administrator: [Configuration owners](../../responsabili-configurazione.md) (in Italian).
 
 ## Good to know
 
 - Regia runs no scans: if the pipeline sends nothing, there is nothing to see. "Never scanned" does not mean "clean".
+- The numbers refer to the last scan received, and the page shows its date. To see new vulnerabilities right away, have the pipeline scan the installed versions every day.
+- Vulnerabilities with an exception in force are not counted among those to deal with, either in the Dashboard or on the application page. They come back when it expires.
 - A vulnerability closes by itself only when a later scan no longer finds it. Otherwise it is marked resolved by hand.
 - Closing a critical or declaring a false positive is reserved for security; the team can take on and assign.
 - An exception always has an end date and goes through approval: it does not change the vulnerability's data, it goes alongside it.
@@ -126,21 +142,22 @@ The process shown is the one in the example. In Regia the organisation adapts it
 - **I cannot see the vulnerability I expect.** Check that the service is linked to an application (Configuration → DevSecOps) and that the pipeline sent the scan of the version that runs in production.
 - **The buttons are grey.** You lack a permission: the page says which role is needed and who can grant it.
 - **The gate blocks for other reasons.** The gate evaluates all the environment's rules: open the reasons one by one, each has its own link.
-- **The exception is stuck.** Look in "Decisions" at who still has to sign: whoever administers the approval path can reassign the stuck step, with a reason.
+- **The exception is stuck.** Look in "Decisions and exceptions" at who still has to sign: whoever administers the approval path can reassign the stuck step, with a reason.
 
 ## Try it yourself
 
 After the video, repeat the path on your own data.
 
-1. Open DevSecOps → Vulnerabilities and search for the name of one of your services.
-2. Take on the vulnerability closest to its deadline and assign it to the team that must fix it.
+1. Open DevSecOps → Dashboard and press the number of critical vulnerabilities, then the name of a service: read what is running and what came out after the release.
+2. In Vulnerabilities → Full list, search for that service. Take on the vulnerability closest to its deadline and assign it to the team that must fix it.
 3. Open the application's "Release gate" tab and read the reasons for the production environment.
 4. If a vulnerability has no fix, request an exception with a reason and an end date.
-5. In Releases, plan the next release and add the items that commits do not mention.
+5. In Releases and certifications, plan the next release and add the items that commits do not mention.
 6. Generate the certification when the items and the request are the right ones.
 
 ## Learn more
 
+- [DevSecOps: the panels](../../devsecops.md) (in Italian)
 - [Vulnerabilities: from triage to release](../../vulnerabilita.md) (in Italian)
 - [Prepare vulnerabilities](../../prepara-vulnerabilita.md) (in Italian)
 - [Releases, release notes and certification](../../rilasci.md) (in Italian)

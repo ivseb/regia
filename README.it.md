@@ -14,7 +14,7 @@ Piattaforma enterprise per governare il lavoro di un'azienda, dalla richiesta al
 - **Demand e portafoglio:** richieste di business con processi versionati e stage-gate, valutazioni con questionari, approvazioni, graduatoria, cabina di portafoglio, budget gerarchico.
 - **Work e delivery:** spazi di team, backlog, board, sprint, epic collegati alle richieste, timesheet con approvazioni.
 - **Knowledge:** spazi di documentazione, pagine a blocchi, commenti in linea, conferme di lettura.
-- **DevSecOps:** connettori GitHub, GitLab e Gitea, API per le pipeline, SBOM, vulnerabilità governate, politiche della pipeline, gate di rilascio.
+- **DevSecOps:** connettori GitHub, GitLab e Gitea, API per le pipeline, cruscotto di ciò che gira, rilasci e certificazioni, SBOM, vulnerabilità governate, politiche della pipeline, gate di rilascio.
 - **Conformità e rischi:** cataloghi normativi, controlli, rischi ICT, fornitori, registro delle informazioni, incidenti, vista DPO.
 - **Architettura enterprise:** capacità, applicazioni, dipendenze e diagrammi.
 

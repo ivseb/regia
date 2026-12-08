@@ -17,11 +17,11 @@
 //       await s.click(s.page.getByRole("link", { name: s.t("Requests", "Richieste") }));
 //     });
 //   });
-import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { test, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { PASSWORD } from "../e2e/fixtures";
+import { login } from "../e2e/fixtures";
 
 export type Lang = "en" | "it";
 export type Text = { en: string; it: string };
@@ -129,8 +129,7 @@ export class Studio {
 
   /** Accesso con una persona dei dati di esempio (fuori ripresa) e apertura della pagina di partenza. */
   async login(who: string, path = "/") {
-    const r = await this.page.request.post("/api/v1/auth/login", { data: { email: `${who}@demo.test`, password: PASSWORD } });
-    expect(r.ok(), `accesso di ${who}`).toBeTruthy();
+    await login(this.page, who); // chi ha più organizzazioni (admin) entra sempre in Demo S.p.A.
     await this.page.goto(path);
     await this.settle();
   }
@@ -251,7 +250,7 @@ export class Studio {
     writeFileSync(concat, list);
     mkdirSync(OUT, { recursive: true });
     const base = join(OUT, `${this.id}.${this.lang}`);
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
     // Copertina: un fotogramma poco dopo il cartello d'apertura, quando si vede il prodotto.
     const poster = this.frames.find((f) => f.at - this.t0 > (this.cues[0]?.to ?? 0) + 1500) ?? this.frames.at(-1)!;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", poster.file, "-vf", "scale=1280:720:flags=lanczos", "-q:v", "3", `${base}.jpg`]);
