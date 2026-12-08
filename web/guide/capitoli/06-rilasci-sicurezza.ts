@@ -1,7 +1,7 @@
-// Capitolo 6, prima parte: una vulnerabilità critica sul servizio dei bonifici istantanei, dalla
-// scansione della pipeline alla correzione, e un'eccezione per quella che non si può correggere.
+// Capitolo 6, prima parte: una vulnerabilità critica sul servizio dei bonifici istantanei, da «Da decidere» e dal
+// Cruscotto fino alla correzione installata, e un'eccezione per quella che non si può correggere.
 // I dati li prepara lo script fuori ripresa, via API, come farebbe la pipeline (token locale, mai scritto).
-import { expect, request } from "@playwright/test";
+import { expect, request, type Locator } from "@playwright/test";
 import { film, opening, type Film } from "../studio";
 import { call, PASSWORD } from "../../e2e/fixtures";
 
@@ -12,14 +12,14 @@ const F: Film = {
   chapter: 6,
   title: { en: "Releases and security: from a critical finding to the fix", it: "Rilasci e sicurezza: dalla vulnerabilità critica alla correzione" },
   intro: {
-    en: "The mobile app 3.2.0 adds instant transfers. Its payments API has a critical vulnerability: who takes it on, what it blocks, what to do when there is no fix.",
+    en: "The mobile app 3.2.0 adds instant transfers. Their payments API has a critical vulnerability: who takes it on, what it blocks, what to do when there is no fix.",
     it: "L'app mobile 3.2.0 porta i bonifici istantanei. L'API dei pagamenti ha una vulnerabilità critica: chi la prende in carico, che cosa blocca, che fare quando non c'è correzione.",
   },
   points: {
-    en: ["The pipeline reports; Regia turns it into work with a deadline", "Take it on and assign it to a team", "Why it blocks the release", "An exception for what cannot be fixed, with approvers", "The fix arrives and the vulnerability closes"],
-    it: ["La pipeline segnala, Regia la trasforma in lavoro con una scadenza", "Prenderla in carico e assegnarla a un team", "Perché blocca il rilascio", "Un'eccezione per ciò che non si corregge, con chi approva", "Arriva la correzione e la vulnerabilità si chiude"],
+    en: ["What needs a decision, and the dashboard of what is running", "Take the vulnerability on and assign it", "Why it blocks the release", "An exception for what cannot be fixed, with approvers", "The fix, from the branch to production"],
+    it: ["Che cosa chiede una decisione, e il cruscotto di ciò che gira", "Prendere in carico la vulnerabilità e assegnarla", "Perché blocca il rilascio", "Un'eccezione per ciò che non si corregge, con chi approva", "La correzione, dal ramo alla produzione"],
   },
-  next: { en: "Next: the release, pipeline adherence and delivery metrics.", it: "Poi: il rilascio, l'aderenza delle pipeline e le metriche di consegna." },
+  next: { en: "Next: the release, its certification and the delivery metrics.", it: "Poi: il rilascio, la sua certificazione e le metriche di consegna." },
 };
 
 film(F, async (s) => {
@@ -30,18 +30,24 @@ film(F, async (s) => {
   const cveCrit = `CVE-2026-4${digits}`;
   const cveHigh = `CVE-2026-5${digits}`;
   const appName = t("Instant payments API", "API pagamenti istantanei");
-  const code = t("PAYIST-EN", "PAYIST-IT");
 
-  // --- Dati, fuori ripresa. Il nome del servizio è quello vero; se esiste già (ripresa precedente) si aggiunge un numero.
+  // --- Dati, fuori ripresa. I servizi di una ripresa precedente (o dell'altra lingua) si archiviano, così il cruscotto
+  // ne conta uno solo; se il nome è già usato, il servizio e il codice dell'applicazione prendono un numero.
   const adminReq = page.request;
   await s.login("admin", "/");
-  const svc = t("instant-payments-api", "api-pagamenti-istantanei");
+  const conf = await call<{ services: { id: string; name: string }[] }>(adminReq, "GET", "/api/v1/devsecops/config");
+  const prima = conf.services.filter((x) => /^(instant-payments-api|api-pagamenti-istantanei)(-\d+)?$/.test(x.name));
+  for (const x of prima) await call(adminReq, "PATCH", `/api/v1/devsecops/services/${x.id}`, { archived: true, note: "Ripresa della guida" });
+  const nome = t("instant-payments-api", "api-pagamenti-istantanei");
+  const usati = prima.filter((x) => x.name.startsWith(nome)).length;
+  const svc = usati ? `${nome}-${usati + 1}` : nome;
+  const code = t("PAYIST-EN", "PAYIST-IT") + (usati ? String(usati + 1) : "");
   await call(adminReq, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${appName};critica;si;personali;Payments;\n`,
   });
   const { token } = await call<{ token: string }>(adminReq, "POST", "/api/v1/me/tokens", { name: `Pipeline ${svc}`, scopes: ["devsecops.write", "devsecops.gate"] });
   const ci = await request.newContext({ baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
-  const service = { name: svc, repository: `payments/${svc}`, application: code };
+  const service = { name: svc, repository: `payments/${svc}`, provider: "github", application: code };
   const send = (path: string, body: object) => call(ci, "POST", `/api/v1/devsecops/${path}`, { format: "regia.devsecops/v1", ...body });
   const critical = {
     vulnerability: {
@@ -54,39 +60,76 @@ film(F, async (s) => {
     vulnerability: { id: cveHigh, severity: "High", description: t("Buffer over-read in the TLS library of the base image.", "Lettura oltre il buffer nella libreria TLS dell'immagine di base."), fix: { versions: [], state: "not-fixed" } },
     artifact: { name: "libssl3", version: "3.0.13", type: "deb", purl: "pkg:deb/debian/libssl3@3.0.13" },
   };
-  const at = new Date().toISOString();
-  await send("releases", { service, version: "1.4.0", environment: "prod", at });
-  await send("vuln-reports", { service, version: "1.4.0", scanner: "grype", scanned_at: at, report: { matches: [critical, high] } });
+  const fa = (ore: number) => new Date(Date.now() - ore * 3_600_000).toISOString();
+  const commit = (c: string) => (c + digits).repeat(8);
+  const change = (n: number) => `CHG00${t("5", "6")}${digits}${n}`;
+  const checks = [["test", t("Tests", "Prove")], ["quality", t("Quality", "Qualità")], ["secrets", t("Security", "Sicurezza")], ["cves", t("Security", "Sicurezza")]].map(([name, stage]) => ({ name, stage, mode: "block", outcome: "passed" }));
+  const giro = (c: string, ref: string, at: string, altro = {}) => send("check-runs", { service, commit: commit(c), ref, run_id: `${svc}-${c}-${digits}`, verdict: "passed", at, checks, ...altro });
+  const scan = (version: string, at: string, matches: object[], altro = {}) => send("vuln-reports", { service, version, scanner: "grype", scanned_at: at, report: { matches }, ...altro });
+  const main = (c: string, at: string) => ({ ref: "main", kind: "branch", default: true, state: "open", origin: "person", ahead: 0, behind: 0, commit: commit(c), at });
+  const FIX = "fix/jsonwebtoken-9.0.3";
+  // Dodici giorni fa la 1.4.0 esce pulita; l'analisi di stanotte trova due vulnerabilità pubblicate dopo.
+  const uscita = 12 * 24;
+  await giro("a", "main", fa(uscita + 1));
+  await send("releases", { service, version: "1.4.0", commit: commit("a"), environment: "prod", at: fa(uscita), change_number: change(1), requested_by: "Paolo Riva", approved_by: "Irene Fabbri", approved_at: fa(uscita + 1), checks });
+  const purl = (x: { artifact: { purl: string } }) => x.artifact.purl;
+  await send("sboms", { service, version: "1.4.0", document: {
+    bomFormat: "CycloneDX", specVersion: "1.5", metadata: { component: { type: "application", "bom-ref": svc, name: svc, version: "1.4.0" } },
+    components: [critical, high].map((x) => ({ type: "library", "bom-ref": purl(x), name: x.artifact.name, version: x.artifact.version, purl: purl(x) })),
+    dependencies: [{ ref: svc, dependsOn: [purl(critical), purl(high)] }],
+  } });
+  await scan("1.4.0", fa(uscita), []);
+  await scan("1.4.0", fa(2), [critical, high]);
+  await send("branches", { service, items: [main("a", fa(uscita + 1))] });
   const gate = await ci.post("/api/v1/devsecops/gate", { data: { format: "regia.devsecops/v1", application: code, service: svc, environment: "prod", version: "1.4.0" } });
   expect(gate.status(), "il gate blocca").toBe(409);
   const apps = await call<{ items: { code: string; key: string }[] }>(adminReq, "GET", "/api/v1/architecture/applications");
   const appKey = apps.items.find((a) => a.code === code)!.key;
-  // Un giro precedente può aver lasciato eccezioni su questa applicazione: si ritirano, per ripartire puliti.
-  const olds = await call<{ items: { id: string; application_key: string; status: string }[] }>(adminReq, "GET", "/api/v1/devsecops/vuln/exceptions");
-  for (const e of olds.items.filter((x) => x.application_key === appKey && (x.status === "pending" || x.status === "approved"))) {
-    await call(adminReq, "POST", `/api/v1/devsecops/vuln/exceptions/${e.id}/revoke`, { comment: "" });
-  }
 
-  await s.login("sicurezza", "/devsecops/vulnerabilita");
+  await s.login("sicurezza", "/devsecops");
   await opening(s, F);
 
+  /** Porta un elemento a metà schermo, così la didascalia non lo copre, e lo mette in evidenza. */
+  const mostra = async (l: Locator) => {
+    await l.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
+    await s.pause(700);
+    await s.spot(l);
+  };
+  const scheda = (en: string, it: string) => page.locator("#contenuto").getByRole("link", { name: t(en, it), exact: true }).first();
   const row = (cve: string) => page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   const openRow = (cve: string) => s.click(row(cve).getByRole("button", { name: new RegExp(cve) }).first());
+  const inProd = page.getByTestId(`stato-${svc}-prod`);
 
-  await s.step({ en: "Giulia Sala, from security, opens Vulnerabilities. The pipeline has just scanned the payments API.", it: "Giulia Sala, della sicurezza, apre Vulnerabilità. La pipeline ha appena analizzato l'API dei pagamenti." }, async () => {
-    await s.spot(page.getByRole("heading", { level: 1 }));
+  await s.step({ en: "Giulia Sala, from security, opens DevSecOps. «To decide» lists only what needs a decision.", it: "Giulia Sala, della sicurezza, apre DevSecOps. «Da decidere» elenca solo ciò che chiede una decisione." }, async () => {
+    await mostra(page.getByTestId("decisione").filter({ hasText: svc }).first());
   });
-  await s.step({ en: "She looks for the service: Regia received two findings from the scan, nobody typed them in.", it: "Cerca il servizio: Regia ha ricevuto dalla scansione due ritrovamenti, nessuno li ha digitati." }, async () => {
+  await s.step({ en: "The Dashboard shows how everything in production is doing, compared with a week ago.", it: "Il Cruscotto dice come sta ciò che gira in produzione, a confronto con una settimana fa." }, async () => {
+    await s.click(scheda("Dashboard", "Cruscotto"));
+    await expect(page.getByTestId("andamento-critical")).toBeVisible();
+    await s.spot(page.getByTestId("numeri"));
+  });
+  await s.step({ en: "One click on a number keeps only the services behind it. Here is the payments API.", it: "Un clic su un numero lascia solo i servizi che lo fanno salire. Ecco l'API dei pagamenti." }, async () => {
+    await s.click(page.getByTestId("numero-critiche"));
+    await mostra(inProd);
+  });
+  await s.step({ en: "Its page says what is running. Version 1.4.0 was clean at release: both vulnerabilities came out later.", it: "La sua pagina dice che cosa gira. La 1.4.0 era pulita al rilascio: le due vulnerabilità sono uscite dopo." }, async () => {
+    await s.click(inProd.getByRole("link", { name: svc, exact: true }));
+    await expect(page.getByTestId("percorso-applicazione")).toBeVisible();
+    await s.spot(inProd);
+  });
+  await s.step({ en: "Vulnerabilities has one row per thing to do: updating one library closes the critical one.", it: "Vulnerabilità ha una riga per ogni cosa da fare: aggiornare una libreria chiude la critica." }, async () => {
+    await s.click(scheda("Vulnerabilities", "Vulnerabilità"));
+    await mostra(page.getByTestId("intervento").filter({ hasText: svc }).first());
+  });
+  await s.step({ en: "The full list, from the bottom of the page, has them one by one. She looks for the service.", it: "L'elenco completo, dal fondo della pagina, le ha una per una. Cerca il servizio." }, async () => {
+    await s.click(page.getByTestId("vulnerabilita-altro").getByRole("link", { name: t("Full list", "Elenco completo"), exact: true }));
     await s.type(page.getByLabel(t("Search", "Cerca"), { exact: true }), svc);
+    await expect(page.locator("#contenuto").getByText("pagamenti-gateway")).toHaveCount(0);
     await expect(row(cveCrit)).toBeVisible();
   });
-  await s.step({ en: "The dashboard counts what is open, due soon and exploited for real, with the deadline each one has.", it: "Il cruscotto conta ciò che è aperto, in scadenza e sfruttato davvero, con la scadenza di ciascuna." }, async () => {
-    await s.scroll(-600);
-    await s.spot(page.getByRole("region", { name: t("At a glance", "In sintesi") }));
-  });
-  await s.step({ en: "The critical one has a fix, 9.0.3, and is exploited in real attacks. The deadline comes from the SLA policy.", it: "La critica ha una correzione, la 9.0.3, ed è sfruttata in attacchi reali. La scadenza viene dalla politica di SLA." }, async () => {
+  await s.step({ en: "The critical one is used in real attacks. The deadline comes from the organisation's own rules.", it: "La critica è usata in attacchi reali. La scadenza viene dalle regole dell'organizzazione." }, async () => {
     await openRow(cveCrit);
-    await s.spot(row(cveCrit));
+    await mostra(row(cveCrit));
   });
 
   const detail = row(cveCrit);
@@ -105,20 +148,18 @@ film(F, async (s) => {
     await expect(dlg).toHaveCount(0);
   });
 
-  await s.step({ en: "Why it blocks: the production gate refuses a critical with a fix. The pipeline asked and was told no.", it: "Perché blocca: il gate della produzione rifiuta una critica con correzione. La pipeline ha chiesto e le è stato detto di no." }, async () => {
+  await s.step({ en: "Why it blocks: before a release the pipeline asks Regia. A critical with a fix gets a no.", it: "Perché blocca: prima di un rilascio la pipeline chiede a Regia. Con una critica correggibile la risposta è no." }, async () => {
     await page.goto(`/e/${appKey}?scheda=gate`);
     await s.settle();
-    const reason = page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).last();
-    await reason.scrollIntoViewIfNeeded();
-    await s.spot(reason);
+    await mostra(page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).nth(1));
   });
 
   // --- Eccezione per quella senza correzione
-  await s.step({ en: "The second finding has no fix at all. Waiting is not a plan: it needs a documented exception.", it: "La seconda non ha nessuna correzione. Aspettare non è un piano: serve un'eccezione documentata." }, async () => {
+  await s.step({ en: "The second one has no fix at all. Waiting is not a plan: it needs a written decision.", it: "La seconda non ha nessuna correzione. Aspettare non è un piano: serve una decisione scritta." }, async () => {
     await page.goto(`/devsecops/vulnerabilita?q=${svc}`);
     await s.settle();
     await openRow(cveHigh);
-    await s.spot(row(cveHigh));
+    await mostra(row(cveHigh));
   });
   await s.step({ en: "She requests the exception with the reason and an end date: it is never open-ended.", it: "Chiede l'eccezione con il motivo e una data di fine: non è mai senza scadenza." }, async () => {
     await s.click(row(cveHigh).getByRole("button", { name: t("Request exception", "Chiedi eccezione"), exact: true }));
@@ -132,13 +173,12 @@ film(F, async (s) => {
     await s.click(dlg.getByRole("button", { name: t("Request approval", "Chiedi l'approvazione"), exact: true }));
     await expect(dlg).toHaveCount(0);
   });
-  const exc = await call<{ items: { key: string; waiting: string[] }[] }>(adminReq, "GET", `/api/v1/devsecops/vuln/exceptions?status=pending`);
-  const excKey = exc.items.find((e) => (e as any).application_key === appKey)?.key ?? exc.items[0].key;
-  await s.step({ en: "In Decisions the request waits for its approvers: here, the architect first and then the risk manager.", it: "In Decisioni la richiesta aspetta chi deve approvarla: qui prima l'architetto, poi la responsabile dei rischi." }, async () => {
-    await s.click(page.getByRole("tab", { name: t("Decisions", "Decisioni"), exact: true }));
-    const r = page.getByText(excKey, { exact: true }).first().locator("xpath=..");
-    await r.scrollIntoViewIfNeeded();
-    await s.spot(r);
+  const exc = await call<{ items: { key: string; application_key: string }[] }>(adminReq, "GET", `/api/v1/devsecops/vuln/exceptions?status=pending`);
+  const excKey = exc.items.find((e) => e.application_key === appKey)!.key;
+  const eccezione = () => page.getByText(excKey, { exact: true }).first().locator("xpath=..");
+  await s.step({ en: "In «Decisions and exceptions» it waits for its approvers: the architect, then the risk manager.", it: "In «Decisioni ed eccezioni» aspetta chi deve approvarla: l'architetto, poi la responsabile dei rischi." }, async () => {
+    await s.click(page.getByTestId("vulnerabilita-viste").getByRole("button", { name: t("Decisions and exceptions", "Decisioni ed eccezioni"), exact: true }));
+    await mostra(eccezione());
   });
   await s.step({ en: "Now as Elena Conti, the architect: the request is in her To do. She approves.", it: "Ora come Elena Conti, l'architetto: la richiesta è nei suoi Da fare. Approva." }, async () => {
     await s.login("arch", "/da-fare");
@@ -148,35 +188,46 @@ film(F, async (s) => {
     await s.type(card.getByLabel(/^(Note|Nota)/), t("Fine: the gateway does not expose the library. Review at expiry.", "Va bene: il gateway non espone la libreria. Da rivedere alla scadenza."));
     await s.click(card.getByRole("button", { name: t("Send", "Invia"), exact: true }));
   });
-  await s.step({ en: "The risk manager signs next. Once both have, the exception is in force until the end date.", it: "Firma poi la responsabile dei rischi. Quando hanno firmato entrambi, l'eccezione è in vigore fino alla data di fine." }, async () => {
-    const fed = { req: await request.newContext({ baseURL: BASE }) };
-    expect((await fed.req.post("/api/v1/auth/login", { data: { email: "rischi@demo.test", password: PASSWORD } })).ok()).toBeTruthy();
-    const inbox = await call<{ items: { element_key: string; step_id: string }[] }>(fed.req, "GET", "/api/v1/approvals/inbox");
+  await s.step({ en: "The risk manager signs next. Once both have, the exception is in force until the end date.", it: "Firma poi la responsabile dei rischi. Quando hanno firmato entrambi, l'eccezione vale fino alla data di fine." }, async () => {
+    const fed = await request.newContext({ baseURL: BASE });
+    expect((await fed.post("/api/v1/auth/login", { data: { email: "rischi@demo.test", password: PASSWORD } })).ok()).toBeTruthy();
+    const inbox = await call<{ items: { element_key: string; step_id: string }[] }>(fed, "GET", "/api/v1/approvals/inbox");
     const mine = inbox.items.find((i) => i.element_key === appKey);
     expect(mine, "passo della responsabile dei rischi").toBeTruthy();
-    await call(fed.req, "POST", `/api/v1/approvals/steps/${mine!.step_id}/decision`, { decision: "approved" });
-    await fed.req.dispose();
-    await s.login("sicurezza", `/devsecops/vulnerabilita?q=${svc}&vista=eccezioni`);
-    const r = page.getByText(excKey, { exact: true }).first().locator("xpath=..");
-    await r.scrollIntoViewIfNeeded();
-    await s.spot(r);
+    await call(fed, "POST", `/api/v1/approvals/steps/${mine!.step_id}/decision`, { decision: "approved" });
+    await fed.dispose();
+    await s.login("sicurezza", "/devsecops/vulnerabilita?vista=eccezioni");
+    await mostra(eccezione());
   });
 
-  // --- La correzione arriva
-  await s.step({ en: "Anna ships the upgrade. The pipeline reports the new version and a new scan, without the critical.", it: "Anna rilascia l'aggiornamento. La pipeline manda la nuova versione e una nuova scansione, senza la critica." }, async () => {
-    await send("releases", { service, version: "1.4.1", environment: "prod", at: new Date().toISOString() });
-    await send("vuln-reports", { service, version: "1.4.1", scanner: "grype", scanned_at: new Date().toISOString(), report: { matches: [high] } });
-    await page.goto(`/devsecops/vulnerabilita?q=${svc}`);
+  // --- La correzione arriva: prima nel suo ramo e in staging, poi in produzione
+  await giro("b", FIX, fa(0.3), { target: "main", pull_request: 118 });
+  await send("branches", { service, items: [main("a", fa(uscita + 1)), { ref: FIX, kind: "pull_request", number: 118, title: t("Update jsonwebtoken to 9.0.3", "Aggiorna jsonwebtoken alla 9.0.3"), target: "main", state: "open", origin: "person", environment: "staging", commit: commit("b"), ahead: 2, behind: 0, at: fa(0.4) }] });
+  await send("releases", { service, version: "1.4.1-rc.1", commit: commit("b"), environment: "staging", at: fa(0.2), checks });
+  await scan("1.4.1-rc.1", fa(0.1), [high], { branch: FIX });
+  await s.step({ en: "Anna makes the upgrade in a branch. The application page says the branch closes one, and where it runs.", it: "Anna fa l'aggiornamento in un ramo. La pagina dell'applicazione dice che il ramo ne chiude una, e dove gira." }, async () => {
+    await page.goto(`/devsecops/applicazioni/${appKey}`);
     await s.settle();
+    await mostra(page.getByTestId(`ramo-${FIX}`));
   });
-  await s.step({ en: "The critical is no longer in the list to fix: Regia closed it by itself, because the scan no longer finds it.", it: "La critica non è più tra quelle da correggere: Regia l'ha chiusa da sola, perché la scansione non la trova più." }, async () => {
+  await s.step({ en: "The branch is merged and 1.4.1 goes to production: there, the critical one is gone.", it: "Il ramo si unisce e la 1.4.1 va in produzione: lì la critica non c'è più." }, async () => {
+    const ora = new Date().toISOString();
+    await giro("c", "main", fa(0.05));
+    await send("branches", { service, complete: true, items: [main("c", fa(0.05))] });
+    await send("releases", { service, version: "1.4.1", commit: commit("c"), environment: "prod", at: ora, change_number: change(2), requested_by: "Paolo Riva", approved_by: "Irene Fabbri", approved_at: fa(0.02), checks });
+    await scan("1.4.1", ora, [high]);
+    await page.goto(`/devsecops/applicazioni/${appKey}`);
+    await s.settle();
+    await expect(inProd).toContainText("1.4.1");
+    await s.spot(inProd);
+  });
+  await s.step({ en: "Nobody had to close it: the new scan no longer finds it, so Regia closed it by itself.", it: "Nessuno l'ha dovuta chiudere: la nuova analisi non la trova più, quindi Regia l'ha chiusa da sola." }, async () => {
+    await page.goto("/devsecops/vulnerabilita?vista=elenco");
+    await s.settle();
     await s.click(page.getByRole("button", { name: t("Closed and resolved", "Chiuse e risolte"), exact: true }));
-    const search = page.getByLabel(t("Search", "Cerca"), { exact: true });
-    await s.click(search);
-    await search.fill(cveCrit);
+    await s.type(page.getByLabel(t("Search", "Cerca"), { exact: true }), cveCrit);
     await expect(row(cveCrit)).toBeVisible();
-    await s.scroll(250);
-    await s.spot(row(cveCrit));
+    await mostra(row(cveCrit));
   });
   await s.step({ en: "Deadlines and who approves exceptions are this organisation's own: you change them in Configuration.", it: "Scadenze e chi approva le eccezioni sono quelle di questa organizzazione: si cambiano in Configurazione." }, async () => {
     await page.goto("/configurazione/vulnerabilita");

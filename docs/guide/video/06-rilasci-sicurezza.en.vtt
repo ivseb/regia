@@ -1,69 +1,85 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.171
-Releases and security: from a critical finding to the fix — The mobile app 3.2.0 adds instant transfers. Its payments API has a critical vulnerability: who takes it on, what it blocks, what to do when there is no fix.
+00:00:00.000 --> 00:00:05.146
+Releases and security: from a critical finding to the fix — The mobile app 3.2.0 adds instant transfers. Their payments API has a critical vulnerability: who takes it on, what it blocks, what to do when there is no fix.
 
 2
-00:00:05.638 --> 00:00:12.364
-Giulia Sala, from security, opens Vulnerabilities. The pipeline has just scanned the payments API.
+00:00:05.610 --> 00:00:11.836
+Giulia Sala, from security, opens DevSecOps. «To decide» lists only what needs a decision.
 
 3
-00:00:12.366 --> 00:00:18.655
-She looks for the service: Regia received two findings from the scan, nobody typed them in.
+00:00:11.844 --> 00:00:17.696
+The Dashboard shows how everything in production is doing, compared with a week ago.
 
 4
-00:00:18.661 --> 00:00:25.451
-The dashboard counts what is open, due soon and exploited for real, with the deadline each one has.
+00:00:17.708 --> 00:00:23.435
+One click on a number keeps only the services behind it. Here is the payments API.
 
 5
-00:00:25.471 --> 00:00:32.824
-The critical one has a fix, 9.0.3, and is exploited in real attacks. The deadline comes from the SLA policy.
+00:00:23.453 --> 00:00:30.492
+Its page says what is running. Version 1.4.0 was clean at release: both vulnerabilities came out later.
 
 6
-00:00:32.839 --> 00:00:38.316
-She takes it on: from now on it is hers, and the history records who and when.
+00:00:30.499 --> 00:00:36.734
+Vulnerabilities has one row per thing to do: updating one library closes the critical one.
 
 7
-00:00:38.322 --> 00:00:46.883
-Then she assigns it to the Payments team and to Anna Moretti, who will make the upgrade.
+00:00:36.782 --> 00:00:43.365
+The full list, from the bottom of the page, has them one by one. She looks for the service.
 
 8
-00:00:46.885 --> 00:00:53.801
-Why it blocks: the production gate refuses a critical with a fix. The pipeline asked and was told no.
+00:00:43.373 --> 00:00:49.913
+The critical one is used in real attacks. The deadline comes from the organisation's own rules.
 
 9
-00:00:53.807 --> 00:01:00.221
-The second finding has no fix at all. Waiting is not a plan: it needs a documented exception.
+00:00:49.940 --> 00:00:55.415
+She takes it on: from now on it is hers, and the history records who and when.
 
 10
-00:01:00.231 --> 00:01:06.353
-She requests the exception with the reason and an end date: it is never open-ended.
+00:00:55.418 --> 00:01:04.075
+Then she assigns it to the Payments team and to Anna Moretti, who will make the upgrade.
 
 11
-00:01:06.380 --> 00:01:13.357
-In Decisions the request waits for its approvers: here, the architect first and then the risk manager.
+00:01:04.080 --> 00:01:10.243
+Why it blocks: before a release the pipeline asks Regia. A critical with a fix gets a no.
 
 12
-00:01:13.365 --> 00:01:23.757
-Now as Elena Conti, the architect: the request is in her To do. She approves.
+00:01:10.247 --> 00:01:16.160
+The second one has no fix at all. Waiting is not a plan: it needs a written decision.
 
 13
-00:01:23.772 --> 00:01:29.999
-The risk manager signs next. Once both have, the exception is in force until the end date.
+00:01:16.164 --> 00:01:22.510
+She requests the exception with the reason and an end date: it is never open-ended.
 
 14
-00:01:30.008 --> 00:01:36.736
-Anna ships the upgrade. The pipeline reports the new version and a new scan, without the critical.
+00:01:22.527 --> 00:01:29.066
+In «Decisions and exceptions» it waits for its approvers: the architect, then the risk manager.
 
 15
-00:01:36.744 --> 00:01:44.159
-The critical is no longer in the list to fix: Regia closed it by itself, because the scan no longer finds it.
+00:01:29.073 --> 00:01:39.859
+Now as Elena Conti, the architect: the request is in her To do. She approves.
 
 16
-00:01:44.168 --> 00:01:51.020
-Deadlines and who approves exceptions are this organisation's own: you change them in Configuration.
+00:01:39.873 --> 00:01:46.098
+The risk manager signs next. Once both have, the exception is in force until the end date.
 
 17
-00:01:51.029 --> 00:01:54.232
-That's it for this chapter. — Next: the release, pipeline adherence and delivery metrics.
+00:01:46.196 --> 00:01:53.234
+Anna makes the upgrade in a branch. The application page says the branch closes one, and where it runs.
+
+18
+00:01:53.238 --> 00:01:59.028
+The branch is merged and 1.4.1 goes to production: there, the critical one is gone.
+
+19
+00:01:59.032 --> 00:02:07.282
+Nobody had to close it: the new scan no longer finds it, so Regia closed it by itself.
+
+20
+00:02:07.291 --> 00:02:14.144
+Deadlines and who approves exceptions are this organisation's own: you change them in Configuration.
+
+21
+00:02:14.166 --> 00:02:17.367
+That's it for this chapter. — Next: the release, its certification and the delivery metrics.

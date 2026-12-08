@@ -1,5 +1,6 @@
-// Capitolo 6, seconda parte: Irene Fabbri (release manager) pianifica «App mobile 3.2.0», vede gli
-// elementi contenuti e la certificazione; poi l'aderenza delle pipeline e le metriche di consegna.
+// Capitolo 6, seconda parte: Irene Fabbri (release manager) legge «Rilasci e certificazioni», pianifica
+// «App mobile 3.2.0», vede gli elementi contenuti e genera la certificazione; poi le metriche di consegna e
+// chi segue la politica delle pipeline.
 import { expect, type Locator } from "@playwright/test";
 import { film, opening, type Film } from "../studio";
 import { call } from "../../e2e/fixtures";
@@ -7,14 +8,14 @@ import { call } from "../../e2e/fixtures";
 const F: Film = {
   id: "06b-rilasci",
   chapter: 6,
-  title: { en: "Releases: planning, certification, adherence and metrics", it: "Rilasci: pianificazione, certificazione, aderenza e metriche" },
+  title: { en: "Releases: planning, certification and metrics", it: "Rilasci: pianificazione, certificazione e metriche" },
   intro: {
     en: "The security issue is handled. Now Irene Fabbri plans the release of the mobile app 3.2.0 and checks how the pipelines behave.",
     it: "La questione di sicurezza è gestita. Ora Irene Fabbri pianifica il rilascio dell'app mobile 3.2.0 e controlla come si comportano le pipeline.",
   },
   points: {
-    en: ["Plan the release and see what it contains", "Generate the change certification", "Pipeline adherence", "Delivery metrics"],
-    it: ["Pianificare il rilascio e vedere che cosa contiene", "Generare la certificazione del change", "Aderenza delle pipeline", "Metriche di consegna"],
+    en: ["What is going out, and what is missing", "Plan the release and see what it contains", "Generate the change certification", "Delivery metrics, and who follows the pipeline policy"],
+    it: ["Che cosa esce, e che cosa manca", "Pianificare il rilascio e vedere che cosa contiene", "Generare la certificazione del change", "Le metriche di consegna, e chi segue la politica delle pipeline"],
   },
   next: { en: "Next: tests.", it: "Poi: i test." },
 };
@@ -57,11 +58,22 @@ film(F, async (s) => {
     await s.click(page.getByRole("option", { name: option }).first());
   };
 
-  await s.step({ en: "Irene Fabbri is the release manager. From DevSecOps she opens Releases.", it: "Irene Fabbri è la release manager. Da DevSecOps apre Rilasci." }, async () => {
-    await s.click(page.getByTestId("vai-rilasci").getByRole("link", { name: t("Releases", "Rilasci"), exact: true }));
+  /** Porta un elemento a metà schermo, così la didascalia non lo copre, e lo mette in evidenza. */
+  const mostra = async (l: Locator) => {
+    await l.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
+    await s.pause(700);
+    await s.spot(l);
+  };
+
+  await s.step({ en: "Irene Fabbri is the release manager. From DevSecOps she opens «Releases and certifications».", it: "Irene Fabbri è la release manager. Da DevSecOps apre «Rilasci e certificazioni»." }, async () => {
+    await s.click(page.locator("#contenuto").getByRole("link", { name: t("Releases and certifications", "Rilasci e certificazioni"), exact: true }).first());
     await expect(page).toHaveURL(/\/rilasci$/);
+    await expect(page.getByTestId("rilascio").first()).toBeVisible();
   });
-  await s.step({ en: "Releases arrive from pipelines, or are planned here by hand. She plans the mobile app 3.2.0.", it: "I rilasci arrivano dalle pipeline, o si pianificano qui a mano. Pianifica l'app mobile 3.2.0." }, async () => {
+  await s.step({ en: "Each release has three moments: prepared, approved, installed. Next to them, what is still missing.", it: "Ogni rilascio ha tre momenti: preparato, approvato, installato. Accanto, che cosa manca ancora." }, async () => {
+    await s.spot(page.getByTestId("rilascio").first());
+  });
+  await s.step({ en: "Releases come from the pipelines, or a person plans them. She plans the mobile app 3.2.0.", it: "I rilasci arrivano dalle pipeline, o li pianifica una persona. Lei pianifica l'app mobile 3.2.0." }, async () => {
     await s.click(page.getByTestId("apri-pianifica"));
     await s.spot(page.getByTestId("pianifica-rilascio"));
   });
@@ -120,20 +132,23 @@ film(F, async (s) => {
     await expect(main.getByText(/Irene Fabbri/).first()).toBeVisible();
   });
 
-  await s.step({ en: "Pipeline adherence: which controls every pipeline must run, and who really runs them.", it: "Aderenza delle pipeline: quali controlli deve eseguire ogni pipeline, e chi li esegue davvero." }, async () => {
-    await page.goto("/devsecops/aderenza");
+  await s.step({ en: "The releases page now has it under «Planned», until the pipeline reports that version.", it: "La pagina dei rilasci ora lo ha tra quelli «In programma», finché la pipeline non dichiara quella versione." }, async () => {
+    await page.goto("/rilasci");
     await s.settle();
+    await mostra(page.locator("section").filter({ has: page.getByRole("heading", { name: t("Planned", "In programma"), exact: true }) }).last());
   });
-  await s.step({ en: "At the top the counts by application and service; below, which kind of control is missing most.", it: "In alto i conteggi per applicazione e per servizio; sotto, quale tipo di controllo manca di più." }, async () => {
+  await s.step({ en: "From there, the delivery metrics: how often you release, how fast, how many go wrong.", it: "Da lì si aprono le metriche di consegna: ogni quanto si rilascia, in quanto tempo, quanti vanno male." }, async () => {
+    await s.click(page.getByTestId("pannello-rilasci").getByRole("link", { name: t("Delivery metrics", "Metriche di consegna"), exact: true }));
+    await expect(page).toHaveURL(/metriche/);
+    await s.settle();
+    await mostra(page.getByTestId("metrica-spiegazione").first());
+  });
+  await s.step({ en: "In Configuration, the pipeline policy says which checks are required, and who really runs them.", it: "In Configurazione, la politica della pipeline dice quali controlli servono e chi li esegue davvero." }, async () => {
+    await page.goto("/configurazione/devsecops/politica?tab=aderenza");
+    await s.settle();
     const head = page.getByText(/^(Which checks are missing|Quali controlli mancano)$/i).first();
     const sec = head.locator("xpath=ancestor::section[1]");
     await s.spot((await sec.count()) ? sec : head);
-  });
-  await s.step({ en: "Delivery metrics: the four DORA measures, computed from releases, checks and incidents already in Regia.", it: "Metriche di consegna: le quattro misure DORA, calcolate da rilasci, controlli e incidenti già in Regia." }, async () => {
-    await page.goto("/devsecops/metriche");
-    await s.settle();
-    await s.scroll(180);
-    await s.spot(page.getByTestId("metrica-spiegazione").first());
   });
   await s.step({ en: "Gate rules, release settings and the DevSecOps policy are this organisation's own: you change them in Configuration.", it: "Regole del gate, impostazioni dei rilasci e politica DevSecOps sono quelle di questa organizzazione: si cambiano in Configurazione." }, async () => {
     await page.goto("/configurazione/gate");

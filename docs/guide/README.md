@@ -11,7 +11,7 @@ I capitoli seguono il percorso di una richiesta, dall'idea alla produzione. Si p
 3. [Portafoglio e budget](03-portafoglio-budget.md): la graduatoria, la linea di taglio, gli scenari, il budget per area. Per PMO e finanza.
 4. [Progetti: dal piano ai work package](04-progetti.md): il progetto che nasce dalla richiesta, il piano, le milestone, i work package. Per i project manager.
 5. [Il lavoro dei team: board, sprint e ore](05-lavoro-dei-team.md): la board, il backlog, lo sprint, il foglio ore. Per i team.
-6. [Rilasci e sicurezza](06-rilasci-sicurezza.md): le applicazioni, le vulnerabilità e le eccezioni, i rilasci, l'aderenza alle regole. Per chi rilascia e per la sicurezza.
+6. [Rilasci e sicurezza](06-rilasci-sicurezza.md): che cosa chiede una decisione, il cruscotto, le vulnerabilità e le eccezioni, i rilasci e la certificazione. Per chi rilascia e per la sicurezza.
 7. [Test: casi, piani ed esecuzione](07-test.md): i casi di test, il ciclo, l'esito passo per passo, il difetto. Per chi collauda.
 8. [Rischi, incidenti e conformità](08-rischi-conformita.md): il registro dei rischi, l'incidente e le notifiche, i controlli, la revisione degli accessi. Per rischi e conformità.
 9. [Architettura: catalogo, dipendenze e diagrammi](09-architettura.md): le applicazioni, chi dipende da chi, la mappa, i diagrammi C4. Per gli architetti.

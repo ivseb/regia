@@ -11,7 +11,7 @@ The chapters follow a request from the idea to production. Read them in order, o
 3. [Portfolio and budget](03-portafoglio-budget.md): the ranking, the cut line, scenarios, the budget by area. For the PMO and finance.
 4. [Projects: from plan to work packages](04-progetti.md): the project born from a request, the plan, milestones, work packages. For project managers.
 5. [Team work: board, sprints and time](05-lavoro-dei-team.md): the board, the backlog, the sprint, the timesheet. For teams.
-6. [Releases and security](06-rilasci-sicurezza.md): applications, vulnerabilities and exceptions, releases, policy adherence. For release and security people.
+6. [Releases and security](06-rilasci-sicurezza.md): what needs a decision, the dashboard, vulnerabilities and exceptions, releases and certification. For release and security people.
 7. [Testing: cases, plans and runs](07-test.md): test cases, the cycle, step-by-step results, the defect. For testers.
 8. [Risks, incidents and compliance](08-rischi-conformita.md): the risk register, an incident and its notifications, controls, the access review. For risk and compliance.
 9. [Architecture: catalogue, dependencies and diagrams](09-architettura.md): applications, who depends on whom, the map, C4 diagrams. For architects.

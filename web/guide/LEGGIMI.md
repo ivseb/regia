@@ -16,6 +16,9 @@ E2E_URL=http://e2e.localhost:8149 pnpm guide -g 02   # contro un server già avv
 Escono, in `docs/guide/video/`: `NN-nome.en.mp4`, `.en.jpg` (copertina), `.en.vtt` (sottotitoli) e
 gli stessi con `.it.`. Servono `ffmpeg` nel PATH e Chrome.
 
+Per i video da pubblicare registra una lingua alla volta (`--project=it`, poi `--project=en`): ogni lancio parte
+da un server nuovo, e nelle pagine che contano tutto (Cruscotto, Rilasci) non restano i dati dell'altra lingua.
+
 ## Regole per scrivere un capitolo
 
 1. **Un capitolo racconta un compito, non un elenco di pagine.** Tre-cinque punti, due-quattro minuti.

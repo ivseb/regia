@@ -1,65 +1,69 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.173
-Rilasci: pianificazione, certificazione, aderenza e metriche — La questione di sicurezza è gestita. Ora Irene Fabbri pianifica il rilascio dell'app mobile 3.2.0 e controlla come si comportano le pipeline.
+00:00:00.000 --> 00:00:05.183
+Rilasci: pianificazione, certificazione e metriche — La questione di sicurezza è gestita. Ora Irene Fabbri pianifica il rilascio dell'app mobile 3.2.0 e controlla come si comportano le pipeline.
 
 2
-00:00:05.626 --> 00:00:10.040
-Irene Fabbri è la release manager. Da DevSecOps apre Rilasci.
+00:00:05.636 --> 00:00:11.238
+Irene Fabbri è la release manager. Da DevSecOps apre «Rilasci e certificazioni».
 
 3
-00:00:10.042 --> 00:00:16.458
-I rilasci arrivano dalle pipeline, o si pianificano qui a mano. Pianifica l'app mobile 3.2.0.
+00:00:11.240 --> 00:00:17.781
+Ogni rilascio ha tre momenti: preparato, approvato, installato. Accanto, che cosa manca ancora.
 
 4
-00:00:16.460 --> 00:00:23.500
-Un nome e una data prevista: il rilascio va in produzione a gennaio, dopo il congelamento di fine anno.
+00:00:17.783 --> 00:00:24.385
+I rilasci arrivano dalle pipeline, o li pianifica una persona. Lei pianifica l'app mobile 3.2.0.
 
 5
-00:00:23.501 --> 00:00:35.045
-L'applicazione e la richiesta che ha chiesto la modifica: così si collegano codice e bisogno di business.
+00:00:24.393 --> 00:00:31.431
+Un nome e una data prevista: il rilascio va in produzione a gennaio, dopo il congelamento di fine anno.
 
 6
-00:00:35.046 --> 00:00:41.960
-Pianifica: il rilascio esiste, segnato come pianificato, e il suo change è la chiave della richiesta.
+00:00:31.433 --> 00:00:43.048
+L'applicazione e la richiesta che ha chiesto la modifica: così si collegano codice e bisogno di business.
 
 7
-00:00:41.968 --> 00:00:56.265
-I commit che citano la chiave di un elemento lo aggiungono da soli. Per il resto, aggiunge elementi a mano, col motivo.
+00:00:43.050 --> 00:00:49.965
+Pianifica: il rilascio esiste, segnato come pianificato, e il suo change è la chiave della richiesta.
 
 8
-00:00:56.266 --> 00:01:08.685
-Una seconda storia entra nel rilascio. Ogni elemento conserva chi l'ha aggiunto, quando e perché.
+00:00:49.967 --> 00:01:03.966
+I commit che citano la chiave di un elemento lo aggiungono da soli. Per il resto, aggiunge elementi a mano, col motivo.
 
 9
-00:01:08.699 --> 00:01:16.301
-Le note di rilascio si costruiscono dagli elementi: che cosa esce, in parole leggibili da chi parla coi clienti.
+00:01:03.968 --> 00:01:16.277
+Una seconda storia entra nel rilascio. Ogni elemento conserva chi l'ha aggiunto, quando e perché.
 
 10
-00:01:16.311 --> 00:01:23.351
-La certificazione del change raccoglie elementi, test e controlli in un solo documento per chi approva.
+00:01:16.279 --> 00:01:23.882
+Le note di rilascio si costruiscono dagli elementi: che cosa esce, in parole leggibili da chi parla coi clienti.
 
 11
-00:01:23.359 --> 00:01:30.211
-Genera la certificazione: la versione resta così com'è, con la sua impronta, e mostra ciò che manca.
+00:01:23.884 --> 00:01:30.923
+La certificazione del change raccoglie elementi, test e controlli in un solo documento per chi approva.
 
 12
-00:01:30.224 --> 00:01:36.699
-Aderenza delle pipeline: quali controlli deve eseguire ogni pipeline, e chi li esegue davvero.
+00:01:30.925 --> 00:01:37.774
+Genera la certificazione: la versione resta così com'è, con la sua impronta, e mostra ciò che manca.
 
 13
-00:01:36.708 --> 00:01:43.311
-In alto i conteggi per applicazione e per servizio; sotto, quale tipo di controllo manca di più.
+00:01:37.776 --> 00:01:45.066
+La pagina dei rilasci ora lo ha tra quelli «In programma», finché la pipeline non dichiara quella versione.
 
 14
-00:01:43.320 --> 00:01:50.361
-Metriche di consegna: le quattro misure DORA, calcolate da rilasci, controlli e incidenti già in Regia.
+00:01:45.071 --> 00:01:51.987
+Da lì si aprono le metriche di consegna: ogni quanto si rilascia, in quanto tempo, quanti vanno male.
 
 15
-00:01:50.374 --> 00:01:59.164
-Regole del gate, impostazioni dei rilasci e politica DevSecOps sono quelle di questa organizzazione: si cambiano in Configurazione.
+00:01:51.989 --> 00:01:58.779
+In Configurazione, la politica della pipeline dice quali controlli servono e chi li esegue davvero.
 
 16
-00:01:59.177 --> 00:02:02.379
+00:01:58.781 --> 00:02:07.571
+Regole del gate, impostazioni dei rilasci e politica DevSecOps sono quelle di questa organizzazione: si cambiano in Configurazione.
+
+17
+00:02:07.575 --> 00:02:10.778
 Fine del capitolo. — Poi: i test.
