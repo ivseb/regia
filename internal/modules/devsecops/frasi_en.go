@@ -1,6 +1,8 @@
 package devsecops
 
 import (
+	"strings"
+
 	"regia/internal/platform/i18n"
 )
 
@@ -190,7 +192,40 @@ func init() {
 		{"ore", "hours"},
 		{"Dall'incidente al servizio ripristinato (mediana)", "From the incident to the service restored (median)"},
 		{"Tutta l'organizzazione", "The whole organisation"},
+
+		// Modifiche alle regole delle pipeline (DiffPolicy)
+		{"Nuovo controllo: {a}", "New check: {a}"},
+		{"Controllo modificato: {a} (nome o nomi alternativi)", "Check changed: {a} (name or alternative names)"},
+		{"Controllo tolto: {a}", "Check removed: {a}"},
+		{"Nuova classe «{a}» ({b})", "New class \"{a}\" ({b})"},
+		{"Classe «{a}» rinominata «{b}»", "Class \"{a}\" renamed \"{b}\""},
+		{"Classe «{a}»: da {b} a {c}", "Class \"{a}\": from {b} to {c}"},
+		{"Classe «{a}», {b}: da {c} a {d}", "Class \"{a}\", {b}: from {c} to {d}"},
+		{"Classe «{a}», {b}: {c}", "Class \"{a}\", {b}: {c}"},
+		{"Classe tolta: «{a}»", "Class removed: \"{a}\""},
+		{"L'ordine delle classi è cambiato (decide la prima che corrisponde)", "The order of the classes has changed (the first match decides)"},
+		{"Campo dell'esposizione: «{a}» → «{b}»", "Exposure field: \"{a}\" → \"{b}\""},
+		{"spento", "off"},
+		{"avviso", "warning"},
+		{"bloccante", "blocking"},
+		{"tutte le applicazioni", "all applications"},
+		{"senza funzione critica DORA", "no DORA critical function"},
+		{"funzione critica DORA", "DORA critical function"},
+		{"criticità {a}", "criticality {a}"},
+		{"dati {a}", "data {a}"},
+		{"esposizione {a}", "exposure {a}"},
 	})
+}
+
+// changesIn mette nella lingua di chi legge l'elenco delle modifiche alle regole: si calcola ogni volta, non si conserva.
+func changesIn(lang string, cs []Change) []Change {
+	for i := range cs {
+		cs[i].Text = i18n.Phrase(lang, cs[i].Text)
+		if lang == i18n.En {
+			cs[i].Text = strings.ReplaceAll(cs[i].Text, orSep, " or ")
+		}
+	}
+	return cs
 }
 
 // localizeReasons mette nella lingua di chi legge i motivi di una decisione.

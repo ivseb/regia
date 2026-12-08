@@ -94,3 +94,23 @@ func TestFrasiInglesi(t *testing.T) {
 		}
 	}
 }
+
+// L'elenco delle modifiche alle regole si legge per intero in inglese.
+func TestModificheAlleRegoleInInglese(t *testing.T) {
+	from := &PolicyDef{Controls: []Control{{Key: "a", Name: "Licenze"}, {Key: "b", Name: "Firma"}}, ExposureField: "x",
+		Classes:  []Class{{Key: "k", Name: "Critiche", Criticality: []string{"Alta"}, Modes: map[string]string{"a": "off"}}, {Key: "v", Name: "Vecchia"}},
+		Fallback: Class{Key: "z", Name: "Altre"}}
+	to := &PolicyDef{Controls: []Control{{Key: "a", Name: "Licenze"}, {Key: "c", Name: "Segreti"}}, ExposureField: "y",
+		Classes:  []Class{{Key: "k", Name: "Critiche", Criticality: []string{"Alta", "Media"}, CriticalFunction: "yes", Modes: map[string]string{"a": "block", "c": "warn"}}},
+		Fallback: Class{Key: "z", Name: "Altre"}}
+	var got []string
+	for _, c := range changesIn(i18n.En, DiffPolicy(from, to)) {
+		got = append(got, c.Text)
+	}
+	want := []string{"New check: Segreti", "Check removed: Firma",
+		`Class "Critiche": from criticality Alta to criticality Alta or Media, DORA critical function`,
+		`Class "Critiche", Licenze: from off to blocking`, `Class "Critiche", Segreti: warning`, `Class removed: "Vecchia"`, `Exposure field: "x" → "y"`}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("modifiche in inglese:\n%s", strings.Join(got, "\n"))
+	}
+}

@@ -522,10 +522,13 @@ type Change struct {
 
 var modeIt = map[string]string{"off": "spento", "warn": "avviso", "block": "bloccante"}
 
+// orSep separa i valori di una condizione.
+const orSep = " o "
+
 func condText(c Class) string {
 	var parts []string
 	if len(c.Criticality) > 0 {
-		parts = append(parts, "criticità "+strings.Join(c.Criticality, " o "))
+		parts = append(parts, "criticità "+strings.Join(c.Criticality, orSep))
 	}
 	switch c.CriticalFunction {
 	case "yes":
@@ -534,10 +537,10 @@ func condText(c Class) string {
 		parts = append(parts, "senza funzione critica DORA")
 	}
 	if len(c.Data) > 0 {
-		parts = append(parts, "dati "+strings.Join(c.Data, " o "))
+		parts = append(parts, "dati "+strings.Join(c.Data, orSep))
 	}
 	if len(c.Exposure) > 0 {
-		parts = append(parts, "esposizione "+strings.Join(c.Exposure, " o "))
+		parts = append(parts, "esposizione "+strings.Join(c.Exposure, orSep))
 	}
 	if len(parts) == 0 {
 		return "tutte le applicazioni"
@@ -676,5 +679,5 @@ func (s *Service) PolicyDiff(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	return DiffPolicy(from, v.Def), nil
+	return changesIn(i18n.Lang(ctx), DiffPolicy(from, v.Def)), nil
 }

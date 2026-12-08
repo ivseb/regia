@@ -428,7 +428,7 @@ export default {
   "governance.dora.da": "from: {p}",
   "governance.dora.da_2": "from",
   "governance.dora.da_dove_parte_il_lead": "Where lead time starts",
-  "governance.dora.di": "of {num}",
+  "governance.dora.di": "by {num}",
   "governance.dora.diventa": "becomes",
   "governance.dora.drilldown_riepilogo": "{name}: {deploys} successful releases out of {attempts} attempts, {failed} failed; lead time over {leadN} releases; recovery over {mttrN} incidents.",
   "governance.dora.e_altri": "… and {p} more.",

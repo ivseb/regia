@@ -88,7 +88,7 @@ func (s *Server) polImpact(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		return
 	}
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.dso.PolicyImpact(r.Context(), tx, actorOf(r, p), in.Definition)
+		return s.dso.PolicyImpact(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in.Definition)
 	})
 }
 
@@ -100,7 +100,7 @@ func (s *Server) polDiff(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		return
 	}
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		ch, err := s.dso.PolicyDiff(r.Context(), tx, actorOf(r, p), a, b)
+		ch, err := s.dso.PolicyDiff(langCtx(r.Context(), tx, p), tx, actorOf(r, p), a, b)
 		return map[string]any{"from": a, "to": b, "changes": ch}, err
 	})
 }

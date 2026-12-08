@@ -493,7 +493,7 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	im.BeforeConfigured = cur != nil
-	im.Changes = DiffPolicy(cur, &draft)
+	im.Changes = changesIn(i18n.Lang(ctx), DiffPolicy(cur, &draft))
 	apps, _, err := loadFleet(ctx, tx, draft.ExposureField, nil)
 	if err != nil {
 		return nil, err
