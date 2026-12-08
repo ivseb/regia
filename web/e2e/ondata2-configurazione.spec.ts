@@ -241,7 +241,7 @@ test.describe("in inglese", () => {
     const builder = page.getByRole("group", { name: "Applies when" });
     await expect(builder).toBeVisible();
     await builder.getByRole("button", { name: "+ Add a row" }).click();
-    await scegli(builder.getByLabel("Field").first(), /^Motivazione principale/); // nome di sistema: segue la lingua dell'account, non del browser
+    await scegli(builder.getByLabel("Field").first(), /^Main driver/); // nome di sistema: in inglese anche con la sola lingua del browser
     await builder.getByLabel("Add a value").first().fill("normativo");
     await builder.getByLabel("Add a value").first().press("Enter");
     await expect(builder.getByTestId("cond-frase")).toContainText(/^Only if/);
