@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 8 dicembre 2026: più applicazioni con un solo change
+
+**Il rilascio di un asset.** Quando pianifichi un rilascio puoi scegliere un asset: Regia elenca le sue applicazioni e propone le versioni pronte. Togli quelle che non escono e metti un solo numero di change e una sola data. Il rilascio dice che cosa è pronto, che cosa manca e che cosa resta fuori di proposito. Le pipeline non cambiano. → [Rilasci](rilasci.md#più-applicazioni-con-un-solo-change)
+
 ## 8 dicembre 2026: il cruscotto DevSecOps
 
 **Cruscotto.** Vulnerabilità, versioni e rilasci di tutte le applicazioni in grafico, con il confronto di una settimana fa. Si filtra per asset, area, ambiente, origine e periodo, anche con un clic sui numeri e sulle caselle. Dalla scheda di un asset si apre già filtrato. → [DevSecOps: i pannelli](devsecops.md#cruscotto)

@@ -142,7 +142,10 @@ export type Componente = {
   installed: string[];
   waiting: string[];
   elsewhere: string[];
+  /** La versione prevista dal piano, se ne è arrivata un'altra. */
+  planned: string;
 };
+export type Atteso = { plan_id: string; name: string; application_ref: string | null; application: string | null; from: string; version: string; arrived: boolean; installed: boolean };
 export type Rilascio = {
   key: string;
   title: string;
@@ -153,8 +156,12 @@ export type Rilascio = {
   planned_for: string | null;
   at: string;
   components: Componente[];
+  /** Gli asset pianificati con questo change, con ciò che resta fuori di proposito. */
+  assets: { id: string; key: string; title: string; environment: string; excluded: { name: string; application_ref: string | null }[] }[];
+  /** Ciò che è previsto e che la pipeline non ha ancora mandato. */
+  expected: Atteso[];
   phases: { key: "prepared" | "approved" | "installed"; done: number; at: string | null }[];
-  missing: { code: "hotfix" | "provisional" | "scan" | "tests" | "quality" | "review" | "approval" | "install" | "note"; names: string[]; text?: string }[];
+  missing: { code: "expected" | "hotfix" | "provisional" | "scan" | "tests" | "quality" | "review" | "approval" | "install" | "note"; names: string[]; text?: string }[];
   done: boolean;
   certified_at: string | null;
   cert_path: string;

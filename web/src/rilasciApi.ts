@@ -49,6 +49,8 @@ export type ReleasePlan = {
   cancelled_by: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
+  /** Il rilascio di un asset di cui il piano fa parte. */
+  asset?: { id: string; key: string; title: string } | null;
 };
 
 export type ReleaseStatus = "planned" | "published" | "released" | "production" | "cancelled";
@@ -103,6 +105,31 @@ export type PlanInput = {
   request?: string;
   planned_for?: string;
   note?: string;
+};
+
+export type AssetReleaseRow = {
+  application_id: string;
+  key: string;
+  code: string | null;
+  name: string;
+  /** Vuoto: l'applicazione intera; altrimenti un suo servizio, quando ne ha più d'uno. */
+  service_id: string;
+  service: string;
+  shared: boolean;
+  running: string;
+  proposed: string;
+  version: string;
+  status: "" | "planned" | "released";
+};
+export type AssetReleaseForm = { id: string; asset: { key: string; title: string }; environment: string; change: string; change_id: string; planned_for: string | null; note: string; rows: AssetReleaseRow[] };
+export type AssetReleaseInput = {
+  asset?: string;
+  environment?: string;
+  change?: string;
+  request?: string;
+  planned_for?: string;
+  items: { application: string; service?: string; version: string }[];
+  reason?: string;
 };
 
 export type ReleaseDetail = {
@@ -373,6 +400,12 @@ export const rilasciApi = {
   },
   plan: (input: PlanInput) => call<ReleaseDetail>("POST", "/devsecops/release-plans", input),
   cancelPlan: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/cancel`, { reason }),
+  // Il rilascio di un asset (devsecops/assetplans.go).
+  assetForm: (p: { asset?: string; environment?: string; id?: string }) =>
+    call<AssetReleaseForm>("GET", `/devsecops/asset-releases/form?${new URLSearchParams(Object.entries(p).filter((e): e is [string, string] => !!e[1]))}`),
+  planAsset: (input: AssetReleaseInput) => call<AssetReleaseForm>("POST", "/devsecops/asset-releases", input),
+  updateAsset: (id: string, input: AssetReleaseInput) => call<AssetReleaseForm>("PUT", `/devsecops/asset-releases/${q(id)}`, input),
+  cancelAsset: (id: string, reason: string) => call<{ ok: boolean }>("POST", `/devsecops/asset-releases/${q(id)}/cancel`, { reason }),
   addItem: (release: string, element: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/releases/${q(release)}/items`, { element, reason }),
   removeItem: (link: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-items/${q(link)}/remove`, { reason }),
 };

@@ -247,6 +247,23 @@ func (l *loader) quiet() {
 	}
 }
 
+// together è il rilascio di un asset: il magazzino è pronto, la flotta è attesa e le altre due restano fuori.
+func (l *loader) together() {
+	if l.err != nil {
+		return
+	}
+	_, err := l.s.PlanAssetRelease(l.ctx, l.tx, l.actor, devsecops.AssetReleaseInput{Asset: l.asset("Consegnare un pacco"), Environment: "produzione", Change: "CHG-2231", PlannedFor: l.in(8).Format(time.DateOnly),
+		Items: []devsecops.AssetReleaseItem{{Application: "MAG", Version: "2026.11.2"}, {Application: "FLOTTA", Version: "6.1.0"}}})
+	l.sent("rilascio di un asset", err)
+}
+
+func (l *loader) asset(name string) string {
+	var id string
+	l.fail(l.tx.QueryRow(l.ctx, `select e.id::text from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
+		where e.tenant_id = app_tenant() and e.title = $1 and e.deleted_at is null limit 1`, name).Scan(&id))
+	return id
+}
+
 // certify firma le certificazioni con la data del giorno in cui sarebbero state fatte.
 func (l *loader) certify() {
 	for _, c := range []struct {

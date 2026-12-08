@@ -17,7 +17,7 @@ export default {
 
   "ondata.rilasci.chi.titolo": "Who creates a release, and where",
   "ondata.rilasci.chi.pipeline": "From the pipeline: when the release pipeline declares a deploy (with a token of the \"Pipeline\" role), the release shows up here on its own, with the items mentioned in the commit messages.",
-  "ondata.rilasci.chi.pianificato": "From here: whoever has the \"Release manager\" role plans the release in advance, with the version, the application, the change or request and the date, and adds items by hand. When the pipeline declares the same version, the release is attached to the planned one.",
+  "ondata.rilasci.chi.pianificato": "From here: whoever has the \"Release manager\" role plans the release in advance, with the version, the application (or several applications of an asset), the change or request and the date, and adds items by hand. When the pipeline declares the same version, the release is attached to the planned one.",
   "ondata.rilasci.chi.senza_ruolo": "You don't have the \"Release manager\" role, so here you can only look. The role is granted by {nomi}.",
 
   "ondata.rilasci.filtro.change": "Change or request",

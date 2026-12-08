@@ -14,6 +14,8 @@ import type { Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { GateRecent } from "./GatePanel";
 import { DevsecopsTabs } from "./portafoglio-ui";
+import { Scelta } from "./devsecops/parti";
+import { FormAsset } from "./devsecops/RilascioAsset";
 
 export type ReleasesSearch = {
   change?: string;
@@ -23,6 +25,9 @@ export type ReleasesSearch = {
   pianifica?: boolean;
   applicazione?: string;
   versione?: string;
+  /** Con pianifica: l'asset da rilasciare, o il rilascio di un asset da modificare (devsecops/RilascioAsset.tsx). */
+  asset?: string;
+  modifica?: string;
   /** L'elenco di tutti i rilasci; senza, /rilasci è il pannello (devsecops/RilasciPannello.tsx). */
   elenco?: boolean;
   /** Filtro dell'elenco per applicazione (chiave). */
@@ -68,7 +73,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link to="/rilasci" className="self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
         <WhoCreates d={d} />
-        {d?.can_plan && planning && <PlanForm d={d} search={search} onClose={() => setPlanning(false)} />}
+        {d?.can_plan && planning && <Pianifica d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
           <SectionTitle aside={d ? <span className="font-mono text-[12px] text-muted tabular">{t("ondata.rilasci.conteggio", { count: d.items.length })}</span> : undefined}>
             {t("ondata.rilasci.elenco")}
@@ -206,6 +211,24 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
   );
 }
 
+/** Una sola applicazione, oppure più applicazioni di un asset con un solo change. */
+function Pianifica({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; onClose: () => void }) {
+  const t = useT();
+  const [che, setChe] = useState<"una" | "asset">(search.asset || search.modifica ? "asset" : "una");
+  return (
+    <section className="flex max-w-4xl flex-col gap-3 border border-hair p-4" aria-label={t("ondata.rilasci.pianifica")} data-testid="pianifica-rilascio">
+      <h2 className="m-0 text-[16px] font-bold">{t(search.modifica ? "pannelli.ril.modifica" : "ondata.rilasci.pianifica")}</h2>
+      {!search.modifica && (
+        <div>
+          <Scelta label={t("pannelli.ril.asset.che_cosa")} value={che} onChange={setChe} testid="che-cosa-esce"
+            options={[{ key: "una", label: t("pannelli.ril.asset.una") }, { key: "asset", label: t("pannelli.ril.asset.piu") }]} />
+        </div>
+      )}
+      {che === "asset" ? <FormAsset environments={d.environments} asset={search.asset} id={search.modifica} onClose={onClose} /> : <PlanForm d={d} search={search} onClose={onClose} />}
+    </section>
+  );
+}
+
 function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -227,8 +250,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
     },
   });
   return (
-    <section className="flex max-w-4xl flex-col gap-3 border border-hair p-4" aria-label={t("ondata.rilasci.pianifica")} data-testid="pianifica-rilascio">
-      <h2 className="m-0 text-[16px] font-bold">{t("ondata.rilasci.pianifica")}</h2>
+    <>
       <p className="m-0 text-[13px] text-muted">{t("ondata.rilasci.piano.aiuto")}</p>
       <form
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"
@@ -281,6 +303,6 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
         </div>
         <div className="sm:col-span-2"><ErrorNote error={plan.error} /></div>
       </form>
-    </section>
+    </>
   );
 }

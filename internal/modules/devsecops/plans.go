@@ -69,13 +69,25 @@ type PlanView struct {
 	CancelledBy    *string    `json:"cancelled_by"`
 	CancelledAt    *time.Time `json:"cancelled_at"`
 	CancelReason   *string    `json:"cancel_reason"`
-	changeID       *string
+	// Asset: il piano fa parte del rilascio di un asset.
+	Asset               *PlanAsset `json:"asset"`
+	changeID, serviceID *string
+}
+
+// PlanAsset è il rilascio di un asset di cui un piano fa parte (assetplans.go).
+type PlanAsset struct {
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref, ap.title, sp.key, sp.name, sv.name,
 		coalesce(p.environment, ''), coalesce(en.is_production, false), to_char(p.planned_for, 'YYYY-MM-DD'), p.note, p.status,
-		p.release_id::text, p.attached_at, cm.display_name, p.created_at, xm.display_name, p.cancelled_at, p.cancel_reason, p.change_id::text
+		p.release_id::text, p.attached_at, cm.display_name, p.created_at, xm.display_name, p.cancelled_at, p.cancel_reason, p.change_id::text,
+		ar.id::text, coalesce(ae.ref, ''), coalesce(ae.title, ''), p.service_id::text
 	from release_plans p
+	left join asset_releases ar on ar.tenant_id = p.tenant_id and ar.id = p.asset_release_id
+	left join elements ae on ae.tenant_id = ar.tenant_id and ae.id = ar.asset_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 	left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
 	left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 	left join spaces sp on sp.tenant_id = p.tenant_id and sp.id = p.space_id
@@ -92,9 +104,15 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	}
 	plans, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PlanView, error) {
 		var p PlanView
+		var asset *string
+		var a PlanAsset
 		err := r.Scan(&p.ID, &p.Version, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.SpaceKey, &p.Space, &p.Service,
 			&p.Environment, &p.Production, &p.PlannedFor, &p.Note, &p.Status, &p.ReleaseID, &p.AttachedAt, &p.CreatedBy, &p.CreatedAt,
-			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID)
+			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID, &asset, &a.Key, &a.Title, &p.serviceID)
+		if asset != nil && a.Key != "" {
+			a.ID = *asset
+			p.Asset = &a
+		}
 		p.CreatedAt = p.CreatedAt.UTC()
 		return p, err
 	})
@@ -108,27 +126,36 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	if err != nil {
 		return nil, err
 	}
+	ids := []string{}
+	for _, p := range plans {
+		if p.changeID != nil {
+			ids = append(ids, *p.changeID)
+		}
+	}
+	refs := map[string]ChangeRef{}
+	if len(ids) > 0 {
+		cs, err := s.changes(ctx, tx, "c.id = any($1::uuid[])", ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range cs {
+			if c.Aliases == nil {
+				c.Aliases = []string{}
+			}
+			if c.RequestKey == nil {
+				c.RequestID = nil
+			}
+			refs[c.ID] = c
+		}
+	}
 	for i := range plans {
 		p := &plans[i]
 		if p.ApplicationKey == nil {
 			p.ApplicationID, p.Application = nil, nil
 		}
 		p.Production = p.Production || st.isProduction(p.Environment)
-		if p.changeID != nil {
-			cs, err := s.changes(ctx, tx, "c.id::text = $1", *p.changeID)
-			if err != nil {
-				return nil, err
-			}
-			if len(cs) == 1 {
-				c := cs[0]
-				if c.Aliases == nil {
-					c.Aliases = []string{}
-				}
-				if c.RequestKey == nil {
-					c.RequestID = nil
-				}
-				p.Change = &c
-			}
+		if c, ok := refs[deref(p.changeID)]; ok {
+			p.Change = &c
 		}
 	}
 	return plans, nil
@@ -417,98 +444,159 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if appID == "" && spaceID == "" {
 		return nil, engine.Required("application", "indica l'applicazione o lo spazio del rilascio")
 	}
-	env := normEnv(in.Environment)
-	if env == "" {
-		env = st.ProductionEnvs[0]
+	env, err := planEnv(ctx, tx, in.Environment, st)
+	if err != nil {
+		return nil, err
 	}
-	var plannedFor any
-	if d := strings.TrimSpace(in.PlannedFor); d != "" {
-		t, err := time.Parse(time.DateOnly, d)
-		if err != nil {
-			return nil, engine.DateInvalid("planned_for", "data prevista non valida (AAAA-MM-GG): %s", d)
-		}
-		plannedFor = t.Format(time.DateOnly)
+	plannedFor, err := planDate(in.PlannedFor)
+	if err != nil {
+		return nil, err
 	}
-	note := strings.TrimSpace(in.Note)
+	note, err := planNote(in.Note)
+	if err != nil {
+		return nil, err
+	}
+	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, st)
+	if err != nil {
+		return nil, err
+	}
+	id, err := s.openPlan(ctx, tx, actor, newPlan{version: version, app: appID, space: spaceID, service: svcID, env: env, change: changeID, number: number, plannedFor: plannedFor, note: note})
+	if err != nil {
+		return nil, err
+	}
+	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+// planEnv è l'ambiente del piano. Se non è indicato vale la produzione vera, quella dove gira più roba; senza
+// ambienti conosciuti, il primo nome di produzione della configurazione.
+func planEnv(ctx context.Context, tx pgx.Tx, env string, st Settings) (string, error) {
+	if env = normEnv(env); env != "" {
+		return env, nil
+	}
+	err := tx.QueryRow(ctx, `select lower(e.name) from environments e where e.is_production and not e.ignored
+		order by (select count(*) from installations i where i.tenant_id = e.tenant_id and i.environment_id = e.id and i.retired_at is null) desc, e.ordinal, e.name limit 1`).Scan(&env)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return st.ProductionEnvs[0], nil
+	}
+	return env, err
+}
+
+// planDate legge la data prevista (AAAA-MM-GG); vuota è nil.
+func planDate(s string) (any, error) {
+	d := strings.TrimSpace(s)
+	if d == "" {
+		return nil, nil
+	}
+	t, err := time.Parse(time.DateOnly, d)
+	if err != nil {
+		return nil, engine.DateInvalid("planned_for", "data prevista non valida (AAAA-MM-GG): %s", d)
+	}
+	return t.Format(time.DateOnly), nil
+}
+
+func planNote(s string) (string, error) {
+	note := strings.TrimSpace(s)
 	if len([]rune(note)) > 2000 {
-		return nil, engine.TooLong("note", 2000, "la nota è troppo lunga (al massimo 2000 caratteri)")
+		return "", engine.TooLong("note", 2000, "la nota è troppo lunga (al massimo 2000 caratteri)")
 	}
-	// Change e richiesta.
+	return note, nil
+}
+
+// planChangeOf trova o crea il change del piano e gli collega la richiesta. Con la sola richiesta il
+// numero è la sua chiave; senza né l'uno né l'altra è vuoto.
+func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, change, request string, st Settings) (id, number string, err error) {
 	var reqID, reqKey string
-	if ref := strings.TrimSpace(in.Request); ref != "" {
+	if ref := strings.TrimSpace(request); ref != "" {
 		if reqID, err = requestByRef(ctx, tx, ref); err != nil {
-			return nil, err
+			return "", "", err
 		}
 		if reqID == "" {
-			return nil, engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
+			return "", "", engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
 		}
 		if err := tx.QueryRow(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, reqID).Scan(&reqKey); err != nil {
-			return nil, err
+			return "", "", err
 		}
 	}
-	number := normChange(strings.TrimSpace(in.Change))
+	number = normChange(strings.TrimSpace(change))
 	if number == "" {
 		number = reqKey
 	}
-	var changeID string
-	if number != "" {
-		cid, linked, err := s.ensureChange(ctx, tx, actor, number, "", nil, st)
-		if err != nil {
-			return nil, err
-		}
-		changeID = cid
-		switch {
-		case reqID != "" && linked == "":
-			if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = 'manual', updated_at = now() where id = $1", changeID, reqID); err != nil {
-				return nil, err
-			}
-			if err := auditEvent(ctx, tx, actor, "devsecops.change.link", "change", changeID, map[string]any{"request": reqID, "by": "manual"}); err != nil {
-				return nil, err
-			}
-		case reqID != "" && linked != reqID:
-			return nil, engine.InvalidParams("validation.devsecops.change_other_request", "request", map[string]any{"change": number},
-				"il change %s è già collegato a un'altra richiesta", number)
-		}
+	if number == "" {
+		return "", "", nil
 	}
-	// Un solo piano aperto per versione, ambiente e applicazione (o spazio).
+	id, linked, err := s.ensureChange(ctx, tx, actor, number, "", nil, st)
+	if err != nil {
+		return "", "", err
+	}
+	switch {
+	case reqID != "" && linked == "":
+		if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = 'manual', updated_at = now() where id = $1", id, reqID); err != nil {
+			return "", "", err
+		}
+		if err := auditEvent(ctx, tx, actor, "devsecops.change.link", "change", id, map[string]any{"request": reqID, "by": "manual"}); err != nil {
+			return "", "", err
+		}
+	case reqID != "" && linked != reqID:
+		return "", "", engine.InvalidParams("validation.devsecops.change_other_request", "request", map[string]any{"change": number},
+			"il change %s è già collegato a un'altra richiesta", number)
+	}
+	return id, number, nil
+}
+
+// newPlan è un piano da aprire, con i riferimenti già risolti.
+type newPlan struct {
+	version, app, space, service, env, note string
+	change, number                          string // id e numero del change
+	asset                                   string // il rilascio dell'asset di cui fa parte
+	plannedFor                              any
+}
+
+// openPlan apre il piano e lo aggancia subito se la pipeline ha già dichiarato quella versione.
+func (s *Service) openPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p newPlan) (string, error) {
+	// Un solo piano aperto per versione, ambiente e applicazione (o spazio) e servizio.
 	var dup bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from release_plans where status = 'planned' and lower(version) = lower($1)
-		and coalesce(environment, '') = $2 and coalesce(application_id::text, '') = $3 and coalesce(space_id::text, '') = $4)`,
-		version, env, appID, spaceID).Scan(&dup); err != nil {
-		return nil, err
+		and coalesce(environment, '') = $2 and coalesce(application_id::text, '') = $3 and coalesce(space_id::text, '') = $4 and coalesce(service_id::text, '') = $5)`,
+		p.version, p.env, p.app, p.space, p.service).Scan(&dup); err != nil {
+		return "", err
 	}
 	if dup {
-		return nil, engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": version, "environment": env},
-			"c'è già un rilascio pianificato %s in %s", version, env)
+		return "", engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": p.version, "environment": p.env},
+			"c'è già un rilascio pianificato %s in %s", p.version, p.env)
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into release_plans (tenant_id, id, version, application_id, space_id, service_id, environment, change_id, planned_for, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10)`,
-		id, version, nullable(appID), nullable(spaceID), nullable(svcID), env, nullable(changeID), plannedFor, note, nullable(actor.MemberID)); err != nil {
-		return nil, err
+	if _, err := tx.Exec(ctx, `insert into release_plans (tenant_id, id, version, application_id, space_id, service_id, environment, change_id, planned_for, note, created_by, asset_release_id)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11)`,
+		id, p.version, nullable(p.app), nullable(p.space), nullable(p.service), p.env, nullable(p.change), p.plannedFor, p.note, nullable(actor.MemberID), nullable(p.asset)); err != nil {
+		return "", err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, map[string]any{"version": version,
-		"application": appID, "space": spaceID, "service": svcID, "environment": env, "change": number, "request": reqID, "planned_for": plannedFor}); err != nil {
-		return nil, err
+	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, map[string]any{"version": p.version,
+		"application": p.app, "space": p.space, "service": p.service, "environment": p.env, "change": p.number, "asset_release": p.asset, "planned_for": p.plannedFor}); err != nil {
+		return "", err
 	}
-	// La pipeline ha già dichiarato questa versione: il piano si aggancia subito.
+	return id, s.attachDeclared(ctx, tx, actor, id)
+}
+
+// attachDeclared aggancia il piano alla versione già dichiarata dalla pipeline, se c'è. Nel rilascio di un asset il
+// change è di tutte le applicazioni: non basta a dire che la versione è di questa.
+func (s *Service) attachDeclared(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID string) error {
 	var relID string
-	err = tx.QueryRow(ctx, `select r.id::text from releases r
+	err := tx.QueryRow(ctx, `select r.id::text from release_plans p
+		join releases r on r.tenant_id = p.tenant_id and lower(r.version) = lower(p.version)
 		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-		where lower(r.version) = lower($1) and (r.environment_id is null or lower(en.name) = $2)
-		  and (r.service_id::text = $3 or ($3 = '' and $4 <> '' and sv.application_element_id::text = $4) or ($5 <> '' and r.change_id::text = $5))
-		  and not exists (select 1 from release_plans p where p.release_id = r.id)
-		order by (r.environment_id is not null) desc, r.released_at desc limit 1`, version, env, svcID, appID, changeID).Scan(&relID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		where p.id = $1 and p.status = 'planned' and (r.environment_id is null or lower(en.name) = p.environment)
+		  and (r.service_id = p.service_id or (p.service_id is null and sv.application_element_id = p.application_id)
+		       or (p.asset_release_id is null and r.change_id = p.change_id))
+		  and not exists (select 1 from release_plans p2 where p2.release_id = r.id)
+		order by (r.environment_id is not null) desc, r.released_at desc limit 1`, planID).Scan(&relID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
 	}
-	if relID != "" {
-		if err := s.attachPlan(ctx, tx, actor, id, relID); err != nil {
-			return nil, err
-		}
+	if err != nil {
+		return err
 	}
-	return s.ReleaseDetailOf(ctx, tx, actor, id)
+	return s.attachPlan(ctx, tx, actor, planID, relID)
 }
 
 // matchPlan aggancia al rilascio appena ricevuto dalla pipeline il rilascio pianificato con la
@@ -527,9 +615,9 @@ func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			join release_plans p on p.tenant_id = r.tenant_id and p.status = 'planned' and p.release_id is null
 			 and lower(p.version) = lower(r.version) and (p.environment is null or r.environment_id is null or p.environment = lower(en.name))
 			 and (p.service_id = r.service_id or (p.service_id is null and p.application_id = sv.application_element_id)
-			      or (p.change_id is not null and p.change_id = r.change_id))
+			      or (p.asset_release_id is null and p.change_id is not null and p.change_id = r.change_id))
 			where r.id = $1
-			order by (p.service_id = r.service_id) desc nulls last, p.created_at limit 1`, releaseID).Scan(&planID)
+			order by (p.service_id = r.service_id) desc nulls last, (p.application_id = sv.application_element_id) desc nulls last, p.created_at limit 1`, releaseID).Scan(&planID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -600,14 +688,24 @@ func (s *Service) CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if status != "planned" {
 		return nil, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
 	}
-	if _, err := tx.Exec(ctx, `update release_plans set status = 'cancelled', cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1`,
-		id, nullable(actor.MemberID), clip(reason, 1000)); err != nil {
+	if err := cancelPlan(ctx, tx, actor, id, clip(reason, 1000)); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.cancel", "release_plan", id, map[string]any{"reason": clip(reason, 1000)}); err != nil {
+	// Tolto dal rilascio di un asset: resta scritto che è fuori di proposito.
+	if _, err := tx.Exec(ctx, `update asset_releases ar set excluded = array_append(ar.excluded, coalesce(p.service_id, p.application_id)), updated_at = now()
+		from release_plans p where p.id = $1 and ar.tenant_id = p.tenant_id and ar.id = p.asset_release_id
+		  and coalesce(p.service_id, p.application_id) is not null and not coalesce(p.service_id, p.application_id) = any(ar.excluded)`, id); err != nil {
 		return nil, err
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+func cancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) error {
+	if _, err := tx.Exec(ctx, `update release_plans set status = 'cancelled', cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1`,
+		id, nullable(actor.MemberID), reason); err != nil {
+		return err
+	}
+	return auditEvent(ctx, tx, actor, "devsecops.release_plan.cancel", "release_plan", id, map[string]any{"reason": reason})
 }
 
 // ---------------------------------------------------------------------------

@@ -19,6 +19,8 @@ const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
 function manca(m: Rilascio["missing"][number]): string {
   const names = m.names.join(", ");
   switch (m.code) {
+    case "expected":
+      return tr("pannelli.ril.manca.expected", { names });
     case "hotfix":
       return tr("pannelli.ril.manca.hotfix", { names });
     case "provisional":
@@ -40,8 +42,15 @@ function manca(m: Rilascio["missing"][number]): string {
   }
 }
 
+/** Quanti componenti ci sono e quanti ne sono arrivati. */
+function pronti(g: Rilascio): { n: number; total: number } {
+  const total = g.components.length + g.expected.length;
+  return { n: total - g.expected.filter((e) => !e.arrived).length, total };
+}
+
 function faseTesto(g: Rilascio, f: Rilascio["phases"][number]): string {
   if (f.done >= 1) return f.at ? giorno(f.at) : tr("pannelli.ril.fase.fatto");
+  if (f.key === "prepared" && f.done > 0) return tr("pannelli.ril.fase.pronti_su", pronti(g));
   if (f.key === "installed") {
     const in_ = [...new Set(g.components.flatMap((c) => c.installed))];
     const att = [...new Set(g.components.flatMap((c) => c.waiting))];
@@ -82,7 +91,8 @@ function CertificaVersione({ c }: { c: Componente }) {
   );
 }
 
-function CorpoRilascio({ g, canCertify }: { g: Rilascio; canCertify: boolean }) {
+function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: boolean; canPlan: boolean }) {
+  const fuori = g.assets.flatMap((a) => a.excluded);
   const daCertificare = canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
   return (
     <div className="flex flex-col gap-5 pt-4 pb-7">
@@ -95,7 +105,9 @@ function CorpoRilascio({ g, canCertify }: { g: Rilascio; canCertify: boolean }) 
         ))}
       </ol>
       <div className="grid grid-cols-1 gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-        <table className="tab-schede self-start">
+        <div className="flex min-w-0 flex-col gap-4">
+        {g.assets.length > 0 && <p className="m-0">{tr("pannelli.ril.asset.asset")}: {g.assets.map((a, i) => <span key={a.id}>{i > 0 && ", "}<Link to="/e/$key" params={{ key: a.key }} className="font-semibold">{a.title}</Link></span>)}</p>}
+        <table className="tab-schede">
           <thead>
             <tr>
               <th scope="col">{tr("pannelli.ril.col.componente")}</th>
@@ -116,6 +128,7 @@ function CorpoRilascio({ g, canCertify }: { g: Rilascio; canCertify: boolean }) 
                   <td data-l={tr("pannelli.ril.col.a")}>
                     <div>
                       {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
+                      {c.planned && <span className="block text-[13px] text-flag">{tr("pannelli.ril.era_prevista", { version: c.planned })}</span>}
                       {c.elsewhere.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.gia_in", { envs: c.elsewhere.join(", ") })}</span>}
                     </div>
                   </td>
@@ -129,8 +142,18 @@ function CorpoRilascio({ g, canCertify }: { g: Rilascio; canCertify: boolean }) 
                 </tr>
               );
             })}
+            {g.expected.map((e) => (
+              <tr key={e.plan_id} data-testid="atteso">
+                <td className="intera"><NomeServizio name={e.name} app={e.application_ref} title={e.application} /></td>
+                <td data-l={tr("pannelli.ril.col.da")}>{e.from && <Mono>{e.from}</Mono>}</td>
+                <td data-l={tr("pannelli.ril.col.a")}><Link to="/rilasci/$id" params={{ id: e.plan_id }}><Mono>{e.version}</Mono></Link></td>
+                <td colSpan={2} className={`intera ${e.arrived ? "text-ok" : "font-semibold text-flag"}`}>{tr(e.installed ? "pannelli.ril.gia_installata" : e.arrived ? "pannelli.ril.arrivata" : "pannelli.ril.attesa")}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
+        {fuori.length > 0 && <p className="m-0 text-muted" data-testid="restano-fuori">{tr("pannelli.ril.fuori")}: {fuori.map((x) => x.name).join(", ")}.</p>}
+        </div>
         <div className="flex flex-col gap-4">
           {g.after !== null && (
             <p className="m-0">
@@ -146,6 +169,7 @@ function CorpoRilascio({ g, canCertify }: { g: Rilascio; canCertify: boolean }) 
           )}
           {g.certified_at && <p className="m-0 font-semibold text-ok">{tr("pannelli.ril.certificato", { day: giorno(g.certified_at) })}</p>}
           <div className="flex flex-wrap gap-2">
+            {canPlan && !g.done && g.assets.map((a) => <Link key={a.id} to="/rilasci" search={{ pianifica: true, modifica: a.id }} className="btn py-1.5 no-underline" data-testid="modifica-rilascio">{g.assets.length > 1 ? tr("pannelli.ril.modifica_di", { asset: a.title }) : tr("pannelli.ril.modifica")}</Link>)}
             {g.change && <Link to="/change/$numero/certificazione" params={{ numero: g.change }} className="btn py-1.5 no-underline">{tr(g.certified_at ? "pannelli.ril.vedi_prove" : "pannelli.ril.prepara_certificazione")}</Link>}
             {daCertificare.map((c) => <CertificaVersione key={c.service_id} c={c} />)}
             {g.request && <Link to="/e/$key" params={{ key: g.request.key }} className="btn py-1.5 no-underline">{tr("pannelli.ril.richiesta", { key: g.request.key })}</Link>}
@@ -172,12 +196,12 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
               <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0} data-testid="rilascio">
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
                   <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
-                  <span className="text-muted">{tr("pannelli.ril.componenti", { count: g.components.length })}, {g.done ? tr("pannelli.ril.concluso") : tr("pannelli.ril.mancano", { count: g.missing.length })}</span>
+                  <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, {g.done ? tr("pannelli.ril.concluso") : tr("pannelli.ril.mancano", { count: g.missing.length })}</span>
                   <span className="md:ml-auto">
                     {g.change ? <>{tr("pannelli.ril.change")} <Mono>{g.change}</Mono>{g.provisional && <b className="ml-1.5 text-flag">{tr("pannelli.ril.provvisorio")}</b>}</> : <span className="text-muted">{tr("pannelli.ril.senza_change")}</span>}
                   </span>
                 </summary>
-                <CorpoRilascio g={g} canCertify={d.can_certify} />
+                <CorpoRilascio g={g} canCertify={d.can_certify} canPlan={d.can_plan} />
               </details>
             ))}
             {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}

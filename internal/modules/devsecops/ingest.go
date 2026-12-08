@@ -290,7 +290,7 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if _, err := tx.Exec(ctx, "update deployments set change_id = $1 where change_id = $2", id, c.id); err != nil {
 				return "", "", err
 			}
-			for _, t := range []string{"release_candidates", "deployments_waiting"} {
+			for _, t := range []string{"release_candidates", "deployments_waiting", "release_plans", "asset_releases"} {
 				if _, err := tx.Exec(ctx, "update "+t+" set change_id = $1 where change_id = $2", id, c.id); err != nil {
 					return "", "", err
 				}

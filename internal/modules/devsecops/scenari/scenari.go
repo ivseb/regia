@@ -113,6 +113,7 @@ func Load(ctx context.Context, tx pgx.Tx, s *devsecops.Service, arch *architectu
 	l.corrieri()
 	l.fatturazione()
 	l.quiet()
+	l.together()
 	l.certify()
 	l.addresses()
 	return l.n, l.err

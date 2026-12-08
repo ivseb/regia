@@ -35,6 +35,8 @@ type RelComponent struct {
 	Waiting   []string `json:"waiting"`
 	// Elsewhere: gli altri ambienti dove la versione gira.
 	Elsewhere []string `json:"elsewhere"`
+	// Planned: la versione prevista dal piano, se ne è arrivata un'altra.
+	Planned string `json:"planned"`
 }
 
 // RelProof è una prova della versione: scan, tests, quality, review.
@@ -52,7 +54,7 @@ type RelPhase struct {
 	At   *time.Time `json:"at"`
 }
 
-// RelMissing è una cosa che manca: hotfix, provisional, scan, tests, quality, review, approval, install, note.
+// RelMissing è una cosa che manca: expected, hotfix, provisional, scan, tests, quality, review, approval, install, note.
 type RelMissing struct {
 	Code  string   `json:"code"`
 	Names []string `json:"names"`
@@ -70,11 +72,14 @@ type RelGroup struct {
 	PlannedFor  *time.Time     `json:"planned_for"`
 	At          time.Time      `json:"at"`
 	Components  []RelComponent `json:"components"`
-	Phases      []RelPhase     `json:"phases"`
-	Missing     []RelMissing   `json:"missing"`
-	Done        bool           `json:"done"`
-	CertifiedAt *time.Time     `json:"certified_at"`
-	CertPath    string         `json:"cert_path"`
+	// Assets: gli asset pianificati con questo change. Expected: ciò che è previsto e non è ancora arrivato.
+	Assets      []*RelAsset   `json:"assets"`
+	Expected    []RelExpected `json:"expected"`
+	Phases      []RelPhase    `json:"phases"`
+	Missing     []RelMissing  `json:"missing"`
+	Done        bool          `json:"done"`
+	CertifiedAt *time.Time    `json:"certified_at"`
+	CertPath    string        `json:"cert_path"`
 	// Before e After: il totale del rilascio, se tutti i componenti sono analizzati.
 	Before *int `json:"before"`
 	After  *int `json:"after"`
@@ -298,7 +303,7 @@ func (b *boardService) component(v boardVersion, tests bool) RelComponent {
 }
 
 // buildGroups compone i rilasci dalla fotografia.
-func buildGroups(board []*boardService, changes map[string]*relChange, tests map[string]bool, now time.Time) []RelGroup {
+func buildGroups(board []*boardService, changes map[string]*relChange, tests map[string]bool, plans *relPlans, now time.Time) []RelGroup {
 	parts := map[string][]relPart{}
 	var order []string
 	for _, b := range board {
@@ -306,6 +311,9 @@ func buildGroups(board []*boardService, changes map[string]*relChange, tests map
 			continue
 		}
 		for _, v := range b.coming(now) {
+			if v.ChangeID == "" {
+				v.ChangeID = plans.changeOf(b, v.Version)
+			}
 			key := b.ID + "|" + strings.ToLower(v.Version)
 			if c := changes[v.ChangeID]; c != nil && !c.own {
 				key = c.id
@@ -314,6 +322,14 @@ func buildGroups(board []*boardService, changes map[string]*relChange, tests map
 				order = append(order, key)
 			}
 			parts[key] = append(parts[key], relPart{b, v})
+		}
+	}
+	// Il rilascio di un asset è in vista da quando è pianificato, anche se non è ancora arrivato niente.
+	for _, a := range plans.assets {
+		_, ok := parts[a.change]
+		if !ok && changes[a.change] != nil && slices.ContainsFunc(plans.open, func(p PlanView) bool { return p.Status == "planned" && p.Asset != nil && p.Asset.ID == a.ID }) {
+			parts[a.change] = nil
+			order = append(order, a.change)
 		}
 	}
 	// I componenti dello stesso change già usciti da più di due settimane completano il rilascio.
@@ -328,7 +344,7 @@ func buildGroups(board []*boardService, changes map[string]*relChange, tests map
 	}
 	out := []RelGroup{}
 	for _, key := range order {
-		out = append(out, groupOf(key, parts[key], changes, tests))
+		out = append(out, groupOf(key, parts[key], changes, tests, plans))
 	}
 	// Prima ciò che non è concluso, poi dal più recente.
 	slices.SortStableFunc(out, func(a, c RelGroup) int {
@@ -343,16 +359,43 @@ func buildGroups(board []*boardService, changes map[string]*relChange, tests map
 	return out
 }
 
-func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[string]bool) RelGroup {
-	g := RelGroup{Key: key, Components: []RelComponent{}, Missing: []RelMissing{}}
-	ch := changes[ps[0].v.ChangeID]
+func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[string]bool, plans *relPlans) RelGroup {
+	g := RelGroup{Key: key, Components: []RelComponent{}, Missing: []RelMissing{}, Assets: []*RelAsset{}, Expected: []RelExpected{}}
+	ch := changes[key]
+	if ch == nil {
+		ch = changes[ps[0].v.ChangeID]
+	}
+	planned := map[string]string{}
+	if ch != nil && !ch.own {
+		exp, other := plans.expected(ch.id, ps)
+		g.Expected, planned = append(g.Expected, exp...), other
+		for _, a := range plans.assets {
+			if a.change == ch.id {
+				g.Assets = append(g.Assets, a)
+				if a.createdAt.After(g.At) && len(ps) == 0 {
+					g.At = a.createdAt.UTC()
+				}
+				if a.PlannedFor != nil && (g.PlannedFor == nil || a.PlannedFor.After(*g.PlannedFor)) {
+					g.PlannedFor = a.PlannedFor
+				}
+			}
+		}
+	}
 	if ch != nil {
 		g.ChangeID, g.Request, g.CertifiedAt, g.CertPath = ch.id, ch.request, ch.certified, certPath(ch.number)
 		if !ch.own {
 			g.Change, g.Provisional, g.Title = ch.number, ch.provisional, ch.title
 		}
 	}
-	if g.Title == "" {
+	switch {
+	case g.Title != "":
+	case len(g.Assets) > 0:
+		names := make([]string, len(g.Assets))
+		for i, a := range g.Assets {
+			names[i] = a.Title
+		}
+		g.Title = strings.Join(slices.Compact(names), ", ")
+	default:
 		g.Title = ps[0].b.Name + " " + ps[0].v.Version
 		if len(ps) > 1 && g.Change != "" {
 			g.Title = g.Change
@@ -371,6 +414,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 	}
 	for _, p := range ps {
 		c := p.b.component(p.v, tests[key+"|"+deref(p.b.AppID)])
+		c.Planned = planned[c.ServiceID]
 		g.Components = append(g.Components, c)
 		if c.After == nil || c.Before == nil {
 			complete = false
@@ -431,7 +475,17 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 			}
 		}
 	}
-	if complete {
+	total := len(ps)
+	for _, e := range g.Expected {
+		total, targets = total+1, targets+1
+		if e.Installed {
+			approvals, installs = approvals+1, installs+1
+		} else if !e.Arrived {
+			miss["expected"] = append(miss["expected"], e.Name)
+		}
+	}
+	arrived := total - len(miss["expected"])
+	if complete && len(ps) > 0 {
 		g.Before, g.After = &before, &after
 	}
 	frac := func(n, of int) float64 {
@@ -440,7 +494,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		}
 		return min(1, float64(n)/float64(of))
 	}
-	g.Phases = []RelPhase{{Key: "prepared", Done: 1, At: prepared}, {Key: "approved", Done: frac(approvals, len(ps)), At: approved},
+	g.Phases = []RelPhase{{Key: "prepared", Done: frac(arrived, total), At: prepared}, {Key: "approved", Done: frac(approvals, total), At: approved},
 		{Key: "installed", Done: frac(installs, targets), At: installedAt}}
 	g.Done = installs >= targets
 	// Una versione pubblicata senza change e senza approvazione non aspetta una firma: la fase non c'è.
@@ -457,6 +511,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 	if g.Done {
 		return g
 	}
+	add("expected")
 	add("hotfix")
 	if g.Provisional {
 		g.Missing = append(g.Missing, RelMissing{Code: "provisional", Names: []string{g.Change}})
@@ -465,7 +520,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		add(k)
 	}
 	switch {
-	case needsApproval && approvals < len(ps):
+	case needsApproval && approvals < total:
 		g.Missing = append(g.Missing, RelMissing{Code: "approval", Names: []string{}})
 	case len(miss["install"]) > 0:
 		add("install")
@@ -493,6 +548,15 @@ func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardServic
 			}
 		}
 	}
+	plans, err := s.loadRelPlans(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range plans.open {
+		if p.changeID != nil && !slices.Contains(ids, *p.changeID) {
+			ids = append(ids, *p.changeID)
+		}
+	}
 	changes, err := loadRelChanges(ctx, tx, ids)
 	if err != nil {
 		return nil, err
@@ -509,7 +573,7 @@ func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardServic
 	if _, err := pgx.ForEachRow(rows, []any{&cid, &app}, func() error { tests[cid+"|"+app] = true; return nil }); err != nil {
 		return nil, err
 	}
-	return buildGroups(board, changes, tests, s.now()), nil
+	return buildGroups(board, changes, tests, plans, s.now()), nil
 }
 
 // ReleaseBoardOf compone il pannello.
@@ -526,6 +590,12 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if out.Groups, err = s.relGroups(ctx, tx, board); err != nil {
 		return nil, err
 	}
+	// Con un filtro restano i rilasci che toccano ciò che si guarda.
+	if fl.Application != "" || fl.Team != "" || fl.Mine || fl.Q != "" {
+		out.Groups = slices.DeleteFunc(out.Groups, func(g RelGroup) bool {
+			return len(g.Components) == 0 && !slices.ContainsFunc(g.Expected, func(e RelExpected) bool { return fl.Application != "" && deref(e.AppRef) == fl.Application })
+		})
+	}
 	if out.Plans, err = s.loadPlans(ctx, tx, "p.status = 'planned' order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
 		return nil, err
 	}
@@ -535,6 +605,9 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		svc[b.Name] = true
 	}
 	out.Plans = slices.DeleteFunc(out.Plans, func(p PlanView) bool {
+		if p.Asset != nil {
+			return true
+		}
 		if fl.Application != "" && deref(p.ApplicationKey) != fl.Application && deref(p.ApplicationID) != fl.Application {
 			return true
 		}

@@ -53,6 +53,8 @@ Parte dalla produzione. I filtri (asset, area, ambiente, origine, periodo) valgo
 
 Un rilascio raccoglie i componenti che escono con lo stesso change, anche uno solo. **Preparato**, **approvato** e **installato** sono tre momenti diversi. Per ogni componente si vedono la versione di partenza e quella di arrivo, le vulnerabilità gravi prima e dopo, e le prove: analisi, prove automatiche, qualità, revisione. Accanto c'è che cosa manca.
 
+Il rilascio di un asset tiene insieme più applicazioni con un solo change: compare da quando lo pianifichi, con ciò che è pronto, ciò che è atteso dalla pipeline e ciò che resta fuori di proposito. Si veda [Più applicazioni con un solo change](rilasci.md#più-applicazioni-con-un-solo-change).
+
 Una versione senza change si può certificare da sola. Le certificazioni firmate restano in fondo alla pagina e non cambiano più. **Tutti i rilasci, con i filtri** apre l'elenco completo: vedi [Rilasci](rilasci.md).
 
 ## Ambienti

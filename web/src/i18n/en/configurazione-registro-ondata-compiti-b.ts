@@ -2,6 +2,9 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-ondata-compiti-b";
 
 export default {
+  "configurazione.audit.action.devsecops.asset_release.create": "Asset release planned",
+  "configurazione.audit.action.devsecops.asset_release.update": "Asset release changed",
+  "configurazione.audit.action.devsecops.asset_release.cancel": "Asset release cancelled",
   "configurazione.audit.action.devsecops.release_plan.create": "Release planned",
   "configurazione.audit.action.devsecops.release_plan.attach": "Planned release attached to the pipeline one",
   "configurazione.audit.action.devsecops.release_plan.cancel": "Planned release cancelled",

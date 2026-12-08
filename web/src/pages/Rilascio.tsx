@@ -147,6 +147,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       <p className="m-0 text-[13px] text-muted">
         {p.created_by ? t("ondata.rilasci.pianificato_da", { nome: p.created_by, quando: fmtDateTime(p.created_at) }) : t("ondata.rilasci.pianificato_il", { quando: fmtDateTime(p.created_at) })}
       </p>
+      {p.asset && <p className="m-0 text-[13.5px]"><Link to="/rilasci" search={{ rilascio: p.change?.id }}>{t("pannelli.ril.parte_di", { asset: p.asset.title })}</Link></p>}
       <ChangeLine d={d} />
       {!d.release.change && <p className="m-0 text-[13px] text-flag">{t("ondata.rilasci.senza_change")}</p>}
       {p.status === "planned" && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("ondata.rilasci.aggancio", { versione: p.version, ambiente: p.environment })}</p>}

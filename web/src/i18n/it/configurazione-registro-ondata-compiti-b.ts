@@ -4,6 +4,9 @@
 import type { Source } from "../types";
 
 export default {
+  "configurazione.audit.action.devsecops.asset_release.create": "Rilascio di un asset pianificato",
+  "configurazione.audit.action.devsecops.asset_release.update": "Rilascio di un asset modificato",
+  "configurazione.audit.action.devsecops.asset_release.cancel": "Rilascio di un asset annullato",
   "configurazione.audit.action.devsecops.release_plan.create": "Rilascio pianificato",
   "configurazione.audit.action.devsecops.release_plan.attach": "Rilascio pianificato agganciato a quello della pipeline",
   "configurazione.audit.action.devsecops.release_plan.cancel": "Rilascio pianificato annullato",

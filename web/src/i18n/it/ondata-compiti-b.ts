@@ -17,7 +17,7 @@ export default {
   // Chi crea un rilascio e da dove
   "ondata.rilasci.chi.titolo": "Chi crea un rilascio e da dove",
   "ondata.rilasci.chi.pipeline": "Dalla pipeline: quando la pipeline di rilascio dichiara un deploy (con un token del ruolo «Pipeline»), il rilascio compare qui da solo, con gli elementi citati nei messaggi di commit.",
-  "ondata.rilasci.chi.pianificato": "Da qui: chi ha il ruolo «Release manager» pianifica il rilascio prima, con la versione, l'applicazione, il change o la richiesta e la data, e gli aggiunge gli elementi a mano. Quando la pipeline dichiara la stessa versione, il rilascio si aggancia a quello pianificato.",
+  "ondata.rilasci.chi.pianificato": "Da qui: chi ha il ruolo «Release manager» pianifica il rilascio prima, con la versione, l'applicazione (o più applicazioni di un asset), il change o la richiesta e la data, e gli aggiunge gli elementi a mano. Quando la pipeline dichiara la stessa versione, il rilascio si aggancia a quello pianificato.",
   "ondata.rilasci.chi.senza_ruolo": "Non hai il ruolo «Release manager», quindi qui puoi solo consultare. Il ruolo lo concede {nomi}.",
 
   // Filtri e tabella

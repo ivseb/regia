@@ -29,6 +29,10 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/releases", inTenant(s.dsoReleases))
 	mux.HandleFunc("POST /api/v1/devsecops/release-plans", inTenant(s.dsoPlanRelease))
 	mux.HandleFunc("POST /api/v1/devsecops/release-plans/{id}/cancel", inTenant(s.dsoCancelPlan))
+	mux.HandleFunc("GET /api/v1/devsecops/asset-releases/form", inTenant(s.dsoAssetReleaseForm))
+	mux.HandleFunc("POST /api/v1/devsecops/asset-releases", inTenant(s.dsoPlanAssetRelease))
+	mux.HandleFunc("PUT /api/v1/devsecops/asset-releases/{id}", inTenant(s.dsoUpdateAssetRelease))
+	mux.HandleFunc("POST /api/v1/devsecops/asset-releases/{id}/cancel", inTenant(s.dsoCancelAssetRelease))
 	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/items", inTenant(s.dsoAddReleaseItem))
 	mux.HandleFunc("POST /api/v1/devsecops/release-items/{id}/remove", inTenant(s.dsoRemoveReleaseItem))
 }
@@ -188,4 +192,55 @@ func (s *Server) aiReleaseNotes(w http.ResponseWriter, r *http.Request, p *auth.
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// Il rilascio di un asset: più applicazioni con un solo change (devsecops/assetplans.go).
+
+func (s *Server) dsoAssetReleaseForm(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.AssetReleaseFormOf(r.Context(), tx, actorOf(r, p), q.Get("asset"), q.Get("environment"), q.Get("id"))
+	})
+}
+
+func (s *Server) dsoPlanAssetRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.AssetReleaseInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.PlanAssetRelease(r.Context(), tx, actorOf(r, p), in)
+	})
+}
+
+func (s *Server) dsoUpdateAssetRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.AssetReleaseInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.dso.UpdateAssetRelease(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+func (s *Server) dsoCancelAssetRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in reasonInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.dso == nil {
+			return nil, engine.ErrNotFound
+		}
+		return map[string]any{"ok": true}, s.dso.CancelAssetRelease(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Reason)
+	})
 }

@@ -187,10 +187,12 @@ function Released({ r }: { r: Release }) {
 export function ProductionPanel({ refKey }: { refKey: string }) {
   const panel = useQuery({ queryKey: ["dso-panel", refKey], queryFn: () => dsoApi.panel(refKey) });
   const enterprise = useEnterprise();
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
   const p = panel.data;
   if (panel.isPending) return <Loading className="m-0 text-muted" />;
   if (!p) return <ErrorNote error={panel.error} />;
   const isAsset = p.subject.type === "logical_asset";
+  const puoPianificare = perms.some((x) => ["*", "tenant.admin", "release.manage", "devsecops.admin"].includes(x));
   if (p.services.length === 0) {
     return (
       <div className="flex flex-col gap-3">
@@ -205,7 +207,12 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
     <div className="flex min-w-0 flex-col gap-7">
       <Kpis k={p.kpis} />
       {isAsset
-        ? <Link to="/devsecops/cruscotto" search={{ asset: refKey }} className="btn self-start no-underline" data-testid="vai-cruscotto">{tr("pannelli.cru.vai_cruscotto")}</Link>
+        ? (
+          <div className="flex flex-wrap gap-2">
+            <Link to="/devsecops/cruscotto" search={{ asset: refKey }} className="btn no-underline" data-testid="vai-cruscotto">{tr("pannelli.cru.vai_cruscotto")}</Link>
+            {puoPianificare && <Link to="/rilasci" search={{ pianifica: true, asset: refKey }} className="btn no-underline" data-testid="vai-pianifica">{tr("ondata.rilasci.pianifica")}</Link>}
+          </div>
+        )
         : <Link to="/devsecops/applicazioni/$key" params={{ key: refKey }} className="btn self-start no-underline" data-testid="vai-stato">{tr("pannelli.cru.vai_stato")}</Link>}
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
           l'asset logico raggruppa più applicazioni e la matrice filtra per applicazione: lì resta la tabella degli ambienti. */}

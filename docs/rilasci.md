@@ -15,6 +15,20 @@ Serve al release manager, a chi governa le change, ai product owner e all'audito
 - **L'aggancio:** quando la pipeline dichiara la stessa versione, nello stesso ambiente e per la stessa applicazione, il rilascio si aggancia a quello pianificato. Prende il change del piano, se la pipeline non ne indica uno, e tiene gli elementi aggiunti a mano. Il gate di rilascio legge anche il change del rilascio pianificato.
 - **Annullare:** un rilascio pianificato e non ancora arrivato si annulla con un motivo. Per cambiare il change o la data, annullalo e pianificalo di nuovo.
 
+### Più applicazioni con un solo change
+Se un change comprende più applicazioni, non servono tanti rilasci separati. In **Pianifica un rilascio** scegli **Più applicazioni di un asset**, oppure parti dalla scheda dell'asset.
+
+1. Scegli l'asset. Regia elenca le sue applicazioni, con la versione che gira nell'ambiente e quella pronta. Un'applicazione con più servizi ha una riga per servizio, perché ognuno ha la sua versione.
+2. Lascia la spunta a ciò che esce e controlla la versione. Regia spunta da sola le applicazioni con una versione pronta; quelle condivise con altri asset le aggiungi tu.
+3. Scrivi un solo numero di change (o scegli la richiesta) e una sola data.
+
+In **Rilasci e certificazioni** è un rilascio solo. Dice che cosa è pronto, che cosa è atteso e che cosa resta fuori di proposito.
+
+- **La pipeline non cambia:** può mandare il numero di change o solo la versione prevista. Se arriva con il change ma con una versione diversa, il rilascio segna quale era prevista. Una versione già installata non risulta mancante, anche se nessuno ne ha dichiarato il rilascio.
+- **Modifica il rilascio** sposta la data per tutte, cambia le versioni, aggiunge o toglie applicazioni. Ciò che è già arrivato dalla pipeline non si tocca.
+- **Annulla questo rilascio**, con un motivo: ciò che non è ancora arrivato non è più atteso.
+- **La certificazione** è una, quella del change.
+
 ## Pubblicata non vuol dire installata
 Una versione può esistere senza girare da nessuna parte: è il caso di una Release su GitHub, GitLab o Gitea che non dice l'ambiente. Regia la tiene come **pubblicata** e non inventa un deploy.
 - **Dove gira** lo dicono i deploy, oppure i rilasci che dichiarano l'ambiente. La stessa versione può girare in più ambienti.
