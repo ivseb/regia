@@ -25,7 +25,7 @@ Large organisations usually spread one change across many tools: requests in one
 |---|---|
 | **Demand and portfolio** | Request portal with catalogue, versioned processes with stage-gates and approvals, assessments and scorecards, portfolio cockpit, hierarchical budget, automations |
 | **Projects and work** | Projects above epics with Gantt, baselines and change requests; team boards, backlog, sprints, timesheets; import from Jira, YouTrack and CSV |
-| **DevSecOps** | Releases linked to the items they contain, release notes, «in production since…», release certification, release gate, SBOMs and vulnerabilities, DORA metrics |
+| **DevSecOps** | Dashboard of what is running with its vulnerabilities, releases linked to the items they contain, release notes, «in production since…», release certification, release gate, SBOMs and vulnerabilities, DORA metrics |
 | **Tests** | Test plan with step-by-step cases, cycles, JUnit from the pipeline, migration from ALM with history — or keep ALM and read it |
 | **Risk and compliance** | Risk register, controls with automatic evidence, regulatory catalogues, incidents, DPO view, auditor space, business continuity (BIA, RTO/RPO) |
 | **Enterprise architecture** | Capabilities, applications, dependencies as a graph, impact analysis, C4 diagrams |
