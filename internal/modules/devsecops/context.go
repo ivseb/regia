@@ -146,7 +146,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		}
 	}
 
-	err = tx.QueryRow(ctx, `select count(*) filter (where severity = 'critical')::int, count(*) filter (where severity = 'high')::int from findings f
+	err = tx.QueryRow(ctx, `select `+countSev("critical", "")+`, `+countSev("high", "")+` from findings f
 		where f.application_element_id = $1 and f.category = 'vulnerability' and f.severity in ('critical', 'high') and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+findingNotArchived, id).
 		Scan(&out.Vulns.Critical, &out.Vulns.High)
 	return out, err

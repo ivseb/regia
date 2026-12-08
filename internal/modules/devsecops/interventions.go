@@ -45,7 +45,9 @@ type Intervention struct {
 	File  string       `json:"file"`
 	Line  int          `json:"line"`
 
+	// Count: le vulnerabilità che la riga chiude. Distinct: quelle non già contate in un'altra riga, per i totali.
 	Count       int        `json:"count"`
+	Distinct    int        `json:"distinct"`
 	Critical    int        `json:"critical"`
 	High        int        `json:"high"`
 	KEV         bool       `json:"kev"`
@@ -55,6 +57,7 @@ type Intervention struct {
 	FindingIDs  []string   `json:"finding_ids"`
 	CVEs        []string   `json:"cves"`
 	CVECount    int        `json:"cve_count"`
+	tally       vulnTally  // le CVE della riga, per i totali; nil se la riga è un rilievo solo
 
 	// Update: la proposta aperta o in coda che lo risolve.
 	Update *InterventionUpdate `json:"update"`
@@ -88,7 +91,7 @@ type InterventionUpdate struct {
 // InterventionList è il pannello Vulnerabilità.
 type InterventionList struct {
 	Items []Intervention `json:"items"`
-	// Counts: le segnalazioni per stato.
+	// Counts: le vulnerabilità diverse per stato.
 	Counts    map[string]int `json:"counts"`
 	Truncated bool           `json:"truncated"`
 	// Manual: i rilievi inseriti a mano ancora aperti, che non stanno su un servizio.
@@ -261,15 +264,8 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 			TeamID: b.TeamID, Team: b.Team, Supplier: b.Supplier, FindingIDs: []string{}, CVEs: []string{}, Where: []string{}, MaxSeverity: "info"}
 	}
 	sum := func(it *Intervention, rs []remedyRow) {
-		seen := map[string]bool{}
+		seen := vulnTally{}
 		for _, r := range rs {
-			it.Count++
-			switch r.Sev {
-			case "critical":
-				it.Critical++
-			case "high":
-				it.High++
-			}
 			if sevRank[r.Sev] > sevRank[it.MaxSeverity] {
 				it.MaxSeverity = r.Sev
 			}
@@ -279,8 +275,11 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 				it.DueAt = &d
 			}
 			it.FindingIDs = append(it.FindingIDs, r.ID)
-			seen[r.CVE] = true
+			seen.add(r.CVE, r.Sev)
 		}
+		it.Count = len(seen)
+		it.Critical, it.High = seen.severities()
+		it.tally = seen
 		for c := range seen {
 			it.CVEs = append(it.CVEs, c)
 		}
@@ -376,9 +375,6 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := s.decidedInterventions(ctx, tx, actor, vf, by, base, out); err != nil {
 		return nil, err
 	}
-	for _, it := range out.Items {
-		out.Counts[it.State] += it.Count
-	}
 	rank := map[string]int{InterventionTodo: 0, InterventionReady: 1, InterventionNoFix: 2, InterventionDecided: 3}
 	slices.SortStableFunc(out.Items, func(a, c Intervention) int {
 		if d := rank[a.State] - rank[c.State]; d != 0 {
@@ -404,7 +400,37 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return c.Count - a.Count
 	})
+	out.countOnce()
 	return out, nil
+}
+
+// countOnce riempie Distinct e i totali. Una CVE in due pacchetti può stare in due righe: nei totali conta una
+// volta, nello stato che chiede di più e nella riga più grave.
+func (l *InterventionList) countOnce() {
+	order := make([]*Intervention, len(l.Items))
+	for i := range l.Items {
+		order[i] = &l.Items[i]
+	}
+	rank := map[string]int{InterventionTodo: 0, InterventionNoFix: 1, InterventionReady: 2, InterventionDecided: 3}
+	slices.SortStableFunc(order, func(a, b *Intervention) int {
+		if d := rank[a.State] - rank[b.State]; d != 0 {
+			return d
+		}
+		return sevRank[b.MaxSeverity] - sevRank[a.MaxSeverity]
+	})
+	seen := map[string]bool{}
+	for _, it := range order {
+		if it.tally == nil {
+			it.Distinct = it.Count
+		}
+		for cve := range it.tally {
+			if k := it.ServiceID + "|" + cve; !seen[k] {
+				seen[k] = true
+				it.Distinct++
+			}
+		}
+		l.Counts[it.State] += it.Distinct
+	}
 }
 
 // updateFor è la proposta che aggiorna il pacchetto; quella con la pull request aperta viene prima.
@@ -428,12 +454,12 @@ func (b *boardService) updateFor(pkg string) *InterventionUpdate {
 // codeInterventions: segreti, codice, configurazione, licenze e rilievi a mano, uno per riga.
 func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter, by map[string]*boardService,
 	base func(*boardService, string, string) Intervention, out *InterventionList) error {
-	vf.Category, vf.Stage, vf.Limit = "code", "open", 200
-	l, err := s.ListVulns(ctx, tx, actor, vf)
+	vf.Category, vf.Stage = "code", "open"
+	items, err := s.allVulns(ctx, tx, actor, vf)
 	if err != nil {
 		return err
 	}
-	for _, v := range l.Items {
+	for _, v := range items {
 		b := by[deref(v.ServiceID)]
 		if b == nil {
 			continue
@@ -450,6 +476,22 @@ func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine
 	return nil
 }
 
+// allVulns legge l'elenco pagina per pagina, fino a duemila righe.
+func (s *Service) allVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter) ([]VulnItem, error) {
+	var out []VulnItem
+	for vf.Limit, vf.Offset = 200, 0; vf.Offset < 2000; vf.Offset += 200 {
+		l, err := s.ListVulns(ctx, tx, actor, vf)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, l.Items...)
+		if len(out) >= l.Total {
+			break
+		}
+	}
+	return out, nil
+}
+
 func countSeverity(it *Intervention, sev string) {
 	switch sev {
 	case "critical":
@@ -464,12 +506,12 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 	base func(*boardService, string, string) Intervention, out *InterventionList) error {
 	pos := map[string]int{}
 	for _, stage := range []string{"not_affected", "exception"} {
-		vf.Category, vf.Stage, vf.Limit = "all", stage, 500
-		l, err := s.ListVulns(ctx, tx, actor, vf)
+		vf.Category, vf.Stage = "all", stage
+		items, err := s.allVulns(ctx, tx, actor, vf)
 		if err != nil {
 			return err
 		}
-		for _, v := range l.Items {
+		for _, v := range items {
 			b := by[deref(v.ServiceID)]
 			if b == nil {
 				continue
@@ -488,8 +530,17 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 				out.Items = append(out.Items, it)
 			}
 			it := &out.Items[i]
-			it.Count++
 			it.FindingIDs = append(it.FindingIDs, v.ID)
+			key := v.CVE
+			if v.Category != "vulnerability" {
+				key = v.ID
+			}
+			if it.tally == nil {
+				it.tally = vulnTally{}
+			}
+			it.tally.add(key, v.Severity)
+			it.Count = len(it.tally)
+			it.Critical, it.High = it.tally.severities()
 			if !slices.Contains(it.CVEs, v.CVE) && len(it.CVEs) < 12 {
 				it.CVEs = append(it.CVEs, v.CVE)
 				it.CVECount++
@@ -497,7 +548,6 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 			if sevRank[v.Severity] > sevRank[it.MaxSeverity] {
 				it.MaxSeverity = v.Severity
 			}
-			countSeverity(it, v.Severity)
 		}
 	}
 	// La scadenza di un «non ci riguarda» sta nella dichiarazione.

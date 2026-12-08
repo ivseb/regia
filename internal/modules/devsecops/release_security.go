@@ -118,10 +118,10 @@ func versionScan(ctx context.Context, tx pgx.Tx, serviceID, version string, unti
 			order by r.scanner, r.scanned_at desc
 		)
 		select count(distinct rep.id), max(rep.scanned_at), coalesce(array_agg(distinct rep.scanner) filter (where rep.scanner is not null), '{}'),
-			count(distinct f.id) filter (where f.severity = 'critical'),
-			count(distinct f.id) filter (where f.severity = 'high'),
-			count(distinct f.id) filter (where f.kev),
-			count(distinct f.id) filter (where f.severity in ('critical', 'high') and f.fixed_in is not null and f.fixed_in <> '')
+			`+countSev("critical", "")+`,
+			`+countSev("high", "")+`,
+			`+countVulns(`f.kev`)+`,
+			`+countVulns(`f.severity in ('critical', 'high') and f.fixed_in is not null and f.fixed_in <> ''`)+`
 		from rep
 		left join vuln_report_findings l on l.report_id = rep.id
 		left join findings f on f.id = l.finding_id and `+envOpenCond, serviceID, version, until).

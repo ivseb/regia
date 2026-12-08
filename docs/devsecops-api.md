@@ -194,7 +194,7 @@ Il registro del rilascio in un ambiente (di solito la produzione). Uno per servi
 - `change_provisional`: il numero è provvisorio. La pagina Rilasci lo dice, finché non arriva quello definitivo con il provvisorio in `change_aliases`.
 - `state`: `candidate`, `approved`, `published` (il predefinito) o `withdrawn`. Una versione candidata o approvata non è ancora uscita: si vede nel rilascio che si prepara e non conta nelle metriche.
 - `planned_for`: quando è previsto l'arrivo in produzione.
-- `cves_at_release`: i conteggi al momento del rilascio (altrimenti valgono quelli del primo report della versione).
+- `cves_at_release`: i conteggi al momento del rilascio (altrimenti valgono quelli del primo report della versione). Conta ogni CVE una volta, anche se sta in più pacchetti: è così che conta Regia quando la confronta con oggi.
 - `checks`: gli esiti dei controlli del commit rilasciato (altrimenti l'ultimo esito ricevuto per `commit`).
 
 ```bash

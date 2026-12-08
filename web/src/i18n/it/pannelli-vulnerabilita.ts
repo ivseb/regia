@@ -59,7 +59,7 @@ export default {
   "pannelli.vul.apri_proposta": "Apri la proposta",
   "pannelli.vul.quali": { one: "Quale vulnerabilità", other: "Quali {count} vulnerabilità" },
   "pannelli.vul.mostra_altri": { one: "Mostra un'altra riga", other: "Mostra altre {count} righe" },
-  "pannelli.vul.che_si_conta": "Si contano le vulnerabilità delle versioni che girano. Quelle che un ramo porterebbe si vedono in Sviluppo, quelle di una versione pubblicata e mai installata non si contano.",
+  "pannelli.vul.che_si_conta": "Si contano le vulnerabilità delle versioni che girano, una volta sola anche se stanno in più pacchetti. Quelle che un ramo porterebbe si vedono in Sviluppo, quelle di una versione pubblicata e mai installata non si contano.",
   "pannelli.vul.altro": "Altre viste",
   "pannelli.vul.vai.elenco": "Elenco completo",
   "pannelli.vul.vai.cve": "Cerca una CVE",

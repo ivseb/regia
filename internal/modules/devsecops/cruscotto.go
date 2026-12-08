@@ -312,15 +312,12 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 		return err
 	}
 	rows, err = tx.Query(ctx, `
-		with s as (select * from unnest($1::text[], $2::uuid[]) as s(g, rid)),
-		f as (select distinct s.g, f.id, f.severity, f.kev, coalesce(f.layer, 'app') as layer, coalesce(f.fixed_in, '') <> '' as fixable
-			from s join vuln_report_findings l on l.report_id = s.rid join findings f on f.id = l.finding_id and `+envOpenCond+`)
-		select g, count(*) filter (where severity = 'critical')::int, count(*) filter (where severity = 'high')::int,
-			count(*) filter (where severity = 'medium')::int, count(*) filter (where severity = 'low')::int, count(*) filter (where kev)::int,
-			count(*) filter (where fixable and severity in ('critical', 'high'))::int,
-			count(*) filter (where severity = 'critical' and layer = 'image')::int, count(*) filter (where severity = 'high' and layer = 'image')::int,
-			count(*) filter (where severity = 'critical' and layer <> 'image')::int, count(*) filter (where severity = 'high' and layer <> 'image')::int
-		from f group by g`, setOf, reports)
+		with s as (select * from unnest($1::text[], $2::uuid[]) as s(g, rid))
+		select s.g, `+countSev("critical", "")+`, `+countSev("high", "")+`, `+countSev("medium", "")+`, `+countSev("low", "")+`, `+countVulns("f.kev")+`,
+			`+countVulns("coalesce(f.fixed_in, '') <> '' and f.severity in ('critical', 'high')")+`,
+			`+countSev("critical", "f.layer = 'image'")+`, `+countSev("high", "f.layer = 'image'")+`,
+			`+countSev("critical", "f.layer is distinct from 'image'")+`, `+countSev("high", "f.layer is distinct from 'image'")+`
+		from s join vuln_report_findings l on l.report_id = s.rid join findings f on f.id = l.finding_id and `+envOpenCond+` group by 1`, setOf, reports)
 	if err != nil {
 		return err
 	}

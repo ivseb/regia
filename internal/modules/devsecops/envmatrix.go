@@ -274,10 +274,10 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		rep as (`+envReportsSQL(only)+`),
 		cnt as (
 			select rep.service_id, rep.environment_id, max(rep.scanned_at) as scanned_at,
-				count(distinct f.id) filter (where f.severity = 'critical') as critical,
-				count(distinct f.id) filter (where f.severity = 'high') as high,
-				count(distinct f.id) filter (where f.kev) as kev,
-				count(distinct f.id) filter (where f.severity = 'critical' and f.fixed_in is not null) as fixable
+				`+countSev("critical", "")+` as critical,
+				`+countSev("high", "")+` as high,
+				`+countVulns(`f.kev`)+` as kev,
+				`+countSev("critical", `f.fixed_in is not null`)+` as fixable
 			from rep
 			left join vuln_report_findings l on l.report_id = rep.report_id
 			left join findings f on f.id = l.finding_id and `+envOpenCond+`
@@ -335,8 +335,8 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			order by pub.service_id, vr.scanner, vr.scanned_at desc
 		)
 		select pub.service_id::text, pub.version, pub.released_at, pub.id::text, max(rep.scanned_at),
-			count(distinct f.id) filter (where f.severity = 'critical'), count(distinct f.id) filter (where f.severity = 'high'),
-			count(distinct f.id) filter (where f.kev), count(distinct f.id) filter (where f.severity = 'critical' and f.fixed_in is not null)
+			`+countSev("critical", "")+`, `+countSev("high", "")+`,
+			`+countVulns(`f.kev`)+`, `+countSev("critical", `f.fixed_in is not null`)+`
 		from pub
 		left join rep on rep.service_id = pub.service_id
 		left join vuln_report_findings l on l.report_id = rep.id
@@ -412,7 +412,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			order by r.service_id, r.branch, r.scanned_at desc
 		)
 		select br.service_id::text, br.branch, br.version, br.scanned_at,
-			count(distinct f.id) filter (where f.severity = 'critical'), count(distinct f.id) filter (where f.severity = 'high')
+			`+countSev("critical", "")+`, `+countSev("high", "")+`
 		from br
 		left join vuln_report_findings l on l.report_id = br.id
 		left join findings f on f.id = l.finding_id and `+envOpenCond+`
@@ -604,8 +604,8 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	rows, err := tx.Query(ctx, `
 		with er as (`+envReportsSQL("")+`)
 		select coalesce(f.team_id::text, ''), coalesce(t.name, ''), er.name,
-			count(distinct f.id) filter (where f.severity = 'critical' and `+envOpenCond+`),
-			count(distinct f.id) filter (where f.severity = 'high' and `+envOpenCond+`)
+			`+countSev("critical", envOpenCond)+`,
+			`+countSev("high", envOpenCond)+`
 		`+vulnFrom+`
 		join vuln_report_findings l on l.finding_id = f.id
 		join er on er.report_id = l.report_id
@@ -638,11 +638,11 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	rows, err = tx.Query(ctx, `
 		with er as (`+envReportsSQL("")+`)
 		select er.name,
-			count(distinct f.id) filter (where f.severity = 'critical' and `+envOpenCond+`),
-			count(distinct f.id) filter (where f.severity = 'high' and `+envOpenCond+`),
-			count(distinct f.id) filter (where f.kev and `+envOpenCond+`),
-			count(distinct f.id) filter (where f.severity = 'critical' and f.fixed_in is not null and `+envOpenCond+`),
-			count(distinct f.id) filter (where f.stage = 'exception')
+			`+countSev("critical", envOpenCond)+`,
+			`+countSev("high", envOpenCond)+`,
+			`+countVulns(`f.kev and `+envOpenCond)+`,
+			`+countSev("critical", `f.fixed_in is not null and `+envOpenCond)+`,
+			`+countVulns(`f.stage = 'exception'`)+`
 		`+vulnFrom+`
 		join vuln_report_findings l on l.finding_id = f.id
 		join er on er.report_id = l.report_id

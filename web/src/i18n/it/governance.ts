@@ -1331,6 +1331,7 @@ export default {
   "governance.vulnerabilities.n_cambiate": { one: "{count} cambiata{extra}", other: "{count} cambiate{extra}" },
   "governance.vulnerabilities.n_selezionate": { one: "{count} selezionata", other: "{count} selezionate" },
   "governance.vulnerabilities.n_vulnerabilita": { one: "{count} vulnerabilità", other: "{count} vulnerabilità" },
+  "governance.vulnerabilities.n_righe": ", {n} righe: una per pacchetto",
   "governance.vulnerabilities.nessun_passaggio_e_aperta_dalla": "Nessun passaggio: è aperta dalla prima rilevazione.",
   "governance.vulnerabilities.nessun_rischio_collegato": "nessun rischio collegato",
   "governance.vulnerabilities.nessuna_eccezione_si_chiedono_dall": "Nessuna eccezione. Si chiedono dall'elenco, selezionando le vulnerabilità da accettare.",

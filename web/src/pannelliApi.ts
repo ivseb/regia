@@ -202,6 +202,8 @@ export type Intervento = {
   file: string;
   line: number;
   count: number;
+  /** Quelle non già contate in un'altra riga: si sommano per i totali. */
+  distinct: number;
   critical: number;
   high: number;
   kev: boolean;

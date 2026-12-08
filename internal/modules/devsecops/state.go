@@ -151,20 +151,17 @@ func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.
 			from vuln_reports r join cur on cur.sid = r.service_id and lower(r.version) = lower(cur.v)
 			where r.scanned_at <= $3 order by r.service_id, r.scanner, `+order+`
 		),
-		meta as (select service_id, max(scanned_at) at, array_agg(scanner order by scanner) scanners from rep group by 1),
-		f as (
-			select distinct rep.service_id, f.id, f.severity, coalesce(f.layer, 'app') layer, coalesce(f.fixed_in, '') <> '' fixable
-			from rep join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
-			join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.status not in ('accepted', 'false_positive')
-			  and (not $4::boolean or f.stage in `+openStages+`)
-		)
+		meta as (select service_id, max(scanned_at) at, array_agg(scanner order by scanner) scanners from rep group by 1)
 		select m.service_id::text, m.at, m.scanners,
-		       count(f.id) filter (where f.severity = 'critical'), count(f.id) filter (where f.severity = 'high'),
-		       count(f.id) filter (where f.severity = 'medium'), count(f.id) filter (where f.severity = 'low'),
-		       count(f.id) filter (where f.severity = 'critical' and f.fixable), count(f.id) filter (where f.severity = 'high' and f.fixable),
-		       count(f.id) filter (where f.severity = 'critical' and f.layer = 'image'), count(f.id) filter (where f.severity = 'high' and f.layer = 'image'),
-		       count(f.id) filter (where f.severity = 'critical' and f.layer = 'app'), count(f.id) filter (where f.severity = 'high' and f.layer = 'app')
-		from meta m left join f on f.service_id = m.service_id group by 1, 2, 3`, svcs, versions, at, current)
+		       `+countSev("critical", "")+`, `+countSev("high", "")+`, `+countSev("medium", "")+`, `+countSev("low", "")+`,
+		       `+countSev("critical", "coalesce(f.fixed_in, '') <> ''")+`, `+countSev("high", "coalesce(f.fixed_in, '') <> ''")+`,
+		       `+countSev("critical", "f.layer = 'image'")+`, `+countSev("high", "f.layer = 'image'")+`,
+		       `+countSev("critical", "coalesce(f.layer, 'app') = 'app'")+`, `+countSev("high", "coalesce(f.layer, 'app') = 'app'")+`
+		from meta m join rep on rep.service_id = m.service_id
+		left join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
+		left join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.status not in ('accepted', 'false_positive')
+			and (not $4::boolean or f.stage in `+openStages+`)
+		group by 1, 2, 3`, svcs, versions, at, current)
 	if err != nil {
 		return nil, err
 	}

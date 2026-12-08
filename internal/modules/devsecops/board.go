@@ -557,9 +557,8 @@ func boardCommits(ctx context.Context, tx pgx.Tx, by map[string]*boardService, i
 	return err
 }
 
-const scanAgg = `max(rep.scanned_at), count(distinct f.id) filter (where f.severity = 'critical')::int, count(distinct f.id) filter (where f.severity = 'high')::int,
-	count(distinct f.id) filter (where f.kev)::int,
-	coalesce(array_agg(distinct hashtextextended(f.cve || '|' || lower(coalesce(f.package, '')), 0)) filter (where f.severity in ('critical', 'high')), '{}')`
+var scanAgg = `max(rep.scanned_at), ` + countSev("critical", "") + `, ` + countSev("high", "") + `, ` + countVulns("f.kev") + `,
+	coalesce(array_agg(distinct ` + vulnKey + `) filter (where f.severity in ('critical', 'high')), '{}')`
 
 const scanJoin = ` from rep left join vuln_report_findings l on l.report_id = rep.id left join findings f on f.id = l.finding_id and ` + envOpenCond
 

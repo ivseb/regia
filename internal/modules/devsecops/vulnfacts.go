@@ -40,8 +40,8 @@ func (s *Service) registerVuln(eng *engine.Service) {
 	)
 }
 
-const vulnFactsSQL = `
-	select count(*) filter (where f.due_at < $2), count(*) filter (where f.due_at >= $2 and f.due_at < $2 + $3::int * interval '1 day'),
+var vulnFactsSQL = `
+	select ` + countVulns("f.due_at < $2") + `, ` + countVulns("f.due_at >= $2 and f.due_at < $2 + $3::int * interval '1 day'") + `,
 	       (select count(*) from vuln_exceptions x where x.application_id = any($1::uuid[]) and x.status = 'approved' and x.until >= $2::date)
 	from findings f where f.application_element_id = any($1::uuid[]) and f.stage in ` + openStages + ` and f.due_at is not null`
 

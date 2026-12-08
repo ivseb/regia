@@ -718,7 +718,7 @@ export function VulnerabilitiesPage() {
                   <option value="application">{tr("governance.vulnerabilities.per_applicazione_2")}</option>
                 </Select>
               </label>
-              <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.total }) : ""}</span>
+              <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">{list.data ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.distinct }) + (list.data.total > list.data.distinct ? tr("governance.vulnerabilities.n_righe", { n: list.data.total }) : "") : ""}</span>
             </div>
             <ErrorNote error={list.error} />
             {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}

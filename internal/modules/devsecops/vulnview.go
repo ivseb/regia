@@ -327,6 +327,8 @@ func scanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 type VulnList struct {
 	Items []VulnItem `json:"items"`
 	Total int        `json:"total"`
+	// Distinct: le vulnerabilità diverse. Total è più alto quando una CVE sta in più pacchetti.
+	Distinct int `json:"distinct"`
 }
 
 // ListVulns elenca le vulnerabilità filtrate, le più urgenti prima.
@@ -340,8 +342,8 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	now := s.now()
 	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
-	var total int
-	if err := tx.QueryRow(ctx, "select count(*) "+vulnFrom+" where "+where, args...).Scan(&total); err != nil {
+	var total, distinct int
+	if err := tx.QueryRow(ctx, "select count(*), "+countVulns("")+" "+vulnFrom+" where "+where, args...).Scan(&total, &distinct); err != nil {
 		return nil, err
 	}
 	limit := fl.Limit
@@ -361,7 +363,7 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	out := &VulnList{Items: []VulnItem{}, Total: total}
+	out := &VulnList{Items: []VulnItem{}, Total: total, Distinct: distinct}
 	for rows.Next() {
 		v, err := scanVuln(rows, now)
 		if err != nil {
@@ -681,19 +683,19 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	prodArg := "$" + strconv.Itoa(len(common)+1)
 	openish := fl.openCond()
 
-	err = tx.QueryRow(ctx, `select count(*) filter (where `+openish+`),
-		count(*) filter (where `+openish+` and f.due_at < $1::timestamptz),
-		count(*) filter (where `+openish+` and f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'),
-		count(*) filter (where `+openish+` and f.due_at is null),
-		count(*) filter (where `+openish+` and f.severity = 'critical'),
-		count(*) filter (where `+openish+` and f.severity = 'critical' and f.id::text = any(`+prodArg+`::text[])),
-		count(*) filter (where f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '30 days'),
+	err = tx.QueryRow(ctx, `select `+countVulns(openish)+`,
+		`+countVulns(openish+` and f.due_at < $1::timestamptz`)+`,
+		`+countVulns(openish+` and f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
+		`+countVulns(openish+` and f.due_at is null`)+`,
+		`+countVulns(openish+` and f.severity = 'critical'`)+`,
+		`+countVulns(openish+` and f.severity = 'critical' and f.id::text = any(`+prodArg+`::text[])`)+`,
+		`+countVulns(`f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '30 days'`)+`,
 		avg(extract(epoch from (f.closed_at - f.first_seen)) / 86400) filter (where f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '90 days'),
 		avg(extract(epoch from ($1::timestamptz - f.first_seen)) / 86400) filter (where `+openish+`),
-		count(*) filter (where `+openish+` and f.kev),
-		count(*) filter (where `+openish+` and f.application_element_id is not null and a.owner_team_id is null),
-		count(*) filter (where `+openish+` and f.statement_id is null),
-		count(*) filter (where f.stage = 'not_affected')
+		`+countVulns(openish+` and f.kev`)+`,
+		`+countVulns(openish+` and f.application_element_id is not null and a.owner_team_id is null`)+`,
+		`+countVulns(openish+` and f.statement_id is null`)+`,
+		`+countVulns(`f.stage = 'not_affected'`)+`
 		`+vulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
 		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays,
 			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected)
@@ -704,9 +706,9 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	flTP := fl
 	flTP.Origin = "third_party"
 	whereTP, argsTP := flTP.where(3, actor.MemberID, true, now, pol.SoonDays)
-	if err := tx.QueryRow(ctx, `select count(*) filter (where `+openish+`),
-		count(*) filter (where `+openish+` and f.severity = 'critical'),
-		count(*) filter (where `+openish+` and f.severity = 'high')
+	if err := tx.QueryRow(ctx, `select `+countVulns(openish)+`,
+		`+countVulns(openish+` and f.severity = 'critical'`)+`,
+		`+countVulns(openish+` and f.severity = 'high'`)+`
 		`+vulnFrom+` where `+whereTP+` and $1::timestamptz is not null and $2::int is not null`, append([]any{now, pol.SoonDays}, argsTP...)...).
 		Scan(&d.ThirdParty.Open, &d.ThirdParty.Critical, &d.ThirdParty.High); err != nil {
 		return nil, err
@@ -725,11 +727,11 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 	// Età delle vulnerabilità da correggere per gravità.
 	rows, err := tx.Query(ctx, `select f.severity,
-		count(*) filter (where $1::timestamptz - f.first_seen < interval '8 days'),
-		count(*) filter (where $1::timestamptz - f.first_seen >= interval '8 days' and $1::timestamptz - f.first_seen < interval '31 days'),
-		count(*) filter (where $1::timestamptz - f.first_seen >= interval '31 days' and $1::timestamptz - f.first_seen < interval '91 days'),
-		count(*) filter (where $1::timestamptz - f.first_seen >= interval '91 days'),
-		count(*) filter (where f.due_at < $1::timestamptz), count(*)
+		`+countVulns(`$1::timestamptz - f.first_seen < interval '8 days'`)+`,
+		`+countVulns(`$1::timestamptz - f.first_seen >= interval '8 days' and $1::timestamptz - f.first_seen < interval '31 days'`)+`,
+		`+countVulns(`$1::timestamptz - f.first_seen >= interval '31 days' and $1::timestamptz - f.first_seen < interval '91 days'`)+`,
+		`+countVulns(`$1::timestamptz - f.first_seen >= interval '91 days'`)+`,
+		`+countVulns(`f.due_at < $1::timestamptz`)+`, `+countVulns("")+`
 		`+vulnFrom+` where `+where+` and `+openish+` and $2::int is not null group by 1`, common...)
 	if err != nil {
 		return nil, err
@@ -755,9 +757,9 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// Per team e per applicazione.
 	group := func(sel, from, groupBy, order string, limit int) ([]GroupRow, error) {
 		rows, err := tx.Query(ctx, `select `+sel+`,
-			count(*), count(*) filter (where f.due_at < $1::timestamptz),
-			count(*) filter (where f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'),
-			count(*) filter (where f.severity in ('critical','high')),
+			`+countVulns("")+`, `+countVulns(`f.due_at < $1::timestamptz`)+`,
+			`+countVulns(`f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
+			`+countVulns(`f.severity in ('critical','high')`)+`,
 			coalesce(max(extract(epoch from ($1::timestamptz - f.due_at)) / 86400) filter (where f.due_at < $1::timestamptz), 0)::int
 			`+from+` where `+where+` and `+openish+` group by `+groupBy+` order by `+order+` limit `+strconv.Itoa(limit), common...)
 		if err != nil {
@@ -830,10 +832,10 @@ func (s *Service) VulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 	// Andamento delle ultime dodici settimane.
 	trows, err := tx.Query(ctx, `select w.t,
-		count(*) filter (where f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t)),
-		count(*) filter (where f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t) and f.due_at < w.t),
-		count(*) filter (where f.first_seen > w.t - interval '7 days' and f.first_seen <= w.t),
-		count(*) filter (where f.closed_at > w.t - interval '7 days' and f.closed_at <= w.t)
+		`+countVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t)`)+`,
+		`+countVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t) and f.due_at < w.t`)+`,
+		`+countVulns(`f.first_seen > w.t - interval '7 days' and f.first_seen <= w.t`)+`,
+		`+countVulns(`f.closed_at > w.t - interval '7 days' and f.closed_at <= w.t`)+`
 		from generate_series($1::timestamptz - interval '77 days', $1::timestamptz, interval '7 days') w(t)
 		left join lateral (select f.* `+vulnFrom+` where `+where+` and $2::int is not null) f on true
 		group by w.t order by w.t`, common...)

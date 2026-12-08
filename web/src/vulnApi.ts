@@ -398,7 +398,7 @@ function qs(f: Record<string, string | number | boolean | undefined>): string {
 
 export const vulnApi = {
   dashboard: (f: Filters) => call<Dashboard>("GET", `/devsecops/vuln/dashboard${qs(f)}`),
-  items: (f: Filters) => call<{ items: Item[]; total: number }>("GET", `/devsecops/vuln/items${qs(f)}`),
+  items: (f: Filters) => call<{ items: Item[]; total: number; distinct: number }>("GET", `/devsecops/vuln/items${qs(f)}`),
   item: (id: string) => call<Detail>("GET", `/devsecops/vuln/items/${q(id)}`),
   bulk: (b: BulkBody) => call<BulkResult>("POST", "/devsecops/vuln/bulk", b),
   exceptions: (status = "") => call<{ items: Exception[] }>("GET", `/devsecops/vuln/exceptions${status ? `?status=${q(status)}` : ""}`),

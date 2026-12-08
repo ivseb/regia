@@ -369,9 +369,9 @@ func (s *Service) previewTotals(ctx context.Context, tx pgx.Tx, p VulnPolicy) (m
 	args := p.dueArgs("", s.now())
 	args = append(args, p.SoonDays)
 	rows, err := tx.Query(ctx, dueCalc+`
-		select severity, crit, count(*), count(*) filter (where due_at is null),
-		       count(*) filter (where due_at < $8), count(*) filter (where due_at >= $8 and due_at < $8 + $9::int * interval '1 day')
-		from due where severity <> 'info' group by 1, 2`, args...)
+		select d.severity, d.crit, `+countVulns("")+`, `+countVulns("d.due_at is null")+`,
+		       `+countVulns("d.due_at < $8")+`, `+countVulns("d.due_at >= $8 and d.due_at < $8 + $9::int * interval '1 day'")+`
+		from due d join findings f on f.id = d.id where d.severity <> 'info' group by 1, 2`, args...)
 	if err != nil {
 		return nil, PreviewTotals{}, err
 	}
@@ -426,7 +426,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 	// Per applicazione: scadute con la politica proposta e con quella attuale.
 	args := in.dueArgs("", s.now())
 	rows, err := tx.Query(ctx, dueCalc+`
-		select e.ref, e.title, count(*) filter (where d.due_at < $8)
+		select e.ref, e.title, `+countVulns("d.due_at < $8")+`
 		from due d join findings f on f.id = d.id
 		join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -443,7 +443,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	for i := range out.Apps {
-		err := tx.QueryRow(ctx, `select count(*) from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
+		err := tx.QueryRow(ctx, `select `+countVulns("")+` from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where f.stage in `+openStages+findingNotArchived+` and f.due_at < $2 and e.id = element_ref_id($1)`, out.Apps[i].Key, s.now()).Scan(&out.Apps[i].Now)
 		if err != nil {

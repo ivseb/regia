@@ -1330,6 +1330,7 @@ export default {
   "governance.vulnerabilities.n_cambiate": { one: "{count} changed{extra}", other: "{count} changed{extra}" },
   "governance.vulnerabilities.n_selezionate": { one: "{count} selected", other: "{count} selected" },
   "governance.vulnerabilities.n_vulnerabilita": { one: "{count} vulnerability", other: "{count} vulnerabilities" },
+  "governance.vulnerabilities.n_righe": ", {n} rows: one per package",
   "governance.vulnerabilities.nessun_passaggio_e_aperta_dalla": "No steps: it has been open since the first detection.",
   "governance.vulnerabilities.nessun_rischio_collegato": "no linked risk",
   "governance.vulnerabilities.nessuna_eccezione_si_chiedono_dall": "No exceptions. You request them from the list, by selecting the vulnerabilities to accept.",

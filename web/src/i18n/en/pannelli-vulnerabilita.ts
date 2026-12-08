@@ -59,7 +59,7 @@ export default {
   "pannelli.vul.apri_proposta": "Open the proposal",
   "pannelli.vul.quali": { one: "Which vulnerability", other: "Which {count} vulnerabilities" },
   "pannelli.vul.mostra_altri": { one: "Show one more row", other: "Show {count} more rows" },
-  "pannelli.vul.che_si_conta": "The vulnerabilities counted are those of running versions. Those a branch would bring are in Development; those of a version published but never installed are not counted.",
+  "pannelli.vul.che_si_conta": "The vulnerabilities counted are those of running versions, once each even when they sit in several packages. Those a branch would bring are in Development; those of a version published but never installed are not counted.",
   "pannelli.vul.altro": "Other views",
   "pannelli.vul.vai.elenco": "Full list",
   "pannelli.vul.vai.cve": "Look up a CVE",

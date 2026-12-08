@@ -228,12 +228,12 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	where += " and " + fl.openCond()
 
 	if err := tx.QueryRow(ctx, `select
-		count(*) filter (where f.severity = 'critical'), count(*) filter (where f.severity = 'high'),
-		count(*) filter (where f.severity = 'medium'), count(*) filter (where f.severity = 'low'), count(*) filter (where f.kev),
-		count(*) filter (where `+tpFixed+` and f.severity = 'critical'), count(*) filter (where `+tpFixed+` and f.severity = 'high'),
-		count(*) filter (where `+tpFixed+` and f.severity not in ('critical','high')),
-		count(*) filter (where not `+tpFixed+` and f.severity = 'critical'), count(*) filter (where not `+tpFixed+` and f.severity = 'high'),
-		count(*) filter (where not `+tpFixed+` and f.severity not in ('critical','high'))
+		`+countSev("critical", "")+`, `+countSev("high", "")+`,
+		`+countSev("medium", "")+`, `+countSev("low", "")+`, `+countVulns("f.kev")+`,
+		`+countSev("critical", tpFixed)+`, `+countSev("high", tpFixed)+`,
+		`+countSev("other", tpFixed)+`,
+		greatest(0, `+countSev("critical", "")+` - `+countSev("critical", tpFixed)+`), greatest(0, `+countSev("high", "")+` - `+countSev("high", tpFixed)+`),
+		greatest(0, `+countSev("other", "")+` - `+countSev("other", tpFixed)+`)
 		`+vulnFrom+` where `+where, args...).
 		Scan(&out.Totals.Critical, &out.Totals.High, &out.Totals.Medium, &out.Totals.Low, &out.Totals.KEV,
 			&out.Fix.WithFix.Critical, &out.Fix.WithFix.High, &out.Fix.WithFix.Other,
@@ -243,8 +243,8 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 
 	// I gruppi «dove sta».
 	rows, err = tx.Query(ctx, `select `+tpKind+`, `+tpSub+`,
-		count(*) filter (where f.severity = 'critical'), count(*) filter (where f.severity = 'high'),
-		count(*) filter (where f.severity not in ('critical','high')), count(*) filter (where f.kev), count(*) filter (where `+tpFixed+`)
+		`+countSev("critical", "")+`, `+countSev("high", "")+`,
+		`+countSev("other", "")+`, `+countVulns("f.kev")+`, `+countVulns(tpFixed)+`
 		`+tpFrom+` where `+where+` group by 1, 2`, args...)
 	if err != nil {
 		return nil, err

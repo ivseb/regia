@@ -1,8 +1,14 @@
 # Vulnerabilità: dal triage al rilascio
 
-Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità vale una volta per servizio e componente, qualunque scanner l'abbia trovata, e ha una scadenza che dipende dalla gravità e dalla criticità dell'applicazione, ed è più corta se il servizio ha un'installazione esposta su Internet (le regole sono in **Configurazione → Regole delle vulnerabilità**).
+Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità ha una riga per servizio e componente, qualunque scanner l'abbia trovata, e una scadenza che dipende dalla gravità e dalla criticità dell'applicazione, ed è più corta se il servizio ha un'installazione esposta su Internet (le regole sono in **Configurazione → Regole delle vulnerabilità**).
 
 Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (correzioni giudicate) → **farlo fare al CI** (azioni consentite) → **tenere le dipendenze in ordine** (Renovate) → **la stessa CVE su tanti servizi** (campagne). Per mettere in condizione un parco di applicazioni c'è [Prepara le vulnerabilità](prepara-vulnerabilita.md).
+
+## Come si contano
+
+La stessa CVE nello stesso servizio conta una volta, anche se sta in più pacchetti. Se gli scanner le danno gravità diverse vale la peggiore. Vale per tutti i numeri di Regia: pannelli, cruscotto, rilasci, interventi e soglie del gate. In due servizi diversi conta due volte, perché va corretta in tutti e due. Segreti, codice, configurazione e licenze contano uno per uno.
+
+L'**elenco completo** ha una riga per pacchetto, perché è il pacchetto che si aggiorna: in cima dice quante sono le vulnerabilità e quante le righe. Una CVE risulta chiusa quando non resta in nessun pacchetto.
 
 ## Le viste
 

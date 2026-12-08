@@ -156,9 +156,9 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
   const importanti = delleApp.filter((i) => i.state === "ready" || GRAVE.has(i.max_severity) || CODICE.has(i.kind) || i.kev || i.critical + i.high > 0);
   const items = search.tutte ? delleApp : importanti;
-  const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.count, 0);
+  const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
   const stati = STATI.filter((s) => n(s) > 0);
-  const totale = items.reduce((a, i) => a + i.count, 0);
+  const totale = items.reduce((a, i) => a + i.distinct, 0);
   const daFare = items.filter((i) => i.state === "todo").length;
   const minori = delleApp.length - importanti.length;
   return (

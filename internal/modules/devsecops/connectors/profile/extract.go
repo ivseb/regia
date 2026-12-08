@@ -586,20 +586,38 @@ func dedupVulns(in []contract.Vulnerability) []contract.Vulnerability {
 	return out
 }
 
-// Summarize conta le vulnerabilità per severità; correggibile = c'è una versione corretta.
+// Summarize conta le vulnerabilità per severità, una volta sola ogni CVE anche se sta in più pacchetti: vale la
+// severità peggiore. Correggibile = in quella severità c'è almeno una versione corretta.
 func Summarize(vs []contract.Vulnerability) contract.VulnSummary {
-	var s contract.VulnSummary
+	rank := map[string]int{"low": 1, "medium": 2, "high": 3, "critical": 4}
+	type worst struct {
+		sev string
+		fix bool
+	}
+	by := map[string]*worst{}
 	for _, v := range vs {
-		fix := v.FixedIn != ""
-		switch v.Severity {
+		k := v.ID
+		if k == "" {
+			k = "\x00" + v.Package + "\x00" + v.Version
+		}
+		w := by[k]
+		if w == nil || rank[v.Severity] > rank[w.sev] {
+			w = &worst{sev: v.Severity}
+			by[k] = w
+		}
+		w.fix = w.fix || v.Severity == w.sev && v.FixedIn != ""
+	}
+	var s contract.VulnSummary
+	for _, w := range by {
+		switch w.sev {
 		case "critical":
 			s.Critical++
-			if fix {
+			if w.fix {
 				s.FixableCritical++
 			}
 		case "high":
 			s.High++
-			if fix {
+			if w.fix {
 				s.FixableHigh++
 			}
 		case "medium":
