@@ -41,6 +41,7 @@ type boardService struct {
 	lastScanned string                // l'ultima versione analizzata senza dire il ramo
 	anyRun      bool                  // almeno un controllo ricevuto negli ultimi 90 giorni
 	Unreleased  int                   // commit del ramo principale dopo l'ultima versione pubblicata
+	Pending     int                   // come Unreleased, ma conta come uscito anche ciò che si installa senza pubblicarlo
 	LastCommit  *time.Time
 }
 
@@ -517,21 +518,26 @@ func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*
 	return nil
 }
 
-// boardCommits conta i commit del ramo principale dopo l'ultima versione pubblicata.
+// boardCommits conta i commit del ramo principale dopo l'ultima versione pubblicata, e dopo l'ultima uscita: chi
+// installa a ogni commit spesso non pubblica rilasci, e i suoi commit sono usciti lo stesso.
 func boardCommits(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `select c.service_id::text, max(c.committed_at), count(*) filter (where c.committed_at > l.at)::int
+	rows, err := tx.Query(ctx, `select c.service_id::text, max(c.committed_at), count(*) filter (where c.committed_at > l.at)::int, count(*) filter (where c.committed_at > greatest(l.at, i.at))::int
 		from service_commits c
 		left join (select service_id, max(released_at) as at from releases where service_id = any($1::uuid[]) and withdrawn_at is null group by 1) l on l.service_id = c.service_id
+		left join (select d.service_id, max(d.started_at) as at from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and not e.temporary
+			where d.service_id = any($1::uuid[]) and d.status = 'succeeded'
+			  and not exists (select 1 from releases r where r.tenant_id = d.tenant_id and r.service_id = d.service_id and lower(r.version) = lower(d.version))
+			group by 1) i on i.service_id = c.service_id
 		where c.service_id = any($1::uuid[]) group by 1`, ids)
 	if err != nil {
 		return err
 	}
 	var sid string
 	var last *time.Time
-	var n int
-	_, err = pgx.ForEachRow(rows, []any{&sid, &last, &n}, func() error {
+	var n, pending int
+	_, err = pgx.ForEachRow(rows, []any{&sid, &last, &n, &pending}, func() error {
 		at := *last
-		by[sid].Unreleased, by[sid].LastCommit = n, &at
+		by[sid].Unreleased, by[sid].Pending, by[sid].LastCommit = n, pending, &at
 		return nil
 	})
 	return err

@@ -3,6 +3,7 @@ package devsecops
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -37,7 +38,7 @@ type DevBranch struct {
 	Pipeline    Pipeline   `json:"pipeline"`
 	Vulns       BranchDiff `json:"vulns"`
 	// Runs: dove gira una versione uscita da questo ramo. Released e Unreleased valgono per il ramo principale:
-	// l'ultima versione pubblicata e quanti commit sono arrivati dopo.
+	// l'ultima versione pubblicata e quanti commit non sono ancora usciti (né pubblicati né installati).
 	Runs       []BranchRun `json:"runs"`
 	Released   string      `json:"released"`
 	ReleasedAt *time.Time  `json:"released_at"`
@@ -69,6 +70,9 @@ func addTemporary(service string, rows []DevBranch, temps []TemporaryEnv) {
 	}
 }
 
+// describedCommit è il commit in fondo alle versioni di «git describe»: 1.4.0-12-g3f2a9bc.
+var describedCommit = regexp.MustCompile(`-g([0-9a-f]{7,40})$`)
+
 // branchRuns: dove gira il ramo. Un ramo secondario si riconosce dal commit o dall'ambiente che alimenta; tutto ciò
 // che non viene da un ramo secondario è uscito dal principale.
 func (b *boardService) branchRuns(x *boardBranch) []BranchRun {
@@ -78,6 +82,9 @@ func (b *boardService) branchRuns(x *boardBranch) []BranchRun {
 	}
 	def := b.defaultBranch()
 	for _, r := range b.Running {
+		if m := describedCommit.FindStringSubmatch(r.Version); r.Commit == "" && m != nil {
+			r.Commit = m[1]
+		}
 		mine := feeds(x, r)
 		if x == def && !mine {
 			mine = !slices.ContainsFunc(b.Branches, func(y boardBranch) bool {
@@ -277,7 +284,7 @@ func (b *boardService) devBranches(now time.Time, days int) (rows []DevBranch, c
 			Default: x.Default, Lasting: x.lasting(), Environment: x.Environment, Ahead: x.Ahead, Behind: x.Behind, URL: x.URL, OpenedAt: x.OpenedAt, LastAt: x.LastAt.UTC(),
 			Pipeline: x.Pipeline, Vulns: d, Attention: b.attention(x, d, now), Runs: b.branchRuns(x)}
 		if x.Default {
-			r.Updates, r.Unreleased = len(b.Updates), b.Unreleased
+			r.Updates, r.Unreleased = len(b.Updates), b.Pending
 			if l := b.lastRelease(); l != nil {
 				at := l.At.UTC()
 				r.Released, r.ReleasedAt = l.Version, &at

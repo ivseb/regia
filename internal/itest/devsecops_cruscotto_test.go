@@ -10,12 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"regia/internal/api"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/risk"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -33,9 +36,10 @@ func TestDevsecopsCruscotto(t *testing.T) {
 	}
 	eng := engine.New()
 	ap := approval.Register(eng)
+	dso := devsecops.Register(eng, nil)
 	apiSrv := api.New(api.Options{
 		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
-		Risk: risk.Register(eng, ap), Devsecops: devsecops.Register(eng, nil),
+		Risk: risk.Register(eng, ap), Devsecops: dso,
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
 	})
@@ -85,7 +89,17 @@ func TestDevsecopsCruscotto(t *testing.T) {
 	scan("bottega-api", "BOT", "1.1.0", 2.09)
 	scan("bottega-api", "BOT", "1.1.0", 2.05, b, c)
 	// L'altra applicazione dello stesso asset gira e nessuno l'ha mai analizzata.
-	deploy("magazzino", "MAG", "prod", "3.0.0", 5)
+	const sha4 = "4444444444444444444444444444444444444444"
+	deploy("magazzino", "MAG", "prod", "3.0.0-4-g4444444", 5)
+	push("magazzino", "MAG", "branches", map[string]any{"items": []any{map[string]any{"ref": "main", "kind": "branch", "state": "open", "default": true, "commit": sha4, "at": at(6)}}})
+	// Il registro dei commit lo riempiono i connettori.
+	if err := tenant.Apply(context.Background(), d, slug, func(tx pgx.Tx, member string) error {
+		_, err := dso.IngestCommitLog(context.Background(), tx, engine.Actor{MemberID: member, Permissions: []string{"*"}}, contract.Service{Name: "magazzino"}, []contract.Commit{
+			{SHA: sha4, Message: "Scaffali", At: time.Now().AddDate(0, 0, -6)}, {SHA: strings.Repeat("5", 40), Message: "Corsie", At: time.Now().AddDate(0, 0, -1)}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	push("bottega-api", "BOT", "branches", map[string]any{"items": []any{
 		map[string]any{"ref": "main", "kind": "branch", "state": "open", "default": true, "commit": sha2, "at": at(2.2)},
 		map[string]any{"ref": "lavoro", "kind": "branch", "state": "open", "commit": "3333333333333333333333333333333333333333", "at": at(1)}}})
@@ -128,7 +142,7 @@ func TestDevsecopsCruscotto(t *testing.T) {
 	if m := by["magazzino prod"]; m["today"] != nil || m["at_release"] != nil || m["scanned_at"] != nil || m["series"].([]any)[30] != nil || len(m["assets"].([]any)) != 1 {
 		t.Fatalf("mai analizzata non vuol dire pulita: %s", jsonString(m))
 	}
-	if r := out["releases"].([]any); len(r) != 3 || r[1].(map[string]any)["version"] != "3.0.0" || r[1].(map[string]any)["release_id"] != "" {
+	if r := out["releases"].([]any); len(r) != 3 || r[1].(map[string]any)["version"] != "3.0.0-4-g4444444" || r[1].(map[string]any)["release_id"] != "" {
 		t.Fatalf("arrivi, anche senza rilascio: %s", jsonString(r))
 	}
 
@@ -139,6 +153,11 @@ func TestDevsecopsCruscotto(t *testing.T) {
 	admin.do("GET", "/api/v1/devsecops/dashboard?days=12", nil, http.StatusUnprocessableEntity)
 	admin.do("GET", "/api/v1/devsecops/dashboard?days=tanti", nil, http.StatusUnprocessableEntity)
 
+	// Chi installa senza pubblicare: i commit di prima dell'installazione sono usciti, quelli di dopo no.
+	mag := admin.do("GET", "/api/v1/devsecops/journeys?application="+by["magazzino prod"]["application_ref"].(string), nil, http.StatusOK)["items"].([]any)[0].(map[string]any)["branches"].([]any)[0].(map[string]any)
+	if n(mag, "unreleased") != 1 || mag["runs"].([]any)[0].(map[string]any)["exact"] != true {
+		t.Fatalf("installata senza rilascio: %s", jsonString(mag))
+	}
 	push("bottega-api", "BOT", "deployments", map[string]any{"environment": "prova-lavoro", "version": "1.2.0-pr1", "status": "succeeded", "temporary": true, "branch": "lavoro", "at": at(0.1)})
 
 	// I rami: il principale è in collaudo col suo ultimo commit e in produzione con una versione precedente.
