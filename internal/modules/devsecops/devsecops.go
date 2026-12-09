@@ -65,6 +65,8 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 		engine.FactInfo{Key: "ultimo_rilascio_giorni", Name: "Giorni dall'ultimo rilascio in produzione", Kind: "number", Example: "12"},
 		engine.FactInfo{Key: "servizi", Name: "Servizi (repository) dell'applicazione", Kind: "number", Example: "3"},
 		engine.FactInfo{Key: "servizi_fuori_pipeline", Name: "Servizi non ancora sulla pipeline", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "tappe_in_ritardo", Name: "Tappe dei piani di rimedio in ritardo", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "ratifica_negata", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
 		engine.FactInfo{Key: "runtime_fuori_supporto", Name: "Runtime fuori supporto in produzione", Kind: "bool", Values: []string{"sì", "no"}},
 	)
 	s.registerDoraFacts(eng, architecture.AppType)

@@ -156,6 +156,7 @@ export function Describe({ n }: { n: Notification }) {
     case "approval":
       if (ev === "withdrawn" || ev === "reminder" || ev === "overdue" || ev === "escalation")
         return R(`approval.${ev}`, { stage: str(p.stage), reason: str(p.reason), due: str(p.due), waiting: str(p.waiting) });
+      if (ev === "ratified" || ev === "not_ratified") return <Rich k={`deroghe.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
       return R("approval", { stage: str(p.stage) });
     case "referent":
       if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
@@ -370,6 +371,8 @@ export function Describe({ n }: { n: Notification }) {
         case "vuln_exception_approved":
         case "vuln_exception_expiring":
           return R(`vuln.${ev}`, { exception: str(p.exception), until: str(p.until) });
+        case "vuln_plan_step_late":
+          return <Rich k="deroghe.notif.stepLate" params={{ exception: str(p.exception), step: Number(p.step) || 0, due: str(p.due) }} slots={{ key }} />;
         case "vuln_exception_rejected":
         case "vuln_exception_expired":
           return R(`vuln.${ev}`, { exception: str(p.exception) });

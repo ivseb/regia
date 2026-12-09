@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/deadlines"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 )
@@ -247,13 +248,16 @@ type exceptionRow struct {
 	NoticeSentAt      *time.Time
 	CreatedAt         time.Time
 	Phase, PhaseCat   string
+	WaiverClassID     *string
+	RenewalOf         *string
+	RenewalCount      int
 }
 
 const selectException = `
 	select x.element_id::text, e.ref, e.title, x.requirement_id::text, re.ref, re.title,
 	       coalesce(x.request_id::text, x.project_id::text, ''), x.impact_ids::text[], x.reason, x.risk_level, x.risk_score, x.compensating, x.expires_on, x.stage,
 	       x.approval_request_id::text, x.requested_by::text, m.display_name, x.approved_at, x.closed_at, x.notice_sent_at, x.created_at,
-	       coalesce(o.name, ''), coalesce(o.category, '')
+	       coalesce(o.name, ''), coalesce(o.category, ''), x.waiver_class_id::text, x.renewal_of::text, x.renewal_count
 	from ext_exception x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -266,7 +270,7 @@ func scanException(row pgx.Row) (*exceptionRow, error) {
 	x := &exceptionRow{}
 	err := row.Scan(&x.ID, &x.Key, &x.Title, &x.RequirementID, &x.RequirementKey, &x.RequirementTitle, &x.RequestID, &x.ImpactIDs,
 		&x.Reason, &x.RiskLevel, &x.RiskScore, &x.Compensating, &x.ExpiresOn, &x.Stage, &x.ApprovalRequestID, &x.RequestedBy,
-		&x.RequestedByName, &x.ApprovedAt, &x.ClosedAt, &x.NoticeSentAt, &x.CreatedAt, &x.Phase, &x.PhaseCat)
+		&x.RequestedByName, &x.ApprovedAt, &x.ClosedAt, &x.NoticeSentAt, &x.CreatedAt, &x.Phase, &x.PhaseCat, &x.WaiverClassID, &x.RenewalOf, &x.RenewalCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -353,7 +357,8 @@ type ExceptionInput struct {
 	Submit       *bool    `json:"submit"` // default: si chiede subito l'approvazione
 }
 
-func (s *Service) validateException(st *Settings, in *ExceptionInput) (time.Time, *RiskLevel, error) {
+// maxDays è la durata massima: quella della classe, se la deroga ne ha una, altrimenti quella delle impostazioni.
+func (s *Service) validateException(st *Settings, in *ExceptionInput, maxDays int) (time.Time, *RiskLevel, error) {
 	in.Reason, in.Compensating = strings.TrimSpace(in.Reason), strings.TrimSpace(in.Compensating)
 	if in.Reason == "" || len(in.Reason) > 10000 {
 		return time.Time{}, nil, engine.TooLong("reason", 10000, "la motivazione è obbligatoria (massimo 10000 caratteri)")
@@ -377,8 +382,8 @@ func (s *Service) validateException(st *Settings, in *ExceptionInput) (time.Time
 	if !exp.After(today) {
 		return time.Time{}, nil, engine.InvalidCode("validation.requirements.expires_future", "expires_on", "la scadenza deve essere futura")
 	}
-	if exp.After(today.AddDate(0, 0, st.MaxExceptionDays)) {
-		return time.Time{}, nil, engine.InvalidParams("validation.requirements.waiver_max_days", "expires_on", map[string]any{"max": st.MaxExceptionDays}, "una deroga dura al massimo %d giorni", st.MaxExceptionDays)
+	if exp.After(today.AddDate(0, 0, maxDays)) {
+		return time.Time{}, nil, engine.InvalidParams("validation.requirements.waiver_max_days", "expires_on", map[string]any{"max": maxDays}, "una deroga dura al massimo %d giorni", maxDays)
 	}
 	return exp, lvl, nil
 }
@@ -400,7 +405,11 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	exp, lvl, err := s.validateException(st, &in)
+	class, err := s.assignClass(ctx, tx, st, in.RiskLevel, 0)
+	if err != nil {
+		return nil, err
+	}
+	exp, lvl, err := s.validateException(st, &in, classMaxDays(st, class))
 	if err != nil {
 		return nil, err
 	}
@@ -450,9 +459,40 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if len(in.Impacts) > 0 && len(impacts) != len(slices.Compact(slices.Sorted(slices.Values(in.Impacts)))) {
 		return nil, engine.InvalidCode("validation.requirements.waiver_not_cells", "impacts", "alcuni impatti non sono celle del requisito")
 	}
+	ex, err := s.createException(ctx, tx, actor, el, impacts, in, exp, lvl, class, "", 0)
+	if err != nil {
+		return nil, err
+	}
+	return s.submitNew(ctx, tx, actor, ex, in.Submit)
+}
+
+// assignClass assegna la classe a una deroga nuova (o a un rinnovo, con il numero del rinnovo): la prima la cui
+// condizione è vera per il livello di rischio indicato. Nil se non ci sono classi o nessuna vale.
+func (s *Service) assignClass(ctx context.Context, tx pgx.Tx, st *Settings, riskKey string, renewal int) (*deadlines.Class, error) {
+	if st.level(riskKey) == nil {
+		return nil, nil // il livello non valido lo segnala la validazione
+	}
+	return deadlines.Assign(ctx, tx, deadlines.Case{Tipo: deadlines.TipoRequisito, LivelloRischio: riskKey, Rinnovo: renewal})
+}
+
+func classMaxDays(st *Settings, c *deadlines.Class) int {
+	if c != nil {
+		return c.MaxDays
+	}
+	return st.MaxExceptionDays
+}
+
+// createException scrive l'elemento deroga con i suoi ruoli e la prima storia, senza chiedere l'approvazione.
+// renewalOf è la deroga che si rinnova (vuoto per una deroga nuova), renewals quante volte la catena è già stata rinnovata.
+func (s *Service) createException(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, impacts []string, in ExceptionInput,
+	exp time.Time, lvl *RiskLevel, class *deadlines.Class, renewalOf string, renewals int) (*engine.Element, error) {
 	info, err := loadInfo(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
+	}
+	var classID *string
+	if class != nil {
+		classID = &class.ID
 	}
 	title := "Deroga · " + info.Title
 	if len(title) > 500 {
@@ -466,8 +506,10 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	// Una deroga su un requisito di progetto o di work package senza richiesta d'origine ha il progetto al
 	// posto della richiesta (ext_exception.request_id può essere vuoto, project_id no in quel caso).
 	if _, err := tx.Exec(ctx, `insert into ext_exception (tenant_id, element_id, requirement_id, request_id, project_id, impact_ids, reason, risk_level, risk_score,
-		compensating, expires_on, requested_by) values (app_tenant(), $1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $11)`,
-		ex.ID, el.ID, nullable(info.RequestID), nullable(deref(info.ProjectID)), impacts, in.Reason, lvl.Key, lvl.Score, in.Compensating, exp, nullable(actor.MemberID)); err != nil {
+		compensating, expires_on, requested_by, waiver_class_id, renewal_of, renewal_count)
+		values (app_tenant(), $1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+		ex.ID, el.ID, nullable(info.RequestID), nullable(deref(info.ProjectID)), impacts, in.Reason, lvl.Key, lvl.Score, in.Compensating, exp, nullable(actor.MemberID),
+		classID, nullable(renewalOf), renewals); err != nil {
 		return nil, err
 	}
 	// Ruoli: chi chiede; responsabile e verificatori del requisito; lo sponsor della
@@ -489,15 +531,32 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if ex, err = s.eng.StartProcess(ctx, tx, actor, ex); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "exception", "requested",
-		map[string]any{"exception": ex.Key, "risk": lvl.Name, "expires_on": exp.Format(time.DateOnly)}, nil); err != nil {
+	act, event := "requested", "exception.create"
+	if renewalOf != "" {
+		act, event = "renewal_requested", "exception.renew"
+	}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "exception", act,
+		map[string]any{"exception": ex.Key, "risk": lvl.Name, "expires_on": exp.Format(time.DateOnly), "renewal": renewals}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "exception.create", ExceptionType, ex.ID, map[string]any{"requirement": el.ID,
-		"impacts": impacts, "risk": lvl.Key, "expires_on": exp.Format(time.DateOnly)}); err != nil {
+	if err := audited(ctx, tx, actor, event, ExceptionType, ex.ID, map[string]any{"requirement": el.ID,
+		"impacts": impacts, "risk": lvl.Key, "expires_on": exp.Format(time.DateOnly), "renewal_of": renewalOf, "renewal_count": renewals,
+		"class": classKey(class)}); err != nil {
 		return nil, err
 	}
-	if in.Submit == nil || *in.Submit {
+	return ex, nil
+}
+
+func classKey(c *deadlines.Class) string {
+	if c == nil {
+		return ""
+	}
+	return c.Key
+}
+
+// submitNew chiede l'approvazione della deroga appena creata (salvo submit=false) e ne restituisce la vista.
+func (s *Service) submitNew(ctx context.Context, tx pgx.Tx, actor engine.Actor, ex *engine.Element, submit *bool) (*ExceptionView, error) {
+	if submit == nil || *submit {
 		phase, err := s.phaseFor(ctx, tx, ex, ActionException, "submitted")
 		if err != nil {
 			return nil, err
@@ -568,7 +627,11 @@ func (s *Service) UpdateException(ctx context.Context, tx pgx.Tx, actor engine.A
 			*p.dst = *p.src
 		}
 	}
-	exp, lvl, err := s.validateException(st, &ei)
+	class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+	if err != nil {
+		return nil, err
+	}
+	exp, lvl, err := s.validateException(st, &ei, classMaxDays(st, class))
 	if err != nil {
 		return nil, err
 	}
@@ -607,6 +670,12 @@ type ExceptionView struct {
 	ClosedAt       *time.Time      `json:"closed_at"`
 	Settings       *Settings       `json:"settings"`
 	Can            map[string]bool `json:"can"`
+	// Classe di deroga assegnata, rinnovi usati e massimi (nil: nessun massimo), la deroga rinnovata e quella che la rinnova.
+	Class        *deadlines.Class `json:"class"`
+	RenewalCount int              `json:"renewal_count"`
+	MaxRenewals  *int             `json:"max_renewals"`
+	RenewalOf    *string          `json:"renewal_of"`
+	RenewedBy    *string          `json:"renewed_by"`
 }
 
 // ExceptionView restituisce la deroga.
@@ -634,7 +703,20 @@ func (s *Service) ExceptionView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	return &ExceptionView{Element: el, Key: x.Key, RequirementKey: x.RequirementKey, RequirementTtl: x.RequirementTitle, Impacts: keys,
+	class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+	if err != nil {
+		return nil, err
+	}
+	var renewedBy, renewalOf *string
+	if err := tx.QueryRow(ctx, `select (select e.ref from ext_exception n join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id
+		where n.renewal_of = $1 order by n.created_at desc limit 1), (select e.ref from elements e where e.id::text = $2)`, el.ID, deref(x.RenewalOf)).Scan(&renewedBy, &renewalOf); err != nil {
+		return nil, err
+	}
+	var maxR *int
+	if class != nil {
+		maxR = &class.MaxRenewals
+	}
+	return &ExceptionView{Class: class, RenewalCount: x.RenewalCount, MaxRenewals: maxR, RenewalOf: renewalOf, RenewedBy: renewedBy, Element: el, Key: x.Key, RequirementKey: x.RequirementKey, RequirementTtl: x.RequirementTitle, Impacts: keys,
 		Reason: x.Reason, RiskLevel: x.RiskLevel, RiskName: riskName(st, x.RiskLevel), RiskScore: x.RiskScore, Compensating: x.Compensating,
 		ExpiresOn: x.ExpiresOn.Format(time.DateOnly), DaysLeft: int(x.ExpiresOn.Sub(s.today()).Hours() / 24), Stage: x.Stage, Phase: x.Phase,
 		RequestedBy: x.RequestedByName, ApprovedAt: x.ApprovedAt, ClosedAt: x.ClosedAt, Settings: st,
@@ -657,6 +739,11 @@ func (s *Service) exceptionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 	f.Set("punteggio_rischio", x.RiskScore)
 	f.Set("scadenza", x.ExpiresOn)
 	f.Set("giorni_alla_scadenza", int(x.ExpiresOn.Sub(s.today()).Hours()/24))
+	denied, err := deadlines.RatificaNegata(ctx, tx, el.ID)
+	if err != nil {
+		return err
+	}
+	f.Set("ratifica_negata", denied)
 	return nil
 }
 
@@ -694,8 +781,9 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 			return "", engine.InvalidParams("validation.requirements.risk_level_gone", "risk_level", map[string]any{"level": x.RiskLevel}, "il livello di rischio %q non è più configurato: aggiornalo", x.RiskLevel)
 		}
 		var overlap bool
+		// Il rinnovo si sovrappone di proposito alla deroga che rinnova, che vale finché lui non è deciso.
 		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_exception where requirement_id = $1 and element_id <> $2 and impact_ids && $3::uuid[]
-			and (stage = 'pending' or (stage = 'approved' and expires_on >= $4)))`, x.RequirementID, el.ID, x.ImpactIDs, s.today()).Scan(&overlap); err != nil {
+			and element_id is distinct from $5::uuid and (stage = 'pending' or (stage = 'approved' and expires_on >= $4)))`, x.RequirementID, el.ID, x.ImpactIDs, s.today(), nullable(deref(x.RenewalOf))).Scan(&overlap); err != nil {
 			return "", err
 		}
 		if overlap {
@@ -705,7 +793,12 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 			return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
 		}
 		score := lvl.Score
-		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectException, PolicyException, "Deroga", approval.Facts{Risk: &score})
+		class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+		if err != nil {
+			return "", err
+		}
+		cs := deadlines.Case{Tipo: deadlines.TipoRequisito, LivelloRischio: x.RiskLevel, Rinnovo: x.RenewalCount}
+		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectException, PolicyException, "Deroga", approval.Facts{Risk: &score, Extra: cs.Extra(class)})
 		if err != nil {
 			return "", err
 		}
@@ -724,6 +817,13 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 		if _, err := tx.Exec(ctx, `update applicability set progress = 'waived', exception_id = $2, updated_at = now()
 			where requirement_element_id = $1 and target_element_id = any($3::uuid[]) and progress <> 'verified'`, x.RequirementID, el.ID, x.ImpactIDs); err != nil {
 			return "", err
+		}
+		if x.RenewalOf != nil {
+			// La deroga rinnovata ha fatto il suo tempo: le celle sono già passate alla nuova.
+			if _, err := tx.Exec(ctx, `update ext_exception set stage = 'renewed', closed_at = coalesce(closed_at, now())
+				where element_id = $1 and stage in ('approved', 'expired')`, *x.RenewalOf); err != nil {
+				return "", err
+			}
 		}
 		if err := s.syncPhase(ctx, tx, actor, x.RequirementID); err != nil {
 			return "", err
@@ -827,6 +927,123 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 // ---------------------------------------------------------------------------
+// Rinnovo
+
+// RenewInput chiede il rinnovo di una deroga approvata (o scaduta da poco).
+type RenewInput struct {
+	Reason       string  `json:"reason"`
+	ExpiresOn    string  `json:"expires_on"`
+	Compensating *string `json:"compensating"`
+	RiskLevel    *string `json:"risk_level"`
+	Submit       *bool   `json:"submit"`
+}
+
+// RenewException rinnova una deroga: ne crea una nuova (renewal_of, rinnovi + 1) sulle stesse celle, con la sua
+// motivazione e la sua scadenza, e ne chiede l'approvazione secondo la classe. La vecchia resta in vigore finché la
+// nuova non è decisa; approvata, passa a «rinnovata». Si rinnova dentro il preavviso o a scadenza passata da non più
+// di 30 giorni, fino al numero di rinnovi che la classe ammette.
+func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in RenewInput) (*ExceptionView, error) {
+	old, err := s.eng.Get(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	if old.TypeKey != ExceptionType {
+		return nil, engine.ErrNotFound
+	}
+	x, err := loadException(ctx, tx, old.ID, true)
+	if err != nil {
+		return nil, err
+	}
+	if x.Stage != "approved" && x.Stage != "expired" {
+		return nil, engine.InvalidCode("validation.waivers.renew_stage", "stage", "si rinnova una deroga in vigore o scaduta da poco")
+	}
+	req, err := s.resolve(ctx, tx, actor, x.RequirementKey)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := engine.HasRole(ctx, tx, req.ID, actor.MemberID, []string{RoleOwner})
+	if err != nil {
+		return nil, err
+	}
+	requester, err := engine.HasRole(ctx, tx, old.ID, actor.MemberID, []string{RoleRequester})
+	if err != nil {
+		return nil, err
+	}
+	if !owner && !requester && !actor.Has(rbac.ElementWrite) {
+		return nil, engine.ErrForbidden
+	}
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+	if err != nil {
+		return nil, err
+	}
+	if class == nil {
+		// Una deroga di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
+		if class, err = s.assignClass(ctx, tx, st, x.RiskLevel, x.RenewalCount+1); err != nil {
+			return nil, err
+		}
+	}
+	notice := st.ExpiryNoticeDays
+	var maxR *int
+	if class != nil {
+		notice, maxR = class.NoticeDays, &class.MaxRenewals
+	}
+	if maxR != nil && x.RenewalCount >= *maxR {
+		return nil, engine.InvalidParams("validation.waivers.max_renewals", "renewal", map[string]any{"max": *maxR, "used": x.RenewalCount},
+			"questa classe ammette %d rinnovi: %d già usati", *maxR, x.RenewalCount)
+	}
+	left := int(x.ExpiresOn.Sub(s.today()).Hours() / 24)
+	if !deadlines.CanRenew(left, notice, x.RenewalCount, maxR) {
+		return nil, engine.InvalidParams("validation.waivers.renew_window", "stage", map[string]any{"notice": notice, "grace": deadlines.RenewGrace},
+			"si rinnova negli ultimi %d giorni di validità o fino a %d giorni dopo la scadenza", notice, deadlines.RenewGrace)
+	}
+	var pending bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from ext_exception where renewal_of = $1 and stage in ('draft', 'pending'))`, old.ID).Scan(&pending); err != nil {
+		return nil, err
+	}
+	if pending {
+		return nil, engine.InvalidCode("validation.waivers.renew_pending", "stage", "c'è già un rinnovo in corso per questa deroga")
+	}
+	ei := ExceptionInput{Reason: in.Reason, RiskLevel: x.RiskLevel, ExpiresOn: in.ExpiresOn, Compensating: x.Compensating, Submit: in.Submit}
+	if in.RiskLevel != nil {
+		ei.RiskLevel = *in.RiskLevel
+	}
+	if in.Compensating != nil {
+		ei.Compensating = *in.Compensating
+	}
+	maxDays := classMaxDays(st, class)
+	exp, lvl, err := s.validateException(st, &ei, maxDays)
+	if err != nil {
+		return nil, err
+	}
+	// Le celle della deroga che non sono già verificate.
+	rows, err := tx.Query(ctx, `select target_element_id::text from applicability where requirement_element_id = $1
+		and target_element_id = any($2::uuid[]) and progress <> 'verified'`, x.RequirementID, x.ImpactIDs)
+	if err != nil {
+		return nil, err
+	}
+	impacts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	if len(impacts) == 0 {
+		return nil, engine.InvalidCode("validation.requirements.waiver_no_cells", "impacts", "nessuna cella del requisito da coprire con una deroga")
+	}
+	ex, err := s.createException(ctx, tx, actor, req, impacts, ei, exp, lvl, class, old.ID, x.RenewalCount+1)
+	if err != nil {
+		return nil, err
+	}
+	if err := engine.AddActivity(ctx, tx, old.ID, actor.MemberID, "exception", "renewed_by",
+		map[string]any{"exception": ex.Key, "expires_on": exp.Format(time.DateOnly)}, nil); err != nil {
+		return nil, err
+	}
+	return s.submitNew(ctx, tx, actor, ex, ei.Submit)
+}
+
+// ---------------------------------------------------------------------------
 // Scadenze
 
 // ExpiryReport conta gli avvisi e le scadenze di un giro del job.
@@ -897,8 +1114,9 @@ func (s *Service) CheckExpiryTenant(ctx context.Context, tx pgx.Tx) (ExpiryRepor
 		return rep, err
 	}
 	today := s.today()
-	rows, err := tx.Query(ctx, selectException+` where x.stage = 'approved' and (x.expires_on < $1 or (x.notice_sent_at is null and x.expires_on <= $2))
-		order by x.expires_on for update of x skip locked`, today, today.AddDate(0, 0, st.ExpiryNoticeDays))
+	rows, err := tx.Query(ctx, selectException+` where x.stage = 'approved' and (x.expires_on < $1 or (x.notice_sent_at is null
+		and x.expires_on <= $1::date + coalesce((select wc.notice_days from waiver_classes wc where wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id), $2::int)))
+		order by x.expires_on for update of x skip locked`, today, st.ExpiryNoticeDays)
 	if err != nil {
 		return rep, err
 	}

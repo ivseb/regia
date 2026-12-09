@@ -82,3 +82,15 @@ A volte un'approvazione si blocca: lo sponsor ha lasciato l'azienda, l'organo no
 Il passo esce da «Da fare» di chi lo aveva ed entra in quello della persona scelta. Se tocca a lei adesso, riceve subito un avviso; se il passo viene dopo, l'avviso arriva quando sarà il suo turno. Sotto il passo resta la riga «Riassegnato da … a … il …» con chi l'ha fatto e il motivo; lo registrano anche la storia della richiesta e il registro delle attività.
 
 Le decisioni già prese e gli altri passi non cambiano. Non si può affidare il passo a un utente del solo portale, né, quando vale la separazione dei compiti, a chi ha chiesto l'approvazione.
+
+## Ratifica in seduta di una decisione presa fuori seduta
+
+Un organo può decidere anche fuori dalle sedute: la presidente approva una richiesta urgente da «Da fare», senza aspettare la riunione. Se l'organo vuole che queste decisioni passino comunque dal verbale, nella pagina dell'organo si accende **Ratifica in seduta delle decisioni prese fuori seduta**.
+
+- **Che cosa torna in seduta.** Solo le decisioni prese da quando l'impostazione è accesa. Spegnerla e riaccenderla non riporta indietro quelle di prima.
+- **Dove si vedono.** Nella pagina dell'organo, nell'elenco «Da ratificare»: per ogni elemento il numero della deroga o della richiesta, chi ha deciso, quando e con quale commento.
+- **Ratificata o non ratificata.** In seduta si registra l'esito. La decisione presa fuori seduta **non si annulla** in nessuno dei due casi: la richiesta resta com'è. Se non è ratificata, l'elemento riporta il fatto `ratifica_negata`, che si può usare in «Chi approva» e nelle condizioni (per esempio per far rivalutare la deroga a un altro organo).
+- **Che cosa lascia.** Un'attività sull'elemento, un avviso a chi aveva chiesto e una riga nel registro delle attività.
+- **Ripetere non fa danni.** Registrare due volte lo stesso esito non cambia nulla.
+
+L'ordine del giorno della seduta si arricchisce da solo con le decisioni da ratificare quando la funzione delle sedute è attiva sull'istanza.

@@ -84,6 +84,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     me?.active_tenant?.committees || has("tenant.admin")
       ? { to: "/governance", label: tr("ondata.compiti.nav.committees"), solo: true, match: "/governance" }
       : { to: "/governance", label: tr("shell.nav.governance") },
+    // Scadenze di deroghe, eccezioni e piani di rimedio (la coda la filtra il database per chi guarda).
+    { to: "/scadenze", label: tr("deroghe.nav.scadenze") },
     // Budget e costi (piano, passi 11 e 12): solo per finanza e PMO.
     ...(has("finance.read") ? [{ to: "/finanza", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico (replica/budget.md): l'albero dei budget; ciò che si vede lo decide il database.
@@ -169,6 +171,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("requirements.admin") || managesAny(me, "requirements") ? [{ to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") }] : []),
     // Chi approva: per chi è responsabile di un iter (gli altri la trovano dall'indice o dalla pagina del processo).
     ...(managesAny(me, "approvals") ? [{ to: "/configurazione/chi-approva", label: tr("responsabili.chiApprova.title") }] : []),
+    // Classi di deroga: chi amministra l'istanza, i processi o DevSecOps.
+    ...(has("tenant.admin", "process.admin") || dsoAdmin ? [{ to: "/configurazione/deroghe", label: tr("deroghe.nav.classi") }] : []),
     // Modifiche da approvare (quattro occhi): chi gestisce una parte della configurazione o amministra.
     ...(isAdmin || has("process.admin", "requirements.admin", "devsecops.admin", "risk.admin", "grc.admin", "finance.write") || (me?.active_tenant?.config ?? []).length > 0
       ? [{ to: "/configurazione/modifiche", label: tr("configurazione.quattroOcchi.title") }]

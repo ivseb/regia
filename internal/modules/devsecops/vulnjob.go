@@ -28,6 +28,7 @@ type VulnReport struct {
 	Findings          int `json:"findings"`
 	NoRecipients      int `json:"no_recipients"`
 	StatementsEnded   int `json:"statements_ended"`
+	LateSteps         int `json:"late_steps"`
 }
 
 func (r *VulnReport) add(o VulnReport) {
@@ -38,10 +39,11 @@ func (r *VulnReport) add(o VulnReport) {
 	r.Findings += o.Findings
 	r.NoRecipients += o.NoRecipients
 	r.StatementsEnded += o.StatementsEnded
+	r.LateSteps += o.LateSteps
 }
 
 func (r VulnReport) total() int {
-	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded
+	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps
 }
 
 // RunVulnerabilities esegue il job a intervalli finché ctx non è chiuso.
@@ -55,7 +57,7 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 			log.Warn("scadenze e escalation delle vulnerabilità", "errore", err)
 		} else if rep.total() > 0 {
 			log.Info("scadenze e escalation delle vulnerabilità", "ricalcolate", rep.Recomputed, "eccezioni_scadute", rep.ExpiredExceptions,
-				"avvisi_eccezioni", rep.ExceptionNotices, "notifiche", rep.Notifications, "vulnerabilita", rep.Findings, "senza_destinatari", rep.NoRecipients, "triage_scaduti", rep.StatementsEnded)
+				"avvisi_eccezioni", rep.ExceptionNotices, "notifiche", rep.Notifications, "vulnerabilita", rep.Findings, "senza_destinatari", rep.NoRecipients, "triage_scaduti", rep.StatementsEnded, "tappe_in_ritardo", rep.LateSteps)
 		}
 	}
 	if err := s.RealignUndeployed(ctx, d); err != nil {
@@ -147,6 +149,10 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 		return rep, err
 	}
 	if rep.ExpiredExceptions, rep.ExceptionNotices, err = s.ExpireExceptions(ctx, tx, pol); err != nil {
+		return rep, err
+	}
+	// Tappe dei piani di rimedio scadute e non fatte: un avviso al responsabile, una volta per tappa.
+	if rep.LateSteps, err = s.NoticeLateSteps(ctx, tx); err != nil {
 		return rep, err
 	}
 	// Dichiarazioni di triage scadute: i finding tornano da correggere (e ne ricalcola le scadenze).

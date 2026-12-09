@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/continuity"
+	"regia/internal/modules/deadlines"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/projects"
@@ -485,7 +486,33 @@ func (s *Server) todoDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				Late: b.Status == "overdue"})
 		}
 	}
-	return out, nil
+	return append(out, s.todoWaivers(ctx, tx, actor)...), nil
+}
+
+// todoWaivers: deroghe, eccezioni e piani nella finestra di rinnovo (o scaduti da poco), e tappe dei piani da fare,
+// per chi può rinnovare o segnare la tappa (deroghe.go, coda delle scadenze).
+func (s *Server) todoWaivers(ctx context.Context, tx pgx.Tx, actor engine.Actor) []todoItem {
+	q, err := deadlines.List(ctx, tx, actor, deadlines.Filter{Today: s.req.Now()})
+	if err != nil {
+		return nil
+	}
+	var out []todoItem
+	for _, it := range q.Items {
+		can := actor.Has(rbac.ElementWrite)
+		switch {
+		case it.Kind == deadlines.KindTappa:
+			can = can || (it.OwnerID != "" && it.OwnerID == actor.MemberID)
+		case slices.Contains(it.Actions, deadlines.ActionRenew):
+		default:
+			continue
+		}
+		if !can {
+			continue
+		}
+		out = append(out, todoItem{Kind: "waiver", ID: it.ID, Key: it.Key, Title: it.Object, Context: it.Class, ContextKey: it.Kind, State: it.Status,
+			Due: it.DueOn, Late: it.DaysLeft < 0, Note: it.Body})
+	}
+	return out
 }
 
 // ---------------------------------------------------------------------

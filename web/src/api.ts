@@ -940,6 +940,8 @@ export type GovBody = {
   /** Ordine del giorno composto da Regia e quanti elementi a campione a ogni seduta. */
   auto_agenda?: boolean;
   sample_size?: number;
+  /** Le decisioni prese fuori seduta tornano in seduta per la ratifica. */
+  ratify_offsession?: boolean;
   archived: boolean;
   members: BodyMember[];
   groups: { group_id: string; name: string; voting: boolean; members: number }[];
@@ -959,6 +961,7 @@ export type BodyInput = {
   /** Ordine del giorno composto da Regia e campione a ogni seduta (cab/). */
   auto_agenda?: boolean;
   sample_size?: number;
+  ratify_offsession?: boolean;
   archived?: boolean;
   members: { member_id: string; voting?: boolean }[];
   groups?: { group_id: string; voting?: boolean }[];

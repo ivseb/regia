@@ -152,6 +152,8 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
       return <Link to="/documenti/$key" params={{ key: it.key ?? it.id }} className={className}>{children}</Link>;
     case "coverage":
       return <Link to="/configurazione/persone" search={{ tab: "compiti" }} className={className}>{children}</Link>;
+    case "waiver":
+      return <Link to="/scadenze" className={className}>{children}</Link>;
     default:
       return it.key ? <Link to="/e/$key" params={{ key: it.key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
   }
@@ -301,6 +303,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return open("dafare.s.approveBia");
     case "coverage":
       return open("chifacosa.todo.open");
+    case "waiver":
+      return open("deroghe.todo.open");
     case "reading":
       return open("dafare.s.read");
     case "budget":

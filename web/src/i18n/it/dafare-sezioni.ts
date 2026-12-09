@@ -36,6 +36,7 @@ export default {
   "dafare.s.kind.notification": "Notifica all'autorità",
   "dafare.s.kind.breach": "Violazione dei dati personali",
   "dafare.s.kind.audit": "Richiesta dell'auditor",
+  "dafare.s.kind.waiver": "Scadenza di una deroga",
   "dafare.s.kind.evidence": "Evidenza da validare",
   "dafare.s.kind.document": "Documento in revisione",
   "dafare.s.kind.bia": "BIA da approvare",

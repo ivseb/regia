@@ -568,6 +568,8 @@ func (s *Server) Handler() http.Handler {
 	s.reportRoutes(mux)
 	// Requisiti, matrice, verifica, deroghe e gate di rilascio (piano, passi 5 e 6; requirements.go).
 	s.requirementsRoutes(mux)
+	// Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda delle scadenze (deroghe.go).
+	s.derogheRoutes(mux)
 	// Linguaggio di query: autocompletamento e campi (piano, passo 16; query.go).
 	mux.HandleFunc("GET /api/v1/query/suggest", inTenant(s.querySuggest))
 	mux.HandleFunc("GET /api/v1/query/fields", inTenant(s.queryFields))

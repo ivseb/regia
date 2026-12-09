@@ -781,6 +781,11 @@ const PortalCatalogConfig = lazyRouteComponent(() => import("./pages/PortalCatal
 const portalCatalogConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/portale", component: PortalCatalogConfig });
 const ChiApprovaPage = lazyRouteComponent(() => import("./pages/chiApprova/ChiApprovaPage"), "ChiApprovaPage");
 const chiApprovaPageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/chi-approva", component: ChiApprovaPage });
+// Deroghe ed eccezioni uniformi: classi (configurazione) e coda delle scadenze.
+const DerogheClassiPage = lazyRouteComponent(() => import("./pages/DerogheClassi"), "DerogheClassiPage");
+const derogheClassiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/deroghe", component: DerogheClassiPage });
+const ScadenzePage = lazyRouteComponent(() => import("./pages/Scadenze"), "ScadenzePage");
+const scadenzeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scadenze", component: ScadenzePage });
 // Quattro occhi: modifiche sensibili in attesa di una seconda approvazione.
 const ModifichePage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModifichePage");
 const ModificaPage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModificaPage");
@@ -788,7 +793,7 @@ const modificheRoute = createRoute({ getParentRoute: () => rootRoute, path: "/co
 const modificaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche/$id", component: ModificaPage });
 const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/AvvisiOrg"), "AvvisiOrganizzazione");
 const avvisiOrgRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avvisi", component: AvvisiOrganizzazione });
-const progressRoutes = [modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, portalFirmaRoute, progressConfigRoute, portalCatalogConfigRoute];
+const progressRoutes = [derogheClassiRoute, scadenzeRoute, modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, portalFirmaRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");
