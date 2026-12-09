@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
@@ -115,7 +116,7 @@ function Checks({ refKey }: { refKey: string }) {
           <li key={r.id} className="flex flex-col gap-1 border border-rule p-2" data-testid="change-check">
             <span className="text-[13px]">{r.item}</span>
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <Select
                 className="field w-auto"
                 aria-label={t("change.checkOutcome", { item: r.item })}
                 disabled={!checks.can_edit}
@@ -125,7 +126,7 @@ function Checks({ refKey }: { refKey: string }) {
                 {OUTCOMES.map((o) => (
                   <option key={o} value={o}>{t(`change.outcome.${o}`)}</option>
                 ))}
-              </select>
+              </Select>
               <input
                 className="field min-w-[12rem] flex-1"
                 aria-label={t("change.checkNote", { item: r.item })}
