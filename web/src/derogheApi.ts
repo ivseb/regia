@@ -36,7 +36,7 @@ export type WaiverClassInput = {
   archived?: boolean | null;
 };
 
-export type DeadlineKind = "deroga" | "eccezione" | "piano_rimedio" | "tappa" | "override" | "pentest";
+export type DeadlineKind = "deroga" | "eccezione" | "piano_rimedio" | "tappa" | "override_gate" | "pentest";
 export type DeadlineStatus = "in_vigore" | "scaduta" | "da_fare" | "in_ritardo";
 export type DeadlineAction = "renew" | "revoke" | "step_done" | "open";
 

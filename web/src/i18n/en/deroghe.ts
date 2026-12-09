@@ -18,6 +18,7 @@ export default {
   "deroghe.kind.piano_rimedio": "Remediation plan",
   "deroghe.kind.tappa": "Plan step",
   "deroghe.kind.override": "Gate waiver",
+  "deroghe.kind.override_gate": "Gate override",
   "deroghe.kind.pentest": "Security test",
   "deroghe.kind.requisito": "Requirement",
   "deroghe.kind.vulnerabilita": "Vulnerability",

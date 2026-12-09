@@ -12,7 +12,7 @@ import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
 import { derogheApi, type DeadlineItem, type DeadlineKind } from "../derogheApi";
 
-const KINDS: DeadlineKind[] = ["deroga", "eccezione", "piano_rimedio", "tappa", "override", "pentest"];
+const KINDS: DeadlineKind[] = ["deroga", "eccezione", "piano_rimedio", "tappa", "override_gate", "pentest"];
 const STATUSES = ["in_vigore", "scaduta", "da_fare", "in_ritardo"] as const;
 const WINDOWS = [30, 60, 90, 180];
 
@@ -158,7 +158,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
   const run = useMutation({
     mutationFn: () => {
       if (mode === "step") return derogheApi.stepDone(it.id, text);
-      if (mode === "revoke") return it.kind === "override" ? derogheApi.revokeOverride(it.id) : derogheApi.revokeVuln(it.id, text);
+      if (mode === "revoke") return it.kind === "override_gate" ? derogheApi.revokeOverride(it.id) : derogheApi.revokeVuln(it.id, text);
       if (it.kind === "deroga") return derogheApi.renewRequirement(it.key, { reason: text, expires_on: until });
       return derogheApi.renewVuln(it.id, { reason: text, until });
     },
@@ -169,7 +169,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
     },
   });
   const needsDate = mode === "renew";
-  const ok = (mode === "step" || (mode === "revoke" && it.kind === "override") || text.trim().length > 0) && (!needsDate || until !== "");
+  const ok = (mode === "step" || (mode === "revoke" && it.kind === "override_gate") || text.trim().length > 0) && (!needsDate || until !== "");
   return (
     <form
       className="flex min-w-0 flex-col gap-3 border-l-2 border-accent pl-3"
@@ -181,7 +181,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
     >
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t(`deroghe.scadenze.p.${mode}`)}</span>
-        <textarea className="field min-h-20" value={text} onChange={(e) => setText(e.target.value)} required={mode !== "step" && !(mode === "revoke" && it.kind === "override")} />
+        <textarea className="field min-h-20" value={text} onChange={(e) => setText(e.target.value)} required={mode !== "step" && !(mode === "revoke" && it.kind === "override_gate")} />
       </label>
       {needsDate && (
         <label className="flex min-w-0 flex-col gap-1 sm:max-w-xs">

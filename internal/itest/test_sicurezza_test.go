@@ -352,6 +352,18 @@ func TestTestSicurezza(t *testing.T) {
 	if x := dueFE(); x == nil || x["status"] != "scaduto" {
 		t.Fatalf("test concluso 14 mesi fa: %v", x)
 	}
+	// La stessa scadenza è nella coda unica (Scadenze), in ritardo, e si apre sull'applicazione.
+	queueFE := func() map[string]any {
+		for _, it := range list(admin.do("GET", "/api/v1/deadlines?kind=pentest", nil, http.StatusOK)["items"]) {
+			if obj(it)["application"] == obj(dueFE()["application"])["key"] {
+				return obj(it)
+			}
+		}
+		return nil
+	}
+	if x := queueFE(); x == nil || x["status"] != "in_ritardo" || x["ref"] != x["application"] || x["class_key"] != "pentest" {
+		t.Fatalf("pentest scaduto nella coda delle scadenze: %v", x)
+	}
 	if g := gate("FE", map[string]any{"block_on": []string{"critical"}}, http.StatusOK); g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "è scaduto") {
 		t.Fatalf("gate con il test scaduto: %v", g)
 	}
@@ -362,5 +374,8 @@ func TestTestSicurezza(t *testing.T) {
 	admin.do("POST", "/api/v1/security-tests/book", map[string]any{"application": "FE", "kind": "pentest"}, http.StatusUnprocessableEntity)
 	if x := dueFE(); x == nil || x["booked"] == nil {
 		t.Fatalf("scadenza con il test prenotato: %v", x)
+	}
+	if x := queueFE(); x == nil || x["ref"] != booked["key"] {
+		t.Fatalf("nella coda la scadenza si apre sul test prenotato: %v", x)
 	}
 }

@@ -80,6 +80,7 @@ func Register(eng *engine.Service, req *requirements.Service, dso *devsecops.Ser
 	eng.Facts(AppType, s.appFacts)
 	eng.Facts(ProjType, s.projectFacts)
 	describeFacts(eng)
+	s.registerDeadlines()
 	eng.Guard(CheckChecklist, s.guardChecklist)
 	eng.Guard(CheckOutcome, s.guardOutcome)
 	eng.Action(ActionStage, s.actionStage, func(_ context.Context, _ pgx.Tx, a engine.Action) ([]string, error) {
