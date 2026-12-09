@@ -142,7 +142,7 @@ export default {
   "errors.validation.grc.item_is_group": "{ref} raggruppa altre voci: collega le voci sotto.",
   "errors.validation.grc.item_kind_invalid": "Tipo di voce non ammesso: scegli tra {kinds}.",
   "errors.validation.grc.item_parent_order": "Il padre «{parent}» di {ref} deve comparire prima.",
-  "errors.validation.grc.item_ref_invalid": "Il riferimento «{ref}» non è valido (da 1 a 64 caratteri, senza «:»).",
+  "errors.validation.grc.item_ref_invalid": "Il riferimento «{ref}» non è valido (da 1 a 64 caratteri, non comincia con «:»).",
   "errors.validation.grc.item_ref_repeated": "Il riferimento «{ref}» è ripetuto.",
   "errors.validation.grc.item_summary_too_long": "La sintesi di {ref} è troppo lunga (massimo 2000 caratteri).",
   "errors.validation.grc.item_title_required": "Il titolo è obbligatorio per {ref} (massimo 300 caratteri).",

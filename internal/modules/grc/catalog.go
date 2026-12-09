@@ -63,7 +63,7 @@ type CatalogItem struct {
 
 var (
 	keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
-	refRe = regexp.MustCompile(`^[^\s:][^:]{0,63}$`)
+	refRe = regexp.MustCompile(`^[^\s:][^\r\n]{0,63}$`)
 )
 
 var frameworkKinds = []string{"regulation", "directive", "standard", "guideline", "internal"}
@@ -132,7 +132,7 @@ func (c *CatalogFile) Validate() error {
 		p := fmt.Sprintf("items[%d]", i)
 		it.Ref, it.Parent, it.Title = strings.TrimSpace(it.Ref), strings.TrimSpace(it.Parent), strings.TrimSpace(it.Title)
 		if !refRe.MatchString(it.Ref) {
-			return engine.InvalidParams("validation.grc.item_ref_invalid", p+".ref", map[string]any{"ref": it.Ref}, "riferimento %q non valido (1-64 caratteri, senza «:»)", it.Ref)
+			return engine.InvalidParams("validation.grc.item_ref_invalid", p+".ref", map[string]any{"ref": it.Ref}, "riferimento %q non valido (1-64 caratteri, non comincia con «:»)", it.Ref)
 		}
 		if _, dup := seen[it.Ref]; dup {
 			return engine.InvalidParams("validation.grc.item_ref_repeated", p+".ref", map[string]any{"ref": it.Ref}, "riferimento %q ripetuto", it.Ref)

@@ -330,8 +330,8 @@ func (d *Definition) Validate() []Problem {
 		}
 		if t := strings.TrimSpace(r.Text); t == "" {
 			errf(rp+".text", "il testo della prescrizione o del requisito è obbligatorio")
-		} else if len(t) > 2000 {
-			errf(rp+".text", "testo troppo lungo (massimo 2000 caratteri)")
+		} else if len(t) > 10000 {
+			errf(rp+".text", "testo troppo lungo (massimo 10000 caratteri)")
 		}
 	}
 	if sc := d.Scoring; sc != nil {

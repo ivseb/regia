@@ -1033,8 +1033,8 @@ func (s *Service) AddPrescription(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	text := strings.TrimSpace(deref(in.Text))
-	if text == "" || len(text) > 2000 {
-		return nil, engine.TooLong("text", 2000, "testo della prescrizione obbligatorio (massimo 2000 caratteri)")
+	if text == "" || len(text) > 10000 {
+		return nil, engine.TooLong("text", 10000, "testo della prescrizione obbligatorio (massimo 10000 caratteri)")
 	}
 	if _, err := tx.Exec(ctx, `insert into review_prescriptions (tenant_id, id, review_id, source, text, category, status, created_by, decided_by, decided_at)
 		values (app_tenant(), $1, $2, 'manual', $3, $4, 'accepted', $5, $5, now())`,
@@ -1057,8 +1057,8 @@ func (s *Service) UpdatePrescription(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, engine.InvalidValue("status", "stato non ammesso (proposed, accepted, rejected)")
 	}
 	if in.Text != nil {
-		if t := strings.TrimSpace(*in.Text); t == "" || len(t) > 2000 {
-			return nil, engine.TooLong("text", 2000, "testo della prescrizione obbligatorio (massimo 2000 caratteri)")
+		if t := strings.TrimSpace(*in.Text); t == "" || len(t) > 10000 {
+			return nil, engine.TooLong("text", 10000, "testo della prescrizione obbligatorio (massimo 10000 caratteri)")
 		}
 	}
 	tag, err := tx.Exec(ctx, `update review_prescriptions set text = coalesce(nullif(trim($3), ''), text), category = coalesce($4, category),

@@ -70,8 +70,9 @@ var (
 	keyRe     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 	itemKeyRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$`)
 	checkRe   = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,62}$`)
-	// regRe: riferimento normativo "chiave:riferimento" (modulo grc, grc_requirement_links).
-	regRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}:[^\s:][^:]{0,63}$`)
+	// regRe: riferimento normativo "chiave:riferimento" (modulo grc, grc_requirement_links). Il
+	// riferimento può contenere i due punti («Circolare 285: Parte I»): la chiave finisce al primo.
+	regRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}:[^\s:][^\r\n]{0,63}$`)
 )
 
 // InvalidDefinition riporta i problemi di una definizione non valida.

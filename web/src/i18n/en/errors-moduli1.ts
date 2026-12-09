@@ -139,7 +139,7 @@ export default {
   "errors.validation.grc.item_is_group": "{ref} groups other entries. Link the entries below it.",
   "errors.validation.grc.item_kind_invalid": "Entry type not allowed. Choose one of {kinds}.",
   "errors.validation.grc.item_parent_order": "The parent “{parent}” of {ref} must come first.",
-  "errors.validation.grc.item_ref_invalid": "The reference “{ref}” isn't valid (1 to 64 characters, no “:”).",
+  "errors.validation.grc.item_ref_invalid": "The reference “{ref}” isn't valid (1 to 64 characters, not starting with “:”).",
   "errors.validation.grc.item_ref_repeated": "The reference “{ref}” appears twice.",
   "errors.validation.grc.item_summary_too_long": "The summary of {ref} is too long (2000 characters at most).",
   "errors.validation.grc.item_title_required": "A title is required for {ref} (300 characters at most).",

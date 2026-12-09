@@ -655,6 +655,16 @@ func TestRequirements(t *testing.T) {
 	if info := obj(lead.do("GET", "/api/v1/requirements/"+tls.key, nil, http.StatusOK)["requirement"]); info["catalog_version"] != 1.0 || info["baseline_key"] != "base" {
 		t.Fatalf("il requisito deve restare sulla versione 1: %v", info)
 	}
+	// Il riferimento normativo può contenere i due punti dopo la chiave.
+	items := list(def["items"])
+	obj(items[0])["regulatory"] = []any{"fonte:Circolare 285: Parte I, Titolo IV"}
+	if dr := admin.do("PUT", "/api/v1/requirement-config/catalogs/sicurezza_applicativa/draft", map[string]any{"definition": def}, http.StatusOK); strings.Contains(jsonString(dr["draft_problems"]), "regulatory") {
+		t.Fatalf("riferimento normativo con i due punti: %v", dr["draft_problems"])
+	}
+	obj(items[0])["regulatory"] = []any{"fonte: Circolare"}
+	if dr := admin.do("PUT", "/api/v1/requirement-config/catalogs/sicurezza_applicativa/draft", map[string]any{"definition": def}, http.StatusOK); !strings.Contains(jsonString(dr["draft_problems"]), "regulatory") {
+		t.Fatalf("riferimento normativo che comincia con uno spazio: %v", dr["draft_problems"])
+	}
 	err = d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, "update requirement_catalogs set definition = '{}' where key = 'sicurezza_applicativa' and version = 1")
 		return err
