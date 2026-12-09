@@ -3,6 +3,7 @@ package reviews
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -58,7 +59,7 @@ func isNumericField(c engine.FieldChoice) bool {
 
 // validateOutputs controlla i campi di uscita di un tipo: il campo deve esistere sul tipo
 // d'elemento dell'ambito e i valori mappati devono essere opzioni valide.
-func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope string, outcomes []Outcome, outs []OutputField) error {
+func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope, templateKey string, outcomes []Outcome, outs []OutputField) error {
 	if len(outs) > 20 {
 		return engine.InvalidCode("validation.reviews.output_too_many", "output_fields", "troppi campi di uscita (massimo 20)")
 	}
@@ -81,6 +82,21 @@ func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope string, 
 	for _, o := range outcomes {
 		oks[o.Key] = true
 	}
+	// Le risposte (answer:<domanda>) si controllano contro il modello pubblicato del tipo.
+	var def *Definition
+	if templateKey != "" {
+		var raw []byte
+		err := tx.QueryRow(ctx, `select definition from questionnaire_templates where key = $1 and status = 'published'`, templateKey).Scan(&raw)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err == nil {
+			def = &Definition{}
+			if err := json.Unmarshal(raw, def); err != nil {
+				return err
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for i, o := range outs {
 		path := fmt.Sprintf("output_fields[%d]", i)
@@ -100,6 +116,18 @@ func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope string, 
 		case strings.HasPrefix(src, answerPrefix) && keyRe.MatchString(strings.TrimPrefix(src, answerPrefix)):
 		default:
 			return engine.InvalidCode("validation.reviews.output_source_invalid", path+".source", "origine non ammessa (esito, punteggio, percentuale o una risposta)")
+		}
+		if strings.HasPrefix(src, answerPrefix) && def != nil {
+			key := strings.TrimPrefix(src, answerPrefix)
+			q, _ := def.question(key)
+			if q == nil {
+				return engine.InvalidParams("validation.reviews.output_answer_unknown", path+".source", map[string]any{"question": key, "template": templateKey},
+					"la domanda %q non è nel modello pubblicato %q", key, templateKey)
+			}
+			if msg := answerFitsField(q, c, len(o.Map) > 0); msg != "" {
+				return engine.InvalidParams("validation.reviews.output_answer_type", path+".source", map[string]any{"question": key, "field": c.Name},
+					"la risposta %q non si scrive nel campo %q: %s", key, c.Name, msg)
+			}
 		}
 		numeric := src == "score" || src == "percent"
 		switch {
@@ -133,6 +161,50 @@ func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope string, 
 		}
 	}
 	return nil
+}
+
+// answerFitsField dice se la risposta a una domanda si può scrivere nel campo: con una traduzione (map)
+// vale per ogni domanda a risposta semplice; senza, il tipo della domanda deve andare d'accordo col
+// campo. Restituisce il motivo se non va.
+func answerFitsField(q *Question, c engine.FieldChoice, mapped bool) string {
+	switch q.Type {
+	case QAttachment, QMatrix:
+		return "una domanda di questo tipo non si copia in un campo"
+	}
+	if mapped {
+		if q.Type == QMulti {
+			return "una risposta a scelta multipla non si traduce: legala a un campo a più valori senza traduzione"
+		}
+		return ""
+	}
+	switch q.Type {
+	case QYesNo:
+		if c.DataType == "boolean" && !c.Multi {
+			return ""
+		}
+		return "serve un campo sì/no, oppure indica la traduzione"
+	case QNumber, QScale:
+		if (c.DataType == "integer" || c.DataType == "decimal") && !c.Multi {
+			return ""
+		}
+		return "serve un campo numerico, oppure indica la traduzione"
+	case QDate:
+		if c.DataType == "date" && !c.Multi {
+			return ""
+		}
+		return "serve un campo data"
+	case QText, QSingle:
+		if (c.DataType == "string" || c.DataType == "text") && !c.Multi {
+			return ""
+		}
+		return "serve un campo di testo, oppure indica la traduzione"
+	case QMulti:
+		if c.DataType == "enum" && c.Multi {
+			return ""
+		}
+		return "serve un campo a più valori"
+	}
+	return ""
 }
 
 // outputValues calcola i valori da scrivere alla conclusione, per campo. Le voci senza un valore
@@ -313,5 +385,14 @@ func (s *Service) writeOutputs(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		facts.Set("valutazione.punteggio", ev.Score)
 		facts.Set("valutazione.percentuale", ev.Percent)
 	}
-	return s.eng.RunEvent(ctx, tx, actor, r.RequestID, []string{"review:" + r.TypeKey, "review:*"}, facts)
+	events := []string{"review:" + r.TypeKey, "review:*"}
+	if err := s.eng.RunEvent(ctx, tx, actor, r.RequestID, events, facts); err != nil {
+		return err
+	}
+	// Una valutazione di work package (o di impatto) fa scattare le regole anche dell'elemento che
+	// ha valutato, non solo quelle del progetto (o della richiesta).
+	if r.ImpactID != nil {
+		return s.eng.RunEvent(ctx, tx, actor, *r.ImpactID, events, facts)
+	}
+	return nil
 }

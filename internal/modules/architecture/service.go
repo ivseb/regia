@@ -3,6 +3,7 @@ package architecture
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -467,8 +468,38 @@ func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine
 			return nil, err
 		}
 	}
+	// I dati che le valutazioni leggono dal dossier (criticità, classificazione dei dati, hosting,
+	// funzione critica): se cambiano, le valutazioni concluse che li usavano si segnano «da rivedere».
+	watch := in.Criticality != nil || in.clears("criticality") || in.CriticalFunction != nil ||
+		in.DataClassification != nil || in.clears("data_classification") || in.Hosting != nil || in.clears("hosting")
+	var beforeFacts engine.Facts
+	var appEl *engine.Element
+	if watch {
+		if appEl, err = s.eng.Get(ctx, tx, engine.SystemReader, id); err != nil {
+			return nil, err
+		}
+		if beforeFacts, err = s.eng.ElementFacts(ctx, tx, appEl); err != nil {
+			return nil, err
+		}
+	}
 	if err := writeApp(ctx, tx, id, in); err != nil {
 		return nil, err
+	}
+	if watch {
+		afterFacts, err := s.eng.ElementFacts(ctx, tx, appEl)
+		if err != nil {
+			return nil, err
+		}
+		var changed []string
+		for _, k := range []string{"criticita", "classificazione_dati", "hosting", "funzione_critica"} {
+			if fmt.Sprint(beforeFacts[k]) != fmt.Sprint(afterFacts[k]) {
+				changed = append(changed, k)
+			}
+		}
+		if err := s.eng.ApplicationChanged(ctx, tx, engine.ApplicationChangedEvent{ApplicationID: id, ApplicationKey: appEl.Key,
+			Before: beforeFacts, After: afterFacts, Changed: changed, Actor: actor}); err != nil {
+			return nil, err
+		}
 	}
 	// Criticità, funzione critica e team decidono le scadenze delle vulnerabilità: chi se ne
 	// occupa (DevSecOps) le ricalcola subito, nella stessa transazione.

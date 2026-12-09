@@ -1,6 +1,7 @@
 package requirements
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -36,7 +37,7 @@ func (s *Service) canCreate(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if ok, err := engine.HasRole(ctx, tx, req.ID, actor.MemberID, analystRoles); err != nil || ok {
 		return ok, err
 	}
-	if el != nil && el.TypeKey == ImpactType {
+	if el != nil && (el.TypeKey == ImpactType || el.TypeKey == WorkPackageType) {
 		return engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"team_lead"})
 	}
 	return false, nil
@@ -53,6 +54,8 @@ func implementer(ctx context.Context, tx pgx.Tx, impactID, memberID string, impl
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from ext_impact x join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+			where x.element_id = $1 and (t.lead_id = $2 or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $2)))
+		or exists (select 1 from ext_work_package x join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 			where x.element_id = $1 and (t.lead_id = $2 or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $2)))
 		or exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $1 and r.key = 'team_lead'
@@ -96,13 +99,20 @@ type Info struct {
 	VerifierRole  *string `json:"verifier_role"`
 	VerifierRoleN *string `json:"verifier_role_name"`
 	CreatedAt     string  `json:"created_at"`
+	// Progetto e work package: un requisito nato da una valutazione del progetto sta sul progetto, con le
+	// celle sui work package (WorkPackageKey: il work package di un requisito di applicazione).
+	ProjectID      *string `json:"project_id"`
+	ProjectKey     *string `json:"project_key"`
+	ProjectTitle   *string `json:"project_title"`
+	WorkPackageKey *string `json:"work_package_key"`
 }
 
 const selectInfo = `
 	select x.element_id::text, e.ref, e.title, e.body_text, x.scope, x.origin, x.category, x.stage, coalesce(o.name, ''),
-	       x.request_id::text, re.ref, re.title,
-	       (select ie.ref from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.id = x.impact_id),
-	       (select ap.title from ext_impact xi join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id where xi.element_id = x.impact_id),
+	       coalesce(x.request_id::text, ''), coalesce(re.ref, ''), coalesce(re.title, ''),
+	       (select ie.ref from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.id = coalesce(x.work_package_id, x.impact_id)),
+	       (select ap.title from elements ap where (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.id =
+	         coalesce((select xi.application_id from ext_impact xi where xi.element_id = x.impact_id), (select xw.application_id from ext_work_package xw where xw.element_id = x.work_package_id))),
 	       (select ve.ref from elements ve join spaces ss on ss.tenant_id = ve.tenant_id and ss.id = ve.space_id where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
 	       (select ve.title from elements ve where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
 	       (select p.text from review_prescriptions p where p.id = x.prescription_id),
@@ -110,13 +120,14 @@ const selectInfo = `
 	       x.catalog_version, x.catalog_item_key, x.baseline_key,
 	       x.verification_method, x.verification_check, x.verification_criterion,
 	       t.name, t.key, x.verifier_role, (select r.name from stakeholder_roles r where r.key = x.verifier_role),
-	       to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+	       to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+	       x.project_id::text, pe.ref, pe.title, (select we.ref from elements we where we.id = x.work_package_id)
 	from ext_requirement x
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
-	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
+	left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
+	left join elements pe on (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) and pe.tenant_id = x.tenant_id and pe.id = x.project_id
 	left join review_teams t on t.tenant_id = x.tenant_id and t.id = x.verifier_team_id
 	where x.element_id = $1`
 
@@ -430,33 +441,66 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	sys := reader(actor.MemberID)
-	var req, imp *engine.Element
+	var sub subject
+	var req *engine.Element // l'oggetto principale per i permessi: la richiesta o il progetto
 	switch el.TypeKey {
 	case RequestType:
 		req = el
+		sub.req = el
 		if in.Scope == "application" {
 			if in.Impact == "" {
 				return nil, engine.Required("impact", "indica l'impatto (applicazione) del requisito")
 			}
-			if imp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
+			if sub.imp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
 				return nil, err
 			}
-			if imp.TypeKey != ImpactType || deref(imp.ParentID) != req.ID {
+			if sub.imp.TypeKey != ImpactType || deref(sub.imp.ParentID) != req.ID {
 				return nil, engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
 			}
 		} else if in.Scope != "" && in.Scope != "project" {
 			return nil, engine.InvalidValue("scope", "ambito non ammesso (project, application)")
 		}
 	case ImpactType:
-		imp = el
+		sub.imp = el
 		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
 			return nil, err
 		}
+		sub.req = req
 		if in.Scope == "project" {
-			imp = nil
+			sub.imp = nil
+		}
+	case ProjectType:
+		req, sub.proj = el, el
+		if sub.req, err = s.originRequest(ctx, tx, sys, el.ID); err != nil {
+			return nil, err
+		}
+		if in.Scope == "application" {
+			if in.Impact == "" {
+				return nil, engine.Required("impact", "indica il work package del requisito")
+			}
+			if sub.wp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
+				return nil, err
+			}
+			if sub.wp.TypeKey != WorkPackageType || deref(sub.wp.ParentID) != el.ID {
+				return nil, engine.InvalidCode("validation.requirements.wp_not_of_project", "impact", "il work package non è di questo progetto")
+			}
+		} else if in.Scope != "" && in.Scope != "project" {
+			return nil, engine.InvalidValue("scope", "ambito non ammesso (project, application)")
+		}
+	case WorkPackageType:
+		sub.wp = el
+		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+			return nil, err
+		}
+		sub.proj = req
+		if sub.req, err = s.originRequest(ctx, tx, sys, req.ID); err != nil {
+			return nil, err
+		}
+		if in.Scope == "project" {
+			sub.wp = nil
 		}
 	default:
-		return nil, engine.InvalidCode("validation.requirements.element_kind", "element", "i requisiti si creano su richieste e impatti")
+		return nil, engine.InvalidCode("validation.requirements.element_kind", "element", "i requisiti si creano su richieste, impatti, progetti e work package")
 	}
 	ok, err := s.canCreate(ctx, tx, actor, req, el)
 	if err != nil {
@@ -479,7 +523,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	r, err := s.create(ctx, tx, actor, req, imp, NewRequirement{Title: in.Title, Text: in.Text, Category: in.Category, Origin: "manual",
+	r, err := s.create(ctx, tx, actor, sub, NewRequirement{Title: in.Title, Text: in.Text, Category: in.Category, Origin: "manual",
 		Method: in.Method, Check: in.Check, Criterion: in.Criterion, VerifierTeamID: teamID, VerifierRole: in.VerifierRole})
 	if err != nil {
 		return nil, err
@@ -561,10 +605,10 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			}
 		} else {
 			var impID *string
-			if err := tx.QueryRow(ctx, "select impact_id::text from ext_requirement where element_id = $1", el.ID).Scan(&impID); err != nil {
+			if err := tx.QueryRow(ctx, "select coalesce(work_package_id, impact_id)::text from ext_requirement where element_id = $1", el.ID).Scan(&impID); err != nil {
 				return nil, err
 			}
-			hs, err := holdersOf(ctx, tx, []string{ci.VerifierRole}, deref(impID), info.RequestID)
+			hs, err := holdersOf(ctx, tx, []string{ci.VerifierRole}, deref(impID), cmp.Or(info.RequestID, deref(info.ProjectID)))
 			if err != nil {
 				return nil, err
 			}
@@ -907,10 +951,11 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		join elements ie on ie.tenant_id = c.tenant_id and ie.id = c.target_element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
 		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id
-		left join teams t on t.tenant_id = xi.tenant_id and t.id = xi.team_id
-		join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
+		left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
+		left join ext_work_package xw on xw.tenant_id = c.tenant_id and xw.element_id = c.target_element_id
+		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = c.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)
+		left join teams t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
+		join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = coalesce(x.request_id, x.project_id)
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join members im on im.tenant_id = c.tenant_id and im.id = c.implemented_by
 		where c.progress = 'to_verify' and c.status = 'applicable' and coalesce(io.category, '') <> 'cancelled'

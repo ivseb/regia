@@ -394,6 +394,14 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 			}
 		}
 	}
+	// Le domande legate a un dato del dossier prendono il dato dichiarato (con la fonte, nella pagina).
+	dossier, err := s.dossierPrefill(ctx, tx, r, def)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range dossier {
+		pre[k] = v
+	}
 	if err := s.writeAnswers(ctx, tx, engine.Actor{}, r, def, facts, pre, "prefill"); err != nil {
 		return nil, err
 	}
@@ -664,6 +672,15 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := syncDerivedRequirements(ctx, tx, r.ID, ev.DerivedRequirements); err != nil {
 		return err
 	}
+	if err := syncDerivedCatalog(ctx, tx, r.ID, ev.DerivedCatalog); err != nil {
+		return err
+	}
+	if len(changed) > 0 && source != "prefill" {
+		// Il dato del dossier ancora vuoto prende la risposta (mai al posto di un dato dichiarato).
+		if err := s.dossierWrite(ctx, tx, actor, r, def, changed); err != nil {
+			return err
+		}
+	}
 	if len(changed) > 0 && source != "prefill" {
 		keys := make([]string, 0, len(changed))
 		for k := range changed {
@@ -737,6 +754,32 @@ func syncDerivedRequirements(ctx context.Context, tx pgx.Tx, reviewID string, de
 		and not exists (select 1 from ext_requirement r where r.review_id = p.review_id and r.origin = 'questionnaire' and r.rule_key = p.rule_key)`,
 		reviewID, keys)
 	return err
+}
+
+// syncDerivedCatalog allinea le voci di catalogo accese dalle risposte (derivazioni di tipo
+// «catalog»): durante la compilazione restano proposte della valutazione, alla conclusione il
+// modulo dei requisiti le trasforma in requisiti con origine catalogo.
+func syncDerivedCatalog(ctx context.Context, tx pgx.Tx, reviewID string, derived []Derivation) error {
+	keys := make([]string, 0, len(derived))
+	for _, d := range derived {
+		keys = append(keys, d.Key)
+		if _, err := tx.Exec(ctx, `insert into review_catalog_proposals (tenant_id, review_id, rule_key, catalog_key, baselines, items)
+			values (app_tenant(), $1, $2, $3, $4, $5)
+			on conflict (tenant_id, review_id, rule_key) do update
+			  set catalog_key = excluded.catalog_key, baselines = excluded.baselines, items = excluded.items`,
+			reviewID, d.Key, d.Catalog, nonNil(d.Baselines), nonNil(d.Items)); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `delete from review_catalog_proposals where review_id = $1 and not (rule_key = any($2))`, reviewID, keys)
+	return err
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 // SaveAnswers salva in parte le risposte (salvataggio automatico): valori nil cancellano.

@@ -251,7 +251,7 @@ type exceptionRow struct {
 
 const selectException = `
 	select x.element_id::text, e.ref, e.title, x.requirement_id::text, re.ref, re.title,
-	       x.request_id::text, x.impact_ids::text[], x.reason, x.risk_level, x.risk_score, x.compensating, x.expires_on, x.stage,
+	       coalesce(x.request_id::text, x.project_id::text, ''), x.impact_ids::text[], x.reason, x.risk_level, x.risk_score, x.compensating, x.expires_on, x.stage,
 	       x.approval_request_id::text, x.requested_by::text, m.display_name, x.approved_at, x.closed_at, x.notice_sent_at, x.created_at,
 	       coalesce(o.name, ''), coalesce(o.category, '')
 	from ext_exception x
@@ -463,9 +463,11 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_exception (tenant_id, element_id, requirement_id, request_id, impact_ids, reason, risk_level, risk_score,
-		compensating, expires_on, requested_by) values (app_tenant(), $1, $2, $3, $4::uuid[], $5, $6, $7, $8, $9, $10)`,
-		ex.ID, el.ID, info.RequestID, impacts, in.Reason, lvl.Key, lvl.Score, in.Compensating, exp, nullable(actor.MemberID)); err != nil {
+	// Una deroga su un requisito di progetto o di work package senza richiesta d'origine ha il progetto al
+	// posto della richiesta (ext_exception.request_id può essere vuoto, project_id no in quel caso).
+	if _, err := tx.Exec(ctx, `insert into ext_exception (tenant_id, element_id, requirement_id, request_id, project_id, impact_ids, reason, risk_level, risk_score,
+		compensating, expires_on, requested_by) values (app_tenant(), $1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $11)`,
+		ex.ID, el.ID, nullable(info.RequestID), nullable(deref(info.ProjectID)), impacts, in.Reason, lvl.Key, lvl.Score, in.Compensating, exp, nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	// Ruoli: chi chiede; responsabile e verificatori del requisito; lo sponsor della
@@ -473,7 +475,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := setRole(ctx, tx, actor, ex.ID, RoleRequester, actor.MemberID, ""); err != nil {
 		return nil, err
 	}
-	for _, c := range []struct{ role, from string }{{RoleOwner, el.ID}, {RoleVerifier, el.ID}, {"sponsor", info.RequestID}} {
+	for _, c := range []struct{ role, from string }{{RoleOwner, el.ID}, {RoleVerifier, el.ID}, {"sponsor", info.RequestID}, {"sponsor", deref(info.ProjectID)}} {
 		hs, err := holdersOf(ctx, tx, []string{c.role}, c.from)
 		if err != nil {
 			return nil, err

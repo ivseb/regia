@@ -71,7 +71,7 @@ func (s *Service) loadAggs(ctx context.Context, tx pgx.Tx, requestID string, tod
 			left join ext_exception ex on ex.tenant_id = c.tenant_id and ex.element_id = c.exception_id
 			cross join lateral (select `+aggStatus+` as st) a
 			cross join lateral (select case a.st when 'proposed' then 0 when 'open' then 1 when 'to_verify' then 2 when 'waived' then 3 when 'verified' then 4 else 5 end as rk) b
-			where x.request_id = $1
+			where x.request_id = $1 and x.project_id is null
 			group by x.tenant_id, x.element_id
 		) g
 		join elements re on re.tenant_id = g.tenant_id and re.id = g.rid and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))

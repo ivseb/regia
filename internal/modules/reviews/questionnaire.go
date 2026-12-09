@@ -72,7 +72,13 @@ type Question struct {
 	// VisibleWhen: condizione sulle risposte precedenti e sui fatti dell'elemento.
 	VisibleWhen string `json:"visible_when,omitempty"`
 	// Prefill: fatto dell'elemento da cui si precompila la risposta (es. classificazione_dati).
-	Prefill   string   `json:"prefill,omitempty"`
+	Prefill string `json:"prefill,omitempty"`
+	// Dossier: dato del dossier a cui la domanda è legata (dossier.go): un campo del progetto o del
+	// work package (la chiave del campo), oppure un dato dell'applicazione in sola lettura
+	// («applicazione.criticita», «applicazione.classificazione_dati», «applicazione.hosting»,
+	// «applicazione.funzione_critica»). Si precompila dal dato, lo compila se è vuoto e la
+	// valutazione conclusa che lo usava si segna «da rivedere» se il dato cambia.
+	Dossier   string   `json:"dossier,omitempty"`
 	Options   []Option `json:"options,omitempty"`   // scelta singola o multipla
 	Multiline bool     `json:"multiline,omitempty"` // testo su più righe
 	Min       *float64 `json:"min,omitempty"`       // numero
@@ -103,7 +109,8 @@ type Derivation struct {
 	When     string `json:"when"`
 	Text     string `json:"text"`
 	Category string `json:"category,omitempty"`
-	// Kind: "prescription" (default) o "requirement". La prescrizione è proposta al team,
+	// Kind: "prescription" (default), "requirement" o "catalog" (voci del catalogo per riferimento,
+	// senza testo). La prescrizione è proposta al team,
 	// che la accetta o la scarta; il requisito è un «requisito proposto» che alla chiusura
 	// della valutazione (esito favorevole o con prescrizioni) diventa un requisito vero del
 	// modulo requisiti, senza passare dall'accettazione. Un requisito senza categoria
@@ -114,6 +121,13 @@ type Derivation struct {
 	Title  string `json:"title,omitempty"`
 	Method string `json:"method,omitempty"`
 	Check  string `json:"check,omitempty"`
+	// Solo per Kind "catalog": accende voci di un catalogo di requisiti per riferimento, senza
+	// copiarne il testo. Catalog è la chiave del catalogo; Baselines le baseline da accendere
+	// (tutte le loro voci) e Items le singole voci. Alla conclusione diventano requisiti con
+	// origine catalogo, una volta sola anche se più regole accendono la stessa voce.
+	Catalog   string   `json:"catalog,omitempty"`
+	Baselines []string `json:"baselines,omitempty"`
+	Items     []string `json:"items,omitempty"`
 }
 
 // Problem è un errore della definizione, con il percorso per l'editor.
@@ -238,6 +252,13 @@ func (d *Definition) Validate() []Problem {
 					errf(qp+".prefill", "un allegato non si precompila")
 				}
 			}
+			if q.Dossier != "" {
+				if msg := dossierShapeProblem(q); msg != "" {
+					errf(qp+".dossier", "%s", msg)
+				} else if q.Prefill != "" {
+					errf(qp+".dossier", "una domanda si precompila da un fatto (prefill) oppure dal dossier, non da tutti e due")
+				}
+			}
 			checkOpts := func(path string, opts []Option, min int) {
 				if len(opts) < min {
 					errf(path, "servono almeno %d voci", min)
@@ -313,8 +334,26 @@ func (d *Definition) Validate() []Problem {
 			errf(rp+".when", "la regola di derivazione ha bisogno di una condizione")
 		}
 		cond(rp+".when", r.When, math.MaxInt)
-		if r.Kind != "" && r.Kind != "prescription" && r.Kind != "requirement" {
-			errf(rp+".kind", "tipo %q non ammesso (prescription o requirement)", r.Kind)
+		if r.Kind != "" && r.Kind != "prescription" && r.Kind != "requirement" && r.Kind != KindCatalog {
+			errf(rp+".kind", "tipo %q non ammesso (prescription, requirement o catalog)", r.Kind)
+		}
+		if r.Kind == KindCatalog {
+			if !keyRe.MatchString(r.Catalog) {
+				errf(rp+".catalog", "indica la chiave del catalogo (minuscole, cifre e _)")
+			}
+			if len(r.Baselines)+len(r.Items) == 0 {
+				errf(rp+".items", "scegli almeno una baseline o una voce del catalogo da accendere")
+			}
+			if len(r.Baselines)+len(r.Items) > 200 {
+				errf(rp+".items", "troppe voci: al massimo 200 tra baseline e voci")
+			}
+			if strings.TrimSpace(r.Text) != "" || r.Title != "" || r.Method != "" || r.Check != "" || r.Category != "" {
+				errf(rp+".kind", "una regola che accende il catalogo non ha testo, titolo, metodo, controllo né categoria: li prende dal catalogo")
+			}
+			continue
+		}
+		if r.Catalog != "" || len(r.Baselines) > 0 || len(r.Items) > 0 {
+			errf(rp+".catalog", "catalogo, baseline e voci valgono solo per le regole che accendono il catalogo")
 		}
 		if r.Kind != "requirement" && (r.Title != "" || r.Method != "" || r.Check != "") {
 			errf(rp+".kind", "titolo, metodo e controllo valgono solo per le regole che generano un requisito")
@@ -663,7 +702,9 @@ type Evaluation struct {
 	// Requisiti proposti dalle risposte (regole di tipo "requirement"): diventano requisiti
 	// veri alla chiusura della valutazione.
 	DerivedRequirements []Derivation `json:"derived_requirements"`
-	FactsUsed           engine.Facts `json:"-"`
+	// Voci del catalogo accese dalle risposte (regole di tipo "catalog").
+	DerivedCatalog []Derivation `json:"derived_catalog"`
+	FactsUsed      engine.Facts `json:"-"`
 	// Punteggio: somma pesata dei punti delle domande visibili che ne hanno, sul massimo
 	// ottenibile. Le domande visibili senza risposta valgono zero. Scored è falso se
 	// nessuna domanda visibile ha punteggio.
@@ -843,7 +884,7 @@ func Evaluate(d *Definition, facts engine.Facts, answers map[string]any) *Evalua
 	for k, v := range facts {
 		f[k] = v
 	}
-	ev := &Evaluation{Sections: map[string]SectionState{}, Visible: map[string]bool{}, Missing: []string{}, Derived: []Derivation{}, DerivedRequirements: []Derivation{}}
+	ev := &Evaluation{Sections: map[string]SectionState{}, Visible: map[string]bool{}, Missing: []string{}, Derived: []Derivation{}, DerivedRequirements: []Derivation{}, DerivedCatalog: []Derivation{}}
 	for _, s := range d.Sections {
 		st := SectionState{Visible: s.VisibleWhen == "" || cond(s.VisibleWhen).Eval(f)}
 		for i := range s.Questions {
@@ -887,6 +928,10 @@ func Evaluate(d *Definition, facts engine.Facts, answers map[string]any) *Evalua
 	}
 	for _, r := range d.Derivations {
 		if cond(r.When).Eval(f) {
+			if r.Kind == KindCatalog {
+				ev.DerivedCatalog = append(ev.DerivedCatalog, r)
+				continue
+			}
 			if r.Kind == "requirement" {
 				if r.Category == "" {
 					r.Category = "Requisito"

@@ -60,8 +60,9 @@ const selectCells = `
 	left join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
 	left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
 	left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = xi.tenant_id and ap.id = xi.application_id
-	left join teams t on t.tenant_id = xi.tenant_id and t.id = xi.team_id
+	left join ext_work_package xw on xw.tenant_id = c.tenant_id and xw.element_id = c.target_element_id
+	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = c.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)
+	left join teams t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
 	left join elements ee on (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.tenant_id = c.tenant_id and ee.id = c.exception_id
 	left join spaces es on es.tenant_id = ee.tenant_id and es.id = ee.space_id
 	left join ext_exception ex on ex.tenant_id = c.tenant_id and ex.element_id = c.exception_id
@@ -253,10 +254,13 @@ func (s *Service) Coverage(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	perCell := false
 	switch el.TypeKey {
 	case RequestType:
-		rows, err = s.loadCells(ctx, tx, "x.request_id = $1", el.ID)
-	case ImpactType:
+		// I requisiti dei progetti (anche se nati dalla richiesta) si contano sul progetto e sui work package.
+		rows, err = s.loadCells(ctx, tx, "x.request_id = $1 and x.project_id is null", el.ID)
+	case ImpactType, WorkPackageType:
 		rows, err = s.loadCells(ctx, tx, "c.target_element_id = $1", el.ID)
 		perCell = true
+	case ProjectType:
+		rows, err = s.loadCells(ctx, tx, "x.project_id = $1", el.ID)
 	default:
 		return Summary{Missing: []MissingItem{}, Ready: true}, nil, nil
 	}
@@ -413,32 +417,44 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	var req *engine.Element
+	var req *engine.Element // la richiesta, oppure il progetto
 	switch el.TypeKey {
-	case RequestType:
+	case RequestType, ProjectType:
 		req = el
-	case ImpactType:
+	case ImpactType, WorkPackageType:
 		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 	default:
-		return nil, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta o dell'impatto")
+		return nil, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
 	}
+	single := el.TypeKey == ImpactType || el.TypeKey == WorkPackageType // la matrice di un solo impatto o work package
 	today := s.today()
 	m := &Matrix{Request: engine.LinkedElement{ID: req.ID, Key: req.Key, Title: req.Title, Type: req.TypeKey, TypeName: req.TypeName,
 		State: req.State, StateCategory: req.StateCategory}, Columns: []MatrixColumn{}, Rows: []MatrixRow{},
 		Teams: []string{}, Categories: []string{}, Statuses: StatusLabels}
-	if el.TypeKey == ImpactType {
+	if single {
 		m.Impact = el.Key
 	}
-	// Colonne: gli impatti attivi della richiesta (anche senza requisiti), nell'ordine.
-	crows, err := tx.Query(ctx, `select e.id::text, e.ref, ap.title, coalesce(t.name, ''), coalesce(o.name, '')
+	// Colonne: gli impatti attivi della richiesta, oppure i work package attivi del progetto (anche
+	// senza requisiti), nell'ordine.
+	colSQL := `select e.id::text, e.ref, ap.title, coalesce(t.name, ''), coalesce(o.name, '')
 		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, req.ID)
+		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
+	if req.TypeKey == ProjectType {
+		colSQL = `select e.id::text, e.ref, coalesce(ap.title, e.title), coalesce(t.name, ''), coalesce(o.name, '')
+		from ext_work_package x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
+		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
+	}
+	crows, err := tx.Query(ctx, colSQL, req.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +467,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		if c.Team != "" && !slices.Contains(m.Teams, c.Team) {
 			m.Teams = append(m.Teams, c.Team)
 		}
-		if el.TypeKey == ImpactType && c.ImpactID != el.ID {
+		if single && c.ImpactID != el.ID {
 			continue
 		}
 		if flt.Team != "" && !strings.EqualFold(c.Team, flt.Team) {
@@ -461,10 +477,14 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		m.Columns = append(m.Columns, c)
 	}
 	slices.Sort(m.Teams)
-	if flt.Limit > 0 && el.TypeKey == RequestType {
+	if flt.Limit > 0 && el.TypeKey == RequestType { // la matrice del progetto è piccola: non si pagina
 		return s.matrixPage(ctx, tx, actor, req, el, m, colIdx, all, flt, today)
 	}
-	rows, err := s.loadCells(ctx, tx, "x.request_id = $1", req.ID)
+	where := "x.request_id = $1 and x.project_id is null"
+	if req.TypeKey == ProjectType {
+		where = "x.project_id = $1"
+	}
+	rows, err := s.loadCells(ctx, tx, where, req.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -520,7 +540,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		} else if visible == 0 {
 			// Un requisito di applicazione di un impatto escluso (filtri, impatto annullato) non
 			// si mostra; uno di progetto senza celle sì, con lo stato del suo stadio.
-			if row.Scope == "application" || (el.TypeKey == ImpactType && len(m.Columns) > 0) {
+			if row.Scope == "application" || (single && len(m.Columns) > 0) {
 				continue
 			}
 			row.Status = stageStatus(row.Stage)
@@ -533,7 +553,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		}
 		m.Rows = append(m.Rows, *row)
 	}
-	if el.TypeKey == ImpactType {
+	if single {
 		m.Summary = summarize(inScope, today, true)
 	} else {
 		m.Summary = summarize(rows, today, false)
@@ -647,7 +667,8 @@ func (s *Service) UnappliedCount(ctx context.Context, tx pgx.Tx, requestID strin
 	var n int
 	err := tx.QueryRow(ctx, `select count(*) from ext_requirement r
 		join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null
-		where r.request_id = $1 and r.stage not in ('waived', 'not_applicable')
+		where (r.request_id = $1 or r.project_id in (select pr.project_id from project_requests pr where pr.request_id = $1))
+		  and r.stage not in ('waived', 'not_applicable')
 		  and not exists (select 1 from applicability a where a.tenant_id = r.tenant_id and a.requirement_element_id = r.element_id)`,
 		requestID).Scan(&n)
 	return n, err
@@ -696,7 +717,11 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if request != "" && len(ids) == 0 {
+	wpIDs, err := s.gateWorkPackages(ctx, tx, res.Application.ID, request)
+	if err != nil {
+		return nil, err
+	}
+	if request != "" && len(ids) == 0 && len(wpIDs) == 0 {
 		return nil, engine.InvalidParams("validation.requirements.no_impact_in_request", "request", map[string]any{"request": request}, "l'applicazione non ha un impatto nella richiesta %s", request)
 	}
 	sys := reader(actor.MemberID)
@@ -720,8 +745,56 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			res.Reasons = append(res.Reasons, req.Key+" ("+imp.Key+"): "+missingMessage(sum.Missing))
 		}
 	}
-	if len(ids) == 0 {
+	// I work package dei progetti legati alla richiesta che toccano l'applicazione e hanno requisiti.
+	for _, id := range wpIDs {
+		wp, err := s.eng.Get(ctx, tx, sys, id)
+		if err != nil {
+			return nil, err
+		}
+		proj, err := s.eng.Get(ctx, tx, sys, deref(wp.ParentID))
+		if err != nil {
+			return nil, err
+		}
+		sum, _, err := s.Coverage(ctx, tx, wp)
+		if err != nil {
+			return nil, err
+		}
+		res.Impacts = append(res.Impacts, GateImpact{Impact: wp.Key, ImpactTtl: wp.Title, Request: proj.Key, RequestTtl: proj.Title, Phase: wp.State, Summary: sum})
+		if !sum.Ready {
+			res.Allowed = false
+			res.Reasons = append(res.Reasons, proj.Key+" ("+wp.Key+"): "+missingMessage(sum.Missing))
+		}
+	}
+	if len(ids) == 0 && len(wpIDs) == 0 {
 		res.Reasons = append(res.Reasons, "nessun impatto in corso per l'applicazione: nessun requisito da verificare")
 	}
 	return res, nil
+}
+
+// gateWorkPackages: i work package che toccano l'applicazione e hanno celle di requisiti, dei progetti
+// legati alla richiesta indicata oppure (senza richiesta) dei progetti in corso. Così il gate vede i
+// requisiti che stanno solo sul progetto, senza nessun impatto sulla richiesta.
+func (s *Service) gateWorkPackages(ctx context.Context, tx pgx.Tx, applicationID, request string) ([]string, error) {
+	q := `select w.element_id::text from ext_work_package w
+		join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
+		join spaces ws on ws.tenant_id = we.tenant_id and ws.id = we.space_id
+		left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
+		join elements pe on pe.tenant_id = w.tenant_id and pe.id = w.project_id and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id))
+		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
+		where w.application_id = $1 and coalesce(wo.category, '') <> 'cancelled'
+		  and exists (select 1 from applicability c where c.tenant_id = w.tenant_id and c.target_element_id = w.element_id and c.requirement_element_id is not null)`
+	args := []any{applicationID}
+	if request != "" {
+		q += ` and exists (select 1 from project_requests pr join elements re on re.tenant_id = pr.tenant_id and re.id = pr.request_id
+			where pr.project_id = w.project_id and (re.id::text = $2 or re.id = element_ref_id($2)))`
+		args = append(args, request)
+	} else {
+		q += ` and coalesce(wo.category, '') <> 'done' and coalesce(po.category, '') not in ('done', 'cancelled')`
+	}
+	q += ` order by pe.number, we.number`
+	rows, err := tx.Query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
