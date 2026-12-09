@@ -108,6 +108,12 @@ func (s *Service) Sync(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 			}
 			res.Reactivated++
 		case required && has && d.status != "cancelled":
+			// Un documento nato quando il progetto non aveva ancora i ruoli riceve autore e approvatori appena ci sono.
+			if d.status != "accepted" {
+				if err := s.fillRoles(ctx, tx, act, proj, r, d); err != nil {
+					return nil, err
+				}
+			}
 			// Una fase aggiunta dopo: il documento prende la sua fase.
 			if _, err := tx.Exec(ctx, `update ext_deliverable set plan_phase_id = (select id from plan_phases where project_id = $2 and lower(name) = lower($3) limit 1)
 				where element_id = $1 and (plan_phase_id is null or plan_phase_id is distinct from (select id from plan_phases where project_id = $2 and lower(name) = lower($3) limit 1))`,
@@ -250,33 +256,9 @@ func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 			return err
 		}
 	}
-	author, err := roleHolders(ctx, tx, proj.ID, r.AuthorRole)
+	author, approvers, reviewers, err := docRoles(ctx, tx, proj.ID, r)
 	if err != nil {
 		return err
-	}
-	ag, err := groupID(ctx, tx, r.AuthorGroup)
-	if err != nil {
-		return err
-	}
-	author.groups = addUnique(author.groups, ag)
-	approvers, err := roleHolders(ctx, tx, proj.ID, r.ApproverRole)
-	if err != nil {
-		return err
-	}
-	pg, err := groupID(ctx, tx, r.ApproverGroup)
-	if err != nil {
-		return err
-	}
-	approvers.groups = addUnique(approvers.groups, pg)
-	reviewers := approvers
-	if r.ReviewerRole != "" {
-		rv, err := roleHolders(ctx, tx, proj.ID, r.ReviewerRole)
-		if err != nil {
-			return err
-		}
-		if !rv.empty() {
-			reviewers = rv
-		}
 	}
 	vars := map[string]string{"progetto.titolo": proj.Title, "progetto.chiave": proj.Key}
 	for k, v := range facts {
@@ -300,17 +282,8 @@ func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 		if err := s.kb.ControlWith(ctx, tx, act, pageID); err != nil {
 			return err
 		}
-		for role, h := range map[string]holders{"doc_reviewer": reviewers, "doc_approver": approvers} {
-			for _, m := range h.members {
-				if err := engine.SetStakeholder(ctx, tx, act, pageID, role, m, "", false); err != nil {
-					return err
-				}
-			}
-			for _, g := range h.groups {
-				if err := engine.SetStakeholder(ctx, tx, act, pageID, role, "", g, false); err != nil {
-					return err
-				}
-			}
+		if err := setDocStakeholders(ctx, tx, act, pageID, reviewers, approvers); err != nil {
+			return err
 		}
 	case pv.Page.Controlled:
 		if err := s.kb.RelaxControl(ctx, tx, act, pageID); err != nil {
@@ -426,4 +399,99 @@ func (s *Service) onTransition(ctx context.Context, tx pgx.Tx, ev engine.Transit
 
 func knowledgeInput(space, title, template string, vars map[string]string, linkTo string) knowledge.PlanPageInput {
 	return knowledge.PlanPageInput{Space: space, Title: title, Template: template, Vars: vars, LinkTo: linkTo, Note: "Documento richiesto dal piano documentale"}
+}
+
+// docRoles: autore, approvatori e revisori di una riga del piano sul progetto. Senza un revisore indicato, i revisori
+// sono gli approvatori (la politica dei documenti decide se servono due passi).
+func docRoles(ctx context.Context, tx pgx.Tx, projectID string, r Row) (author, approvers, reviewers holders, err error) {
+	if author, err = roleHolders(ctx, tx, projectID, r.AuthorRole); err != nil {
+		return
+	}
+	var g string
+	if g, err = groupID(ctx, tx, r.AuthorGroup); err != nil {
+		return
+	}
+	author.groups = addUnique(author.groups, g)
+	if approvers, err = roleHolders(ctx, tx, projectID, r.ApproverRole); err != nil {
+		return
+	}
+	if g, err = groupID(ctx, tx, r.ApproverGroup); err != nil {
+		return
+	}
+	approvers.groups = addUnique(approvers.groups, g)
+	reviewers = approvers
+	if r.ReviewerRole != "" {
+		var rv holders
+		if rv, err = roleHolders(ctx, tx, projectID, r.ReviewerRole); err != nil {
+			return
+		}
+		if !rv.empty() {
+			reviewers = rv
+		}
+	}
+	return
+}
+
+func setDocStakeholders(ctx context.Context, tx pgx.Tx, act engine.Actor, pageID string, reviewers, approvers holders) error {
+	for role, h := range map[string]holders{"doc_reviewer": reviewers, "doc_approver": approvers} {
+		for _, m := range h.members {
+			if err := engine.SetStakeholder(ctx, tx, act, pageID, role, m, "", false); err != nil {
+				return err
+			}
+		}
+		for _, g := range h.groups {
+			if err := engine.SetStakeholder(ctx, tx, act, pageID, role, "", g, false); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// fillRoles: il documento è nato quando il progetto non aveva ancora chi lo scrive o chi lo approva (per esempio un
+// progetto senza PM). Appena il ruolo c'è, il documento lo riceve: l'autore se manca, e gli approvatori se la pagina
+// non ne ha ancora nessuno (quindi non è mai andata in revisione). Chi è già indicato non si tocca.
+func (s *Service) fillRoles(ctx context.Context, tx pgx.Tx, act engine.Actor, proj *engine.Element, r Row, d existing) error {
+	if d.pageID == "" {
+		return nil
+	}
+	author, approvers, reviewers, err := docRoles(ctx, tx, proj.ID, r)
+	if err != nil {
+		return err
+	}
+	var noAuthor bool
+	if err := tx.QueryRow(ctx, `select author_member_id is null and author_group_id is null from ext_deliverable where element_id = $1`, d.id).Scan(&noAuthor); err != nil {
+		return err
+	}
+	if noAuthor && !author.empty() {
+		var m, g *string
+		if len(author.members) > 0 {
+			m = &author.members[0]
+			if _, err := tx.Exec(ctx, `update elements set assignee_id = $2 where id = $1 and assignee_id is null`, d.pageID, author.members[0]); err != nil {
+				return err
+			}
+		}
+		if len(author.groups) > 0 {
+			g = &author.groups[0]
+		}
+		if _, err := tx.Exec(ctx, `update ext_deliverable set author_member_id = $2, author_group_id = $3 where element_id = $1`, d.id, m, g); err != nil {
+			return err
+		}
+	}
+	if approvers.empty() {
+		return nil
+	}
+	var hasApprover bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
+		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
+		where sh.element_id = $1)`, d.pageID).Scan(&hasApprover); err != nil {
+		return err
+	}
+	if hasApprover {
+		return nil
+	}
+	if err := s.kb.ControlWith(ctx, tx, act, d.pageID); err != nil {
+		return err
+	}
+	return setDocStakeholders(ctx, tx, act, d.pageID, reviewers, approvers)
 }

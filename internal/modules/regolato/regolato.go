@@ -378,6 +378,13 @@ func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 	}
 	// Si aggiungono solo le righe che mancano. Save archivia le righe che non sono nell'elenco, quindi si
 	// rimanda l'elenco intero: le righe già presenti (anche archiviate) con la loro versione, le nuove in coda.
+	// Le pagine dei documenti nascono nel primo spazio di documentazione: un'organizzazione nuova non ne ha, e senza
+	// spazio il piano non crea documenti e il cancello non li controlla. Se manca, il modello ne crea uno.
+	created, err := d.Pdoc.EnsureSpace(ctx, tx, actor, "PROG", "Documenti dei progetti")
+	if err != nil {
+		return fmt.Errorf("spazio dei documenti: %w", err)
+	}
+	res.add("space", "PROG", "Documenti dei progetti", created)
 	cur, err := d.Pdoc.Config(ctx, tx, actor)
 	if err != nil {
 		return err

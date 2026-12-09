@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge"
 	"regia/internal/platform/audit"
 )
 
@@ -235,4 +236,21 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 		}
 	}
 	return nil
+}
+
+// EnsureSpace crea uno spazio di documentazione se l'organizzazione non ne ha nessuno: le pagine dei documenti
+// nascono nel primo spazio di documentazione, e senza spazio il piano non crea documenti. Dice se l'ha creato.
+func (s *Service) EnsureSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, name string) (bool, error) {
+	var has bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from spaces where kind = 'knowledge' and not archived)`).Scan(&has); err != nil {
+		return false, err
+	}
+	if has {
+		return false, nil
+	}
+	desc := "Le pagine dei documenti richiesti dal piano documentale."
+	if _, err := s.kb.CreateSpace(ctx, tx, actor, knowledge.SpaceInput{Key: key, Name: &name, Description: &desc}); err != nil {
+		return false, err
+	}
+	return true, nil
 }

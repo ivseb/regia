@@ -8,6 +8,7 @@ package regolato
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -109,6 +110,9 @@ func applyApprovals(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 	// Autorizzazione del change per classe e accettazione UAT al referente di business: sono già così nelle
 	// politiche di partenza dei moduli (emergenza al CAB ristretto, rischio alto al CAB, il resto al responsabile
 	// dell'applicazione; UAT al referente di business). Si dicono nell'anteprima come presenti.
+	if err := applyDocumentSignature(ctx, tx, d, actor, res); err != nil {
+		return err
+	}
 	res.add("approval_policy", "change_per_classe", "Autorizzazione del change per classe", false)
 	res.add("approval_policy", "accettazione_uat", "Accettazione UAT del business", false)
 	return nil
@@ -172,7 +176,7 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 		rule(devsecops.RuleChangeApproved, "block", "Change autorizzato", map[string]any{"phases": []string{}, "require_change": true}),
 		rule(devsecops.RuleWindow, "block", "Finestra di rilascio: martedì e giovedì sera", map[string]any{
 			"days": []int{2, 4}, "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
-			"blackouts": []any{blackout}, "use_change_window": true, "emergency_ignores_window": true}),
+			"blackouts": []any{blackout}, "use_change_window": true, "emergency_ignores_window": true, "emergency_ignores_blackout": true}),
 		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business", map[string]any{"kinds": []string{"accettazione"}}),
 		rule(devsecops.RuleSectest, "block", "Test di sicurezza fatto (non per i cambi minori)", map[string]any{
 			"kinds": []string{"pentest"}, "when": `-tipo_intervento: "Cambio minore"`}),
@@ -334,5 +338,58 @@ func applyAgenda(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res
 		return fmt.Errorf("finestre della Design Authority: %w", err)
 	}
 	res.add("agenda", "finestra_design_authority", name, len(r.Created) > 0, len(r.Created)+r.Existing)
+	return nil
+}
+
+// applyDocumentSignature: un documento del piano ha un autore e un approvatore, quindi una firma. La politica di
+// partenza dei documenti controllati chiede revisore e approvatore in due passi; senza un revisore il piano mette
+// l'approvatore in tutti e due, e la separazione dei compiti gli impedirebbe di firmare la seconda volta. Il modello
+// toglie il passo del revisore, solo se nessuno ha mai cambiato la politica (versione 1).
+func applyDocumentSignature(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
+	var id string
+	var version int
+	var raw []byte
+	err := tx.QueryRow(ctx, `select p.id::text, p.version, p.rules from approval_policies p
+		join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
+		where t.key = 'page' and lower(p.stage) = lower('In revisione') limit 1`).Scan(&id, &version, &raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	const key, name = "documenti_una_firma", "Documenti del piano: una firma dell'approvatore"
+	if version > 1 {
+		res.add("approval_policy", key, name, false)
+		return nil
+	}
+	var pol approval.Policy
+	if err := json.Unmarshal(raw, &pol); err != nil {
+		return fmt.Errorf("politica dei documenti controllati: %w", err)
+	}
+	changed := false
+	for i, r := range pol.Rules {
+		keep := []approval.Step{}
+		for _, st := range r.Steps {
+			for _, a := range st.Approvers {
+				if a.Role == "doc_approver" {
+					keep = append(keep, st)
+					break
+				}
+			}
+		}
+		if len(keep) > 0 && len(keep) < len(r.Steps) {
+			pol.Rules[i].Steps = keep
+			changed = true
+		}
+	}
+	if !changed {
+		res.add("approval_policy", key, name, false)
+		return nil
+	}
+	if _, err := d.Approvals.SavePolicy(ctx, tx, actor, id, version, pol); err != nil {
+		return fmt.Errorf("chi approva «%s»: %w", name, err)
+	}
+	res.add("approval_policy", key, name, true)
 	return nil
 }

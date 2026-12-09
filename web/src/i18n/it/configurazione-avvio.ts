@@ -105,6 +105,7 @@ export default {
   "configurazione.avvio.kind.setting": "Impostazioni",
   "configurazione.avvio.kind.plan_template": "Modelli di piano",
   "configurazione.avvio.kind.document_plan": "Piano documentale",
+  "configurazione.avvio.kind.space": "Spazi dei documenti",
   "configurazione.avvio.kind.approval_policy": "Chi approva",
   "configurazione.avvio.kind.gate_rule": "Gate di rilascio",
   "configurazione.avvio.kind.waiver_class": "Classi di deroga",

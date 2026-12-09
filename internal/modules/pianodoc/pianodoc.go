@@ -141,3 +141,17 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	}
 	return out, nil
 }
+
+// RolesChanged: è cambiato chi ha un ruolo sul progetto (PM, sponsor, analista…). I documenti nati quando il ruolo
+// mancava ricevono ora autore e approvatori (fillRoles, dentro Sync).
+func (s *Service) RolesChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
+	full, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
+	if err != nil {
+		return err
+	}
+	if full.TypeKey != projects.TypeProject {
+		return nil
+	}
+	_, err = s.Sync(ctx, tx, actor, full)
+	return err
+}

@@ -2,6 +2,19 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 10 dicembre 2026: modello di avvio «SDLC regolato»
+
+**Un processo regolato già pronto.** Nel primo avvio c'è un modello nuovo, **SDLC regolato**, per le organizzazioni che devono dimostrare di seguire un processo di sviluppo controllato. In un passo prepara:
+- i campi del progetto che decidono cosa serve: dimensione, metodologia, dati personali, uso di AI e di cloud, funzione critica;
+- le valutazioni che si aprono da sole: dimensione, Design Authority, sicurezza, privacy, rischi dell'AI, parere di conformità;
+- il piano documentale con lo spazio dei documenti, le fasi del piano e i documenti che bloccano i cancelli;
+- chi approva i change per classe, le classi di deroga, i modelli di change standard e la finestra della Design Authority;
+- i gate di rilascio: requisiti di sicurezza, vulnerabilità alte e medie, change approvato, finestra, accettazione e test di sicurezza.
+
+Un progetto che diventa «Correttivo» segue la sua variante più corta, con la sola valutazione di sicurezza. Il modello si può anche applicare da riga di comando a un'organizzazione esistente. → [SDLC regolato](sdlc-regolato.md)
+
+**Documenti con autore e approvatore anche se arrivano dopo.** Un documento del piano nato quando il progetto non aveva ancora PM o sponsor riceve autore e approvatori appena il ruolo viene assegnato.
+
 ## 9 dicembre 2026: campagna di demand, agenda degli organi e indicatori
 
 **La campagna di demand.** Il ciclo annuale del demand ha la sua pagina, una per esercizio. Contiene:

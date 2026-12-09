@@ -24,7 +24,7 @@ export type ModelRow = { key: ModelKey; available: boolean; applied: boolean };
 export type ItemKind =
   | "module" | "type" | "field" | "process" | "review_type" | "version" | "team" | "board" | "body" | "catalog"
   // Modello «SDLC regolato»
-  | "setting" | "plan_template" | "document_plan" | "approval_policy" | "gate_rule" | "waiver_class" | "change_model" | "agenda";
+  | "setting" | "space" | "plan_template" | "document_plan" | "approval_policy" | "gate_rule" | "waiver_class" | "change_model" | "agenda";
 export type AvvioItem = { kind: ItemKind; key: string; name: string; state: "new" | "present"; unverified?: boolean; detail?: number; off?: boolean };
 export type AvvioPreview = { key: ModelKey; available: boolean; items: AvvioItem[]; new: number; present: number; applied: boolean };
 

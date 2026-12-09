@@ -384,10 +384,15 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 			if _, err := s.proj.SetManager(ctx, tx, actor, el.ID, in.MemberID, 0); err != nil {
 				return nil, err
 			}
+			if err := s.docRolesChanged(ctx, tx, actor, el); err != nil {
+				return nil, err
+			}
 			if reason == "" {
 				return s.elementRolesOf(ctx, tx, actor, el)
 			}
 		} else if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
+			return nil, err
+		} else if err := s.docRolesChanged(ctx, tx, actor, el); err != nil {
 			return nil, err
 		}
 		if el.TypeKey == requirements.TypeKey && role == requirements.RoleVerifier {
@@ -478,4 +483,12 @@ func roleLosers(ctx context.Context, tx pgx.Tx, elementID, role, memberID, group
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// docRolesChanged: un ruolo del progetto è cambiato; i documenti del piano nati senza quel ruolo lo ricevono.
+func (s *Server) docRolesChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) error {
+	if s.pdoc == nil || el.TypeKey != projects.TypeProject {
+		return nil
+	}
+	return s.pdoc.RolesChanged(ctx, tx, actor, el.ID)
 }

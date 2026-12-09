@@ -104,6 +104,7 @@ export default {
   "configurazione.avvio.kind.setting": "Settings",
   "configurazione.avvio.kind.plan_template": "Plan templates",
   "configurazione.avvio.kind.document_plan": "Document plan",
+  "configurazione.avvio.kind.space": "Document spaces",
   "configurazione.avvio.kind.approval_policy": "Who approves",
   "configurazione.avvio.kind.gate_rule": "Release gates",
   "configurazione.avvio.kind.waiver_class": "Waiver classes",

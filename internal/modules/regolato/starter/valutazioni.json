@@ -220,6 +220,7 @@
          "when": "classe_sicurezza: Critica oppure dimensione_progetto: Grande, Media", "actions": [{"kind": "open_review", "ref": "sicurezza_progetto"}]},
         {"key": "reg_infrastruttura", "name": "Concluso il questionario di dimensione: checklist infrastrutturale per i progetti medi e grandi", "on": "review:dimensione_progetto",
          "when": "dimensione_progetto: Grande, Media", "actions": [{"kind": "open_review", "ref": "checklist_infrastruttura"}]},
+        {"key": "reg_correttivo_sicurezza", "name": "Diventa correttivo dopo la nascita: valutazione di sicurezza", "on": "change:metodologia", "when": "metodologia: Correttiva", "actions": [{"kind": "open_review", "ref": "sicurezza_progetto"}]},
         {"key": "reg_privacy", "name": "Dati personali: valutazione privacy", "on": "change:dati_personali", "when": "dati_personali: sì", "actions": [{"kind": "open_review", "ref": "privacy_progetto"}]},
         {"key": "reg_privacy_nascita", "name": "Dati personali dichiarati alla nascita: valutazione privacy", "on": "create", "when": "dati_personali: sì", "actions": [{"kind": "open_review", "ref": "privacy_progetto"}]},
         {"key": "reg_ai", "name": "Uso di AI: valutazione dei rischi", "on": "change:usa_ai", "when": "usa_ai: sì", "actions": [{"kind": "open_review", "ref": "rischi_ai_progetto"}]},
