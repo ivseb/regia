@@ -1,0 +1,203 @@
+// Scadenze (docs/deroghe.md): la coda unica di deroghe, eccezioni, piani di rimedio, tappe e deroghe dei gate,
+// con i filtri per tipo, stato, organo e finestra di giorni; raggruppata per mese. Rinnova, revoca e segna
+// la tappa da qui; su telefono le righe sono schede.
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Select } from "../select";
+import { PageHeader } from "../shell";
+import { EmptyState } from "../emptyState";
+import { ErrorNote, Loading } from "../ui";
+import { useT } from "../i18n/react";
+import { fmtDate } from "../i18n/format";
+import { derogheApi, type DeadlineItem, type DeadlineKind } from "../derogheApi";
+
+const KINDS: DeadlineKind[] = ["deroga", "eccezione", "piano_rimedio", "tappa", "override", "pentest"];
+const STATUSES = ["in_vigore", "scaduta", "da_fare", "in_ritardo"] as const;
+const WINDOWS = [30, 60, 90, 180];
+
+/** AAAA-MM del giorno di scadenza: la chiave del gruppo. */
+const monthOf = (iso: string) => iso.slice(0, 7);
+
+export function ScadenzePage() {
+  const t = useT();
+  const [kind, setKind] = useState("");
+  const [status, setStatus] = useState("");
+  const [body, setBody] = useState("");
+  const [within, setWithin] = useState(0);
+  const q = useQuery({ queryKey: ["deadlines", kind, status, body, within], queryFn: () => derogheApi.deadlines({ kind, status, body, within }) });
+  const items = q.data?.items ?? [];
+  const groups = useMemo(() => {
+    const m = new Map<string, DeadlineItem[]>();
+    for (const it of items) m.set(monthOf(it.due_on), [...(m.get(monthOf(it.due_on)) ?? []), it]);
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [items]);
+  const monthName = (ym: string) => new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${ym}-01T00:00:00Z`));
+
+  return (
+    <>
+      <PageHeader path={t("deroghe.scadenze.path")} title={t("deroghe.scadenze.title")} />
+      <div className="flex min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="scadenze">
+        <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("deroghe.scadenze.intro")}</p>
+        <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("deroghe.scadenze.filters")}>
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className="label">{t("deroghe.scadenze.f.kind")}</span>
+            <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)} data-testid="scadenze-tipo">
+              <option value="">{t("deroghe.scadenze.f.all")}</option>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {t(`deroghe.kind.${k}`)}
+                  {q.data?.counts[k] != null ? ` (${q.data.counts[k]})` : ""}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className="label">{t("deroghe.scadenze.f.status")}</span>
+            <Select className="field" value={status} onChange={(e) => setStatus(e.target.value)} data-testid="scadenze-stato">
+              <option value="">{t("deroghe.scadenze.f.all")}</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`deroghe.status.${s}`)}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className="label">{t("deroghe.scadenze.f.within")}</span>
+            <Select className="field" value={String(within)} onChange={(e) => setWithin(Number(e.target.value))} data-testid="scadenze-entro">
+              <option value="0">{t("deroghe.scadenze.f.anyTime")}</option>
+              {WINDOWS.map((d) => (
+                <option key={d} value={d}>
+                  {t("deroghe.scadenze.f.days", { count: d })}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className="label">{t("deroghe.scadenze.f.body")}</span>
+            <input className="field" value={body} placeholder={t("deroghe.scadenze.f.bodyHint")} onChange={(e) => setBody(e.target.value)} data-testid="scadenze-organo" />
+          </label>
+        </div>
+        <ErrorNote error={q.error} />
+        {q.isPending && <Loading className="m-0 text-muted" />}
+        {q.data && items.length === 0 && <EmptyState title={t("deroghe.scadenze.emptyTitle")} text={t("deroghe.scadenze.emptyText")} />}
+        {groups.map(([ym, list]) => (
+          <section key={ym} className="flex min-w-0 flex-col gap-2" aria-label={monthName(ym)}>
+            <h2 className="m-0 border-b border-hair pb-1 text-[15px] font-semibold capitalize">{monthName(ym)}</h2>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {list.map((it) => (
+                <Row key={`${it.kind}:${it.id}`} it={it} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Row({ it }: { it: DeadlineItem }) {
+  const t = useT();
+  const [open, setOpen] = useState<"renew" | "revoke" | "step" | null>(null);
+  const late = it.status === "scaduta" || it.status === "in_ritardo";
+  const can = (a: string) => it.actions.includes(a as never);
+  return (
+    <li className="flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid={`scadenza-${it.kind}`}>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-[12px] font-semibold text-muted">{t(`deroghe.kind.${it.kind}`)}</span>
+        {it.ref ? (
+          <Link to="/e/$key" params={{ key: it.ref }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">
+            {it.key}
+          </Link>
+        ) : (
+          <span className="font-mono text-[12.5px]">{it.key}</span>
+        )}
+        <span className="min-w-0 break-words font-semibold">{it.object}</span>
+        <span className={`ml-auto tabular text-[13px] ${late ? "font-semibold text-flag" : ""}`}>
+          {fmtDate(it.due_on)} · {late ? t("deroghe.scadenze.late", { count: Math.abs(it.days_left) }) : t("deroghe.scadenze.left", { count: it.days_left })}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-[12.5px] text-muted">
+        <span>{t(`deroghe.status.${it.status}`)}</span>
+        {it.class && <span>{t("deroghe.scadenze.class", { name: it.class })}</span>}
+        {it.max_renewals != null && <span>{t("deroghe.scadenze.renewals", { used: it.renewals, max: it.max_renewals })}</span>}
+        {it.body && <span>{t("deroghe.scadenze.bodyIs", { name: it.body })}</span>}
+        {it.owner && <span>{t("deroghe.scadenze.owner", { name: it.owner })}</span>}
+        {it.parent && <span>{t("deroghe.scadenze.plan", { key: it.parent })}</span>}
+      </div>
+      {(can("renew") || can("revoke") || can("step_done")) && (
+        <div className="flex flex-wrap gap-2">
+          {can("renew") && (
+            <button type="button" className="btn touch-44" onClick={() => setOpen(open === "renew" ? null : "renew")} aria-expanded={open === "renew"}>
+              {t("deroghe.scadenze.renew")}
+            </button>
+          )}
+          {can("step_done") && (
+            <button type="button" className="btn touch-44" onClick={() => setOpen(open === "step" ? null : "step")} aria-expanded={open === "step"}>
+              {t("deroghe.scadenze.stepDone")}
+            </button>
+          )}
+          {can("revoke") && it.kind !== "deroga" && (
+            <button type="button" className="btn touch-44" onClick={() => setOpen(open === "revoke" ? null : "revoke")} aria-expanded={open === "revoke"}>
+              {t("deroghe.scadenze.revoke")}
+            </button>
+          )}
+        </div>
+      )}
+      {open && <Panel it={it} mode={open} onDone={() => setOpen(null)} />}
+    </li>
+  );
+}
+
+function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke" | "step"; onDone: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [text, setText] = useState("");
+  const [until, setUntil] = useState("");
+  const run = useMutation({
+    mutationFn: () => {
+      if (mode === "step") return derogheApi.stepDone(it.id, text);
+      if (mode === "revoke") return it.kind === "override" ? derogheApi.revokeOverride(it.id) : derogheApi.revokeVuln(it.id, text);
+      if (it.kind === "deroga") return derogheApi.renewRequirement(it.key, { reason: text, expires_on: until });
+      return derogheApi.renewVuln(it.id, { reason: text, until });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deadlines"] });
+      void qc.invalidateQueries({ queryKey: ["todo"] });
+      onDone();
+    },
+  });
+  const needsDate = mode === "renew";
+  const ok = (mode === "step" || (mode === "revoke" && it.kind === "override") || text.trim().length > 0) && (!needsDate || until !== "");
+  return (
+    <form
+      className="flex min-w-0 flex-col gap-3 border-l-2 border-accent pl-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) run.mutate();
+      }}
+      data-testid="scadenza-pannello"
+    >
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="label">{t(`deroghe.scadenze.p.${mode}`)}</span>
+        <textarea className="field min-h-20" value={text} onChange={(e) => setText(e.target.value)} required={mode !== "step" && !(mode === "revoke" && it.kind === "override")} />
+      </label>
+      {needsDate && (
+        <label className="flex min-w-0 flex-col gap-1 sm:max-w-xs">
+          <span className="label">{t("deroghe.scadenze.p.until")}</span>
+          <input className="field" type="date" value={until} onChange={(e) => setUntil(e.target.value)} required />
+        </label>
+      )}
+      <ErrorNote error={run.error} />
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary touch-44" disabled={!ok || run.isPending}>
+          {t(`deroghe.scadenze.p.go.${mode}`)}
+        </button>
+        <button type="button" className="btn touch-44" onClick={onDone}>
+          {t("deroghe.scadenze.p.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}

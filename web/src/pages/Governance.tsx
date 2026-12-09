@@ -22,6 +22,7 @@ import { NonSposta } from "./comitati/NonSposta";
 import { AvvisoConflitto, ContestoPunto, roleName } from "./comitati/ContestoPunto";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
+import { derogheApi } from "../derogheApi";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -156,6 +157,7 @@ export function Governance() {
                     <span className="text-muted">{t("lavoro.governance.nextMeeting")}</span> {b.next_meeting ? dayTime(b.next_meeting) : "—"}
                   </span>
                 </div>
+                {b.ratify_offsession && <DaRatificare bodyId={b.id} />}
                 {editing === b && <BodyForm body={b} onDone={() => setEditing(null)} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
@@ -358,6 +360,7 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
   const [secretary, setSecretary] = useState(body?.secretary_id ?? "");
   const [quorum, setQuorum] = useState(body?.quorum != null ? String(body.quorum) : "");
   const [inline, setInline] = useState(body?.inline_decision ?? true);
+  const [ratify, setRatify] = useState(body?.ratify_offsession ?? false);
   const [members, setMembers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((body?.members ?? []).map((m) => [m.member_id, m.voting])),
   );
@@ -370,6 +373,7 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
         secretary_id: secretary || undefined,
         quorum: quorum ? Number(quorum) : null,
         inline_decision: inline,
+        ratify_offsession: ratify,
         members: Object.entries(members).map(([member_id, voting]) => ({ member_id, voting })),
         groups: Object.entries(groups).map(([group_id, voting]) => ({ group_id, voting })),
         archived: body?.archived ?? false,
@@ -426,6 +430,13 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
           <span className="text-[12.5px] text-muted">
             {t("lavoro.governance.body.inlineHint")}
           </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={ratify} onChange={(e) => setRatify(e.target.checked)} data-testid="organo-ratifica" />
+        <span className="flex flex-col">
+          <span>{t("deroghe.ratifica.setting")}</span>
+          <span className="text-[12.5px] text-muted">{t("deroghe.ratifica.settingHint")}</span>
         </span>
       </label>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
@@ -965,6 +976,29 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
           <ErrorNote error={save.error ?? approve.error} />
         </>
       )}
+    </section>
+  );
+}
+
+/** Le decisioni che l'organo ha preso fuori seduta e che aspettano la ratifica (sola lettura: si ratifica in seduta). */
+function DaRatificare({ bodyId }: { bodyId: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["to-ratify", bodyId], queryFn: () => derogheApi.toRatify(bodyId) });
+  const items = q.data?.items ?? [];
+  if (q.isPending || items.length === 0) return null;
+  return (
+    <section className="mt-2 flex flex-col gap-1 border-l-2 border-accent pl-3" aria-label={t("deroghe.ratifica.title", { count: items.length })} data-testid="organo-da-ratificare">
+      <h3 className="m-0 text-[13px] font-semibold">{t("deroghe.ratifica.title", { count: items.length })}</h3>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+        {items.map((it) => (
+          <li key={it.element_id} className="flex flex-wrap gap-x-2">
+            <span className="font-mono text-[12.5px]">{it.numbers.length ? it.numbers.join(", ") : it.element_key}</span>
+            <span>{it.subject || it.element_title}</span>
+            <span className="text-muted">{it.steps.map((s) => t("deroghe.ratifica.by", { name: s.decided_by, date: fmtDate(s.decided_at) })).join("; ")}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-[12.5px] text-muted">{t("deroghe.ratifica.hint")}</p>
     </section>
   );
 }

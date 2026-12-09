@@ -204,7 +204,9 @@ export type TodoItemKind =
   | "meeting_approve"
   | "audit_watch"
   // «Chi fa cosa» (internal/api/chi_fa_cosa.go): all'amministratore, azioni che nessuno può fare nei moduli accesi.
-  | "coverage";
+  | "coverage"
+  // Scadenze di deroghe, eccezioni, piani e tappe (internal/modules/deadlines).
+  | "waiver";
 
 export type TodoItem = {
   kind: TodoItemKind;

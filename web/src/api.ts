@@ -935,6 +935,8 @@ export type GovBody = {
   approval_limit_cents: number | null;
   // Si può decidere dall'elenco senza aprire la richiesta.
   inline_decision: boolean;
+  /** Le decisioni prese fuori seduta tornano in seduta per la ratifica. */
+  ratify_offsession?: boolean;
   archived: boolean;
   members: BodyMember[];
   groups: { group_id: string; name: string; voting: boolean; members: number }[];
@@ -951,6 +953,7 @@ export type BodyInput = {
   secretary_id?: string;
   quorum?: number | null;
   inline_decision?: boolean;
+  ratify_offsession?: boolean;
   archived?: boolean;
   members: { member_id: string; voting?: boolean }[];
   groups?: { group_id: string; voting?: boolean }[];
