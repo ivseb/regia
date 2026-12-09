@@ -478,6 +478,9 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 	if err := s.runChangeRules(ctx, tx, actor, el, after, changed); err != nil {
 		return nil, err
 	}
+	if err := s.fieldsChanged(ctx, tx, FieldsChangedEvent{Element: after, Before: el.Fields, Changed: changed, Actor: actor, ByRule: byRule}); err != nil {
+		return nil, err
+	}
 	if len(changed) == 0 {
 		return after, nil
 	}

@@ -8,9 +8,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"regia/internal/api"
 	"regia/internal/engine"
@@ -473,6 +476,12 @@ func TestCampiCalcolati(t *testing.T) {
 	ap := approval.Register(eng)
 	dm := demand.Register(eng, ap)
 	arc := architecture.Register(eng)
+	// Aggancio «campi cambiati»: i moduli vedono anche i campi ricalcolati.
+	var cambiati [][]string
+	eng.OnFieldsChanged(func(_ context.Context, _ pgx.Tx, ev engine.FieldsChangedEvent) error {
+		cambiati = append(cambiati, ev.Changed)
+		return nil
+	})
 	srv := httptest.NewServer(api.New(api.Options{
 		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
@@ -585,9 +594,17 @@ func TestCampiCalcolati(t *testing.T) {
 	if f := fields(); f["classe"] != "Classe 1" || f["stima_test"] != 10.0 || f["stima_coll"] != 5.0 {
 		t.Fatalf("valori calcolati alla creazione: %v", f)
 	}
+	cambiati = nil
 	patch(map[string]any{"crit_app": bassa}, http.StatusOK)
 	if f := fields(); f["classe"] != "Classe 2" {
 		t.Fatalf("la classe segue la criticità: %v", f["classe"])
+	}
+	if len(cambiati) != 1 || !slices.Contains(cambiati[0], "crit_app") || !slices.Contains(cambiati[0], "classe") {
+		t.Fatalf("aggancio «campi cambiati»: %v", cambiati)
+	}
+	patch(map[string]any{"crit_app": bassa}, http.StatusOK)
+	if len(cambiati) != 1 {
+		t.Fatalf("una modifica senza cambi non chiama l'aggancio: %v", cambiati)
 	}
 	patch(map[string]any{"tipo_int": evo, "stima_dev": 80}, http.StatusOK)
 	if f := fields(); f["classe"] != "Classe 3" || f["stima_test"] != 20.0 || f["stima_coll"] != 10.0 {

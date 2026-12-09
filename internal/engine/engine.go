@@ -107,6 +107,8 @@ type Hooks struct {
 	Warnings []TransitionWarningFunc
 	// GateItems: chi sa dire cosa blocca un cancello e chi deve agire (cancelli_chi.go).
 	GateItems []GateItemsFunc
+	// FieldsChanged: reazioni dei moduli ai campi cambiati (campi_cambiati.go).
+	FieldsChanged []FieldsChangedFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione
