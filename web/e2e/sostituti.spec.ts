@@ -4,7 +4,8 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli } from "./fixtures";
 
-/** Il giorno fra n giorni, AAAA-MM-GG nell'ora locale (come il campo data). */
+/** Il giorno fra n giorni, AAAA-MM-GG nell'ora locale (come il campo data). Il browser e il server possono
+ * avere fusi diversi: le date partono da dopodomani, così un giorno di scarto non cambia lo stato. */
 function day(n: number): string {
   const d = new Date();
   d.setDate(d.getDate() + n);
@@ -24,8 +25,8 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
   await expect(box).toContainText("Nessun sostituto nominato.");
 
   await scegli(box.getByRole("combobox", { name: "Chi ti sostituisce" }), "Anna Moretti", { cerca: "Anna" });
-  await box.getByLabel("Dal", { exact: true }).fill(day(1));
-  await box.getByLabel("Al (compreso)").fill(day(5));
+  await box.getByLabel("Dal", { exact: true }).fill(day(2));
+  await box.getByLabel("Al (compreso)").fill(day(6));
   // Al sostituto passano le approvazioni: niente scelta, «Tutto» valeva lo stesso.
   await expect(box.getByTestId("sostituti-ambito")).toContainText("Solo approvazioni");
   await expect(box.getByRole("radio", { name: "Tutto" })).toHaveCount(0);
@@ -48,8 +49,8 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
 
   // Un secondo sostituto negli stessi giorni: rifiutato, con chi e quando.
   await scegli(box.getByRole("combobox", { name: "Chi ti sostituisce" }), "Paolo Riva", { cerca: "Paolo" });
-  await box.getByLabel("Dal", { exact: true }).fill(day(3));
-  await box.getByLabel("Al (compreso)").fill(day(8));
+  await box.getByLabel("Dal", { exact: true }).fill(day(4));
+  await box.getByLabel("Al (compreso)").fill(day(9));
   await box.getByRole("button", { name: "Nomina il sostituto" }).click();
   await expect(box.getByRole("alert")).toContainText("Marco Ricci ha già Anna Moretti come sostituto");
   await expect(rows).toHaveCount(1);

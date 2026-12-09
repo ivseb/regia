@@ -462,10 +462,13 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		if err != nil {
 			return nil, err
 		}
-		today := time.Now().In(time.Local).Format(time.DateOnly)
 		starts := strings.TrimSpace(in.StartsOn)
 		if starts == "" {
-			starts = today
+			// Oggi per il database, lo stesso giorno che decide se l'affidamento è in corso:
+			// l'ora del server può essere già domani (o ancora ieri) rispetto a current_date.
+			if err := tx.QueryRow(ctx, `select to_char(current_date, 'YYYY-MM-DD')`).Scan(&starts); err != nil {
+				return nil, err
+			}
 		}
 		st, err := time.Parse(time.DateOnly, starts)
 		if err != nil {
