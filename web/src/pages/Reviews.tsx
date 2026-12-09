@@ -508,7 +508,7 @@ function QuestionField({
       {prefilled && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12px] text-accent">
           <span className="label">{t("lavoro.reviews.prefilled")}</span>
-          <span>{t("lavoro.reviews.prefilledFrom", { name: q.prefill ?? "", values: factValue?.length ? ` (${factValue.map(String).join(", ")})` : "" })}</span>
+          {q.prefill && <span>{t("lavoro.reviews.prefilledFrom", { name: q.prefill, values: factValue?.length ? ` (${factValue.map(String).join(", ")})` : "" })}</span>}
           {!disabled && (
             <button type="button" className="underline" onClick={() => onChange(value, true)}>
               {t("lavoro.reviews.confirm")}
@@ -560,7 +560,7 @@ function DossierNote({ entry, format, onFill }: { entry: ReviewDossierEntry; for
   if (entry.source === "none" && entry.empty) return null;
   return (
     <p className="m-0 flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="dossier-nota">
-      <span>{t("valutazioni.dossier.fonte", { source: entry.ref?.key ?? entry.name })}</span>
+      <span>{entry.ref?.key ? t("valutazioni.dossier.fonte", { name: entry.name, source: entry.ref.key }) : t("valutazioni.dossier.fonteSenzaElemento", { name: entry.name })}</span>
       {entry.empty ? <span>{t("valutazioni.dossier.nessuno")}</span> : <span className="font-mono">{format(entry.value)}</span>}
       {entry.differs && !entry.empty && (
         <span className="font-semibold text-warn" data-testid="dossier-differenza">

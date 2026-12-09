@@ -12,6 +12,7 @@ import { ErrorNote, Loading } from "../../ui";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { pianodocApi, type PlanDoc } from "../../pianodocApi";
+import "../../print.css";
 
 function PrintPortal({ title, onDone, children }: { title: string; onDone: () => void; children: ReactNode }) {
   const [root] = useState(() => {

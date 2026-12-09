@@ -59,6 +59,14 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await expect(page.getByTestId("fascicolo-documento")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Stampa o PDF" })).toBeVisible();
   await foto(page, "piano-fascicolo");
+  // Stampa o PDF: in modalità stampa si vede solo il fascicolo, senza l'interfaccia attorno.
+  await page.evaluate(() => { window.print = () => undefined; });
+  await page.getByRole("button", { name: "Stampa o PDF" }).click();
+  await expect(page.locator("#print-root")).toContainText(`Piano di collaudo ${sfx}`);
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Stampa o PDF" })).toBeHidden();
+  await page.screenshot({ path: test.info().outputPath("piano-stampa.png"), fullPage: true });
+  await page.emulateMedia({ media: "screen" });
 
   // Modelli di piano: se ne aggiunge uno con il cancello.
   await page.goto("/configurazione/modelli-di-piano");

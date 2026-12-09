@@ -265,6 +265,13 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatalf("fasi del modello: %v", names)
 	}
 	admin.do("POST", "/api/v1/projects", map[string]any{"title": "Modello sconosciuto", "template": "boh"}, http.StatusUnprocessableEntity)
+	// Un modello dell'organizzazione può essere il predefinito (i progetti nati dalle richieste lo usano).
+	admin.do("PUT", "/api/v1/projects/settings", map[string]any{"default_template": "sdlc_cascata"}, http.StatusOK)
+	if st := admin.do("GET", "/api/v1/projects/settings", nil, http.StatusOK); st["default_template"] != "sdlc_cascata" {
+		t.Fatalf("modello predefinito: %v", st["default_template"])
+	}
+	admin.do("PUT", "/api/v1/projects/settings", map[string]any{"default_template": "boh"}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/projects/settings", map[string]any{"default_template": "mixed"}, http.StatusOK)
 	sdlc["archived"] = true
 	admin.do("PUT", "/api/v1/plan-templates/sdlc_cascata", sdlc, http.StatusOK)
 	admin.do("POST", "/api/v1/projects", map[string]any{"title": "Modello archiviato", "template": "sdlc_cascata"}, http.StatusUnprocessableEntity)

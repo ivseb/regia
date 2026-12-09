@@ -2,7 +2,8 @@
 import type { Source } from "../types";
 
 export default {
-  "valutazioni.dossier.fonte": "Dato di {source}",
+  "valutazioni.dossier.fonte": "Dato «{name}» di {source}",
+  "valutazioni.dossier.fonteSenzaElemento": "Dato «{name}»",
   "valutazioni.dossier.differenza": "La risposta è diversa dal dato dichiarato.",
   "valutazioni.dossier.aggiorna": "Riprendi i dati",
   "valutazioni.dossier.campo": "Dato del dossier",

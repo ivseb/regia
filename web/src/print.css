@@ -5,6 +5,24 @@
   display: none;
 }
 
+/* A schermo (fascicolo del progetto) la testata di un documento ha la stessa griglia della stampa. */
+.kb-print-head dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 20px;
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.kb-print-head dt {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.kb-print-head dd {
+  margin: 0;
+}
+
 @media print {
   @page {
     size: A4;
