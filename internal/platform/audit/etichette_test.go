@@ -51,6 +51,9 @@ var azioniDinamiche = []string{
 	// devsecops/vulnlife.go («"devsecops.vuln_" + azione») e vulnexc.go («"exception_" + stato»).
 	"devsecops.vuln_take", "devsecops.vuln_start", "devsecops.vuln_resolve", "devsecops.vuln_false_positive",
 	"devsecops.vuln_reopen", "devsecops.vuln_assign", "devsecops.vuln_exception_revoked", "devsecops.vuln_exception_expired",
+	// governance/ratifica.go («"governance.ratification." + esito») e testmgmt/accettazione.go («"testing.acceptance." + stato»).
+	"governance.ratification.ratificata", "governance.ratification.non_ratificata",
+	"testing.acceptance.signed", "testing.acceptance.rejected", "testing.acceptance.withdrawn",
 }
 
 // tutteLeAzioni: quelle scritte nel codice più le dinamiche.

@@ -51,7 +51,7 @@ var Aree = []string{
 var prefissiArea = map[string][]string{
 	AreaProcessi:     {"process", "coinvolgi", "avvio.process", "notification_rule", "azione_pronta.campo", "azione_pronta.indietro"},
 	AreaValutazioni:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "azione_pronta.domanda"},
-	AreaRequisiti:    {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy"},
+	AreaRequisiti:    {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy", "waiver_class"},
 	AreaDevSecOps:    {"devsecops", "release_gate", "azione_pronta.sla", "supplier", "sectest"},
 	AreaApprovazioni: {"approval"},
 	AreaPortale:      {"portal"},
