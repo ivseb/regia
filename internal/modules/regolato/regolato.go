@@ -25,11 +25,11 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/pianodoc"
-	"regia/internal/modules/sectest"
-	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
+	"regia/internal/modules/sectest"
+	"regia/internal/modules/testmgmt"
 )
 
 //go:embed starter/*.json
