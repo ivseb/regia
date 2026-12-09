@@ -230,6 +230,30 @@ func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if status == "pending" || status == "approved" {
 		return nil, engine.InvalidParams("validation.projects.gate_status", "gate", map[string]any{"status": status}, "il cancello è già %s", map[string]string{"pending": "in approvazione", "approved": "approvato"}[status])
 	}
+	// Piano documentale: i documenti richiesti entro la fase e non approvati fermano il cancello (modalità «blocco») o
+	// si annotano nella storia (modalità «avviso»).
+	if s.DocsGate != nil {
+		missing, block, err := s.DocsGate(ctx, tx, p.ID, phaseID)
+		if err != nil {
+			return nil, err
+		}
+		if len(missing) > 0 {
+			names := make([]string, 0, len(missing))
+			for _, m := range missing {
+				names = append(names, m.Name)
+			}
+			list := strings.Join(names, ", ")
+			if block {
+				return nil, engine.InvalidParams("validation.projects.gate_docs_missing", "gate",
+					map[string]any{"phase": name, "count": len(missing), "documents": list},
+					"la fase «%s» ha ancora %d documenti richiesti da approvare: %s", name, len(missing), list)
+			}
+			if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "gate_docs_warning",
+				map[string]any{"phase": name, "documents": names}, nil); err != nil {
+				return nil, err
+			}
+		}
+	}
 	label := GatePolicyStage + ": " + name
 	reqID, err := s.ap.OpenSubject(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, 0)
 	if err != nil {

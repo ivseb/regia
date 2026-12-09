@@ -182,6 +182,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("continuity.admin", "tenant.admin") ? [{ to: "/configurazione/continuita", label: tr("continuita.config.title") }] : []),
     // Progetti: modello predefinito, nascita dalla richiesta, ruoli del progetto (tenant.admin).
     ...(isAdmin ? [{ to: "/configurazione/progetti", label: tr("shell.nav.projectsCfg") }] : []),
+    ...(isAdmin ? [{ to: "/configurazione/piano-documentale", label: tr("pianodoc.nav.plan") }] : []),
+    ...(isAdmin ? [{ to: "/configurazione/modelli-di-piano", label: tr("pianodoc.nav.templates") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).
     ...(isAdmin ? [{ to: "/configurazione/tipi", label: tr("shell.nav.types") }] : []),
     // Status report e portale (piano, passi 13 e 14): governo del portafoglio o amministratore.

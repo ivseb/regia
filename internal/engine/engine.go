@@ -163,7 +163,10 @@ type Service struct {
 }
 
 func New() *Service {
-	return &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}}}
+	s := &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}}}
+	// La variante di processo si sceglie anche dopo la creazione, quando cambia un campo (variante.go).
+	s.OnFieldsChanged(s.variantOnChange)
+	return s
 }
 
 // Guard registra un controllo usabile nel campo "requires" delle transizioni.

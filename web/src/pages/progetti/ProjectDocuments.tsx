@@ -10,6 +10,7 @@ import { EmptyState } from "../../emptyState";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
 import { useT } from "../../i18n/react";
+import { PianoDocumentaleScheda } from "./PianoDocumentaleScheda";
 
 export function ProjectDocuments({ refKey }: { refKey: string }) {
   const t = useT();
@@ -60,6 +61,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
 
   return (
     <section className="flex min-w-0 flex-col gap-4" data-testid="progetto-documenti" aria-label={t("progetti.documenti.title")}>
+      <PianoDocumentaleScheda refKey={refKey} />
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("progetti.documenti.title")}</SectionTitle>
       <p className="m-0 max-w-2xl text-[13px] text-muted">{t("progetti.documenti.intro")}</p>
       {actions}
