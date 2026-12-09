@@ -27,7 +27,7 @@ export default {
   "deroghe.status.da_fare": "To do",
   "deroghe.status.in_ritardo": "Late",
 
-  "deroghe.scadenze.path": "Governance · Deadlines",
+  "deroghe.scadenze.path": "Risks and compliance · Deadlines",
   "deroghe.scadenze.title": "Deadlines",
   "deroghe.scadenze.intro": "Waivers, exceptions, remediation plans and steps in one list, by month. Renew, revoke or mark a step as done from here.",
   "deroghe.scadenze.filters": "Deadline filters",

@@ -406,7 +406,7 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
     <Dialog title={tr("governance.vulnerabilities.chiedi_un_eccezione")} onClose={onClose} wide>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <p className="m-0 text-[12.5px] text-muted">
-          {tr("governance.vulnerabilities.l_eccezione_accetta_il_rischio", { count: ids.length })}
+          {plan ? tr("deroghe.piano.intro", { count: ids.length }) : tr("governance.vulnerabilities.l_eccezione_accetta_il_rischio", { count: ids.length })}
         </p>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="label mb-1">{tr("deroghe.piano.tipo")}</legend>
@@ -455,7 +455,7 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
                   <span className="text-[12px] text-muted">{tr("deroghe.piano.entro")}</span>
                   <input className="field" type="date" required min={plusDays(1)} max={until} value={x.due} onChange={(e) => setStep(i, { due: e.target.value })} />
                 </label>
-                <button type="button" className="btn touch-44" disabled={steps.length === 1} onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}>{tr("deroghe.piano.togli")}</button>
+                {steps.length > 1 && <button type="button" className="btn touch-44" onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}>{tr("deroghe.piano.togli")}</button>}
               </div>
             ))}
             <button type="button" className="btn self-start" onClick={() => setSteps((l) => [...l, { action: "", due: until }])}>{tr("deroghe.piano.aggiungi")}</button>

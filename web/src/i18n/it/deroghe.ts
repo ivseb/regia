@@ -26,7 +26,7 @@ export default {
   "deroghe.status.da_fare": "Da fare",
   "deroghe.status.in_ritardo": "In ritardo",
 
-  "deroghe.scadenze.path": "Governance · Scadenze",
+  "deroghe.scadenze.path": "Rischi e conformità · Scadenze",
   "deroghe.scadenze.title": "Scadenze",
   "deroghe.scadenze.intro": "Deroghe, eccezioni, piani di rimedio e tappe in un elenco solo, per mese. Da qui si rinnova, si revoca o si segna una tappa come fatta.",
   "deroghe.scadenze.filters": "Filtri delle scadenze",

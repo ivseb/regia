@@ -88,7 +88,7 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
               {t("test.acc.request")}
             </button>
           )}
-          {!a.can_request && a.why && ["kind", "project", "permission", "empty", "requested", "signed"].includes(a.why) && (
+          {!a.can_request && a.why && ["kind", "project", "permission", "empty", "requested"].includes(a.why) && (
             <span className="text-[12.5px] text-muted">{t(`test.acc.why.${a.why}` as Key)}</span>
           )}
           {a.step_id && (

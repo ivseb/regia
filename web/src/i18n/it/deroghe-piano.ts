@@ -2,6 +2,7 @@
 import type { Source } from "../types";
 
 export default {
+  "deroghe.piano.intro": { one: "Il piano di rimedio impegna a correggere {count} vulnerabilità entro la data obiettivo, a tappe: ogni tappa ha la sua data e, se passa senza essere fatta, Regia avvisa. Se sono di applicazioni diverse si apre un piano per applicazione. Lo decide chi è indicato nella politica di approvazione: chi lo chiede non lo approva.", other: "Il piano di rimedio impegna a correggere {count} vulnerabilità entro la data obiettivo, a tappe: ogni tappa ha la sua data e, se passa senza essere fatta, Regia avvisa. Se sono di applicazioni diverse si apre un piano per applicazione. Lo decide chi è indicato nella politica di approvazione: chi lo chiede non lo approva." },
   "deroghe.piano.tipo": "Che cosa chiedi",
   "deroghe.piano.tipo.eccezione": "Eccezione",
   "deroghe.piano.tipo.eccezione.aiuto": "Si accetta il rischio fino alla scadenza, senza impegno a correggere.",

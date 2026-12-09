@@ -39,7 +39,7 @@ export function ScadenzePage() {
     <>
       <PageHeader path={t("deroghe.scadenze.path")} title={t("deroghe.scadenze.title")} />
       <GrcTabs />
-      <div className="flex min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="scadenze">
+      <div className="flex min-w-0 flex-col gap-5 px-4 pt-5 pb-10 md:px-7" data-testid="scadenze">
         <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("deroghe.scadenze.intro")}</p>
         <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("deroghe.scadenze.filters")}>
           <label className="flex min-w-0 flex-col gap-1">

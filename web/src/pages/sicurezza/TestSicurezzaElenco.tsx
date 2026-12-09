@@ -19,7 +19,7 @@ export function TestSicurezzaElenco() {
     <div>
       <PageHeader path={t("sicurezza.path")} title={t("sicurezza.title")} />
       <DevsecopsTabs />
-      <div className="flex max-w-[980px] flex-col gap-6 px-4 pb-8 md:px-7">
+      <div className="flex max-w-[980px] flex-col gap-6 px-4 pt-5 pb-8 md:px-7">
         <p className="m-0 text-muted">{t("sicurezza.intro")}</p>
         <Due />
         <section className="flex flex-col gap-2" aria-label={t("sicurezza.list")}>
