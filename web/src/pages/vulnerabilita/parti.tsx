@@ -1,5 +1,5 @@
 // Parti condivise della pagina delle vulnerabilità (pages/Vulnerabilities.tsx) e delle sue viste
-// per CVE e di triage: gravità, scadenza, segni «sfruttata davvero» ed EPSS, durate e ambito a parole.
+// per CVE e di triage: gravità, scadenza, segni «usata in attacchi nel mondo» ed EPSS, durate e ambito a parole.
 // Le regole stanno in vulnTriage.ts (funzioni pure, con le prove); qui solo i testi e la forma.
 import { tr } from "../../i18n/core";
 import { loc } from "../../i18n/format";
@@ -93,7 +93,7 @@ export function testoRisposta(status: string | null | undefined): string {
 }
 
 /**
- * I segni accanto a una vulnerabilità: «Sfruttata davvero» (KEV, con la sigla nel title), la
+ * I segni accanto a una vulnerabilità: «Usata in attacchi nel mondo» (KEV, con la sigla nel title), la
  * probabilità di attacco (EPSS) e la dichiarazione di triage che la riguarda.
  */
 export function Segni({ kev, epss, statement, statementStatus }: { kev: boolean; epss: number | null; statement?: string | null; statementStatus?: string | null }) {

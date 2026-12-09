@@ -31,7 +31,7 @@ type VulnFilter struct {
 	// Scoped limita alle applicazioni Apps (il perimetro di un fornitore): vuoto = nessuna.
 	Scoped bool
 	Apps   []string
-	// KEV: solo le vulnerabilità sfruttate davvero. CVE: solo questa CVE (anche come alias).
+	// KEV: solo le vulnerabilità usate in attacchi nel mondo. CVE: solo questa CVE (anche come alias).
 	KEV bool
 	CVE string
 	// Env: solo le vulnerabilità presenti nella versione che gira in questo ambiente; «*» tutti
@@ -262,7 +262,7 @@ type VulnItem struct {
 	ExcUntil    *string    `json:"exception_until"`
 	ClosedAt    *time.Time `json:"closed_at"`
 	ClosedBy    *string    `json:"closed_reason"`
-	// KEV: nel catalogo delle vulnerabilità sfruttate davvero. EPSS: probabilità di sfruttamento (0-1).
+	// KEV: nel catalogo delle vulnerabilità usate in attacchi nel mondo. EPSS: probabilità di sfruttamento (0-1).
 	KEV  bool     `json:"kev"`
 	EPSS *float64 `json:"epss"`
 	// Triage: la dichiarazione che la riguarda (VEX-n), «not_affected» o «affected».
@@ -572,7 +572,7 @@ type VulnKPIs struct {
 	SoonDays     int      `json:"soon_days"`
 	CriticalOpen int      `json:"critical_open"` // tutte le critiche da correggere
 	CriticalProd int      `json:"critical_prod"` // quelle sulla versione in produzione: lo stesso numero del pannello DevSecOps
-	// KEVOpen: da correggere e sfruttate davvero (catalogo KEV).
+	// KEVOpen: da correggere e usate in attacchi nel mondo (catalogo KEV).
 	KEVOpen int `json:"kev_open"`
 	// Ownerless: da correggere senza un team che se ne occupi (l'applicazione non ha un team owner).
 	Ownerless int `json:"ownerless"`

@@ -16,7 +16,7 @@ L'**elenco completo** ha una riga per pacchetto, perché è il pacchetto che si 
 |---|---|
 | **Vulnerabilità** (la pagina) | una riga per intervento, con quante vulnerabilità chiude: vedi [i pannelli](devsecops.md#vulnerabilità) |
 | **Elenco completo** | le singole vulnerabilità, con scadenza, gravità, servizio e stato |
-| **Cerca una CVE** | una riga per CVE con le applicazioni colpite: prima quelle sfruttate davvero, poi le scadute. Da qui il triage e le campagne |
+| **Cerca una CVE** | una riga per CVE con le applicazioni colpite: prima quelle usate in attacchi nel mondo, poi le scadute. Da qui il triage e le campagne |
 | **Correzioni in corso** | i tentativi di correzione con il verdetto e le firme |
 | **Campagne** | le campagne aperte e chiuse, con l'avanzamento |
 | **Decisioni ed eccezioni** | le eccezioni chieste e le dichiarazioni di triage |
@@ -26,7 +26,7 @@ Le viste dopo la prima si aprono dal fondo della pagina. Le pull request dei rob
 
 Il cruscotto in cima si richiude. Mostra, tra l'altro, le correzioni da firmare e ritirate, gli override da togliere e l'**orologio per fase**: il tempo diviso in smistamento, correzione, approvazione e rilascio, con le mediane per team e le critiche chiuse entro 48 ore. Una coda mostra le applicazioni con vulnerabilità e nessun team owner.
 
-Due segni aiutano a scegliere da dove partire: **Sfruttata davvero** (la CVE è nel catalogo KEV della CISA, già usata in attacchi reali) e la **probabilità di attacco** EPSS nei prossimi 30 giorni. Arrivano con i report di grype.
+Due segni aiutano a scegliere da dove partire: **Usata in attacchi nel mondo** (la CVE è nel catalogo KEV della CISA: qualcuno l'ha già usata in attacchi reali, non per forza contro di voi) e la **probabilità di attacco** EPSS nei prossimi 30 giorni. Arrivano con i report di grype.
 
 ## 1. Triage: ci riguarda?
 

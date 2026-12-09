@@ -28,7 +28,7 @@ La pagina si aggiorna da sola ogni minuto. I numeri valgono per l'ultima analisi
 
 ## Da decidere
 
-Una riga per servizio e motivo: una vulnerabilità sfruttata davvero, una scadenza che il rilascio previsto non rispetta, una versione approvata e non installata, una correzione urgente mai tornata nel ramo principale, un segreto nel codice, una pipeline ferma, una proposta pronta da unire, un ambiente temporaneo dimenticato. Chi non chiede niente non compare.
+Una riga per servizio e motivo: una vulnerabilità usata in attacchi nel mondo, una scadenza che il rilascio previsto non rispetta, una versione approvata e non installata, una correzione urgente mai tornata nel ramo principale, un segreto nel codice, una pipeline ferma, una proposta pronta da unire, un ambiente temporaneo dimenticato. Chi non chiede niente non compare.
 
 Si raggruppa per urgenza, prodotto, responsabile o fornitore. **Solo i miei team** lascia le applicazioni dei tuoi team.
 

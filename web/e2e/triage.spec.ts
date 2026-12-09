@@ -1,5 +1,5 @@
 // Triage delle vulnerabilità e vista per CVE (internal/modules/devsecops/vulnvex.go e vulncve.go,
-// pages/vulnerabilita/): un report di grype porta una CVE sfruttata davvero (KEV, EPSS 0,9) su due
+// pages/vulnerabilita/): un report di grype porta una CVE usata in attacchi nel mondo (KEV, EPSS 0,9) su due
 // applicazioni; dalla vista per CVE chi fa sicurezza dichiara «non ci riguarda» per una sola
 // applicazione, e quella riga passa a «non ci riguarda» mentre l'altra resta da correggere.
 // Infine il dettaglio della vulnerabilità rimasta mostra la barra delle fasi (smistamento in corso).
@@ -35,7 +35,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   const nameB = uniq("Sinistri mobile");
 
   // --- Dati: due applicazioni, ognuna con un servizio in produzione da cinque giorni e la stessa CVE
-  // critica, sfruttata davvero, nel report di grype (knownExploited ed epss).
+  // critica, usata in attacchi nel mondo, nel report di grype (knownExploited ed epss).
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${codeA};${nameA};alta;no;personali;Team ${codeA};\n${codeB};${nameB};alta;no;personali;Team ${codeB};\n`,
@@ -75,14 +75,14 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   }
   await req.dispose();
 
-  // --- Chi fa sicurezza apre la vista per CVE: la CVE è sfruttata davvero, su due applicazioni, senza triage.
+  // --- Chi fa sicurezza apre la vista per CVE: la CVE è usata in attacchi nel mondo, su due applicazioni, senza triage.
   await login(page, "sicurezza");
   await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
   await page.getByRole("button", { name: "Cerca una CVE" }).click();
   await expect(page).toHaveURL(/vista=cve/);
   const riga = page.getByTestId("riga-cve").filter({ hasText: cve });
   await expect(riga).toHaveCount(1);
-  await expect(riga).toContainText("Sfruttata davvero");
+  await expect(riga).toContainText("Usata in attacchi nel mondo");
   await expect(riga).toContainText("Probabilità di attacco 90%");
   await expect(riga).toContainText("2 da correggere");
   await expect(riga).toContainText("in 2 applicazioni");
@@ -96,7 +96,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   const rigaB = det.getByRole("row").filter({ hasText: nameB });
   await expect(rigaA).toContainText("aperta");
   await expect(rigaB).toContainText("aperta");
-  await expect(det.getByText(/già usata in attacchi reali/)).toBeVisible();
+  await expect(det.getByText(/qualcuno l.ha già usata contro altri sistemi/)).toBeVisible();
 
   // --- Triage: «non ci riguarda» solo per l'applicazione A.
   const form = det.getByRole("region", { name: "Triage: ci riguarda?" });
@@ -139,7 +139,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   const voci = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await expect(voci).toHaveCount(1);
   const voce = voci.filter({ hasText: nameB });
-  await expect(voce).toContainText("Sfruttata davvero");
+  await expect(voce).toContainText("Usata in attacchi nel mondo");
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
   // Il dettaglio ha le stesse azioni della barra di selezione, applicate a questa sola vulnerabilità,
   // e le etichette non sono attaccate ai valori.

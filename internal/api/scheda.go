@@ -626,7 +626,7 @@ type a360Vulns struct {
 	Soon         int        `json:"soon"`
 	CriticalOpen int        `json:"critical_open"`
 	CriticalProd int        `json:"critical_prod"`
-	KEVOpen      int        `json:"kev_open"` // da correggere e sfruttate davvero
+	KEVOpen      int        `json:"kev_open"` // da correggere e usate in attacchi nel mondo
 	Exceptions   int        `json:"exceptions"`
 	Items        []a360Vuln `json:"items"`
 }
@@ -893,7 +893,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 				add(SummaryAction{Kind: "vuln_overdue", Count: v.Overdue, Tab: "produzione"})
 			}
 			// Il software di terze parti non si corregge da noi: il numero delle critiche è rumore
-			// (la scheda dell'applicazione dice cosa fare); conta solo ciò che è sfruttato davvero.
+			// (la scheda dell'applicazione dice cosa fare); conta solo ciò che è usato in attacchi nel mondo.
 			var origin string
 			if err := tx.QueryRow(ctx, "select coalesce((select origin from ext_application where element_id = $1), 'internal')", el.ID).Scan(&origin); err != nil {
 				return nil, err

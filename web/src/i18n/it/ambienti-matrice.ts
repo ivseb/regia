@@ -15,7 +15,7 @@ export default {
   "ambienti.matrice.critiche": { one: "{count} critica", other: "{count} critiche" },
   "ambienti.matrice.alte": { one: "{count} alta", other: "{count} alte" },
   "ambienti.matrice.correggibili": { zero: "Nessuna critica ha già una correzione", one: "{count} critica ha già una correzione", other: "{count} critiche hanno già una correzione" },
-  "ambienti.matrice.kev": { one: "{count} sfruttata davvero", other: "{count} sfruttate davvero" },
+  "ambienti.matrice.kev": { one: "{count} usata in attacchi nel mondo", other: "{count} usate in attacchi nel mondo" },
   "ambienti.matrice.nessuna_grave": "nessuna critica o alta",
   "ambienti.matrice.analizzata": "analizzata {quando}",
   "ambienti.matrice.ramo_analizzato": "analizzato {quando}",

@@ -48,7 +48,7 @@ export default {
   "pannelli.dec.senza_team": "Senza responsabile",
   "pannelli.dec.interno": "Sviluppo interno",
   "pannelli.dec.terze": "È software di terze parti: si aggiorna, non si corregge.",
-  "pannelli.dec.kev": "Ci sono vulnerabilità che vengono sfruttate davvero",
+  "pannelli.dec.kev": "Ci sono vulnerabilità usate in attacchi nel mondo",
   "pannelli.dec.kev.p": { one: "Ce n'è una aperta.", other: "Ce ne sono {count} aperte." },
   "pannelli.dec.late_release": "La scadenza è il {due}, il rilascio è previsto il {planned}",
   "pannelli.dec.late_release.p": { one: "La {version} chiude una vulnerabilità: o si anticipa il rilascio, o si sposta la scadenza con un motivo.", other: "La {version} chiude {count} vulnerabilità: o si anticipa il rilascio, o si sposta la scadenza con un motivo." },

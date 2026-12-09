@@ -1,7 +1,7 @@
 // Viste per ambiente di DevSecOps: «Cosa porta la promozione» nella scheda dell'applicazione.
 // Per ogni servizio, tra un ambiente e il successivo del percorso con versioni diverse: quali CVE la
 // promozione toglie, quali porta e quali componenti cambiano (GET /devsecops/promotion). In testa a
-// ogni passaggio un esito a parole: rosso se porta critiche o vulnerabilità sfruttate davvero, verde
+// ogni passaggio un esito a parole: rosso se porta critiche o vulnerabilità usate in attacchi nel mondo, verde
 // se toglie senza portare. Il dettaglio sta in un <details>, a elenchi che vanno a capo sul telefono.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -63,7 +63,7 @@ function Esito({ p }: { p: Promotion }) {
   return <span className={cls} data-testid="promo-esito">{testo}</span>;
 }
 
-/** I numeri: «toglie 2 critiche · porta 1 alta (1 sfruttata davvero) · 12 componenti cambiano». */
+/** I numeri: «toglie 2 critiche · porta 1 alta (1 usata in attacchi nel mondo) · 12 componenti cambiano». */
 function Numeri({ p }: { p: Promotion }) {
   const parts: { key: string; text: string; cls?: string }[] = [];
   if (p.analyzed) {

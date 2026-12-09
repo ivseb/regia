@@ -67,7 +67,7 @@ export type Filters = {
   due?: string;
   q?: string;
   mine?: boolean;
-  /** Solo le vulnerabilità sfruttate davvero (catalogo KEV). */
+  /** Solo le vulnerabilità usate in attacchi nel mondo (catalogo KEV). */
   kev?: boolean;
   /** L'ambiente guardato (nome), «*» tutti gli ambienti; vuoto: le aperte secondo la produzione. */
   env?: string;
@@ -115,7 +115,7 @@ export type Item = {
   exception_until: string | null;
   closed_at: string | null;
   closed_reason: string | null;
-  /** Nel catalogo KEV: sfruttata davvero. */
+  /** Nel catalogo KEV: usata in attacchi nel mondo. */
   kev: boolean;
   /** Probabilità di attacco nei prossimi 30 giorni (EPSS), da 0 a 1. */
   epss: number | null;
@@ -166,7 +166,7 @@ export type KPIs = {
   soon_days: number;
   critical_open: number;
   critical_prod?: number;
-  /** Da correggere e sfruttate davvero (KEV). */
+  /** Da correggere e usate in attacchi nel mondo (KEV). */
   kev_open?: number;
   /** Da correggere senza un team owner. */
   ownerless?: number;

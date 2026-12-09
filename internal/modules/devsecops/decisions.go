@@ -18,7 +18,7 @@ import (
 type Decision struct {
 	ID string `json:"id"`
 	// Code dice che cosa succede; i numeri e i nomi servono a raccontarlo:
-	//   kev            N vulnerabilità sfruttate davvero, Critical critiche
+	//   kev            N vulnerabilità usate in attacchi nel mondo, Critical critiche
 	//   late_release   corrette nella versione Version, ma la scadenza arriva prima del rilascio previsto
 	//   waiting        Version è approvata, in Env gira ancora Current
 	//   hotfix         in produzione c'è una correzione che il ramo principale non ha (Name: il ramo)

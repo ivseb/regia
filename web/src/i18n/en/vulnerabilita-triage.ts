@@ -1,4 +1,4 @@
-// Vulnerabilities, step 2: «actually exploited» and EPSS marks, triage (VEX statements), CVE view
+// Vulnerabilities, step 2: «used in attacks worldwide» and EPSS marks, triage (VEX statements), CVE view
 // and per-phase clock (pages/Vulnerabilities.tsx, pages/vulnerabilita/, internal/modules/devsecops/vulnvex.go and vulncve.go).
 import type { Source } from "../types";
 
@@ -6,15 +6,15 @@ export default {
   // Page tabs and filters.
   "vulnerabilita.vista.per_vulnerabilita": "By vulnerability",
   "vulnerabilita.vista.per_cve": "By CVE",
-  "vulnerabilita.filtro.solo_sfruttate": "only those actually exploited",
+  "vulnerabilita.filtro.solo_sfruttate": "only those used in attacks worldwide",
   "vulnerabilita.stadio.not_affected": "not affected",
   "vulnerabilita.evento.vex": "declared «not affected» by triage",
   "vulnerabilita.evento.vex_ended": "back to fix: the «not affected» statement no longer applies",
 
   // Marks next to a vulnerability.
-  "vulnerabilita.kev.label": "Actually exploited",
-  "vulnerabilita.kev.title": "In the CISA KEV (Known Exploited Vulnerabilities) catalogue: it is already used in real attacks.",
-  "vulnerabilita.kev.spiega": "Actually exploited: this vulnerability is already used in real attacks (CISA KEV catalogue). Fix it before the others, even if its severity looks lower.",
+  "vulnerabilita.kev.label": "Used in attacks worldwide",
+  "vulnerabilita.kev.title": "In the CISA KEV (Known Exploited Vulnerabilities) catalogue: someone has already used it in real attacks. It does not mean it happened to you.",
+  "vulnerabilita.kev.spiega": "Used in attacks worldwide: it is in the CISA KEV catalogue, so someone has already used it against other systems. It does not mean it happened to you. Fix it before the others, even if its severity looks lower.",
   "vulnerabilita.epss.etichetta": "Likelihood of attack (EPSS)",
   "vulnerabilita.epss.title": "Likelihood of attack (EPSS): how likely it is to be exploited in the next 30 days, according to the FIRST EPSS model.",
   "vulnerabilita.epss.breve": "Likelihood of attack {p}",

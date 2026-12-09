@@ -45,11 +45,11 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 
 4. **Apre la pagina dell'applicazione.** Basta premere il nome del servizio. «Che cosa gira adesso» dice, per ogni ambiente, la versione, da quando, con quale change e chi l'ha approvata. Accanto ci sono le vulnerabilità di oggi e quelle del giorno del rilascio: la 1.4.0 era pulita, e due sono uscite dopo.
 
-5. **Passa a Vulnerabilità.** Qui c'è una riga per ogni cosa da fare, non una per ogni vulnerabilità: un aggiornamento solo può chiuderne molte. La riga dell'API dice «jsonwebtoken, 9.0.2 → 9.0.3» e «Sfruttata davvero».
+5. **Passa a Vulnerabilità.** Qui c'è una riga per ogni cosa da fare, non una per ogni vulnerabilità: un aggiornamento solo può chiuderne molte. La riga dell'API dice «jsonwebtoken, 9.0.2 → 9.0.3» e «Usata in attacchi nel mondo».
 
 6. **Cerca il servizio nell'elenco completo.** «Elenco completo» è in fondo alla pagina e ha le vulnerabilità una per una. Nel campo «Cerca» scrive `api-pagamenti-istantanei`: ne restano due, una critica e una alta.
 
-7. **Apre la critica.** Il dettaglio mostra la correzione («correggi con 9.0.3»), il segno «Sfruttata davvero», la probabilità di attacco (82%) e il tempo per correggere, lo SLA: 2 giorni per questa critica, 4 per l'alta. I giorni dipendono dalla gravità e da quanto conta l'applicazione.
+7. **Apre la critica.** Il dettaglio mostra la correzione («correggi con 9.0.3»), il segno «Usata in attacchi nel mondo», la probabilità di attacco (82%) e il tempo per correggere, lo SLA: 2 giorni per questa critica, 4 per l'alta. I giorni dipendono dalla gravità e da quanto conta l'applicazione.
 
 8. **La prende in carico.** Preme «Prendi in carico». Da quel momento è sua, e la storia della vulnerabilità registra chi e quando.
 

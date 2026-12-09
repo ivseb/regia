@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 8 dicembre 2026: «usata in attacchi nel mondo»
+
+**Una scritta che non spaventa per sbaglio.** Il segno «Sfruttata davvero» ora si chiama **Usata in attacchi nel mondo**. Vuol dire che qualcuno ha già usato quella vulnerabilità contro altri sistemi, non che sia successo a voi: resta una di quelle da correggere per prime. Guida: [Vulnerabilità](vulnerabilita.md).
+
 ## 8 dicembre 2026: ogni vulnerabilità si conta una volta
 
 **Numeri più piccoli e più veri.** La stessa CVE in più pacchetti dello stesso servizio ora vale uno in tutte le pagine, nei grafici e nel gate. Prima valeva una per pacchetto: un'immagine con molti pacchetti di sistema ne mostrava anche tre volte tante. L'elenco completo ha ancora una riga per pacchetto, perché è lì che si corregge, e dice tutti e due i numeri. → [Vulnerabilità](vulnerabilita.md#come-si-contano)

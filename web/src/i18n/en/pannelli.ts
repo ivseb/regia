@@ -48,7 +48,7 @@ export default {
   "pannelli.dec.senza_team": "No owner",
   "pannelli.dec.interno": "Developed in house",
   "pannelli.dec.terze": "It is third-party software: you update it, you don't fix it.",
-  "pannelli.dec.kev": "Some vulnerabilities are being exploited for real",
+  "pannelli.dec.kev": "Some vulnerabilities are used in attacks worldwide",
   "pannelli.dec.kev.p": { one: "One is open.", other: "{count} are open." },
   "pannelli.dec.late_release": "The due date is {due}, the release is planned for {planned}",
   "pannelli.dec.late_release.p": { one: "{version} closes one vulnerability: either bring the release forward, or move the due date and say why.", other: "{version} closes {count} vulnerabilities: either bring the release forward, or move the due date and say why." },

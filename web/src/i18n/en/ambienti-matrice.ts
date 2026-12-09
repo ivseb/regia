@@ -15,7 +15,7 @@ export default {
   "ambienti.matrice.critiche": { one: "{count} critical", other: "{count} critical" },
   "ambienti.matrice.alte": { one: "{count} high", other: "{count} high" },
   "ambienti.matrice.correggibili": { zero: "No critical one has a fix yet", one: "{count} critical one already has a fix", other: "{count} critical ones already have a fix" },
-  "ambienti.matrice.kev": { one: "{count} actively exploited", other: "{count} actively exploited" },
+  "ambienti.matrice.kev": { one: "{count} used in attacks worldwide", other: "{count} used in attacks worldwide" },
   "ambienti.matrice.nessuna_grave": "no critical or high",
   "ambienti.matrice.analizzata": "scanned {quando}",
   "ambienti.matrice.ramo_analizzato": "scanned {quando}",

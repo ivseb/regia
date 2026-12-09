@@ -117,7 +117,7 @@ if med[2:4]:
     ask(med[2:4], "Falsi allarmi dello scanner in attesa di una regola di esclusione condivisa.", 30)
 
 # Triage «ci riguarda?» da sicurezza: la libreria del batch non esegue il codice vulnerabile
-# (vale per tutte le applicazioni che la usano); la critica del gateway sfruttata davvero è
+# (vale per tutte le applicazioni che la usano); la critica del gateway usata in attacchi nel mondo è
 # confermata. Si può rilanciare: un doppione risponde 422 e si salta.
 declared = 0
 for st in ({"cve": "CVE-2026-37755", "package": "sqlalchemy", "status": "not_affected", "justification": "vulnerable_code_not_in_execute_path",

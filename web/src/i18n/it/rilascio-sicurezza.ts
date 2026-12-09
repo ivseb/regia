@@ -10,7 +10,7 @@ export default {
   "rilascio.sicurezza.nessuna_prima": "Nessuna analisi fatta prima del rilascio.",
   "rilascio.sicurezza.critiche": { one: "{count} critica", other: "{count} critiche" },
   "rilascio.sicurezza.alte": { one: "{count} alta", other: "{count} alte" },
-  "rilascio.sicurezza.kev": { one: "{count} sfruttata (KEV)", other: "{count} sfruttate (KEV)" },
+  "rilascio.sicurezza.kev": { one: "{count} usata in attacchi nel mondo", other: "{count} usate in attacchi nel mondo" },
   "rilascio.sicurezza.correggibili": { one: "{count} correggibile", other: "{count} correggibili" },
   "rilascio.sicurezza.analisi_del": "Analisi del {data} ({scanner})",
   "rilascio.sicurezza.solo_da_decidere": "Contano le vulnerabilità ancora da decidere: eccezioni, falsi positivi e «non ci riguarda» no.",

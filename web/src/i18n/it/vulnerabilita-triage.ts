@@ -1,4 +1,4 @@
-// Vulnerabilità, passo 2: segni «sfruttata davvero» ed EPSS, triage (dichiarazioni VEX), vista per CVE
+// Vulnerabilità, passo 2: segni «usata in attacchi nel mondo» ed EPSS, triage (dichiarazioni VEX), vista per CVE
 // e orologio per fase (pages/Vulnerabilities.tsx, pages/vulnerabilita/, internal/modules/devsecops/vulnvex.go e vulncve.go).
 import type { Source } from "../types";
 
@@ -6,15 +6,15 @@ export default {
   // Schede e filtri della pagina.
   "vulnerabilita.vista.per_vulnerabilita": "Per vulnerabilità",
   "vulnerabilita.vista.per_cve": "Per CVE",
-  "vulnerabilita.filtro.solo_sfruttate": "solo quelle sfruttate davvero",
+  "vulnerabilita.filtro.solo_sfruttate": "solo quelle usate in attacchi nel mondo",
   "vulnerabilita.stadio.not_affected": "non ci riguarda",
   "vulnerabilita.evento.vex": "dichiarata «non ci riguarda» dal triage",
   "vulnerabilita.evento.vex_ended": "tornata da correggere: la dichiarazione «non ci riguarda» non vale più",
 
   // Segni accanto a una vulnerabilità.
-  "vulnerabilita.kev.label": "Sfruttata davvero",
-  "vulnerabilita.kev.title": "Nel catalogo KEV (Known Exploited Vulnerabilities) della CISA: è già usata in attacchi reali.",
-  "vulnerabilita.kev.spiega": "Sfruttata davvero: questa vulnerabilità è già usata in attacchi reali (catalogo KEV della CISA). Va corretta prima delle altre, anche se la gravità sembra più bassa.",
+  "vulnerabilita.kev.label": "Usata in attacchi nel mondo",
+  "vulnerabilita.kev.title": "Nel catalogo KEV (Known Exploited Vulnerabilities) della CISA: qualcuno l'ha già usata in attacchi reali. Non vuol dire che sia successo a voi.",
+  "vulnerabilita.kev.spiega": "Usata in attacchi nel mondo: è nel catalogo KEV della CISA, quindi qualcuno l'ha già usata contro altri sistemi. Non vuol dire che sia successo a voi. Va corretta prima delle altre, anche se la gravità sembra più bassa.",
   "vulnerabilita.epss.etichetta": "Probabilità di attacco (EPSS)",
   "vulnerabilita.epss.title": "Probabilità di attacco (EPSS): quanto è probabile che venga sfruttata nei prossimi 30 giorni, secondo il modello EPSS di FIRST.",
   "vulnerabilita.epss.breve": "Probabilità di attacco {p}",

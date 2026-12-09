@@ -156,7 +156,7 @@ type Vulnerability struct {
 	URL      string   `json:"url,omitempty"`
 	// Summary: il titolo o il riassunto dell'avviso, se lo scanner lo riporta (facoltativo).
 	Summary string `json:"summary,omitempty"`
-	// Exploited: la vulnerabilità è nel catalogo KEV (sfruttata davvero). EPSS: probabilità di
+	// Exploited: la vulnerabilità è nel catalogo KEV (usata in attacchi nel mondo). EPSS: probabilità di
 	// sfruttamento nei prossimi 30 giorni, da 0 a 1. Facoltativi: li danno alcuni scanner (grype).
 	Exploited bool     `json:"exploited,omitempty"`
 	EPSS      *float64 `json:"epss,omitempty"`

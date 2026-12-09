@@ -45,11 +45,11 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 4. **She opens the application page.** Pressing the service name is enough. "What is running now" says, for each environment, the version, since when, with which change and who approved it. Next to it are today's vulnerabilities and those on the day of the release: 1.4.0 was clean, and two came out later.
 
-5. **She moves to Vulnerabilities.** There is one row per thing to do, not one per vulnerability: a single update can close many. The API's row says "jsonwebtoken, 9.0.2 → 9.0.3" and "Actually exploited".
+5. **She moves to Vulnerabilities.** There is one row per thing to do, not one per vulnerability: a single update can close many. The API's row says "jsonwebtoken, 9.0.2 → 9.0.3" and "Used in attacks worldwide".
 
 6. **She searches for the service in the full list.** "Full list" is at the bottom of the page and has the vulnerabilities one by one. In the "Search" field she types `instant-payments-api`: two are left, one critical and one high.
 
-7. **She opens the critical one.** The detail shows the fix ("fix with 9.0.3"), the "Actually exploited" tag, the likelihood of attack (82%) and the time allowed to fix it, the SLA: 2 days for this critical, 4 for the high one. The days depend on severity and on how much the application matters.
+7. **She opens the critical one.** The detail shows the fix ("fix with 9.0.3"), the "Used in attacks worldwide" tag, the likelihood of attack (82%) and the time allowed to fix it, the SLA: 2 days for this critical, 4 for the high one. The days depend on severity and on how much the application matters.
 
 8. **She takes it on.** She presses "Take on". From now on it is hers, and the history records who and when.
 
