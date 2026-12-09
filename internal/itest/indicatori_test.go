@@ -220,7 +220,7 @@ func TestIndicatoriPacchettoDiPartenza(t *testing.T) {
 		t.Fatalf("progetti fuori tolleranza: %v", c)
 	}
 	// Senza parametri o senza misura lo stato è «nodata», mai verde, e l'indicatore dice cosa manca.
-	for _, k := range []string{"prodotti_valutazione_rischio", "difetti_per_fase", "pentest_scaduti"} {
+	for _, k := range []string{"prodotti_valutazione_rischio", "difetti_per_fase"} {
 		e.expect(by, k, "nodata", math.NaN())
 	}
 	if m := by["prodotti_valutazione_rischio"]["missing"].([]any); len(m) != 1 || m[0].(map[string]any)["param"] != "review_type" {
@@ -229,8 +229,12 @@ func TestIndicatoriPacchettoDiPartenza(t *testing.T) {
 	if curOf(t, by["prodotti_valutazione_rischio"])["note"] != report.NoteIncomplete || curOf(t, by["difetti_per_fase"])["note"] != report.NoteIncomplete {
 		t.Fatal("la nota deve dire che il parametro è da completare")
 	}
-	if u := by["pentest_scaduti"]["unavailable"].([]any); len(u) != 1 || u[0] != "test_sicurezza_scaduti" || curOf(t, by["pentest_scaduti"])["note"] != report.NoteMeasureMissing {
-		t.Fatalf("pentest: %v %v", u, by["pentest_scaduti"]["current"])
+	// Pentest scaduti: la misura viene dai test di sicurezza periodici; nessun test concluso è ancora scaduto.
+	if u, _ := by["pentest_scaduti"]["unavailable"].([]any); len(u) != 0 {
+		t.Fatalf("pentest: misura assente %v", u)
+	}
+	if c := curOf(t, by["pentest_scaduti"]); c["numerator"] != 0.0 {
+		t.Fatalf("pentest: %v", c)
 	}
 
 	// Ricalcolo idempotente: un solo valore per indicatore e periodo.
@@ -304,9 +308,9 @@ func TestIndicatoriConfigurazioneEPermessi(t *testing.T) {
 			t.Fatalf("catalogo senza %s: %v", n, names)
 		}
 	}
-	// La misura dei test di sicurezza periodici non c'è finché non la porta l'ondata dei test di sicurezza.
-	if names["test_sicurezza_scaduti"] {
-		t.Fatal("test_sicurezza_scaduti non dovrebbe essere registrata")
+	// La misura dei test di sicurezza periodici viene dal modulo dei test di sicurezza.
+	if !names["test_sicurezza_scaduti"] {
+		t.Fatal("catalogo senza test_sicurezza_scaduti")
 	}
 
 	// Un indicatore proprio: bug aperti sul totale degli elementi, con soglie; la ricerca si prova al salvataggio.

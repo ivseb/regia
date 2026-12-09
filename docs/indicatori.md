@@ -36,7 +36,7 @@ In **Configurazione → Indicatori**, il pulsante **Aggiungi il pacchetto di par
 - critiche aperte;
 - alte aperte;
 - età delle critiche e delle alte;
-- pentest scaduti;
+- pentest scaduti, sulle applicazioni che secondo la cadenza dei [test di sicurezza](test-sicurezza.md) li richiedono;
 - progetti fuori tolleranza.
 
 Alcuni hanno bisogno di una scelta della tua organizzazione, per esempio il tipo di valutazione che vale come «valutazione del rischio» o il campo della fase dei difetti. Finché manca, l'indicatore dice «Da completare» e indica cosa scegliere.

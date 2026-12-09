@@ -12,6 +12,7 @@ import (
 	"regia/internal/modules/governance"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/report"
+	"regia/internal/modules/sectest"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 )
@@ -19,8 +20,8 @@ import (
 // Indicatori configurabili e monitoraggio per eccezione (ondata 5, C15, piano §4.13). Il catalogo delle misure e il
 // calcolo stanno in internal/modules/report (indicator*.go, measures*.go); qui si collegano le misure che dipendono
 // da altri moduli (vulnerabilità, progetti), le rotte e il compositore dell'ordine del giorno degli organi di
-// monitoraggio. Per aggiungere una misura da un altro modulo (per esempio i test di sicurezza periodici) basta
-// una chiamata a s.report.RegisterMeasure in indicatoriMisure.
+// monitoraggio. Per aggiungere una misura da un altro modulo basta una chiamata a s.report.RegisterMeasure in
+// indicatoriMisure.
 func (s *Server) indicatoriInit(mux *http.ServeMux) {
 	if s.eng == nil || s.report == nil {
 		return
@@ -87,6 +88,32 @@ func (s *Server) indicatoriMisure() {
 				}
 			}
 			return report.MeasureResult{Count: float64(n)}, nil
+		},
+	})
+	// Test di sicurezza periodici (ondata 4, C9): le coppie applicazione e tipo di test scadute; con «richiedenti»
+	// tutte quelle che hanno una ripetizione configurata, il denominatore; con «mai_fatti» anche quelle mai eseguite.
+	s.report.RegisterMeasure(report.Measure{
+		Name: "test_sicurezza_scaduti", Stock: true,
+		Params: []report.MeasureParam{
+			{Key: "tipi", Kind: report.ParamEnumList, Options: sectest.Kinds},
+			{Key: "richiedenti", Kind: report.ParamBool},
+			{Key: "mai_fatti", Kind: report.ParamBool},
+		},
+		Run: func(ctx context.Context, tx pgx.Tx, _ report.MeasureEnv, p map[string]any) (report.MeasureResult, error) {
+			if s.sec == nil {
+				return report.MeasureResult{}, nil
+			}
+			c, err := s.sec.CountDue(ctx, tx, report.PList(p, "tipi"))
+			if err != nil {
+				return report.MeasureResult{}, err
+			}
+			switch {
+			case report.MeasureBool(p, "richiedenti"):
+				return report.MeasureResult{Count: float64(c.Required)}, nil
+			case report.MeasureBool(p, "mai_fatti"):
+				return report.MeasureResult{Count: float64(c.Overdue + c.Never)}, nil
+			}
+			return report.MeasureResult{Count: float64(c.Overdue)}, nil
 		},
 	})
 }

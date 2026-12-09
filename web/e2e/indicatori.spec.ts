@@ -35,10 +35,7 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
   await expect(scheda.getByTestId("stato-indicatore")).toContainText("Allarme");
   await expect(scheda.getByTestId("valore-indicatore")).not.toHaveText("—");
   await expect(scheda.getByTestId("formula-indicatore")).toContainText("Team attivi");
-  // Senza misura o senza parametro non si finge di stare bene: lo dice a parole.
-  const pentest = page.getByTestId("scheda-indicatore").and(page.locator('[data-key="pentest_scaduti"]'));
-  await expect(pentest.getByTestId("stato-indicatore")).toHaveAttribute("data-status", "nodata");
-  await expect(pentest.getByTestId("motivo-indicatore")).toContainText("Misura non disponibile");
+  // Senza parametro non si finge di stare bene: lo dice a parole.
   const rischio = page.locator('[data-testid="scheda-indicatore"][data-key="prodotti_valutazione_rischio"]');
   await expect(rischio.getByTestId("motivo-indicatore")).toContainText("Da completare");
   await page.screenshot({ path: test.info().outputPath("indicatori-1440.png"), fullPage: true });
