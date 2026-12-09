@@ -83,6 +83,12 @@ func cmdDevChiaviPrecedenti(ctx context.Context, args []string) error {
 			}
 			fmt.Printf("Tipo %s: %d elementi con la chiave di prima fra gli alias\n", k, n)
 		}
-		return nil
+		// Come la migrazione 0290: le chiavi di prima non si riusano, il contatore dello spazio va oltre. Senza,
+		// il primo progetto creato dopo prende la chiave di prima di un work package (PRJ-n) e l'indirizzo vecchio
+		// porta al progetto invece che al work package.
+		_, err := tx.Exec(ctx, `update spaces s set next_number = greatest(s.next_number,
+				coalesce((select max(substr(a.alias, length(s.key) + 2)::bigint) from element_key_aliases a
+					where a.tenant_id = s.tenant_id and a.alias ~ ('^' || s.key || '-[0-9]{1,9}$')), 0) + 1)`)
+		return err
 	})
 }
