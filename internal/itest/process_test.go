@@ -87,7 +87,7 @@ func TestConfigurableProcess(t *testing.T) {
 			offPath++
 		}
 	}
-	if offPath != 3 {
+	if offPath != 4 {
 		t.Fatalf("fasi fuori percorso: %d", offPath)
 	}
 	admin.do("POST", "/api/v1/elements/"+aID+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)

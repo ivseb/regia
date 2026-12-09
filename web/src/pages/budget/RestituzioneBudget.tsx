@@ -1,0 +1,91 @@
+// «Chiudi e restituisci il budget non impegnato»: l'anteprima («tornano 74 k€ a Direzione Sinistri») prima
+// della conferma. Il progetto si annulla, la richiesta si chiude e ciò che non è impegnato (né ordinato né
+// consuntivato) torna al padre con un movimento «return» tracciato.
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorNote, Loading } from "../../ui";
+import { moneyExact, moneyShort } from "../../money";
+import { useT } from "../../i18n/react";
+import { ritornoApi, ritornoKeys } from "../../ritornoApi";
+
+export function RestituzioneBudget({ refKey, onDone }: { refKey: string; onDone: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ritornoKeys.preview(refKey), queryFn: () => ritornoApi.closePreview(refKey), gcTime: 0 });
+  const [reason, setReason] = useState("");
+  const close = useMutation({
+    mutationFn: () => ritornoApi.close(refKey, reason.trim()),
+    onSuccess: () => {
+      for (const k of [ritornoKeys.project(refKey), ["project-overview", refKey], ["project-plan", refKey], ["projects"], ["element"], ["budget"]]) void qc.invalidateQueries({ queryKey: k });
+      onDone();
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (reason.trim() && !close.isPending) close.mutate();
+  };
+  if (q.error) return <ErrorNote error={q.error} />;
+  if (!q.data) return <Loading className="m-0 text-muted" />;
+  const b = q.data.budget;
+  const blocked = q.data.waiting && !q.data.by_admin;
+  return (
+    <form onSubmit={submit} className="flex max-w-[720px] flex-col gap-3 border border-hair p-3" data-testid="restituzione-form" aria-label={t("ritorno.close.title")}>
+      <h4 className="m-0 text-[15px] font-bold">{t("ritorno.close.title")}</h4>
+      <p className="m-0 text-[13px] text-muted">{t("ritorno.close.intro")}</p>
+      {q.data.waiting && <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" role="note">{t(q.data.by_admin ? "ritorno.close.waitingAdmin" : "ritorno.close.waiting")}</p>}
+      <div data-testid="restituzione-anteprima" className="flex flex-col gap-1.5">
+        {b.total_cents > 0 ? (
+          <>
+            <p className="m-0 font-semibold">{t("ritorno.close.total", { amount: moneyShort(b.total_cents) })}</p>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13.5px]">
+              {b.by_target.map((x) => (
+                <li key={x.parent_id}>{t("ritorno.close.target", { amount: moneyShort(x.cents), target: x.parent_label, period: x.fiscal_year || x.period })}</li>
+              ))}
+            </ul>
+            <table className="mt-1 w-full border-collapse text-[12.5px]">
+              <thead>
+                <tr>
+                  <th scope="col" className="label border-b border-rule py-1 text-left">{t("ritorno.close.col.node")}</th>
+                  <th scope="col" className="label border-b border-rule py-1 text-right">{t("ritorno.close.col.allocated")}</th>
+                  <th scope="col" className="label border-b border-rule py-1 text-right">{t("ritorno.close.col.used")}</th>
+                  <th scope="col" className="label border-b border-rule py-1 text-right">{t("ritorno.close.col.returns")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.lines.map((l) => (
+                  <tr key={l.allocation_id} className="border-b border-hair">
+                    <td className="py-1 pr-2">{l.label} <span className="text-muted">· {l.period}</span></td>
+                    <td className="py-1 text-right tabular">{moneyExact(l.allocated_cents)}</td>
+                    <td className="py-1 text-right tabular">{moneyExact(l.used_cents)}</td>
+                    <td className="py-1 text-right tabular font-semibold">{moneyExact(l.return_cents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="m-0 text-[12.5px] text-muted">{t("ritorno.close.committedNote")}</p>
+          </>
+        ) : (
+          <p className="m-0 text-[13.5px]">{t("ritorno.close.nothing")}</p>
+        )}
+        {b.unlinked_budgets > 0 && <p className="m-0 text-[12.5px] text-muted">{t("ritorno.close.unlink", { count: b.unlinked_budgets })}</p>}
+        {[...b.warnings, ...b.lines.flatMap((l) => l.warnings)].map((w, i) => (
+          <p key={i} className="m-0 text-[12.5px] text-flag">{w}</p>
+        ))}
+      </div>
+      {q.data.requests.some((r) => r.open) && <p className="m-0 text-[13px] text-muted">{t("ritorno.close.requests", { keys: q.data.requests.filter((r) => r.open).map((r) => r.key).join(", ") })}</p>}
+      <label className="flex flex-col gap-1">
+        <span className="label text-muted">{t("ritorno.close.reason")}</span>
+        <textarea className="field min-h-16" required maxLength={4000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="restituzione-motivo" />
+      </label>
+      <ErrorNote error={close.error} />
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-primary touch-44" disabled={!reason.trim() || close.isPending || blocked} data-testid="restituzione-conferma">
+          {t("ritorno.close.confirm")}
+        </button>
+        <button type="button" className="btn btn-quiet touch-44" onClick={onDone}>
+          {t("ritorno.form.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}

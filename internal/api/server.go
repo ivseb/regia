@@ -48,6 +48,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
+	"regia/internal/modules/ritorno"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -92,6 +93,8 @@ type Server struct {
 	work *work.Service
 	// Progetti: piano del PM, modi di consegna, Panoramica (projects.go).
 	proj *projects.Service
+	// Ritorno alla richiesta e chiusura con restituzione del budget (ritorno.go).
+	rit *ritorno.Service
 	// Avanzamento: status report, cruscotto e portale (piano, passi 13 e 14; report.go).
 	report *report.Service
 	swr    swrCache
@@ -359,6 +362,7 @@ func (s *Server) Handler() http.Handler {
 	s.provaRoutes(mux)
 	s.schedaRoutes(mux)
 	s.percorsoRichiestaRoutes(mux)
+	s.ritornoRoutes(mux)
 	s.estimatesAwaitedRoutes(mux) // stime attese dai team, con il sollecito (stime_attese.go)
 	s.guideRoutes(mux)
 	s.projectRoutes(mux)

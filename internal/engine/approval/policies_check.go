@@ -276,3 +276,39 @@ func checkOrder(sum *PolicySummary, rules []Rule) error {
 	}
 	return nil
 }
+
+// checkCommonFacts: nelle politiche senza tipo unico la condizione libera può usare solo i dati comuni ai tipi
+// coinvolti (quelli che il costruttore propone): un dato che manca a un tipo farebbe scattare la regola a caso.
+func (s *Service) checkCommonFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, sum *PolicySummary, rules []Rule) error {
+	if len(sum.FactTypes) == 0 {
+		return nil
+	}
+	var known map[string]bool
+	for i, r := range rules {
+		src := strings.TrimSpace(r.When.If)
+		if src == "" {
+			continue
+		}
+		cond, err := engine.ParseCondition(src)
+		if err != nil {
+			continue // già segnalata da checkIf
+		}
+		if known == nil {
+			facts, err := s.eng.CommonFacts(ctx, tx, actor, sum.FactTypes)
+			if err != nil {
+				return err
+			}
+			known = map[string]bool{}
+			for _, f := range facts {
+				known[f.Key] = true
+			}
+		}
+		for _, k := range cond.Keys() {
+			if !known[k] {
+				return engine.InvalidParams("validation.chi_approva.if_fact_not_common", "rules", map[string]any{"rule": i + 1, "fact": k},
+					"regola %d: il dato «%s» non c'è in tutti gli elementi su cui si decide: scegli tra i dati comuni", i+1, k)
+			}
+		}
+	}
+	return nil
+}

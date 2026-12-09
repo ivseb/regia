@@ -20,6 +20,7 @@ import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { statusLabel, versionLabel } from "../finance-ui";
 import { ProjectFrame } from "./Coerenza";
+import { RitornoRichiesta } from "./RitornoRichiesta";
 import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../help";
 
@@ -67,6 +68,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   ].filter(Boolean) as string[];
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
+      <RitornoRichiesta refKey={refKey} />
       {empty ? (
         <EmptyState
           title={t("progetti.overview.emptyTitle")}

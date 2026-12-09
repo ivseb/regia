@@ -21,6 +21,7 @@ import { UltimeModifiche } from "../../casa/UltimeModifiche";
 import { esitoRipristino, EsitoRipristino, type Esito } from "../../casa/ripristino";
 import { parseSteps, stepsText } from "../riskConfig/model";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
+import { useCommonFacts } from "./commonFacts";
 import { humanFact } from "../processEditor/model";
 import { phrase } from "../../casa/gruppi";
 import { useTypeFacts } from "../../casaApi";
@@ -154,7 +155,11 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   // La condizione libera delle regole: a parole con i nomi dei dati del tipo (solo se la politica vale per un tipo).
   const factType = p?.fact_type || undefined;
   const typeFacts = useTypeFacts(factType);
-  const factNames = useMemo(() => Object.fromEntries(typeFacts.facts.map((f) => [f.key, f.name || humanFact(f.key)])), [typeFacts.facts]);
+  // Senza un tipo solo (budget, trasferimenti) la condizione usa i dati comuni ai tipi coinvolti.
+  const factTypes = factType ? [] : p?.fact_types ?? [];
+  const common = useCommonFacts(factTypes);
+  const allFacts = factType ? typeFacts.facts : common.facts;
+  const factNames = useMemo(() => Object.fromEntries(allFacts.map((f) => [f.key, f.name || humanFact(f.key)])), [allFacts]);
   const ifText = (src: string) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) });
   const fmt: Fmt = { say, money, kind, levels, context: draft.rules, ifText };
   const names = useMemo(() => {
@@ -231,6 +236,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         fmt={fmt}
         needsSteps={p?.needs_steps ?? true}
         factType={factType}
+        factTypes={factTypes}
         nameOf={nameOf}
         names={names}
         roles={choices.data?.roles ?? []}
@@ -331,6 +337,8 @@ type TableProps = {
   needsSteps: boolean;
   /** Tipo i cui dati si usano nella condizione libera; senza, la condizione non si scrive qui. */
   factType?: string;
+  /** Senza tipo unico: i tipi coinvolti, di cui si usano i dati comuni. */
+  factTypes?: string[];
   nameOf: (a: Approver) => string;
   names: Record<string, string>;
   roles: Choice[];
@@ -341,12 +349,12 @@ type TableProps = {
 };
 
 /** La tabella delle soglie: «Quando» e «Chi approva, in ordine». Sul telefono le righe vanno a capo. */
-function ThresholdTable({ rules, edit, fmt, needsSteps, factType, nameOf, names, roles, bodies, ambiguous, onChange }: TableProps) {
+function ThresholdTable({ rules, edit, fmt, needsSteps, factType, factTypes = [], nameOf, names, roles, bodies, ambiguous, onChange }: TableProps) {
   const t = useT();
   const set = (i: number, r: Rule) => onChange(rules.map((x, j) => (j === i ? r : x)));
   const thresholds = fmt.kind === "amount" || fmt.kind === "risk";
   // Le regole con condizione libera: si scrivono dove il tipo dei dati è noto; quelle già scritte si possono sempre togliere.
-  const canIf = !!factType;
+  const canIf = !!factType || factTypes.length > 0;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <table className="block w-full border-collapse text-[13px] md:table">
@@ -363,8 +371,8 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, factType, nameOf, names,
               <tr key={i} className="flex flex-col gap-2 border-b border-hair py-2.5 md:table-row" data-testid="chi-approva-soglia">
                 <th scope="row" className="block text-left align-top font-semibold md:table-cell md:py-2.5 md:pr-3">
                   {edit && thresholds && !isBare(r.when) ? <BoundEditor rule={r} n={i + 1} fmt={fmt} onChange={(w) => set(i, { ...r, when: w })} /> : edit && hasIf(r.when) ? null : <span>{label}</span>}
-                  {edit && canIf && factType && (i < rules.length - 1 || !isBare(r.when)) && (
-                    <IfEditor rule={r} n={i + 1} type={factType} onChange={(w) => set(i, { ...r, when: w })} />
+                  {edit && canIf && (i < rules.length - 1 || !isBare(r.when)) && (
+                    <IfEditor rule={r} n={i + 1} type={factType} types={factTypes} onChange={(w) => set(i, { ...r, when: w })} />
                   )}
                   {edit && (thresholds || hasIf(r.when)) && rules.length > 1 && (
                     <button type="button" className="touch-44 mt-1 block text-[12px] font-normal text-muted underline hover:text-danger" onClick={() => onChange(rules.filter((_, j) => j !== i))}>
@@ -409,8 +417,9 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, factType, nameOf, names,
  * La condizione libera di una regola («Solo se la dimensione è grande»): un pulsante la apre, poi si scrive con
  * le frasi del costruttore di condizioni, gli stessi dati delle regole di processo. Si combina con le soglie: tutte vere.
  */
-function IfEditor({ rule, n, type, onChange }: { rule: Rule; n: number; type: string; onChange: (w: Rule["when"]) => void }) {
+function IfEditor({ rule, n, type, types = [], onChange }: { rule: Rule; n: number; type?: string; types?: string[]; onChange: (w: Rule["when"]) => void }) {
   const t = useT();
+  const common = useCommonFacts(type ? [] : types);
   if (!hasIf(rule.when)) {
     return (
       <button type="button" className="touch-44 mt-1 block text-[12.5px] font-normal text-accent underline" onClick={() => onChange({ ...rule.when, if: "" })}>
@@ -424,7 +433,7 @@ function IfEditor({ rule, n, type, onChange }: { rule: Rule; n: number; type: st
         label={t("chi.approva.condizione.titolo", { n })}
         value={rule.when.if ?? ""}
         onChange={(v) => onChange({ ...rule.when, if: v })}
-        type={type}
+        {...(type ? { type } : { facts: common.facts, count: common.count })}
         empty={t("chi.approva.condizione.vuota")}
       />
       <button

@@ -38,6 +38,8 @@ export type PolicySummary = {
   thresholds: Thresholds;
   /** Tipo i cui dati si usano nella condizione libera; vuoto = la condizione libera qui non si scrive. */
   fact_type?: string;
+  /** Politiche senza tipo unico (budget, trasferimenti): i tipi coinvolti, di cui si usano i dati comuni. */
+  fact_types?: string[] | null;
   needs_steps: boolean;
   has_outcomes: boolean;
   version: number;

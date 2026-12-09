@@ -48,6 +48,10 @@ Ogni pubblicazione crea una versione nuova. **Versioni precedenti** mostra chi h
 
 Per chi deve incollare molte regole, **Opzioni avanzate** (chiuso) mostra i passi come testo: passi separati da «→», approvatori dello stesso passo da «+», «organo:<tipo>» per un organo e «membro:<id>» per una persona.
 
+### Condizione libera anche per budget e trasferimenti
+
+Le politiche di budget e di trasferimento non riguardano un solo tipo di elemento, quindi non hanno «i dati di un tipo». Abbiamo scelto la strada più semplice: la condizione libera usa i **dati comuni** ai tipi coinvolti (richiesta e progetto), proposti dal costruttore con l'anteprima di quante richieste e progetti la soddisfano; il server rifiuta un dato che non esiste in tutti, con un messaggio che lo dice. «Importo» e «driver» non sono comuni, perché esistono solo sulla richiesta.
+
 ## Budget e richiesta: una catena sola, nessuno saltato in silenzio
 
 Con l'impostazione **Insieme** (nelle regole del budget), chi ha approvato il budget non deve approvare di nuovo la richiesta dello stesso elemento. Regia però confronta gli approvatori: salta **solo i passi di chi ha già approvato il budget** (stesso ruolo, stesso organo di governo o stessa persona), e li segna «Approvata insieme al budget…». Gli altri passi restano da decidere e la richiesta li aspetta.

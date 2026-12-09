@@ -16,6 +16,7 @@ import { Attachments, Comments } from "./Collaboration";
 import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useStepTitle, type Form } from "./PortalForm";
 import { useT } from "../i18n/react";
 import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
+import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
   return (
@@ -716,6 +717,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       <div className="grid max-w-5xl grid-cols-1 gap-8 px-4 pb-12 md:px-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-7">
           <DaDecidereRichiesta refKey={r.key} />
+          <PortalRitornoDecisione refKey={r.key} />
           {r.returned && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
             <SectionTitle>{t("lavoro.portal.status")}</SectionTitle>

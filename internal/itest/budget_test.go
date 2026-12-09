@@ -25,6 +25,7 @@ import (
 	"regia/internal/modules/demand"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/portfolio"
+	"regia/internal/modules/projects"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
@@ -55,7 +56,7 @@ func newBudgetEnv(t *testing.T, prefix string) *budgetEnv {
 	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000000"), ".", "")
 	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
 		Slug: slug, Name: "Budget " + prefix, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision},
+		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision, projects.Provision},
 	})
 	if err != nil {
 		t.Fatal(err)

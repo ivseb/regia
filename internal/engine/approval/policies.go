@@ -61,6 +61,12 @@ var creatableStages = map[string]string{
 
 const projectTypeKey, pageTypeKey = "project", "page"
 
+// commonFactTypes: per le politiche senza tipo unico, i tipi degli elementi su cui si decide.
+var commonFactTypes = map[string][]string{
+	AreaBudget:   {"business_request", "project"},
+	AreaTransfer: {"business_request", "project"},
+}
+
 var projectStages = map[string]string{"Cancello di fase": AreaProjectGate, "Change request": AreaChangeRequest}
 
 // ErrPolicyChanged: la politica è stata salvata da qualcun altro dopo che la si è letta.
@@ -96,7 +102,10 @@ type PolicySummary struct {
 	Thresholds string `json:"thresholds"`
 	// FactType: chiave del tipo i cui fatti si usano nella condizione libera delle regole (When.If); vuota se la
 	// politica non vale per un tipo solo e quindi non si può scrivere una condizione a parole.
-	FactType    string     `json:"fact_type"`
+	FactType string `json:"fact_type"`
+	// FactTypes: i tipi coinvolti quando la politica non vale per un tipo solo; la condizione libera si scrive con i
+	// dati comuni a tutti (engine.CommonFacts). Vuoto se FactType c'è o la condizione non si scrive.
+	FactTypes   []string   `json:"fact_types"`
 	NeedsSteps  bool       `json:"needs_steps"`
 	HasOutcomes bool       `json:"has_outcomes"`
 	Version     int        `json:"version"`
@@ -222,6 +231,11 @@ func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Acto
 		p.Thresholds = ThresholdNone
 	}
 	p.FactType = p.Type
+	// Senza un tipo solo (budget e trasferimenti riguardano richieste e progetti) la condizione libera usa i dati
+	// comuni ai tipi coinvolti.
+	if p.Type == "" {
+		p.FactTypes = commonFactTypes[p.Area]
+	}
 	p.NeedsSteps = p.Area != AreaBudget && p.Area != AreaTransfer
 	subject := ""
 	if p.Area == AreaKBDocument {
@@ -703,6 +717,9 @@ func (s *Service) prepare(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		next.Outcomes = before.Outcomes
 	}
 	if err := checkPolicy(ctx, tx, sum, phasesFor(procs, sum.typeID), next); err != nil {
+		return nil, Policy{}, err
+	}
+	if err := s.checkCommonFacts(ctx, tx, actor, sum, next.Rules); err != nil {
 		return nil, Policy{}, err
 	}
 	return sum, before, nil
