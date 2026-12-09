@@ -17,5 +17,13 @@ Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si tr
 ## Spiegazione dei termini
 `web/src/help.tsx`: `<Term k="impatto">impatto</Term>` sottolinea la parola e mostra una frase semplice al mouse, al focus da tastiera o al tocco (resta aperta finché non si tocca di nuovo o si preme Esc). È un pulsante, il testo è un `role="tooltip"` collegato con `aria-describedby`, ed è `fixed` e contenuto nello schermo. Il glossario è in `i18n/{it,en}/help.ts` (`help.term.<k>`): richiesta, fase, valutazione, impatto, epic, story, approvazione, regola, processo, versione. Un termine nuovo: aggiungerlo a `TERMS` in `help.tsx`, le frasi e il nome (`help.name.<k>`) nel catalogo e la voce nel glossario di `docs/come-funziona.md`. Accanto alle intestazioni c'è anche il «?» (`TermHint`): vedi [Visita guidata](visita-guidata.md).
 
+## Ritorno alla richiesta
+
+Il progetto può riportare la richiesta al business («non fattibile così») dalla scheda del progetto. Il modulo è `internal/modules/ritorno`; la migrazione 0313 aggiunge `demand_settings` (fase di ritorno), `demand_returns` (ritorni, con decisione, nota e autore) e `project_budget_returns` (restituzioni, sotto `app_finance()`).
+
+La fase di ritorno è un'impostazione del demand: senza scelta vale «Da ridecidere» se il processo la ha (starter delle organizzazioni nuove), altrimenti l'azione risponde `validation.ritorno.not_configured`. I passaggi da e verso la fase sono di sistema e tracciati; se il processo non li prevede la risposta è `validation.ritorno.transition_missing`. La fase è fuori percorso: la coerenza progetto-richiesta non la segnala come ritardo.
+
+API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projects/{ref}/close-preview`, `POST /projects/{ref}/close-return`, `GET /portal/requests/{ref}/return`, `POST /portal/requests/{ref}/return/decide`.
+
 ## Test
 `go test ./internal/api -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/semplicita-percorso.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).

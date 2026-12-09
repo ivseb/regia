@@ -121,6 +121,20 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 **Passo 19. Una frase finale.**
 - Il video chiude ricordando che fasi, campi e chi approva sono quelli di questa organizzazione e si cambiano in Configurazione: ne parla la sezione che segue.
 
+### 5. Quando il progetto dice «così non si può»
+
+Se chi guida il progetto si accorge che la richiesta non si può realizzare com'era pensata, non deve forzare né chiudere da solo: dalla scheda del progetto sceglie **Riporta alla richiesta**. Scrive perché così non si può, i vincoli e, se ne ha, le alternative (con costo e giorni, facoltativi). Il pulsante compare anche accanto a una valutazione negativa, che lo propone da sola, ma si usa anche senza valutazioni.
+
+La richiesta passa nella fase di ritorno («Da ridecidere» nelle organizzazioni nuove) con un passaggio di sistema che resta nella storia, e il project manager riceve una notifica quando il business decide. Il progetto resta com'è.
+
+Il business (chi ha aperto la richiesta, lo sponsor, chi ha il ruolo di responsabile di business) decide dal portale tra tre strade:
+
+- **Prosegui con un'alternativa**: la richiesta torna dov'era e il progetto continua.
+- **Chiedi una variazione**: più budget o più tempo; la richiesta torna in Approvazione con la variazione.
+- **Chiudi**: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna indietro (vedi il capitolo sul budget). La nota è obbligatoria.
+
+Decisione, nota e autore restano nella storia. L'amministratore può decidere d'ufficio, con la motivazione. Per le organizzazioni che già esistono la fase di ritorno non c'è: chi amministra la sceglie nelle impostazioni del portale («Quando il progetto dice così non si può»); finché non è scelta, l'azione lo dice chiaramente.
+
 ## Si può configurare
 
 Quello che hai visto è il processo **di questo esempio**: in Regia ogni organizzazione lo adatta, senza programmare. Che cosa si può cambiare, e dove:
