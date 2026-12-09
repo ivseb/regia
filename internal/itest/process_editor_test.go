@@ -108,7 +108,8 @@ func TestProcessEditorMeta(t *testing.T) {
 		return s
 	}(), ",")
 	// requisiti_rilascio: gate di rilascio dei requisiti (passo 6); bia_completa ed esito_test: continuità operativa.
-	if checks != "bia_completa,esito_test,estimate,requisiti_rilascio,sponsor" {
+	// sectest_checklist e sectest_esito: lista di preparazione ed esito dei test di sicurezza.
+	if checks != "bia_completa,esito_test,estimate,requisiti_rilascio,sectest_checklist,sectest_esito,sponsor" {
 		t.Fatalf("controlli: %s", checks)
 	}
 	var policy map[string]any
