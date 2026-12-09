@@ -20,7 +20,12 @@ import { useBozza } from "../../casa/Bozza";
 import { UltimeModifiche } from "../../casa/UltimeModifiche";
 import { esitoRipristino, EsitoRipristino, type Esito } from "../../casa/ripristino";
 import { parseSteps, stepsText } from "../riskConfig/model";
+import { ConditionBuilder } from "../processEditor/ConditionBuilder";
+import { humanFact } from "../processEditor/model";
+import { phrase } from "../../casa/gruppi";
+import { useTypeFacts } from "../../casaApi";
 import {
+  addConditionRule,
   addThreshold,
   approverKey,
   boundsOf,
@@ -28,7 +33,9 @@ import {
   cleanRules,
   copyRules,
   euroInput,
-  isCatchAll,
+  hasEmptyIf,
+  hasIf,
+  isBare,
   parseEuro,
   setBound,
   thresholdLabel,
@@ -144,7 +151,12 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const [editing, setEditing] = useState(false);
   const edit = canEdit && (editing || dirty || creating);
   const kind = p?.thresholds ?? (stage === "@gate_override" ? "none" : "risk");
-  const fmt: Fmt = { say, money, kind, levels, context: draft.rules };
+  // La condizione libera delle regole: a parole con i nomi dei dati del tipo (solo se la politica vale per un tipo).
+  const factType = p?.fact_type || undefined;
+  const typeFacts = useTypeFacts(factType);
+  const factNames = useMemo(() => Object.fromEntries(typeFacts.facts.map((f) => [f.key, f.name || humanFact(f.key)])), [typeFacts.facts]);
+  const ifText = (src: string) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) });
+  const fmt: Fmt = { say, money, kind, levels, context: draft.rules, ifText };
   const names = useMemo(() => {
     const m: Record<string, string> = { ...(p?.names ?? {}) };
     for (const r of choices.data?.roles ?? []) m[`role:${r.key}`] = r.name;
@@ -152,7 +164,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
     return m;
   }, [p, choices.data]);
   const nameOf = (a: Approver) => names[approverKey(a)] ?? say("chi.approva.nonTrovato");
-  const incomplete = draft.rules.some((r) => r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.member ?? "").trim())));
+  const incomplete = draft.rules.some((r) => r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.member ?? "").trim()))) || hasEmptyIf(draft.rules);
   const clean: Rules = { outcomes: draft.outcomes, rules: cleanRules(draft.rules), due_days: draft.due_days ?? 0 };
   const sig = JSON.stringify(clean);
   const debounced = useDebounced(sig, 350);
@@ -218,6 +230,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         edit={edit}
         fmt={fmt}
         needsSteps={p?.needs_steps ?? true}
+        factType={factType}
         nameOf={nameOf}
         names={names}
         roles={choices.data?.roles ?? []}
@@ -235,6 +248,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         <ChangesBar
           dirty={dirty || creating}
           incomplete={incomplete}
+          incompleteText={hasEmptyIf(draft.rules) ? t("chi.approva.condizione.incompleta") : t("chi.approva.incompleta")}
           changes={creating ? [t("chi.approva.cambia.nuova")] : (preview.data?.changes.map((c) => changeText(c, fmt)) ?? [])}
           loading={!creating && (preview.isFetching || debounced !== sig)}
           previewError={preview.error}
@@ -315,6 +329,8 @@ type TableProps = {
   edit: boolean;
   fmt: Fmt;
   needsSteps: boolean;
+  /** Tipo i cui dati si usano nella condizione libera; senza, la condizione non si scrive qui. */
+  factType?: string;
   nameOf: (a: Approver) => string;
   names: Record<string, string>;
   roles: Choice[];
@@ -325,10 +341,12 @@ type TableProps = {
 };
 
 /** La tabella delle soglie: «Quando» e «Chi approva, in ordine». Sul telefono le righe vanno a capo. */
-function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bodies, ambiguous, onChange }: TableProps) {
+function ThresholdTable({ rules, edit, fmt, needsSteps, factType, nameOf, names, roles, bodies, ambiguous, onChange }: TableProps) {
   const t = useT();
   const set = (i: number, r: Rule) => onChange(rules.map((x, j) => (j === i ? r : x)));
   const thresholds = fmt.kind === "amount" || fmt.kind === "risk";
+  // Le regole con condizione libera: si scrivono dove il tipo dei dati è noto; quelle già scritte si possono sempre togliere.
+  const canIf = !!factType;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <table className="block w-full border-collapse text-[13px] md:table">
@@ -344,8 +362,11 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bo
             return (
               <tr key={i} className="flex flex-col gap-2 border-b border-hair py-2.5 md:table-row" data-testid="chi-approva-soglia">
                 <th scope="row" className="block text-left align-top font-semibold md:table-cell md:py-2.5 md:pr-3">
-                  {edit && thresholds && !isCatchAll(r.when) ? <BoundEditor rule={r} n={i + 1} fmt={fmt} onChange={(w) => set(i, { ...r, when: w })} /> : <span>{label}</span>}
-                  {edit && thresholds && rules.length > 1 && (
+                  {edit && thresholds && !isBare(r.when) ? <BoundEditor rule={r} n={i + 1} fmt={fmt} onChange={(w) => set(i, { ...r, when: w })} /> : edit && hasIf(r.when) ? null : <span>{label}</span>}
+                  {edit && canIf && factType && (i < rules.length - 1 || !isBare(r.when)) && (
+                    <IfEditor rule={r} n={i + 1} type={factType} onChange={(w) => set(i, { ...r, when: w })} />
+                  )}
+                  {edit && (thresholds || hasIf(r.when)) && rules.length > 1 && (
                     <button type="button" className="touch-44 mt-1 block text-[12px] font-normal text-muted underline hover:text-danger" onClick={() => onChange(rules.filter((_, j) => j !== i))}>
                       {t("chi.approva.togliSoglia", { soglia: label })}
                     </button>
@@ -375,6 +396,47 @@ function ThresholdTable({ rules, edit, fmt, needsSteps, nameOf, names, roles, bo
           {t("chi.approva.aggiungiSoglia")}
         </button>
       )}
+      {edit && !thresholds && canIf && (
+        <button type="button" className="btn self-start" onClick={() => onChange(addConditionRule(rules))}>
+          {t("chi.approva.condizione.aggiungiRegola")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * La condizione libera di una regola («Solo se la dimensione è grande»): un pulsante la apre, poi si scrive con
+ * le frasi del costruttore di condizioni, gli stessi dati delle regole di processo. Si combina con le soglie: tutte vere.
+ */
+function IfEditor({ rule, n, type, onChange }: { rule: Rule; n: number; type: string; onChange: (w: Rule["when"]) => void }) {
+  const t = useT();
+  if (!hasIf(rule.when)) {
+    return (
+      <button type="button" className="touch-44 mt-1 block text-[12.5px] font-normal text-accent underline" onClick={() => onChange({ ...rule.when, if: "" })}>
+        {t("chi.approva.condizione.aggiungi", { n })}
+      </button>
+    );
+  }
+  return (
+    <div className="mt-1 flex min-w-0 flex-col gap-1 border border-hair border-l-2 border-l-accent px-2.5 py-2 font-normal" data-testid="chi-approva-condizione">
+      <ConditionBuilder
+        label={t("chi.approva.condizione.titolo", { n })}
+        value={rule.when.if ?? ""}
+        onChange={(v) => onChange({ ...rule.when, if: v })}
+        type={type}
+        empty={t("chi.approva.condizione.vuota")}
+      />
+      <button
+        type="button"
+        className="touch-44 inline-flex items-center self-start text-[12px] text-muted underline hover:text-danger"
+        onClick={() => {
+          const { if: _unused, ...rest } = rule.when;
+          onChange(rest);
+        }}
+      >
+        {t("chi.approva.condizione.togli", { n })}
+      </button>
     </div>
   );
 }
@@ -626,6 +688,7 @@ function OutcomesLine({ outcomes, phases, edit, onChange }: { outcomes: Rules["o
 type BarProps = {
   dirty: boolean;
   incomplete: boolean;
+  incompleteText: string;
   changes: string[];
   loading: boolean;
   previewError: unknown;
@@ -637,7 +700,7 @@ type BarProps = {
 };
 
 /** «Cosa cambia se pubblichi», in frasi, con Pubblica e Scarta. */
-function ChangesBar({ dirty, incomplete, changes, loading, previewError, error, pending, published, onPublish, onDiscard }: BarProps) {
+function ChangesBar({ dirty, incomplete, incompleteText, changes, loading, previewError, error, pending, published, onPublish, onDiscard }: BarProps) {
   const t = useT();
   if (!dirty) {
     return published ? (
@@ -651,7 +714,7 @@ function ChangesBar({ dirty, incomplete, changes, loading, previewError, error, 
     <section className="flex min-w-0 flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3" aria-label={t("chi.approva.cambia.titolo")} data-testid="chi-approva-cambia">
       <h4 className="m-0 text-[13px] font-semibold">{t("chi.approva.cambia.titolo")}</h4>
       {incomplete ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.incompleta")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{incompleteText}</p>
       ) : previewError ? (
         <ErrorNote error={previewError} />
       ) : loading && changes.length === 0 ? (

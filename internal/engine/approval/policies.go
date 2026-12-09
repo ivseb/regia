@@ -93,7 +93,10 @@ type PolicySummary struct {
 	Processes []PolicyProcess `json:"processes"`
 	// Thresholds: amount | risk | none | any. NeedsSteps: ogni soglia vuole almeno un passo
 	// (tutte tranne budget e trasferimenti, dove una soglia senza passi vuol dire «nessuna approvazione»).
-	Thresholds  string     `json:"thresholds"`
+	Thresholds string `json:"thresholds"`
+	// FactType: chiave del tipo i cui fatti si usano nella condizione libera delle regole (When.If); vuota se la
+	// politica non vale per un tipo solo e quindi non si può scrivere una condizione a parole.
+	FactType    string     `json:"fact_type"`
 	NeedsSteps  bool       `json:"needs_steps"`
 	HasOutcomes bool       `json:"has_outcomes"`
 	Version     int        `json:"version"`
@@ -218,6 +221,7 @@ func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Acto
 	default:
 		p.Thresholds = ThresholdNone
 	}
+	p.FactType = p.Type
 	p.NeedsSteps = p.Area != AreaBudget && p.Area != AreaTransfer
 	subject := ""
 	if p.Area == AreaKBDocument {

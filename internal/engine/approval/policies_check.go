@@ -26,8 +26,8 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []st
 		return engine.InvalidParams("validation.chi_approva.rules_count", "rules", map[string]any{"max": maxPolicyRules},
 			"servono da 1 a %d soglie", maxPolicyRules)
 	}
-	if sum.Thresholds == ThresholdNone && (len(p.Rules) > 1 || !p.Rules[0].When.empty()) {
-		return engine.InvalidCode("validation.chi_approva.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
+	if err := checkIf(sum, p.Rules); err != nil {
+		return err
 	}
 	for i, r := range p.Rules {
 		n := i + 1
@@ -87,7 +87,58 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, sum *PolicySummary, phases []st
 }
 
 func (w When) empty() bool {
-	return w.AmountLTE == nil && w.AmountGT == nil && w.Driver == "" && w.RiskLTE == nil && w.RiskGT == nil
+	return w.AmountLTE == nil && w.AmountGT == nil && w.Driver == "" && w.RiskLTE == nil && w.RiskGT == nil && strings.TrimSpace(w.If) == ""
+}
+
+// maxIfLen: lunghezza massima della condizione libera di una regola.
+const maxIfLen = 500
+
+// checkIf controlla le condizioni libere (When.If): scritte nel linguaggio delle regole di processo e, dove
+// non ci sono soglie (cancelli di fase), messe in modo che ogni caso trovi la sua regola: quelle con condizione
+// prima, l'ultima senza, che vale per tutto il resto. Senza condizioni libere, dove non ci sono soglie, la
+// politica ha un solo elenco di passi.
+func checkIf(sum *PolicySummary, rules []Rule) error {
+	hasIf := false
+	for i, r := range rules {
+		src := strings.TrimSpace(r.When.If)
+		if src == "" {
+			continue
+		}
+		hasIf = true
+		if len([]rune(src)) > maxIfLen {
+			return engine.InvalidParams("validation.chi_approva.if_invalid", "rules", map[string]any{"rule": i + 1, "error": "troppo lunga"},
+				"regola %d: la condizione è troppo lunga", i+1)
+		}
+		if _, err := engine.ParseCondition(src); err != nil {
+			return engine.InvalidParams("validation.chi_approva.if_invalid", "rules", map[string]any{"rule": i + 1, "error": err.Error()},
+				"regola %d: la condizione non è valida: %v", i+1, err)
+		}
+	}
+	if sum.Thresholds != ThresholdNone {
+		return nil
+	}
+	if !hasIf {
+		if len(rules) > 1 || !rules[0].When.empty() {
+			return engine.InvalidCode("validation.chi_approva.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
+		}
+		return nil
+	}
+	for i, r := range rules {
+		w := r.When
+		if w.AmountLTE != nil || w.AmountGT != nil || w.Driver != "" || w.RiskLTE != nil || w.RiskGT != nil {
+			return engine.InvalidCode("validation.chi_approva.no_thresholds", "rules", "qui non si usano soglie: un solo elenco di passi vale sempre")
+		}
+		// Una regola senza condizione prima dell'ultima chiude la strada a quelle dopo.
+		if i < len(rules)-1 && strings.TrimSpace(w.If) == "" {
+			return engine.InvalidParams("validation.chi_approva.if_order", "rules", map[string]any{"rule": i + 2},
+				"regola %d: non scatta mai, perché una regola senza condizione prima vale già per tutto", i+2)
+		}
+	}
+	if strings.TrimSpace(rules[len(rules)-1].When.If) != "" {
+		return engine.InvalidCode("validation.chi_approva.if_uncovered", "rules",
+			"l'ultima regola deve valere per tutto il resto: toglile la condizione")
+	}
+	return nil
 }
 
 // checkApprover: una sola scelta (ruolo, organo o persona) e che esista.
@@ -192,8 +243,8 @@ func checkOrder(sum *PolicySummary, rules []Rule) error {
 	}
 	unbounded := false
 	for i, r := range rules {
-		if r.When.Driver != "" {
-			continue
+		if r.When.Driver != "" || strings.TrimSpace(r.When.If) != "" {
+			continue // valgono solo per una parte dei casi: non coprono (e con la condizione libera nemmeno si controllano)
 		}
 		lo, hi := bounds(r.When, kind)
 		reach := false
