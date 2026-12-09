@@ -30,10 +30,12 @@ const (
 	PurposeSample     = "campione"
 	PurposeInfo       = "informazione"
 	PurposeRevoke     = "revoca"
+	// PurposeRatify: decisioni prese dall'organo fuori seduta, da ratificare (ondata 4, ratifica.go).
+	PurposeRatify = "ratifica"
 )
 
 // PurposeOrder è l'ordine in cui l'interfaccia raggruppa i punti.
-var PurposeOrder = []string{PurposeDecision, PurposePostReview, PurposeSample, PurposeInfo, PurposeRevoke}
+var PurposeOrder = []string{PurposeDecision, PurposeRatify, PurposePostReview, PurposeSample, PurposeInfo, PurposeRevoke}
 
 // Purposes sono i nomi italiani degli scopi.
 var Purposes = map[string]string{
@@ -42,6 +44,7 @@ var Purposes = map[string]string{
 	PurposeSample:     "Controllo a campione",
 	PurposeInfo:       "Informazione",
 	PurposeRevoke:     "Proposta di revoca",
+	PurposeRatify:     "Ratifica",
 }
 
 // PurposeOutcomes sono gli esiti ammessi per scopo; vuoto = tutti quelli di Outcomes.
@@ -49,6 +52,7 @@ var purposeOutcomes = map[string][]string{
 	PurposePostReview: {"approved", "rejected", "deferred"},
 	PurposeSample:     {"approved", "rejected", "deferred"},
 	PurposeRevoke:     {"approved", "rejected", "deferred"},
+	PurposeRatify:     {"approved", "rejected", "deferred"},
 	PurposeInfo:       {"informational"},
 }
 
@@ -58,6 +62,7 @@ var PurposeOutcomeNames = map[string]map[string]string{
 	PurposePostReview: {"approved": "confermata", "rejected": "non confermata", "deferred": "rinviata"},
 	PurposeSample:     {"approved": "conforme", "rejected": "non conforme", "deferred": "rinviato"},
 	PurposeRevoke:     {"approved": "modello revocato", "rejected": "modello mantenuto", "deferred": "rinviata"},
+	PurposeRatify:     {"approved": "ratificata", "rejected": "non ratificata", "deferred": "rinviata"},
 }
 
 func init() {
@@ -74,6 +79,9 @@ func init() {
 		{"rinviato", "postponed"},
 		{"modello revocato", "model revoked"},
 		{"modello mantenuto", "model kept"},
+		{"Ratifica", "Ratification"},
+		{"ratificata", "ratified"},
+		{"non ratificata", "not ratified"},
 	})
 }
 
@@ -208,12 +216,12 @@ func (s *Service) ComposeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) composeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting) (int, error) {
-	var auto bool
+	var auto, ratify bool
 	var sample int
-	if err := tx.QueryRow(ctx, `select auto_agenda, sample_size from governance_bodies where id::text = $1`, m.BodyID).Scan(&auto, &sample); err != nil {
+	if err := tx.QueryRow(ctx, `select auto_agenda, sample_size, ratify_offsession from governance_bodies where id::text = $1`, m.BodyID).Scan(&auto, &sample, &ratify); err != nil {
 		return 0, err
 	}
-	if !auto {
+	if !auto && !ratify {
 		return 0, nil
 	}
 	var since *time.Time
@@ -222,9 +230,12 @@ func (s *Service) composeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return 0, err
 	}
 	added := 0
-	ps, err := proposals(ctx, tx, m.BodyID, m.ID)
-	if err != nil {
-		return 0, err
+	var ps []Proposal
+	if auto { // le proposte e i compositori dei moduli valgono con l'ordine del giorno automatico; la ratifica anche senza
+		var err error
+		if ps, err = proposals(ctx, tx, m.BodyID, m.ID); err != nil {
+			return 0, err
+		}
 	}
 	for _, p := range ps {
 		ok, err := s.addItemIfAbsent(ctx, tx, actor, m.ID, m.Body, m.ScheduledAt, p.ElementID, PurposeDecision)
@@ -236,7 +247,11 @@ func (s *Service) composeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	c := ComposeContext{BodyID: m.BodyID, BodyKind: m.BodyKind, BodyName: m.Body, SampleSize: sample, MeetingID: m.ID, At: m.ScheduledAt, Since: since}
-	for _, fn := range s.composers {
+	composers := s.composers
+	if !auto {
+		composers = []Composer{s.composeRatify}
+	}
+	for _, fn := range composers {
 		pts, err := fn(ctx, tx, actor, c)
 		if err != nil {
 			return 0, err

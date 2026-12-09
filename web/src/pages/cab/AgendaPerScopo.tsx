@@ -51,6 +51,7 @@ export function esitoScopo(purpose: string | undefined, outcome: string): Key | 
 const SCELTE: Partial<Record<Purpose, { outcome: string; primary?: boolean; danger?: boolean; reason?: boolean }[]>> = {
   revisione_a_posteriori: [{ outcome: "approved", primary: true }, { outcome: "rejected", danger: true, reason: true }, { outcome: "deferred", reason: true }],
   campione: [{ outcome: "approved", primary: true }, { outcome: "rejected", danger: true, reason: true }, { outcome: "deferred", reason: true }],
+  ratifica: [{ outcome: "approved", primary: true }, { outcome: "rejected", danger: true, reason: true }, { outcome: "deferred", reason: true }],
   revoca: [{ outcome: "approved", danger: true }, { outcome: "rejected", primary: true, reason: true }, { outcome: "deferred", reason: true }],
 };
 

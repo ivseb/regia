@@ -174,3 +174,35 @@ func RecordRatification(ctx context.Context, tx pgx.Tx, actor engine.Actor, meet
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
 		Payload: map[string]any{"element_id": elementID, "outcome": outcome, "steps": steps, "note": note}})
 }
+
+// composeRatify è il compositore dell'ordine del giorno per la ratifica: alla convocazione di una seduta di un organo
+// con ratify_offsession aggiunge un punto «Ratifica» per ogni elemento con decisioni prese fuori seduta e non ancora
+// ratificate. Un elemento che è già all'ordine del giorno della seduta (per esempio da decidere) non ne ha un secondo:
+// la seduta lo vede comunque, e la ratifica resta per la seduta successiva.
+func (s *Service) composeRatify(ctx context.Context, tx pgx.Tx, _ engine.Actor, c ComposeContext) ([]AgendaPoint, error) {
+	var on bool
+	if err := tx.QueryRow(ctx, `select ratify_offsession from governance_bodies where id::text = $1`, c.BodyID).Scan(&on); err != nil || !on {
+		return nil, err
+	}
+	items, err := OffSessionToRatify(ctx, tx, c.BodyID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AgendaPoint, 0, len(items))
+	for _, it := range items {
+		out = append(out, AgendaPoint{ElementID: it.ElementID, Purpose: PurposeRatify})
+	}
+	return out, nil
+}
+
+// onRatifyDecision: l'esito del punto «Ratifica» segna le decisioni ratificate o no; il rinvio le lascia per la
+// seduta successiva.
+func (s *Service) onRatifyDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, d ItemDecision) error {
+	switch d.Outcome {
+	case "approved":
+		return RecordRatification(ctx, tx, actor, d.MeetingID, d.ElementID, Ratified, d.Note)
+	case "rejected":
+		return RecordRatification(ctx, tx, actor, d.MeetingID, d.ElementID, NotRatified, d.Note)
+	}
+	return nil
+}

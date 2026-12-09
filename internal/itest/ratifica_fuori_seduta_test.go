@@ -98,3 +98,41 @@ func TestRatificaFuoriSeduta(t *testing.T) {
 		t.Fatalf("nulla da ratificare: %+v", got)
 	}
 }
+
+// La ratifica passa dall'ordine del giorno: anche senza ordine del giorno automatico, comporre la seduta
+// iscrive le decisioni fuori seduta come punti «ratifica»; la decisione sul punto registra la ratifica.
+func TestRatificaInOrdineDelGiorno(t *testing.T) {
+	c := newComitatiEnv(t, "ratodg")
+	c.admin.do("PATCH", "/api/v1/governance/bodies/"+c.bodyID, map[string]any{"name": "Comitato investimenti", "kind": "investment_committee",
+		"chair_id": c.chair, "secretary_id": c.seg.member, "quorum": 1, "ratify_offsession": true,
+		"members": []any{map[string]any{"member_id": c.mem.member}, map[string]any{"member_id": c.seg.member, "voting": false}}}, http.StatusOK)
+	_, key := c.toApproval("Portale fornitori", 300)
+	c.toCommittee(key)
+	c.admin.do("POST", "/api/v1/approvals/steps/"+c.obj(c.steps(key)[2])["id"].(string)+"/decision", map[string]any{"decision": "approved", "comment": "Urgente"}, http.StatusNoContent)
+
+	mt := c.seg.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": c.bodyID, "scheduled_at": "2027-03-02T15:00:00+01:00"}, http.StatusCreated)
+	mid := mt["id"].(string)
+	mt = c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/compose", nil, http.StatusOK)
+	it := items(mt)[key]
+	if it == nil || it["purpose"] != "ratifica" || len(c.list(mt["items"])) != 1 {
+		t.Fatalf("punto di ratifica iscritto: %v", mt["items"])
+	}
+	// Ricomporre non lo duplica.
+	if mt = c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/compose", nil, http.StatusOK); len(c.list(mt["items"])) != 1 {
+		t.Fatalf("la ricomposizione ha duplicato: %v", mt["items"])
+	}
+	c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/status", map[string]any{"status": "held"}, http.StatusOK)
+	c.seg.do("PUT", "/api/v1/governance/meetings/"+mid+"/attendance", map[string]any{"attendance": []any{
+		map[string]any{"member_id": c.mem.member, "present": true}}}, http.StatusOK)
+	// Un esito che la ratifica non ammette è rifiutato.
+	c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/items/"+key+"/decision", map[string]any{"decision": "approved_with_conditions"}, http.StatusUnprocessableEntity)
+	c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/items/"+key+"/decision", map[string]any{"decision": "approved"}, http.StatusOK)
+	if got := ratifyList(t, testDB, c.e.tenantID, c.bodyID); len(got) != 0 {
+		t.Fatalf("dopo la seduta non resta nulla da ratificare: %+v", got)
+	}
+	var n int
+	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from approval_steps where tenant_id = $1 and ratified_meeting_id::text = $2
+		and ratification_outcome = 'ratificata' and decision = 'approved'`, c.e.tenantID, mid).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("passo ratificato in seduta: %d %v", n, err)
+	}
+}
