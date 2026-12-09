@@ -38,21 +38,26 @@ test("un work package nasce WP-n e un impatto IMP-n; progetto e richiesta tengon
 test("un indirizzo con la chiave di prima porta alla chiave nuova e la sostituisce", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const wps = await call<{ items: { key: string }[] }>(req, "GET", `/api/v1/elements?q=${encodeURIComponent("tipo: work_package")}`);
+  // Le altre prove creano progetti in parallelo: una chiave di prima (PRJ-n) può essere diventata la chiave
+  // di un progetto vero, che ha la precedenza. Si sceglie un work package la cui chiave di prima porta ancora a lui.
   let found: Detail | undefined;
+  let old = "";
   for (const it of wps.items) {
     const d = await call<Detail>(req, "GET", `/api/v1/elements/${it.key}`);
-    if (d.previous_keys?.length) {
-      found = d;
-      break;
+    for (const k of d.previous_keys ?? []) {
+      // L'API risponde anche con la chiave di prima.
+      if ((await call<Detail>(req, "GET", `/api/v1/elements/${k}`)).element.key === d.element.key) {
+        found = d;
+        old = k;
+        break;
+      }
     }
+    if (found) break;
   }
   expect(found, "un work package della demo con la chiave di prima").toBeTruthy();
   const now = found!.element.key;
-  const old = found!.previous_keys![0];
   expect(now).toMatch(/^WP-\d+$/);
   expect(old).toMatch(/^PRJ-\d+$/);
-  // L'API risponde anche con la chiave di prima.
-  expect((await call<Detail>(req, "GET", `/api/v1/elements/${old}`)).element.key).toBe(now);
   await req.dispose();
 
   await login(page, "admin");
