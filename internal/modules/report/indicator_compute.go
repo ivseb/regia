@@ -223,8 +223,8 @@ func (s *Service) Compute(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 // ---------------------------------------------------------------------------
 // Job
 
-// RunIndicators calcola gli indicatori a intervalli (ogni ora controlla, ma ricalcola al più una volta al giorno
-// ogni indicatore) finché ctx non è chiuso. Sul modello di RunReminders.
+// RunIndicators calcola gli indicatori a intervalli (ogni ora il periodo corrente; il periodo appena chiuso una
+// volta, dopo la sua fine) finché ctx non è chiuso. Sul modello di RunReminders.
 func (s *Service) RunIndicators(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
 	if interval <= 0 {
 		interval = time.Hour
@@ -318,8 +318,10 @@ func (s *Service) CheckIndicatorsTenant(ctx context.Context, tx pgx.Tx) (int, er
 				n++
 			}
 		}
-		if last != nil && !last.Before(time.Date(c.today.Year(), c.today.Month(), c.today.Day(), 0, 0, 0, 0, c.loc)) {
-			continue // già calcolato oggi
+		// Il periodo corrente si ricalcola a ogni giro (un'ora): i dati arrivati dopo, per esempio un import o i
+		// dati di una organizzazione appena creata, si vedono senza aspettare il giorno dopo.
+		if last != nil && time.Since(*last) < 50*time.Minute {
+			continue // calcolato da poco
 		}
 		if err := s.computeFor(ctx, tx, in, cur); err != nil {
 			return n, err

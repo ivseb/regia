@@ -20,7 +20,7 @@ import (
 )
 
 // Indicatori configurabili (C15, piano §4.13). Il catalogo delle misure sta in measures.go; il pacchetto di
-// partenza in starter/indicatori.json; il calcolo giornaliero in indicator_job.go.
+// partenza in starter/indicatori.json; il calcolo a tempo (ogni ora) in indicator_compute.go.
 
 var (
 	indicatorKeyRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)

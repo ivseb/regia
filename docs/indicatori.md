@@ -41,7 +41,7 @@ In **Configurazione → Indicatori**, il pulsante **Aggiungi il pacchetto di par
 
 Alcuni hanno bisogno di una scelta della tua organizzazione, per esempio il tipo di valutazione che vale come «valutazione del rischio» o il campo della fase dei difetti. Finché manca, l'indicatore dice «Da completare» e indica cosa scegliere.
 
-Regia ricalcola gli indicatori una volta al giorno. Chi amministra può ricalcolarli subito.
+Regia ricalcola gli indicatori ogni ora. Chi amministra può ricalcolarli subito.
 
 ## Il monitoraggio per eccezione
 
