@@ -980,6 +980,12 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
+	if class == nil {
+		// Una deroga di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
+		if class, err = s.assignClass(ctx, tx, st, x.RiskLevel, x.RenewalCount+1); err != nil {
+			return nil, err
+		}
+	}
 	notice := st.ExpiryNoticeDays
 	var maxR *int
 	if class != nil {

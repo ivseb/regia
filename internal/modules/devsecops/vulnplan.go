@@ -282,6 +282,17 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
+	if class == nil {
+		// Un'eccezione di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
+		var worst *string
+		if err := tx.QueryRow(ctx, `select (array_agg(f.severity order by case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc))[1]
+			from vuln_exception_findings l join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.exception_id::text = $1`, id).Scan(&worst); err != nil {
+			return nil, err
+		}
+		if class, err = s.classFor(ctx, tx, appID, kind, deref(worst), count+1); err != nil {
+			return nil, err
+		}
+	}
 	notice, maxDays := pol.ExceptionNoticeDays, pol.MaxExceptionDays
 	var maxR *int
 	if class != nil {
@@ -391,10 +402,14 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		comp = clip(*in.Compensating, 4000)
 	}
 	excID := db.NewID()
+	var newClass any
+	if class != nil {
+		newClass = class.ID
+	}
 	if _, err := tx.Exec(ctx, `insert into vuln_exceptions (tenant_id, id, number, application_id, reason, compensating, until, risk_score, risk_element_id,
 		requested_by, requested_at, kind, waiver_class_id, renewal_of, renewal_count)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::uuid, $14)`,
-		excID, number, appID, reason, comp, newUntil, score, riskID, nullable(actor.MemberID), s.now(), kind, classID, id, count+1); err != nil {
+		excID, number, appID, reason, comp, newUntil, score, riskID, nullable(actor.MemberID), s.now(), kind, newClass, id, count+1); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_exception_findings (tenant_id, exception_id, finding_id) select app_tenant(), $1, unnest($2::uuid[])`, excID, fids); err != nil {

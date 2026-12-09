@@ -29,7 +29,11 @@ func (s *Server) derogheRoutes(mux *http.ServeMux) {
 func (s *Server) waiverClasses(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := deadlines.ListClasses(r.Context(), tx, r.URL.Query().Get("archived") == "1")
-		return map[string]any{"items": list, "kinds": deadlines.Kinds()}, err
+		kinds := []map[string]string{}
+		for _, k := range deadlines.Kinds() {
+			kinds = append(kinds, map[string]string{"kind": k.Kind, "label": k.Label})
+		}
+		return map[string]any{"items": list, "kinds": kinds}, err
 	})
 }
 

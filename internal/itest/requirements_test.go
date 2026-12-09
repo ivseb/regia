@@ -488,7 +488,6 @@ func TestRequirements(t *testing.T) {
 	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "deroghe_scadute: 1 requisiti_in_deroga: 0", "element": feKey}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti dopo la scadenza: %v", chk["facts"])
 	}
-	setDay("2026-12-01")
 
 	// --- Gate di rilascio dell'impatto REP: bloccato con i requisiti mancanti, poi libero.
 	move(man, rep["id"].(string), "In analisi", http.StatusOK)
@@ -711,4 +710,47 @@ func TestRequirements(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+
+	// --- Classe di deroga e rinnovo con numero massimo (C12): la deroga scaduta da poco si rinnova una volta sola (in coda al test: cambia le deroghe scadute).
+	setDay("2027-01-20")
+	cls := map[string]any{"key": "medio_unico", "name": "Rischio medio, un solo rinnovo", "applies_to": []string{"requisito"},
+		"condition": "livello_rischio: medio", "max_days": 120, "max_renewals": 1, "notice_days": 14, "source": "Politica interna sulle deroghe"}
+	lead.do("POST", "/api/v1/waiver-classes", cls, http.StatusForbidden)
+	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "Medio", "name": "x", "applies_to": []string{"requisito"}, "max_days": 10}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/waiver-classes", cls, http.StatusCreated)
+	admin.do("POST", "/api/v1/waiver-classes", cls, http.StatusUnprocessableEntity) // la chiave c'è già
+	renewBody := func(expires string) map[string]any {
+		return map[string]any{"reason": "Il secondo fattore slitta alla prossima migrazione", "expires_on": expires}
+	}
+	renewURL := "/api/v1/requirements/exceptions/" + exKey + "/renew"
+	lead.do("POST", renewURL, renewBody("2027-06-30"), http.StatusUnprocessableEntity) // oltre i 120 giorni della classe
+	arch1.do("POST", renewURL, renewBody("2027-04-30"), http.StatusForbidden)
+	ren := lead.do("POST", renewURL, renewBody("2027-04-30"), http.StatusCreated)
+	renKey := ren["key"].(string)
+	if ren["renewal_of"] != exKey || ren["renewal_count"] != 1.0 || ren["max_renewals"] != 1.0 || obj(ren["class"])["key"] != "medio_unico" || ren["stage"] != "pending" {
+		t.Fatalf("rinnovo della deroga: %v", ren)
+	}
+	lead.do("POST", renewURL, renewBody("2027-04-30"), http.StatusUnprocessableEntity) // un rinnovo è già in corso
+	sec2.do("POST", "/api/v1/approvals/steps/"+stepOf(sec2, renKey)["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	if old := lead.do("GET", "/api/v1/exceptions/"+exKey, nil, http.StatusOK); old["stage"] != "renewed" || old["renewed_by"] != renKey {
+		t.Fatalf("la deroga rinnovata: %v", old)
+	}
+	mv = lead.do("GET", "/api/v1/requirements/"+mfa.key, nil, http.StatusOK)
+	if obj(list(mv["cells"])[0])["status"] != "waived" {
+		t.Fatalf("le celle tornano coperte dal rinnovo: %v", mv["cells"])
+	}
+	// La coda unica la mostra, con i rinnovi usati sui massimi.
+	var inQueue map[string]any
+	for _, it := range list(lead.do("GET", "/api/v1/deadlines?kind=deroga", nil, http.StatusOK)["items"]) {
+		if obj(it)["key"] == renKey {
+			inQueue = obj(it)
+		}
+	}
+	if inQueue == nil || inQueue["class_key"] != "medio_unico" || inQueue["renewals"] != 1.0 || inQueue["max_renewals"] != 1.0 || inQueue["due_on"] != "2027-04-30" || inQueue["status"] != "in_vigore" {
+		t.Fatalf("la deroga nella coda delle scadenze: %v", inQueue)
+	}
+	// Oltre il massimo: dentro il preavviso, ma il rinnovo è già stato usato.
+	setDay("2027-04-20")
+	lead.do("POST", "/api/v1/requirements/exceptions/"+renKey+"/renew", renewBody("2027-05-30"), http.StatusUnprocessableEntity)
+	setDay("2026-12-01")
 }
