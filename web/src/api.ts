@@ -935,6 +935,9 @@ export type GovBody = {
   approval_limit_cents: number | null;
   // Si può decidere dall'elenco senza aprire la richiesta.
   inline_decision: boolean;
+  /** Ordine del giorno composto da Regia e quanti elementi a campione a ogni seduta. */
+  auto_agenda?: boolean;
+  sample_size?: number;
   archived: boolean;
   members: BodyMember[];
   groups: { group_id: string; name: string; voting: boolean; members: number }[];
@@ -951,6 +954,9 @@ export type BodyInput = {
   secretary_id?: string;
   quorum?: number | null;
   inline_decision?: boolean;
+  /** Ordine del giorno composto da Regia e campione a ogni seduta (cab/). */
+  auto_agenda?: boolean;
+  sample_size?: number;
   archived?: boolean;
   members: { member_id: string; voting?: boolean }[];
   groups?: { group_id: string; voting?: boolean }[];
@@ -996,6 +1002,10 @@ export type MeetingProposal = {
   amount_cents: number | null;
   score: number | null;
   requested_at: string;
+  /** Qualsiasi elemento con un passo dell'organo: il tipo e i suoi campi compilati. */
+  type?: string;
+  type_name?: string;
+  fields?: { key: string; name: string; value: string }[];
 };
 export type MeetingDetail = Omit<MeetingSummary, "items" | "decided"> & {
   convened_at: string | null;

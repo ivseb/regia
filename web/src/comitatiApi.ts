@@ -48,6 +48,11 @@ export type ItemBudget = {
 /** Un membro del comitato che è sponsor, richiedente o project manager del punto. */
 export type Conflict = { member_id: string; name: string; role: string; role_name: string; is_chair: boolean };
 export type AgendaItemMore = AgendaItem & {
+  /** A che titolo il punto è all'ordine del giorno (cab/AgendaPerScopo.tsx) e che cosa è l'elemento. */
+  purpose?: string;
+  purpose_name?: string;
+  type?: string;
+  type_name?: string;
   corrections?: Correction[];
   open_approval?: OpenApproval;
   prior_decisions?: PriorDecision[];

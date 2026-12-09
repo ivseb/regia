@@ -29,7 +29,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   projects: ["/progetti", "/configurazione/progetti"],
   work: ["/delivery", "/tempo"],
   knowledge: ["/documenti", "/elenco/documenti"],
-  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori"],
+  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori", "/configurazione/change"],
   grc: ["/conformita", "/audit-spazio", "/privacy", "/rischi", "/crisi", "/elenco/rischi", "/elenco/incidenti", "/elenco/controlli", "/configurazione/azioni/norma"],
   architecture: ["/architettura", "/elenco/applicazioni", "/elenco/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.

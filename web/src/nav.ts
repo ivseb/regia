@@ -195,6 +195,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           { to: "/configurazione/devsecops", label: tr("shell.nav.devsecops") },
           { to: "/configurazione/collegamenti", label: tr("pannelli.col.titolo") },
           { to: "/configurazione/gate", label: tr("shell.nav.gate") },
+          { to: "/configurazione/change/modelli", label: tr("cab.nav") },
           { to: "/configurazione/vulnerabilita", label: tr("shell.nav.vulnCfg") },
           { to: "/configurazione/devsecops/politica", label: tr("shell.nav.policy") },
           // Fornitori delegati: applicazioni affidate con una data di fine (pages/fornitori/Gestione.tsx).

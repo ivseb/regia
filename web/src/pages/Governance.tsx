@@ -20,6 +20,7 @@ import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comita
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import { NonSposta } from "./comitati/NonSposta";
 import { AvvisoConflitto, ContestoPunto, roleName } from "./comitati/ContestoPunto";
+import { EsitiScopo, IntestazioneScopo, TipoPunto, esitoScopo, groupByPurpose, purposeOf, showHeads } from "./cab/AgendaPerScopo";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
 
@@ -358,6 +359,8 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
   const [secretary, setSecretary] = useState(body?.secretary_id ?? "");
   const [quorum, setQuorum] = useState(body?.quorum != null ? String(body.quorum) : "");
   const [inline, setInline] = useState(body?.inline_decision ?? true);
+  const [autoAgenda, setAutoAgenda] = useState(body?.auto_agenda ?? false);
+  const [sampleSize, setSampleSize] = useState(String(body?.sample_size ?? 0));
   const [members, setMembers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((body?.members ?? []).map((m) => [m.member_id, m.voting])),
   );
@@ -370,6 +373,8 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
         secretary_id: secretary || undefined,
         quorum: quorum ? Number(quorum) : null,
         inline_decision: inline,
+        auto_agenda: autoAgenda,
+        sample_size: Number(sampleSize) || 0,
         members: Object.entries(members).map(([member_id, voting]) => ({ member_id, voting })),
         groups: Object.entries(groups).map(([group_id, voting]) => ({ group_id, voting })),
         archived: body?.archived ?? false,
@@ -428,6 +433,20 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
           </span>
         </span>
       </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={autoAgenda} onChange={(e) => setAutoAgenda(e.target.checked)} data-testid="ordine-automatico" />
+        <span className="flex flex-col">
+          <span>{t("cab.organo.automatico")}</span>
+          <span className="text-[12.5px] text-muted">{t("cab.organo.automaticoAiuto")}</span>
+        </span>
+      </label>
+      {autoAgenda && (
+        <label className="flex max-w-xs flex-col gap-1">
+          <span className="label">{t("cab.organo.campione")}</span>
+          <input type="number" min={0} max={50} className="field w-24 font-mono" value={sampleSize} onChange={(e) => setSampleSize(e.target.value)} />
+          <span className="text-[12.5px] text-muted">{t("cab.organo.campioneAiuto")}</span>
+        </label>
+      )}
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label pb-1">{t("lavoro.governance.members")}</legend>
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -599,11 +618,20 @@ export function MeetingPage({ id }: { id: string }) {
               {t("lavoro.governance.agenda")}
             </SectionTitle>
             {m.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.governance.noAgenda")}</p>}
-            <ol className="m-0 flex list-none flex-col p-0">
-              {m.items.map((it, i) => (
-                <AgendaRow key={it.element_id} m={m} it={it} n={i + 1} onDone={set} />
-              ))}
-            </ol>
+            {/* Ordine del giorno composto (ondata 3): i punti stanno raggruppati per scopo. */}
+            {(() => {
+              const gruppi = groupByPurpose(m.items);
+              return gruppi.map((g) => (
+                <div key={g.purpose} className="flex flex-col">
+                  {showHeads(gruppi) && <IntestazioneScopo purpose={g.purpose} count={g.items.length} />}
+                  <ol className="m-0 flex list-none flex-col p-0">
+                    {g.items.map((it, i) => (
+                      <AgendaRow key={it.element_id} m={m} it={it} n={g.first + i} onDone={set} />
+                    ))}
+                  </ol>
+                </div>
+              ));
+            })()}
             {m.can_manage && m.status !== "minuted" && m.status !== "cancelled" && <Proposals m={m} onDone={set} />}
           </section>
         </div>
@@ -658,11 +686,12 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
             {it.is_mandatory && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("lavoro.governance.mandatory")}</span>}
             {it.step_active && !it.outcome && <span className="text-accent">{t("lavoro.governance.waitingBoard")}</span>}
             {it.proposed && <span className="text-muted">{t("lavoro.governance.proposed")}</span>}
+            <TipoPunto type={it.type} typeName={it.type_name} itemKey={it.key} />
           </span>
         </span>
         {outcome ? (
           <span className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}>
-            {t(OUTCOMES[outcome])}
+            {t(esitoScopo(it.purpose, outcome) ?? OUTCOMES[outcome])}
             {rect && <span className="font-normal"> · {t("comitati.correggi.rettificata")}</span>}
           </span>
         ) : (
@@ -707,6 +736,8 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
                 </button>
               </div>
             </div>
+          ) : !mode && purposeOf(it.purpose) !== "decisione" ? (
+            <EsitiScopo purpose={purposeOf(it.purpose)} quorumReached={m.quorum.reached} pending={decide.isPending} attempt={attempt} setMode={setMode} />
           ) : !mode ? (
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary py-1.5" disabled={decide.isPending || !m.quorum.reached} onClick={() => attempt("approved")}>
@@ -742,7 +773,7 @@ function AgendaRow({ m, it, n, onDone }: { m: MeetingMore; it: AgendaItemMore; n
               </label>
               <div className="flex gap-2">
                 <button className={`btn ${mode === "rejected" ? "btn-danger" : "btn-primary"}`} disabled={decide.isPending}>
-                  {t("lavoro.governance.record", { outcome: t(OUTCOMES[mode] ?? "lavoro.governance.outcome.approved") })}
+                  {t("lavoro.governance.record", { outcome: t(esitoScopo(it.purpose, mode) ?? OUTCOMES[mode] ?? "lavoro.governance.outcome.approved") })}
                 </button>
                 <button type="button" className="btn" onClick={() => setMode(null)}>
                   {t("lavoro.governance.cancel")}
@@ -777,8 +808,14 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
             {m.proposals.map((p) => (
               <li key={p.element_id} className="flex items-center gap-3 border-b border-hair py-1.5 text-[13px]">
                 <span className="font-mono text-[12px] text-accent">{p.key}</span>
-                <span className="min-w-0 flex-1 break-words">{p.title}</span>
-                <span className="font-mono text-[12px] tabular">{moneyExact(p.amount_cents)}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  {p.title}
+                  {p.type && p.type !== "business_request" && <span className="ml-2 text-[11.5px] text-muted">{p.type_name}</span>}
+                  {(p.fields ?? []).length > 0 && (
+                    <span className="block text-[12px] text-muted">{(p.fields ?? []).map((f) => `${f.name}: ${f.value}`).join(" · ")}</span>
+                  )}
+                </span>
+                {p.type === "business_request" || !p.type ? <span className="font-mono text-[12px] tabular">{moneyExact(p.amount_cents)}</span> : null}
                 <button className="btn py-1" disabled={add.isPending} onClick={() => add.mutate(p.key)}>
                   {t("lavoro.governance.add")}
                 </button>
