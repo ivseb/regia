@@ -31,7 +31,7 @@ test("pubblica con una data: passi, anteprima della transizione, versione progra
   await flow.getByRole("button", { name: "Vedi l'anteprima" }).click();
   await flow.getByLabel("Da questa data").check();
   await flow.getByLabel("Entra in vigore il").fill(tomorrow());
-  await expect(flow.getByText(/entra in vigore il /)).toBeVisible();
+  await expect(flow.getByText(/entra in vigore (il |l.)/)).toBeVisible();
   await expect(flow.getByText(/Fino ad allora vale la v1/)).toBeVisible();
   await expect(flow.getByText(/Niente da spostare/)).toBeVisible();
   await flow.getByRole("button", { name: "Avanti: pubblica" }).click();
@@ -40,7 +40,7 @@ test("pubblica con una data: passi, anteprima della transizione, versione progra
   // La v1 resta in vigore, la v2 è programmata.
   const versioni = page.getByRole("table").first();
   await expect(page.getByText("in vigore", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/^programmata dal /).first()).toBeVisible();
+  await expect(page.getByText(/^programmata (dal |dall.)/).first()).toBeVisible();
   void versioni;
   const p = await call<{ versions: { number: number; lifecycle: string }[] }>(page.request, "GET", `/api/v1/processes/${key}`);
   expect(p.versions.find((v) => v.number === 2)?.lifecycle).toBe("scheduled");
