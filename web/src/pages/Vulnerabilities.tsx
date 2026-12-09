@@ -28,6 +28,7 @@ import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portafoglio-ui";
 import { Due, SEV_MARK, Segni, SevBadge, day, testoEpss } from "./vulnerabilita/parti";
 import { BarraFasi } from "./vulnerabilita/Fasi";
+import { derogheApi } from "../derogheApi";
 import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
 import { StatementsRegistry } from "./vulnerabilita/Triage";
 import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
@@ -392,8 +393,13 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
   const [comp, setComp] = useState("");
   const [until, setUntil] = useState(plusDays(30));
   const [risk, setRisk] = useState("");
+  const [kind, setKind] = useState<"eccezione" | "piano_rimedio">("eccezione");
+  const [steps, setSteps] = useState<{ action: string; due: string }[]>([{ action: "", due: plusDays(14) }]);
+  const plan = kind === "piano_rimedio";
+  const stepsOk = !plan || (steps.length > 0 && steps.every((x) => x.action.trim() && x.due && x.due <= until));
+  const setStep = (i: number, v: Partial<{ action: string; due: string }>) => setSteps((l) => l.map((x, j) => (j === i ? { ...x, ...v } : x)));
   const m = useMutation({
-    mutationFn: () => vulnApi.requestException({ ids, reason, until, compensating: comp, risk }),
+    mutationFn: () => vulnApi.requestException({ ids, reason, until, compensating: comp, risk, kind, steps: plan ? steps : undefined }),
     onSuccess: (r) => onDone(tr("governance.vulnerabilities.eccezioni_richieste_ora_attendono", { count: r.items.length, keys: r.items.map((e) => e.key).join(", ") })),
   });
   return (
@@ -402,6 +408,18 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
         <p className="m-0 text-[12.5px] text-muted">
           {tr("governance.vulnerabilities.l_eccezione_accetta_il_rischio", { count: ids.length })}
         </p>
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="label mb-1">{tr("deroghe.piano.tipo")}</legend>
+          {(["eccezione", "piano_rimedio"] as const).map((k) => (
+            <label key={k} className="flex items-start gap-2">
+              <input type="radio" name="exc-kind" className="mt-1" checked={kind === k} onChange={() => setKind(k)} />
+              <span>
+                <span className="font-medium">{tr(k === "eccezione" ? "deroghe.piano.tipo.eccezione" : "deroghe.piano.tipo.piano")}</span>
+                <span className="block text-[12.5px] text-muted">{tr(k === "eccezione" ? "deroghe.piano.tipo.eccezione.aiuto" : "deroghe.piano.tipo.piano.aiuto")}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("governance.requirements.motivazione")}</span>
           <textarea className="field min-h-24" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("governance.vulnerabilities.perche_non_si_corregge_ora")} />
@@ -412,7 +430,7 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.compliance.valida_fino_al")}</span>
+            <span className="label">{plan ? tr("deroghe.piano.obiettivo") : tr("governance.compliance.valida_fino_al")}</span>
             <input className="field" type="date" required min={plusDays(1)} max={plusDays(maxDays)} value={until} onChange={(e) => setUntil(e.target.value)} />
             <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.al_massimo_giorni", { maxDays })}</span>
           </label>
@@ -424,8 +442,28 @@ function ExceptionDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () 
             </Select>
           </label>
         </div>
+        {plan && (
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="label mb-1">{tr("deroghe.piano.tappe")}</legend>
+            {steps.map((x, i) => (
+              <div key={i} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] text-muted">{tr("deroghe.piano.tappa", { n: i + 1 })} · {tr("deroghe.piano.azione")}</span>
+                  <input className="field" required value={x.action} onChange={(e) => setStep(i, { action: e.target.value })} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] text-muted">{tr("deroghe.piano.entro")}</span>
+                  <input className="field" type="date" required min={plusDays(1)} max={until} value={x.due} onChange={(e) => setStep(i, { due: e.target.value })} />
+                </label>
+                <button type="button" className="btn touch-44" disabled={steps.length === 1} onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}>{tr("deroghe.piano.togli")}</button>
+              </div>
+            ))}
+            <button type="button" className="btn self-start" onClick={() => setSteps((l) => [...l, { action: "", due: until }])}>{tr("deroghe.piano.aggiungi")}</button>
+            {!stepsOk && <p className="m-0 text-[12.5px] text-muted">{tr("deroghe.piano.serveTappa")}</p>}
+          </fieldset>
+        )}
         <ErrorNote error={m.error} />
-        <div className="flex gap-2"><button className="btn btn-primary" disabled={m.isPending || !reason.trim()}>{tr("governance.requirements.chiedi_l_approvazione")}</button><button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button></div>
+        <div className="flex gap-2"><button className="btn btn-primary" disabled={m.isPending || !reason.trim() || !stepsOk}>{tr("governance.requirements.chiedi_l_approvazione")}</button><button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button></div>
       </form>
     </Dialog>
   );
@@ -443,6 +481,10 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
     mutationFn: (e: Exception) => vulnApi.revoke(e.id, ""),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vuln"] }),
   });
+  const stepDone = useMutation({
+    mutationFn: (id: string) => derogheApi.stepDone(id, ""),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["vuln"] }),
+  });
   const items = q.data?.items ?? [];
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.eccezioni")}>
@@ -452,12 +494,15 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
           {Object.entries(EXC_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       }>{tr("governance.vulnerabilities.eccezioni_sulle_vulnerabilita")}</SectionTitle>
-      <ErrorNote error={q.error || revoke.error} />
+      <ErrorNote error={q.error || revoke.error || stepDone.error} />
       {q.data && items.length === 0 && <p className="m-0 text-muted">{tr("governance.vulnerabilities.nessuna_eccezione_si_chiedono_dall")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((e) => (
           <li key={e.id} className="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-hair py-3 md:grid-cols-[90px_minmax(0,1.2fr)_minmax(0,1.5fr)_170px]">
-            <span className="font-mono text-[13px] font-semibold">{e.key}</span>
+            <span className="flex flex-col">
+              <span className="font-mono text-[13px] font-semibold">{e.key}</span>
+              {e.kind === "piano_rimedio" && <span className="text-[12px] font-semibold text-muted">{tr("deroghe.piano.tipo.piano")}</span>}
+            </span>
             <span className="min-w-0 text-[12.5px]">
               <Link to="/e/$key" params={{ key: e.application_key }} search={{ scheda: "approvazioni" }} className="font-medium">{e.application}</Link>
               <span className="block text-muted">{tr("governance.vulnerabilities.n_vulnerabilita", { count: e.findings })}{" "}{tr("governance.vulnerabilities.la_piu_grave", { p: SEV_NAME[e.worst] ?? e.worst })}</span>
@@ -466,6 +511,31 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
             <div className="min-w-0 text-[12.5px]">
               <Markdown text={e.reason} />
               {e.compensating && <div className="text-muted"><Markdown text={tr("governance.vulnerabilities.misure", { compensating: e.compensating })} /></div>}
+              {(e.class_name || (e.renewal_count ?? 0) > 0 || e.renewal_of) && (
+                <span className="block text-muted">
+                  {[
+                    e.class_name ? tr("deroghe.piano.classe", { name: e.class_name }) : "",
+                    e.max_renewals != null ? tr("deroghe.piano.rinnovi", { used: e.renewal_count ?? 0, max: e.max_renewals }) : (e.renewal_count ?? 0) > 0 ? tr("deroghe.piano.rinnoviSenzaMax", { used: e.renewal_count ?? 0 }) : "",
+                    e.renewal_of ? tr("deroghe.piano.rinnovoDi", { key: e.renewal_of }) : "",
+                  ].filter(Boolean).join(" · ")}
+                </span>
+              )}
+              {e.steps && e.steps.length > 0 && (
+                <ol className="m-0 mt-1 flex list-none flex-col gap-1 p-0" aria-label={tr("deroghe.piano.tappe")}>
+                  {e.steps.map((st) => (
+                    <li key={st.id} className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="tabular text-muted">{st.ordinal}.</span>
+                      <span className={st.done ? "text-muted line-through" : ""}>{st.action}</span>
+                      <span className={`tabular ${st.late && !st.done ? "font-semibold text-danger" : "text-muted"}`}>{day(st.due)}{st.late && !st.done ? ` · ${tr("deroghe.piano.inRitardo")}` : ""}</span>
+                      {st.done ? (
+                        <span className="text-ok">{tr("deroghe.piano.fatta")}</span>
+                      ) : canAct && e.status === "approved" ? (
+                        <button type="button" className="text-[12px] text-accent underline" disabled={stepDone.isPending} onClick={() => stepDone.mutate(st.id)}>{tr("deroghe.piano.segnaFatta")}</button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              )}
               <span className="block">
                 {e.risk_key ? <>{tr("governance.vulnerabilities.rischio_2")}{" "}<Link to="/e/$key" params={{ key: e.risk_key }}>{e.risk_key}</Link> <span className="text-muted">{e.risk_title}</span></> : <span className="text-muted">{tr("governance.vulnerabilities.nessun_rischio_collegato")}</span>}
                 {canAct && ["pending", "approved"].includes(e.status) && (

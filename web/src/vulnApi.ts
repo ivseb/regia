@@ -151,7 +151,15 @@ export type Exception = {
   requested_at: string;
   decided_at: string | null;
   waiting: string[];
+  kind?: "eccezione" | "piano_rimedio";
+  steps?: PlanStep[] | null;
+  class_key?: string | null;
+  class_name?: string | null;
+  renewal_count?: number;
+  max_renewals?: number | null;
+  renewal_of?: string | null;
 };
+export type PlanStep = { id: string; ordinal: number; action: string; due: string; days_left: number; late: boolean; owner: string | null; done: boolean; note: string };
 export type Detail = Item & { aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null; manual?: ManualInfo };
 
 export type KPIs = {
@@ -385,7 +393,7 @@ export type DepPath = { kind: "direct" | "transitive" | "unknown"; via: string[]
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
 export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
-export type ExceptionBody = { ids: string[]; reason: string; until: string; compensating?: string; risk?: string };
+export type ExceptionBody = { ids: string[]; reason: string; until: string; compensating?: string; risk?: string; kind?: "eccezione" | "piano_rimedio"; steps?: { action: string; due: string }[] };
 
 function qs(f: Record<string, string | number | boolean | undefined>): string {
   const p = new URLSearchParams();
