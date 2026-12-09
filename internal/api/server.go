@@ -549,6 +549,8 @@ func (s *Server) Handler() http.Handler {
 	// Modelli di change standard e CAB (ondata 3, C7): dopo la governance, di cui usa l'ordine del giorno.
 	s.cabInit(mux)
 	s.campagnaInit(mux) // campagna di demand per esercizio (ondata 5, C11)
+	// Indicatori e monitoraggio per eccezione (ondata 5, C15): indicatori.go.
+	s.indicatoriInit(mux)
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", inTenant(s.updateBody))

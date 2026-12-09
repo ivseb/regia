@@ -43,6 +43,8 @@ type Service struct {
 	// richiesta. BudgetVisible dice se chi legge vede il budget del progetto.
 	ProjectSnapshot      func(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error)
 	ProjectBudgetVisible func(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error)
+	// Catalogo delle misure degli indicatori (measures.go): si arricchisce con RegisterMeasure.
+	measures *measureCatalog
 }
 
 // Register crea il servizio e registra i campi di query del cruscotto sul motore.
@@ -55,7 +57,9 @@ func Register(eng *engine.Service) *Service {
 
 // New crea il servizio senza registrare nulla (per i job).
 func New(eng *engine.Service) *Service {
-	return &Service{eng: eng, plan: planning.New(eng), fin: finance.New(eng, nil), Now: time.Now}
+	s := &Service{eng: eng, plan: planning.New(eng), fin: finance.New(eng, nil), Now: time.Now, measures: &measureCatalog{m: map[string]Measure{}}}
+	s.registerBuiltinMeasures()
+	return s
 }
 
 // ---------------------------------------------------------------------------

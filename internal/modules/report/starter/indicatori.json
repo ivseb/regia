@@ -1,0 +1,109 @@
+[
+  {
+    "key": "requisiti_rilavorati",
+    "name": "Requisiti rilavorati",
+    "description": "Quota delle verifiche dei requisiti che sono state respinte almeno una volta prima di essere accettate.",
+    "area": "qualita",
+    "numerator": {"measure": "celle_requisiti", "params": {"outcome": "verified", "rilavorate": true}},
+    "denominator": {"measure": "celle_requisiti", "params": {"outcome": "verified"}},
+    "aggregate": "ratio", "unit": "percent", "period": "quarter",
+    "target": 10, "direction": "lower_better", "warn": 10, "alert": 20,
+    "source": "Procedura SDLC locale, indicatori"
+  },
+  {
+    "key": "difetti_per_fase",
+    "name": "Difetti per fase di rilevamento",
+    "description": "Difetti nati nel periodo, scomposti per la fase in cui sono stati trovati. Solo andamento.",
+    "area": "qualita",
+    "numerator": {"measure": "elementi", "params": {"query": "tipo: bug", "data": "created"}},
+    "aggregate": "count", "unit": "count", "period": "quarter",
+    "direction": "lower_better",
+    "breakdown": {"field": ""},
+    "source": "Procedura SDLC locale, indicatori"
+  },
+  {
+    "key": "rilasci_con_incidente",
+    "name": "Rilasci che causano incidenti",
+    "description": "Rilasci in produzione seguiti da un incidente entro 30 giorni, sul totale dei rilasci in produzione.",
+    "area": "rilasci",
+    "numerator": {"measure": "rilasci_produzione", "params": {"con_incidente": true, "giorni": 30}},
+    "denominator": {"measure": "rilasci_produzione", "params": {}},
+    "aggregate": "ratio", "unit": "percent", "period": "quarter",
+    "target": 5, "direction": "lower_better", "warn": 5, "alert": 15,
+    "source": "Procedura SDLC locale, indicatori"
+  },
+  {
+    "key": "team_referente_sicurezza",
+    "name": "Team con un referente di sicurezza",
+    "description": "Team attivi che hanno un membro con il ruolo di referente di sicurezza.",
+    "area": "sicurezza",
+    "numerator": {"measure": "team", "params": {"con_ruolo": "referente_sicurezza"}},
+    "denominator": {"measure": "team", "params": {}},
+    "aggregate": "ratio", "unit": "percent", "period": "now",
+    "target": 100, "direction": "higher_better", "warn": 100, "alert": 80,
+    "source": "Minimo di gruppo sulla sicurezza"
+  },
+  {
+    "key": "prodotti_valutazione_rischio",
+    "name": "Prodotti con valutazione del rischio",
+    "description": "Applicazioni attive con una valutazione del rischio conclusa negli ultimi 365 giorni.",
+    "area": "sicurezza",
+    "numerator": {"measure": "applicazioni", "params": {"con_valutazione": true, "review_type": "", "giorni": 365}},
+    "denominator": {"measure": "applicazioni", "params": {}},
+    "aggregate": "ratio", "unit": "percent", "period": "now",
+    "target": 100, "direction": "higher_better", "warn": 100, "alert": 80,
+    "source": "Minimo di gruppo sulla sicurezza"
+  },
+  {
+    "key": "critiche_aperte",
+    "name": "Vulnerabilità critiche aperte",
+    "description": "Vulnerabilità critiche ancora da correggere.",
+    "area": "sicurezza",
+    "numerator": {"measure": "vulnerabilita_aperte", "params": {"gravita": ["critical"]}},
+    "aggregate": "count", "unit": "count", "period": "now",
+    "target": 0, "direction": "lower_better", "warn": 0, "alert": 0,
+    "source": "Minimo di gruppo sulla sicurezza"
+  },
+  {
+    "key": "alte_aperte",
+    "name": "Vulnerabilità alte aperte",
+    "description": "Vulnerabilità di gravità alta ancora da correggere.",
+    "area": "sicurezza",
+    "numerator": {"measure": "vulnerabilita_aperte", "params": {"gravita": ["high"]}},
+    "aggregate": "count", "unit": "count", "period": "now",
+    "target": 0, "direction": "lower_better", "warn": 0, "alert": 5,
+    "source": "Minimo di gruppo sulla sicurezza"
+  },
+  {
+    "key": "eta_critiche_alte",
+    "name": "Età delle critiche e alte aperte",
+    "description": "Giorni da quando sono state viste le vulnerabilità critiche e alte ancora aperte: il più vecchio, con la media nel dettaglio.",
+    "area": "sicurezza",
+    "numerator": {"measure": "vulnerabilita_aperte", "params": {"gravita": ["critical", "high"]}},
+    "aggregate": "max", "unit": "days", "period": "now",
+    "target": 30, "direction": "lower_better", "warn": 30, "alert": 60,
+    "source": "Minimo di gruppo sulla sicurezza"
+  },
+  {
+    "key": "pentest_scaduti",
+    "name": "Pentest scaduti",
+    "description": "Test di sicurezza periodici con la prossima esecuzione già passata, sulle applicazioni che li richiedono.",
+    "area": "sicurezza",
+    "numerator": {"measure": "test_sicurezza_scaduti", "params": {}},
+    "denominator": {"measure": "test_sicurezza_scaduti", "params": {"richiedenti": true}},
+    "aggregate": "ratio", "unit": "percent", "period": "now",
+    "target": 0, "direction": "lower_better", "warn": 0, "alert": 20,
+    "source": "Minimo di gruppo sulla sicurezza"
+  },
+  {
+    "key": "progetti_fuori_tolleranza",
+    "name": "Progetti fuori tolleranza",
+    "description": "Progetti attivi con il semaforo rosso su tempi, budget, perimetro o qualità, sul totale dei progetti attivi.",
+    "area": "progetti",
+    "numerator": {"measure": "progetti_fuori_tolleranza", "params": {}},
+    "denominator": {"measure": "progetti_fuori_tolleranza", "params": {"tutti": true}},
+    "aggregate": "ratio", "unit": "percent", "period": "now",
+    "target": 10, "direction": "lower_better", "warn": 10, "alert": 25,
+    "source": "Procedura SDLC locale, indicatori"
+  }
+]

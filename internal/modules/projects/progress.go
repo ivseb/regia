@@ -247,6 +247,9 @@ type Numbers struct {
 	// Signal: green | amber | red | none (piano vuoto); Reasons sono i codici del perché.
 	Signal  string   `json:"signal"`
 	Reasons []string `json:"reasons"`
+	// Quality: semaforo di qualità (green | amber | red | none) e i motivi (quality.go).
+	Quality        string   `json:"quality"`
+	QualityReasons []string `json:"quality_reasons"`
 	// Coherence: ciò che non torna tra progetto, work package, richieste e date (G28, coerenza.go).
 	// Solo nella Panoramica (Numbers); altrove resta vuoto.
 	Coherence []Coherence `json:"coherence"`
@@ -676,6 +679,9 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		n.Signal = "red"
 	}
 	applySpendAhead(&n)
+	if n.Quality, n.QualityReasons, err = s.qualityOf(ctx, tx, p); err != nil {
+		return nil, err
+	}
 	if p.Baseline != nil && n.Budget != nil {
 		if pct := budgetVariance(p.Baseline.budget, n.Budget); pct != nil {
 			n.BudgetVariancePct = pct

@@ -24,6 +24,8 @@ type Signals struct {
 	Scope     string `json:"scope"`
 	Risk      string `json:"risk"`
 	Conflicts string `json:"conflicts"`
+	// Quality: semaforo di qualità (quality.go).
+	Quality string `json:"quality"`
 }
 
 // PortfolioProject è un progetto nella mappa: la riga della roadmap, il programma e i semafori.
@@ -32,6 +34,8 @@ type PortfolioProject struct {
 	Program  *Ref    `json:"program"`
 	Template string  `json:"template"`
 	Signals  Signals `json:"signals"`
+	// QualityReasons: perché il semaforo di qualità non è verde (quality.go).
+	QualityReasons []string `json:"quality_reasons"`
 }
 
 // Portfolio è la mappa dei semafori.
@@ -51,7 +55,7 @@ func hasAny(reasons []string, codes ...string) bool {
 
 // signalsOf deduce i semafori per ambito dai numeri del progetto.
 func signalsOf(n *Numbers, p *Plan) Signals {
-	sg := Signals{Schedule: "green", Budget: "none", Scope: "none", Risk: "green", Conflicts: "green"}
+	sg := Signals{Schedule: "green", Budget: "none", Scope: "none", Risk: "green", Conflicts: "green", Quality: n.Quality}
 	switch {
 	case n.Signal == "none":
 		sg.Schedule = "none"
@@ -118,7 +122,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		row := PortfolioProject{ProgramProject: pp, Program: p.Project.Program, Template: p.Project.Template, Signals: signalsOf(n, p)}
+		row := PortfolioProject{ProgramProject: pp, Program: p.Project.Program, Template: p.Project.Template, Signals: signalsOf(n, p), QualityReasons: n.QualityReasons}
 		if pg := p.Project.Program; pg != nil && !seen[pg.ID] {
 			seen[pg.ID] = true
 			out.Programs = append(out.Programs, *pg)

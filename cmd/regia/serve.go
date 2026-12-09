@@ -175,6 +175,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	go reportSvc.RunReminders(ctx, rt.db, time.Hour, log)
 	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo (ondata 5, C11).
 	go apiSrv.Campaigns().RunReminders(ctx, rt.db, time.Hour, log)
+	// Indicatori (ondata 5, C15): calcolo giornaliero del periodo corrente e chiusura del precedente.
+	go reportSvc.RunIndicators(ctx, rt.db, time.Hour, log)
 	// Versioni dei processi programmate: alla data di entrata in vigore la precedente diventa deprecata e
 	// le richieste previste dalla regola di transizione migrano.
 	go eng.RunVersioni(ctx, rt.db, time.Minute, log)

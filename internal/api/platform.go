@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/report"
 	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -31,6 +32,8 @@ func Provisioners() []tenant.Provisioner {
 	for _, p := range avvioProvisioners() {
 		out = append(out, p)
 	}
+	// Indicatori (ondata 5, C15): il pacchetto di partenza.
+	out = append(out, report.ProvisionIndicators)
 	return out
 }
 
