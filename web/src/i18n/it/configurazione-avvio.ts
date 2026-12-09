@@ -102,6 +102,17 @@ export default {
   "configurazione.avvio.modello.demand_snello.nome": "Demand snello, valutazioni nel progetto",
   "configurazione.avvio.modello.demand_snello.testo":
     "La richiesta decide cosa fare e il budget con una stima di massima; sicurezza, architettura, privacy e compliance si valutano sul progetto e su ogni applicazione toccata. Pubblica nuove versioni dei processi: le richieste già avviate restano sul loro percorso.",
+  "configurazione.avvio.kind.setting": "Impostazioni",
+  "configurazione.avvio.kind.plan_template": "Modelli di piano",
+  "configurazione.avvio.kind.document_plan": "Piano documentale",
+  "configurazione.avvio.kind.approval_policy": "Chi approva",
+  "configurazione.avvio.kind.gate_rule": "Gate di rilascio",
+  "configurazione.avvio.kind.waiver_class": "Classi di deroga",
+  "configurazione.avvio.kind.change_model": "Modelli di change standard",
+  "configurazione.avvio.kind.agenda": "Finestre dell'agenda",
+  "configurazione.avvio.modello.sdlc_regolato.nome": "SDLC regolato",
+  "configurazione.avvio.modello.sdlc_regolato.testo":
+    "Demand annuale, valutazioni sul progetto, piano documentale per dimensione, change e CAB solo quando servono, sicurezza per classe. Contenuti d'esempio: i vostri questionari e il vostro catalogo si importano.",
 
   "configurazione.avvio.applicato.intro": "Tutto ciò che è arrivato da un modello o dal pacchetto di partenza, e in che stato è adesso. Un processo modificato si può riportare all'originale: vedi prima cosa cambia.",
   "configurazione.avvio.applicato.modelli": "Modelli applicati",

@@ -433,7 +433,8 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			items = append(items, avvioItem{Kind: "type", Key: k, Name: name, State: state(was)})
 		}
 	}
-	order := map[string]int{"module": 0, "type": 1, "process": 2, "body": 3, "catalog": 4}
+	order := map[string]int{"module": 0, "type": 1, "field": 2, "process": 3, "body": 4, "catalog": 5, "review_type": 6, "setting": 7, "plan_template": 8,
+		"document_plan": 9, "approval_policy": 10, "gate_rule": 11, "waiver_class": 12, "change_model": 13, "agenda": 14}
 	slices.SortStableFunc(items, func(a, b avvioItem) int {
 		if a.Kind != b.Kind {
 			return order[a.Kind] - order[b.Kind]

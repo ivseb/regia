@@ -101,6 +101,17 @@ export default {
   "configurazione.avvio.modello.demand_snello.nome": "Lean demand, reviews in the project",
   "configurazione.avvio.modello.demand_snello.testo":
     "The request decides what to do and the budget with a rough estimate; security, architecture, privacy and compliance are reviewed on the project and on each application it touches. Publishes new process versions: requests already started stay on their path.",
+  "configurazione.avvio.kind.setting": "Settings",
+  "configurazione.avvio.kind.plan_template": "Plan templates",
+  "configurazione.avvio.kind.document_plan": "Document plan",
+  "configurazione.avvio.kind.approval_policy": "Who approves",
+  "configurazione.avvio.kind.gate_rule": "Release gates",
+  "configurazione.avvio.kind.waiver_class": "Waiver classes",
+  "configurazione.avvio.kind.change_model": "Standard change models",
+  "configurazione.avvio.kind.agenda": "Agenda windows",
+  "configurazione.avvio.modello.sdlc_regolato.nome": "Regulated SDLC",
+  "configurazione.avvio.modello.sdlc_regolato.testo":
+    "Annual demand, reviews on the project, a document plan by project size, change and CAB only when needed, security by class. Sample content: import your own questionnaires and catalog.",
 
   "configurazione.avvio.applicato.intro": "Everything that came from a template or from the starting package, and its state now. A modified process can be put back to its original: you first see what changes.",
   "configurazione.avvio.applicato.modelli": "Templates applied",

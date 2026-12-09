@@ -8,7 +8,7 @@ export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; cou
 /** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
 export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string; role_gaps: number };
 
-export type ModelKey = "banca_assicurazione" | "demand_snello" | "persona_sola" | "software_house" | "pmi" | "pa" | "consulente";
+export type ModelKey = "banca_assicurazione" | "demand_snello" | "sdlc_regolato" | "persona_sola" | "software_house" | "pmi" | "pa" | "consulente";
 /** Parametri facoltativi di un modello (oggi solo «persona_sola»): chiave della board e nome del team. */
 export type ModelParams = { board_key?: string; team_name?: string };
 function paramsQuery(p?: ModelParams): string {
@@ -21,7 +21,10 @@ function paramsQuery(p?: ModelParams): string {
 
 export type ModelRow = { key: ModelKey; available: boolean; applied: boolean };
 
-export type ItemKind = "module" | "type" | "field" | "process" | "review_type" | "version" | "team" | "board" | "body" | "catalog";
+export type ItemKind =
+  | "module" | "type" | "field" | "process" | "review_type" | "version" | "team" | "board" | "body" | "catalog"
+  // Modello «SDLC regolato»
+  | "setting" | "plan_template" | "document_plan" | "approval_policy" | "gate_rule" | "waiver_class" | "change_model" | "agenda";
 export type AvvioItem = { kind: ItemKind; key: string; name: string; state: "new" | "present"; unverified?: boolean; detail?: number; off?: boolean };
 export type AvvioPreview = { key: ModelKey; available: boolean; items: AvvioItem[]; new: number; present: number; applied: boolean };
 
@@ -96,4 +99,4 @@ export const avvioApi = {
   verify: (key: string) => call<Applied>("POST", `/avvio/applicato/cataloghi/${encodeURIComponent(key)}/verifica`),
 };
 
-export const MODEL_KEYS: ModelKey[] = ["banca_assicurazione", "demand_snello", "persona_sola", "software_house", "pmi", "pa", "consulente"];
+export const MODEL_KEYS: ModelKey[] = ["banca_assicurazione", "demand_snello", "sdlc_regolato", "persona_sola", "software_house", "pmi", "pa", "consulente"];
