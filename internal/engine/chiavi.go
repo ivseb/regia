@@ -38,6 +38,7 @@ var RefPrefixes = map[string]string{
 	"evidence":        "EVI",
 	"sprint":          "SPR",
 	"test_case":       "TC",
+	"security_test":   "PT",
 }
 
 // ReservedSpaceKey dice se una chiave di spazio è riservata ai prefissi dei tipi: uno spazio

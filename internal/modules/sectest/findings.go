@@ -1,0 +1,143 @@
+package sectest
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
+	"regia/internal/platform/audit"
+)
+
+// FindingInput è un rilievo del rapporto di un test.
+type FindingInput struct {
+	Title       string `json:"title"`
+	Severity    string `json:"severity"`
+	Reference   string `json:"reference"` // facoltativo: Regia dà <codice del fornitore>-F01, F02…
+	Description string `json:"description"`
+	URL         string `json:"url"`
+	// Application: serve solo se il test ne prova più di una.
+	Application string `json:"application"`
+	// Requirements: le chiavi dei requisiti che il rilievo smentisce.
+	Requirements []string `json:"requirements"`
+}
+
+// FindingsResult sono i rilievi registrati.
+type FindingsResult struct {
+	Created  int            `json:"created"`
+	Findings []FindingBrief `json:"findings"`
+}
+
+// AddFindings registra più rilievi in una volta: vulnerabilità come le altre (scadenza dalla politica, team,
+// eccezioni), collegate al test e ai requisiti che smentiscono. Solo chi fa sicurezza.
+func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, list []FindingInput) (*FindingsResult, error) {
+	if !canSecure(actor) {
+		return nil, engine.ErrForbidden
+	}
+	if len(list) == 0 {
+		return nil, engine.Required("findings", "indica almeno un rilievo")
+	}
+	if len(list) > 500 {
+		return nil, engine.TooLong("findings", 500, "al massimo 500 rilievi per volta")
+	}
+	el, err := s.testElement(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	var kind, stage string
+	var ext *string
+	var apps []string
+	if err := tx.QueryRow(ctx, `select kind, stage, external_ref, application_ids::text[] from ext_security_test where element_id = $1 for update`, el.ID).
+		Scan(&kind, &stage, &ext, &apps); err != nil {
+		return nil, err
+	}
+	if stage == StageCancelled {
+		return nil, engine.InvalidCode("validation.sectest.locked", "stage", "il test è annullato: riaprilo per modificarlo")
+	}
+	prefix := el.Key
+	if ext != nil && *ext != "" {
+		prefix = *ext
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `select count(*) from findings where security_test_element_id = $1`, el.ID).Scan(&n); err != nil {
+		return nil, err
+	}
+	inputs := make([]devsecops.ManualFindingInput, 0, len(list))
+	for i, f := range list {
+		app := strings.TrimSpace(f.Application)
+		switch {
+		case app == "" && len(apps) == 1:
+			app = apps[0]
+		case app == "":
+			return nil, engine.InvalidCode("validation.sectest.finding_app", fmt.Sprintf("findings[%d].application", i), "il test prova più applicazioni: indica a quale si riferisce il rilievo")
+		default:
+			a, err := resolveApp(ctx, tx, app)
+			if err != nil {
+				return nil, err
+			}
+			if !slices.Contains(apps, a.id) {
+				return nil, engine.InvalidCode("validation.sectest.finding_app", fmt.Sprintf("findings[%d].application", i), "l'applicazione non fa parte del test")
+			}
+			app = a.id
+		}
+		var reqIDs []string
+		for _, rk := range f.Requirements {
+			rk = strings.TrimSpace(rk)
+			if rk == "" {
+				continue
+			}
+			r, err := s.eng.Get(ctx, tx, actor, rk)
+			if err != nil || r.TypeKey != "requirement" {
+				return nil, engine.NotFound(fmt.Sprintf("findings[%d].requirements", i), "", "il requisito %q non esiste", rk)
+			}
+			if !slices.Contains(reqIDs, r.ID) {
+				reqIDs = append(reqIDs, r.ID)
+			}
+		}
+		reference := strings.TrimSpace(f.Reference)
+		if reference == "" {
+			reference = fmt.Sprintf("%s-F%02d", prefix, n+i+1)
+		}
+		inputs = append(inputs, devsecops.ManualFindingInput{Application: app, Kind: kind, Title: f.Title, Severity: f.Severity, Reference: reference,
+			Description: f.Description, Reporter: s.provider(ctx, tx, el.ID), URL: f.URL, SecurityTestID: el.ID, RequirementIDs: reqIDs})
+	}
+	ids, err := s.dso.CreateManualFindings(ctx, tx, actor, inputs)
+	if err != nil {
+		return nil, err
+	}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "security_test", "findings", map[string]any{"count": len(ids)}, nil); err != nil {
+		return nil, err
+	}
+	if err := audit.Append(ctx, tx, audit.Event{Action: "sectest.findings", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"count": len(ids), "findings": ids}}); err != nil {
+		return nil, err
+	}
+	all, err := s.findingsOf(ctx, tx, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &FindingsResult{Created: len(ids), Findings: all}, nil
+}
+
+// provider è la società che ha eseguito il test (il «segnalatore» dei rilievi).
+func (s *Service) provider(ctx context.Context, tx pgx.Tx, testID string) string {
+	var p string
+	_ = tx.QueryRow(ctx, `select provider from ext_security_test where element_id = $1`, testID).Scan(&p)
+	return p
+}
+
+// Findings elenca i rilievi del test.
+func (s *Service) Findings(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]FindingBrief, error) {
+	if !canRead(actor) {
+		return nil, engine.ErrForbidden
+	}
+	el, err := s.testElement(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	return s.findingsOf(ctx, tx, el.ID)
+}
