@@ -2,6 +2,7 @@ package demand
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"time"
 
@@ -276,6 +277,25 @@ func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x
 		}
 	}
 	return out, nil
+}
+
+// groupKey porta il valore di un gruppo nella forma in cui le richieste lo conservano: per un campo a scelta
+// l'id dell'opzione. Chi scrive il nome dell'opzione («Canali digitali»), da API o da un file, ottiene lo stesso
+// gruppo del censimento invece di un gruppo che non combacia con nessuna richiesta.
+func groupKey(ctx context.Context, tx pgx.Tx, field *string, v *string) (*string, error) {
+	if field == nil || v == nil {
+		return v, nil
+	}
+	var id string
+	err := tx.QueryRow(ctx, `select o.id::text from field_defs f join options o on o.tenant_id = f.tenant_id and o.option_set_id = f.option_set_id
+		where f.key = $1 and (o.id::text = $2 or lower(o.name) = lower($2)) order by (o.id::text = $2) desc, o.archived limit 1`, *field, *v).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return v, nil // campo libero o valore non tra le opzioni: resta com'è
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
 }
 
 func sameVal(a, b *string) bool {

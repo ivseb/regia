@@ -157,7 +157,11 @@ func TestCampagnaCensimentoEScadenze(t *testing.T) {
 	// Scadenze per gruppo: Alfa tra 7 giorni (Cinque è senza stima), Beta ieri (Sei è senza stima: in ritardo).
 	in7 := time.Now().UTC().AddDate(0, 0, 7).Format("2006-01-02")
 	c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "stime", "group_value": c.alfa, "due_on": in7}, http.StatusOK)
-	late := c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "stime", "group_value": c.beta, "due_on": c.yesterday}, http.StatusOK)
+	// Il gruppo si può dare anche col nome dell'opzione: diventa l'id, come nelle richieste (la stessa scadenza di Beta).
+	late := c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "stime", "group_value": "beta", "due_on": c.yesterday}, http.StatusOK)
+	if late["group_value"] != c.beta {
+		t.Fatalf("gruppo dal nome dell'opzione: %v", late["group_value"])
+	}
 	if late["status"] != "late" || i64(late["incomplete"]) != 1 || i64(late["days_late"]) != 1 || late["group_label"] != "Beta" {
 		t.Fatalf("scadenza superata: %v", late)
 	}

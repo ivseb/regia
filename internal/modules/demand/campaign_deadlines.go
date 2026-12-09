@@ -158,6 +158,12 @@ func (c *Campaigns) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.InvalidParams("validation.campagna.phase_unknown", "phase_key", map[string]any{"phase": in.PhaseKey}, "la fase «%s» non esiste nella campagna", in.PhaseKey)
 	}
 	g, s := blank(in.GroupValue), blank(in.SubgroupValue)
+	if g, err = groupKey(ctx, tx, x.GroupField, g); err != nil {
+		return nil, err
+	}
+	if s, err = groupKey(ctx, tx, x.SubgroupField, s); err != nil {
+		return nil, err
+	}
 	if g == nil && s != nil {
 		return nil, engine.InvalidCode("validation.campagna.subgroup_without_group", "subgroup_value", "per un sottogruppo serve anche il gruppo")
 	}

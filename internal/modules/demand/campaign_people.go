@@ -110,7 +110,10 @@ func (c *Campaigns) Invite(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !ok {
 		return nil, engine.InvalidCode("validation.member_not_found", "member_id", "la persona non esiste o non è attiva")
 	}
-	g := blank(in.GroupValue)
+	g, err := groupKey(ctx, tx, x.GroupField, blank(in.GroupValue))
+	if err != nil {
+		return nil, err
+	}
 	var existed bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from demand_campaign_invites where campaign_id = $1 and member_id = $2)`, id, in.MemberID).Scan(&existed); err != nil {
 		return nil, err

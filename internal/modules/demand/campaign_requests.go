@@ -245,6 +245,12 @@ func (c *Campaigns) Workshop(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	g, s := blank(in.GroupValue), blank(in.SubgroupValue)
+	if g, err = groupKey(ctx, tx, x.GroupField, g); err != nil {
+		return nil, err
+	}
+	if s, err = groupKey(ctx, tx, x.SubgroupField, s); err != nil {
+		return nil, err
+	}
 	out := &WorkshopResult{Added: []string{}, Already: []string{}}
 	for _, r := range reqs {
 		if (g != nil && !sameVal(g, r.Group)) || (s != nil && !sameVal(s, r.Subgroup)) {
