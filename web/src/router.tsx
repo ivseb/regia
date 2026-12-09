@@ -355,6 +355,12 @@ const CriticalityConfigPage = lazyRouteComponent(() => import("./pages/Criticali
 const criticalityConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/applicazioni", component: CriticalityConfigPage });
 // Configurazione → Change → Modelli standard (ondata 3, C7): quando un change si autorizza da solo.
 const ModelliStandardPage = lazyRouteComponent(() => import("./pages/cab/ModelliStandard"), "ModelliStandardPage");
+const IndicatoriPage = lazyRouteComponent(() => import("./pages/indicatori/Indicatori"), "IndicatoriPage");
+const IndicatoriConfigPage = lazyRouteComponent(() => import("./pages/indicatori/Configurazione"), "IndicatoriConfigPage");
+const MonitoraggioPage = lazyRouteComponent(() => import("./pages/monitoraggio/Monitoraggio"), "MonitoraggioPage");
+const indicatoriRoute = createRoute({ getParentRoute: () => rootRoute, path: "/indicatori", component: IndicatoriPage });
+const indicatoriConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/indicatori", component: IndicatoriConfigPage });
+const monitoraggioRoute = createRoute({ getParentRoute: () => rootRoute, path: "/monitoraggio", component: MonitoraggioPage });
 const modelliStandardRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/change/modelli", component: ModelliStandardPage });
 // Metriche di consegna (fase 5a): le quattro chiavi DORA, con periodo, ambito e soggetto nella query.
 const DoraPage = lazyRouteComponent(() => import("./pages/Dora"), "DoraPage");
@@ -1524,6 +1530,9 @@ export const router = createRouter({
     calendariRoute,
     criticalityConfigRoute,
     modelliStandardRoute,
+    indicatoriRoute,
+    indicatoriConfigRoute,
+    monitoraggioRoute,
     ...reviewRoutes,
     ...elementRoutes,
     ...workRoutes,

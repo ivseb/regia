@@ -1,0 +1,153 @@
+// Pagina /indicatori: le schede degli indicatori configurati, con valore, obiettivo, stato, andamento e formula.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { indicatoriApi, type Indicator } from "../../indicatoriApi";
+import { PageHeader } from "../../shell";
+import { ErrorNote, Loading, useInvioUnico } from "../../ui";
+import { EmptyState } from "../../emptyState";
+import { fmtDateTime } from "../../i18n/format";
+import { useT } from "../../i18n/react";
+import { Andamento, StatoIndicatore, fmtValue, formulaInParole, motivoSenzaDato, obiettivoInParole } from "./shared";
+
+export function IndicatoriPage() {
+  const t = useT();
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["indicators"], queryFn: indicatoriApi.list });
+  const [msg, setMsg] = useState<string | null>(null);
+  const starter = useInvioUnico({
+    mutationFn: indicatoriApi.starter,
+    onSuccess: (r) => {
+      setMsg(r.added.length > 0 ? t("indicatori.pacchettoAggiunto", { count: r.added.length }) : t("indicatori.pacchettoNiente"));
+      void qc.invalidateQueries({ queryKey: ["indicators"] });
+    },
+  });
+  const items = list.data?.items ?? [];
+  const canConfigure = !!list.data?.can_configure;
+  const count = (s: string) => items.filter((i) => i.enabled && (i.current?.status ?? "nodata") === s).length;
+  return (
+    <>
+      <PageHeader
+        path={t("indicatori.path")}
+        title={t("indicatori.title")}
+        actions={
+          <>
+            <Link to="/monitoraggio" className="btn no-underline">
+              {t("indicatori.monitoraggio")}
+            </Link>
+            {canConfigure && (
+              <Link to="/configurazione/indicatori" className="btn no-underline" data-testid="configura-indicatori">
+                {t("indicatori.configura")}
+              </Link>
+            )}
+          </>
+        }
+      />
+      <div className="flex flex-col gap-5 px-4 pb-12 md:px-7">
+        <p className="m-0 max-w-3xl text-muted">{t("indicatori.intro")}</p>
+        {list.isLoading && <Loading />}
+        <ErrorNote error={list.error ?? starter.error} />
+        {msg && (
+          <p role="status" className="m-0 text-[13px]">
+            {msg}
+          </p>
+        )}
+        {list.data && items.length === 0 && (
+          <EmptyState
+            title={t("indicatori.vuoto.title")}
+            text={t("indicatori.vuoto.text")}
+            action={
+              canConfigure ? (
+                <button className="btn btn-primary" data-testid="aggiungi-pacchetto" disabled={starter.isPending} onClick={() => starter.mutate()}>
+                  {t("indicatori.aggiungiPacchetto")}
+                </button>
+              ) : undefined
+            }
+          />
+        )}
+        {items.length > 0 && (
+          <>
+            <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[13px]" aria-label={t("indicatori.riepilogo")} data-testid="riepilogo-indicatori">
+              {(["alert", "warn", "ok", "nodata"] as const).map((s) => (
+                <li key={s}>
+                  <span className="font-semibold">{count(s)}</span> {t(`indicatori.riepilogo.${s}`)}
+                </li>
+              ))}
+            </ul>
+            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3" data-testid="elenco-indicatori">
+              {items.map((i) => (
+                <Scheda key={i.id} ind={i} canCompute={canConfigure} />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const compute = useInvioUnico({ mutationFn: () => indicatoriApi.compute(ind.key), onSuccess: () => qc.invalidateQueries({ queryKey: ["indicators"] }) });
+  const c = ind.current;
+  const status = !ind.enabled ? "nodata" : (c?.status ?? "nodata");
+  const motivo = motivoSenzaDato(ind, t);
+  return (
+    <li className="flex flex-col gap-3 border border-rule p-4" data-testid="scheda-indicatore" data-key={ind.key}>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <h2 className="m-0 min-w-0 text-[16px] font-bold leading-tight">{ind.name}</h2>
+        <StatoIndicatore status={status} />
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-[34px] font-bold leading-none tracking-[-0.02em]" data-testid="valore-indicatore">
+          {fmtValue(c?.value, ind.unit, t)}
+        </span>
+        <span className="text-[12.5px] text-muted">{obiettivoInParole(ind, t)}</span>
+      </div>
+      {motivo && (
+        <p className="m-0 text-[13px] font-semibold text-flag" data-testid="motivo-indicatore">
+          {!ind.enabled ? t("indicatori.spento") : motivo}
+        </p>
+      )}
+      <Andamento values={ind.history} unit={ind.unit} target={ind.target} />
+      {ind.parts.length > 0 && (
+        <div>
+          <p className="label m-0 mb-1">{t("indicatori.parti")}</p>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]" data-testid="parti-indicatore">
+            {ind.parts.map((p) => (
+              <li key={p.breakdown_value ?? "_"} className="flex justify-between gap-3">
+                <span className="min-w-0 break-words">{!p.breakdown_value || p.breakdown_value === "_none" ? t("indicatori.parteSenzaValore") : p.breakdown_value}</span>
+                <span className="shrink-0 font-semibold">{fmtValue(p.value, ind.unit, t)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="m-0 text-[12.5px] text-muted" data-testid="formula-indicatore">
+        {formulaInParole(ind, t)}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {t("indicatori.dettaglio")}
+        </button>
+        {canCompute && (
+          <button className="btn" disabled={compute.isPending} onClick={() => compute.mutate()}>
+            {t("indicatori.ricalcola")}
+          </button>
+        )}
+      </div>
+      <ErrorNote error={compute.error} />
+      {open && (
+        <div className="flex flex-col gap-1 border-t border-hair pt-2 text-[12.5px] text-muted">
+          {ind.description && <p className="m-0">{ind.description}</p>}
+          {ind.source && <p className="m-0">{t("indicatori.fonte", { fonte: ind.source })}</p>}
+          {c?.detail?.avg != null && <p className="m-0">{t("indicatori.dettaglioMedia", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>}
+          {c?.detail?.count != null && <p className="m-0">{t("indicatori.dettaglioConto", { n: c.detail.count })}</p>}
+          {c && <p className="m-0">{t("indicatori.calcolatoIl", { data: fmtDateTime(c.computed_at) })}</p>}
+        </div>
+      )}
+    </li>
+  );
+}

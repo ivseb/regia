@@ -17,6 +17,7 @@ import { Trans } from "../i18n/Trans";
 import { fmtNumber } from "../i18n/format";
 import type { Params } from "../i18n/core";
 import { MyBudget } from "./budget/MyBudget";
+import { FuoriSoglia } from "./indicatori/FuoriSoglia";
 import { crumbs } from "../crumbs";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { phaseTint } from "../tinte";
@@ -51,6 +52,7 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
           <>
             <Headline d={d} />
             <MyBudget />
+            <FuoriSoglia />
             <div className={`grid grid-cols-1 gap-x-10 gap-y-9 lg:grid-cols-2 ${dash.isFetching ? "opacity-70" : ""}`}>
               {panels.map((p) => (
                 <Panel key={p.key} k={p.key} d={d} />

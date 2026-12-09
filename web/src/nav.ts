@@ -89,6 +89,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("finance.read") ? [{ to: "/finanza", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico (replica/budget.md): l'albero dei budget; ciò che si vede lo decide il database.
     ...(has("element.read") ? [{ to: "/budget", label: tr("budget.nav.tree") }] : []),
+    // Indicatori configurabili e monitoraggio per eccezione (ondata 5, C15).
+    ...(has("element.read") ? [{ to: "/indicatori", label: tr("indicatori.nav") }, { to: "/monitoraggio", label: tr("monitoraggio.nav") }] : []),
     // Le code «Le mie approvazioni», «Le mie valutazioni» e «Da verificare» sono ora in «Da fare»: le pagine
     // restano raggiungibili dall'indirizzo e rimandano lì.
     // Chi non può scrivere (per esempio il revisore) non vede le voci che servono a creare o a registrare.
@@ -203,6 +205,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           { to: "/configurazione/collegamenti", label: tr("pannelli.col.titolo") },
           { to: "/configurazione/gate", label: tr("shell.nav.gate") },
           { to: "/configurazione/change/modelli", label: tr("cab.nav") },
+          { to: "/configurazione/indicatori", label: tr("indicatori.nav") },
           { to: "/configurazione/vulnerabilita", label: tr("shell.nav.vulnCfg") },
           { to: "/configurazione/devsecops/politica", label: tr("shell.nav.policy") },
           // Fornitori delegati: applicazioni affidate con una data di fine (pages/fornitori/Gestione.tsx).

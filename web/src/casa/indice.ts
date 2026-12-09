@@ -78,6 +78,7 @@ const DEFS: Def[] = [
   { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
   { id: "dsoSettings", goal: "devsecops", to: "/configurazione/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
   { id: "modelliStandard", goal: "governance", to: "/configurazione/change/modelli", perms: ["element.read"], editPerms: ["element.write"], title: "cab.indice.t", description: "cab.indice.d", keywords: "cab.indice.k" },
+  { id: "indicatori", goal: "governance", to: "/configurazione/indicatori", perms: ["element.read"], editPerms: ["portfolio.admin", "tenant.admin"], title: "indicatori.cfg.indice.t", description: "indicatori.cfg.indice.d", keywords: "indicatori.cfg.indice.k" },
   { id: "collegamenti", goal: "devsecops", to: "/configurazione/collegamenti", perms: ["devsecops.admin", "tenant.admin"], title: "pannelli.col.titolo", description: "pannelli.col.indice.d", keywords: "pannelli.col.indice.k" },
   { id: "gate", goal: "devsecops", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.gate.k" },
   { id: "vulns", goal: "devsecops", to: "/configurazione/vulnerabilita", perms: ["devsecops.admin", "tenant.admin"], keywords: "casa.indice.e.vulns.k" },
