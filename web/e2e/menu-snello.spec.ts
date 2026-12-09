@@ -50,7 +50,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Cruscotto", "Sviluppo", "Rilasci e certificazioni", "Ambienti", "Vulnerabilità"]);
+  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Cruscotto", "Sviluppo", "Rilasci e certificazioni", "Calendario dei change", "Ambienti", "Vulnerabilità"]);
   await expect(dso.getByRole("link", { name: "Da decidere" })).toHaveAttribute("aria-current", "page");
   await dso.getByRole("link", { name: "Rilasci e certificazioni" }).click();
   await expect(page).toHaveURL(/\/rilasci$/);
