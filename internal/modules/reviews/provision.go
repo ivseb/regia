@@ -72,6 +72,8 @@ type PackageType struct {
 	Deciders    string    `json:"deciders,omitempty"`
 	Outcomes    []Outcome `json:"outcomes,omitempty"`
 	OwnerRoles  []string  `json:"owner_roles,omitempty"`
+	// OutputFields: i campi che la valutazione scrive alla conclusione (uscite.go); assenti = invariati.
+	OutputFields []OutputField `json:"output_fields,omitempty"`
 }
 
 // ProcessPatch aggiunge gate, gate sui passaggi e regole a un processo esistente, come
@@ -170,7 +172,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 	for _, t := range p.Types {
 		name, desc, team, scope, tk, mand := t.Name, t.Description, t.Team, t.Scope, t.TemplateKey, t.Mandatory
 		in := TypeInput{Key: t.Key, Name: &name, Description: &desc, Team: &team, Scope: &scope, TemplateKey: &tk, Mandatory: &mand,
-			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles}
+			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields}
 		if t.Deciders != "" {
 			in.Deciders = &t.Deciders
 		}
@@ -312,7 +314,8 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 			}
 		}
 		p.Types = append(p.Types, PackageType{Key: t.Key, Name: t.Name, Description: t.Description, Team: teamKey, Scope: t.Scope,
-			TemplateKey: t.TemplateKey, Mandatory: t.Mandatory, Deciders: t.Deciders, Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles})
+			TemplateKey: t.TemplateKey, Mandatory: t.Mandatory, Deciders: t.Deciders, Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles,
+			OutputFields: t.OutputFields})
 	}
 	return p, nil
 }
