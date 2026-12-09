@@ -7,6 +7,7 @@ Il change è la modifica che porta in produzione una nuova versione di un'applic
 - Lo crei tu da Regia (`POST /api/v1/changes`): chi lo crea ne diventa il responsabile del change. Se indichi un numero tuo (quello di un altro strumento), il change prende quel numero e la chiave CHG-n resta come nome alternativo.
 - Nasce da solo quando una pipeline dichiara un rilascio con un numero di change che Regia non conosce.
 - I change che c'erano già prima ricevono il loro elemento al primo uso del modulo. Quelli con rilasci in produzione sono già «Chiuso», gli altri «Registrato». Il passaggio si può ripetere senza effetti.
+- Un change «Registrato» che arriva in produzione senza essere autorizzato in Regia è passato per un'altra via: la fase della richiesta, un sistema esterno, una forzatura. Si chiude da solo, e la certificazione dice come è passato.
 
 ## Il percorso
 

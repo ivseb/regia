@@ -468,7 +468,8 @@ func TestChangeBackfill(t *testing.T) {
 	if n := e.count(`select count(*) from elements e join element_types t on t.id = e.type_id where t.key = 'change'`); n != 3 { // OLD-3 prende il suo al volo? no: solo da ensureChange
 		t.Logf("elementi: %d", n)
 	}
-	if got := e.element(k1)["state"]; got != "Registrato" {
-		t.Fatalf("OLD-1 non era autorizzato: il rilascio non lo muove (%v)", got)
+	// OLD-1 non era autorizzato in Regia ed è passato per un'altra via: in produzione si chiude, non resta Registrato.
+	if got := e.element(k1)["state"]; got != "Chiuso" {
+		t.Fatalf("OLD-1 in produzione senza autorizzazione di Regia: chiuso (%v)", got)
 	}
 }

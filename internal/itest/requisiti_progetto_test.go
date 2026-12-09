@@ -143,6 +143,19 @@ func TestRequisitiSuProgetto(t *testing.T) {
 	if n := len(list(admin.do("GET", "/api/v1/elements/"+sito["key"].(string)+"/requirements", nil, http.StatusOK)["rows"])); n != 2 {
 		t.Fatalf("il requisito del CRM non deve comparire sul Sito: %d", n)
 	}
+
+	// Gate senza richiesta: il work package ancora da pianificare non blocca (il suo lavoro non può essere nel
+	// rilascio); appena è in corso, i suoi requisiti da verificare bloccano.
+	gate := func() map[string]any {
+		return admin.do("GET", "/api/v1/release-gate?application=CRM", nil, http.StatusOK)
+	}
+	if g := gate(); g["allowed"] != true {
+		t.Fatalf("work package proposto: il gate non deve bloccare: %v", g)
+	}
+	admin.do("POST", "/api/v1/elements/"+crm["id"].(string)+"/transitions", map[string]any{"to": "In corso"}, http.StatusOK)
+	if g := gate(); g["allowed"] != false || !strings.Contains(jsonString(g["impacts"]), crm["key"].(string)) {
+		t.Fatalf("work package in corso: i requisiti bloccano: %v", g)
+	}
 }
 
 // firstOutcome: il primo esito positivo del tipo di valutazione aperta.

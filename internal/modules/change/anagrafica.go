@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -245,6 +246,20 @@ func (s *Service) onInProduction(ctx context.Context, tx pgx.Tx, changeID string
 		return err
 	}
 	const why = "Rilascio in produzione riuscito"
+	if el.State == PhaseRegistered {
+		// In produzione senza un'autorizzazione di Regia: il gate l'ha lasciato passare per un'altra via (la fase
+		// della richiesta, un sistema esterno, un override). Il change non resta «Registrato» per sempre: si chiude,
+		// come i change già in produzione quando il modulo è stato attivato. La certificazione dice come è passato.
+		ca, err := devsecops.ChangeAuthorizationByElement(ctx, tx, el.ID)
+		if err != nil {
+			return err
+		}
+		if ca == nil || !ca.Authorized() {
+			_, err := s.eng.Transition(ctx, tx, sysActor, el.ID, PhaseClosed,
+				"In produzione senza autorizzazione in Regia (via della richiesta o di un sistema esterno): chiuso.", engine.TransitionOpts{System: true})
+			return err
+		}
+	}
 	steps := map[string][]string{PhaseAuthorized: {PhaseInExecution, PhaseObserving}, PhaseInExecution: {PhaseObserving}}[el.State]
 	for _, to := range steps {
 		if _, err := s.eng.Transition(ctx, tx, sysActor, el.ID, to, why, engine.TransitionOpts{System: true}); err != nil {

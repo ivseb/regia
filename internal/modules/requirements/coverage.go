@@ -800,7 +800,11 @@ func (s *Service) gateWorkPackages(ctx context.Context, tx pgx.Tx, applicationID
 			where pr.project_id = w.project_id and (re.id::text = $2 or re.id = element_ref_id($2)))`
 		args = append(args, request)
 	} else {
-		q += ` and coalesce(wo.category, '') <> 'done' and coalesce(po.category, '') not in ('done', 'cancelled')`
+		// Senza richiesta il gate non sa che cosa contiene il rilascio: conta il lavoro iniziato e non chiuso.
+		// Un work package ancora da pianificare o proposto non può avere codice nel rilascio: un
+		// progetto ancora in pianificazione non blocca, per esempio, la correzione d'emergenza della stessa
+		// applicazione.
+		q += ` and coalesce(wo.category, '') not in ('done', 'todo') and coalesce(po.category, '') not in ('done', 'cancelled')`
 	}
 	q += ` order by pe.number, we.number`
 	rows, err := tx.Query(ctx, q, args...)
