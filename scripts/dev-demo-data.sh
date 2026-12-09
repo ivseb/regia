@@ -81,5 +81,8 @@ if [ -n "${DATA:-}" ]; then
     || echo "ATTENZIONE: chiavi di prima non simulate" >&2
 fi
 bash "$(dirname "$0")/dev-demo-scenari.sh" "$B"
+# L'organizzazione «regolato» (modello «SDLC regolato», creata da dev-seed.sh): un progetto grande a metà, un correttivo
+# con change standard, una CVE critica con change d'emergenza, una campagna, una prenotazione della Design Authority.
+bash "$(dirname "$0")/dev-demo-regolato.sh" "$B" regolato
 rm -rf $T
 echo "Richieste di esempio create."

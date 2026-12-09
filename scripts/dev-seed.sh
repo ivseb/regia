@@ -30,6 +30,12 @@ $M tenant provision --data "$DATA" --slug prova
 $M tenant create --data "$DATA" --slug esempio --name "Spedizioni d'esempio" --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug esempio
 $M dev scenari --data "$DATA" --slug esempio
+# Organizzazione d'esempio del processo regolato (modello «SDLC regolato», regia tenant apply-model): un'azienda
+# di servizi inventata, con il processo regolato acceso e pochi dati che lo mostrano (scripts/dev-demo-regolato.sh).
+# Gli account sono gli stessi delle altre organizzazioni; qui hanno i ruoli e i gruppi del processo regolato.
+$M tenant create --data "$DATA" --slug regolato --name "Esempio regolato" --admin-email admin@demo.test || true
+$M tenant provision --data "$DATA" --slug regolato
+$M tenant apply-model --data "$DATA" --slug regolato --model sdlc_regolato
 $M member add --data "$DATA" --tenant demo --email richiedente@demo.test --name "Luca Neri"   --type requester --roles requester || true
 $M member add --data "$DATA" --tenant demo --email dm@demo.test          --name "Sara Villa"  --roles editor --groups "Demand management" || true
 $M member add --data "$DATA" --tenant demo --email sponsor@demo.test     --name "Marta Ferri" --roles viewer || true
@@ -63,4 +69,20 @@ $M member add --data "$DATA" --tenant demo --email collaudo@demo.test     --name
 $M member add --data "$DATA" --tenant demo --email continuita@demo.test   --name "Elisa Rinaldi"    --roles continuity_manager || true
 $M member add --data "$DATA" --tenant demo --email accessi@demo.test      --name "Matteo Ferrara"   --roles access_manager || true
 $M member add --data "$DATA" --tenant demo --email devsecops@demo.test    --name "Valerio Pace"     --roles devsecops_admin || true
+# Persone dell'organizzazione «regolato»: dopo quelle delle altre, perché gli account sono gli stessi.
+$M member add --data "$DATA" --tenant regolato --email richiedente@demo.test    --name "Luca Neri"       --type requester --roles requester || true
+$M member add --data "$DATA" --tenant regolato --email dm@demo.test             --name "Sara Villa"      --roles editor || true
+$M member add --data "$DATA" --tenant regolato --email sponsor@demo.test        --name "Marta Ferri"     --roles viewer || true
+$M member add --data "$DATA" --tenant regolato --email pmo@demo.test            --name "Davide Costa"    --roles editor,portfolio_manager --groups PMO || true
+$M member add --data "$DATA" --tenant regolato --email lead@demo.test           --name "Paolo Riva"      --roles editor || true
+$M member add --data "$DATA" --tenant regolato --email dev@demo.test            --name "Anna Moretti"    --roles editor || true
+$M member add --data "$DATA" --tenant regolato --email arch@demo.test           --name "Elena Conti"     --roles architect --groups Architetture || true
+$M member add --data "$DATA" --tenant regolato --email architetture@demo.test   --name "Marco Gallo"     --roles assessor --groups Architetture || true
+$M member add --data "$DATA" --tenant regolato --email sicurezza@demo.test      --name "Giulia Sala"     --roles assessor,security_ops --groups Sicurezza || true
+$M member add --data "$DATA" --tenant regolato --email dpo@demo.test            --name "Chiara Russo"    --roles assessor,dpo --groups "Privacy (DPO)" || true
+$M member add --data "$DATA" --tenant regolato --email compliance@demo.test     --name "Andrea Fontana"  --roles assessor --groups "Compliance,Privacy (DPO)" || true
+$M member add --data "$DATA" --tenant regolato --email rilasci@demo.test        --name "Irene Fabbri"    --roles release_manager || true
+$M member add --data "$DATA" --tenant regolato --email devsecops@demo.test      --name "Valerio Pace"    --roles devsecops_admin --groups Sicurezza || true
+$M member add --data "$DATA" --tenant regolato --email test@demo.test           --name "Silvia Marchetti" --roles test_manager || true
+$M member add --data "$DATA" --tenant regolato --email rischi@demo.test         --name "Federica Gatti"  --roles risk_manager --groups "Risk management" || true
 echo "Accessi di sviluppo (password in questo file): admin@, richiedente@, dm@, sponsor@, pmo@, lead@, arch@, finanza@, dev@, dev2@, sicurezza@, architetture@, dpo@, compliance@, conformita@, revisore@, rischi@, rischi2@, incidenti@, rilasci@, test@, collaudo@, continuita@, accessi@, devsecops@demo.test"
