@@ -1272,9 +1272,7 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
           ? t("lavoro.reviews.hintPositive")
           : sel?.polarity === "negative" && !note.trim()
             ? t("lavoro.reviews.hintNegative")
-            : overridden && !note.trim()
-              ? t("lavoro.reviews.hintOverride", { proposed: proposedLabel ?? "" })
-              : byAdmin && !note.trim()
+            : byAdmin && !note.trim() && !overridden
                 ? t("ufficio.review.decideReason")
                 : "";
   return (
@@ -1307,7 +1305,7 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
         <textarea className="field min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} required={overridden} aria-required={overridden} data-testid="esito-nota" />
       </label>
       {hint && <p className="m-0 text-[12.5px] text-muted">{hint}</p>}
-      <button className="btn btn-primary self-start" disabled={!outcome || !!hint || decide.isPending} onClick={() => decide.mutate()}>
+      <button className="btn btn-primary self-start" disabled={!outcome || !!hint || (overridden && !note.trim()) || decide.isPending} onClick={() => decide.mutate()}>
         {t("lavoro.reviews.recordOutcome")}
       </button>
       <ErrorNote error={decide.error} />

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
+import { fieldsApi } from "../fieldsApi";
 import { OwnerLine } from "./ResponsabiliUi";
 import { AzioneLink } from "./AzioniPronteLink";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
@@ -258,6 +259,9 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
 function Types({ cfg }: { cfg: Config }) {
   const t = useT();
   const [editing, setEditing] = useState<string | null>(null);
+  // Nomi dei campi per il riepilogo di cosa scrive la valutazione (la chiave se il campo non c'è più).
+  const fieldsQ = useQuery({ queryKey: ["fields-admin"], queryFn: fieldsApi.list });
+  const fieldName = (key: string) => fieldsQ.data?.items.find((f) => f.key === key)?.name ?? key;
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-[13px] text-muted">
@@ -292,7 +296,7 @@ function Types({ cfg }: { cfg: Config }) {
                   </span>
                   {t.output_fields.length > 0 && (
                     <span className="text-[12.5px]" data-testid="scrive-sull-elemento">
-                      {tr("configurazione.reviewUscite.riepilogo", { fields: t.output_fields.map((o) => o.field).join(", ") })}
+                      {tr("configurazione.reviewUscite.riepilogo", { fields: t.output_fields.map((o) => fieldName(o.field)).join(", ") })}
                     </span>
                   )}
                   <WhenOpens type={t} cfg={cfg} />

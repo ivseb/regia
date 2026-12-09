@@ -91,7 +91,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/configurazione/valutazioni?tab=tipi");
   const tipo = page.getByRole("listitem").filter({ hasText: `Dimensione ${id}` }).filter({ has: page.getByTestId("scrive-sull-elemento") }).last();
-  await expect(tipo.getByTestId("scrive-sull-elemento")).toContainText("urgenza");
+  await expect(tipo.getByTestId("scrive-sull-elemento")).toContainText("Urgenza");
   await tipo.getByRole("button", { name: "Modifica" }).click();
   const uscite = page.getByTestId("uscite");
   await expect(uscite.getByText("Quando la valutazione si conclude, scrivi nel campo")).toBeVisible();
@@ -116,7 +116,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   const outcomesBox = page.getByRole("radiogroup", { name: "Esito" });
   const record = page.getByRole("button", { name: "Registra l'esito" });
   await outcomesBox.getByRole("radio", { name: "Piccolo" }).click();
-  await expect(page.getByText("Il questionario proponeva «Grande»: scrivi perché scegli un altro esito.")).toBeVisible();
+  await expect(page.getByText("Il punteggio propone «Grande» e tu scegli «Piccolo»: la motivazione è obbligatoria e resta nella storia.")).toBeVisible();
   await expect(record).toBeDisabled();
   await page.getByTestId("esito-nota").fill("Parte con un solo reparto.");
   await expect(record).toBeEnabled();
