@@ -77,6 +77,11 @@ func TestSdlcRegolato(t *testing.T) {
 			where t.key = 'change_model' and e.title in ('Rinnovo di un certificato','Modifica di un parametro di configurazione')`).Scan(&n); err != nil || n != 2 {
 			t.Errorf("modelli di change: %d (%v)", n, err)
 		}
+		// Il tipo di intervento non ha opzioni doppie (né «Evolutivo» accanto a maggiore e minore).
+		if err := tx.QueryRow(ctx, `select count(*) from options o join field_defs f on f.tenant_id = o.tenant_id and f.option_set_id = o.option_set_id
+			where f.key = 'tipo_intervento' and not o.archived and o.name like 'Evolutivo%'`).Scan(&n); err != nil || n != 2 {
+			t.Errorf("opzioni evolutive del tipo di intervento: %d (%v)", n, err)
+		}
 		if err := tx.QueryRow(ctx, `select count(*) from sectest_cadence`).Scan(&n); err != nil || n != 3 {
 			t.Errorf("cadenza: %d (%v)", n, err)
 		}

@@ -70,13 +70,13 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 		return nil
 	})
 	// Un evolutivo non rispetta la condizione: il passaggio è bloccato e il fatto dice perché.
-	k2 := newChange("Standard", "Evolutivo", nil)
+	k2 := newChange("Standard", "Evolutivo minore", nil)
 	r := e.admin.doRaw("POST", "/api/v1/elements/"+e.eid(k2)+"/transitions", map[string]any{"to": "Autorizzato"})
 	if r.status != http.StatusUnprocessableEntity {
 		t.Fatalf("evolutivo con il modello: %d %s", r.status, r.body)
 	}
 	e.inTxFn(func(tx pgx.Tx) error {
-		ok, why, err := changemodel.Check(ctx, tx, mkey, map[string]any{"tipo_intervento": "Evolutivo"}, time.Time{})
+		ok, why, err := changemodel.Check(ctx, tx, mkey, map[string]any{"tipo_intervento": "Evolutivo minore"}, time.Time{})
 		if err != nil || ok || !strings.Contains(why, "non rispetta la condizione") {
 			t.Fatalf("check evolutivo: %v %q %v", ok, why, err)
 		}
@@ -120,7 +120,7 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 		return nil
 	})
 	// Un rischio alto va al CAB (non al responsabile).
-	kh := newChange("Normale", "Evolutivo", map[string]any{"impatto_change": "Alto", "esposizione_change": "Alto"})
+	kh := newChange("Normale", "Evolutivo minore", map[string]any{"impatto_change": "Alto", "esposizione_change": "Alto"})
 	e.admin.do("POST", "/api/v1/elements/"+e.eid(kh)+"/transitions", map[string]any{"to": "In autorizzazione"}, http.StatusOK)
 	var bodyKind string
 	e.inTxFn(func(tx pgx.Tx) error {

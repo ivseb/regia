@@ -99,8 +99,12 @@
           "color": "accent"
         },
         {
-          "name": "Evolutivo",
-          "color": "accent"
+          "name": "Evolutivo maggiore",
+          "color": "flag"
+        },
+        {
+          "name": "Evolutivo minore",
+          "color": ""
         },
         {
           "name": "Aggiornamento di sicurezza",
