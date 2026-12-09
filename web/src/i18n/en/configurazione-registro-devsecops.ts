@@ -116,4 +116,7 @@ export default {
   "configurazione.audit.action.devsecops.github.app_created": "GitHub App created in one click",
   "configurazione.audit.action.devsecops.github.app_installed": "GitHub App installed",
   "configurazione.audit.action.devsecops.github.actions_app_removed": "GitHub App for actions disconnected",
+  "configurazione.audit.action.devsecops.blackout.created": "Change blackout period added",
+  "configurazione.audit.action.devsecops.blackout.updated": "Change blackout period changed",
+  "configurazione.audit.action.devsecops.blackout.deleted": "Change blackout period deleted",
 } satisfies Translation<typeof it>;

@@ -20,4 +20,10 @@ export default {
   "configurazione.audit.action.portfolio.scenario.save": "Scenario del portafoglio salvato",
   "configurazione.audit.action.portfolio.scenario.delete": "Scenario del portafoglio eliminato",
   "configurazione.audit.action.portfolio.settings": "Impostazioni del portafoglio modificate",
+  "configurazione.audit.action.governance.meeting.compose": "Ordine del giorno composto da Regia",
+  "configurazione.audit.action.change_model.create": "Modello di change standard creato",
+  "configurazione.audit.action.change_model.update": "Modello di change standard modificato",
+  "configurazione.audit.action.change_model.revoke_proposed": "Revoca del modello di change proposta",
+  "configurazione.audit.action.change_model.revoke_dismissed": "Proposta di revoca del modello respinta",
+  "configurazione.audit.action.change_model.revoked": "Modello di change standard revocato",
 } satisfies Source;

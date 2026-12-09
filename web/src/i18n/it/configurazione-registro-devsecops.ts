@@ -118,4 +118,7 @@ export default {
   "configurazione.audit.action.devsecops.github.app_created": "GitHub App creata con un clic",
   "configurazione.audit.action.devsecops.github.app_installed": "GitHub App installata",
   "configurazione.audit.action.devsecops.github.actions_app_removed": "GitHub App per le azioni scollegata",
+  "configurazione.audit.action.devsecops.blackout.created": "Periodo di blocco dei change aggiunto",
+  "configurazione.audit.action.devsecops.blackout.updated": "Periodo di blocco dei change modificato",
+  "configurazione.audit.action.devsecops.blackout.deleted": "Periodo di blocco dei change eliminato",
 } satisfies Source;

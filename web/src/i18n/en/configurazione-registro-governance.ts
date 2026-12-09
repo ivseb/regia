@@ -18,4 +18,10 @@ export default {
   "configurazione.audit.action.portfolio.scenario.save": "Portfolio scenario saved",
   "configurazione.audit.action.portfolio.scenario.delete": "Portfolio scenario deleted",
   "configurazione.audit.action.portfolio.settings": "Portfolio settings changed",
+  "configurazione.audit.action.governance.meeting.compose": "Agenda composed by Regia",
+  "configurazione.audit.action.change_model.create": "Standard change model created",
+  "configurazione.audit.action.change_model.update": "Standard change model changed",
+  "configurazione.audit.action.change_model.revoke_proposed": "Change model revocation proposed",
+  "configurazione.audit.action.change_model.revoke_dismissed": "Change model revocation dismissed",
+  "configurazione.audit.action.change_model.revoked": "Standard change model revoked",
 } satisfies Translation<typeof it>;
