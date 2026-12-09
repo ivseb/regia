@@ -19,6 +19,7 @@ import (
 	"regia/internal/modules/continuity"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/governance"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/portfolio"
@@ -93,7 +94,7 @@ var avvioCatalogo = []avvioModel{
 			{"design_authority", "architecture_board", "Design Authority", "Design Authority"},
 			{"cab", "cab", "Comitato modifiche (CAB)", "Change advisory board (CAB)"},
 			{"cab_ristretto", "cab_emergency", "CAB ristretto per le emergenze", "Emergency CAB"},
-			{"comitato_rischi", "other", "Comitato rischi", "Risk committee"},
+			{"comitato_rischi", "risk_committee", "Comitato rischi", "Risk committee"},
 		},
 		BookableBodies: []string{"design_authority"}},
 	{Key: "software_house"},
@@ -199,7 +200,8 @@ type ModelResult struct {
 
 // regolatoDeps sono i servizi che il modello «SDLC regolato» chiama.
 func (s *Server) regolatoDeps() regolato.Deps {
-	return regolato.Deps{Eng: s.eng, Reviews: s.reviews, Req: s.req, Proj: s.proj, Pdoc: s.pdoc}
+	return regolato.Deps{Eng: s.eng, Reviews: s.reviews, Req: s.req, Proj: s.proj, Pdoc: s.pdoc,
+		Approvals: s.approvals, Dso: s.dso, Tm: s.tm, Sec: s.sec, Cab: s.cab, Gov: s.gov}
 }
 
 // cliServer è un server senza rete né database, con i soli servizi dei moduli sullo stesso motore: serve a
@@ -207,8 +209,16 @@ func (s *Server) regolatoDeps() regolato.Deps {
 func cliServer() *Server {
 	eng := engine.New()
 	ap := approval.Register(eng)
-	return New(Options{Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
+	s := New(Options{Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Version: "cli"})
+	// Governance e modelli di change nascono con le rotte del server HTTP: qui si creano a parte.
+	if s.gov == nil {
+		s.gov = governance.New(s.eng, s.approvals)
+	}
+	if s.cab == nil {
+		s.cab = changemodel.Register(s.eng, s.approvals, s.gov)
+	}
+	return s
 }
 
 // LeanModelKey è la chiave del modello «Demand snello, valutazioni nel progetto».
@@ -267,19 +277,23 @@ func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvi
 			return nil, err
 		}
 	}
-	if m.Regolato {
-		var err error
-		if out.Regolato, err = regolato.Apply(ctx, tx, reg, memberID); err != nil {
-			return nil, err
+	// Il modello regolato va dopo la creazione degli organi (le politiche «Chi approva» li citano) e prima
+	// della traduzione dei nomi.
+	between := func() error {
+		if !m.Regolato {
+			return nil
 		}
+		var err error
+		out.Regolato, err = regolato.Apply(ctx, tx, reg, memberID)
+		return err
 	}
-	if err := runModelRest(ctx, tx, memberID, m, lang, importStarter, actor); err != nil {
+	if err := runModelRest(ctx, tx, memberID, m, lang, importStarter, actor, between); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor) error {
+func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, between func() error) error {
 	for _, key := range m.Catalogs {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from frameworks where owner_tenant_id = app_tenant() and key = $1)`, key).Scan(&exists); err != nil {
@@ -323,6 +337,11 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 			if _, err := tx.Exec(ctx, `update governance_bodies set bookable = true where id = $1`, id); err != nil {
 				return err
 			}
+		}
+	}
+	if between != nil {
+		if err := between(); err != nil {
+			return err
 		}
 	}
 	for _, mod := range m.ModulesOn {

@@ -15,14 +15,18 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/changemodel"
+	"regia/internal/modules/devsecops"
+	"regia/internal/modules/governance"
 	"regia/internal/modules/pianodoc"
+	"regia/internal/modules/sectest"
+	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
@@ -51,6 +55,14 @@ type Deps struct {
 	Req     *requirements.Service
 	Proj    *projects.Service
 	Pdoc    *pianodoc.Service
+	// Servizi per chi approva, vulnerabilità e gate, test, modelli di change e agenda: se mancano
+	// (server senza il modulo) il passo relativo si salta.
+	Approvals *approval.Service
+	Dso       *devsecops.Service
+	Tm        *testmgmt.Service
+	Sec       *sectest.Service
+	Cab       *changemodel.Service
+	Gov       *governance.Service
 }
 
 // Item è una voce dell'anteprima: ciò che il modello ha creato (New) o trovato già presente.
@@ -98,6 +110,12 @@ func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID string) (*Resul
 		func() error { return applyPlans(ctx, tx, d, actor, res) },
 		func() error { return applyProcesses(ctx, tx, d, actor, res) },
 		func() error { return applyDocumentPlan(ctx, tx, d, actor, res) },
+		func() error { return applyApprovals(ctx, tx, d, actor, res) },
+		func() error { return applyVulnerabilities(ctx, tx, d, actor, res) },
+		func() error { return applyTests(ctx, tx, d, actor, res) },
+		func() error { return applyWaiverClasses(ctx, tx, actor, res) },
+		func() error { return applyChangeModels(ctx, tx, d, actor, res) },
+		func() error { return applyAgenda(ctx, tx, d, actor, res) },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -387,9 +405,3 @@ func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 	}
 	return nil
 }
-
-// errNotFound serve ai passi che cercano un oggetto per chiave.
-var errNotFound = errors.New("non trovato")
-
-var _ = strings.TrimSpace
-var _ = errNotFound
