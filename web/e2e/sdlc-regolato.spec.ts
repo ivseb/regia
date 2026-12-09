@@ -6,10 +6,10 @@
 // Una sola organizzazione per tutto il file, nuova a ogni giro (mai il demo e mai «avvio»): le prove vanno
 // in serie perché ognuna parte da ciò che la precedente ha lasciato.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, reteFerma, uniq } from "./fixtures";
 import {
-  aggiungiPersona, applicazione, approva, chiediGate, concludiValutazione, dichiaraRilascio, inviaScansione, motivo, nuovaOrganizzazione, passa, risposteDimensione, scriviCampi,
-  senzaBloccoDiFineAnno, tokenPipeline, valutazioni, type El,
+  aggiungiPersona, applicazione, approva, axeGravi, chiediGate, concludiValutazione, dichiaraRilascio, inviaScansione, motivo, nuovaOrganizzazione, passa, risposteDimensione, scriviCampi,
+  prossimaSerataDelModello, senzaBloccoDiFineAnno, tokenPipeline, uatFirmato, valutazioni, type El,
 } from "./sdlc-regolato-aiuti";
 
 test.use({ bypassCSP: true });
@@ -24,6 +24,7 @@ test.describe("SDLC regolato", () => {
   let ufficio = ""; // PMO del progetto (seconda firma dei cancelli del grande)
   let appPortale = "";
   let progetto: El;
+  let cambioNormale = "";
 
   test.beforeAll(async ({ playwright, baseURL }) => {
     const base = await apiAs(playwright, baseURL!, "admin");
@@ -217,6 +218,7 @@ test.describe("SDLC regolato", () => {
       fields: { tipo_intervento: "Prodotto nuovo", impatto_change: "Alto", esposizione_change: "Alto", strategia_rollback: "Si ripristina la versione precedente e il salvataggio del database." },
     });
     expect(chg.risk).toBe("Alto");
+    cambioNormale = chg.key;
     const richiesta = { application: "PORT", environment: "production", version: "1.0.0", change: chg.number as string };
     const prima = await chiediGate(ci, richiesta);
     expect(prima.status).toBe(409);
@@ -257,5 +259,187 @@ test.describe("SDLC regolato", () => {
     await expect(page.getByTestId("change-section")).toBeVisible();
     await expect(page.getByText("In osservazione").first()).toBeVisible();
     await ci.dispose();
+  });
+
+  let correttivo: El;
+
+  test("percorso 2: il correttivo segue la variante corta, con quattro documenti e il suo modello di piano", async ({ page }) => {
+    test.skip(!slug, "serve il test dell'applicazione del modello");
+    correttivo = await call<El>(admin, "POST", "/api/v1/projects", { title: uniq("Correzione del calcolo"), template: "correttiva" });
+    await call(admin, "PUT", `/api/v1/elements/${correttivo.key}/stakeholders/business_owner`, { reason: "prova", member_id: luca });
+    // La metodologia «Correttiva» porta il progetto nella variante del processo.
+    await scriviCampi(admin, correttivo.key, { metodologia: "Correttiva", tipo_intervento: "Correttivo", esposizione_progetto: "Internet" });
+    const el = await call(admin, "GET", `/api/v1/elements/${correttivo.key}`);
+    expect(el.process.key).toBe("project_correttiva");
+    expect(el.element.fields.classe_sicurezza).toBe("Medio-bassa"); // un correttivo non alza la classe
+
+    // Il piano ha le quattro fasi della correzione e il cancello sul collaudo.
+    const piano = await call<{ phases: { name: string }[] }>(admin, "GET", `/api/v1/projects/${correttivo.key}/plan`);
+    expect(piano.phases.map((f) => f.name)).toEqual(["Analisi", "Correzione", "Test", "Rilascio"]);
+
+    // Solo quattro documenti, nessuno dei requisiti di business.
+    await call(admin, "POST", `/api/v1/projects/${correttivo.key}/document-plan/recalc`);
+    const docs = await call<{ items: { name: string; no_longer_required: boolean }[] }>(admin, "GET", `/api/v1/projects/${correttivo.key}/document-plan`);
+    expect(docs.items.filter((d) => !d.no_longer_required).map((d) => d.name).sort()).toEqual(
+      ["Analisi del difetto", "Chiusura della correzione", "Esito dei test di regressione", "Note di rilascio della correzione"],
+    );
+    await login(page, "admin", slug);
+    await page.goto(`/e/${correttivo.key}?scheda=documenti`);
+    const richiesti = page.getByTestId("piano-documentale").getByTestId("piano-documento").filter({ hasNotText: "Non più richiesto" });
+    await expect(richiesti).toHaveCount(4);
+    await expect(richiesti.filter({ hasText: "Requisiti di business" })).toHaveCount(0);
+    await page.goto(`/e/${correttivo.key}?scheda=piano`);
+    await expect(page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem")).toHaveCount(4);
+  });
+
+  // Difetto del modello (da correggere in regolato/starter/project_correttiva.json o nel nucleo): il progetto nasce
+  // nel processo standard, quindi apre da subito il questionario di dimensione e quello della Design Authority; quando
+  // la metodologia lo porta nella variante, la regola «alla nascita» della variante non scatta e la valutazione di
+  // sicurezza non si apre. Atteso: solo «sicurezza_progetto».
+  test.fixme("percorso 2: il correttivo apre solo la valutazione di sicurezza", async () => {
+    expect((await valutazioni(admin, correttivo.key)).map((v) => v.type_key)).toEqual(["sicurezza_progetto"]);
+  });
+
+  test("percorso 2: il CAB approva il modello standard e il change del correttivo passa senza riunione", async ({ page }) => {
+    test.skip(!correttivo, "serve il test precedente");
+    // I due modelli d'esempio nascono in bozza: il catalogo è vuoto finché il CAB non ne approva uno.
+    const modelli = await call<{ items: { key: string; title: string; state: string; active: boolean }[] }>(admin, "GET", "/api/v1/change-models");
+    expect(modelli.items.length).toBe(2);
+    expect(modelli.items.every((m) => m.state === "Bozza" && !m.active)).toBe(true);
+    const modello = modelli.items.find((m) => m.title === "Modifica di un parametro di configurazione")!;
+    await passa(admin, modello.key, "In approvazione");
+
+    // La seduta del CAB ha il modello all'ordine del giorno; il comitato lo approva.
+    const organi = await call<{ items: { id: string; kind: string }[] }>(admin, "GET", "/api/v1/governance/bodies");
+    const cab = organi.items.find((o) => o.kind === "cab")!;
+    const seduta = await call<{ id: string; items: { key: string }[] }>(admin, "POST", "/api/v1/governance/meetings", {
+      body_id: cab.id, title: uniq("CAB per il modello"), scheduled_at: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    });
+    expect(seduta.items.map((i) => i.key)).toContain(modello.key);
+    await login(page, "admin", slug);
+    await page.goto(`/governance/sedute/${seduta.id}`);
+    await expect(page.getByText(modello.title).first()).toBeVisible();
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/status`, { status: "convened" });
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/status`, { status: "held" });
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/items/${modello.key}/decision`, { decision: "approved", note: "Vale per le modifiche di configurazione." });
+    expect((await call(admin, "GET", `/api/v1/change-models/${modello.key}`)).active).toBe(true);
+
+    // Il change standard del correttivo segue il modello, nella serata prevista: si autorizza da solo.
+    const serata = prossimaSerataDelModello();
+    const chg = await call(admin, "POST", "/api/v1/changes", {
+      title: uniq("Correzione del parametro di calcolo"), class: "Standard", applications: ["PORT"], window_start: serata.start, window_end: serata.end,
+      fields: { tipo_intervento: "Configurazione", impatto_change: "Basso", esposizione_change: "Basso", strategia_rollback: "Si ripristina il valore precedente.", modello_standard: modello.key },
+    });
+    await passa(admin, chg.key, "Autorizzato");
+    expect((await call(admin, "GET", `/api/v1/elements/${chg.key}`)).element.state).toBe("Autorizzato");
+    await page.goto(`/e/${chg.key}`);
+    await expect(page.getByTestId("change-section")).toContainText("Autorizzato");
+
+    // Nessuna riunione: nessuna richiesta di approvazione e nessun punto in una seduta nuova.
+    expect((await call(admin, "GET", `/api/v1/elements/${chg.key}`)).approvals).toHaveLength(0);
+    const prossima = await call<{ id: string; items: { key: string }[] }>(admin, "POST", "/api/v1/governance/meetings", {
+      body_id: cab.id, title: uniq("CAB successivo"), scheduled_at: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+    });
+    expect(prossima.items.map((i) => i.key)).not.toContain(chg.key);
+    await page.goto(`/governance/sedute/${prossima.id}`);
+    await expect(page.getByText("Ordine del giorno", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(chg.title as string)).toHaveCount(0);
+  });
+
+  test("percorso 3: una CVE critica in produzione, la correzione d'emergenza e il gate che diventa verde", async ({ page, playwright, baseURL }) => {
+    test.skip(!progetto, "serve il percorso 1: la versione 1.0.0 è già in produzione");
+    await senzaBloccoDiFineAnno(admin);
+    const ci = await tokenPipeline(admin, playwright, baseURL!);
+    const servizio = { name: "portale-clienti", repository: "esempio/portale-clienti", application: "PORT" };
+    const critica = { id: "CVE-2026-20001", severity: "critical", package: "libautenticazione", version: "2.3", fixed_in: "2.4" };
+
+    // Il rapporto della pipeline mette una CVE critica sulla versione in produzione.
+    await inviaScansione(ci, servizio, "1.0.0", [critica], 0.1);
+    await expect.poll(async () => (await call<{ total: number }>(admin, "GET", `/api/v1/devsecops/vuln/items?q=${critica.id}&stage=all`)).total, { timeout: 20_000 }).toBe(1);
+
+    // Il change d'emergenza chiede la correzione: va al CAB ristretto, che decide subito.
+    const ore = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+    const chg = await call(admin, "POST", "/api/v1/changes", {
+      title: uniq("Correzione della libreria di autenticazione"), class: "Emergenza", applications: ["PORT"], window_start: ore(-1), window_end: ore(3),
+      fields: { tipo_intervento: "Aggiornamento di sicurezza", impatto_change: "Medio", esposizione_change: "Alto", strategia_rollback: "Si torna alla versione 1.0.0." },
+    });
+    await passa(admin, chg.key, "In autorizzazione");
+    const det = await call<{ approvals: { steps: { approver: string }[] }[] }>(admin, "GET", `/api/v1/elements/${chg.key}`);
+    expect(det.approvals[0].steps[0].approver).toContain("CAB ristretto");
+    expect(await approva(admin, chg.key)).toBe(1);
+
+    // La correzione 1.0.1 ha ancora la critica: il gate è rosso per la vulnerabilità, e solo per quella.
+    const richiesta = { application: "PORT", environment: "production", version: "1.0.1", change: chg.number as string };
+    await inviaScansione(ci, servizio, "1.0.1", [critica], 0.05);
+    const rosso = await chiediGate(ci, richiesta);
+    expect(rosso.status).toBe(409);
+    expect(motivo(rosso, "vulnerabilities", /critica o alta/).status).toBe("fail");
+    expect(motivo(rosso, "change_approved").status).toBe("pass");
+    expect(motivo(rosso, "window").status).toBe("pass"); // l'emergenza autorizzata non aspetta la serata
+
+    // La vulnerabilità si vede nell'elenco, con la sua scadenza.
+    await login(page, "admin", slug);
+    await page.goto(`/devsecops/vulnerabilita?q=${critica.id}`);
+    await expect(page.getByText(critica.id).first()).toBeVisible();
+
+    // Il business firma la nuova versione e la pipeline ricostruisce 1.0.1 con la libreria corretta: il gate passa.
+    const luca$ = await apiAs(playwright, baseURL!, "richiedente", slug);
+    await uatFirmato(admin, luca$.req, { applicazione: appPortale, versione: "1.0.1", progetto: progetto.key, spazio: "WEB" });
+    await luca$.req.dispose();
+    await inviaScansione(ci, servizio, "1.0.1", [{ id: "CVE-2026-20002", severity: "low", package: "libesempio", version: "1.0" }], 0.01);
+    const verde = await chiediGate(ci, richiesta);
+    expect(verde.status, JSON.stringify(verde.reasons)).toBe(200);
+    expect(verde.result).toBe("pass");
+
+    // Il rilascio d'emergenza: la versione 1.0.1 va in produzione e il change entra in osservazione.
+    await dichiaraRilascio(ci, servizio, "1.0.1", "production", { change: chg.number });
+    await expect.poll(async () => (await call(admin, "GET", `/api/v1/elements/${chg.key}`)).element.state).toBe("In osservazione");
+    await ci.dispose();
+
+    // Revisione a posteriori: nella seduta ordinaria dopo l'emergenza il CAB rivede il change deciso dal comitato ristretto.
+    const organi = await call<{ items: { id: string; kind: string }[] }>(admin, "GET", "/api/v1/governance/bodies");
+    const cab = organi.items.find((o) => o.kind === "cab")!;
+    const seduta = await call<{ id: string }>(admin, "POST", "/api/v1/governance/meetings", {
+      body_id: cab.id, title: uniq("CAB dopo l'emergenza"), scheduled_at: new Date(Date.now() + 12 * 86_400_000).toISOString(),
+    });
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/items`, { element: chg.key, purpose: "revisione_a_posteriori" });
+    await page.goto(`/governance/sedute/${seduta.id}`);
+    await expect(page.getByTestId("scopo-revisione_a_posteriori")).toContainText("Revisioni a posteriori");
+    await expect(page.getByText(chg.title as string)).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  // Dal brief del modello: una vulnerabilità media, che il minimo di legge tollera, deve bloccare il gate (regola locale
+  // più severa). Il modello la scrive «ad avviso» (livello warn) e il gate passa con 200 e un avviso. Da correggere in
+  // regolato/governance.go (applyGates): livello «block» sulla regola delle medie.
+  test.fixme("percorso 3: una vulnerabilità media blocca il gate", async ({ playwright, baseURL }) => {
+    const ci = await tokenPipeline(admin, playwright, baseURL!);
+    const servizio = { name: "portale-clienti", repository: "esempio/portale-clienti", application: "PORT" };
+    await inviaScansione(ci, servizio, "1.0.2", [{ id: "CVE-2026-20003", severity: "medium", package: "libformati", version: "4.1", fixed_in: "4.2" }], 0.005);
+    const media = await chiediGate(ci, { application: "PORT", environment: "production", version: "1.0.2" });
+    expect(media.status).toBe(409);
+    expect(motivo(media, "vulnerabilities", /medie/).status).toBe("fail");
+    await ci.dispose();
+  });
+
+  test("a 375 px: le pagine dei tre percorsi senza scorrimento orizzontale e con axe pulito", async ({ page }) => {
+    test.skip(!cambioNormale || !correttivo, "servono i percorsi precedenti");
+    await page.setViewportSize({ width: 375, height: 800 });
+    await login(page, "admin", slug);
+    const pagine: [string, string][] = [
+      [`/e/${progetto.key}?scheda=documenti`, "piano-documentale"],
+      [`/e/${progetto.key}?scheda=piano`, ""],
+      [`/e/${correttivo.key}?scheda=documenti`, "piano-documentale"],
+      [`/e/${cambioNormale}`, "change-section"],
+      ["/governance/sedute", ""],
+    ];
+    for (const [url, atteso] of pagine) {
+      await page.goto(url);
+      if (atteso) await expect(page.getByTestId(atteso)).toBeVisible();
+      else await expect(page.getByRole("heading").first()).toBeVisible();
+      await reteFerma(page);
+      await expectNoHorizontalScroll(page);
+      expect(await axeGravi(page), url).toEqual([]);
+    }
   });
 });

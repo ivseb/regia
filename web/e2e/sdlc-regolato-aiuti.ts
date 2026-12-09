@@ -139,6 +139,35 @@ export async function senzaBloccoDiFineAnno(admin: APIRequestContext) {
   await call(admin, "PUT", "/api/v1/devsecops/gate/policies/production", { mode: prod.mode, override_enabled: prod.override_enabled, override_hours: prod.override_hours, rules: prod.rules });
 }
 
+/** Un ciclo di accettazione eseguito e firmato dal referente di business (via API, come lo farebbe dal portale). */
+export async function uatFirmato(admin: APIRequestContext, referente: APIRequestContext, opzioni: { applicazione: string; versione: string; progetto: string; spazio: string }): Promise<string> {
+  const caso = await call(admin, "POST", "/api/v1/testing/cases", { space: opzioni.spazio, title: uniq("Prova di accettazione"), steps: [{ action: "Si usa la funzione", expected: "Il risultato è quello atteso" }] });
+  const nome = uniq(`UAT ${opzioni.versione}`);
+  const ciclo = await call(admin, "POST", "/api/v1/testing/cycles", { name: nome, application: opzioni.applicazione, version: opzioni.versione, kind: "accettazione", project: opzioni.progetto });
+  await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/items`, { cases: [caso.key] });
+  const vista = await call(admin, "GET", `/api/v1/testing/cycles/${ciclo.id}`);
+  const esecuzione = await call(admin, "POST", `/api/v1/testing/items/${vista.items[0].id}/runs`);
+  await call(admin, "PUT", `/api/v1/testing/runs/${esecuzione.id}/steps/1`, { status: "passed" });
+  await call(admin, "POST", `/api/v1/testing/runs/${esecuzione.id}/finish`, {});
+  await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/acceptance`);
+  const inbox = await call<{ items: { step_id: string; title: string; approval_subject: string }[] }>(referente, "GET", "/api/v1/approvals/inbox");
+  const passo = inbox.items.find((i) => i.title.includes(nome)) ?? inbox.items.find((i) => i.approval_subject.includes("accept"));
+  expect(passo, `passo di firma del ciclo ${nome}: ${JSON.stringify(inbox.items)}`).toBeTruthy();
+  await call(referente, "POST", `/api/v1/approvals/steps/${passo!.step_id}/decision`, { decision: "approved", comment: "Provato dal mio reparto." });
+  expect((await call(admin, "GET", `/api/v1/testing/cycles/${ciclo.id}`)).acceptance.status).toBe("signed");
+  return nome;
+}
+
+/** La prossima serata di martedì o giovedì (dalle 18:00 alle 21:00 UTC, cioè dalle 19 alle 22 o dalle 20 alle 23 a Roma: sempre dentro le 18-23 del modello). */
+export function prossimaSerataDelModello(): { start: string; end: string } {
+  const d = new Date();
+  for (let i = 1; i < 9; i++) {
+    const g = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + i, 18, 0, 0));
+    if (g.getUTCDay() === 2 || g.getUTCDay() === 4) return { start: g.toISOString(), end: new Date(g.getTime() + 3 * 3_600_000).toISOString() };
+  }
+  throw new Error("nessuna serata trovata");
+}
+
 /** Decide, come chi ha chiamato, i passi di approvazione aperti di un elemento che può decidere (uno dopo l'altro). */
 export async function approva(req: APIRequestContext, key: string): Promise<number> {
   let n = 0;
