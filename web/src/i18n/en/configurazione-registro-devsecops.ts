@@ -19,6 +19,8 @@ export default {
   "configurazione.audit.action.devsecops.environment.update": "Environment changed",
   "configurazione.audit.action.devsecops.branches.update": "Branch rules changed",
   "configurazione.audit.action.devsecops.certification": "Release certification recorded",
+  "configurazione.audit.action.devsecops.change.authorized": "Change authorized",
+  "configurazione.audit.action.devsecops.change.revoked": "Change authorization removed",
   "configurazione.audit.action.devsecops.check_run": "Check run",
   "configurazione.audit.action.devsecops.sbom": "Software bill of materials uploaded",
   "configurazione.audit.action.devsecops.vuln_manual": "Finding added by hand to the vulnerabilities",

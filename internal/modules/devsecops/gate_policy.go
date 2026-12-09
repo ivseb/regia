@@ -27,7 +27,7 @@ import (
 const (
 	RuleRequirements    = "requirements"    // requisiti di progetto verificati o con deroga valida
 	RuleVulnerabilities = "vulnerabilities" // CVE critiche o alte
-	RuleChangeApproved  = "change_approved" // la richiesta del change è in una fase approvata
+	RuleChangeApproved  = "change_approved" // il change è autorizzato, o la sua richiesta è in una fase approvata
 	RuleWindow          = "window"          // finestra di rilascio e blocchi
 	RuleCondition       = "condition"       // condizione libera sui fatti
 	RuleChecks          = "checks"          // controlli della pipeline superati
@@ -204,8 +204,9 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		default:
 			return r, bad("l'approvazione di ServiceNow è accept (basta), require (serve) o vuota (non conta)")
 		}
-		if len(ph) == 0 && r.Enabled && p.ServiceNow == "" {
-			return r, bad("scegli almeno una fase in cui il change è approvato")
+		// Senza fasi basta l'autorizzazione del change (ondata 3), ma solo se il change è richiesto.
+		if len(ph) == 0 && r.Enabled && p.ServiceNow == "" && !p.RequireChange {
+			return r, bad("scegli almeno una fase in cui il change è approvato, oppure chiedi sempre un change autorizzato")
 		}
 		p.Phases = ph
 		out = p

@@ -114,7 +114,7 @@ func TestDevsecopsRitocchi(t *testing.T) {
 	for _, where := range []map[string]any{obj(obj(list(panel["cells"])[0])["outcome"]), obj(list(panel["decisions"])[0])} {
 		r := list(where["reasons"])
 		if len(r) != 2 || obj(r[0])["label"] != "Vulnerabilities" || obj(r[0])["message"] != "No vulnerability report for bottega-api 1.0.1-rc.1." ||
-			obj(r[1])["label"] != "Approved change" || !strings.HasPrefix(obj(r[1])["message"].(string), "No change request linked") {
+			obj(r[1])["label"] != "Approved change" || !strings.HasPrefix(obj(r[1])["message"].(string), "No change given") {
 			t.Fatalf("motivi in inglese: %s", jsonString(where))
 		}
 	}

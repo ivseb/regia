@@ -693,13 +693,40 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 			return []GateReason{g.reason(r, "pass", fmt.Sprintf("Il change %s è approvato in ServiceNow.", sn.number), sn.url)}, nil
 		}
 	}
+	// Il change autorizzato in Regia (processo del change o modello standard) basta da solo:
+	// correttivi ed emergenze non hanno una richiesta di demand e non devono passare con un override.
+	ca, err := ChangeAuthorization(ctx, tx, g.in.Change)
+	if err != nil {
+		return nil, err
+	}
+	if ca.Authorized() {
+		msg := fmt.Sprintf("Il change %s è autorizzato (%s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.AuthorizedAt.Format("02/01/2006"))
+		if ca.Ref != "" {
+			msg = fmt.Sprintf("Il change %s è autorizzato (%s: %s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.Ref, ca.AuthorizedAt.Format("02/01/2006"))
+		}
+		link := ""
+		if ca.ElementID != nil {
+			ref, err := s.elementRefByID(ctx, tx, *ca.ElementID)
+			if err != nil {
+				return nil, err
+			}
+			link = ref.URL
+		}
+		return []GateReason{g.reason(r, "pass", msg, link)}, nil
+	}
 	if g.req == nil {
 		if !p.RequireChange {
 			return []GateReason{g.reason(r, "pass", "Nessuna richiesta di change collegata: la regola non si applica.", "")}, nil
 		}
-		msg := "Nessuna richiesta di change collegata: indica il numero di change o la richiesta del rilascio."
-		if g.in.Change != "" {
-			msg = fmt.Sprintf("Il change %s non è collegato a nessuna richiesta di Regia.", g.in.Change)
+		msg := "Nessun change indicato: indica il numero di change o la richiesta del rilascio."
+		switch {
+		case ca != nil:
+			msg = fmt.Sprintf("Il change %s non è ancora autorizzato.", ca.Number)
+			if len(p.Phases) > 0 {
+				msg += fmt.Sprintf(" In alternativa serve una richiesta collegata in fase %s.", quoted(p.Phases))
+			}
+		case g.in.Change != "":
+			msg = fmt.Sprintf("Il change %s non è noto a Regia e non è collegato a nessuna richiesta.", g.in.Change)
 		}
 		if p.ServiceNow == SNApprovalAccept {
 			msg += " " + sn.why(g.in.Change)
@@ -717,9 +744,20 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 		}
 	}
 	if len(p.Phases) == 0 {
+		if p.ServiceNow == "" {
+			// Nessuna fase della richiesta vale: serve l'autorizzazione del change.
+			msg := "Nessun change indicato: la richiesta da sola non basta, serve un change autorizzato."
+			if ca != nil {
+				msg = fmt.Sprintf("Il change %s non è ancora autorizzato.", ca.Number)
+			}
+			return []GateReason{g.reason(r, "fail", msg, g.req.URL)}, nil
+		}
 		return []GateReason{g.reason(r, "fail", sn.why(g.in.Change), sn.link())}, nil
 	}
 	msg := fmt.Sprintf("La richiesta %s è in fase «%s»: serve una tra %s.", g.req.Key, state, quoted(p.Phases))
+	if ca != nil {
+		msg += fmt.Sprintf(" In alternativa il change %s deve essere autorizzato.", ca.Number)
+	}
 	if p.ServiceNow == SNApprovalAccept {
 		msg += " " + sn.why(g.in.Change)
 	}

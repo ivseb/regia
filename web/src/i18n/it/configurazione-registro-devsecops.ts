@@ -21,6 +21,8 @@ export default {
   "configurazione.audit.action.devsecops.environment.update": "Ambiente modificato",
   "configurazione.audit.action.devsecops.branches.update": "Regole dei rami modificate",
   "configurazione.audit.action.devsecops.certification": "Certificazione del rilascio registrata",
+  "configurazione.audit.action.devsecops.change.authorized": "Change autorizzato",
+  "configurazione.audit.action.devsecops.change.revoked": "Autorizzazione del change tolta",
   "configurazione.audit.action.devsecops.check_run": "Controllo eseguito",
   "configurazione.audit.action.devsecops.sbom": "Distinta del software caricata",
   "configurazione.audit.action.devsecops.vuln_manual": "Rilievo inserito a mano tra le vulnerabilità",

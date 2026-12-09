@@ -312,7 +312,9 @@ func TestServiceNowConnector(t *testing.T) {
 		return map[string]any{"mode": "block", "override_enabled": false, "override_hours": 24,
 			"rules": []any{map[string]any{"kind": "change_approved", "enabled": true, "level": "block", "params": params}}}
 	}
-	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", rule(map[string]any{"phases": []string{}, "require_change": true}), http.StatusUnprocessableEntity)
+	// Senza fasi, senza ServiceNow e senza change richiesto la regola non controllerebbe nulla (con il change
+	// richiesto basta la sua autorizzazione in Regia: ondata 3).
+	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", rule(map[string]any{"phases": []string{}, "require_change": false}), http.StatusUnprocessableEntity)
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", rule(map[string]any{"phases": []string{}, "require_change": true, "servicenow": "forse"}), http.StatusUnprocessableEntity)
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", rule(map[string]any{"phases": []string{}, "require_change": true, "servicenow": "accept"}), http.StatusOK)
 	gateTok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Gate", "scopes": []string{"devsecops.gate"}}, http.StatusCreated)["token"].(string)
