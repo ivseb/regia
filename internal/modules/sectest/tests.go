@@ -34,25 +34,24 @@ type Person struct {
 
 // Brief è un test in un elenco.
 type Brief struct {
-	ID            string   `json:"id"`
-	Key           string   `json:"key"`
-	Title         string   `json:"title"`
-	State         string   `json:"state"`
-	StateCategory string   `json:"state_category"`
-	Kind          string   `json:"kind"`
-	Stage         string   `json:"stage"`
-	ExternalRef   *string  `json:"external_ref"`
-	Provider      string   `json:"provider"`
-	Applications  []Ref    `json:"applications"`
-	Project       *Ref     `json:"project"`
-	WindowFrom    *string  `json:"window_from"`
-	WindowTo      *string  `json:"window_to"`
-	Outcome       *string  `json:"outcome"`
-	ConcludedAt   *string  `json:"concluded_at"`
-	OpenFindings  int      `json:"open_findings"`
-	Checklist     [2]int   `json:"checklist"` // fatte, totali
-	Late          int      `json:"checklist_late"`
-	_             struct{} `json:"-"`
+	ID            string  `json:"id"`
+	Key           string  `json:"key"`
+	Title         string  `json:"title"`
+	State         string  `json:"state"`
+	StateCategory string  `json:"state_category"`
+	Kind          string  `json:"kind"`
+	Stage         string  `json:"stage"`
+	ExternalRef   *string `json:"external_ref"`
+	Provider      string  `json:"provider"`
+	Applications  []Ref   `json:"applications"`
+	Project       *Ref    `json:"project"`
+	WindowFrom    *string `json:"window_from"`
+	WindowTo      *string `json:"window_to"`
+	Outcome       *string `json:"outcome"`
+	ConcludedAt   *string `json:"concluded_at"`
+	OpenFindings  int     `json:"open_findings"`
+	Checklist     [2]int  `json:"checklist"` // fatte, totali
+	Late          int     `json:"checklist_late"`
 }
 
 // View è il dettaglio del test.

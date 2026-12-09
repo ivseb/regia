@@ -1214,6 +1214,26 @@ const TestConfigPageTM = lazy(() => import("./pages/test/TestConfigPage").then((
 const testConfigRoute = eaPage("/configurazione/test", TestConfigPageTM);
 const MigrationPageTM = lazy(() => import("./pages/test/MigrationPage").then((m) => ({ default: m.MigrationPage }))); // i18n-ok: codice TypeScript letto come testo
 const testMigrationRoute = eaPage("/test/migrazione", MigrationPageTM);
+// Test di sicurezza pianificati (modulo DevSecOps): scadenze ed elenco, scheda del test, configurazione.
+const SicurezzaElencoPage = lazy(() => import("./pages/sicurezza/TestSicurezzaElenco").then((m) => ({ default: m.TestSicurezzaElenco }))); // i18n-ok: codice TypeScript letto come testo
+const SicurezzaPage = lazy(() => import("./pages/sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaPage }))); // i18n-ok: codice TypeScript letto come testo
+const SicurezzaConfigPage = lazy(() => import("./pages/sicurezza/TestSicurezzaConfig").then((m) => ({ default: m.TestSicurezzaConfig }))); // i18n-ok: codice TypeScript letto come testo
+const sicurezzaElencoRoute = eaPage("/sicurezza/test", SicurezzaElencoPage);
+const sicurezzaTestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sicurezza/test/$key",
+  component: function SicurezzaTestRoute() {
+    const { key } = sicurezzaTestRoute.useParams();
+    return (
+      <Suspense fallback={eaLoading}>
+        <SicurezzaPage refKey={key} />
+      </Suspense>
+    );
+  },
+}); // i18n-ok: codice TypeScript letto come testo
+const sicurezzaConfigRoute = eaPage("/configurazione/sicurezza-test", SicurezzaConfigPage);
+const sicurezzaRoutes = [sicurezzaElencoRoute, sicurezzaTestRoute, sicurezzaConfigRoute];
+
 const testingRoutes = [testPlanRoute, testCyclesRoute, testCycleRoute, testRunRoute, testConfigRoute, testMigrationRoute];
 
 // DevSecOps: connettore GitHub e profili di pipeline (Configurazione → Integrazioni → GitHub).
@@ -1488,6 +1508,7 @@ export const router = createRouter({
     ...eaRoutes,
     ...continuityRoutes,
     ...testingRoutes,
+    ...sicurezzaRoutes,
     risksRoute,
     crisisRoute,
     ...grcRoutes,

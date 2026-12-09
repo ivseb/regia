@@ -241,7 +241,7 @@ export type Derivation = {
   items?: string[];
   /** Solo per i requisiti: titolo, metodo di verifica e controllo (con metodo «evidence»). */
   title?: string;
-  method?: "manual" | "evidence";
+  method?: "manual" | "evidence" | "pentest" | "audit";
   check?: string;
 };
 export type Threshold = { min: number; outcome: string };

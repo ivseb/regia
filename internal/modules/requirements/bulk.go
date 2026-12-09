@@ -322,7 +322,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	res.Counts["requirements"] = len(reqs)
 	res.Message = i18n.T(lang, "requirements.bulk."+in.Action+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
 	if !in.DryRun && len(res.Done) > 0 {
-		if err := audited(ctx, tx, actor, "requirements.bulk_"+in.Action, "element", el.ID, map[string]any{"done": len(res.Done), "skipped": len(res.Skipped), "note": in.Note}); err != nil {
+		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, map[string]any{"done": len(res.Done), "skipped": len(res.Skipped), "note": in.Note}); err != nil {
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "bulk_"+in.Action, map[string]any{"done": len(res.Done), "skipped": len(res.Skipped)}, nil); err != nil {

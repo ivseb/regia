@@ -145,6 +145,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
         { to: "/rilasci", label: tr("pannelli.rilasci") },
         { to: "/devsecops/ambienti", label: tr("pannelli.ambienti") },
         { to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") },
+        { to: "/sicurezza/test", label: tr("sicurezza.nav.menu"), match: "/sicurezza/test" },
         { to: "/devsecops/metriche", label: tr("shell.nav.metrics") },
       ]
     : [];
@@ -222,6 +223,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           { to: "/configurazione/integrazioni/alm", label: tr("shell.nav.alm") },
           { to: "/configurazione/integrazioni/sonar", label: tr("shell.nav.sonar") },
           { to: "/configurazione/test", label: tr("testing.config.nav") },
+          { to: "/configurazione/sicurezza-test", label: tr("sicurezza.config.nav") },
           { to: "/configurazione/ai", label: tr("ai.nav.settings") },
           { to: "/configurazione/ai/consumo", label: tr("ai.nav.usage") },
         ]

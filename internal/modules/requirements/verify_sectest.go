@@ -411,7 +411,7 @@ func (s *Service) writeSectestVerification(ctx context.Context, tx pgx.Tx, actor
 func (s *Service) bulkVerifiedTrail(ctx context.Context, tx pgx.Tx, actor engine.Actor, t *sectestInfo, res *BulkResult, methods []string) error {
 	payload := map[string]any{"test": t.el.Key, "verified": len(res.Verified), "rejected": len(res.Rejected), "skipped": len(res.Skipped),
 		"requirements": res.Counts["requirements"], "methods": methods}
-	if err := audited(ctx, tx, actor, "requirements.bulk_verified", "element", t.el.ID, payload); err != nil {
+	if err := audited(ctx, tx, actor, "requirement.bulk_verified", "element", t.el.ID, payload); err != nil {
 		return err
 	}
 	if err := engine.AddActivity(ctx, tx, t.el.ID, actor.MemberID, "security_test", "bulk_verified", payload, nil); err != nil {
