@@ -307,6 +307,8 @@ func RuleLabel(kind string) string {
 		return "Test del change"
 	case RuleCodeQuality:
 		return "Qualità del codice"
+	case RuleAcceptance:
+		return "UAT firmato"
 	case RuleCondition:
 		return "Condizione"
 	}
@@ -372,6 +374,8 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 			rs, err = s.ruleTests(ctx, tx, g, r)
 		case RuleCodeQuality:
 			rs, err = s.ruleQuality(ctx, tx, g, r)
+		case RuleAcceptance:
+			rs, err = s.ruleAcceptance(ctx, tx, g, r)
 		case RuleCondition:
 			rs, err = s.ruleCondition(ctx, tx, g, r)
 		}

@@ -105,16 +105,17 @@ const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => (
 
 export type TabKey =
   | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
-  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti";
+  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti" | "tracciabilita";
 export const TAB_KEYS: TabKey[] = [
   "sintesi", "panoramica", "attivita", "dettagli", "analisi", "valutazioni", "requisiti", "piano", "wp", "milestone",
-  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti",
+  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti", "tracciabilita",
 ];
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
 const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
+const TraceabilityTab = lazy(() => import("./test/Accettazione").then((m) => ({ default: m.TraceabilityTab })));
 const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
 // Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story», docs/sviluppo/ai.md).
 const AiStoryProposals = lazy(() => import("./AiStoryProposals").then((m) => ({ default: m.AiStoryProposals })));
@@ -191,6 +192,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   if (ty === "business_request" || d.approvals.length > 0) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
   if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
+  if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("tracciabilita.tab") });
   tabs.push({ key: "allegati", label: t("lavoro.elementpage.tabAttachments") });
   return tabs;
 }
@@ -844,6 +846,12 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           </Suspense>
           <PlanPreview refKey={key} />
         </>
+      );
+    case "tracciabilita":
+      return (
+        <Suspense fallback={<Loading className="text-muted" />}>
+          <TraceabilityTab refKey={key} />
+        </Suspense>
       );
     case "documenti":
       return (

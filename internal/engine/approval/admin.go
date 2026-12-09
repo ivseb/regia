@@ -15,6 +15,7 @@ const (
 	permFinanceWrite = "finance.write"
 	permRiskAdmin    = "risk.admin"
 	permDevsecops    = "devsecops.admin"
+	permTestingAdmin = "testing.admin"
 	permRequirements = "requirements.admin"
 )
 
@@ -43,6 +44,8 @@ func AdminPerm(stage, subject, typeKey string) string {
 		return permRiskAdmin
 	case stage == "@vuln_exception" || stage == "@gate_override" || subject == "vuln_exception" || subject == "gate_override":
 		return permDevsecops
+	case stage == "@test_acceptance" || subject == "test_acceptance":
+		return permTestingAdmin
 	case stage == "@exception":
 		return permRequirements
 	case subject == "kb_document" || typeKey == "page" || subject == "timesheet":

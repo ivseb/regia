@@ -65,14 +65,16 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return s.GetPage(ctx, tx, actor, el.ID)
 	}
+	// Revisori e approvatori non devono poter leggere lo spazio: leggono solo la versione da decidere, attraverso il
+	// passo (PageForApproval). Devono essere persone attive.
 	for _, list := range [][]string{in.Reviewers, in.Approvers} {
 		for _, m := range list {
-			ok, err := memberCanRead(ctx, tx, sp.ID, m)
-			if err != nil {
+			var ok bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, m).Scan(&ok); err != nil {
 				return nil, err
 			}
 			if !ok {
-				return nil, engine.InvalidParams("validation.knowledge.reviewers_space", "reviewers", map[string]any{"space": sp.Key}, "revisori e approvatori devono poter leggere lo spazio %s", sp.Key)
+				return nil, engine.NotFound("reviewers", "", "revisore o approvatore inesistente")
 			}
 		}
 	}

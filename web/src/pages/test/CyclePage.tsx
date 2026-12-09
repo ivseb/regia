@@ -12,6 +12,7 @@ import { Dialog } from "../work-ui";
 import { executedPct, folderPathOf, testingApi, type CycleView } from "../../testingApi";
 import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
+import { AcceptanceBlock, kindName } from "./Accettazione";
 import { RegressionProposals } from "./RegressionProposals";
 import { Markdown } from "../../markdown";
 
@@ -63,6 +64,7 @@ export function CyclePage({ id }: { id: string }) {
           <>
             <CycleFacts d={d} />
             <AccessNote d={d} />
+            <AcceptanceBlock d={d} />
             {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <section className="flex flex-col gap-2" aria-label={t("testing.cycle.items")}>
               <SectionTitle
@@ -166,6 +168,8 @@ function CycleFacts({ d }: { d: CycleView }) {
   const t = useT();
   const rows: [string, React.ReactNode][] = [
     [t("testing.case.application"), d.application ? <Link to="/e/$key" params={{ key: d.application.key }}>{d.application.title}</Link> : "—"],
+    [t("test.kind.label"), kindName(t, d.kind)],
+    [t("test.project.label"), d.project ? <Link to="/e/$key" params={{ key: d.project.key }}>{d.project.key} {d.project.title}</Link> : "—"],
     [t("testing.cycle.version"), d.version || "—"],
     [t("testing.cycle.environment"), d.environment || "—"],
     [

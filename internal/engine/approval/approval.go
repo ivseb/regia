@@ -941,6 +941,8 @@ type InboxItem struct {
 	ApprovalSubject string  `json:"approval_subject"`
 	TimesheetMember *string `json:"timesheet_member"`
 	TimesheetWeek   *string `json:"timesheet_week"`
+	// ElementType: chiave del tipo dell'elemento (project, page…): il portale sceglie dove far firmare.
+	ElementType string `json:"element_type"`
 	// OnBehalfOf: nome di chi l'attore sostituisce, se il passo arriva solo per sostituzione (sostituti.go).
 	OnBehalfOf *string `json:"on_behalf_of" db:"-"`
 }
@@ -968,7 +970,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 		)
 		select st.id, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, ''), rq.stage, rq.amount_cents, rq.requested_at,
 		       coalesce((select b.inline_decision from governance_bodies b where b.tenant_id = st.tenant_id and b.id = st.approver_body_id), true),
-		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD')
+		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD'), coalesce(et.key, '')
 		from mine
 		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
@@ -978,6 +980,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]I
 				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped'))))
 		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
 		where (e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.subject = 'timesheet'
 		order by rq.requested_at

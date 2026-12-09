@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -51,6 +52,10 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			on conflict (tenant_id, key) where key is not null do nothing`, db.NewID(), r.Key, i18n.Name(lang, r.Name), r.Permissions); err != nil {
 			return err
 		}
+	}
+	// Chi firma l'accettazione del business: di partenza il responsabile di business del progetto.
+	if _, err := approval.EnsureStagePolicy(ctx, tx, StageAcceptance, defaultAcceptancePolicy()); err != nil {
+		return err
 	}
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	imp := engine.New()

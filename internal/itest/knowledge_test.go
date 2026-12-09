@@ -305,8 +305,11 @@ func TestKnowledge(t *testing.T) {
 	if rv := ctl["reviewers"].([]any); len(rv) != 1 || rv[0].(map[string]any)["name"] != "Revisore" {
 		t.Fatalf("revisori: %v", ctl["reviewers"])
 	}
-	// In SEC il lettore non vede lo spazio: non può essere revisore di una pagina di SEC.
+	// In SEC il lettore non vede lo spazio, ma può essere revisore di una pagina di SEC: legge solo la versione da
+	// decidere, dal passo (accettazione.go: TestDocumentoControllatoFirmatoSenzaLeggereLoSpazio). Resta fuori chi non esiste.
 	autore.do("PUT", "/api/v1/kb/pages/"+secKey+"/control", map[string]any{"controlled": true, "reviewers": []string{lettore.member},
+		"approvers": []string{approvatore.member}}, http.StatusOK)
+	autore.do("PUT", "/api/v1/kb/pages/"+secKey+"/control", map[string]any{"controlled": true, "reviewers": []string{"00000000-0000-0000-0000-000000000001"},
 		"approvers": []string{approvatore.member}}, http.StatusUnprocessableEntity)
 	polV := int(ctl["page"].(map[string]any)["version"].(float64))
 	save(autore, polKey, ctl["page"].(map[string]any)["body"].(string)+"\n\n## Ambito\nTutti i sistemi del Portale B2B.", "Bozza completa", polV, http.StatusOK)
