@@ -76,7 +76,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
             ))}
           </ul>
         )}
-        <Link to="/change/$numero/certificazione" params={{ numero: c.number }} className="self-start text-[13px]" data-testid="change-certification-link">
+        <Link to="/change/$numero/certificazione" params={{ numero: c.number }} className="self-start text-[13px] text-accent underline" data-testid="change-certification-link">
           {t("change.openCertification")}
         </Link>
       </section>
