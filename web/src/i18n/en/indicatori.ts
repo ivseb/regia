@@ -12,7 +12,6 @@ export default {
   "indicatori.pacchettoAggiunto": { one: "Added {count} indicator.", other: "Added {count} indicators." },
   "indicatori.pacchettoNiente": "The starter pack is already complete.",
   "indicatori.configura": "Configure indicators",
-  "indicatori.monitoraggio": "Go to monitoring",
   "indicatori.riepilogo": "Indicator summary",
   "indicatori.riepilogo.alert": "In alarm",
   "indicatori.riepilogo.warn": "Warning",

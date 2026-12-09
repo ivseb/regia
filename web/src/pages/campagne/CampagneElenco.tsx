@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
+import { PortfolioTabs } from "../portafoglio-ui";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
 import { EmptyState } from "../../emptyState";
@@ -30,7 +31,8 @@ export function CampagnePage() {
           ) : undefined
         }
       />
-      <div className="flex flex-col gap-5 px-4 pb-10 md:px-7">
+      <PortfolioTabs />
+      <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-7">
         <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("campagna.intro")}</p>
         {creating && <NuovaCampagna onDone={() => setCreating(false)} />}
         {q.isLoading && <Loading />}

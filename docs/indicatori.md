@@ -45,7 +45,7 @@ Regia ricalcola gli indicatori ogni ora. Chi amministra può ricalcolarli subito
 
 ## Il monitoraggio per eccezione
 
-La pagina **Monitoraggio** mostra, nell'ordine:
+La scheda **Monitoraggio** del Cruscotto, accanto a **Indicatori**, mostra, nell'ordine:
 1. gli indicatori in allarme o in attenzione;
 2. i progetti fuori tolleranza su tempi, budget, perimetro e qualità, con il motivo;
 3. il confronto tra speso e previsto.

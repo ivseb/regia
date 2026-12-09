@@ -25,7 +25,6 @@ export default {
   "monitoraggio.qualita.high_vulns": "Vulnerabilità alte aperte",
   "monitoraggio.qualita.blocking_defects": "Difetti bloccanti oltre la soglia",
   "monitoraggio.tuttoBene": "Tutto nella tolleranza: niente da guardare oggi.",
-  "monitoraggio.vediIndicatori": "Tutti gli indicatori",
   "monitoraggio.fuoriSoglia": "Indicatori fuori soglia",
   "monitoraggio.fuoriSoglia.n": { one: "{count} fuori soglia", other: "{count} fuori soglia" },
   "monitoraggio.fuoriSoglia.nessuno": "Nessun indicatore fuori soglia",

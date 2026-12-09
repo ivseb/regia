@@ -18,6 +18,7 @@ import { fmtNumber } from "../i18n/format";
 import type { Params } from "../i18n/core";
 import { MyBudget } from "./budget/MyBudget";
 import { FuoriSoglia } from "./indicatori/FuoriSoglia";
+import { DashboardTabs } from "./portafoglio-ui";
 import { crumbs } from "../crumbs";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { phaseTint } from "../tinte";
@@ -43,7 +44,8 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
           </button>
         }
       />
-      <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
+      <DashboardTabs />
+      <div className="flex flex-col gap-6 px-4 pt-5 pb-10 md:px-7">
         <Filters filter={filter} data={d} onChange={setFilter} />
         {editing && layout.data && <PanelEditor panels={layout.data.panels} onDone={() => setEditing(false)} />}
         <ErrorNote error={dash.error ?? layout.error} />

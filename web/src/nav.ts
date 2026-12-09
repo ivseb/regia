@@ -284,12 +284,14 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 
 /** Pagine che escono dal menu: si raggiungono dalle testate delle pagine e da ⌘K. */
 const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo", "/devsecops/metriche"]);
-const PORTFOLIO = ["/cabina", "/governance"];
+const PORTFOLIO = ["/cabina", "/campagne", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
 export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/sviluppo", "/rilasci", "/change/calendario", "/devsecops/ambienti", "/devsecops/vulnerabilita", "/sicurezza/test"];
 export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio", "/scadenze"];
+/** Il cruscotto con il monitoraggio per eccezione e gli indicatori (ondata 5, C15): una voce sola con le schede. */
+export const DASHBOARD_TABS = ["/cruscotto", "/monitoraggio", "/indicatori"];
 
 /**
  * Un gruppo di pagine che nel menu diventa una voce sola. `make` riceve le pagine raggiungibili del
@@ -323,6 +325,7 @@ export function grcOrder(perms: string[]): string[] {
 const GROUPS: Group[] = [
   // Con «Comitati» da sola (voce solo) il Portafoglio resta attivo solo sulle sue schede.
   { of: (to) => PORTFOLIO.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.portfolio"), also: m.map((x) => x.to!) })) },
+  { of: (to) => DASHBOARD_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DASHBOARD_TABS), label: tr("shell.nav.dashboard"), also: DASHBOARD_TABS })) },
   { of: (to) => FINANCE.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.financeBudget"), also: FINANCE })) },
   // DevSecOps: i cinque pannelli sono schede (Da decidere, Sviluppo, Rilasci, Ambienti, Vulnerabilità); la voce ha il nome della sezione,
   // quindi la testata stessa è il collegamento (shell.tsx).

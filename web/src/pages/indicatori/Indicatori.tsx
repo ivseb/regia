@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { indicatoriApi, type Indicator } from "../../indicatoriApi";
 import { PageHeader } from "../../shell";
+import { DashboardTabs } from "../portafoglio-ui";
 import { ErrorNote, Loading, useInvioUnico } from "../../ui";
 import { EmptyState } from "../../emptyState";
 import { fmtDateTime } from "../../i18n/format";
@@ -31,19 +32,15 @@ export function IndicatoriPage() {
         path={t("indicatori.path")}
         title={t("indicatori.title")}
         actions={
-          <>
-            <Link to="/monitoraggio" className="btn no-underline">
-              {t("indicatori.monitoraggio")}
+          canConfigure ? (
+            <Link to="/configurazione/indicatori" className="btn no-underline" data-testid="configura-indicatori">
+              {t("indicatori.configura")}
             </Link>
-            {canConfigure && (
-              <Link to="/configurazione/indicatori" className="btn no-underline" data-testid="configura-indicatori">
-                {t("indicatori.configura")}
-              </Link>
-            )}
-          </>
+          ) : undefined
         }
       />
-      <div className="flex flex-col gap-5 px-4 pb-12 md:px-7">
+      <DashboardTabs />
+      <div className="flex flex-col gap-5 px-4 pt-5 pb-12 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("indicatori.intro")}</p>
         {list.isLoading && <Loading />}
         <ErrorNote error={list.error ?? starter.error} />

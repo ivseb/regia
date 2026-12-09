@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { indicatoriApi, type MonitoredProject } from "../../indicatoriApi";
 import { PageHeader } from "../../shell";
+import { DashboardTabs } from "../portafoglio-ui";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
@@ -19,13 +20,9 @@ export function MonitoraggioPage() {
       <PageHeader
         path={t("monitoraggio.path")}
         title={t("monitoraggio.title")}
-        actions={
-          <Link to="/indicatori" className="btn no-underline">
-            {t("monitoraggio.vediIndicatori")}
-          </Link>
-        }
       />
-      <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
+      <DashboardTabs />
+      <div className="flex flex-col gap-6 px-4 pt-5 pb-12 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("monitoraggio.intro")}</p>
         {q.isLoading && <Loading />}
         <ErrorNote error={q.error} />

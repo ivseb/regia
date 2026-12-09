@@ -12,7 +12,6 @@ export default {
   "indicatori.pacchettoAggiunto": { one: "Aggiunto {count} indicatore.", other: "Aggiunti {count} indicatori." },
   "indicatori.pacchettoNiente": "Il pacchetto di partenza è già tutto presente.",
   "indicatori.configura": "Configura gli indicatori",
-  "indicatori.monitoraggio": "Vai al monitoraggio",
   "indicatori.riepilogo": "Riepilogo degli indicatori",
   "indicatori.riepilogo.alert": "In allarme",
   "indicatori.riepilogo.warn": "In attenzione",

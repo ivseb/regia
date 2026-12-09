@@ -17,7 +17,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   for (const name of ["Portafoglio", "Finanza e budget", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
-  for (const name of ["Graduatoria", "Cabina di portafoglio", "Persone e accessi", "Webhook", "Nuova richiesta", "Nuovo progetto", "Metriche di consegna", "Vulnerabilità", "Conformità", "Privacy (DPO)", "Spazio dell'auditor"]) {
+  for (const name of ["Campagne", "Monitoraggio", "Indicatori", "Graduatoria", "Cabina di portafoglio", "Persone e accessi", "Webhook", "Nuova richiesta", "Nuovo progetto", "Metriche di consegna", "Vulnerabilità", "Conformità", "Privacy (DPO)", "Spazio dell'auditor"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
   }
   // Le azioni sono nella testata delle pagine.
@@ -28,16 +28,27 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await page.goto("/progetti");
   await expect(main.getByRole("link", { name: "Nuovo progetto" })).toBeVisible();
 
-  // Portafoglio: due schede (Portafoglio e Comitati); la voce resta attiva su ognuna e il titolo è quello della scheda.
+  // Portafoglio: tre schede (Portafoglio, Campagne e Comitati); la voce resta attiva su ognuna e il titolo è quello della scheda.
   await nav.getByRole("link", { name: "Portafoglio", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Portafoglio" });
-  await expect(tabs.getByRole("link")).toHaveCount(2);
+  await expect(tabs.getByRole("link")).toHaveText(["Portafoglio", "Campagne", "Comitati"]);
+  await tabs.getByRole("link", { name: "Campagne", exact: true }).click();
+  await expect(page).toHaveURL(/\/campagne$/);
+  await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
   await tabs.getByRole("link", { name: "Comitati", exact: true }).click();
   await expect(page).toHaveURL(/\/governance$/);
   await tabs.getByRole("link", { name: "Portafoglio", exact: true }).click();
   await expect(page).toHaveURL(/\/cabina$/);
   await expect(page.getByRole("heading", { name: "Portafoglio", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Cruscotto: con il monitoraggio per eccezione e gli indicatori come schede.
+  await nav.getByRole("link", { name: "Cruscotto", exact: true }).click();
+  const cru = page.getByRole("navigation", { name: "Cruscotto" });
+  await expect(cru.getByRole("link")).toHaveText(["Cruscotto", "Monitoraggio", "Indicatori"]);
+  await cru.getByRole("link", { name: "Indicatori", exact: true }).click();
+  await expect(page).toHaveURL(/\/indicatori$/);
+  await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Finanza e budget: due schede.
   await nav.getByRole("link", { name: "Finanza e budget", exact: true }).click();

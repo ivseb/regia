@@ -12,7 +12,7 @@ Ogni anno il business propone le sue iniziative, che si mettono a punto, si stim
 
 La campagna non chiede dati nuovi. Usa le richieste, la graduatoria e il plafond dell'esercizio che Regia ha già.
 
-Si trova in **Demand → Campagne**. La crea e la gestisce chi ha il permesso di amministrare il portafoglio.
+Si trova in **Portafoglio → Campagne**, la scheda tra Portafoglio e Comitati. La crea e la gestisce chi ha il permesso di amministrare il portafoglio.
 
 ## Fasi e scadenze
 

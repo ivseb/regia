@@ -1,11 +1,11 @@
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
-// Portafoglio e Governance; «Finanza e budget» con Finanza e Budget; «DevSecOps» con i suoi cinque
+// Portafoglio, Campagne e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza e budget» con Finanza e Budget; «DevSecOps» con i suoi cinque
 // pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
 import { Link, useRouterState } from "@tanstack/react-router";
-import { DEVSECOPS_TABS, GRC_TABS, navPages, type NavItem } from "../nav";
+import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, navPages, type NavItem } from "../nav";
 import { useMe } from "../shell";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
@@ -43,10 +43,16 @@ function PageTabs({ paths, label, labels = {} }: { paths: string[]; label: strin
   );
 }
 
-/** Schede del portafoglio: Portafoglio e Comitati. */
+/** Schede del portafoglio: Portafoglio, Campagne (la campagna annuale di demand) e Comitati. */
 export function PortfolioTabs() {
   const t = useT();
-  return <PageTabs paths={["/cabina", "/governance"]} label={t("shell.menu.portfolio")} labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("accordatura.b.tab.committees") }} />;
+  return <PageTabs paths={["/cabina", "/campagne", "/governance"]} label={t("shell.menu.portfolio")} labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("accordatura.b.tab.committees") }} />;
+}
+
+/** Schede del cruscotto: Cruscotto, Monitoraggio per eccezione e Indicatori. */
+export function DashboardTabs() {
+  const t = useT();
+  return <PageTabs paths={DASHBOARD_TABS} label={t("shell.nav.dashboard")} />;
 }
 
 /** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */

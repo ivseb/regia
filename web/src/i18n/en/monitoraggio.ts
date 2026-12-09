@@ -25,7 +25,6 @@ export default {
   "monitoraggio.qualita.high_vulns": "Open high vulnerabilities",
   "monitoraggio.qualita.blocking_defects": "Blocking defects over the threshold",
   "monitoraggio.tuttoBene": "Everything within tolerance: nothing to look at today.",
-  "monitoraggio.vediIndicatori": "All indicators",
   "monitoraggio.fuoriSoglia": "Indicators out of threshold",
   "monitoraggio.fuoriSoglia.n": { one: "{count} out of threshold", other: "{count} out of threshold" },
   "monitoraggio.fuoriSoglia.nessuno": "No indicator out of threshold",
