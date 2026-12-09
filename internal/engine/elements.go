@@ -486,6 +486,9 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 
 // withRuleAudit aggiunge all'audit di una modifica la regola che l'ha fatta, se c'è.
 func withRuleAudit(ctx context.Context, p map[string]any) map[string]any {
+	if o := originOf(ctx); o != "" {
+		p["origin"] = o
+	}
 	if run, ok := RunOf(ctx); ok {
 		p["rule"] = run.Rule.Key
 		p["rule_version"] = run.Version

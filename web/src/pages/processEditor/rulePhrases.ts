@@ -1,7 +1,7 @@
 // Frasi delle regole «Quando… allora…» (docs/sviluppo/regole-frase.md): funzioni pure, senza
 // React, provate con `pnpm test`. L'editor (RuleSentence.tsx) le usa per l'elenco e per i menu.
 // Gli eventi sono quelli del motore (internal/engine/automation.go): create, enter:<fase>,
-// exit:<fase>, change:<campo>, at:<data>:<±giorni>, every:day, every:week:<1-7>.
+// exit:<fase>, change:<campo>, review:<tipo di valutazione>, at:<data>:<±giorni>, every:day, every:week:<1-7>.
 import type { ActionSchema, FactInfo, NamedKey, Rule, RuleAction } from "../../api";
 import type { tr } from "../../i18n/core.ts";
 import { describeCondition, splitOn } from "./model.ts";
@@ -30,6 +30,8 @@ export type Names = {
   types?: NamedKey[];
   relations?: NamedKey[];
   spaces?: NamedKey[];
+  /** Tipi di valutazione (per l'evento «si conclude la valutazione»). */
+  reviewTypes?: NamedKey[];
 };
 
 // ---------------------------------------------------------------------------
@@ -39,6 +41,8 @@ export type RuleEvent =
   | { kind: "create" }
   | { kind: "enter" | "exit"; phase: string }
   | { kind: "change"; field: string }
+  /** Si conclude una valutazione: review è la chiave del tipo, «*» per qualunque. */
+  | { kind: "review"; review: string }
   | { kind: "at"; date: string; offset: number }
   /** weekday 0 = ogni giorno, 1-7 = lunedì…domenica. */
   | { kind: "every"; weekday: number }
@@ -63,6 +67,9 @@ export function parseEvent(on: string): RuleEvent {
       return { kind, phase: splitOn(raw)[1] };
     case "change":
       if (KEY_RE.test(rest)) return { kind, field: rest };
+      break;
+    case "review":
+      if (rest === "*" || KEY_RE.test(rest)) return { kind, review: rest };
       break;
     case "at": {
       const j = rest.lastIndexOf(":");
@@ -93,6 +100,8 @@ export function formatEvent(ev: RuleEvent): string {
       return `${ev.kind}:${ev.phase}`;
     case "change":
       return `change:${ev.field}`;
+    case "review":
+      return `review:${ev.review}`;
     case "at":
       return `at:${ev.date}:${ev.offset}`;
     case "every":
@@ -146,6 +155,10 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
       return t("configurazione.regole.evento.exit", { phase: ev.phase });
     case "change":
       return t("configurazione.regole.evento.change", { field: fieldName(t, ev.field, names) });
+    case "review":
+      return ev.review === "*"
+        ? t("configurazione.regole.evento.valutazioneQualsiasi")
+        : t("configurazione.regole.evento.valutazione", { review: names.reviewTypes?.find((x) => x.key === ev.review)?.name ?? ev.review });
     case "at": {
       const date = dateName(t, ev.date, names);
       if (ev.offset < 0) return t("configurazione.regole.evento.atPrima", { count: -ev.offset, date });

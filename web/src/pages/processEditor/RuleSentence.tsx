@@ -93,16 +93,17 @@ export function RuleSentence({
 }) {
   const t = useT();
   const eventId = useId();
-  const names = metaNames(meta);
+  const names = { ...metaNames(meta), reviewTypes: refs.reviewTypes };
   const kinds = SENTENCE_ACTIONS.filter((k) => meta.actions.some((s) => s.kind === k));
   const ev = parseEvent(rule.on);
   // Il menu dell'evento sceglie il genere; i dettagli (campo, giorni, data, giorno della settimana) stanno accanto.
-  const choice = ev.kind === "change" ? "change" : ev.kind === "at" ? "at" : ev.kind === "every" ? (ev.weekday ? "every:week" : "every:day") : rule.on;
-  const known = ev.kind === "create" || ev.kind === "change" || ev.kind === "at" || ev.kind === "every" || def.phases.some((p) => rule.on === `enter:${p.name}` || rule.on === `exit:${p.name}`);
+  const choice = ev.kind === "change" ? "change" : ev.kind === "review" ? "review" : ev.kind === "at" ? "at" : ev.kind === "every" ? (ev.weekday ? "every:week" : "every:day") : rule.on;
+  const known = ev.kind === "create" || ev.kind === "change" || ev.kind === "review" || ev.kind === "at" || ev.kind === "every" || def.phases.some((p) => rule.on === `enter:${p.name}` || rule.on === `exit:${p.name}`);
   const setOn = (on: string) => setRule((x) => (x.on = on), "on");
   const choose = (v: string) => {
     if (v === choice) return;
     if (v === "change") setOn(formatEvent({ kind: "change", field: meta.fields?.[0]?.key ?? "titolo" }));
+    else if (v === "review") setOn(formatEvent({ kind: "review", review: "*" }));
     else if (v === "at") setOn(formatEvent({ kind: "at", date: meta.dates?.[0]?.key ?? "scadenza", offset: -7 }));
     else if (v === "every:week") setOn("every:week:1");
     else setOn(v);
@@ -114,6 +115,7 @@ export function RuleSentence({
         <Select id={eventId} aria-label={t("configurazione.regole.evento.label")} className="field" value={choice} onChange={(e) => choose(e.target.value)}>
           <option value="create">{t("configurazione.regole.evento.create")}</option>
           <option value="change">{t("configurazione.regole.evento.sceltaChange")}</option>
+          <option value="review">{t("configurazione.regole.evento.sceltaValutazione")}</option>
           {!known && <option value={rule.on}>{eventPhrase(t, rule.on, names)}</option>}
           <optgroup label={t("configurazione.regole.evento.gruppoEnter")}>
             {def.phases.map((p) => (
@@ -135,7 +137,7 @@ export function RuleSentence({
             <option value="every:week">{t("configurazione.regole.evento.sceltaEveryWeek")}</option>
           </optgroup>
         </Select>
-        <EventDetails ev={ev} meta={meta} setOn={setOn} />
+        <EventDetails ev={ev} meta={meta} refs={refs} setOn={setOn} />
         {(ev.kind === "at" || ev.kind === "every") && <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.evento.tempoHint")}</p>}
       </Part>
 
@@ -192,8 +194,22 @@ export function RuleSentence({
 }
 
 /** I dettagli dell'evento: il campo che cambia, i giorni prima o dopo una data, il giorno della settimana. */
-function EventDetails({ ev, meta, setOn }: { ev: RuleEvent; meta: ProcessMeta; setOn: (on: string) => void }) {
+function EventDetails({ ev, meta, refs, setOn }: { ev: RuleEvent; meta: ProcessMeta; refs: RuleRefs; setOn: (on: string) => void }) {
   const t = useT();
+  if (ev.kind === "review") {
+    const unknown = ev.review !== "*" && !refs.reviewTypes.some((x) => x.key === ev.review);
+    return (
+      <Select aria-label={t("configurazione.regole.evento.tipoValutazione")} className="field" value={ev.review} onChange={(e) => setOn(formatEvent({ kind: "review", review: e.target.value }))}>
+        <option value="*">{t("configurazione.regole.evento.valutazioneOgni")}</option>
+        {unknown && <option value={ev.review}>{ev.review}</option>}
+        {refs.reviewTypes.map((x) => (
+          <option key={x.key} value={x.key}>
+            {x.name}
+          </option>
+        ))}
+      </Select>
+    );
+  }
   if (ev.kind === "change") {
     const fields = meta.fields ?? [];
     const unknown = ev.field !== "titolo" && !fields.some((f) => f.key === ev.field);

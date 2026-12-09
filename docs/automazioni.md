@@ -21,11 +21,13 @@ Menu **Processi** → apri un processo → sezione delle regole. La regola si co
 | l'elemento nasce | «quando nasce una richiesta» |
 | entra in una fase o ne esce | «quando entra in Approvazione» |
 | cambia un campo | «quando cambia il campo Priorità» |
+| si conclude una valutazione | «quando si conclude la valutazione Dimensione» |
 | qualche giorno prima o dopo una data | «mancano 30 giorni a Scadenza» |
 | ogni giorno | «ogni giorno» |
 | ogni settimana | «ogni lunedì» |
 
 - **Cambio di campo:** scatta solo se il valore cambia davvero, non se viene riscritto uguale. Nella condizione puoi usare anche il valore di prima: per esempio «priorità prima: bassa» e «priorità: alta».
+- **Valutazione conclusa:** `review:<tipo>` per un tipo di valutazione, `review:*` per qualunque. La regola sta nel processo della richiesta o del progetto valutato e scatta dopo che la valutazione ha scritto i suoi campi di uscita, quindi nella condizione puoi già usare il campo appena scritto («dimensione: Grande»). In più ci sono i fatti `valutazione.esito`, `valutazione.polarita` (positive, conditional, negative), `valutazione.punteggio` e `valutazione.percentuale` (se il questionario ha un punteggio). Esempio: «quando si conclude la valutazione Dimensione, solo se dimensione è Grande, apri la valutazione della Design Authority». Il tipo di valutazione deve esistere; l'anteprima conta gli elementi su cui la condizione è vera oggi.
 - **Date:** la scadenza, la data d'inizio, i campi data del tipo e le date che i moduli mettono a disposizione, come la prossima scadenza delle evidenze di un controllo.
 - **Regole a tempo e periodiche:** girano una volta al giorno, una sola volta per elemento e per data. Riguardano gli elementi aperti, non in bozza e non chiusi.
 

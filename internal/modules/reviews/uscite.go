@@ -1,0 +1,317 @@
+package reviews
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Campi di uscita: alla conclusione di una valutazione l'esito (o il punteggio, o una risposta)
+// si scrive da solo in un campo della richiesta, del progetto o del work package, e fa scattare
+// le regole «review:<tipo>» del processo. Così nessuno copia a mano l'esito di una valutazione
+// «Dimensione» nel campo dimensione del progetto.
+
+// OutputField è una voce dei campi di uscita di un tipo di valutazione.
+type OutputField struct {
+	// Source: outcome (la chiave dell'esito), score (punti), percent (percentuale) oppure
+	// answer:<chiave della domanda>.
+	Source string `json:"source"`
+	// Field: la chiave del campo da scrivere.
+	Field string `json:"field"`
+	// Map traduce il valore di partenza nell'opzione del campo. Per score e percent su un campo a
+	// scelta le chiavi sono i minimi numerici di ogni fascia («0», «40», «70»): vale la fascia più
+	// alta raggiunta. Su un campo numerico score e percent si scrivono come numero, senza map.
+	Map map[string]string `json:"map,omitempty"`
+}
+
+const answerPrefix = "answer:"
+
+// outputTypes: i tipi d'elemento su cui un tipo di valutazione di quell'ambito può scrivere,
+// nell'ordine in cui si cerca il campo (prima la richiesta o il progetto, poi l'impatto o il
+// work package: quello della valutazione).
+func outputTypes(scope string) []string {
+	switch scope {
+	case ScopeRequest:
+		return []string{RequestType}
+	case ScopeImpact:
+		return []string{RequestType, ImpactType}
+	case ScopeProject:
+		return []string{ProjectType}
+	case ScopeWorkPackage:
+		return []string{ProjectType, WorkPackageType}
+	}
+	return nil
+}
+
+// isNumericField dice se il campo accetta un numero.
+func isNumericField(c engine.FieldChoice) bool {
+	return !c.Multi && (c.DataType == "integer" || c.DataType == "decimal")
+}
+
+// validateOutputs controlla i campi di uscita di un tipo: il campo deve esistere sul tipo
+// d'elemento dell'ambito e i valori mappati devono essere opzioni valide.
+func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope string, outcomes []Outcome, outs []OutputField) error {
+	if len(outs) > 20 {
+		return engine.InvalidCode("validation.reviews.output_too_many", "output_fields", "troppi campi di uscita (massimo 20)")
+	}
+	if len(outs) == 0 {
+		return nil
+	}
+	fields := map[string]engine.FieldChoice{}
+	for _, tk := range outputTypes(scope) {
+		m, err := s.eng.FieldChoices(ctx, tx, tk)
+		if err != nil {
+			return err
+		}
+		for k, c := range m {
+			if _, ok := fields[k]; !ok {
+				fields[k] = c
+			}
+		}
+	}
+	oks := map[string]bool{}
+	for _, o := range outcomes {
+		oks[o.Key] = true
+	}
+	seen := map[string]bool{}
+	for i, o := range outs {
+		path := fmt.Sprintf("output_fields[%d]", i)
+		c, ok := fields[o.Field]
+		if !ok {
+			return engine.InvalidParams("validation.reviews.output_field_unknown", path+".field", map[string]any{"field": o.Field},
+				"il campo %q non è di un elemento a cui si applica questa valutazione", o.Field)
+		}
+		if seen[o.Field] {
+			return engine.InvalidParams("validation.reviews.output_field_repeated", path+".field", map[string]any{"field": c.Name},
+				"il campo %q è scritto da due voci", c.Name)
+		}
+		seen[o.Field] = true
+		src := o.Source
+		switch {
+		case src == "outcome", src == "score", src == "percent":
+		case strings.HasPrefix(src, answerPrefix) && keyRe.MatchString(strings.TrimPrefix(src, answerPrefix)):
+		default:
+			return engine.InvalidCode("validation.reviews.output_source_invalid", path+".source", "origine non ammessa (esito, punteggio, percentuale o una risposta)")
+		}
+		numeric := src == "score" || src == "percent"
+		switch {
+		case numeric && isNumericField(c) && len(o.Map) == 0:
+			continue
+		case numeric && len(c.Options) == 0:
+			return engine.InvalidParams("validation.reviews.output_numeric", path+".field", map[string]any{"field": c.Name},
+				"il punteggio si scrive in un campo numerico o in un campo a scelta con le fasce: «%s» non lo è", c.Name)
+		case len(c.Options) == 0 && len(o.Map) > 0:
+			return engine.InvalidParams("validation.reviews.output_no_options", path+".map", map[string]any{"field": c.Name},
+				"il campo %q non ha opzioni: togli la traduzione", c.Name)
+		case len(c.Options) > 0 && len(o.Map) == 0:
+			return engine.InvalidParams("validation.reviews.output_map_required", path+".map", map[string]any{"field": c.Name},
+				"il campo %q è a scelta: indica quale opzione scrivere", c.Name)
+		}
+		for from, to := range o.Map {
+			if len(c.Options) > 0 && !slices.ContainsFunc(c.Options, func(x string) bool { return strings.EqualFold(x, to) }) {
+				return engine.InvalidParams("validation.reviews.output_option_unknown", path+".map", map[string]any{"field": c.Name, "option": to},
+					"%q non è un'opzione del campo %q", to, c.Name)
+			}
+			switch {
+			case src == "outcome" && !oks[from]:
+				return engine.InvalidParams("validation.reviews.output_outcome_unknown", path+".map", map[string]any{"outcome": from},
+					"l'esito %q non è tra quelli del tipo", from)
+			case numeric:
+				if _, err := strconv.ParseFloat(from, 64); err != nil {
+					return engine.InvalidParams("validation.reviews.output_band_invalid", path+".map", map[string]any{"band": from},
+						"la fascia %q deve essere un numero (il minimo della fascia)", from)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// outputValues calcola i valori da scrivere alla conclusione, per campo. Le voci senza un valore
+// (nessuna risposta, esito non tradotto, nessun punteggio) non scrivono nulla.
+func outputValues(outs []OutputField, o *Outcome, ev *Evaluation, answers map[string]any, choices map[string]engine.FieldChoice) map[string]any {
+	vals := map[string]any{}
+	for _, f := range outs {
+		c := choices[f.Field]
+		var raw string
+		switch {
+		case f.Source == "outcome":
+			raw = o.Key
+			if len(f.Map) == 0 {
+				vals[f.Field] = o.Label
+				continue
+			}
+		case f.Source == "score" || f.Source == "percent":
+			if ev == nil || !ev.Scored {
+				continue
+			}
+			n := ev.Score
+			if f.Source == "percent" {
+				n = ev.Percent
+			}
+			if len(f.Map) == 0 {
+				vals[f.Field] = n
+				continue
+			}
+			if band, ok := bandOf(f.Map, n); ok {
+				vals[f.Field] = optionValue(c, band)
+			}
+			continue
+		case strings.HasPrefix(f.Source, answerPrefix):
+			key := strings.TrimPrefix(f.Source, answerPrefix)
+			v, ok := answers[key]
+			if !ok || v == nil || (ev != nil && !ev.Visible[key]) {
+				continue
+			}
+			raw = answerText(v)
+			if len(f.Map) == 0 {
+				vals[f.Field] = v
+				continue
+			}
+		}
+		if to, ok := f.Map[raw]; ok {
+			vals[f.Field] = optionValue(c, to)
+		}
+	}
+	return vals
+}
+
+// optionValue adatta l'opzione al campo: un campo a più valori vuole un elenco.
+func optionValue(c engine.FieldChoice, v string) any {
+	if c.Multi {
+		return []any{v}
+	}
+	return v
+}
+
+// answerText è la risposta come testo, per cercarla nella traduzione.
+func answerText(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case bool:
+		return strconv.FormatBool(x)
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	case []any:
+		if len(x) == 1 {
+			return answerText(x[0])
+		}
+	}
+	return fmt.Sprint(v)
+}
+
+// bandOf sceglie la fascia: la chiave numerica più alta che non supera il valore.
+func bandOf(m map[string]string, n float64) (string, bool) {
+	type band struct {
+		min float64
+		to  string
+	}
+	var bs []band
+	for k, to := range m {
+		if f, err := strconv.ParseFloat(k, 64); err == nil {
+			bs = append(bs, band{f, to})
+		}
+	}
+	sort.Slice(bs, func(i, j int) bool { return bs[i].min > bs[j].min })
+	for _, b := range bs {
+		if n >= b.min {
+			return b.to, true
+		}
+	}
+	return "", false
+}
+
+// writeOutputs scrive i campi di uscita sull'elemento della valutazione (il work package o
+// l'impatto se il campo è suo, altrimenti la richiesta o il progetto) e fa scattare le regole
+// «review:<tipo>» del processo della richiesta o del progetto. Dopo il passaggio di sistema
+// della valutazione.
+func (s *Service) writeOutputs(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, o *Outcome, proposed string) error {
+	var raw []byte
+	if err := tx.QueryRow(ctx, `select output_fields from review_types where id = $1`, r.TypeID).Scan(&raw); err != nil {
+		return err
+	}
+	var outs []OutputField
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &outs); err != nil {
+			return err
+		}
+	}
+	ev, _, err := s.evaluate(ctx, tx, r)
+	if err != nil {
+		return err
+	}
+	if len(outs) > 0 {
+		mainType, subType := RequestType, ImpactType
+		if r.OnProject {
+			mainType, subType = ProjectType, WorkPackageType
+		}
+		mainFields, err := s.eng.FieldChoices(ctx, tx, mainType)
+		if err != nil {
+			return err
+		}
+		subFields := map[string]engine.FieldChoice{}
+		if r.ImpactID != nil {
+			if subFields, err = s.eng.FieldChoices(ctx, tx, subType); err != nil {
+				return err
+			}
+		}
+		choices := map[string]engine.FieldChoice{}
+		forMain, forSub := []OutputField{}, []OutputField{}
+		for _, f := range outs {
+			if c, ok := mainFields[f.Field]; ok {
+				choices[f.Field] = c
+				forMain = append(forMain, f)
+			} else if c, ok := subFields[f.Field]; ok {
+				choices[f.Field] = c
+				forSub = append(forSub, f)
+			}
+		}
+		answers := r.answerValues()
+		origin := "valutazione " + r.Key
+		for _, t := range []struct {
+			id   string
+			outs []OutputField
+		}{{r.RequestID, forMain}, {deref(r.ImpactID), forSub}} {
+			if t.id == "" || len(t.outs) == 0 {
+				continue
+			}
+			vals := outputValues(t.outs, o, ev, answers, choices)
+			changed, err := s.eng.SetFieldsBySystem(ctx, tx, actor, t.id, vals, origin)
+			if err != nil {
+				return err
+			}
+			if len(changed) > 0 {
+				names := make([]string, len(changed))
+				for i, k := range changed {
+					names[i] = choices[k].Name
+				}
+				if err := engine.AddActivity(ctx, tx, t.id, actor.MemberID, "review", "fields_written",
+					map[string]any{"review": r.Key, "type": r.TypeName, "fields": names}, nil); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	// Le regole «review:<tipo>» e «review:*» del processo della richiesta o del progetto.
+	facts := engine.Facts{}
+	facts.Set("valutazione.tipo", r.TypeKey, r.TypeName)
+	facts.Set("valutazione.esito", o.Key, o.Label)
+	facts.Set("valutazione.polarita", o.Polarity)
+	if proposed != "" {
+		facts.Set("valutazione.proposto", proposed)
+	}
+	if ev != nil && ev.Scored {
+		facts.Set("valutazione.punteggio", ev.Score)
+		facts.Set("valutazione.percentuale", ev.Percent)
+	}
+	return s.eng.RunEvent(ctx, tx, actor, r.RequestID, []string{"review:" + r.TypeKey, "review:*"}, facts)
+}

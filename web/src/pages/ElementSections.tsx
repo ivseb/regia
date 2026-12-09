@@ -535,6 +535,7 @@ export function describe(
       if (field === "opened") return h("reviewOpened", { what, team: s(added?.team) }) + (added?.rule ? h("withRule") : "");
       if (field === "decided") return h("reviewDecided", { what, outcome: s(added?.outcome) });
       if (field === "cancelled") return h("reviewCancelled", { what });
+      if (field === "fields_written") return h("reviewFieldsWritten", { what, fields: ((added?.fields as string[] | undefined) ?? []).join(", ") });
       return h("review", { what });
     }
     case "answers":

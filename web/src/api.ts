@@ -1470,6 +1470,8 @@ export type ReviewTeam = {
 };
 /** Ambito di un tipo di valutazione: la richiesta o ogni impatto, il progetto o ogni work package. */
 export type ReviewScope = "request" | "impact" | "project" | "work_package";
+/** Una voce dei campi di uscita: da dove si prende il valore, in quale campo si scrive, come si traduce. */
+export type ReviewOutputField = { source: string; field: string; map?: Record<string, string> };
 export type ReviewType = {
   id: string;
   key: string;
@@ -1485,6 +1487,8 @@ export type ReviewType = {
   outcomes: ReviewOutcome[];
   deciders: "team" | "lead";
   owner_roles: string[];
+  /** Cosa scrive la valutazione sull'elemento quando si conclude (internal/modules/reviews/uscite.go). */
+  output_fields: ReviewOutputField[];
   archived: boolean;
   /** La persona può modificare questo tipo (permesso, responsabile dell'area o del team). */
   can_edit?: boolean;
@@ -1686,6 +1690,7 @@ export type ReviewTypeInput = Partial<{
   outcomes: ReviewOutcome[];
   deciders: string;
   owner_roles: string[];
+  output_fields: ReviewOutputField[];
   archived: boolean;
 }>;
 

@@ -24,11 +24,11 @@ const names: Names = {
 };
 
 test("gli eventi si leggono e tornano uguali", () => {
-  for (const on of ["create", "enter:Valutazione", "exit:Bozza", "change:priorita", "change:titolo", "at:scadenza:-30", "at:campo.fine:7", "at:scadenza:0", "every:day", "every:week:7"]) {
+  for (const on of ["create", "enter:Valutazione", "exit:Bozza", "change:priorita", "change:titolo", "at:scadenza:-30", "at:campo.fine:7", "at:scadenza:0", "every:day", "every:week:7", "review:dimensione", "review:*"]) {
     assert.equal(formatEvent(parseEvent(on)), on, on);
   }
   assert.deepEqual(parseEvent("at:campo.fine:+7"), { kind: "at", date: "campo.fine", offset: 7 });
-  for (const bad of ["at:scadenza", "at:scadenza:x", "at:scadenza:4000", "every:week:8", "every:month", "change:", "change:Bad Key", "boh"]) {
+  for (const bad of ["at:scadenza", "at:scadenza:x", "at:scadenza:4000", "every:week:8", "every:month", "change:", "change:Bad Key", "review:", "review:Bad Key", "boh"]) {
     assert.equal(parseEvent(bad).kind, "unknown", bad);
   }
   assert.ok(isTimed("at:scadenza:-30") && isTimed("every:day") && isTimed("every:week:1"));
@@ -43,6 +43,8 @@ test("eventi e regole in italiano", async () => {
   assert.equal(eventPhrase(tr, "at:scadenza:-1", names), "manca 1 giorno a «Scadenza»");
   assert.equal(eventPhrase(tr, "at:campo.fine:7", names), "sono passati 7 giorni da «Fine»");
   assert.equal(eventPhrase(tr, "at:scadenza:0", names), "è il giorno di «Scadenza»");
+  assert.equal(eventPhrase(tr, "review:dimensione", { reviewTypes: [{ key: "dimensione", name: "Dimensione" }] }), "si conclude la valutazione «Dimensione»");
+  assert.equal(eventPhrase(tr, "review:*"), "si conclude una valutazione qualunque");
   assert.equal(eventPhrase(tr, "every:day"), "ogni giorno");
   assert.equal(eventPhrase(tr, "every:week:1"), "ogni lunedì");
   // Un evento sconosciuto resta com'è.
