@@ -70,6 +70,13 @@
         "description": "Ferma in attesa di una decisione o di una risorsa."
       },
       {
+        "name": "Da ridecidere",
+        "category": "in_progress",
+        "color": "#B45309",
+        "off_path": true,
+        "description": "Il progetto ha detto che così non si può: il business sceglie se proseguire con un'alternativa, chiedere una variazione o chiudere."
+      },
+      {
         "name": "Respinta",
         "category": "cancelled",
         "color": "#B91C1C",
@@ -327,6 +334,45 @@
           "pmo"
         ],
         "comment_required": true
+      },
+      {
+        "from": [
+          "Pianificazione",
+          "In esecuzione"
+        ],
+        "to": "Da ridecidere",
+        "system": true
+      },
+      {
+        "from": [
+          "Da ridecidere"
+        ],
+        "to": "Pianificazione",
+        "system": true
+      },
+      {
+        "from": [
+          "Da ridecidere"
+        ],
+        "to": "In esecuzione",
+        "system": true
+      },
+      {
+        "from": [
+          "Da ridecidere"
+        ],
+        "to": "Approvazione",
+        "system": true,
+        "approval": "stage_gate"
+      },
+      {
+        "from": [
+          "Da ridecidere",
+          "Pianificazione",
+          "In esecuzione"
+        ],
+        "to": "Respinta",
+        "system": true
       }
     ],
     "rules": [

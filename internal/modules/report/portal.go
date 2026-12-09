@@ -91,6 +91,7 @@ var defaultPhaseTexts = map[string]string{
 	"In esecuzione":    "I team ci stanno lavorando.",
 	"Chiusa":           "È stata completata e chiusa.",
 	"Sospesa":          "È ferma in attesa di una decisione o di una risorsa. Ti avviseremo quando riparte.",
+	"Da ridecidere":    "Chi lavora al progetto ha detto che così non si può fare. Qui sotto trovi il motivo e le alternative: scegli come andare avanti.",
 	"Respinta":         "Non è stata approvata. Il perché, se chi ha deciso l'ha scritto, è nella pagina della richiesta.",
 	"Ritirata":         "È stata ritirata.",
 	// Modello «Demand snello, valutazioni nel progetto».
