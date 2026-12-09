@@ -7,9 +7,8 @@ import (
 	"time"
 )
 
-// Il calendario dei change: blocchi (condivisi e di regola), sedute del CAB e dei CAB ristretti, change con
-// finestra e i tre conflitti. Il tipo «change» lo costruisce un altro agente: qui due richieste di demand e
-// un terzo elemento fanno da change, cambiando il loro tipo in «change» con una scrittura diretta.
+// Il calendario dei change: blocchi (condivisi e di regola), sedute del CAB e dei CAB ristretti, change veri
+// (creati con POST /api/v1/changes, legati all'applicazione dalla relazione «riguarda») e i tre conflitti.
 func TestChangeCalendario(t *testing.T) {
 	e := newChgEnv(t, "chgcal")
 	admin := e.admin
@@ -25,7 +24,7 @@ func TestChangeCalendario(t *testing.T) {
 		return admin.do("GET", "/api/v1/changes/calendar?from="+from+"&to="+to, nil, http.StatusOK)
 	}
 
-	// Senza il tipo «change» il calendario è vuoto ma valido.
+	// Senza finestre nel mese il calendario non ha change né conflitti, ma è valido.
 	c0 := cal(d(-3), d(20))
 	if len(list(c0["changes"])) != 0 || len(list(c0["conflicts"])) != 0 || c0["blackouts"] == nil || c0["meetings"] == nil {
 		t.Fatalf("calendario vuoto: %v", c0)
@@ -35,7 +34,7 @@ func TestChangeCalendario(t *testing.T) {
 	e.ci.do("GET", "/api/v1/changes/calendar?from="+d(0)+"&to="+d(5), nil, http.StatusForbidden)
 
 	// --- Blocchi: uno condiviso, uno dentro la regola del gate di prod.
-	admin.do("POST", "/api/v1/changes/blackouts", map[string]any{"from": d(5), "to": d(6), "label": "Chiusura contabile"}, http.StatusCreated)
+	admin.do("POST", "/api/v1/change-blackouts", map[string]any{"from": d(5), "to": d(6), "label": "Chiusura contabile"}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "warn", "rules": []any{map[string]any{"kind": "window", "enabled": true, "level": "warn",
 		"params": map[string]any{"days": []int{}, "from": "00:00", "to": "00:00", "timezone": "Europe/Rome", "blackouts": []any{map[string]any{"from": d(8), "to": d(8), "label": "Inventario"}}}}}}, http.StatusOK)
 	bo := list(cal(d(-3), d(20))["blackouts"])
@@ -69,18 +68,6 @@ func TestChangeCalendario(t *testing.T) {
 	}
 
 	// --- Change: tre elementi di tipo «change» con finestra; due sulla stessa applicazione si sovrappongono.
-	e.exec(`insert into element_types (tenant_id, key, name, module) values ($1, 'change', 'Change', 'devsecops')`, e.ten.TenantID)
-	e.exec(`insert into relation_types (tenant_id, key, outward_name, inward_name) values ($1, 'riguarda', 'riguarda', 'riguardato da')`, e.ten.TenantID)
-	for _, n := range []string{"CHG-W-1", "CHG-W-2", "CHG-W-3"} {
-		e.exec(`update elements set type_id = (select id from element_types where tenant_id = $1 and key = 'change') where tenant_id = $1 and id = $2`, e.ten.TenantID, e.el[n])
-	}
-	appID := ""
-	if err := e.d.Owner.QueryRow(e.ctx, `select element_id::text from ext_application where tenant_id = $1 and code = 'POL'`, e.ten.TenantID).Scan(&appID); err != nil {
-		t.Fatal(err)
-	}
-	for _, n := range []string{"CHG-W-1", "CHG-W-2"} {
-		e.exec(`insert into relations (tenant_id, type_id, source_id, target_id) values ($1, (select id from relation_types where tenant_id = $1 and key = 'riguarda'), $2, $3)`, e.ten.TenantID, e.el[n], appID)
-	}
 	// CHG-W-1: normale, non autorizzato, finestra dentro il blocco condiviso (senza seduta del CAB prima? c'è quella di d+2: nessun conflitto di seduta).
 	e.setChange("CHG-W-1", "Normale", at(5, 20), at(5, 23), "", false)
 	// CHG-W-2: sovrapposto a CHG-W-1 sulla stessa applicazione.

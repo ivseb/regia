@@ -4,6 +4,7 @@ import type it from "../it/calendario-change";
 
 export default {
   "calendario.crumb": "change calendar",
+  "calendario.nav": "Change calendar",
   "calendario.title": "Change calendar",
   "calendario.intro": "When changes happen: each change's window, release freezes and CAB meetings. Conflicts are marked with an exclamation mark and explained below the calendar.",
   "calendario.prevMonth": "Previous month",

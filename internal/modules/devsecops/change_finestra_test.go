@@ -51,3 +51,21 @@ func TestChangeFinestraLettura(t *testing.T) {
 		t.Errorf("inglese condizione: %q", en)
 	}
 }
+
+func TestVerdettoFascicoloChange(t *testing.T) {
+	d := &CertData{ChangeFile: &ChangeFile{
+		Verifications: []ChangeFileCheck{{Item: "Log puliti", Outcome: "ok"}, {Item: "Conti tornano", Outcome: "ko"}},
+		Conditions:    []ChangeFileCond{{Text: "rollback provato", Status: "open"}, {Text: "avviso ai clienti", Status: "met"}},
+	}}
+	v := certVerdict(d)
+	got := map[string]int{}
+	for _, f := range v.Findings {
+		got[f.Kind] = f.Count
+	}
+	if v.Outcome != VerdictFindings || got["change_checks_ko"] != 1 || got["change_conditions_open"] != 1 {
+		t.Fatalf("verdetto: %+v", v)
+	}
+	if v := certVerdict(&CertData{ChangeFile: &ChangeFile{}}); len(v.Findings) != 0 {
+		t.Fatalf("fascicolo senza rilievi: %+v", v)
+	}
+}

@@ -39,6 +39,7 @@ type changeEnv struct {
 	ops    *user // responsabile in esercizio
 	ci     *user
 	ciTok  string
+	dso    *devsecops.Service
 	svc    map[string]any
 	inTxFn func(fn func(tx pgx.Tx) error)
 }
@@ -71,7 +72,7 @@ func newChangeEnv(t *testing.T, prefix string, provision []tenant.Provisioner) *
 		BaseURL: "https://regia.example.test",
 	}).Handler())
 	t.Cleanup(srv.Close)
-	e := &changeEnv{t: t, d: d, ten: ten, srv: srv, slug: slug}
+	e := &changeEnv{t: t, d: d, ten: ten, srv: srv, slug: slug, dso: dso}
 	e.admin = login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	e.ao = login(t, srv.URL, "ao@"+slug+".test", testPassword)
 	e.ops = login(t, srv.URL, "ops@"+slug+".test", testPassword)

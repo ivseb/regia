@@ -388,7 +388,7 @@ I link sono assoluti se l'organizzazione ha un indirizzo pubblico (`REGIA_BASE_U
 - `emergency_ignores_window`: un change di classe Emergenza autorizzato passa a qualsiasi ora.
 - `emergency_ignores_blackout`: lo stesso per i blocchi dei rilasci.
 
-I **blocchi** restano più forti della finestra. Valgono sia quelli scritti nella regola (`blackouts`) sia quelli condivisi dell'organizzazione, che si gestiscono dal calendario dei change (`GET`, `POST /api/v1/changes/blackouts`, `PUT`, `DELETE /api/v1/changes/blackouts/{id}`: dal, al, motivo e ambienti; senza ambienti valgono per tutti; li modifica chi configura il gate e ogni modifica va nel registro di audit). Nel corpo `{"from": "2026-12-24", "to": "2026-12-26", "label": "Chiusura natalizia", "environments": ["prod"]}`.
+I **blocchi** restano più forti della finestra. Valgono sia quelli scritti nella regola (`blackouts`) sia quelli condivisi dell'organizzazione, che si gestiscono dal calendario dei change (`GET`, `POST /api/v1/change-blackouts`, `PUT`, `DELETE /api/v1/change-blackouts/{id}`: dal, al, motivo e ambienti; senza ambienti valgono per tutti; li modifica chi configura il gate e ogni modifica va nel registro di audit). Nel corpo `{"from": "2026-12-24", "to": "2026-12-26", "label": "Chiusura natalizia", "environments": ["prod"]}`.
 
 **Condizioni del CAB.** Se il change è autorizzato ma l'ultima approvazione ha ancora condizioni aperte, la regola «change approvato» fallisce con una riga per condizione: «Condizione del CAB aperta: rollback provato in collaudo (responsabile A. Bassi, entro 15/12/2026)». Una condizione soddisfatta non blocca più.
 

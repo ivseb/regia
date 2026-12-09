@@ -79,6 +79,22 @@ func certVerdict(d *CertData) *CertVerdict {
 	}
 	add("sonar_failed", sonar)
 	add("tests_not_run", d.TestTotals.Blocked+d.TestTotals.NotRun)
+	// Fascicolo del change: verifiche dopo il rilascio con esito negativo e condizioni del CAB ancora aperte.
+	if f := d.ChangeFile; f != nil {
+		ko, openConds := 0, 0
+		for _, c := range f.Verifications {
+			if c.Outcome == "ko" {
+				ko++
+			}
+		}
+		for _, c := range f.Conditions {
+			if c.Status == "open" {
+				openConds++
+			}
+		}
+		add("change_checks_ko", ko)
+		add("change_conditions_open", openConds)
+	}
 
 	if len(d.Tests) == 0 {
 		v.Missing = append(v.Missing, "tests")

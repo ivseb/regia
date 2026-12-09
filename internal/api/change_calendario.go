@@ -14,16 +14,16 @@ import (
 // Calendario dei change e blocchi dei rilasci condivisi (docs/change-calendario.md).
 //
 //	GET    /api/v1/changes/calendar?from&to   blocchi, sedute del CAB, change con finestra e conflitti (date AAAA-MM-GG; mese corrente se mancano)
-//	GET    /api/v1/changes/blackouts          i blocchi condivisi dell'organizzazione
-//	POST   /api/v1/changes/blackouts          nuovo blocco (chi configura il gate)
-//	PUT    /api/v1/changes/blackouts/{id}     modifica un blocco
-//	DELETE /api/v1/changes/blackouts/{id}     toglie un blocco
+//	GET    /api/v1/change-blackouts          i blocchi condivisi dell'organizzazione
+//	POST   /api/v1/change-blackouts          nuovo blocco (chi configura il gate)
+//	PUT    /api/v1/change-blackouts/{id}     modifica un blocco
+//	DELETE /api/v1/change-blackouts/{id}     toglie un blocco
 func (s *Server) changeCalendarRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/changes/calendar", inTenant(s.changeCalendar))
-	mux.HandleFunc("GET /api/v1/changes/blackouts", inTenant(s.blackoutList))
-	mux.HandleFunc("POST /api/v1/changes/blackouts", inTenant(s.blackoutCreate))
-	mux.HandleFunc("PUT /api/v1/changes/blackouts/{id}", inTenant(s.blackoutUpdate))
-	mux.HandleFunc("DELETE /api/v1/changes/blackouts/{id}", inTenant(s.blackoutDelete))
+	mux.HandleFunc("GET /api/v1/change-blackouts", inTenant(s.blackoutList))
+	mux.HandleFunc("POST /api/v1/change-blackouts", inTenant(s.blackoutCreate))
+	mux.HandleFunc("PUT /api/v1/change-blackouts/{id}", inTenant(s.blackoutUpdate))
+	mux.HandleFunc("DELETE /api/v1/change-blackouts/{id}", inTenant(s.blackoutDelete))
 }
 
 func (s *Server) changeCalendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

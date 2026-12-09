@@ -10,6 +10,7 @@ import { MonthCalendar, monthRange, ymd, type CalendarEvent, type CalendarTone }
 import { PageHeader, useMe } from "../shell";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { crumbs } from "../crumbs";
+import { DevsecopsTabs } from "./portafoglio-ui";
 import { useT } from "../i18n/react";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 
@@ -82,6 +83,7 @@ export function ChangeCalendarPage() {
   return (
     <>
       <PageHeader path={`${crumbs("devsecops")} / ${t("calendario.crumb")}`} title={t("calendario.title")} />
+      <DevsecopsTabs />
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("calendario.intro")}</p>
         <section className="flex flex-col gap-3">

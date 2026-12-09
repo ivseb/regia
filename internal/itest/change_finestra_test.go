@@ -3,151 +3,107 @@ package itest
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
+
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/change"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
-	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
 
+// chgEnv: tre change veri (creati con POST /api/v1/changes e autorizzati dal processo, con l'approvazione del
+// responsabile dell'applicazione) che i test ribattezzano CHG-W-1, CHG-W-2 e CHG-W-3 (numero esterno) e di cui
+// cambiano classe, finestra e autorizzazione con scritture dirette, per provare le combinazioni del gate.
+type chgEnv struct {
+	*changeEnv
+	ctx       context.Context
+	d         *db.DB
+	ten       tenant.Created
+	srv       interface{ Close() }
+	req       *user
+	rome      *time.Location
+	el        map[string]string // CHG-W-n -> id dell'elemento
+	keys      map[string]string // CHG-W-n -> chiave dell'elemento (CHG-n)
+	exec      func(sql string, args ...any)
+	setClock  func(y int, m time.Month, day, h, mi int)
+	setChange func(n, cl, start, end, model string, authorized bool)
+}
+
 func newChgEnv(t *testing.T, prefix string) *chgEnv {
-	d := needDB(t)
+	t.Helper()
+	ce := newChangeEnv(t, prefix, []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision})
 	ctx := context.Background()
-	slug := prefix + "-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
-	provision := []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision}
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Finestra del change", AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword, Provision: provision})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "ci@" + slug + ".test", Name: "ci", Password: testPassword, Roles: []string{"pipeline"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "req@" + slug + ".test", Name: "req", Password: testPassword, MemberType: "requester", Roles: []string{"requester"}}); err != nil {
-		t.Fatal(err)
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dmSvc := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	rev := reviews.Register(eng)
-	rq := requirements.Register(eng, ap)
-	dso := devsecops.Register(eng, rq)
 	rome, _ := time.LoadLocation("Europe/Rome")
 	var clock atomic.Int64
-	setClock := func(y int, m time.Month, day, h, mi int) {
-		clock.Store(time.Date(y, m, day, h, mi, 0, 0, rome).Unix())
-	}
-	setClock(2026, 12, 1, 9, 0) // martedì
-	dso.Now = func() time.Time { return time.Unix(clock.Load(), 0).UTC() }
-	srv := httptest.NewServer(api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dmSvc, Arch: arc, Reviews: rev, Requirements: rq, Devsecops: dso,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
-		BaseURL: "https://regia.example.test",
-	}).Handler())
-	t.Cleanup(srv.Close)
-	admin, ci, req := login(t, srv.URL, "admin@"+slug+".test", testPassword), login(t, srv.URL, "ci@"+slug+".test", testPassword), login(t, srv.URL, "req@"+slug+".test", testPassword)
-	list, obj := cList, cObj
-	exec := func(sql string, args ...any) {
+	e := &chgEnv{changeEnv: ce, ctx: ctx, d: ce.d, ten: ce.ten, rome: rome, el: map[string]string{}, keys: map[string]string{}}
+	e.exec = func(sql string, args ...any) {
 		t.Helper()
-		if _, err := d.Owner.Exec(ctx, sql, args...); err != nil {
+		if _, err := ce.d.Owner.Exec(ctx, sql, args...); err != nil {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
-
-	// --- Catalogo, un rilascio con tre change noti, e i campi del change definiti con le API dei campi.
-	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\nSIN;Sinistri;alta\n"}, http.StatusOK)
-	ciTok := ci.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI"}, http.StatusCreated)["token"].(string)
-	push := func(path string, body map[string]any) {
-		t.Helper()
-		body["format"] = "regia.devsecops/v1"
-		bearerDo(t, srv.URL, ciTok, "POST", "/api/v1/devsecops/"+path, body, http.StatusAccepted)
-	}
-	svc := map[string]any{"name": "polizze-core", "repository": "core/polizze", "provider": "gitlab", "application": "POL"}
-	push("check-runs", map[string]any{"service": svc, "commit": "abc1234", "run_id": "1", "verdict": "passed", "at": "2026-12-01T08:00:00Z",
-		"checks": []any{map[string]any{"name": "test", "mode": "block", "outcome": "passed"}}})
-	for i, n := range []string{"CHG-W-1", "CHG-W-2", "CHG-W-3"} {
-		push("releases", map[string]any{"service": map[string]any{"name": "polizze-core", "application": "POL"}, "version": "7.4." + string(rune('0'+i)), "commit": "abc1234",
-			"environment": "collaudo", "change_number": n, "change_title": "Change " + n, "at": "2026-12-01T08:05:00Z"})
-	}
-	cls := admin.do("POST", "/api/v1/fields", map[string]any{"key": devsecops.FieldChangeClass, "name": "Classe del change", "data_type": "enum",
-		"options": []map[string]any{{"name": "Standard"}, {"name": "Normale"}, {"name": "Emergenza"}}}, http.StatusCreated)
-	class := map[string]string{}
-	for _, o := range list(cls["options"]) {
-		class[obj(o)["name"].(string)] = obj(o)["id"].(string)
-	}
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": devsecops.FieldChangeStart, "name": "Inizio della finestra", "data_type": "datetime"}, http.StatusCreated)
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": devsecops.FieldChangeEnd, "name": "Fine della finestra", "data_type": "datetime"}, http.StatusCreated)
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": devsecops.FieldChangeModel, "name": "Modello standard", "data_type": "string"}, http.StatusCreated)
-	for _, k := range []string{devsecops.FieldChangeClass, devsecops.FieldChangeStart, devsecops.FieldChangeEnd, devsecops.FieldChangeModel} {
-		admin.do("PUT", "/api/v1/fields/"+k+"/types/business_request", map[string]any{}, http.StatusOK)
-	}
-	// Un elemento per ogni change (richieste di demand che fanno da elemento del change).
-	el := map[string]string{}
+	ce.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\nSIN;Sinistri;alta\n"}, http.StatusOK)
+	e.req = ce.ao
 	for _, n := range []string{"CHG-W-1", "CHG-W-2", "CHG-W-3"} {
-		br := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Elemento di " + n}, http.StatusCreated)
-		el[n] = br["id"].(string)
-		exec(`update changes set element_id = $1 where tenant_id = $2 and number = $3`, el[n], ten.TenantID, n)
+		c := ce.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Change " + n, "class": "Normale", "applications": []string{"POL"},
+			"window_start": "2025-01-10T20:00:00+01:00", "window_end": "2025-01-10T23:00:00+01:00"}, http.StatusCreated)
+		key := c["key"].(string)
+		id := ce.eid(key)
+		el := ce.element(key)
+		ce.admin.do("PATCH", "/api/v1/elements/"+id, map[string]any{"version": el["version"], "fields": map[string]any{"strategia_rollback": "Si ripristina la versione precedente."}}, http.StatusOK)
+		ce.admin.do("PUT", "/api/v1/elements/"+id+"/stakeholders/application_owner", map[string]any{"member_id": ce.ao.member, "replace": true}, http.StatusOK)
+		ce.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "In autorizzazione"}, http.StatusOK)
+		reqs := chgList(ce.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"])
+		step := chgList(chgObj(reqs[0])["steps"])[0].(map[string]any)["id"].(string)
+		ce.ao.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "Va bene"}, http.StatusNoContent)
+		if got := ce.element(key)["state"]; got != "Autorizzato" {
+			t.Fatalf("%s dopo l'approvazione: %v", key, got)
+		}
+		e.el[n], e.keys[n] = id, key
+		e.exec(`update changes set number = $3 where tenant_id = $1 and element_id = $2`, ce.ten.TenantID, id, n)
 	}
-	// setChange scrive i campi (come li scrive l'API dei campi) e, se serve, l'autorizzazione.
-	setChange := func(n, cl, start, end, model string, authorized bool) {
+	setClock := func(y int, m time.Month, day, h, mi int) {
+		clock.Store(time.Date(y, m, day, h, mi, 0, 0, rome).Unix())
+	}
+	e.setClock = setClock
+	setClock(2026, 12, 1, 9, 0) // martedì
+	ce.dso.Now = func() time.Time { return time.Unix(clock.Load(), 0).UTC() }
+	e.setChange = func(n, cl, start, end, model string, authorized bool) {
 		t.Helper()
-		f := map[string]any{}
+		f := map[string]any{devsecops.FieldChangeStart: start, devsecops.FieldChangeEnd: end, devsecops.FieldChangeModel: model}
+		for k, v := range f {
+			if v == "" {
+				delete(f, k)
+			}
+		}
 		if cl != "" {
-			f[devsecops.FieldChangeClass] = class[cl]
-		}
-		if start != "" {
-			f[devsecops.FieldChangeStart] = start
-		}
-		if end != "" {
-			f[devsecops.FieldChangeEnd] = end
-		}
-		if model != "" {
-			f[devsecops.FieldChangeModel] = model
+			var opt string
+			if err := ce.d.Owner.QueryRow(ctx, `select o.id::text from options o join field_defs f on f.tenant_id = o.tenant_id and f.option_set_id = o.option_set_id
+				where o.tenant_id = $1 and f.key = $2 and o.name = $3`, ce.ten.TenantID, devsecops.FieldChangeClass, cl).Scan(&opt); err != nil {
+				t.Fatal(err)
+			}
+			f[devsecops.FieldChangeClass] = opt
 		}
 		raw, _ := json.Marshal(f)
-		exec(`update elements set fields = fields || $2::jsonb where tenant_id = $3 and id = $1`, el[n], string(raw), ten.TenantID)
+		e.exec(`update elements set fields = (fields - $4::text[]) || $2::jsonb where tenant_id = $3 and id = $1`, e.el[n], string(raw), ce.ten.TenantID,
+			[]string{devsecops.FieldChangeStart, devsecops.FieldChangeEnd, devsecops.FieldChangeModel})
 		if authorized {
-			exec(`update changes set authorized_at = now(), authorized_via = 'responsabile' where tenant_id = $1 and number = $2`, ten.TenantID, n)
+			e.exec(`update changes set authorized_at = now(), authorized_via = 'responsabile' where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
 		} else {
-			exec(`update changes set authorized_at = null, authorized_via = null where tenant_id = $1 and number = $2`, ten.TenantID, n)
+			e.exec(`update changes set authorized_at = null, authorized_via = null where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
 		}
 	}
-
-	return &chgEnv{t: t, d: d, ctx: ctx, ten: ten, srv: srv, admin: admin, ci: ci, req: req, dso: dso, rome: rome, setClock: setClock, exec: exec, el: el, setChange: setChange}
-}
-
-type chgEnv struct {
-	t        *testing.T
-	d        *db.DB
-	ctx      context.Context
-	ten      tenant.Created
-	srv      *httptest.Server
-	admin    *user
-	ci, req  *user
-	dso      *devsecops.Service
-	rome     *time.Location
-	setClock func(y int, m time.Month, day, h, mi int)
-	exec     func(sql string, args ...any)
-	el       map[string]string
-	// setChange scrive i campi del change (classe, finestra, modello) e la sua autorizzazione.
-	setChange func(n, cl, start, end, model string, authorized bool)
+	return e
 }
 
 // Ondata 3, agente C: la finestra del change nel gate, le condizioni del CAB, i blocchi condivisi e il
@@ -155,10 +111,9 @@ type chgEnv struct {
 // definiti i campi classe_change, finestra_inizio, finestra_fine e modello_standard.
 func TestChangeFinestraEGate(t *testing.T) {
 	e := newChgEnv(t, "chgwin")
-	d, ctx, ten, srv, admin, ci := e.d, e.ctx, e.ten, e.srv, e.admin, e.ci
+	d, ctx, ten, admin, ci := e.d, e.ctx, e.ten, e.admin, e.ci
 	setClock, setChange := e.setClock, e.setChange
 	list, obj := cList, cObj
-	_ = srv
 
 	// --- La regola: lunedì-venerdì 8-18 a Roma; i tre interruttori del change sono parametri validati.
 	rule := func(extra map[string]any, kinds ...string) {
@@ -174,8 +129,8 @@ func TestChangeFinestraEGate(t *testing.T) {
 		"params": map[string]any{"days": []int{1}, "from": "08:00", "to": "18:00", "timezone": "Europe/Rome", "use_change_window": "si"}}}}, http.StatusUnprocessableEntity)
 	ask := func(change string) (string, string) {
 		t.Helper()
-		g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL", "service": "polizze-core",
-			"environment": "prod", "version": "7.4.0", "commit": "abc1234", "change": change}, http.StatusOK)
+		g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL",
+			"environment": "prod", "version": "7.4.0", "change": change}, http.StatusOK)
 		for _, r := range list(g["reasons"]) {
 			if obj(r)["kind"] == "window" {
 				return obj(r)["status"].(string), obj(r)["message"].(string)
@@ -240,29 +195,29 @@ func TestChangeFinestraEGate(t *testing.T) {
 	rule(nil)
 	setClock(2026, 12, 1, 9, 0)
 	want("senza blocchi", "CHG-W-2", "pass", "Dentro la finestra di rilascio")
-	ci.do("POST", "/api/v1/changes/blackouts", map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "x"}, http.StatusForbidden)
-	admin.do("POST", "/api/v1/changes/blackouts", map[string]any{"from": "2026-12-03", "to": "2026-12-02"}, http.StatusUnprocessableEntity)
-	admin.do("POST", "/api/v1/changes/blackouts", map[string]any{"from": "2026-12-01", "to": "oggi"}, http.StatusUnprocessableEntity)
-	other := admin.do("POST", "/api/v1/changes/blackouts", map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Solo collaudo", "environments": []string{"Collaudo"}}, http.StatusCreated)
+	ci.do("POST", "/api/v1/change-blackouts", map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "x"}, http.StatusForbidden)
+	admin.do("POST", "/api/v1/change-blackouts", map[string]any{"from": "2026-12-03", "to": "2026-12-02"}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/change-blackouts", map[string]any{"from": "2026-12-01", "to": "oggi"}, http.StatusUnprocessableEntity)
+	other := admin.do("POST", "/api/v1/change-blackouts", map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Solo collaudo", "environments": []string{"Collaudo"}}, http.StatusCreated)
 	if e := list(other["environments"]); len(e) != 1 || e[0] != "collaudo" {
 		t.Fatalf("ambienti normalizzati: %v", other)
 	}
 	want("blocco di un altro ambiente", "CHG-W-2", "pass", "Dentro la finestra di rilascio")
-	bo := admin.do("POST", "/api/v1/changes/blackouts", map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Chiusura contabile"}, http.StatusCreated)
+	bo := admin.do("POST", "/api/v1/change-blackouts", map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Chiusura contabile"}, http.StatusCreated)
 	want("blocco di tutti gli ambienti", "CHG-W-2", "fail", "Oggi c'è un blocco dei rilasci: Chiusura contabile (dal 01/12/2026 al 02/12/2026)")
-	admin.do("PUT", "/api/v1/changes/blackouts/"+bo["id"].(string), map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Chiusura contabile", "environments": []string{"collaudo"}}, http.StatusOK)
+	admin.do("PUT", "/api/v1/change-blackouts/"+bo["id"].(string), map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Chiusura contabile", "environments": []string{"collaudo"}}, http.StatusOK)
 	want("blocco spostato su collaudo", "CHG-W-2", "pass", "Dentro la finestra di rilascio")
-	admin.do("PUT", "/api/v1/changes/blackouts/"+bo["id"].(string), map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Chiusura contabile", "environments": []string{"prod"}}, http.StatusOK)
+	admin.do("PUT", "/api/v1/change-blackouts/"+bo["id"].(string), map[string]any{"from": "2026-12-01", "to": "2026-12-02", "label": "Chiusura contabile", "environments": []string{"prod"}}, http.StatusOK)
 	want("blocco su prod", "CHG-W-2", "fail", "Chiusura contabile")
-	if n := len(list(admin.do("GET", "/api/v1/changes/blackouts", nil, http.StatusOK)["items"])); n != 2 {
+	if n := len(list(admin.do("GET", "/api/v1/change-blackouts", nil, http.StatusOK)["items"])); n != 2 {
 		t.Fatalf("elenco dei blocchi: %d", n)
 	}
 	// L'emergenza, con il secondo interruttore, passa anche nel blocco condiviso.
 	rule(map[string]any{"emergency_ignores_window": true, "emergency_ignores_blackout": true})
 	want("emergenza nel blocco condiviso", "CHG-W-2", "pass", "non vale per l'emergenza")
-	admin.do("DELETE", "/api/v1/changes/blackouts/"+bo["id"].(string), nil, http.StatusNoContent)
-	admin.do("DELETE", "/api/v1/changes/blackouts/"+other["id"].(string), nil, http.StatusNoContent)
-	admin.do("DELETE", "/api/v1/changes/blackouts/"+other["id"].(string), nil, http.StatusNotFound)
+	admin.do("DELETE", "/api/v1/change-blackouts/"+bo["id"].(string), nil, http.StatusNoContent)
+	admin.do("DELETE", "/api/v1/change-blackouts/"+other["id"].(string), nil, http.StatusNoContent)
+	admin.do("DELETE", "/api/v1/change-blackouts/"+other["id"].(string), nil, http.StatusNotFound)
 	rule(nil)
 	want("blocchi tolti", "CHG-W-2", "pass", "Dentro la finestra di rilascio")
 	var n int
@@ -306,8 +261,8 @@ func TestChangeCondizioniCABNelGate(t *testing.T) {
 		"params": map[string]any{"phases": []string{}, "require_change": true}}}}, http.StatusOK)
 	ask := func() []map[string]any {
 		t.Helper()
-		g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL", "service": "polizze-core",
-			"environment": "prod", "version": "7.4.0", "commit": "abc1234", "change": "CHG-W-1"}, http.StatusOK)
+		g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL",
+			"environment": "prod", "version": "7.4.0", "change": "CHG-W-1"}, http.StatusOK)
 		out := []map[string]any{}
 		for _, r := range list(g["reasons"]) {
 			if obj(r)["kind"] == "change_approved" {

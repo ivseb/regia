@@ -18,6 +18,7 @@ import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { Select } from "../select";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 import { crumbs } from "../crumbs";
+import { ChangeFascicolo } from "./CertificazioneChange";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
@@ -387,6 +388,7 @@ function ChangeSection({ c }: { c: Certification }) {
         )}
       </Row>
       {ch.servicenow && <ServiceNowRows sn={ch.servicenow} />}
+      {c.change_file && <ChangeFascicolo f={c.change_file} />}
     </dl>
   );
 }

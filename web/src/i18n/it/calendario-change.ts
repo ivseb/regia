@@ -3,6 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "calendario.crumb": "calendario dei change",
+  "calendario.nav": "Calendario dei change",
   "calendario.title": "Calendario dei change",
   "calendario.intro": "Quando si fanno i change: la finestra di ognuno, i blocchi dei rilasci e le sedute del CAB. I conflitti sono segnati con un punto esclamativo e spiegati sotto il calendario.",
   "calendario.prevMonth": "Mese precedente",

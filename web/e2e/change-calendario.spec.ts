@@ -12,11 +12,26 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
   const today = new Date();
   // Il blocco di prova sta nel mese corrente, tra il 2 e il 3 se possibile, per non coprire «oggi».
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() === 2 ? 5 : 2);
-  const created = await call<{ id: string }>(req, "POST", "/api/v1/changes/blackouts", { from: ymd(day), to: ymd(day), label, environments: ["prod"] });
+  const created = await call<{ id: string }>(req, "POST", "/api/v1/change-blackouts", { from: ymd(day), to: ymd(day), label, environments: ["prod"] });
+
+  // Un change vero, con la sua finestra nel mese corrente.
+  const apps = await call<{ items: { code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
+  const titoloChange = uniq("Aggiornamento del motore tariffe");
+  const finestra = new Date(today.getFullYear(), today.getMonth(), 15, 21, 0);
+  const change = await call<{ key: string }>(req, "POST", "/api/v1/changes", {
+    title: titoloChange,
+    class: "Normale",
+    applications: [apps.items[0].code],
+    window_start: finestra.toISOString(),
+    window_end: new Date(finestra.getTime() + 3 * 3600_000).toISOString(),
+  });
 
   await login(page, "admin");
   await page.goto("/change/calendario");
   await expect(page.getByRole("heading", { name: "Calendario dei change", level: 1 })).toBeVisible();
+  // La voce di menu porta qui, e il change sta nella griglia con il suo colore di classe.
+  await expect(page.getByRole("link", { name: "Calendario dei change" }).first()).toBeVisible();
+  await expect(page.locator("div.grid-cols-7").getByText(titoloChange).first()).toBeVisible();
   const elenco = page.getByRole("region", { name: "Blocchi dei rilasci" }).or(page.locator("section").filter({ hasText: "Blocchi dei rilasci" }).last());
   await expect(elenco.getByText(label)).toBeVisible();
   // La griglia del mese mostra il blocco nella sua cella.
@@ -46,7 +61,7 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
   await expect(page.getByRole("list", { name: "Elenco per data" }).getByText(label)).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await call(req, "DELETE", `/api/v1/changes/blackouts/${created.id}`);
+  await call(req, "DELETE", `/api/v1/change-blackouts/${created.id}`);
   await req.dispose();
 });
 

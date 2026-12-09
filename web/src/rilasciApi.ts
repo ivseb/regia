@@ -318,7 +318,41 @@ export type CertDefects = {
   items: { key: string; summary: string; severity: string; raw_severity: string; status: string; project: string; url: string }[];
 };
 
-export type CertFindingKind = "tests_failed" | "defects_critical" | "defects_high" | "open_bugs" | "cves_critical" | "gate_failed" | "gate_overridden" | "sonar_failed" | "tests_not_run";
+export type CertFindingKind = "change_checks_ko" | "change_conditions_open" | "tests_failed" | "defects_critical" | "defects_high" | "open_bugs" | "cves_critical" | "gate_failed" | "gate_overridden" | "sonar_failed" | "tests_not_run";
+
+/** Il fascicolo del change con elemento (internal/modules/devsecops/certification_change.go); manca nelle certificazioni di prima. */
+export type ChangeFile = {
+  key: string;
+  title: string;
+  state: string;
+  class?: string;
+  impact?: string;
+  exposure?: string;
+  risk?: string;
+  model?: string;
+  window_start?: string;
+  window_end?: string;
+  rollback?: string;
+  observation_days?: number;
+  outcome?: string;
+  change_manager?: string;
+  application_owner?: string;
+  operations_owner?: string;
+  authorization?: { via: string; via_text: string; by?: string; at: string | null; ref?: string };
+  decisions: {
+    stage: string;
+    status: string;
+    requested_by?: string;
+    requested_at: string;
+    closed_at?: string;
+    steps: { approver: string; decision: string; decided_by?: string; decided_at?: string; comment?: string; conditions?: string; meeting_at?: string }[];
+  }[];
+  meetings: { body: string; at: string; outcome?: string; note?: string; conditions?: string }[];
+  conditions: { text: string; owner?: string; due?: string | null; status: "open" | "met"; met_at?: string | null }[];
+  verifications: { item: string; outcome: string; note?: string; by?: string; at?: string | null }[];
+  rolled_back: boolean;
+  handover?: { by?: string; at: string };
+};
 
 export type Certification = {
   change: {
@@ -331,6 +365,8 @@ export type Certification = {
     servicenow?: ServiceNowChange | null;
   };
   sections: CertSection[];
+  /** Il fascicolo del change (assente nelle certificazioni di prima e per i change senza elemento). */
+  change_file?: ChangeFile | null;
   releases: Release[];
   /** Rilasci pianificati del change non ancora dichiarati dalla pipeline (assenti nelle istantanee più vecchie). */
   plans?: ReleasePlan[];
