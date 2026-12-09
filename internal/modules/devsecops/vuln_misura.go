@@ -19,7 +19,19 @@ type OpenVulnStats struct {
 // OpenVulnerabilityStats conta le vulnerabilità ancora da correggere delle gravità date (vuoto = tutte), con le
 // stesse regole del cruscotto: stadi aperti, senza eccezioni, falsi positivi e servizi archiviati.
 func OpenVulnerabilityStats(ctx context.Context, tx pgx.Tx, severities []string, now time.Time) (OpenVulnStats, error) {
-	fl := VulnFilter{Severity: strings.Join(severities, ",")}
+	return openVulnStats(ctx, tx, VulnFilter{Severity: strings.Join(severities, ",")}, now)
+}
+
+// OpenVulnerabilityStatsOf è come OpenVulnerabilityStats, limitato alle applicazioni date (id degli elementi):
+// lo usa il semaforo di qualità dei progetti, così progetto e indicatori contano allo stesso modo.
+func OpenVulnerabilityStatsOf(ctx context.Context, tx pgx.Tx, severities, apps []string, now time.Time) (OpenVulnStats, error) {
+	if apps == nil {
+		apps = []string{}
+	}
+	return openVulnStats(ctx, tx, VulnFilter{Severity: strings.Join(severities, ","), Scoped: true, Apps: apps}, now)
+}
+
+func openVulnStats(ctx context.Context, tx pgx.Tx, fl VulnFilter, now time.Time) (OpenVulnStats, error) {
 	where, args := fl.where(2, "", true, now, 0)
 	var out OpenVulnStats
 	err := tx.QueryRow(ctx, `select count(*)::int,

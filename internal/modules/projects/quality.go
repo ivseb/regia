@@ -2,10 +2,12 @@ package projects
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/work"
 )
 
@@ -53,13 +55,18 @@ func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *Plan) (string, []
 		for id := range apps {
 			ids = append(ids, id)
 		}
-		err := tx.QueryRow(ctx, `select count(*) filter (where f.severity = 'critical')::int, count(*) filter (where f.severity = 'high')::int
-			from findings f
-			where f.application_element_id::text = any($1) and f.category = 'vulnerability' and f.stage in ('open','taken','in_progress')
-			  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)`, ids).Scan(&crit, &high)
+		// Stesse regole del cruscotto e degli indicatori: stadi aperti, senza eccezioni, falsi positivi e
+		// servizi archiviati.
+		now := time.Now()
+		c, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"critical"}, ids, now)
 		if err != nil {
 			return "none", nil, err
 		}
+		h, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"high"}, ids, now)
+		if err != nil {
+			return "none", nil, err
+		}
+		crit, high = c.Count, h.Count
 	}
 	var blockers, max int
 	if len(epics) > 0 {
