@@ -5,6 +5,7 @@ import { OwnerLine } from "./ResponsabiliUi";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RitornoImpostazione } from "./RitornoImpostazione";
 import { PageHeader } from "../shell";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
@@ -43,6 +44,7 @@ export function PortalCatalogConfig() {
         <ErrorNote error={cfg.error} />
         {!cfg.data && !cfg.error && <Loading className="m-0 text-muted" />}
         {cfg.data && (sel && cfg.data.entries.some((e) => e.key === sel) ? <EntryEditor key={sel} cfg={cfg.data} entryKey={sel} onBack={() => setSel(null)} /> : <EntryList cfg={cfg.data} onOpen={setSel} />)}
+        {cfg.data && !sel && cfg.data.can_edit !== false && <RitornoImpostazione />}
         {cfg.data && (
           <UltimeModifiche
             area="portal"

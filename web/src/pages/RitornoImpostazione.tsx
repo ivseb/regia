@@ -1,0 +1,49 @@
+// Impostazione del demand: la fase in cui la richiesta torna al business quando il progetto dice «così non si
+// può». Senza una scelta vale «Da ridecidere» se il processo della richiesta la ha (organizzazioni nuove).
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Select } from "../select";
+import { ErrorNote, SectionTitle } from "../ui";
+import { useT } from "../i18n/react";
+import { ritornoApi, ritornoKeys } from "../ritornoApi";
+
+export function RitornoImpostazione() {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ritornoKeys.settings, queryFn: ritornoApi.settings });
+  const [value, setValue] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (phase: string) => ritornoApi.saveSettings(phase),
+    onSuccess: async () => {
+      setValue(null);
+      await qc.invalidateQueries({ queryKey: ritornoKeys.settings });
+      await qc.invalidateQueries({ queryKey: ["ritorno-progetto"] });
+    },
+  });
+  if (!q.data) return <ErrorNote error={q.error} />;
+  const d = q.data;
+  const current = value ?? d.return_phase;
+  return (
+    <section className="flex max-w-2xl flex-col gap-2" aria-label={t("ritorno.settings.title")} data-testid="ritorno-impostazione">
+      <SectionTitle>{t("ritorno.settings.title")}</SectionTitle>
+      <p className="m-0 text-[13.5px] text-muted">{t("ritorno.settings.intro")}</p>
+      <label className="flex max-w-sm flex-col gap-1">
+        <span className="label text-muted">{t("ritorno.settings.phase")}</span>
+        <Select className="field" value={current} onChange={(e) => setValue(e.target.value)} data-testid="ritorno-fase">
+          <option value="">{t("ritorno.settings.default")}</option>
+          {d.phases.map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
+        </Select>
+      </label>
+      <p className="m-0 text-[13px]" role="status">
+        {d.configured ? t("ritorno.settings.effective", { phase: d.effective_phase }) : t("ritorno.settings.notConfigured")}
+      </p>
+      <p className="m-0 text-[12.5px] text-muted">{t("ritorno.settings.transitions")}</p>
+      <ErrorNote error={save.error} />
+      <button type="button" className="btn btn-primary touch-44 self-start" disabled={value === null || save.isPending} onClick={() => save.mutate(current)}>
+        {t("ritorno.settings.save")}
+      </button>
+    </section>
+  );
+}
