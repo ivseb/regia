@@ -141,4 +141,56 @@ func TestSdlcRegolatoProgetti(t *testing.T) {
 	if slices.Contains(have, "requisiti_business") {
 		t.Errorf("correttivo: i requisiti di business non servono: %v", have)
 	}
+
+	// --- N2: il responsabile dei requisiti del catalogo segue il referente del team della voce ------
+	sec, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "sec@" + slug + ".test", Name: "sec", Password: testPassword, Roles: []string{"viewer"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, `update review_teams set lead_id = $2 where key = 'sicurezza' and tenant_id = (select id from tenants where slug = $1)`, slug, sec); err != nil {
+		t.Fatal(err)
+	}
+	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web", "lead_id": admin.member}, http.StatusCreated)
+	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice,nome,team,criticita\nCRM,CRM clienti,Web,alta\n"}, http.StatusOK)
+	var appID, webTeam string
+	for _, a := range list(admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"]) {
+		appID = obj(a)["id"].(string)
+	}
+	for _, tm := range list(admin.do("GET", "/api/v1/teams", nil, http.StatusOK)["items"]) {
+		if obj(tm)["name"] == "Web" {
+			webTeam = obj(tm)["id"].(string)
+		}
+	}
+	ownerOf := func(prjKey, item string) string {
+		t.Helper()
+		var m string
+		err := d.Owner.QueryRow(ctx, `select sh.member_id::text from ext_requirement r
+			join elements pe on pe.tenant_id = r.tenant_id and pe.id = r.project_id and pe.ref = $2
+			join stakeholders sh on sh.tenant_id = r.tenant_id and sh.element_id = r.element_id
+			join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'requirement_owner'
+			where r.catalog_item_key = $3 and r.tenant_id = (select id from tenants where slug = $1) limit 1`, slug, prjKey, item).Scan(&m)
+		if err != nil {
+			t.Fatalf("responsabile del requisito %s di %s: %v", item, prjKey, err)
+		}
+		return m
+	}
+	apply := func(title string) string {
+		t.Helper()
+		p := admin.do("POST", "/api/v1/projects", map[string]any{"title": title}, http.StatusCreated)
+		admin.do("POST", "/api/v1/projects/"+p["key"].(string)+"/items", map[string]any{"kind": "work_package", "title": "WP", "delivery_mode": "agile",
+			"team_id": webTeam, "application_id": appID, "estimate_effort_days": 5}, http.StatusCreated)
+		admin.do("POST", "/api/v1/elements/"+p["key"].(string)+"/requirements/baseline", map[string]any{"catalog": regolato.CatalogKey}, http.StatusOK)
+		return p["key"].(string)
+	}
+	p1 := apply("Con il team del catalogo")
+	if got := ownerOf(p1, "AUT-02"); got != sec {
+		t.Errorf("owner_from catalog_team: il responsabile è %s, atteso il referente del team %s", got, sec)
+	}
+	if _, err := d.Owner.Exec(ctx, `update requirement_settings set owner_from = 'element' where tenant_id = (select id from tenants where slug = $1)`, slug); err != nil {
+		t.Fatal(err)
+	}
+	p2 := apply("Con il responsabile dell'elemento")
+	if got := ownerOf(p2, "AUT-02"); got == sec {
+		t.Errorf("owner_from element: il responsabile non deve seguire il team del catalogo")
+	}
 }
