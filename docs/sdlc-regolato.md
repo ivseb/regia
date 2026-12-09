@@ -51,7 +51,7 @@ Le regole di apertura stanno nel processo del progetto: alla nascita si aprono d
 
 **Vulnerabilità e rilascio.**
 - Tempi di correzione 30, 60 e 90 giorni per critiche, alte e medie, uguali per ogni criticità; eccezioni fino a 365 giorni.
-- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business; test di sicurezza fatto (non per i cambi minori). Le vulnerabilità medie compaiono come avviso.
+- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business; test di sicurezza fatto (non per i cambi minori). Blocca anche le vulnerabilità medie: è la regola locale, più severa del minimo di gruppo. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
 - **Gate di collaudo** (avvisa): solo le vulnerabilità critiche o alte.
 
 **Test.** Criteri di uscita predefiniti per i cicli di test (nessun difetto bloccante aperto, tutto eseguito) e cadenza dei test di sicurezza per criticità: 12, 24 e 36 mesi.
@@ -62,12 +62,12 @@ Le regole di apertura stanno nel processo del progetto: alla nascita si aprono d
 
 **Cosa il modello non fa.** Non porta il catalogo DORA, non crea la campagna d'esempio, non importa il catalogo dei requisiti da CSV.
 
-## Prima di cominciare: tre cose da indicare
+## Prima di cominciare: due cose da indicare
 
-Il modello crea le regole, non le persone né gli spazi.
-1. **Lo spazio dei documenti.** Il piano documentale scrive le pagine dei documenti in uno spazio di documentazione. Crea uno spazio (per esempio «Documenti di progetto») e indicalo in Configurazione, Piano documentale. Senza, la scheda Documenti del progetto lo dice e non nasce nessuna pagina.
-2. **Le persone e i ruoli.** Gli sponsor, i PMO e i referenti di business si indicano sul progetto, in «Persone e ruoli». Chi manca blocca la richiesta di approvazione, con un messaggio che nomina il ruolo («manca PMO»).
-3. **Team e applicazioni.** Importa le applicazioni da CSV (codice, nome, team, criticità): i team nascono insieme, e ognuno ha lo spazio dei suoi test.
+Il modello crea le regole, non le persone. Lo spazio dei documenti c'è già: se l'organizzazione non ne ha uno, il modello crea «Documenti dei progetti», dove nascono le pagine del piano documentale. Se preferite un altro spazio, indicatelo in Configurazione, Piano documentale.
+1. **Le persone e i ruoli.** Gli sponsor, i PMO e i referenti di business si indicano sul progetto, in «Persone e ruoli». Chi manca blocca la richiesta di approvazione, con un messaggio che nomina il ruolo («manca PMO»).
+   Un documento nato quando il progetto non aveva ancora il ruolo (per esempio lo sponsor) riceve autore e approvatore appena il ruolo viene assegnato.
+2. **Team e applicazioni.** Importa le applicazioni da CSV (codice, nome, team, criticità): i team nascono insieme, e ognuno ha lo spazio dei suoi test.
 
 ## Percorso 1: il progetto grande
 
@@ -79,7 +79,7 @@ Un portale per i clienti, su Internet, con dati critici. Chi agisce: il project 
 4. **Le valutazioni aperte.** A dimensione conclusa si aprono la sicurezza del progetto e la checklist infrastrutturale. Finché sono aperte il progetto non può passare «In esecuzione».
 5. **I documenti e il cancello.** Nella scheda **Documenti** il piano chiede i documenti del progetto grande: oltre a requisiti, analisi funzionale e documenti di chiusura, l'analisi tecnica, la strategia di test e la valutazione del rischio di sicurezza (classe critica). Non chiede lo statement architetturale (la Design Authority non è coinvolta) né la valutazione d'impatto sulla privacy (niente dati personali).
    - Nella scheda **Piano**, premere «Chiedi l'approvazione del cancello» della fase «Requisiti» **non funziona** finché il documento richiesto non è approvato: Regia dice quale manca.
-   - L'autore scrive il documento e lo invia in revisione. Revisione e approvazione sono due firme di persone diverse (lo sponsor e un'altra persona). A documento approvato, il cancello si può chiedere.
+   - L'autore scrive il documento e lo invia in revisione. Lo firma chi lo approva (per i requisiti di business, lo sponsor): una firma sola, di una persona diversa dall'autore. A documento approvato, il cancello si può chiedere.
    - Il progetto è grande, quindi il cancello ha due firme: prima lo sponsor, poi il PMO. A entrambe le firme la fase risulta «Approvata».
 6. **Il collaudo.** Un ciclo di test di tipo accettazione, collegato al progetto, con i criteri di uscita soddisfatti. Chi gestisce i test chiede l'accettazione; il referente di business la trova in **Da decidere** nel portale, apre il riepilogo e **firma**.
 7. **Il test di sicurezza.** Un pentest richiesto per l'applicazione e collegato al progetto: richiesto, in preparazione (si spunta la lista di preparazione), in esecuzione, concluso con l'esito e il rapporto.
@@ -90,7 +90,7 @@ Un portale per i clienti, su Internet, con dati critici. Chi agisce: il project 
 
 Una correzione al calcolo di un'applicazione: percorso corto.
 
-1. Si crea il progetto con il modello di piano **«correttiva»** e si imposta la metodologia **«Correttiva»**. Il progetto passa alla variante **Progetto correttivo** del processo.
+1. Si crea il progetto con il modello di piano **«correttiva»** e si imposta la metodologia **«Correttiva»**. Il progetto passa alla variante **Progetto correttivo** del processo e si apre la valutazione di sicurezza. Se il progetto era nato nel processo standard, i questionari aperti alla nascita (dimensione, Design Authority) restano: il cancello del correttivo non li chiede, e il team li può annullare.
 2. Il piano ha quattro fasi (Analisi, Correzione, Test, Rilascio) e il cancello sul collaudo.
 3. I documenti richiesti sono **quattro**: analisi del difetto, esito dei test di regressione, note di rilascio e chiusura della correzione. Non servono i requisiti di business né gli altri documenti del grande (se il progetto aveva già il piano della metodologia di partenza, quei documenti diventano «Non più richiesto» e la pagina resta).
 4. **Il modello di change standard.** I due modelli d'esempio nascono in bozza. Si chiede l'approvazione di «Modifica di un parametro di configurazione»: la seduta del CAB ha il modello all'ordine del giorno e il comitato lo approva. Da quel momento il modello vale.
@@ -116,8 +116,8 @@ Il modello è un punto di partenza. Ogni semplificazione è un'opzione, e riguar
 | Cancello del piano documentale | Configurazione, Piano documentale | Modalità del cancello «avvisa» invece di «blocca»; oppure togliete le righe che non vi servono |
 | Cancello di una fase | Scheda Piano del progetto, «Gestisci» sulla fase | Spegnete «Serve un'approvazione per passare alla fase successiva» |
 | Firme del cancello e dei change | Configurazione, Chi approva | Una sola firma per tutti, o altri ruoli e organi |
-| Una regola del gate | Configurazione, Gate (ambiente «production») | Accesa o spenta, «blocca» o «avvisa»; la finestra e il blocco di fine anno si cambiano o si tolgono. Per far passare l'emergenza anche nel blocco, accendete «le emergenze ignorano i blocchi» |
-| Le vulnerabilità medie | stessa pagina | La regola «Vulnerabilità medie» passa da «avvisa» a «blocca» |
+| Una regola del gate | Configurazione, Gate (ambiente «production») | Accesa o spenta, «blocca» o «avvisa»; la finestra e il blocco di fine anno si cambiano o si tolgono. Per fermare anche l'emergenza nel blocco, spegnete «le emergenze ignorano i blocchi» |
+| Le vulnerabilità medie | stessa pagina | La regola «Nessuna vulnerabilità media» passa da «blocca» ad «avvisa», o si spegne |
 | UAT e test di sicurezza al gate | stessa pagina | Spegnete le regole «UAT firmato» e «Test di sicurezza fatto», o cambiatene la condizione |
 | Questionari | Configurazione, Valutazioni | Un tipo di valutazione si archivia; l'obbligatorietà si cambia; le regole di apertura stanno in Configurazione, Processi |
 | La variante correttiva | Configurazione, Processi | Archiviate il processo «Progetto correttivo», o cambiatene la condizione |

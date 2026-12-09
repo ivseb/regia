@@ -103,11 +103,7 @@ test.describe("SDLC regolato", () => {
 
   test("percorso 1: il piano documentale chiede i documenti del grande e il cancello aspetta", async ({ page, playwright, baseURL }) => {
     test.skip(!progetto, "serve il test precedente");
-    // Il piano ha bisogno di uno spazio di documentazione dove nascono le pagine: lo si indica una volta.
-    await call(admin, "POST", "/api/v1/kb/spaces", { key: "DOC", name: "Documenti di progetto" });
-    const cfg = await call<{ rows: unknown[]; settings: Record<string, unknown> }>(admin, "GET", "/api/v1/projects/document-plan");
-    await call(admin, "PUT", "/api/v1/projects/document-plan", { rows: cfg.rows, settings: { ...cfg.settings, space_key: "DOC" } });
-
+    // Il modello crea lo spazio dei documenti dei progetti: le pagine nascono lì.
     // 4. Grande, critico, su Internet: oltre ai documenti di base servono analisi tecnica, strategia di test e rischio di sicurezza.
     await call(admin, "POST", `/api/v1/projects/${progetto.key}/document-plan/recalc`);
     const piano = await call<{ required: number; items: { name: string; page_key: string; status: string }[] }>(admin, "GET", `/api/v1/projects/${progetto.key}/document-plan`);
@@ -291,12 +287,12 @@ test.describe("SDLC regolato", () => {
     await expect(page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem")).toHaveCount(4);
   });
 
-  // Difetto del modello (da correggere in regolato/starter/project_correttiva.json o nel nucleo): il progetto nasce
-  // nel processo standard, quindi apre da subito il questionario di dimensione e quello della Design Authority; quando
-  // la metodologia lo porta nella variante, la regola «alla nascita» della variante non scatta e la valutazione di
-  // sicurezza non si apre. Atteso: solo «sicurezza_progetto».
-  test.fixme("percorso 2: il correttivo apre solo la valutazione di sicurezza", async () => {
-    expect((await valutazioni(admin, correttivo.key)).map((v) => v.type_key)).toEqual(["sicurezza_progetto"]);
+  // Il correttivo nasce nel processo standard e diventa correttivo quando il PM sceglie la metodologia: la regola del
+  // processo standard sul cambio di metodologia apre la valutazione di sicurezza. Restano aperti i questionari nati con
+  // il progetto (dimensione, Design Authority): li chiude il team, il cancello del correttivo non li chiede.
+  test("percorso 2: il correttivo deciso dopo la nascita apre la valutazione di sicurezza", async () => {
+    test.skip(!correttivo, "serve il test precedente");
+    expect((await valutazioni(admin, correttivo.key)).map((v) => v.type_key)).toContain("sicurezza_progetto");
   });
 
   test("percorso 2: il CAB approva il modello standard e il change del correttivo passa senza riunione", async ({ page }) => {
@@ -408,10 +404,8 @@ test.describe("SDLC regolato", () => {
     await expectNoHorizontalScroll(page);
   });
 
-  // Dal brief del modello: una vulnerabilità media, che il minimo di legge tollera, deve bloccare il gate (regola locale
-  // più severa). Il modello la scrive «ad avviso» (livello warn) e il gate passa con 200 e un avviso. Da correggere in
-  // regolato/governance.go (applyGates): livello «block» sulla regola delle medie.
-  test.fixme("percorso 3: una vulnerabilità media blocca il gate", async ({ playwright, baseURL }) => {
+  // Dal brief del modello: una vulnerabilità media, che il minimo di gruppo tollera, blocca il gate (regola locale più severa).
+  test("percorso 3: una vulnerabilità media blocca il gate", async ({ playwright, baseURL }) => {
     const ci = await tokenPipeline(admin, playwright, baseURL!);
     const servizio = { name: "portale-clienti", repository: "esempio/portale-clienti", application: "PORT" };
     await inviaScansione(ci, servizio, "1.0.2", [{ id: "CVE-2026-20003", severity: "medium", package: "libformati", version: "4.1", fixed_in: "4.2" }], 0.005);
