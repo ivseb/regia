@@ -8,7 +8,8 @@ import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
-import { testingApi, type TestSource } from "../../testingApi";
+import { CYCLE_KINDS, testingApi, type CycleKind, type ExitCriteria, type TestSource } from "../../testingApi";
+import type { Key } from "../../i18n/core";
 
 const SOURCES: TestSource[] = ["alm", "native", "both"];
 
@@ -53,6 +54,8 @@ export function TestConfigPage() {
             </section>
 
             <AppOverrides admin={admin} />
+
+            <ExitDefaults admin={admin} defaults={d.exit_defaults ?? {}} />
 
             <section className="flex flex-col gap-2" aria-label={t("testing.config.junit")}>
               <SectionTitle>{t("testing.config.junit")}</SectionTitle>
@@ -141,5 +144,88 @@ function AppOverrides({ admin }: { admin: boolean }) {
       )}
       <ErrorNote error={m.error} />
     </section>
+  );
+}
+
+const nz = (x: string): number | undefined => (x.trim() === "" ? undefined : Math.max(0, Math.floor(Number(x))));
+
+/** Criteri di uscita predefiniti dell'organizzazione, uno per tipo di ciclo. */
+function ExitDefaults({ admin, defaults }: { admin: boolean; defaults: Record<string, ExitCriteria> }) {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("test.exit.title")} data-testid="criteri-predefiniti">
+      <SectionTitle>{t("test.exit.defaultsTitle")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("test.exit.defaultsIntro")}</p>
+      {CYCLE_KINDS.map((k) => (
+        <KindDefaults key={`${k}-${JSON.stringify(defaults[k] ?? {})}`} kind={k} admin={admin} value={defaults[k] ?? {}} />
+      ))}
+    </section>
+  );
+}
+
+function KindDefaults({ kind, admin, value }: { kind: CycleKind; admin: boolean; value: ExitCriteria }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [v, setV] = useState({
+    pct: value.min_executed_pct?.toString() ?? "",
+    failed: value.max_failed?.toString() ?? "",
+    blocked: value.max_blocked?.toString() ?? "",
+    crit: value.max_open_defects?.critical?.toString() ?? "",
+    high: value.max_open_defects?.high?.toString() ?? "",
+    med: value.max_open_defects?.medium?.toString() ?? "",
+    req: !!value.requirements_covered,
+  });
+  const m = useMutation({
+    mutationFn: (c: ExitCriteria) => testingApi.saveSettings({ exit_defaults: { [kind]: c } }),
+    onSuccess: (r) => qc.setQueryData(["testing", "settings"], r),
+  });
+  const set = (k: keyof typeof v, x: string) => setV((o) => ({ ...o, [k]: x }));
+  const f = (k: "pct" | "failed" | "blocked" | "crit" | "high" | "med", label: string) => (
+    <label className="flex flex-col gap-1">
+      <span className="label">{label}</span>
+      <input className="field" type="number" min={0} inputMode="numeric" disabled={!admin} value={v[k]} onChange={(e) => set(k, e.target.value)} />
+    </label>
+  );
+  return (
+    <details className="border border-hair p-3">
+      <summary className="cursor-pointer font-semibold">{t(`test.kind.${kind}` as Key)}</summary>
+      <form
+        className="mt-3 flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate({
+            min_executed_pct: Math.min(100, nz(v.pct) ?? 100),
+            max_failed: nz(v.failed),
+            max_blocked: nz(v.blocked),
+            max_open_defects: { critical: nz(v.crit), high: nz(v.high), medium: nz(v.med) },
+            requirements_covered: v.req,
+          });
+        }}
+      >
+        <div className="grid gap-3 md:grid-cols-3">
+          {f("pct", t("test.exit.minExecuted"))}
+          {f("failed", t("test.exit.maxFailed"))}
+          {f("blocked", t("test.exit.maxBlocked"))}
+          {f("crit", t("test.exit.defectsCritical"))}
+          {f("high", t("test.exit.defectsHigh"))}
+          {f("med", t("test.exit.defectsMedium"))}
+        </div>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" disabled={!admin} checked={v.req} onChange={(e) => setV((o) => ({ ...o, req: e.target.checked }))} />
+          {t("test.exit.requirements")}
+        </label>
+        <ErrorNote error={m.error} />
+        {admin && (
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" disabled={m.isPending}>
+              {t("testing.common.save")}
+            </button>
+            <button type="button" className="btn" disabled={m.isPending} onClick={() => m.mutate({})}>
+              {t("test.exit.reset")}
+            </button>
+          </div>
+        )}
+      </form>
+    </details>
   );
 }

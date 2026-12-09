@@ -21,6 +21,8 @@ export default {
 
   "test.exit.title": "Criteri di uscita",
   "test.exit.intro": "Quando si può dire che il ciclo è finito. Per chiedere l'accettazione devono essere tutti soddisfatti.",
+  "test.exit.defaultsTitle": "Criteri di uscita predefiniti",
+  "test.exit.defaultsIntro": "Per ogni tipo di ciclo, i valori con cui si giudica un ciclo finito. Un ciclo può avere criteri suoi.",
   "test.exit.met": "Tutti i criteri sono soddisfatti.",
   "test.exit.unmet": "Ci sono criteri non soddisfatti.",
   "test.exit.ok": "Soddisfatto",

@@ -21,6 +21,8 @@ export default {
 
   "test.exit.title": "Exit criteria",
   "test.exit.intro": "When the cycle can be called finished. To ask for acceptance all of them must be met.",
+  "test.exit.defaultsTitle": "Default exit criteria",
+  "test.exit.defaultsIntro": "For each cycle type, the values used to judge a cycle finished. A cycle can have its own criteria.",
   "test.exit.met": "All the criteria are met.",
   "test.exit.unmet": "Some criteria are not met.",
   "test.exit.ok": "Met",

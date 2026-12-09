@@ -133,6 +133,41 @@ Il bug:
 
 Nella pagina del caso, **Esecuzioni** elenca tutte le esecuzioni del caso, in tutti i cicli, con esito, versione, ambiente e chi l'ha eseguito.
 
+## Tipo del ciclo e criteri di uscita
+
+Ogni ciclo può avere un **tipo**: sistema, integrazione, accettazione (UAT), regressione, prestazioni, sicurezza. I cicli importati da ALM o creati prima restano «senza tipo». Nell'elenco dei cicli si filtra per tipo. Il ciclo può anche appartenere a un **progetto**: serve per chiedere l'accettazione e per la matrice di tracciabilità. Se un solo progetto ha lavoro sull'applicazione del ciclo, Regia lo propone.
+
+I **criteri di uscita** dicono quando il ciclo può dirsi finito. Ognuno è una riga scritta in parole semplici, con l'esito:
+- almeno una percentuale di casi eseguiti (per tutti i tipi, il 100%);
+- quanti casi falliti e quanti bloccati si tollerano (zero, di partenza);
+- quanti difetti aperti per gravità: critici e alti (zero, di partenza), medi;
+- per l'accettazione, che ogni requisito sia provato da un caso eseguito.
+
+I valori di partenza dipendono dal tipo. L'amministratore dei test li cambia per l'organizzazione in **Configurazione → Test**; chi gestisce il ciclo può cambiarli solo per quel ciclo (**Cambia i criteri**). I campi lasciati vuoti seguono il valore più generale.
+
+## Accettazione del business
+
+Un ciclo di tipo **accettazione** con un progetto e i criteri soddisfatti si fa firmare dal business:
+
+1. Chi gestisce i test, o il responsabile del progetto, apre il ciclo e preme **Chiedi l'accettazione**. Se un criterio non è soddisfatto, Regia dice quale, con la frase di quella riga.
+2. La **referente di business** del progetto trova il passo in **Da decidere** nel portale e lo apre. Non ha bisogno del ruolo «Lettore»: vede solo il riepilogo da firmare, cioè i criteri, l'ultimo esito di ogni caso, i difetti aperti e le prime righe della matrice di tracciabilità. Non vede il resto del progetto.
+3. **Firma**, oppure **Respinge** con una nota (obbligatoria). Chi ha chiesto non può firmare la propria richiesta.
+
+Dopo la firma il ciclo mostra «Firmata da…, il…» e la storia del progetto lo registra. Se la firma è respinta, si corregge il ciclo e si chiede di nuovo. **Se dopo la firma cambia qualcosa** (un caso aggiunto o tolto, un esito diverso), la firma **decade** e la storia dice perché: va richiesta di nuovo.
+
+Lo stesso riepilogo da firmare serve per i **documenti controllati**: chi ha solo il ruolo «Richiedente» e deve approvare una versione ne vede il testo dal portale, senza leggere lo spazio della documentazione.
+
+### Nei cancelli e nel gate
+
+- Nei cancelli di fase e nelle condizioni dei progetti, il fatto `accettazione_firmata` dice se un ciclo di accettazione del progetto è firmato. Ci sono anche `cicli_criteri_non_soddisfatti` e `test_falliti_aperti`.
+- Nel gate di rilascio, la regola **UAT firmato** chiede, per l'applicazione e la versione che si rilascia (o per il numero di change), un ciclo di accettazione firmato. Se manca o non è firmato, il motivo è scritto per esteso: «Manca l'accettazione del business per…», oppure il ciclo non è firmato perché ha criteri non soddisfatti, è in attesa o è stato respinto.
+
+## Matrice di tracciabilità
+
+Dove: nel progetto, scheda **Tracciabilità**.
+
+Per ogni epic, storia, bug e requisito del progetto: i casi di test che lo provano, il requisito di business da cui discende, l'esito per tipo di ciclo (sistema, accettazione e gli altri usati) e i difetti aperti. Ciò che **non è coperto da nessun caso** sta in cima, evidenziato. Si può filtrare su «solo ciò che non è coperto» e «solo con difetti aperti». **Scarica CSV** dà lo stesso elenco per Excel (separatore punto e virgola, intestazioni nella lingua di chi scarica).
+
 ## Certificazione e gate
 
 Un ciclo con il numero di change conta come un test set di ALM:
@@ -141,6 +176,8 @@ Un ciclo con il numero di change conta come un test set di ALM:
 - l'evidenza «Esito dei test del change» per l'audit nasce allo stesso modo.
 
 Un change può avere insieme test set letti da ALM e cicli di Regia: si sommano.
+
+La regola **UAT firmato** (vedi sopra) è una regola a parte, che guarda l'accettazione e non i numeri dei casi.
 
 ## Strumento dei test
 
@@ -216,6 +253,8 @@ Dopo la migrazione:
 | Scrivere i casi di test (`testing.write`) | Responsabile dei test | casi, passi, cartelle, cicli |
 | Eseguire i test (`testing.execute`) | Responsabile dei test, Tester | esecuzione e bug dai passi |
 | Configurare la gestione dei test (`testing.admin`) | Responsabile dei test | preparazione e scelta dello strumento dei test |
+| Chiedere l'accettazione | Responsabile dei test, responsabile del progetto | richiesta di firma del ciclo di accettazione |
+| Firmare l'accettazione | Referente di business del progetto | firma dal portale, anche con il solo ruolo «Richiedente» |
 | Inviare i dati delle pipeline (`devsecops.write`) | Pipeline | risultati JUnit |
 
 Leggere il piano richiede solo di leggere gli elementi. In uno spazio riservato valgono i ruoli sullo spazio, come per gli altri elementi.
