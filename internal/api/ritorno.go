@@ -23,6 +23,7 @@ func (s *Server) ritornoRoutes(mux *http.ServeMux) {
 	s.rit = ritorno.New(s.eng, s.fin)
 	mux.HandleFunc("GET /api/v1/demand/settings", inTenant(s.demandSettings))
 	mux.HandleFunc("PUT /api/v1/demand/settings", inTenant(s.saveDemandSettings))
+	mux.HandleFunc("GET /api/v1/conditions/common-facts", inTenant(s.commonConditionFacts))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/return", inTenant(s.projectReturn))
 	mux.HandleFunc("POST /api/v1/projects/{ref}/return", inTenant(s.createReturn))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/close-preview", inTenant(s.projectClosePreview))

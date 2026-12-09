@@ -198,7 +198,7 @@ func TestProcessEditorMeta(t *testing.T) {
 			t.Fatalf("pacchetto %s: %v", k, starters[k])
 		}
 	}
-	if len(starters["demand_standard"]["definition"].(map[string]any)["phases"].([]any)) != 12 {
+	if len(starters["demand_standard"]["definition"].(map[string]any)["phases"].([]any)) != 13 {
 		t.Fatal("il pacchetto del demand deve portare la definizione")
 	}
 
