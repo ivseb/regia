@@ -267,7 +267,9 @@ func (s *Service) annotate(in *IndicatorView) {
 		}
 		m, ok := s.MeasureByName(ref.Measure)
 		if !ok {
-			in.Unavailable = append(in.Unavailable, ref.Measure)
+			if !contains(in.Unavailable, ref.Measure) {
+				in.Unavailable = append(in.Unavailable, ref.Measure)
+			}
 			return
 		}
 		if m.Missing != nil {
@@ -422,7 +424,11 @@ func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *Me
 			_, serr := s.eng.Search(ctx, sp, engine.Actor{Permissions: []string{"*"}}, q, 1, "")
 			_ = sp.Rollback(ctx)
 			var ve *engine.ValidationError
-			if errors.As(serr, &ve) {
+			var qe *engine.QueryError
+			switch {
+			case errors.As(serr, &qe):
+				return nil, engine.InvalidParams("validation.indicatori.query_invalid", field+".params.query", map[string]any{"detail": qe.Msg}, "la ricerca non è valida: %s", qe.Msg)
+			case errors.As(serr, &ve):
 				return nil, engine.InvalidParams("validation.indicatori.query_invalid", field+".params.query", map[string]any{"detail": ve.Msg}, "la ricerca non è valida: %s", ve.Msg)
 			}
 			if serr != nil {

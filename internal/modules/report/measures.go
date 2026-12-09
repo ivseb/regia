@@ -363,9 +363,11 @@ func measureProductionReleases(ctx context.Context, tx pgx.Tx, env MeasureEnv, p
 		cond = ` and (d.caused_incident_element_id is not null or exists (
 			select 1 from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'caused_by_change'
 			join elements i on i.tenant_id = r.tenant_id and i.id = r.source_id and i.deleted_at is null
-			where i.created_at >= d.started_at and i.created_at < d.started_at + make_interval(days => $4)
-			  and (r.target_id = d.change_id or r.target_id = any(d.change_element_ids)
-			       or r.target_id in (select rc.change_id from release_changes rc where rc.release_id = d.release_id))))`
+			where i.created_at >= d.started_at and i.created_at < d.started_at + make_interval(days => $3)
+			  and r.target_id in (
+				select c.request_element_id from changes c where c.tenant_id = d.tenant_id and c.request_element_id is not null
+				  and (c.id = d.change_id or c.id in (select rc.change_id from release_changes rc where rc.release_id = d.release_id))
+				union select unnest(d.change_element_ids))))`
 	}
 	q := `select count(*)::float8 from deployments d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
@@ -395,6 +397,9 @@ func measureTeams(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[string]any
 
 func measureApplications(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[string]any) (MeasureResult, error) {
 	crit := PList(p, "criticita")
+	if crit == nil {
+		crit = []string{}
+	}
 	review := ""
 	if pBool(p, "con_valutazione") {
 		review = pStr(p, "review_type")
