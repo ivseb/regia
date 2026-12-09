@@ -384,6 +384,12 @@ const certificationRoute = createRoute({
     return <CertificationPage number={numero} version={versione} onVersion={(v) => navigate({ search: v ? { versione: v } : {} })} />;
   },
 });
+// Calendario dei change: finestre, blocchi dei rilasci, sedute del CAB e conflitti.
+const changeCalendarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/change/calendario",
+  component: lazyRouteComponent(() => import("./pages/ChangeCalendario"), "ChangeCalendarPage"),
+});
 // «Rilasci e certificazioni»: il pannello; con ?elenco o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».
 const RilasciPannello = lazyRouteComponent(() => import("./pages/devsecops/RilasciPannello"), "RilasciPannello");
 const ReleasesPage = lazyRouteComponent(() => import("./pages/Rilasci"), "ReleasesPage");
@@ -419,6 +425,7 @@ const devsecopsRoutes = [
   releasesRoute,
   releaseRoute,
   certificationRoute,
+  changeCalendarRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/gate", component: GateConfigPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
   cruscottoRoute,

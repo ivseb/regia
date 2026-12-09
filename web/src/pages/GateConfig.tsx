@@ -703,7 +703,29 @@ function WindowFields({ p, disabled, set }: { p: Record<string, unknown>; disabl
             {t("configurazione.gate.aggiungiUnBlocco")}
           </button>
         )}
+        <span className="text-[12px] text-muted">
+          {t("gate.window.sharedBlackouts")}{" "}
+          <Link to="/change/calendario" className="text-accent underline">
+            {t("gate.window.openCalendar")}
+          </Link>
+        </span>
       </div>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={disabled}>
+        <legend className="mb-1 p-0 text-[12.5px] text-muted">{t("gate.window.changeLegend")}</legend>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={p.use_change_window === true} onChange={(e) => set({ use_change_window: e.target.checked || undefined })} />
+          {t("gate.window.useChangeWindow")}
+        </label>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={p.emergency_ignores_window === true} onChange={(e) => set({ emergency_ignores_window: e.target.checked || undefined })} />
+          {t("gate.window.emergencyWindow")}
+        </label>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={p.emergency_ignores_blackout === true} onChange={(e) => set({ emergency_ignores_blackout: e.target.checked || undefined })} />
+          {t("gate.window.emergencyBlackout")}
+        </label>
+        <span className="text-[12px] text-muted">{t("gate.window.changeHelp")}</span>
+      </fieldset>
     </div>
   );
 }
