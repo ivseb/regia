@@ -64,6 +64,10 @@ func TestValutazioniUscite(t *testing.T) {
 	admin.do("PUT", "/api/v1/fields/dimensione/types/business_request", map[string]any{}, http.StatusOK)
 	admin.do("POST", "/api/v1/fields", map[string]any{"key": "punti_dim", "name": "Punti dimensione", "data_type": "decimal"}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/fields/punti_dim/types/business_request", map[string]any{}, http.StatusOK)
+	// Un campo calcolato che dipende da un campo di uscita: la scrittura da valutazione lo ricalcola.
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "quota_dim", "name": "Metà dei punti", "data_type": "computed",
+		"settings": map[string]any{"formula": map[string]any{"kind": "percent", "of": "punti_dim", "rate": 50}}}, http.StatusCreated)
+	admin.do("PUT", "/api/v1/fields/quota_dim/types/business_request", map[string]any{}, http.StatusOK)
 	admin.do("PUT", "/api/v1/review-config/templates/quest_dim/draft", map[string]any{"definition": map[string]any{
 		"name": "Dimensione",
 		"sections": []any{map[string]any{"key": "g", "title": "Generale", "questions": []any{
@@ -168,6 +172,9 @@ func TestValutazioniUscite(t *testing.T) {
 	}
 	if got := fieldOf(el, "punti_dim"); got != 100.0 {
 		t.Fatalf("percentuale nel campo numerico: %v", got)
+	}
+	if got := fieldOf(el, "quota_dim"); got != 50.0 {
+		t.Fatalf("il campo calcolato dal campo di uscita non è stato ricalcolato: %v", got)
 	}
 	if got := strings.Join(opened(brKey), ","); !strings.Contains(got, "design_authority") {
 		t.Fatalf("la regola review:dimensione doveva aprire la Design Authority: %s", got)
