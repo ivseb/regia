@@ -24,6 +24,9 @@ import { EsitiScopo, IntestazioneScopo, TipoPunto, esitoScopo, groupByPurpose, p
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
 import { derogheApi } from "../derogheApi";
+import { CampiPrenotabile, campiAgendaDi, campiAgendaInput } from "./agenda/CampiPrenotabile";
+import { FinestreOrgano } from "./agenda/FinestreOrgano";
+import { PrenotazioniSeduta } from "./agenda/PrenotazioniSeduta";
 
 // Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -160,6 +163,7 @@ export function Governance() {
                 </div>
                 {b.ratify_offsession && <DaRatificare bodyId={b.id} />}
                 {editing === b && <BodyForm body={b} onDone={() => setEditing(null)} />}
+                {b.bookable && !b.archived && <FinestreOrgano body={b} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
@@ -364,6 +368,7 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
   const [autoAgenda, setAutoAgenda] = useState(body?.auto_agenda ?? false);
   const [sampleSize, setSampleSize] = useState(String(body?.sample_size ?? 0));
   const [ratify, setRatify] = useState(body?.ratify_offsession ?? false);
+  const [agenda, setAgenda] = useState(() => campiAgendaDi(body));
   const [members, setMembers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((body?.members ?? []).map((m) => [m.member_id, m.voting])),
   );
@@ -379,6 +384,7 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
         auto_agenda: autoAgenda,
         sample_size: Number(sampleSize) || 0,
         ratify_offsession: ratify,
+        ...campiAgendaInput(agenda),
         members: Object.entries(members).map(([member_id, voting]) => ({ member_id, voting })),
         groups: Object.entries(groups).map(([group_id, voting]) => ({ group_id, voting })),
         archived: body?.archived ?? false,
@@ -458,6 +464,7 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
           <span className="text-[12.5px] text-muted">{t("deroghe.ratifica.settingHint")}</span>
         </span>
       </label>
+      <CampiPrenotabile value={agenda} onChange={setAgenda} />
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label pb-1">{t("lavoro.governance.members")}</legend>
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -645,6 +652,7 @@ export function MeetingPage({ id }: { id: string }) {
             })()}
             {m.can_manage && m.status !== "minuted" && m.status !== "cancelled" && <Proposals m={m} onDone={set} />}
           </section>
+          <PrenotazioniSeduta meetingId={id} />
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Attendance m={m} onDone={set} />

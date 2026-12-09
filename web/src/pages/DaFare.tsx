@@ -32,6 +32,7 @@ import { MORE_SECTIONS, MoreSections, waitingFor } from "./DaFareSezioni";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
 import { CONDITIONS_ID, DaFareCondizioni } from "./DaFareCondizioni";
+import { AGENDA_ID, DaFareAgenda } from "./agenda/DaFareAgenda";
 import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, weekLabel } from "../tempoApi";
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
@@ -89,6 +90,7 @@ export function DaFare() {
             <Decisions items={data.decisions} onDone={setMsg} />
             <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
             <DaFareCondizioni items={data.conditions ?? []} />
+            <DaFareAgenda items={data.agenda ?? []} />
             <Reviews items={data.reviews} />
             <Verifications items={data.verifications} />
             <Impacts items={data.impacts} />
@@ -145,6 +147,7 @@ const ORDER: string[] = [
   SECTION_ID.deadlines,
   SECTION_ID.risks,
   CONDITIONS_ID,
+  AGENDA_ID,
   SECTION_ID.reviews,
   SECTION_ID.verify,
   SECTION_ID.impacts,
@@ -177,6 +180,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     // Le sezioni della verifica di usabilità (G1), nell'ordine della pagina.
     ...MORE_SECTIONS.map((x) => ({ id: x.id, label: t(x.title), n: c[x.key] ?? 0, m: x.module })),
     { id: CONDITIONS_ID, label: t("comitati.dafare.titolo"), n: c.conditions ?? 0, m: "demand" as UiModule },
+    { id: AGENDA_ID, label: t("agenda.dafare.titolo"), n: c.agenda ?? 0, m: "demand" as UiModule },
   ]
     .filter((x) => x.n > 0)
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));

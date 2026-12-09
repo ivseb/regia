@@ -4,6 +4,7 @@
 import { call, type GateResult, type InboxItem, type Notification } from "./api";
 import type { Proposal } from "./quattroOcchiModel";
 import { cleanConditions, type ConditionInput, type ConditionTodo } from "./comitatiApi";
+import type { AgendaTodo } from "./agendaApi";
 import type { ConfirmKind } from "./indietroApi";
 import type { Remedy } from "./pages/Rimedio";
 
@@ -122,6 +123,8 @@ export type TodoCounts = {
   readings: number;
   /** Condizioni delle approvazioni da soddisfare (G12). */
   conditions?: number;
+  /** Date da promettere ed esiti da consegnare degli organi prenotabili (agenda, ondata 5). */
+  agenda?: number;
   /** Verifica per compiti: rischi da valutare o trattare, sedute, richieste dell'auditor seguite (fuori dal totale). */
   risks?: number;
   meetings?: number;
@@ -154,6 +157,8 @@ export type Todo = {
   audit_watch?: TodoItem[];
   /** Condizioni delle approvazioni da soddisfare (G12, comitatiApi.ts). */
   conditions?: ConditionTodo[];
+  /** Agenda degli organi: promessa e consegna dell'esito (agendaApi.ts). */
+  agenda?: AgendaTodo[];
   next_meeting: { at: string; body: string; title: string } | null;
   /** Vulnerabilità da correggere senza assegnatario: solo per chi decide da sicurezza. */
   unowned_vulns?: { open: number; critical: number } | null;

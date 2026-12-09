@@ -104,12 +104,15 @@ const EvidenceSection = lazy(() => import("./ComplianceSections").then((m) => ({
 const ApplicationCompliance = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.ApplicationCompliance })));
 const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.RequirementLinks })));
 
+import { AgendaElemento } from "./agenda/AgendaElemento";
+const AGENDA_TYPES = ["project", "business_request", "work_package"];
+
 export type TabKey =
   | "sintesi" | "panoramica" | "attivita" | "dettagli" | "analisi" | "valutazioni" | "requisiti" | "piano" | "wp" | "milestone"
-  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti" | "tracciabilita";
+  | "stato" | "approvazioni" | "allegati" | "produzione" | "gate" | "progetti" | "test" | "documenti" | "tracciabilita" | "agenda";
 export const TAB_KEYS: TabKey[] = [
   "sintesi", "panoramica", "attivita", "dettagli", "analisi", "valutazioni", "requisiti", "piano", "wp", "milestone",
-  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti", "tracciabilita",
+  "stato", "approvazioni", "allegati", "produzione", "gate", "progetti", "test", "documenti", "tracciabilita", "agenda",
 ];
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
@@ -195,6 +198,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "business_request" || d.approvals.length > 0) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
   if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
   if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("tracciabilita.tab") });
+  if (AGENDA_TYPES.includes(ty)) tabs.push({ key: "agenda", label: t("agenda.elemento.titolo") });
   tabs.push({ key: "allegati", label: t("lavoro.elementpage.tabAttachments") });
   return tabs;
 }
@@ -889,6 +893,8 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {el.type === "application" && <ServiceNowAppSection applicationId={el.id} />}
         </Suspense>
       );
+    case "agenda":
+      return <AgendaElemento refKey={key} />;
     case "gate":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>

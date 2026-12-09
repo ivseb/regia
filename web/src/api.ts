@@ -942,6 +942,10 @@ export type GovBody = {
   sample_size?: number;
   /** Le decisioni prese fuori seduta tornano in seduta per la ratifica. */
   ratify_offsession?: boolean;
+  /** Agenda prenotabile: pubblica finestre che si prenotano (agendaApi.ts). */
+  bookable?: boolean;
+  slot_minutes?: number;
+  outcome_days?: number;
   archived: boolean;
   members: BodyMember[];
   groups: { group_id: string; name: string; voting: boolean; members: number }[];
@@ -962,6 +966,10 @@ export type BodyInput = {
   auto_agenda?: boolean;
   sample_size?: number;
   ratify_offsession?: boolean;
+  /** Agenda prenotabile: se l'organo pubblica finestre, quanto dura lo spazio di un'iniziativa e i giorni per l'esito. */
+  bookable?: boolean;
+  slot_minutes?: number;
+  outcome_days?: number;
   archived?: boolean;
   members: { member_id: string; voting?: boolean }[];
   groups?: { group_id: string; voting?: boolean }[];

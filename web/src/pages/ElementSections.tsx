@@ -543,6 +543,15 @@ export function describe(
       const outcome = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
       return h("meetingDecision", { body: s(added?.body), when: day, outcome }) + (added?.conditions ? h("meetingConditions", { conditions: s(added.conditions) }) : "");
     }
+    // Agenda prenotabile degli organi (ondata 5, C10).
+    case "booking": {
+      const day = when(added?.scheduled_at);
+      if (field === "promise") return t("agenda.storia.promise", { body: s(added?.body), date: when(added?.promised_at) });
+      if (field === "deliver") return t(added?.late ? "agenda.storia.deliverLate" : "agenda.storia.deliver", { body: s(added?.body) });
+      if (field === "cancel") return t("agenda.storia.cancel", { body: s(added?.body), when: day });
+      if (field === "removed") return t("agenda.storia.removed", { body: s(added?.body), when: day });
+      return t("agenda.storia.book", { body: s(added?.body), when: day });
+    }
     // Valutazioni con questionari (piano, passo 4).
     case "review": {
       const what = `${s(added?.type ?? h("reviewWord"))} ${s(added?.review ?? "")}`.trim();
