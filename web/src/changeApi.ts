@@ -1,0 +1,69 @@
+// Client del change di esercizio (docs/change.md): scheda del change come elemento con processo, verifiche dopo il
+// rilascio, elenco di partenza delle verifiche.
+import { call } from "./api";
+
+export type ChangeOutcome = "da_fare" | "ok" | "ko" | "non_applicabile";
+
+export type ChangeAuthorization = { via: string; via_text: string; by?: string; at: string | null; ref?: string };
+export type ChangeDecisionStep = {
+  approver: string;
+  decision: string;
+  decided_by?: string;
+  decided_at?: string;
+  comment?: string;
+  conditions?: string;
+  meeting_at?: string;
+};
+export type ChangeDecision = { stage: string; status: string; requested_by?: string; requested_at: string; closed_at?: string; steps: ChangeDecisionStep[] };
+export type ChangeMeeting = { body: string; at: string; outcome?: string; note?: string; conditions?: string };
+export type ChangeCondition = { text: string; owner?: string; due?: string | null; status: "open" | "met"; met_at?: string };
+export type ChangeCheck = { item: string; outcome: ChangeOutcome; note?: string; by?: string; at?: string };
+
+export type ChangeVerification = { id: string; ordinal: number; item: string; outcome: ChangeOutcome; note: string; by: string | null; at: string | null };
+export type ChangeVerifications = { change: string; state: string; items: ChangeVerification[]; open: number; failed: number; can_edit: boolean };
+export type ChangeRelease = { service: string; version: string; environment: string; production: boolean; status: string; at: string };
+
+export type ChangeView = {
+  id: string;
+  number: string;
+  aliases: string[];
+  key: string;
+  title: string;
+  state: string;
+  class?: string;
+  impact?: string;
+  exposure?: string;
+  risk?: string;
+  model?: string;
+  window_start?: string;
+  window_end?: string;
+  rollback?: string;
+  observation_days?: number;
+  outcome?: string;
+  change_manager?: string;
+  application_owner?: string;
+  operations_owner?: string;
+  authorization?: ChangeAuthorization;
+  decisions: ChangeDecision[];
+  meetings: ChangeMeeting[];
+  conditions: ChangeCondition[];
+  verifications: ChangeCheck[];
+  rolled_back: boolean;
+  handover?: { by?: string; at: string };
+  request?: { key: string; title: string; state: string };
+  releases: ChangeRelease[];
+  checks: ChangeVerifications;
+  in_production: boolean;
+  observation_until?: string;
+};
+
+export type VerificationInput = { id?: string; item?: string; outcome?: ChangeOutcome; note?: string; remove?: boolean };
+
+const q = encodeURIComponent;
+
+export const changeApi = {
+  view: (ref: string) => call<ChangeView>("GET", `/changes/${q(ref)}`),
+  saveVerifications: (ref: string, items: VerificationInput[]) => call<ChangeVerifications>("PUT", `/changes/${q(ref)}/verifications`, { items }),
+  settings: () => call<{ verification_template: string[] }>("GET", "/changes/settings"),
+  saveSettings: (verification_template: string[]) => call<{ verification_template: string[] }>("PUT", "/changes/settings", { verification_template }),
+};

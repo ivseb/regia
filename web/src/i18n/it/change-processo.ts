@@ -1,0 +1,33 @@
+// Change di esercizio (docs/change.md): scheda dell'elemento, verifiche dopo il rilascio.
+import type { Source } from "../types";
+
+export default {
+  "change.tab": "Change",
+  "change.open": "Apri il change",
+  "change.facts": "Il change",
+  "change.number": "Numero",
+  "change.class": "Classe",
+  "change.risk": "Rischio",
+  "change.window": "Finestra",
+  "change.observation": "Osservazione",
+  "change.observationUntil": "fino al {date}",
+  "change.outcome": "Esito",
+  "change.authorization": "Autorizzazione",
+  "change.authorizedVia": "Autorizzato: {via}",
+  "change.notAuthorized": "Non ancora autorizzato.",
+  "change.openCondition": "Condizione aperta: {text}",
+  "change.releases": "Rilasci collegati",
+  "change.noReleases": "Nessun rilascio collegato.",
+  "change.production": "produzione",
+  "change.openCertification": "Apri la certificazione",
+  "change.checks": "Verifiche dopo il rilascio",
+  "change.checksLater": "Le verifiche compaiono quando il change entra in osservazione.",
+  "change.checksSummary": "{open} da fare · {failed} negative",
+  "change.checkOutcome": "Esito della verifica: {item}",
+  "change.checkNote": "Nota della verifica: {item}",
+  "change.checkSave": "Registra",
+  "change.outcome.da_fare": "Da fare",
+  "change.outcome.ok": "Ok",
+  "change.outcome.ko": "Negativa",
+  "change.outcome.non_applicabile": "Non applicabile",
+} satisfies Source;

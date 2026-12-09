@@ -100,6 +100,14 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
             </Link>
           </>
         )}
+        {r.change.element_key && (
+          <>
+            {" · "}
+            <Link to="/e/$key" params={{ key: r.change.element_key }} data-testid="link-change-elemento">
+              {t("change.open")}
+            </Link>
+          </>
+        )}
         {" · "}
         <Link to="/change/$numero/certificazione" params={{ numero: r.change.number }} data-testid="link-certificazione">
           {t("rilasci.certificazione")}

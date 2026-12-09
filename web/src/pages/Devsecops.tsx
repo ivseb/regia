@@ -161,7 +161,13 @@ function ChangeLink({ r }: { r: Release }) {
   if (!r.change) return <span className="text-muted">{r.change_number ?? "—"}</span>;
   return (
     <span className="inline-flex flex-col gap-0.5">
-      <span className="font-mono text-[12px]">{r.change.number}</span>
+      {r.change.element_key ? (
+        <Link to="/e/$key" params={{ key: r.change.element_key }} className="font-mono text-[12px] no-underline" data-testid="change-elemento">
+          {r.change.number}
+        </Link>
+      ) : (
+        <span className="font-mono text-[12px]">{r.change.number}</span>
+      )}
       {r.change.request_key && r.change.request_key !== r.change.number && (
         <Link to="/e/$key" params={{ key: r.change.request_key }} className="text-[12px] no-underline" title={r.change.request_title ?? undefined}>
           {r.change.request_key}

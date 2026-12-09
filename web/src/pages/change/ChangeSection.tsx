@@ -1,0 +1,149 @@
+// Scheda «Change» nella pagina dell'elemento di tipo change (docs/change.md): finestra, autorizzazione,
+// rilasci collegati, verifiche dopo il rilascio e consegna all'esercizio.
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { useT } from "../../i18n/react";
+import { fmtDateTime } from "../../i18n/format";
+import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
+
+const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
+
+export function ChangeSection({ refKey }: { refKey: string }) {
+  const t = useT();
+  const v = useQuery({ queryKey: ["change", refKey], queryFn: () => changeApi.view(refKey) });
+  if (v.isPending) return <Loading />;
+  if (v.error) return <ErrorNote error={v.error} />;
+  const c = v.data;
+  return (
+    <div className="flex flex-col gap-5" data-testid="change-section">
+      <section className="flex flex-col gap-2" aria-label={t("change.facts")}>
+        <SectionTitle>{t("change.facts")}</SectionTitle>
+        <dl className="m-0 grid grid-cols-[10rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
+          <dt className="text-muted">{t("change.number")}</dt>
+          <dd className="m-0 font-mono">{c.number}</dd>
+          {c.class && (<><dt className="text-muted">{t("change.class")}</dt><dd className="m-0">{c.class}</dd></>)}
+          {c.risk && (<><dt className="text-muted">{t("change.risk")}</dt><dd className="m-0">{c.risk}</dd></>)}
+          {c.window_start && (
+            <>
+              <dt className="text-muted">{t("change.window")}</dt>
+              <dd className="m-0">{fmtDateTime(c.window_start)}{c.window_end ? ` – ${fmtDateTime(c.window_end)}` : ""}</dd>
+            </>
+          )}
+          {c.observation_until && (
+            <>
+              <dt className="text-muted">{t("change.observation")}</dt>
+              <dd className="m-0">{t("change.observationUntil", { date: date(c.observation_until) })}</dd>
+            </>
+          )}
+          {c.outcome && (<><dt className="text-muted">{t("change.outcome")}</dt><dd className="m-0">{c.outcome}</dd></>)}
+        </dl>
+      </section>
+
+      <section className="flex flex-col gap-2" aria-label={t("change.authorization")}>
+        <SectionTitle>{t("change.authorization")}</SectionTitle>
+        {c.authorization ? (
+          <p className="m-0 text-[13px]" data-testid="change-authorization">
+            {t("change.authorizedVia", { via: c.authorization.via_text })}
+            {c.authorization.by ? ` · ${c.authorization.by}` : ""}
+            {c.authorization.at ? ` · ${date(c.authorization.at)}` : ""}
+          </p>
+        ) : (
+          <p className="m-0 text-[13px] text-muted">{t("change.notAuthorized")}</p>
+        )}
+        {c.conditions.some((x) => x.status === "open") && (
+          <ul className="m-0 pl-5 text-[13px]">
+            {c.conditions.filter((x) => x.status === "open").map((x, i) => (
+              <li key={i}>{t("change.openCondition", { text: x.text })}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
+        <SectionTitle>{t("change.releases")}</SectionTitle>
+        {c.releases.length === 0 ? (
+          <p className="m-0 text-[13px] text-muted">{t("change.noReleases")}</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+            {c.releases.map((r, i) => (
+              <li key={i}>
+                {r.service} {r.version} · {r.environment}
+                {r.production ? ` · ${t("change.production")}` : ""} · {date(r.at)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to="/change/$numero/certificazione" params={{ numero: c.number }} className="self-start text-[13px]" data-testid="change-certification-link">
+          {t("change.openCertification")}
+        </Link>
+      </section>
+
+      <Checks refKey={refKey} />
+    </div>
+  );
+}
+
+function Checks({ refKey }: { refKey: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["change", refKey], queryFn: () => changeApi.view(refKey) });
+  const checks = q.data?.checks;
+  const [rows, setRows] = useState<ChangeVerification[]>([]);
+  useEffect(() => setRows(checks?.items ?? []), [checks]);
+  const m = useMutation({
+    mutationFn: (r: ChangeVerification) => changeApi.saveVerifications(refKey, [{ id: r.id, outcome: r.outcome, note: r.note }]),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["change", refKey] });
+      void qc.invalidateQueries({ queryKey: ["element", refKey] });
+    },
+  });
+  if (!checks || checks.items.length === 0)
+    return (
+      <section className="flex flex-col gap-2" aria-label={t("change.checks")}>
+        <SectionTitle>{t("change.checks")}</SectionTitle>
+        <p className="m-0 text-[13px] text-muted">{t("change.checksLater")}</p>
+      </section>
+    );
+  const set = (id: string, patch: Partial<ChangeVerification>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("change.checks")} data-testid="change-checks">
+      <SectionTitle aside={<span className="text-[12px] text-muted">{t("change.checksSummary", { open: checks.open, failed: checks.failed })}</span>}>{t("change.checks")}</SectionTitle>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-col gap-1 border border-rule p-2" data-testid="change-check">
+            <span className="text-[13px]">{r.item}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="field w-auto"
+                aria-label={t("change.checkOutcome", { item: r.item })}
+                disabled={!checks.can_edit}
+                value={r.outcome}
+                onChange={(e) => set(r.id, { outcome: e.target.value as ChangeOutcome })}
+              >
+                {OUTCOMES.map((o) => (
+                  <option key={o} value={o}>{t(`change.outcome.${o}`)}</option>
+                ))}
+              </select>
+              <input
+                className="field min-w-[12rem] flex-1"
+                aria-label={t("change.checkNote", { item: r.item })}
+                disabled={!checks.can_edit}
+                value={r.note}
+                maxLength={2000}
+                onChange={(e) => set(r.id, { note: e.target.value })}
+              />
+              {checks.can_edit && (
+                <button type="button" className="btn" disabled={m.isPending} onClick={() => m.mutate(r)}>
+                  {t("change.checkSave")}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <ErrorNote error={m.error} />
+    </section>
+  );
+}

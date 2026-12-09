@@ -112,6 +112,7 @@ export const TAB_KEYS: TabKey[] = [
 ];
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
+const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
 const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
@@ -172,6 +173,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuita.biaSection.title") });
   if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuita.test.title") });
   if (ty === "test_case") tabs.push({ key: "dettagli", label: t("testing.steps.title") });
+  if (ty === "change") tabs.push({ key: "dettagli", label: t("change.tab") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request") tabs.push({ key: "analisi", label: t("lavoro.elementpage.tabAnalysis") });
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
@@ -205,7 +207,7 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
   // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
   // la sostanza sta lì, non nei commenti.
-  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case") && has("dettagli")) return "dettagli";
+  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case" || d.element.type === "change") && has("dettagli")) return "dettagli";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (d.element.type === "business_request" && mine.size > 0 && [...mine].every((r) => r === "requester" || r === "business_owner") && has("stato")) return "stato";
   if (mine.has("compliance") && has("gate")) return "gate";
@@ -776,6 +778,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             </Suspense>
           )}
           {detail.application && <ApplicationFacts app={detail.application} />}
+          {el.type === "change" && (
+            <Suspense fallback={<Loading className="text-muted" />}>
+              <ChangeSection refKey={key} />
+            </Suspense>
+          )}
           {el.type === "test_case" && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <CaseSection refKey={key} />

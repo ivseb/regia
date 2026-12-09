@@ -61,7 +61,7 @@ export const MODULE_TYPES: Record<ModuleKey, string[]> = {
   projects: ["program", "project", "work_package", "plan_activity", "milestone", "deliverable", "change_request"],
   work: ["epic", "story", "task", "bug"],
   knowledge: ["page"],
-  devsecops: [],
+  devsecops: ["change"],
   grc: ["risk", "incident", "ict_provider", "control", "evidence"],
   architecture: ["application", "logical_asset", "capability"],
   continuity: ["bia", "resilience_test"],

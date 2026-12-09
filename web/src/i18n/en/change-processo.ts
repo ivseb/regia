@@ -1,0 +1,33 @@
+import type { Translation } from "../types";
+import type it from "../it/change-processo";
+
+export default {
+  "change.tab": "Change",
+  "change.open": "Open the change",
+  "change.facts": "The change",
+  "change.number": "Number",
+  "change.class": "Class",
+  "change.risk": "Risk",
+  "change.window": "Window",
+  "change.observation": "Observation",
+  "change.observationUntil": "until {date}",
+  "change.outcome": "Outcome",
+  "change.authorization": "Authorization",
+  "change.authorizedVia": "Authorized: {via}",
+  "change.notAuthorized": "Not authorized yet.",
+  "change.openCondition": "Open condition: {text}",
+  "change.releases": "Linked releases",
+  "change.noReleases": "No linked release.",
+  "change.production": "production",
+  "change.openCertification": "Open the certification",
+  "change.checks": "Post-release checks",
+  "change.checksLater": "Checks appear when the change enters observation.",
+  "change.checksSummary": "{open} to do · {failed} negative",
+  "change.checkOutcome": "Check outcome: {item}",
+  "change.checkNote": "Check note: {item}",
+  "change.checkSave": "Record",
+  "change.outcome.da_fare": "To do",
+  "change.outcome.ok": "Ok",
+  "change.outcome.ko": "Negative",
+  "change.outcome.non_applicabile": "Not applicable",
+} satisfies Translation<typeof it>;
