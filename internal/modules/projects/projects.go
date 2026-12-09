@@ -100,11 +100,28 @@ type BudgetFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, project
 // modulo del lavoro (create_epic degli impatti).
 type EpicFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef string) (*engine.Element, error)
 
+// MissingDoc è un documento richiesto dal piano documentale e non ancora approvato.
+type MissingDoc struct {
+	Name   string `json:"name"`
+	Author string `json:"author"`
+}
+
+// DocsGateFunc elenca i documenti richiesti entro la fase (e le precedenti) e non approvati; block dice se il
+// cancello di fase si blocca (modalità «blocco») o solo avvisa. La imposta il server con il modulo pianodoc.
+type DocsGateFunc func(ctx context.Context, tx pgx.Tx, projectID, phaseID string) (missing []MissingDoc, block bool, err error)
+
+// AfterCreateFunc reagisce alla nascita di un progetto (dopo la scelta del processo): il piano documentale vi crea i
+// documenti richiesti dai dati del progetto.
+type AfterCreateFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) error
+
 type Service struct {
 	eng    *engine.Service
 	ap     *approval.Service
 	Budget BudgetFunc
 	Epic   EpicFunc
+	// DocsGate e AfterCreate: gli agganci del piano documentale (modulo pianodoc); nil = nessun piano.
+	DocsGate    DocsGateFunc
+	AfterCreate AfterCreateFunc
 }
 
 // New crea il servizio senza registrarlo sul motore (per il provisioning).

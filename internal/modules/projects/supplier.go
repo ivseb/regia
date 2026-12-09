@@ -904,14 +904,19 @@ func (s *Service) deliverableOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if el.TypeKey != TypeDeliverable {
 		return nil, "", "", engine.ErrNotFound
 	}
-	var projectID, wpID string
-	if err := tx.QueryRow(ctx, "select project_id::text, work_package_id::text from ext_deliverable where element_id = $1", el.ID).Scan(&projectID, &wpID); err != nil {
+	var projectID string
+	var wp *string
+	if err := tx.QueryRow(ctx, "select project_id::text, work_package_id::text from ext_deliverable where element_id = $1", el.ID).Scan(&projectID, &wp); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", "", engine.ErrNotFound
 		}
 		return nil, "", "", err
 	}
-	return el, projectID, wpID, nil
+	if wp == nil {
+		// Documento del piano documentale: lo stato segue la sua pagina (modulo pianodoc), non si consegna a mano.
+		return nil, "", "", engine.InvalidCode("validation.projects.deliverable_internal", "ref", "lo stato di un documento del piano segue la sua pagina")
+	}
+	return el, projectID, *wp, nil
 }
 
 // Deliver consegna il deliverable (contatto del fornitore, se il work package lo prevede, o PM).

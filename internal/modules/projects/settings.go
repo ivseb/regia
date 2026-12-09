@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -95,8 +94,12 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !actor.Has("tenant.admin") {
 		return nil, engine.ErrForbidden
 	}
-	if in.DefaultTemplate != nil && !slices.Contains(Templates, *in.DefaultTemplate) {
-		return nil, engine.InvalidCode("validation.projects.template", "default_template", "modello non ammesso (agile, waterfall, mixed, contract)")
+	if in.DefaultTemplate != nil {
+		if ok, err := ValidTemplate(ctx, tx, *in.DefaultTemplate); err != nil {
+			return nil, err
+		} else if !ok {
+			return nil, engine.InvalidCode("validation.projects.template", "default_template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
+		}
 	}
 	if in.ProgressMethod != nil && *in.ProgressMethod != "weighted_estimate" && *in.ProgressMethod != "equal" {
 		return nil, engine.InvalidValue("progress_method", "metodo di avanzamento non ammesso (weighted_estimate, equal)")

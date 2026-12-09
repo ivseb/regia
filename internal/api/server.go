@@ -39,6 +39,7 @@ import (
 	"regia/internal/modules/grc"
 	"regia/internal/modules/importer"
 	"regia/internal/modules/knowledge"
+	"regia/internal/modules/pianodoc"
 	"regia/internal/modules/planning"
 	"regia/internal/modules/portfolio"
 	"regia/internal/modules/privacy"
@@ -92,6 +93,8 @@ type Server struct {
 	work *work.Service
 	// Progetti: piano del PM, modi di consegna, Panoramica (projects.go).
 	proj *projects.Service
+	// pdoc: piano documentale dei progetti (modulo pianodoc, api/pianodoc.go).
+	pdoc *pianodoc.Service
 	// Avanzamento: status report, cruscotto e portale (piano, passi 13 e 14; report.go).
 	report *report.Service
 	swr    swrCache
@@ -281,6 +284,8 @@ func New(o Options) *Server {
 	if s.kb == nil && o.Engine != nil {
 		s.kb = knowledge.Register(o.Engine, o.Approvals)
 	}
+	// Piano documentale dei progetti: serve Knowledge e i progetti (pianodoc.go).
+	s.pianodocInit()
 	// DevSecOps: connettore GitHub e profili di pipeline (devsecops_github.go).
 	s.githubInit(o)
 	// DevSecOps: connettore GitLab (devsecops_gitlab.go).
@@ -362,6 +367,7 @@ func (s *Server) Handler() http.Handler {
 	s.estimatesAwaitedRoutes(mux) // stime attese dai team, con il sollecito (stime_attese.go)
 	s.guideRoutes(mux)
 	s.projectRoutes(mux)
+	s.pianodocRoutes(mux)
 	s.aiRoutes(mux)
 	// OAuth del server MCP: /.well-known/*, /oauth/*, consenso e app collegate (oauth.go).
 	s.oauthRoutes(mux)

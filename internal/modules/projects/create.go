@@ -71,7 +71,16 @@ func (s *Service) CreateProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	return s.eng.StartProcess(ctx, tx, actor, el)
+	el, err = s.eng.StartProcess(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	if s.AfterCreate != nil {
+		if err := s.AfterCreate(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
+	}
+	return el, nil
 }
 
 func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ProjectInput) (*engine.Element, error) {
@@ -82,8 +91,10 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if in.Template == "" {
 		in.Template = st.DefaultTemplate
 	}
-	if !slices.Contains(Templates, in.Template) {
-		return nil, engine.InvalidCode("validation.projects.template", "template", "modello non ammesso (agile, waterfall, mixed, contract)")
+	if ok, err := ValidTemplate(ctx, tx, in.Template); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, engine.InvalidCode("validation.projects.template", "template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
 	}
 	var start, end *time.Time
 	if in.Start != "" || in.End != "" {
@@ -127,7 +138,11 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	if !in.NoPhases {
-		for i, ph := range templatePhases[in.Template] {
+		phs, err := phasesFor(ctx, tx, in.Template)
+		if err != nil {
+			return nil, err
+		}
+		for i, ph := range phs {
 			if _, err := tx.Exec(ctx, `insert into plan_phases (tenant_id, project_id, name, ordinal, gate_enabled) values (app_tenant(), $1, $2, $3, $4)`,
 				el.ID, ph.name, i, ph.gate); err != nil {
 				return nil, err
@@ -355,6 +370,11 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if proj, err = s.eng.StartProcess(ctx, tx, actor, proj); err != nil {
 			return nil, false, err
 		}
+		if s.AfterCreate != nil {
+			if err := s.AfterCreate(ctx, tx, actor, proj); err != nil {
+				return nil, false, err
+			}
+		}
 	}
 	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", map[string]any{"project": proj.Key}, nil); err != nil {
 		return nil, false, err
@@ -375,8 +395,12 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // il work package lo cita, così l'epic del team (figlio dell'impatto) ne porta l'avanzamento.
 func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, requestID string) error {
 	var phaseID *string
+	buildNames, err := buildPhaseNamesOf(ctx, tx, projectID)
+	if err != nil {
+		return err
+	}
 	if err := tx.QueryRow(ctx, `select id::text from plan_phases where project_id = $1
-		order by (name = any($2)) desc, ordinal limit 1`, projectID, buildPhaseNames()).Scan(&phaseID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		order by (name = any($2)) desc, ordinal limit 1`, projectID, buildNames).Scan(&phaseID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	rows, err := tx.Query(ctx, `select x.element_id::text, e.title, ap.title, x.application_id::text, x.team_id::text,
