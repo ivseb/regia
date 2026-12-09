@@ -399,7 +399,7 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 		}
 	}
 	// CVE al rilascio: dichiarate dal rilascio, altrimenti il primo report della versione.
-	first, err := cveCounts(ctx, tx, verSvc, verVer, now.Add(time.Minute), true, false)
+	first, err := cveCounts(ctx, tx, verSvc, verVer, now.Add(time.Minute), true, allStages)
 	if err != nil {
 		return nil, err
 	}

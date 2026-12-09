@@ -114,7 +114,11 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 			return nil, err
 		}
 	}
-	counts, err := cveCounts(ctx, tx, verSvc, verVer, at, false, current)
+	stages := allStages
+	if current {
+		stages = openOnly
+	}
+	counts, err := cveCounts(ctx, tx, verSvc, verVer, at, false, stages)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +126,29 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 		out[id].CVE = c
 	}
 	return out, nil
+}
+
+// cveStages dice quali stadi dei rilievi conta cveCounts.
+type cveStages int
+
+const (
+	allStages cveStages = iota // tutti (le date passate: lo stadio è di oggi)
+	openOnly                   // ancora da correggere oggi: la produzione
+	// notDecided: tutti tranne quelli decisi da una persona (eccezione, falso positivo, non
+	// interessata). È il gate: una versione candidata non è quella seguita, quindi le CVE che
+	// ha solo lei risultano «chiuse» dal tracciamento, ma sono proprio quelle che porterebbe in
+	// produzione.
+	notDecided
+)
+
+func (c cveStages) sql() string {
+	switch c {
+	case openOnly:
+		return "and f.stage in " + openStages
+	case notDecided:
+		return "and f.stage not in ('exception', 'false_positive', 'not_affected')"
+	}
+	return ""
 }
 
 // DEFINIZIONE UNICA di «CVE critiche (o alte) in produzione»: le vulnerabilità di quella
@@ -134,9 +161,10 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 //
 // cveCounts conta le vulnerabilità delle versioni indicate (servizio i, versione i): l'ultimo
 // report per scanner fino all'istante at (first = il primo report invece dell'ultimo, per le
-// CVE "al rilascio" quando il rilascio non le dichiara). current = conta solo quelle ancora da
-// correggere oggi (lo stadio è attuale: per le date passate non si può applicare).
-func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.Time, first, current bool) (map[string]*CVECounts, error) {
+// CVE "al rilascio" quando il rilascio non le dichiara). stages = quali stadi contano
+// (lo stadio è attuale: per le date passate non si può applicare): allStages, openOnly (solo
+// quelle ancora da correggere oggi) o notDecided (tutte tranne quelle decise da una persona).
+func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.Time, first bool, stages cveStages) (map[string]*CVECounts, error) {
 	out := map[string]*CVECounts{}
 	if len(svcs) == 0 {
 		return out, nil
@@ -162,8 +190,8 @@ func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.
 		from meta m join rep on rep.service_id = m.service_id
 		left join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
 		left join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.status not in ('accepted', 'false_positive')
-			and (not $4::boolean or f.stage in `+openStages+`)
-		group by 1, 2, 3`, svcs, versions, at, current)
+			`+stages.sql()+`
+		group by 1, 2, 3`, svcs, versions, at)
 	if err != nil {
 		return nil, err
 	}

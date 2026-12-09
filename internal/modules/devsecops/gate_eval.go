@@ -586,7 +586,7 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 		}
 	}
 	// Le versioni senza nome non hanno report: cveCounts non le trova e il servizio risulta senza scansione.
-	counts, err := cveCounts(ctx, tx, g.svcIDs, versions, g.now.Add(time.Minute), false, true)
+	counts, err := cveCounts(ctx, tx, g.svcIDs, versions, g.now.Add(time.Minute), false, notDecided)
 	if err != nil {
 		return nil, err
 	}
