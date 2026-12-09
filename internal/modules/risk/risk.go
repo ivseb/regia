@@ -82,7 +82,18 @@ type Service struct {
 	eng *engine.Service
 	ap  *approval.Service
 	Now func() time.Time
+	// models: i modelli di change standard, avvisati quando un incidente è collegato a un change (cab.go).
+	models ChangeModels
 }
+
+// ChangeModels è ciò che serve dei modelli di change standard: se un incidente è collegato a un change
+// autorizzato da un modello, il modello riceve la proposta di revoca.
+type ChangeModels interface {
+	OnIncidentLinked(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID, changeElementID string) error
+}
+
+// UseChangeModels collega i modelli di change standard.
+func (s *Service) UseChangeModels(m ChangeModels) { s.models = m }
 
 // Register collega il modulo al motore: fatti, azioni delle regole, pacchetti di partenza dei
 // processi ed esito dell'approvazione dell'accettazione del rischio.

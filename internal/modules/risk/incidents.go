@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/changemodel"
 	"regia/internal/modules/privacy"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -479,6 +480,15 @@ func (s *Service) linkImpacted(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		_, err = relate(ctx, tx, actor, RelImpacts, incidentID, t.ID)
 	case RiskType:
 		_, err = relate(ctx, tx, actor, RelMaterializes, incidentID, t.ID)
+	case changemodel.ChangeType:
+		// L'incidente è stato causato da un change: se era standard, il suo modello riceve la proposta di revoca.
+		if err = changemodel.EnsureRelation(ctx, tx); err != nil {
+			return err
+		}
+		var added bool
+		if added, err = relate(ctx, tx, actor, changemodel.RelCausedByChange, incidentID, t.ID); err == nil && added && s.models != nil {
+			err = s.models.OnIncidentLinked(ctx, tx, actor, incidentID, t.ID)
+		}
 	default:
 		return engine.InvalidParams("validation.risk.incident_link_kind", "target", map[string]any{"kind": t.TypeName}, "un incidente si collega ad applicazioni, asset (servizi) o rischi (non a %s)", t.TypeName)
 	}
@@ -501,8 +511,11 @@ func (s *Service) LinkIncident(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 		rel := RelImpacts
-		if t.TypeKey == RiskType {
+		switch t.TypeKey {
+		case RiskType:
 			rel = RelMaterializes
+		case changemodel.ChangeType:
+			rel = changemodel.RelCausedByChange
 		}
 		if err := unrelate(ctx, tx, actor, rel, el.ID, t.ID); err != nil {
 			return nil, err

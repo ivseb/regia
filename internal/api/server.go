@@ -24,6 +24,7 @@ import (
 	"regia/internal/modules/access"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/change"
+	"regia/internal/modules/changemodel"
 	"regia/internal/modules/collab"
 	"regia/internal/modules/continuity"
 	"regia/internal/modules/demand"
@@ -75,6 +76,7 @@ type Server struct {
 	// Valutazione e priorità del portafoglio, governance (piano, passi 8 e 9).
 	portfolio *portfolio.Service
 	gov       *governance.Service
+	cab       *changemodel.Service
 	events    *hub
 	log       *slog.Logger
 	web       fs.FS // contenuto compilato del frontend (può essere vuoto)
@@ -537,6 +539,8 @@ func (s *Server) Handler() http.Handler {
 	// Governance: organi e sedute (piano, passo 9).
 	s.gov = governance.New(s.eng, s.approvals)
 	s.gov.SetBudgets(govBudgets{s.fin})
+	// Modelli di change standard e CAB (ondata 3, C7): dopo la governance, di cui usa l'ordine del giorno.
+	s.cabInit(mux)
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", inTenant(s.updateBody))

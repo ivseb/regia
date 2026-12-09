@@ -1,0 +1,31 @@
+{
+  "format": "regia.process/v1",
+  "key": "change_model_standard",
+  "name": "Modello di change standard",
+  "description": "Pacchetto di partenza: il modello si scrive in bozza, il CAB lo approva e, finché è approvato e non scaduto, i change che lo rispettano si autorizzano da soli. Un modello approvato non si modifica: per cambiarlo si riapre come bozza e il CAB lo approva di nuovo.",
+  "type": "change_model",
+  "priority": 100,
+  "notes": "Pacchetto di partenza",
+  "definition": {
+    "phases": [
+      {"name": "Bozza", "category": "todo", "color": "#6B7280", "description": "Si scrivono la condizione, la finestra e la scadenza del modello."},
+      {"name": "In approvazione", "category": "in_progress", "color": "#3550C8", "description": "Il CAB decide: chi ha proposto il modello non lo approva."},
+      {"name": "Approvato", "category": "done", "color": "#0F7A55", "description": "I change che rispettano il modello si autorizzano senza riunione."},
+      {"name": "Revocato", "category": "cancelled", "color": "#B42318", "off_path": true, "description": "Il CAB ha revocato il modello: non vale più."},
+      {"name": "Scaduto", "category": "cancelled", "color": "#6B7280", "off_path": true, "description": "La data di scadenza è passata: per riusarlo serve una nuova approvazione."}
+    ],
+    "initial": "Bozza",
+    "gates": [
+      {"key": "condizione", "name": "Condizione scritta", "condition": "condizione: presente", "message": "scrivi la condizione che i change devono rispettare"}
+    ],
+    "transitions": [
+      {"from": ["Bozza"], "to": "In approvazione", "label": "Chiedi l'approvazione del CAB", "gates": ["condizione"], "approval": "change_model"},
+      {"from": ["In approvazione"], "to": "Approvato", "system": true},
+      {"from": ["In approvazione"], "to": "Bozza", "system": true},
+      {"from": ["Approvato"], "to": "Revocato", "system": true},
+      {"from": ["Approvato"], "to": "Scaduto", "system": true},
+      {"from": ["Approvato", "Revocato", "Scaduto"], "to": "Bozza", "label": "Riapri come bozza", "comment_required": true}
+    ],
+    "rules": []
+  }
+}
