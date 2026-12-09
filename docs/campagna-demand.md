@@ -1,0 +1,61 @@
+# Campagna di demand
+
+Questa pagina spiega come si fa in Regia il ciclo annuale del demand: dalla raccolta delle idee al portafoglio dell'anno.
+
+## L'idea
+
+Ogni anno il business propone le sue iniziative, che si mettono a punto, si stimano e si ordinano per importanza. Poi si tengono quelle che stanno nel budget dell'anno. La **campagna** raccoglie questo lavoro in un posto solo, per un esercizio:
+- le fasi, con le date;
+- chi deve proporre cosa ed entro quando;
+- quante richieste stanno nel plafond;
+- alla fine, la fotografia del portafoglio.
+
+La campagna non chiede dati nuovi. Usa le richieste, la graduatoria e il plafond dell'esercizio che Regia ha già.
+
+Si trova in **Demand → Campagne**. La crea e la gestisce chi ha il permesso di amministrare il portafoglio.
+
+## Fasi e scadenze
+
+Una campagna ha quattro fasi di partenza, che si possono rinominare e spostare:
+1. **raccolta delle idee;**
+2. **messa a punto;**
+3. **stime e pianificazione;**
+4. **consolidamento del portafoglio.**
+
+La fase in corso si calcola dalle date.
+
+Le richieste si possono raggruppare per un campo, per esempio il programma, e per un secondo campo, per esempio lo stream. Per ogni fase si può dare una **scadenza a un gruppo**, per esempio: «Il programma Efficienza chiude la raccolta il 10 ottobre». Le scadenze superate si vedono in evidenza.
+
+Una settimana prima di una scadenza, e poi il giorno prima, Regia sollecita i gruppi che hanno ancora richieste da completare: in bozza durante la raccolta, oppure senza stima nella fase delle stime. Il sollecito arriva alle persone invitate per quel gruppo e a chi gestisce il demand.
+
+## Inviti e portale
+
+Dalla campagna si invitano le persone del business, ognuna per il suo gruppo. Ricevono una notifica.
+
+Nel portale vedono una fascia con la campagna e la loro scadenza. Una richiesta inviata dal portale mentre la campagna è aperta entra da sola nella campagna, con il gruppo già compilato. Il business continua a non vedere la parte tecnica.
+
+Le richieste che c'erano già, per esempio quelle ancora in triage, si possono aggiungere alla campagna a mano.
+
+## Workshop
+
+Nella fase di messa a punto, le richieste di un gruppo si portano all'ordine del giorno di una seduta di un organo, come punti per informazione. È il workshop.
+
+## Il censimento
+
+La scheda **Censimento** mette le richieste nell'ordine della graduatoria: prima le obbligatorie, poi per punteggio. Di ogni richiesta conta:
+- il budget approvato dell'esercizio, se c'è;
+- altrimenti la stima alta.
+
+Regia somma gli importi e traccia **la linea del plafond**: sopra la linea le richieste che ci stanno, sotto quelle che lo superano. Il censimento dice anche quanto resta e quali richieste non hanno ancora una stima. Le richieste ancora in bozza non sono in graduatoria e compaiono a parte.
+
+## Chiusura e baseline
+
+Dalla fase di consolidamento la campagna si chiude. La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento, con data e autore, che non si modifica più. Si può prendere una baseline nuova in seguito: quella vecchia resta.
+
+La chiusura non sposta le richieste. Se si sceglie, quelle oltre il plafond passano a una fase del processo, ma solo se quel passaggio esiste.
+
+## Per chi sviluppa
+
+- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, workshop, chiusura, baseline).
+- **Migrazioni:** 0340-0342.
+- **Registro:** le azioni sono `demand.campaign.*`.

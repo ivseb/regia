@@ -2,6 +2,20 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 9 dicembre 2026: campagna di demand, agenda degli organi e indicatori
+
+**La campagna di demand.** Il ciclo annuale del demand ha la sua pagina, una per esercizio. Contiene:
+- le fasi con le date;
+- le scadenze per programma o stream;
+- gli inviti al business, che vede la campagna nel portale;
+- il censimento delle richieste, con la linea del plafond.
+
+Alla chiusura Regia scrive la baseline del portafoglio. → [Campagna di demand](campagna-demand.md)
+
+**Organi a prenotazione.** Un organo, come la Design Authority, pubblica le sue finestre. Chi segue un progetto ne prenota una con gli allegati, e l'iniziativa entra nell'ordine del giorno. Dopo l'incontro l'organo dice entro quando darà l'esito: quella data diventa una scadenza, con i solleciti. → [Agenda degli organi](agenda-organi.md)
+
+**Indicatori e monitoraggio per eccezione.** Gli indicatori si definiscono da una lista di misure, senza fogli di calcolo, con obiettivo e soglie. C'è un pacchetto di partenza con quelli più comuni per lo sviluppo e la sicurezza. La pagina Monitoraggio parte da ciò che è fuori soglia e dai progetti fuori tolleranza, compresa la qualità. → [Indicatori](indicatori.md)
+
 ## 8 dicembre 2026: «usata in attacchi nel mondo»
 
 **Una scritta che non spaventa per sbaglio.** Il segno «Sfruttata davvero» ora si chiama **Usata in attacchi nel mondo**. Vuol dire che qualcuno ha già usato quella vulnerabilità contro altri sistemi, non che sia successo a voi: resta una di quelle da correggere per prime. Guida: [Vulnerabilità](vulnerabilita.md).
