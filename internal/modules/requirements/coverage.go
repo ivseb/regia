@@ -70,6 +70,17 @@ const selectCells = `
 	left join members vm on vm.tenant_id = c.tenant_id and vm.id = c.verified_by`
 
 func (s *Service) loadCells(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]cellRow, error) {
+	// Quando si parte dal requisito l'ordine scritto dei join è quello buono e lo si fissa. Con le statistiche ancora
+	// quasi vuote (installazione nuova, una valutazione che accende cento voci del catalogo nella stessa transazione)
+	// il pianificatore stima una riga per tabella e può annidare elementi × requisiti × celle: decine di secondi e il
+	// timeout. Partendo dalla cella (c.target_element_id) decide lui.
+	if !strings.HasPrefix(where, "c.") {
+		var prev string
+		if err := tx.QueryRow(ctx, `select current_setting('join_collapse_limit'), set_config('join_collapse_limit', '1', true)`).Scan(&prev, new(string)); err != nil {
+			return nil, err
+		}
+		defer tx.Exec(context.WithoutCancel(ctx), `select set_config('join_collapse_limit', $1, true)`, prev) //nolint:errcheck
+	}
 	rows, err := tx.Query(ctx, selectCells+" where "+where+" order by x.scope desc, re.number, ie.number", args...)
 	if err != nil {
 		return nil, err
