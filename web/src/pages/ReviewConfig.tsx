@@ -6,12 +6,13 @@ import { reviewsApi } from "../reviewsApi";
 import { OwnerLine } from "./ResponsabiliUi";
 import { AzioneLink } from "./AzioniPronteLink";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
+import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewOutputField, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
 import { PageHeader } from "../shell";
 import { ErrorNote, ROLE_NAMES, useInvioUnico } from "../ui";
 import { QuestionnaireEditor } from "./questionnaireEditor/Editor";
+import { ReviewOutputs, cleanOutputs } from "./ReviewOutputs";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -289,6 +290,11 @@ function Types({ cfg }: { cfg: Config }) {
                     <span>{t.mandatory ? tr("configurazione.common.obbligatoria") : tr("configurazione.review.facoltativa")}</span>
                     <span>{tr("configurazione.review.decides", { who: t.deciders === "lead" ? tr("configurazione.review.ilResponsabile") : tr("configurazione.review.ilTeam") })}</span>
                   </span>
+                  {t.output_fields.length > 0 && (
+                    <span className="text-[12.5px]" data-testid="scrive-sull-elemento">
+                      {tr("configurazione.reviewUscite.riepilogo", { fields: t.output_fields.map((o) => o.field).join(", ") })}
+                    </span>
+                  )}
                   <WhenOpens type={t} cfg={cfg} />
                   <span className="text-[12.5px] text-muted">
                     {tr("configurazione.review.outcomesFill", { outcomes: t.outcomes.map((o) => o.label).join(", "), roles: t.owner_roles.map((r) => ROLE_NAMES[r] ?? r).join(" → ") })}
@@ -504,6 +510,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
     deciders: type?.deciders ?? "team",
     owner_roles: type?.owner_roles ?? [],
     outcomes: (type?.outcomes ?? cfg.outcomes_default).map((o) => ({ ...o })),
+    output_fields: (type?.output_fields ?? []).map((o): ReviewOutputField => ({ ...o, map: { ...o.map } })),
     archived: type?.archived ?? false,
   });
   const save = useInvioUnico({
@@ -512,6 +519,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
         ...f,
         key: type ? undefined : f.key,
         outcomes: cleanOutcomes(f.outcomes),
+        output_fields: cleanOutputs(f.output_fields),
         owner_roles: f.owner_roles.filter(Boolean).length ? f.owner_roles.filter(Boolean) : undefined,
       };
       return type ? reviewsApi.updateType(type.id, body) : reviewsApi.createType(body);
@@ -592,6 +600,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
       )}
       <RoleRows rows={f.owner_roles} onChange={(owner_roles) => setF({ ...f, owner_roles })} />
       <OutcomeRows rows={f.outcomes} onChange={(outcomes) => setF({ ...f, outcomes })} />
+      <ReviewOutputs scope={f.scope} templateKey={f.template_key} outcomes={cleanOutcomes(f.outcomes)} rows={f.output_fields} onChange={(output_fields) => setF({ ...f, output_fields })} />
       <div className="flex gap-2 sm:col-span-2">
         <button className="btn btn-primary" disabled={save.isPending}>
           {t("configurazione.common.salva")}

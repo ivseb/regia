@@ -1144,6 +1144,17 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	case o.Polarity == "negative" && strings.TrimSpace(in.Note) == "":
 		return nil, engine.Required("note", "per un esito non favorevole serve la motivazione")
 	}
+	// Il questionario a punteggio propone un esito: sceglierne un altro è lecito, ma serve dire perché.
+	suggested := ""
+	if ev, _, err := s.evaluate(ctx, tx, r); err != nil {
+		return nil, err
+	} else if ev.Proposed != "" && slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
+		suggested = ev.Proposed
+	}
+	overridden := suggested != "" && suggested != o.Key
+	if overridden && strings.TrimSpace(in.Note) == "" {
+		return nil, engine.InvalidCode("validation.reviews.outcome_override_reason", "note", "il questionario proponeva un altro esito: scrivi perché lo cambi")
+	}
 	if len(in.Note) > 10000 {
 		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
 	}
@@ -1184,12 +1195,19 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if !moved {
 		return nil, engine.InvalidParams("validation.reviews.process_no_final_transition", "process", map[string]any{"state": r.ElementState}, "il processo della valutazione non ha un passaggio di sistema verso una fase conclusiva da %q", r.ElementState)
 	}
+	payload := map[string]any{"outcome": o.Key, "prescriptions": accepted, "by_admin": !p.ownDecide(r)}
+	if suggested != "" {
+		payload["proposed"], payload["overridden"] = suggested, overridden
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "review.decide", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"outcome": o.Key, "prescriptions": accepted, "by_admin": !p.ownDecide(r)}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
 	if err := s.requestActivity(ctx, tx, actor, r, "decided", map[string]any{"outcome": o.Label, "polarity": o.Polarity, "prescriptions": accepted}); err != nil {
+		return nil, err
+	}
+	// Il dato dell'elemento: i campi di uscita e le regole «review:<tipo>» (uscite.go).
+	if err := s.writeOutputs(ctx, tx, actor, r, o, suggested); err != nil {
 		return nil, err
 	}
 	if err := s.notifyOwners(ctx, tx, actor, r, "decided", "outcome", o.Label); err != nil {

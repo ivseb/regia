@@ -60,3 +60,20 @@ Un cancello di un passaggio può chiedere le valutazioni chiuse con queste condi
 ## Requisiti dalle prescrizioni
 
 Quando una valutazione sul progetto si chiude con prescrizioni, queste diventano requisiti della richiesta da cui il progetto è nato, e dell'impatto da cui nasce il work package. Un progetto nato da zero, senza richiesta, tiene le prescrizioni sulla valutazione.
+
+## L'esito diventa un dato dell'elemento
+
+Prima qualcuno doveva copiare a mano l'esito di una valutazione (per esempio «Dimensione: piccolo, medio o grande») in un campo del progetto, e nessuna regola poteva reagire alla conclusione. Ora il tipo di valutazione sa cosa scrivere.
+
+**Cosa scrive sull'elemento.** In Configurazione, Valutazioni, Tipi, nella sezione «Cosa scrive sull'elemento» si aggiungono righe del tipo «Quando la valutazione si conclude, scrivi nel campo Dimensione l'esito: se l'esito è Grande, scrivi Grande». Il valore può essere:
+- l'esito: per ogni esito si sceglie l'opzione del campo (o «non scrivere niente»); su un campo di testo si scrive il nome dell'esito;
+- il punteggio o la percentuale: su un campo numerico si scrive il numero; su un campo a scelta si indicano le fasce («da 0 in su: Piccolo, da 40: Medio, da 75: Grande»);
+- la risposta a una domanda del questionario: su un campo a scelta si traduce ogni risposta in un'opzione.
+
+Il campo può essere della richiesta o del progetto, oppure dell'impatto o del work package che la valutazione esamina. Il server controlla che il campo esista sul tipo giusto e che le opzioni siano valide. La scrittura avviene alla conclusione, dopo il passaggio di fase della valutazione: vale come ogni altra modifica (campi calcolati ricalcolati, regole «quando cambia il campo» che scattano) e nella storia e nell'audit si legge che viene dalla valutazione, per esempio «valutazione VAL-12».
+
+**Regole che reagiscono.** L'evento «si conclude la valutazione» (`review:<tipo>`) fa scattare le regole del processo della richiesta o del progetto, con il campo già scritto: così la valutazione della Design Authority si apre solo se il progetto è grande. Vedi [Automazioni](automazioni.md).
+
+**Forzare l'esito proposto.** Se il questionario ha un punteggio con delle soglie, propone un esito. Il team può sceglierne un altro, ma deve scrivere la motivazione (altrimenti il server risponde con `validation.reviews.outcome_override_reason`). L'audit della decisione registra l'esito proposto e se è stato forzato.
+
+**Favorevole o favorevole con prescrizioni.** Chi sceglie «Favorevole» lo ottiene, purché non ci siano prescrizioni accettate: nessuna prescrizione si accetta da sola. Una prescrizione aggiunta a mano dal team nasce già accettata (è il team a scriverla); se poi si vuole l'esito semplice basta toglierla o scartare le altre, altrimenti il sistema chiede di scegliere un esito con prescrizioni invece di cambiarlo in silenzio.

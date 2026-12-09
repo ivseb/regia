@@ -1258,6 +1258,9 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
   const proposed = v.prescriptions.filter((p) => p.status === "proposed").length;
   const accepted = v.prescriptions.filter((p) => p.status === "accepted").length;
   const sel = v.outcomes.find((o) => o.key === outcome);
+  // Il punteggio propone un esito: sceglierne un altro è lecito, ma si scrive perché (il server lo pretende).
+  const proposedLabel = proposedOutcome ? v.outcomes.find((o) => o.key === proposedOutcome)?.label : undefined;
+  const overridden = !!proposedLabel && !!outcome && outcome !== proposedOutcome;
   // D'ufficio: chi amministra decide al posto del team, con la motivazione (internal/modules/reviews/ufficio.go).
   const byAdmin = !!v.can.by_admin && !v.can.is_team;
   const hint =
@@ -1269,9 +1272,11 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
           ? t("lavoro.reviews.hintPositive")
           : sel?.polarity === "negative" && !note.trim()
             ? t("lavoro.reviews.hintNegative")
-            : byAdmin && !note.trim()
-              ? t("ufficio.review.decideReason")
-              : "";
+            : overridden && !note.trim()
+              ? t("lavoro.reviews.hintOverride", { proposed: proposedLabel ?? "" })
+              : byAdmin && !note.trim()
+                ? t("ufficio.review.decideReason")
+                : "";
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("lavoro.reviews.outcome")}</SectionTitle>
@@ -1298,7 +1303,8 @@ function Decision({ v, reviewKey, onDone, proposedOutcome }: { v: ReviewView; re
       </div>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.reviews.reason")}</span>
-        <textarea className="field min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} />
+        {overridden && <span className="text-[12.5px] text-muted">{t("lavoro.reviews.overrideWhy", { proposed: proposedLabel ?? "", chosen: sel?.label ?? "" })}</span>}
+        <textarea className="field min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} required={overridden} aria-required={overridden} data-testid="esito-nota" />
       </label>
       {hint && <p className="m-0 text-[12.5px] text-muted">{hint}</p>}
       <button className="btn btn-primary self-start" disabled={!outcome || !!hint || decide.isPending} onClick={() => decide.mutate()}>

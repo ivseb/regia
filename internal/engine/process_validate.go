@@ -326,6 +326,14 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 			if !ok {
 				ps = append(ps, Problem{"error", fmt.Sprintf("rules[%d].on", i), fmt.Sprintf("il campo %q non è del tipo", ev.Field), "validation.rule.field_unknown"})
 			}
+		case ev.Kind == "review" && ev.Review != "*":
+			var ok bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from review_types where key = $1)`, ev.Review).Scan(&ok); err != nil {
+				return nil, err
+			}
+			if !ok {
+				ps = append(ps, Problem{"error", fmt.Sprintf("rules[%d].on", i), fmt.Sprintf("il tipo di valutazione %q non esiste", ev.Review), "validation.rule.review_unknown"})
+			}
 		case ev.Kind == "at" && typeID != "":
 			if dates == nil {
 				var err error

@@ -137,3 +137,39 @@ func TestSectionAudience(t *testing.T) {
 		t.Fatal("il team compila le sue sezioni")
 	}
 }
+
+func TestFasceEValoriDiUscita(t *testing.T) {
+	m := map[string]string{"0": "Piccolo", "40": "Medio", "75": "Grande"}
+	for n, want := range map[float64]string{0: "Piccolo", 39.9: "Piccolo", 40: "Medio", 74: "Medio", 75: "Grande", 100: "Grande"} {
+		if got, ok := bandOf(m, n); !ok || got != want {
+			t.Errorf("fascia di %v: %q %v (atteso %q)", n, got, ok, want)
+		}
+	}
+	if _, ok := bandOf(map[string]string{"50": "Alto"}, 10); ok {
+		t.Error("sotto la prima fascia non si scrive nulla")
+	}
+	o := &Outcome{Key: "grande", Label: "Grande", Polarity: "positive"}
+	ev := &Evaluation{Scored: true, Score: 8, Percent: 80, Visible: map[string]bool{"taglia": true, "nascosta": false}}
+	choices := map[string]engine.FieldChoice{"dim": {Key: "dim", Options: []string{"Piccolo", "Grande"}}, "multi": {Key: "multi", Multi: true, Options: []string{"Grande"}}}
+	answers := map[string]any{"taglia": "xl", "nascosta": "xl"}
+	got := outputValues([]OutputField{
+		{Source: "outcome", Field: "dim", Map: map[string]string{"grande": "Grande"}},
+		{Source: "percent", Field: "pct"},
+		{Source: "score", Field: "multi", Map: map[string]string{"0": "Grande"}},
+		{Source: "answer:taglia", Field: "ans", Map: map[string]string{"xl": "Grande"}},
+		{Source: "answer:nascosta", Field: "ans2", Map: map[string]string{"xl": "Grande"}},
+		{Source: "outcome", Field: "nontradotto", Map: map[string]string{"piccolo": "Piccolo"}},
+	}, o, ev, answers, choices)
+	if got["dim"] != "Grande" || got["pct"] != 80.0 || got["ans"] != "Grande" {
+		t.Fatalf("valori di uscita: %v", got)
+	}
+	if l, _ := got["multi"].([]any); len(l) != 1 {
+		t.Fatalf("un campo a più valori vuole un elenco: %v", got["multi"])
+	}
+	if _, ok := got["ans2"]; ok {
+		t.Fatal("una risposta nascosta non si scrive")
+	}
+	if _, ok := got["nontradotto"]; ok {
+		t.Fatal("un esito senza traduzione non scrive nulla")
+	}
+}

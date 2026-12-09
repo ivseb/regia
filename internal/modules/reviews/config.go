@@ -313,32 +313,34 @@ var DefaultOutcomes = []Outcome{
 
 // ReviewType è un tipo di valutazione.
 type ReviewType struct {
-	ID           string    `json:"id"`
-	Key          string    `json:"key"`
-	Name         string    `json:"name"`
-	Description  string    `json:"description"`
-	TeamID       string    `json:"team_id"`
-	Team         string    `json:"team"`
-	Scope        string    `json:"scope"` // request | impact | project | work_package
-	TemplateKey  string    `json:"template_key"`
-	Template     *string   `json:"template"`         // nome della versione corrente
-	TemplateVer  *int      `json:"template_version"` // numero della versione corrente
-	Mandatory    bool      `json:"mandatory"`
-	Outcomes     []Outcome `json:"outcomes"`
-	Deciders     string    `json:"deciders"` // team | lead
-	OwnerRoles   []string  `json:"owner_roles"`
-	Archived     bool      `json:"archived"`
-	GroupID      string    `json:"-"`
-	LeadID       *string   `json:"-"`
-	TeamName     string    `json:"-"`
-	TemplateIDCu *string   `json:"-"`
+	ID          string    `json:"id"`
+	Key         string    `json:"key"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	TeamID      string    `json:"team_id"`
+	Team        string    `json:"team"`
+	Scope       string    `json:"scope"` // request | impact | project | work_package
+	TemplateKey string    `json:"template_key"`
+	Template    *string   `json:"template"`         // nome della versione corrente
+	TemplateVer *int      `json:"template_version"` // numero della versione corrente
+	Mandatory   bool      `json:"mandatory"`
+	Outcomes    []Outcome `json:"outcomes"`
+	Deciders    string    `json:"deciders"` // team | lead
+	OwnerRoles  []string  `json:"owner_roles"`
+	// OutputFields: cosa scrive la valutazione sull'elemento quando si conclude (uscite.go).
+	OutputFields []OutputField `json:"output_fields"`
+	Archived     bool          `json:"archived"`
+	GroupID      string        `json:"-"`
+	LeadID       *string       `json:"-"`
+	TeamName     string        `json:"-"`
+	TemplateIDCu *string       `json:"-"`
 	// CanEdit: l'attore può modificare questo tipo (process.admin, responsabile dell'area o del team).
 	CanEdit bool `json:"can_edit"`
 }
 
 const selectType = `
 	select rt.id, rt.key, rt.name, rt.description, rt.team_id, t.name, rt.scope, rt.template_key, q.name, q.version,
-	       rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.archived, t.group_id, t.lead_id, q.id
+	       rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.archived, t.group_id, t.lead_id, q.id, rt.output_fields
 	from review_types rt
 	join review_teams t on t.tenant_id = rt.tenant_id and t.id = rt.team_id
 	left join questionnaire_templates q on q.tenant_id = rt.tenant_id and q.key = rt.template_key and q.status = 'published'`
@@ -346,11 +348,15 @@ const selectType = `
 func scanTypes(rows pgx.Rows) ([]ReviewType, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReviewType, error) {
 		var t ReviewType
-		var outcomes []byte
+		var outcomes, outs []byte
 		err := r.Scan(&t.ID, &t.Key, &t.Name, &t.Description, &t.TeamID, &t.Team, &t.Scope, &t.TemplateKey, &t.Template, &t.TemplateVer,
-			&t.Mandatory, &outcomes, &t.Deciders, &t.OwnerRoles, &t.Archived, &t.GroupID, &t.LeadID, &t.TemplateIDCu)
+			&t.Mandatory, &outcomes, &t.Deciders, &t.OwnerRoles, &t.Archived, &t.GroupID, &t.LeadID, &t.TemplateIDCu, &outs)
 		if err == nil {
 			err = json.Unmarshal(outcomes, &t.Outcomes)
+		}
+		if err == nil {
+			t.OutputFields = []OutputField{}
+			err = json.Unmarshal(outs, &t.OutputFields)
 		}
 		t.TeamName = t.Team
 		return t, err
@@ -405,6 +411,8 @@ type TypeInput struct {
 	Deciders    *string   `json:"deciders"`
 	OwnerRoles  []string  `json:"owner_roles"`
 	Archived    *bool     `json:"archived"`
+	// OutputFields: i campi che la valutazione scrive alla conclusione (uscite.go); nil = invariati.
+	OutputFields []OutputField `json:"output_fields"`
 }
 
 func validateOutcomes(os []Outcome) error {
@@ -514,6 +522,13 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.Outcomes == nil {
 		in.Outcomes = DefaultOutcomes
 	}
+	if in.OutputFields == nil {
+		in.OutputFields = []OutputField{}
+	}
+	if err := s.validateOutputs(ctx, tx, *in.Scope, in.Outcomes, in.OutputFields); err != nil {
+		return nil, err
+	}
+	outputs, _ := json.Marshal(in.OutputFields)
 	if in.OwnerRoles == nil {
 		in.OwnerRoles = defaultOwnerRoles(*in.Scope)
 	}
@@ -529,9 +544,9 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	outcomes, _ := json.Marshal(in.Outcomes)
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into review_types (tenant_id, id, key, name, description, team_id, scope, template_key, mandatory, outcomes, deciders, owner_roles)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.TeamID, *in.Scope, *in.TemplateKey, mandatory, outcomes, deciders, in.OwnerRoles); err != nil {
+	if _, err := tx.Exec(ctx, `insert into review_types (tenant_id, id, key, name, description, team_id, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.TeamID, *in.Scope, *in.TemplateKey, mandatory, outcomes, deciders, in.OwnerRoles, outputs); err != nil {
 		return nil, dbErr(err)
 	}
 	if err := auditCfg(ctx, tx, actor, "review_type.create", "review_type", id, map[string]any{"key": in.Key}); err != nil {
@@ -562,17 +577,34 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := in.check(ctx, tx); err != nil {
 		return nil, err
 	}
-	var outcomes []byte
+	var outcomes, outputs []byte
 	if in.Outcomes != nil {
 		outcomes, _ = json.Marshal(in.Outcomes)
+	}
+	// I campi di uscita si controllano con l'ambito e gli esiti che il tipo avrà dopo la modifica.
+	finalScope, finalOutcomes, finalOuts := t.Scope, t.Outcomes, t.OutputFields
+	if in.Scope != nil {
+		finalScope = *in.Scope
+	}
+	if in.Outcomes != nil {
+		finalOutcomes = in.Outcomes
+	}
+	if in.OutputFields != nil {
+		finalOuts = in.OutputFields
+		outputs, _ = json.Marshal(in.OutputFields)
+	}
+	if in.OutputFields != nil || in.Scope != nil || in.Outcomes != nil {
+		if err := s.validateOutputs(ctx, tx, finalScope, finalOutcomes, finalOuts); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `update review_types set
 		name = coalesce(nullif(trim($2), ''), name), description = coalesce($3, description),
 		team_id = coalesce($4::uuid, team_id), scope = coalesce($5, scope), template_key = coalesce($6, template_key),
 		mandatory = coalesce($7, mandatory), outcomes = coalesce($8::jsonb, outcomes), deciders = coalesce($9, deciders),
-		owner_roles = coalesce($10, owner_roles), archived = coalesce($11, archived), updated_at = now()
+		owner_roles = coalesce($10, owner_roles), archived = coalesce($11, archived), output_fields = coalesce($12::jsonb, output_fields), updated_at = now()
 		where id = $1`, t.ID, in.Name, in.Description, in.TeamID, in.Scope, in.TemplateKey, in.Mandatory, outcomes, in.Deciders,
-		in.OwnerRoles, in.Archived); err != nil {
+		in.OwnerRoles, in.Archived, outputs); err != nil {
 		return nil, dbErr(err)
 	}
 	// Le valutazioni già aperte conservano il loro esito e la versione del modello.

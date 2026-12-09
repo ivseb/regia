@@ -29,9 +29,10 @@ import (
 
 // RuleEvent è l'evento di una regola, analizzato.
 type RuleEvent struct {
-	Kind    string `json:"kind"` // create | enter | exit | change | at | every
+	Kind    string `json:"kind"` // create | enter | exit | change | review | at | every
 	Phase   string `json:"phase,omitempty"`
 	Field   string `json:"field,omitempty"`
+	Review  string `json:"review,omitempty"` // review: chiave del tipo di valutazione, o * per tutte
 	Date    string `json:"date,omitempty"`
 	Offset  int    `json:"offset,omitempty"`
 	Weekday int    `json:"weekday,omitempty"` // every: 0 = ogni giorno, 1-7 = lunedì…domenica
@@ -54,6 +55,12 @@ func ParseRuleEvent(on string) (RuleEvent, error) {
 		return RuleEvent{Kind: kind}, nil
 	case "enter", "exit":
 		return RuleEvent{Kind: kind, Phase: rest}, nil
+	case "review":
+		// review:<tipo di valutazione> oppure review:* (qualunque valutazione conclusa).
+		if rest != "*" && !factKeyRe.MatchString(rest) {
+			return RuleEvent{}, fmt.Errorf("tipo di valutazione %q non valido (review:<tipo> oppure review:*)", rest)
+		}
+		return RuleEvent{Kind: kind, Review: rest}, nil
 	case "change":
 		if !factKeyRe.MatchString(rest) {
 			return RuleEvent{}, fmt.Errorf("campo %q non valido", rest)

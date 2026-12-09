@@ -16,6 +16,8 @@ func TestParseRuleEvent(t *testing.T) {
 		"at:scadenza:-30":            {Kind: "at", Date: "scadenza", Offset: -30},
 		"at:campo.fine_contratto:+7": {Kind: "at", Date: "campo.fine_contratto", Offset: 7},
 		"at:evidenza.scadenza:0":     {Kind: "at", Date: "evidenza.scadenza"},
+		"review:dimensione":          {Kind: "review", Review: "dimensione"},
+		"review:*":                   {Kind: "review", Review: "*"},
 		"every:day":                  {Kind: "every"},
 		"every:week:1":               {Kind: "every", Weekday: 1},
 		"every:week:7":               {Kind: "every", Weekday: 7},
@@ -27,7 +29,7 @@ func TestParseRuleEvent(t *testing.T) {
 		}
 	}
 	for _, on := range []string{"", "create:x", "change:", "change:Priorità", "at:scadenza", "at::3", "at:scadenza:mai",
-		"at:scadenza:99999", "every:week:0", "every:week:8", "every:month", "quando"} {
+		"at:scadenza:99999", "review:", "review:Dimensione", "every:week:0", "every:week:8", "every:month", "quando"} {
 		if _, err := ParseRuleEvent(on); err == nil {
 			t.Errorf("%q: atteso un errore", on)
 		}
