@@ -90,17 +90,53 @@ export async function tokenPipeline(admin: APIRequestContext, playwright: Playwr
 
 const FORMATO = "regia.devsecops/v1";
 
-/** Dichiara una versione in produzione e il suo rapporto di scansione, con le vulnerabilità indicate. */
-export async function versioneInProduzione(
-  ci: APIRequestContext, servizio: { name: string; repository: string; application: string }, versione: string,
-  vulnerabilita: { id: string; severity: string; package: string; version: string; fixed_in?: string }[], oreFa = 48,
-) {
+export type Servizio = { name: string; repository: string; application: string };
+export type Vulnerabilita = { id: string; severity: string; package: string; version: string; fixed_in?: string };
+
+/** Dichiara il rilascio di una versione in un ambiente, con il numero del change se c'è. */
+export async function dichiaraRilascio(ci: APIRequestContext, servizio: Servizio, versione: string, ambiente: string, opzioni: { change?: string; oreFa?: number } = {}) {
+  const at = new Date(Date.now() - (opzioni.oreFa ?? 1) * 3_600_000).toISOString();
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: FORMATO, service: servizio, version: versione, environment: ambiente, at, ...(opzioni.change ? { change_number: opzioni.change } : {}),
+  });
+}
+
+/** Invia il rapporto di scansione di una versione, con le vulnerabilità indicate. */
+export async function inviaScansione(ci: APIRequestContext, servizio: Servizio, versione: string, vulnerabilita: Vulnerabilita[], oreFa = 1) {
   const at = new Date(Date.now() - oreFa * 3_600_000).toISOString();
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: FORMATO, service: servizio, version: versione, environment: "prod", at });
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
     format: FORMATO, service: servizio, version: versione, scanner: "grype", scanned_at: at,
     vulnerabilities: vulnerabilita.map((v) => ({ layer: "app", ...v })),
   });
+}
+
+export type EsitoGate = { status: number; result: string; reasons: { kind: string; label: string; status: string; message: string }[] };
+
+/** Chiede il gate di rilascio come la pipeline: 200 se passa, 409 se blocca (l'esito sta nel corpo). */
+export async function chiediGate(ci: APIRequestContext, richiesta: { application: string; environment: string; version: string; change?: string }): Promise<EsitoGate> {
+  const r = await ci.post("/api/v1/devsecops/gate", { data: { format: FORMATO, ...richiesta } });
+  const body = await r.json();
+  expect([200, 409], `gate: ${r.status()} ${JSON.stringify(body).slice(0, 300)}`).toContain(r.status());
+  return { status: r.status(), result: body.result, reasons: body.reasons ?? [] };
+}
+
+/** Il motivo di una regola del gate, per tipo (e, se serve, per etichetta). */
+export function motivo(g: EsitoGate, kind: string, etichetta?: RegExp) {
+  const m = g.reasons.find((r) => r.kind === kind && (!etichetta || etichetta.test(r.label)));
+  expect(m, `motivo ${kind} del gate: ${JSON.stringify(g.reasons.map((r) => r.kind))}`).toBeTruthy();
+  return m!;
+}
+
+/** Dal 22 dicembre al 2 gennaio il gate d'esempio blocca ogni rilascio. Per non far dipendere la prova dal giorno in cui gira, in quei giorni si toglie il blocco dall'ambiente. */
+export async function senzaBloccoDiFineAnno(admin: APIRequestContext) {
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const g = now.getDate();
+  if (!((m === 12 && g >= 22) || (m === 1 && g <= 2))) return;
+  const cfg = await call<{ policies: { environment: string; mode: string; override_enabled: boolean; override_hours: number; rules: { kind: string; params: Record<string, unknown> }[] }[] }>(admin, "GET", "/api/v1/devsecops/gate/config");
+  const prod = cfg.policies.find((p) => p.environment === "production")!;
+  for (const r of prod.rules) if (r.kind === "window") r.params = { ...r.params, blackouts: [] };
+  await call(admin, "PUT", "/api/v1/devsecops/gate/policies/production", { mode: prod.mode, override_enabled: prod.override_enabled, override_hours: prod.override_hours, rules: prod.rules });
 }
 
 /** Decide, come chi ha chiamato, i passi di approvazione aperti di un elemento che può decidere (uno dopo l'altro). */

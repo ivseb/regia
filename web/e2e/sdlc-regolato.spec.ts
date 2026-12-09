@@ -8,7 +8,8 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
 import {
-  aggiungiPersona, applicazione, approva, axeGravi, concludiValutazione, nuovaOrganizzazione, passa, risposteDimensione, scriviCampi, valutazioni, type El,
+  aggiungiPersona, applicazione, approva, chiediGate, concludiValutazione, dichiaraRilascio, inviaScansione, motivo, nuovaOrganizzazione, passa, risposteDimensione, scriviCampi,
+  senzaBloccoDiFineAnno, tokenPipeline, valutazioni, type El,
 } from "./sdlc-regolato-aiuti";
 
 test.use({ bypassCSP: true });
@@ -19,7 +20,8 @@ test.describe("SDLC regolato", () => {
   let admin: APIRequestContext;
   let luca = ""; // referente di business, solo portale
   let sicurezza = ""; // team di sicurezza
-  let pmo = ""; // sponsor e firma dei cancelli
+  let pmo = ""; // sponsor del progetto (firma i cancelli)
+  let ufficio = ""; // PMO del progetto (seconda firma dei cancelli del grande)
   let appPortale = "";
   let progetto: El;
 
@@ -56,6 +58,7 @@ test.describe("SDLC regolato", () => {
     luca = await aggiungiPersona(admin, "richiedente@demo.test", "Luca Neri", ["requester"], "requester");
     sicurezza = await aggiungiPersona(admin, "sicurezza@demo.test", "Giulia Sala", ["assessor", "security_ops"]);
     pmo = await aggiungiPersona(admin, "pmo@demo.test", "Davide Costa", ["editor", "portfolio_manager"]);
+    ufficio = await aggiungiPersona(admin, "lead@demo.test", "Paolo Riva", ["editor"]);
     const me = (await call(admin, "GET", "/api/v1/me")).active_tenant.member_id as string;
     await call(admin, "POST", "/api/v1/teams", { name: "Web", lead_id: me });
     await call(admin, "POST", "/api/v1/architecture/applications/import", {
@@ -63,7 +66,7 @@ test.describe("SDLC regolato", () => {
     });
     appPortale = await applicazione(admin, "PORT");
     expect(appPortale).toBeTruthy();
-    expect(sicurezza && pmo && luca).toBeTruthy();
+    expect(sicurezza && pmo && luca && ufficio).toBeTruthy();
   });
 
   test("percorso 1: il progetto grande, dalla dimensione ai documenti e al cancello", async ({ page }) => {
@@ -72,6 +75,7 @@ test.describe("SDLC regolato", () => {
     progetto = await call<El>(admin, "POST", "/api/v1/projects", { title: uniq("Portale clienti"), template: "cascata_sdlc" });
     await call(admin, "PUT", `/api/v1/elements/${progetto.key}/stakeholders/business_owner`, { reason: "prova", member_id: luca });
     await call(admin, "PUT", `/api/v1/elements/${progetto.key}/stakeholders/sponsor`, { reason: "prova", member_id: pmo });
+    await call(admin, "PUT", `/api/v1/elements/${progetto.key}/stakeholders/pmo`, { reason: "prova", member_id: ufficio });
 
     // 1. Alla nascita si aprono i due questionari; quello di dimensione concluso dice «Grande».
     const alla = await valutazioni(admin, progetto.key);
@@ -142,5 +146,116 @@ test.describe("SDLC regolato", () => {
     await page.goto(`/e/${progetto.key}?scheda=piano`);
     await requisiti.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
     await expect(requisiti).toContainText("In approvazione");
+    // Il progetto è grande: due firme, lo sponsor e poi il PMO.
+    const sponsor = await apiAs(playwright, baseURL!, "pmo", slug);
+    expect(await approva(sponsor.req, progetto.key), "la firma dello sponsor").toBe(1);
+    await sponsor.req.dispose();
+    const pmoApi = await apiAs(playwright, baseURL!, "lead", slug);
+    expect(await approva(pmoApi.req, progetto.key), "la firma del PMO").toBe(1);
+    await pmoApi.req.dispose();
+    await page.reload();
+    await expect(requisiti).toContainText("Approvato");
+  });
+
+  test("percorso 1: collaudo con la firma del business dal portale e test di sicurezza concluso", async ({ page }) => {
+    test.skip(!progetto, "serve il test precedente");
+    // 5. Un ciclo di accettazione (UAT) con un caso passato: il referente di business lo firma dal portale.
+    const caso = await call(admin, "POST", "/api/v1/testing/cases", { space: "WEB", title: uniq("Ordine con carta"), steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }] });
+    const nome = uniq("UAT portale");
+    const ciclo = await call(admin, "POST", "/api/v1/testing/cycles", { name: nome, application: appPortale, version: "1.0.0", kind: "accettazione", project: progetto.key });
+    await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/items`, { cases: [caso.key] });
+    const vista = await call(admin, "GET", `/api/v1/testing/cycles/${ciclo.id}`);
+    const esecuzione = await call(admin, "POST", `/api/v1/testing/items/${vista.items[0].id}/runs`);
+    await call(admin, "PUT", `/api/v1/testing/runs/${esecuzione.id}/steps/1`, { status: "passed" });
+    await call(admin, "POST", `/api/v1/testing/runs/${esecuzione.id}/finish`, {});
+
+    await login(page, "admin", slug);
+    await page.goto(`/test/cicli/${ciclo.id}`);
+    const box = page.getByTestId("accettazione");
+    await expect(box).toContainText("Tutti i criteri sono soddisfatti");
+    await box.getByRole("button", { name: "Chiedi l'accettazione" }).click();
+    await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
+
+    await login(page, "richiedente", slug);
+    await page.goto("/portale");
+    const da = page.getByTestId("portale-da-decidere");
+    await expect(da).toContainText(progetto.key);
+    await da.getByRole("link", { name: /Apri e decidi/ }).first().click();
+    const firma = page.getByTestId("portale-firma");
+    await expect(firma).toContainText(nome);
+    await firma.getByLabel("Nota").fill("Provato dal mio reparto.");
+    await firma.getByRole("button", { name: "Firma" }).click();
+    await expect(page.getByTestId("firma-registrata")).toBeVisible();
+    expect((await call(admin, "GET", `/api/v1/testing/cycles/${ciclo.id}`)).acceptance.status).toBe("signed");
+
+    // 6. Il test di sicurezza del progetto: richiesto, preparato, eseguito e concluso con un esito.
+    const pt = await call(admin, "POST", "/api/v1/security-tests", {
+      kind: "pentest", applications: [appPortale], project: progetto.key, provider: "Fornitore di prova", window_from: "2027-03-01", window_to: "2027-03-05",
+    });
+    await call(admin, "POST", `/api/v1/security-tests/${pt.key}/transitions`, { to: "In preparazione" });
+    const lista = await call<{ items: { ordinal: number }[] }>(admin, "GET", `/api/v1/security-tests/${pt.key}/checklist`);
+    for (const v of lista.items) await call(admin, "PUT", `/api/v1/security-tests/${pt.key}/checklist/${v.ordinal}`, { done: true });
+    await call(admin, "POST", `/api/v1/security-tests/${pt.key}/transitions`, { to: "In esecuzione" });
+    await call(admin, "PATCH", `/api/v1/security-tests/${pt.key}`, { outcome: "superato", report_url: "https://esempio.test/rapporto-pentest.pdf" });
+    await call(admin, "POST", `/api/v1/security-tests/${pt.key}/transitions`, { to: "Concluso" });
+    await login(page, "admin", slug);
+    await page.goto(`/sicurezza/test/${pt.key}`);
+    await expect(page.getByRole("region", { name: "Il test" })).toContainText("Concluso");
+  });
+
+  test("percorso 1: il change normale ad alto rischio va al CAB, il gate diventa verde e il rilascio entra in osservazione", async ({ page, playwright, baseURL }) => {
+    test.skip(!progetto, "serve il test precedente");
+    await senzaBloccoDiFineAnno(admin);
+    const ci = await tokenPipeline(admin, playwright, baseURL!);
+    const servizio = { name: "portale-clienti", repository: "esempio/portale-clienti", application: "PORT" };
+    await inviaScansione(ci, servizio, "1.0.0", [{ id: "CVE-2026-10001", severity: "low", package: "libesempio", version: "1.0" }]);
+
+    // 7. Un change normale su Internet, impatto alto: il rischio è alto e senza autorizzazione il gate è rosso.
+    const ore = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+    const chg = await call(admin, "POST", "/api/v1/changes", {
+      title: uniq("Nuovo portale clienti"), class: "Normale", applications: ["PORT"], window_start: ore(-1), window_end: ore(3),
+      fields: { tipo_intervento: "Prodotto nuovo", impatto_change: "Alto", esposizione_change: "Alto", strategia_rollback: "Si ripristina la versione precedente e il salvataggio del database." },
+    });
+    expect(chg.risk).toBe("Alto");
+    const richiesta = { application: "PORT", environment: "production", version: "1.0.0", change: chg.number as string };
+    const prima = await chiediGate(ci, richiesta);
+    expect(prima.status).toBe(409);
+    expect(motivo(prima, "change_approved").status).toBe("fail");
+
+    // Chiesta l'autorizzazione, il rischio alto va al CAB: la seduta ha già il punto all'ordine del giorno.
+    await passa(admin, chg.key, "In autorizzazione");
+    const dettaglio = await call<{ approvals: { steps: { approver: string }[] }[] }>(admin, "GET", `/api/v1/elements/${chg.key}`);
+    expect(dettaglio.approvals[0].steps[0].approver).toContain("CAB");
+    const organi = await call<{ items: { id: string; kind: string }[] }>(admin, "GET", "/api/v1/governance/bodies");
+    const cab = organi.items.find((o) => o.kind === "cab")!;
+    const seduta = await call<{ id: string }>(admin, "POST", "/api/v1/governance/meetings", {
+      body_id: cab.id, title: uniq("CAB del mese"), scheduled_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    });
+    await login(page, "admin", slug);
+    await page.goto(`/governance/sedute/${seduta.id}`);
+    await expect(page.getByText("Ordine del giorno", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(chg.title as string)).toBeVisible();
+    await expect(page.getByText("attende la decisione dell'organo")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+
+    // Il CAB si riunisce e approva: il change è autorizzato e il gate passa.
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/status`, { status: "convened" });
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/status`, { status: "held" });
+    await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/items/${chg.key}/decision`, { decision: "approved", note: "Approvato con la finestra indicata." });
+    expect((await call(admin, "GET", `/api/v1/elements/${chg.key}`)).element.state).toBe("Autorizzato");
+    const dopo = await chiediGate(ci, richiesta);
+    expect(dopo.status, JSON.stringify(dopo.reasons)).toBe(200);
+    expect(dopo.result).toBe("pass");
+
+    // 8. Il rilascio in produzione porta il change in osservazione; si registrano le verifiche dopo il rilascio.
+    await dichiaraRilascio(ci, servizio, "1.0.0", "production", { change: chg.number });
+    await expect.poll(async () => (await call(admin, "GET", `/api/v1/elements/${chg.key}`)).element.state).toBe("In osservazione");
+    const ver = await call<{ items: { id: string }[] }>(admin, "GET", `/api/v1/changes/${chg.key}/verifications`);
+    expect(ver.items.length).toBeGreaterThan(0);
+    for (const v of ver.items) await call(admin, "PUT", `/api/v1/changes/${chg.key}/verifications`, { items: [{ id: v.id, outcome: "ok", note: "Controllato dopo il rilascio." }] });
+    await page.goto(`/e/${chg.key}`);
+    await expect(page.getByTestId("change-section")).toBeVisible();
+    await expect(page.getByText("In osservazione").first()).toBeVisible();
+    await ci.dispose();
   });
 });
