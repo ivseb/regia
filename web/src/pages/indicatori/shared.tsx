@@ -45,7 +45,7 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
     .filter(Boolean)
     .map((g) => dyn(`indicatori.gravita.${g}`) ?? g)
     .join(", ");
-  const v = { query: asList(p.query), ruolo: asList(p.con_ruolo), tipo: asList(p.review_type), giorni: asList(p.giorni), gravita };
+  const v = { query: asList(p.query), ruolo: asList(p.con_ruolo), tipo: asList(p.review_type) || "…", giorni: asList(p.giorni), gravita };
   let suffix = "base";
   switch (ref.measure) {
     case "celle_requisiti":
