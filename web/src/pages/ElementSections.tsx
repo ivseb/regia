@@ -477,6 +477,11 @@ export function describe(
                         ? h("field.other", { what: hn(`fieldlabel.${field}`) ?? "" })
                         : h("field.custom", { name: fieldNames[field] ?? words(field) })
                       : h("field.unknown");
+    // Campo calcolato forzato con la motivazione, o tornato al calcolo (engine/fields_calcolati.go).
+    case "computed_override":
+      return t("scheda.calcolato.historyForced", { name: fieldNames[field ?? ""] ?? words(field ?? ""), value: s(added?.value ?? ""), reason: s(added?.reason ?? "") });
+    case "computed_revert":
+      return t("scheda.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
     case "process":
       return field === "migration"
         ? h("processMigration", { version: s(added?.version), state: s(added?.state) })

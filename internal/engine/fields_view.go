@@ -54,6 +54,21 @@ type FieldView struct {
 	EditableUntil string `json:"editable_until,omitempty"`
 	// Locked: solo nel dettaglio, il blocco in vigore (sola lettura, con il motivo e il rimedio).
 	Locked *FieldLock `json:"locked,omitempty"`
+	// Campi calcolati, solo nel dettaglio: da quali campi dipende il valore e l'eventuale forzatura.
+	DependsOn []FieldRef     `json:"depends_on,omitempty"`
+	Override  *FieldOverride `json:"override,omitempty"`
+}
+
+// FieldRef è un campo citato da un altro (chiave e nome).
+type FieldRef struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// FieldOverride è la forzatura del valore di un campo calcolato, con la motivazione data.
+type FieldOverride struct {
+	Reason string `json:"reason"`
+	At     string `json:"at,omitempty"`
 }
 
 func viewOf(d FieldDef) FieldView {
@@ -178,6 +193,26 @@ func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]Fie
 	for i, d := range defs {
 		v := viewOf(d)
 		v.Value = el.Fields[d.Key]
+		if d.DataType == "computed" && d.Settings.Formula != nil {
+			// La tabella resta in configurazione: nella scheda servono solo da dove viene il valore e l'eventuale forzatura.
+			f := *d.Settings.Formula
+			f.Cells = nil
+			v.Settings.Formula = &f
+			for _, k := range f.deps() {
+				ref := FieldRef{Key: k, Name: k}
+				for _, o := range all {
+					if o.Key == k {
+						ref.Name = o.Name
+					}
+				}
+				v.DependsOn = append(v.DependsOn, ref)
+			}
+			if ov, ok := overridesOf(el.Fields)[d.Key].(map[string]any); ok {
+				reason, _ := ov["reason"].(string)
+				at, _ := ov["at"].(string)
+				v.Override = &FieldOverride{Reason: reason, At: at}
+			}
+		}
 		v.Visible = d.visibleWith(facts)
 		v.RequiredNow = v.Visible && (d.Required || d.RequiredFrom != "") && d.requiredIn(states, el.State)
 		if d.EditableUntil != "" {

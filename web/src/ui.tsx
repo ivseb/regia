@@ -6,6 +6,7 @@ import { useMutation, type DefaultError, type UseMutationOptions, type UseMutati
 import { confermaUscita, firma, leggiBozza, scriviBozza } from "./bozzaModulo";
 export { firma } from "./bozzaModulo";
 import { ApiError, type State } from "./api";
+import { critLabel, useCriticalityLabels } from "./criticita";
 import { tr } from "./i18n/core";
 import { useT } from "./i18n/react";
 import { fmtDate, fmtRelative } from "./i18n/format";
@@ -255,16 +256,16 @@ export const ROLE_NAMES: Record<string, string> = {
 
 export const CRITICALITY: Record<string, string> = {
   get low() {
-    return tr("common.criticality.low");
+    return critLabel("low", tr("common.criticality.low"));
   },
   get medium() {
-    return tr("common.criticality.medium");
+    return critLabel("medium", tr("common.criticality.medium"));
   },
   get high() {
-    return tr("common.criticality.high");
+    return critLabel("high", tr("common.criticality.high"));
   },
   get critical() {
-    return tr("common.criticality.critical");
+    return critLabel("critical", tr("common.criticality.critical"));
   },
 };
 export const CHANGE_KINDS: Record<string, string> = {
@@ -288,6 +289,7 @@ export const CHANGE_KINDS: Record<string, string> = {
 /** Criticità con il segnale arancione per le applicazioni critiche (regolamentate). */
 export function Criticality({ value, critical }: { value: string | null | undefined; critical?: boolean }) {
   const t = useT();
+  useCriticalityLabels();
   const norme = useNorme();
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">

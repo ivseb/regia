@@ -37,7 +37,7 @@ func requireFieldsAdmin(a Actor) error {
 
 // FieldDataTypes sono i tipi di dato che si possono scegliere (state è riservato al ciclo di vita).
 var FieldDataTypes = []string{"string", "text", "integer", "decimal", "boolean", "date", "datetime", "duration",
-	"money", "url", "enum", "version", "member", "group", "element"}
+	"money", "url", "enum", "version", "member", "group", "element", "computed"}
 
 // multiTypes: i tipi che ammettono più valori.
 var multiTypes = []string{"string", "url", "enum", "version", "member", "group", "element"}
@@ -313,7 +313,7 @@ func (s *Service) fieldConfigs(ctx context.Context, tx pgx.Tx, onlyID string) ([
 }
 
 // validateFieldInput controlla nome, alias e vincoli; restituisce le impostazioni pulite.
-func validateSettings(ctx context.Context, tx pgx.Tx, dataType string, in FieldSettings) (FieldSettings, error) {
+func validateSettings(ctx context.Context, tx pgx.Tx, dataType, key string, in FieldSettings) (FieldSettings, error) {
 	out := FieldSettings{}
 	switch dataType {
 	case "element":
@@ -360,6 +360,13 @@ func validateSettings(ctx context.Context, tx pgx.Tx, dataType string, in FieldS
 			}
 			out.Currency = c
 		}
+	}
+	if dataType == "computed" {
+		f, err := validateFormula(ctx, tx, key, in.Formula)
+		if err != nil {
+			return out, err
+		}
+		out.Formula = f
 	}
 	switch dataType {
 	case "integer", "decimal", "money", "duration":
@@ -504,8 +511,14 @@ func (s *Service) CreateField(ctx context.Context, tx pgx.Tx, actor Actor, in Fi
 		return nil, invalid("multi", "il tipo %s non ammette più valori", in.DataType)
 	}
 	settings := FieldSettings{}
+	if in.DataType == "computed" && in.Settings == nil {
+		in.Settings = &FieldSettings{}
+	}
+	if in.DataType == "computed" && len(in.Default) > 0 && string(in.Default) != "null" {
+		return nil, invalidCode("validation.fields.computed_readonly", "default", "un campo calcolato non ha un valore predefinito")
+	}
 	if in.Settings != nil {
-		if settings, err = validateSettings(ctx, tx, in.DataType, *in.Settings); err != nil {
+		if settings, err = validateSettings(ctx, tx, in.DataType, key, *in.Settings); err != nil {
 			return nil, err
 		}
 	}
@@ -637,7 +650,7 @@ func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	}
 	settings := f.settings
 	if in.Settings != nil {
-		if settings, err = validateSettings(ctx, tx, f.dataType, *in.Settings); err != nil {
+		if settings, err = validateSettings(ctx, tx, f.dataType, key, *in.Settings); err != nil {
 			return nil, err
 		}
 		changed = append(changed, "settings")

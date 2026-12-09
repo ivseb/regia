@@ -17,6 +17,8 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/projects"
+	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
 )
@@ -460,4 +462,210 @@ func (u *user) doRaw(method, path string, body any) rawResp {
 		}
 	}
 	return rawResp{status: resp.StatusCode, body: buf.String()}
+}
+
+// Campi calcolati (tabella a due entrate e percentuale), forzatura con motivazione, criticità con i nomi
+// dell'azienda e campo «Tipo di intervento» del modello di partenza dei progetti.
+func TestCampiCalcolati(t *testing.T) {
+	d := needDB(t)
+	ctx := context.Background()
+	eng := engine.New()
+	ap := approval.Register(eng)
+	dm := demand.Register(eng, ap)
+	arc := architecture.Register(eng)
+	srv := httptest.NewServer(api.New(api.Options{
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
+	}).Handler())
+	defer srv.Close()
+
+	slug := strings.ReplaceAll("calc-"+time.Now().Format("150405.000"), ".", "")
+	if _, err := tenant.Create(ctx, d, tenant.CreateInput{
+		Slug: slug, Name: "Calcolati", AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
+		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, work.Provision, projects.Provision},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []struct {
+		name string
+		in   tenant.MemberInput
+	}{
+		{"richiedente", tenant.MemberInput{MemberType: "requester", Roles: []string{"requester"}}},
+		{"lettore", tenant.MemberInput{Roles: []string{"viewer"}}},
+		{"campi", tenant.MemberInput{Roles: []string{"fields_admin"}}},
+	} {
+		in := m.in
+		in.TenantSlug, in.Email, in.Name, in.Password = slug, m.name+"@"+slug+".test", "Persona "+m.name, testPassword
+		if _, err := tenant.AddMember(ctx, d, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
+	req := login(t, srv.URL, "richiedente@"+slug+".test", testPassword)
+	reader := login(t, srv.URL, "lettore@"+slug+".test", testPassword)
+	fa := login(t, srv.URL, "campi@"+slug+".test", testPassword)
+
+	// Il modello di partenza dei progetti porta il «Tipo di intervento», un campo d'elenco come gli altri.
+	ti := fa.do("GET", "/api/v1/fields/tipo_intervento", nil, http.StatusOK)
+	if n := len(ti["options"].([]any)); n != 4 || ti["data_type"] != "enum" || len(ti["types"].([]any)) != 1 || ti["types"].([]any)[0].(map[string]any)["type"] != "project" {
+		t.Fatalf("tipo di intervento del progetto: %v", ti)
+	}
+	fa.do("PATCH", "/api/v1/fields/tipo_intervento", map[string]any{"name": "Natura dell'intervento"}, http.StatusOK)
+
+	// Campi di partenza: due elenchi e un numero.
+	opt := func(names ...string) []map[string]any {
+		var out []map[string]any
+		for _, n := range names {
+			out = append(out, map[string]any{"name": n})
+		}
+		return out
+	}
+	tipo := fa.do("POST", "/api/v1/fields", map[string]any{"key": "tipo_int", "name": "Tipo di intervento", "data_type": "enum",
+		"options": opt("Nuovo", "Evolutivo", "Correttivo")}, http.StatusCreated)
+	crit := fa.do("POST", "/api/v1/fields", map[string]any{"key": "crit_app", "name": "Criticità", "data_type": "enum",
+		"options": opt("Alta", "Bassa")}, http.StatusCreated)
+	fa.do("POST", "/api/v1/fields", map[string]any{"key": "stima_dev", "name": "Stima sviluppo", "data_type": "integer"}, http.StatusCreated)
+	fa.do("POST", "/api/v1/fields", map[string]any{"key": "multi", "name": "Multi", "data_type": "enum", "multi": true, "options": opt("X")}, http.StatusCreated)
+	id := func(f map[string]any, name string) string {
+		for _, o := range f["options"].([]any) {
+			if m := o.(map[string]any); m["name"] == name {
+				return m["id"].(string)
+			}
+		}
+		t.Fatalf("opzione %s assente", name)
+		return ""
+	}
+	nuovo, evo, alta, bassa := id(tipo, "Nuovo"), id(tipo, "Evolutivo"), id(crit, "Alta"), id(crit, "Bassa")
+	formula := func(f map[string]any) map[string]any { return map[string]any{"formula": f} }
+	matrix := map[string]any{"kind": "matrix", "rows": "tipo_int", "cols": "crit_app", "options": []string{"Classe 1", "Classe 2", "Classe 3"},
+		"cells": map[string]any{nuovo: map[string]any{alta: "Classe 1", bassa: "Classe 2"}, evo: map[string]any{alta: "Classe 2", bassa: "Classe 3"}}}
+
+	// Validazione della formula.
+	badField := func(settings map[string]any) {
+		t.Helper()
+		fa.do("POST", "/api/v1/fields", map[string]any{"key": "classe_x", "name": "Classe", "data_type": "computed", "settings": settings}, http.StatusUnprocessableEntity)
+	}
+	badField(nil)
+	badField(formula(map[string]any{"kind": "boh"}))
+	badField(formula(map[string]any{"kind": "matrix", "rows": "tipo_int", "cols": "inesistente", "options": []string{"A"}}))
+	badField(formula(map[string]any{"kind": "matrix", "rows": "tipo_int", "cols": "multi", "options": []string{"A"}}))
+	badField(formula(map[string]any{"kind": "matrix", "rows": "tipo_int", "cols": "stima_dev", "options": []string{"A"}}))
+	badField(formula(map[string]any{"kind": "matrix", "rows": "tipo_int", "cols": "crit_app"}))
+	badField(formula(map[string]any{"kind": "matrix", "rows": "tipo_int", "cols": "crit_app", "options": []string{"A"},
+		"cells": map[string]any{nuovo: map[string]any{alta: "B"}}}))
+	badField(formula(map[string]any{"kind": "percent", "of": "tipo_int", "rate": 10}))
+	badField(formula(map[string]any{"kind": "percent", "of": "stima_dev"}))
+	badField(formula(map[string]any{"kind": "percent", "of": "stima_dev", "rate": 10, "rate_field": "stima_dev"}))
+	fa.do("POST", "/api/v1/fields", map[string]any{"key": "classe", "name": "Classe di sicurezza", "data_type": "computed", "settings": formula(matrix)}, http.StatusCreated)
+	// Percentuale fissa e percentuale di una percentuale (catena); nessun ciclo.
+	fa.do("POST", "/api/v1/fields", map[string]any{"key": "stima_test", "name": "Stima test", "data_type": "computed",
+		"settings": formula(map[string]any{"kind": "percent", "of": "stima_dev", "rate": 25})}, http.StatusCreated)
+	fa.do("POST", "/api/v1/fields", map[string]any{"key": "stima_coll", "name": "Stima collaudo", "data_type": "computed",
+		"settings": formula(map[string]any{"kind": "percent", "of": "stima_test", "rate": 50})}, http.StatusCreated)
+	fa.do("PATCH", "/api/v1/fields/stima_test", map[string]any{"settings": formula(map[string]any{"kind": "percent", "of": "stima_coll", "rate": 1})}, http.StatusUnprocessableEntity)
+	for _, k := range []string{"tipo_int", "crit_app", "stima_dev", "classe", "stima_test", "stima_coll"} {
+		fa.do("PUT", "/api/v1/fields/"+k+"/types/business_request", map[string]any{"section": "Calcoli"}, http.StatusOK)
+	}
+
+	// Il valore si ricava alla creazione e si aggiorna a ogni modifica di una dipendenza.
+	created := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Progetto di prova", "fields": map[string]any{
+		"tipo_int": nuovo, "crit_app": alta, "stima_dev": 40}}, http.StatusCreated)
+	pid := created["id"].(string)
+	fields := func() map[string]any {
+		return req.do("GET", "/api/v1/elements/"+pid, nil, http.StatusOK)["element"].(map[string]any)["fields"].(map[string]any)
+	}
+	version := func() any {
+		return req.do("GET", "/api/v1/elements/"+pid, nil, http.StatusOK)["element"].(map[string]any)["version"]
+	}
+	patch := func(f map[string]any, status int) {
+		t.Helper()
+		req.do("PATCH", "/api/v1/elements/"+pid, map[string]any{"version": version(), "fields": f}, status)
+	}
+	if f := fields(); f["classe"] != "Classe 1" || f["stima_test"] != 10.0 || f["stima_coll"] != 5.0 {
+		t.Fatalf("valori calcolati alla creazione: %v", f)
+	}
+	patch(map[string]any{"crit_app": bassa}, http.StatusOK)
+	if f := fields(); f["classe"] != "Classe 2" {
+		t.Fatalf("la classe segue la criticità: %v", f["classe"])
+	}
+	patch(map[string]any{"tipo_int": evo, "stima_dev": 80}, http.StatusOK)
+	if f := fields(); f["classe"] != "Classe 3" || f["stima_test"] != 20.0 || f["stima_coll"] != 10.0 {
+		t.Fatalf("classe e percentuali dopo la modifica: %v", f)
+	}
+	// Cella mancante: valore vuoto.
+	patch(map[string]any{"tipo_int": id(tipo, "Correttivo")}, http.StatusOK)
+	if _, ok := fields()["classe"]; ok {
+		t.Fatal("cella mancante: la classe deve restare vuota")
+	}
+	patch(map[string]any{"tipo_int": nuovo}, http.StatusOK)
+
+	// Scrittura a mano rifiutata; forzatura solo con la motivazione; «torna al calcolo» la toglie.
+	patch(map[string]any{"classe": "Classe 3"}, http.StatusUnprocessableEntity)
+	patch(map[string]any{"classe": map[string]any{"override": true, "value": "Classe 3"}}, http.StatusUnprocessableEntity)
+	patch(map[string]any{"classe": map[string]any{"override": true, "value": "Classe 9", "reason": "deciso dal comitato"}}, http.StatusUnprocessableEntity)
+	patch(map[string]any{"stima_test": map[string]any{"override": true, "value": "tanto", "reason": "stima del fornitore"}}, http.StatusUnprocessableEntity)
+	patch(map[string]any{"classe": map[string]any{"override": true, "value": "Classe 3", "reason": "deciso dal comitato"}}, http.StatusOK)
+	patch(map[string]any{"crit_app": alta}, http.StatusOK)
+	if f := fields(); f["classe"] != "Classe 3" {
+		t.Fatalf("la forzatura resta quando cambia una dipendenza: %v", f["classe"])
+	}
+	cfs := req.do("GET", "/api/v1/elements/"+pid, nil, http.StatusOK)["custom_fields"].([]any)
+	var seen bool
+	for _, x := range cfs {
+		if m := x.(map[string]any); m["key"] == "classe" {
+			seen = true
+			ov, _ := m["override"].(map[string]any)
+			if ov["reason"] != "deciso dal comitato" || len(m["depends_on"].([]any)) != 2 {
+				t.Fatalf("scheda del campo calcolato: %v", m)
+			}
+		}
+	}
+	if !seen {
+		t.Fatal("campo calcolato assente dalla scheda")
+	}
+	patch(map[string]any{"classe": map[string]any{"override": false}}, http.StatusOK)
+	if f := fields(); f["classe"] != "Classe 1" || f["_overrides"] != nil {
+		t.Fatalf("torna al calcolo: %v", f)
+	}
+	// La storia riporta forzatura e ritorno; la query trova il valore calcolato.
+	hist, _ := json.Marshal(req.do("GET", "/api/v1/elements/"+pid+"/activity", nil, http.StatusOK))
+	if !strings.Contains(string(hist), "computed_override") || !strings.Contains(string(hist), "deciso dal comitato") || !strings.Contains(string(hist), "computed_revert") {
+		t.Fatalf("storia della forzatura: %s", hist)
+	}
+	if res := req.do("GET", "/api/v1/elements?q="+url.QueryEscape("classe: \"Classe 1\""), nil, http.StatusOK); len(res["items"].([]any)) != 1 {
+		t.Fatalf("query sul campo calcolato: %v", res)
+	}
+
+	// Export e import: le celle viaggiano per nome delle opzioni.
+	bundle := fa.do("GET", "/api/v1/fields/export", nil, http.StatusOK)
+	if b, _ := json.Marshal(bundle); !strings.Contains(string(b), `"Nuovo":{"Alta":"Classe 1"`) {
+		t.Fatalf("export della tabella per nome: %s", b)
+	}
+	fa.do("POST", "/api/v1/fields/import", bundle, http.StatusOK)
+
+	// Criticità con i nomi dell'azienda: chi legge vede, chi configura scrive.
+	labels := func(u *user) map[string]string {
+		out := map[string]string{}
+		for _, x := range u.do("GET", "/api/v1/architecture/criticality-labels", nil, http.StatusOK)["items"].([]any) {
+			m := x.(map[string]any)
+			out[m["value"].(string)] = m["label"].(string)
+		}
+		return out
+	}
+	if l := labels(reader); len(l) != 4 || l["critical"] != "" {
+		t.Fatalf("senza nomi dell'azienda: %v", l)
+	}
+	reader.do("PUT", "/api/v1/architecture/criticality-labels", map[string]any{"items": []map[string]any{{"value": "critical", "label": "Tier 1"}}}, http.StatusForbidden)
+	admin.do("PUT", "/api/v1/architecture/criticality-labels", map[string]any{"items": []map[string]any{{"value": "bogus", "label": "X"}}}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/architecture/criticality-labels", map[string]any{"items": []map[string]any{{"value": "critical", "label": "Tier 1"}, {"value": "high", "label": "tier 1"}}}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/architecture/criticality-labels", map[string]any{"items": []map[string]any{
+		{"value": "critical", "label": "Tier 1"}, {"value": "high", "label": "Tier 2"}, {"value": "medium", "label": "Tier 3"}}}, http.StatusOK)
+	if l := labels(reader); l["critical"] != "Tier 1" || l["high"] != "Tier 2" || l["low"] != "" {
+		t.Fatalf("nomi dell'azienda: %v", l)
+	}
+	admin.do("PUT", "/api/v1/architecture/criticality-labels", map[string]any{"items": []map[string]any{{"value": "high", "label": ""}}}, http.StatusOK)
+	if l := labels(reader); l["high"] != "" || l["critical"] != "Tier 1" {
+		t.Fatalf("nome tolto: %v", l)
+	}
 }

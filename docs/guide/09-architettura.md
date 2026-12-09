@@ -180,6 +180,7 @@ Il caso mostrato è un esempio: i tipi di legame, le tecnologie e le soglie sono
 - **Soglie di analisi:** i tipi di elemento che sono nodi del grafo, i giorni di preavviso per la fine del supporto e la soglia da cui contare i doppioni tra applicazioni.
 - **Ruoli e permessi:** chi può modificare l'architettura e chi solo leggerla.
 - Il catalogo si può caricare anche da CSV (applicazioni, dipendenze, capability) con la prova a secco. Per le applicazioni la colonna facoltativa «origine» vale «sviluppata da noi» o «di terze parti».
+- **Nomi della criticità:** in **Configurazione → Applicazioni** l'organizzazione chiama come preferisce i quattro livelli (per esempio «Tier 1»…«Tier 4»). I nomi compaiono ovunque; i tempi di correzione delle vulnerabilità e le regole continuano a usare i livelli di sistema ([Campi](../campi.md#i-nomi-della-criticità-delle-applicazioni)).
 - **Origine dell'applicazione:** «Sviluppata da noi» (in partenza) o «Di terze parti», cioè software che gestiamo ma non scriviamo (Gitea, Traefik...). Si sceglie alla creazione e dalla scheda con «Modifica». Le applicazioni di terze parti portano l'etichetta «Di terze parti» nel catalogo, in «Applicazioni per ambiente» e nelle Vulnerabilità, dove il filtro «Origine» le isola o le nasconde (la scelta resta nel browser). L'inventario dei servizi di un repository infrastrutturale può crearle da solo.
 
 Non si configura, invece, la regola dei diagrammi C4: si ricavano sempre dal catalogo; i legami e le tecnologie si aggiungono al catalogo.

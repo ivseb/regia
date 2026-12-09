@@ -8,6 +8,7 @@ import { api } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { useCriticalityLabels } from "../../criticita";
 import { TIME, canWriteEA, eaApi, type Capability } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
@@ -48,6 +49,7 @@ const CRIT_BORDER: Record<string, string> = { critical: "border-danger", high: "
 
 export function CapabilityPage() {
   const t = useT();
+  useCriticalityLabels();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = canWriteEA(perms);
   const caps = useQuery({ queryKey: ["ea", "capabilities"], queryFn: eaApi.capabilities });
@@ -239,6 +241,7 @@ function AppChips({ cap }: { cap: Capability }) {
 
 function NewCapability({ parent, list, onClose, onCreated }: { parent: string; list: Capability[]; onClose: () => void; onCreated: (id: string) => void }) {
   const t = useT();
+  useCriticalityLabels();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: "", code: "", parent_id: parent, criticality: "" });
   const create = useInvioUnico({
@@ -340,6 +343,7 @@ function CapDetail({
   onAddChild: () => void;
 }) {
   const t = useT();
+  useCriticalityLabels();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: cap.name, code: cap.code ?? "", parent_id: cap.parent_id ?? "", criticality: cap.criticality ?? "", description: cap.description });
   const [link, setLink] = useState("");

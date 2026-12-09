@@ -1,0 +1,22 @@
+{
+  "format": "regia.fields/v1",
+  "fields": [
+    {
+      "key": "tipo_intervento",
+      "name": "Tipo di intervento",
+      "data_type": "enum",
+      "aliases": ["intervention_type"],
+      "help": "Che genere di lavoro è: un'applicazione nuova, un'evoluzione grande o piccola, una correzione. Serve a ricavare la classe di sicurezza (campo calcolato) e a scegliere il percorso.",
+      "options": [
+        {"name": "Nuovo", "color": "accent"},
+        {"name": "Evolutivo maggiore", "color": "flag"},
+        {"name": "Evolutivo minore", "color": ""},
+        {"name": "Correttivo", "color": "muted"}
+      ],
+      "settings": {},
+      "types": [
+        {"type": "project", "required": false, "section": "Classificazione", "ordinal": 0}
+      ]
+    }
+  ]
+}

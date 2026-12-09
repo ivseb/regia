@@ -108,6 +108,12 @@ func (c customField) qkind() string {
 		return qkNumber
 	case "boolean":
 		return qkBool
+	case "computed":
+		// La tabella dà un nome (testo), la percentuale un numero.
+		if c.Settings.Formula != nil && c.Settings.Formula.Kind == "percent" {
+			return qkNumber
+		}
+		return qkText
 	case "date", "datetime":
 		return qkDate
 	case "enum", "state", "version":

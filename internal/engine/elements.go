@@ -391,6 +391,8 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		changes["body"] = true
 	}
 	fields := el.Fields
+	var derived []string
+	var overrides []overrideChange
 	if len(in.Fields) > 0 {
 		defs, err := loadTypeFields(ctx, tx, el.TypeID)
 		if err != nil {
@@ -418,6 +420,12 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		for k := range in.Fields {
 			changes["fields."+k] = true
 		}
+		// I campi calcolati che cambiano da soli per il nuovo valore di un campo da cui dipendono.
+		for _, k := range derivedChanges(defs, el.Fields, fields, in.Fields) {
+			changes["fields."+k] = true
+			derived = append(derived, k)
+		}
+		overrides = overrideChanges(el.Fields, fields)
 	}
 	if len(changes) == 0 {
 		return el, nil
@@ -438,9 +446,20 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 			return nil, err
 		}
 	}
+	payload := map[string]any{"changed": keys(changes)}
+	for _, o := range overrides {
+		if err := addOverrideActivity(ctx, tx, el.ID, actor.MemberID, o); err != nil {
+			return nil, err
+		}
+		if o.After != nil {
+			payload["override_"+o.Key] = o.After["reason"]
+		} else {
+			payload["override_removed_"+o.Key] = true
+		}
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "element.update", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: withRuleAudit(ctx, map[string]any{"changed": keys(changes)})}); err != nil {
+		Payload: withRuleAudit(ctx, payload)}); err != nil {
 		return nil, err
 	}
 	reader := actor
@@ -452,7 +471,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		return nil, err
 	}
 	// Regole «change:<campo>» dei campi che hanno davvero cambiato valore.
-	changed := changedFields(el.Fields, fields, keys(in.Fields))
+	changed := append(changedFields(el.Fields, fields, keys(in.Fields)), derived...)
 	if title != el.Title {
 		changed = append(changed, "titolo")
 	}

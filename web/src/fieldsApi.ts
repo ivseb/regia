@@ -23,7 +23,8 @@ export type DataType =
   | "member"
   | "group"
   | "element"
-  | "state";
+  | "state"
+  | "computed";
 
 /** Token del tema per il colore di un'opzione: niente colori fissi. */
 export type OptionColor = "" | "accent" | "ok" | "flag" | "danger" | "muted" | "fg";
@@ -39,6 +40,19 @@ export type FieldSettings = {
   max?: number;
   hours_per_day?: number;
   markdown?: boolean;
+  /** Per «computed»: come si ricava il valore dagli altri campi. Nella scheda dell'elemento le celle non ci sono. */
+  formula?: Formula;
+};
+/** Formula di un campo calcolato: tabella a due entrate (celle per id dell'opzione) o percentuale. */
+export type Formula = {
+  kind: "matrix" | "percent";
+  rows?: string;
+  cols?: string;
+  cells?: Record<string, Record<string, string>>;
+  options?: string[];
+  of?: string;
+  rate?: number;
+  rate_field?: string;
 };
 export type Money = { amount: number; currency: string };
 
@@ -66,6 +80,9 @@ export type FieldView = {
   editable_until?: string;
   /** Nel dettaglio: il blocco in vigore (sola lettura, con il motivo e il rimedio). */
   locked?: FieldLock;
+  /** Campo calcolato, nel dettaglio: i campi da cui dipende e l'eventuale forzatura con la motivazione. */
+  depends_on?: { key: string; name: string }[];
+  override?: { reason: string; at?: string };
 };
 
 export type FieldAssoc = {
@@ -185,6 +202,7 @@ export const DATA_TYPE_LABELS: Record<DataType, string> = {
   get group() { return tr("configurazione.fields.dataType.group"); },
   get element() { return tr("configurazione.fields.dataType.element"); },
   get state() { return tr("configurazione.fields.dataType.state"); },
+  get computed() { return tr("configurazione.fields.dataType.computed"); },
 };
 
 /** Un esempio per ogni tipo di dato, mostrato nel modulo di creazione di un campo. */
@@ -205,6 +223,7 @@ export const DATA_TYPE_EXAMPLES: Record<DataType, string> = {
   get group() { return tr("configurazione.fields.dataTypeExample.group"); },
   get element() { return tr("configurazione.fields.dataTypeExample.element"); },
   get state() { return tr("configurazione.fields.dataTypeExample.state"); },
+  get computed() { return tr("configurazione.fields.dataTypeExample.computed"); },
 };
 
 export const COLOR_LABELS: Record<OptionColor, string> = {

@@ -53,6 +53,8 @@ type FieldSettings struct {
 	HoursPerDay float64 `json:"hours_per_day,omitempty"`
 	// Markdown: per "text", il valore si mostra come Markdown (titoli, elenchi, grassetto, link).
 	Markdown bool `json:"markdown,omitempty"`
+	// Formula: per "computed", come si ricava il valore dagli altri campi (fields_calcolati.go).
+	Formula *Formula `json:"formula,omitempty"`
 }
 
 // FieldDef è un campo personalizzato associato a un tipo, con le regole dell'associazione.
@@ -153,6 +155,12 @@ func normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[
 		if d.Archived {
 			return nil, nil, invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
 		}
+		if d.DataType == "computed" {
+			if err := computedInput(d, out, v); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
 		if isEmptyValue(v) {
 			delete(out, k)
 			continue
@@ -194,6 +202,8 @@ func normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[
 			out[k] = stored[0]
 		}
 	}
+	// Campi calcolati: dopo i valori scritti, prima dei predefiniti e dell'indice.
+	computeAll(defs, out)
 	if !partial {
 		// Valori predefiniti per i campi non compilati.
 		for _, d := range defs {
@@ -589,6 +599,16 @@ func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
 			return r, false
 		}
 		r.ref = &s
+	case "computed":
+		// Percentuale: numero; tabella: il nome dell'opzione.
+		if f, err := number(v); err == nil {
+			if _, isText := v.(string); !isText {
+				r.num = &f
+				break
+			}
+		}
+		s := fmt.Sprint(v)
+		r.text = &s
 	default:
 		s := fmt.Sprint(v)
 		if d.DataType == "text" && utf8.RuneCountInString(s) > 500 {
