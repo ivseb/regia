@@ -41,6 +41,8 @@ func init() {
 		{"L'applicazione non ha impatti in {key}: nessun requisito da verificare.", "The application has no impacts in {key}: no requirement to check."},
 		{"Tutti i requisiti applicabili sono verificati o coperti da una deroga valida.", "Every applicable requirement is verified or covered by a valid exception."},
 		{"Nessun impatto in corso per l'applicazione: nessun requisito da verificare.", "No impact in progress for the application: no requirement to check."},
+		{"{x}: 1 requisito senza applicazione, cioè non collegato a nessun impatto: il gate non lo può verificare.", "{x}: 1 requirement without applicability, i.e. not linked to any impact: the gate cannot check it."},
+		{"{x}: {n} requisiti senza applicazione, cioè non collegati a nessun impatto: il gate non li può verificare.", "{x}: {n} requirements without applicability, i.e. not linked to any impact: the gate cannot check them."},
 		{"… e un altro impatto con requisiti da completare.", "… and one more impact with requirements to complete."},
 		{"… e altri {n} impatti con requisiti da completare.", "… and {n} more impacts with requirements to complete."},
 		{"{req}, impatto «{imp}» · {key}: {x}", "{req}, impact “{imp}” · {key}: {x}"},

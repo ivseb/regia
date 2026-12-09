@@ -640,6 +640,19 @@ func (s *Service) ReleaseGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return res, nil
 }
 
+// UnappliedCount conta i requisiti della richiesta che non hanno nessuna cella, cioè che non
+// sono collegati a nessun impatto: il gate non li può verificare (deroghe e «non applicabile»
+// esclusi). Succede quando la richiesta non ha impatti, come nel modello «Demand snello».
+func (s *Service) UnappliedCount(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `select count(*) from ext_requirement r
+		join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null
+		where r.request_id = $1 and r.stage not in ('waived', 'not_applicable')
+		  and not exists (select 1 from applicability a where a.tenant_id = r.tenant_id and a.requirement_element_id = r.element_id)`,
+		requestID).Scan(&n)
+	return n, err
+}
+
 // GateCheck è la valutazione del gate dei requisiti senza scrivere nell'audit: la usa il gate
 // di rilascio del modulo DevSecOps, che registra la propria decisione, e l'anteprima.
 func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, application, request string) (*GateResult, error) {

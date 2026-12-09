@@ -466,6 +466,26 @@ func TestGateRilascio(t *testing.T) {
 		t.Fatalf("medie tutte: %v", r)
 	}
 
+	// --- Requisiti senza applicazione: la richiesta non ha impatti, ma un requisito di progetto sì.
+	// Il gate non passa a vuoto: il motivo li conta e segue il livello della regola.
+	br2 := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta senza impatti", "sponsor_id": sponsor.member}, http.StatusCreated)
+	br2Key := br2["key"].(string)
+	vuota := func(level string) map[string]any {
+		p := pol("block", []any{rule("requirements", level, map[string]any{})})
+		pv := reader.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"application": "ORD", "environment": "prod", "request": br2Key, "policy": p}, http.StatusOK)
+		return obj(list(pv["reasons"])[0])
+	}
+	if r := vuota("block"); r["status"] != "pass" {
+		t.Fatalf("richiesta senza impatti né requisiti: %v", r)
+	}
+	man.do("POST", "/api/v1/elements/"+br2Key+"/requirements", map[string]any{"title": "Manuale operativo", "scope": "project", "verifier_team": "sicurezza"}, http.StatusCreated)
+	if r := vuota("block"); r["status"] != "fail" || !strings.Contains(r["message"].(string), br2Key+": 1 requisito senza applicazione") {
+		t.Fatalf("requisito senza applicazione, regola che blocca: %v", r)
+	}
+	if r := vuota("warn"); r["status"] != "warn" {
+		t.Fatalf("requisito senza applicazione, regola che avvisa: %v", r)
+	}
+
 	// --- Isolamento tra tenant.
 	if l := list(adminB.do("GET", "/api/v1/devsecops/gate/decisions", nil, http.StatusOK)["items"]); len(l) != 0 {
 		t.Fatalf("decisioni di un altro tenant: %v", l)

@@ -478,6 +478,9 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	if err != nil {
 		var ve *engine.ValidationError
 		if errors.As(err, &ve) && ve.Field == "request" {
+			if out, err := s.unappliedReason(ctx, tx, g, r); out != nil || err != nil {
+				return out, err
+			}
 			return []GateReason{g.reason(r, "pass", "L'applicazione non ha impatti in "+reqKey+": nessun requisito da verificare.", "")}, nil
 		}
 		return nil, err
@@ -485,6 +488,9 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	if res.Allowed {
 		msg := "Tutti i requisiti applicabili sono verificati o coperti da una deroga valida."
 		if len(res.Impacts) == 0 {
+			if out, err := s.unappliedReason(ctx, tx, g, r); out != nil || err != nil {
+				return out, err
+			}
 			msg = "Nessun impatto in corso per l'applicazione: nessun requisito da verificare."
 		}
 		return []GateReason{g.reason(r, "pass", msg, "")}, nil
@@ -512,6 +518,24 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 		}
 	}
 	return out, nil
+}
+
+// unappliedReason: senza impatti il gate non ha celle da guardare, ma la richiesta può avere
+// requisiti che non sono collegati a nulla. Non si passa a vuoto: il motivo li conta e segue il
+// livello della regola (avvisa o blocca). Nil se non ce ne sono.
+func (s *Service) unappliedReason(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
+	if g.req == nil {
+		return nil, nil
+	}
+	n, err := s.req.UnappliedCount(ctx, tx, g.req.ID)
+	if err != nil || n == 0 {
+		return nil, err
+	}
+	msg := fmt.Sprintf("%s: %d requisiti senza applicazione, cioè non collegati a nessun impatto: il gate non li può verificare.", g.req.Key, n)
+	if n == 1 {
+		msg = fmt.Sprintf("%s: 1 requisito senza applicazione, cioè non collegato a nessun impatto: il gate non lo può verificare.", g.req.Key)
+	}
+	return []GateReason{g.reason(r, "fail", msg, s.elementLink(g.req.Key, "requisiti"))}, nil
 }
 
 func altriImpatti(n int) string {
