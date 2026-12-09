@@ -167,6 +167,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	go grcSvc.RunRecompute(ctx, rt.db, time.Hour, log)
 	// Metriche DORA: ricalcolo orario dei punti di metric_points (DevSecOps, fase 5a).
 	go dsoSvc.RunDora(ctx, rt.db, time.Hour, log)
+	// Test di sicurezza: scadenze secondo la criticità, avviso una volta sola (sectest/cadence.go).
+	go apiSrv.Sectest().RunCadence(ctx, rt.db, 24*time.Hour, log)
 	go reviewSvc.RunSLA(ctx, rt.db, 15*time.Minute, log)
 	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/solleciti.go).
 	go approvals.RunDeadlines(ctx, rt.db, 15*time.Minute, log)

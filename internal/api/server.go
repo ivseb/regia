@@ -50,6 +50,7 @@ import (
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
 	"regia/internal/modules/ritorno"
+	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -136,6 +137,8 @@ type Server struct {
 	cont *continuity.Service
 	// Gestione dei test (testing.go).
 	tm *testmgmt.Service
+	// Test di sicurezza pianificati (sectest.go).
+	sec *sectest.Service
 	// Revisione degli accessi (access.go).
 	acc *access.Service
 	// Vista DPO (privacy.go).
@@ -318,6 +321,8 @@ func New(o Options) *Server {
 	s.continuityInit(o)
 	// Gestione dei test (testing.go).
 	s.testingInit(o)
+	// Test di sicurezza pianificati (sectest.go): dopo i requisiti e il DevSecOps.
+	s.sectestInit(o)
 	// Revisione degli accessi (access.go): dopo la conformità, per le evidenze delle campagne.
 	s.accessInit(o)
 	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
@@ -357,6 +362,7 @@ func (s *Server) Handler() http.Handler {
 	s.problemRoutes(mux)
 	s.continuityRoutes(mux)
 	s.testingRoutes(mux)
+	s.sectestRoutes(mux)
 	s.accessRoutes(mux)
 	s.moduleRoutes(mux)
 	s.avvioRoutes(mux)

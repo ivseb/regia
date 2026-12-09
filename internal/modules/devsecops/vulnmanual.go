@@ -26,7 +26,7 @@ import (
 // manualSourcePrefix distingue i rilievi a mano nella colonna source dei finding.
 const manualSourcePrefix = "manual:"
 
-var manualKinds = []string{"pentest", "audit", "other"}
+var manualKinds = []string{"pentest", "audit", "other", "dast", "revisione_codice"}
 
 // ManualFindingInput è il rilievo da registrare.
 type ManualFindingInput struct {
@@ -44,6 +44,10 @@ type ManualFindingInput struct {
 	URL      string `json:"url"`
 	// FoundAt: quando è stato trovato (AAAA-MM-GG); da lì parte la scadenza. Vuoto: oggi.
 	FoundAt string `json:"found_at"`
+	// SecurityTestID e RequirementIDs li dà il modulo dei test di sicurezza (non arrivano dall'API): il test da cui
+	// viene il rilievo e i requisiti che smentisce.
+	SecurityTestID string   `json:"-"`
+	RequirementIDs []string `json:"-"`
 }
 
 // ManualInfo è la parte di un rilievo a mano che le vulnerabilità degli scanner non hanno.
@@ -71,7 +75,7 @@ func (in *ManualFindingInput) clean(now time.Time) (time.Time, error) {
 		return now, engine.Required("title", "scrivi che cosa è stato trovato")
 	}
 	if !slices.Contains(manualKinds, in.Kind) {
-		return now, engine.InvalidValue("kind", "il tipo è pentest, audit oppure other")
+		return now, engine.InvalidValue("kind", "il tipo è pentest, audit, dast, revisione_codice oppure other")
 	}
 	if !slices.Contains([]string{"low", "medium", "high", "critical"}, in.Severity) {
 		return now, engine.InvalidValue("severity", "la gravità è low, medium, high oppure critical")
@@ -109,60 +113,8 @@ func manualRefPrefix(kind string) string {
 
 // CreateManualFinding registra un rilievo a mano su un'applicazione. Solo chi fa sicurezza.
 func (s *Service) CreateManualFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ManualFindingInput) (*VulnDetail, error) {
-	if !canSecure(actor) {
-		return nil, engine.ErrForbidden
-	}
-	now := s.now()
-	found, err := in.clean(now)
+	id, err := s.insertManual(ctx, tx, actor, in)
 	if err != nil {
-		return nil, err
-	}
-	var appID string
-	err = tx.QueryRow(ctx, `select e.id::text from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
-		order by (lower(a.code) = lower($1)) desc nulls last limit 1`, in.Application).Scan(&appID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.InvalidValue("application", "l'applicazione non è nel catalogo")
-	}
-	if err != nil {
-		return nil, err
-	}
-	ref := in.Reference
-	fingerprint := manualSourcePrefix + appID + ":" + strings.ToLower(ref)
-	if ref == "" {
-		raw := make([]byte, 3)
-		if _, err := rand.Read(raw); err != nil {
-			return nil, err
-		}
-		ref = manualRefPrefix(in.Kind) + "-" + now.Format("20060102") + "-" + strings.ToUpper(hex.EncodeToString(raw))
-		fingerprint = manualSourcePrefix + appID + ":" + strings.ToLower(ref)
-	}
-	details, _ := json.Marshal(map[string]any{"description": in.Description, "reporter": in.Reporter, "created_by": actor.MemberID})
-	var id string
-	// Il punto di salvataggio lascia viva la transazione se il rilievo c'è già.
-	sp, err := tx.Begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	err = sp.QueryRow(ctx, `insert into findings (tenant_id, fingerprint, source, cve, severity, application_element_id, status, stage,
-			first_seen, last_seen, details, package, url)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'open', 'open', $6, $7, $8, $9, $10) returning id::text`,
-		fingerprint, manualSourcePrefix+in.Kind, ref, in.Severity, appID, found, now, details, in.Title, nullable(in.URL)).Scan(&id)
-	if err != nil {
-		_ = sp.Rollback(ctx)
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" {
-			return nil, engine.InvalidCode("validation.devsecops.manual_duplicate", "reference", "su questa applicazione c'è già un rilievo con questo identificativo")
-		}
-		return nil, err
-	}
-	if err := sp.Commit(ctx); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, to_stage, note)
-		values (app_tenant(), $1, $2, $3::uuid, 'manual_created', 'open', $4)`, id, now, nullable(actor.MemberID), in.Reporter); err != nil {
 		return nil, err
 	}
 	// Scadenza e team come per le altre: dalla politica e dall'applicazione.
@@ -173,11 +125,100 @@ func (s *Service) CreateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 	if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual", "finding", id, map[string]any{
-		"application": appID, "kind": in.Kind, "reference": ref, "severity": in.Severity, "title": in.Title}); err != nil {
+	return s.VulnDetail(ctx, tx, actor, id)
+}
+
+// CreateManualFindings registra più rilievi a mano in una volta (un rapporto di test): le scadenze si calcolano una
+// sola volta alla fine. Restituisce gli id dei rilievi, nell'ordine.
+func (s *Service) CreateManualFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor, list []ManualFindingInput) ([]string, error) {
+	ids := make([]string, 0, len(list))
+	for _, in := range list {
+		id, err := s.insertManual(ctx, tx, actor, in)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return ids, nil
+	}
+	pol, err := loadVulnPolicy(ctx, tx)
+	if err != nil {
 		return nil, err
 	}
-	return s.VulnDetail(ctx, tx, actor, id)
+	if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// insertManual scrive il rilievo, il suo evento e la voce di audit; restituisce l'id.
+func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ManualFindingInput) (string, error) {
+	if !canSecure(actor) {
+		return "", engine.ErrForbidden
+	}
+	now := s.now()
+	found, err := in.clean(now)
+	if err != nil {
+		return "", err
+	}
+	var appID string
+	err = tx.QueryRow(ctx, `select e.id::text from elements e
+		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		  and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
+		order by (lower(a.code) = lower($1)) desc nulls last limit 1`, in.Application).Scan(&appID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", engine.InvalidValue("application", "l'applicazione non è nel catalogo")
+	}
+	if err != nil {
+		return "", err
+	}
+	ref := in.Reference
+	fingerprint := manualSourcePrefix + appID + ":" + strings.ToLower(ref)
+	if ref == "" {
+		raw := make([]byte, 3)
+		if _, err := rand.Read(raw); err != nil {
+			return "", err
+		}
+		ref = manualRefPrefix(in.Kind) + "-" + now.Format("20060102") + "-" + strings.ToUpper(hex.EncodeToString(raw))
+		fingerprint = manualSourcePrefix + appID + ":" + strings.ToLower(ref)
+	}
+	details, _ := json.Marshal(map[string]any{"description": in.Description, "reporter": in.Reporter, "created_by": actor.MemberID})
+	reqs := in.RequirementIDs
+	if reqs == nil {
+		reqs = []string{}
+	}
+	var id string
+	// Il punto di salvataggio lascia viva la transazione se il rilievo c'è già.
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	err = sp.QueryRow(ctx, `insert into findings (tenant_id, fingerprint, source, cve, severity, application_element_id, status, stage,
+			first_seen, last_seen, details, package, url, security_test_element_id, requirement_ids)
+		values (app_tenant(), $1, $2, $3, $4, $5, 'open', 'open', $6, $7, $8, $9, $10, $11::uuid, $12::uuid[]) returning id::text`,
+		fingerprint, manualSourcePrefix+in.Kind, ref, in.Severity, appID, found, now, details, in.Title, nullable(in.URL), nullable(in.SecurityTestID), reqs).Scan(&id)
+	if err != nil {
+		_ = sp.Rollback(ctx)
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			return "", engine.InvalidCode("validation.devsecops.manual_duplicate", "reference", "su questa applicazione c'è già un rilievo con questo identificativo")
+		}
+		return "", err
+	}
+	if err := sp.Commit(ctx); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, to_stage, note)
+		values (app_tenant(), $1, $2, $3::uuid, 'manual_created', 'open', $4)`, id, now, nullable(actor.MemberID), in.Reporter); err != nil {
+		return "", err
+	}
+	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual", "finding", id, map[string]any{
+		"application": appID, "kind": in.Kind, "reference": ref, "severity": in.Severity, "title": in.Title, "security_test": in.SecurityTestID}); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // manualInfo legge la parte a mano di un finding; nil se viene da uno scanner.
