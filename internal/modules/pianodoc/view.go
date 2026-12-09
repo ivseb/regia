@@ -217,6 +217,7 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 		return nil, err
 	}
 	defer qr.Close()
+	byGroup := map[int]string{} // indice del documento → gruppo autore da controllare
 	for qr.Next() {
 		var it Item
 		var authorMember, authorGroup *string
@@ -234,11 +235,10 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 			}
 		}
 		if it.Required && !it.Approved && !it.HasApprover {
-			mine := authorMember != nil && *authorMember == actor.MemberID
-			if !mine && authorGroup != nil && engine.IsUUID(actor.MemberID) {
-				_ = tx.QueryRow(ctx, `select $1::uuid in (select member_groups($2::uuid))`, *authorGroup, actor.MemberID).Scan(&mine)
+			it.CanComplete = planner || (authorMember != nil && *authorMember == actor.MemberID)
+			if !it.CanComplete && authorGroup != nil && engine.IsUUID(actor.MemberID) {
+				byGroup[len(v.Items)] = *authorGroup
 			}
-			it.CanComplete = mine || planner
 		}
 		v.Items = append(v.Items, it)
 	}
@@ -246,6 +246,14 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 		return nil, err
 	}
 	qr.Close()
+	// Il gruppo autore si controlla a righe chiuse: una query dentro il ciclo darebbe «conn busy».
+	for i, g := range byGroup {
+		var mine bool
+		if err := tx.QueryRow(ctx, `select $1::uuid in (select member_groups($2::uuid))`, g, actor.MemberID).Scan(&mine); err != nil {
+			return nil, err
+		}
+		v.Items[i].CanComplete = mine
+	}
 	pr, err := tx.Query(ctx, `select id::text, name, gate_enabled from plan_phases where project_id = $1 order by ordinal`, proj.ID)
 	if err != nil {
 		return nil, err

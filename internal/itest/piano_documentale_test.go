@@ -348,3 +348,38 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatalf("l'avviso della scheda: %v", n)
 	}
 }
+
+// Un documento con un gruppo come autore: la vista del piano controlla l'appartenenza al gruppo dopo aver letto i
+// documenti (prima la query stava dentro il ciclo e dava «conn busy», cioè 500, a chiunque non fosse l'autore).
+func TestPianoDocumentaleGruppoAutore(t *testing.T) {
+	e := newDafareEnv(t)
+	admin, altro := e.users["admin"], e.users["altro"]
+	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "dimensione_progetto", "name": "Dimensione", "data_type": "enum",
+		"options": []map[string]any{{"name": "Media"}, {"name": "Grande"}}}, http.StatusCreated)
+	admin.do("PUT", "/api/v1/fields/dimensione_progetto/types/project", map[string]any{}, http.StatusOK)
+	g := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Redattori"}, http.StatusCreated)["id"].(string)
+	admin.do("POST", "/api/v1/admin/groups/"+g+"/members", map[string]any{"member_id": altro.member}, http.StatusNoContent)
+	admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{
+		"settings": map[string]any{"space_key": "DOC", "gate_mode": "block"},
+		"rows": []map[string]any{
+			{"key": "verbale", "name": "Verbale di avvio", "condition": "dimensione_progetto: Grande", "author_group": "Redattori", "template": "verbale"},
+			{"key": "nota", "name": "Nota di chiusura", "condition": "dimensione_progetto: Grande", "author_group": "Redattori", "template": "verbale"},
+		},
+	}, http.StatusOK)
+	pk := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Archivio sinistri", "template": "mixed"}, http.StatusCreated)["key"].(string)
+	el := admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["element"].(map[string]any)
+	admin.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "fields": map[string]any{"dimensione_progetto": "Grande"}}, http.StatusOK)
+	for _, u := range []*user{admin, altro} {
+		v := u.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)
+		items := v["items"].([]any)
+		if len(items) != 2 {
+			t.Fatalf("due documenti del gruppo: %v", items)
+		}
+		for _, it := range items {
+			if it.(map[string]any)["can_complete"] != true {
+				t.Fatalf("l'amministratore (pianifica) e chi sta nel gruppo autore possono completarlo: %v", it)
+			}
+		}
+	}
+}
