@@ -35,12 +35,15 @@ test("accesso con password e cambio di organizzazione", async ({ page }) => {
   await expect(org).toBeVisible();
   await scegli(org, "Demo S.p.A.");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "DEM-1", exact: true })).toBeVisible();
+  // Le richieste del demo: DEM-1 può essere oltre la prima pagina, perché le altre prove ne creano.
+  const richiestaDemo = page.getByRole("link", { name: /^DEM-\d+$/ }).first();
+  await expect(richiestaDemo).toBeVisible();
 
   // Nell'altra organizzazione non ci sono le richieste del demo. Dalla scheda di DEM-1, che
   // nell'altra non esiste, il cambio porta alla pagina iniziale (pilota «Home lab», difetto 8).
-  await page.getByRole("link", { name: "DEM-1", exact: true }).click();
+  await page.goto("/e/DEM-1");
   await expect(page).toHaveURL(/DEM-1/);
+  await expect(page.getByText("DEM-1").first()).toBeVisible();
   await scegli(org, "Altro Cliente");
   await expect(org).toContainText("Altro Cliente");
   await expect(page).not.toHaveURL(/DEM-1/);
@@ -58,7 +61,7 @@ test("accesso con password e cambio di organizzazione", async ({ page }) => {
 
   // Si torna al demo e i dati ricompaiono.
   await scegli(org, "Demo S.p.A.");
-  await expect(page.getByRole("link", { name: "DEM-1", exact: true })).toBeVisible();
+  await expect(richiestaDemo).toBeVisible();
 
   // Uscita: si torna alla pagina di accesso.
   await page.getByRole("button", { name: "Esci" }).click();
