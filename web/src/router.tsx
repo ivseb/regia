@@ -192,7 +192,19 @@ const cabinaRoute = createRoute({
     return <CabinaPage unit={unita} period={periodo} view={vista ?? "portafoglio"} />;
   },
 });
-const portfolioRoutes = [rankingRoute, cabinaRoute, governanceRoute, meetingRoute];
+// Campagna di demand per esercizio (ondata 5, C11).
+const CampagnePage = lazyRouteComponent(() => import("./pages/campagne/CampagneElenco"), "CampagnePage");
+const CampagnaPage = lazyRouteComponent(() => import("./pages/campagne/CampagnaPagina"), "CampagnaPage");
+const campagneRoute = createRoute({ getParentRoute: () => rootRoute, path: "/campagne", component: CampagnePage });
+const campagnaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/campagne/$id",
+  component: function CampagnaRoute() {
+    const { id } = campagnaRoute.useParams();
+    return <CampagnaPage key={id} id={id} />;
+  },
+});
+const portfolioRoutes = [rankingRoute, cabinaRoute, governanceRoute, meetingRoute, campagneRoute, campagnaRoute];
 
 // Budget e costi (piano, passi 11 e 12): pagina riservata a finance.read, caricata alla prima visita.
 const Finance = lazyRouteComponent(() => import("./pages/Finance"), "Finance");

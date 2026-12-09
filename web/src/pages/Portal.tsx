@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CampagnaFascia } from "./campagne/Fascia";
 import { ApiError, api } from "../api";
 import { defaultsOf, payloadOf } from "../fields";
 import { Markdown } from "../markdown";
@@ -70,6 +71,7 @@ export function PortalHome() {
       </PortalHeader>
       <div className="flex max-w-4xl flex-col gap-9 px-4 pb-12 md:px-7">
         <ErrorNote error={portal.error} />
+        {canSubmit && <CampagnaFascia />}
         {!canSubmit && (
           <section className="flex max-w-[70ch] flex-col gap-1" aria-label={t("shell.ritocchi.portale.soloLettura.title")} data-testid="portale-solo-lettura">
             <h2 className="m-0 text-[17px] font-bold">{t("shell.ritocchi.portale.soloLettura.title")}</h2>

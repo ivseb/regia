@@ -23,7 +23,7 @@ export const modulesApi = {
 /** Percorsi (e sottopercorsi) che appartengono a ciascun modulo. */
 const MODULE_PATHS: Record<ModuleKey, string[]> = {
   demand: [
-    "/richieste", "/cruscotto", "/roadmap", "/graduatoria", "/cabina", "/governance", "/approvazioni", "/valutazioni", "/requisiti", "/finanza", "/budget",
+    "/richieste", "/cruscotto", "/roadmap", "/graduatoria", "/cabina", "/campagne", "/governance", "/approvazioni", "/valutazioni", "/requisiti", "/finanza", "/budget",
     "/portale", "/configurazione/avanzamento", "/configurazione/valutazioni", "/configurazione/requisiti", "/elenco/impatti", "/configurazione/azioni/domanda",
   ],
   projects: ["/progetti", "/configurazione/progetti"],

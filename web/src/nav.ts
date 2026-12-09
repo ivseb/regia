@@ -78,6 +78,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/cruscotto", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
     { to: "/cabina", label: tr("shell.menu.portfolio") },
+    { to: "/campagne", label: tr("campagna.title") },
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
     // «Comitati», non come terza scheda del Portafoglio (verifica per compiti).
     // L'amministratore la vede sempre, anche senza sedere in un organo (verifica Voltaria, G3).

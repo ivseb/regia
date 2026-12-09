@@ -279,6 +279,13 @@ export function Describe({ n }: { n: Notification }) {
           return R("project.deliverable_delivered");
         case "dependency_late":
           return R("project.dependency_late", { milestone: str(p.milestone), other: str(p.other), project: str(p.project), need: p.need ? fmtDate(str(p.need)) : "", date: p.date ? fmtDate(str(p.date)) : "" });
+        // Campagna di demand (ondata 5, C11): apertura, invito e sollecito di una scadenza.
+        case "campaign_open":
+          return <Rich k="campagna.notif.open" params={{ campaign: str(p.campaign) }} />;
+        case "campaign_invite":
+          return <Rich k="campagna.notif.invite" params={{ campaign: str(p.campaign) }} />;
+        case "campaign_reminder":
+          return <Rich k="campagna.notif.reminder" params={{ campaign: str(p.campaign), phase: str(p.phase), due: p.due ? fmtDate(str(p.due)) : "", incomplete: Number(p.incomplete) || 0 }} />;
       }
       return R("project.plain");
     case "access":
