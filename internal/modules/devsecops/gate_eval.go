@@ -445,17 +445,16 @@ func capFirst(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// cveDescr scrive «1 CVE critica o alta» o «N CVE critiche o alte», con il suffisso della correzione.
-func cveDescr(n int, onlyCritical, fixable bool) string {
-	sev := "critiche o alte"
-	if n == 1 {
-		sev = "critica o alta"
-	}
-	if onlyCritical {
-		sev = "critiche"
-		if n == 1 {
-			sev = "critica"
-		}
+// cveDescr scrive «1 CVE critica o alta» o «N CVE critiche o alte» (secondo la gravità della
+// regola: critical, high o medium), con il suffisso della correzione.
+func cveDescr(n int, severity string, fixable bool) string {
+	one := n == 1
+	sev := map[bool]string{true: "critica o alta", false: "critiche o alte"}[one]
+	switch severity {
+	case "critical":
+		sev = map[bool]string{true: "critica", false: "critiche"}[one]
+	case "medium":
+		sev = map[bool]string{true: "critica, alta o media", false: "critiche, alte o medie"}[one]
 	}
 	out := fmt.Sprintf("%d CVE %s", n, sev)
 	if fixable {
@@ -528,8 +527,11 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 		return nil, err
 	}
 	what := "critica o alta"
-	if p.Severity == "critical" {
+	switch p.Severity {
+	case "critical":
 		what = "critica"
+	case "medium":
+		what = "critica, alta o media"
 	}
 	if p.OnlyFixable {
 		what += " con correzione disponibile"
@@ -587,17 +589,23 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 			continue
 		}
 		n := c.Critical
-		if p.Severity == "high" {
+		if p.Severity != "critical" {
 			n += c.High
+		}
+		if p.Severity == "medium" {
+			n += c.Medium
 		}
 		if p.OnlyFixable {
 			n = c.FixableCritical
-			if p.Severity == "high" {
+			if p.Severity != "critical" {
 				n += c.FixableHigh
+			}
+			if p.Severity == "medium" {
+				n += c.FixableMedium
 			}
 		}
 		if n > p.Max {
-			msg := fmt.Sprintf("%s: %s", name, cveDescr(n, p.Severity == "critical", p.OnlyFixable))
+			msg := fmt.Sprintf("%s: %s", name, cveDescr(n, p.Severity, p.OnlyFixable))
 			if p.Max > 0 {
 				msg += fmt.Sprintf(" (se ne tollerano %d)", p.Max)
 			}

@@ -381,7 +381,7 @@ I link sono assoluti se l'organizzazione ha un indirizzo pubblico (`REGIA_BASE_U
 
 **Esiti.** Ogni regola dà `pass`, `warn` (regola con livello «avvisa» non soddisfatta) o `fail` (regola che blocca non soddisfatta). L'esito è il peggiore. Per l'ambiente la modalità può essere `warn` (un `fail` diventa `warn`: non blocca mai, ideale per cominciare), `block` oppure `off`; un ambiente senza regole passa con `mode: "none"`. `raw_result` è l'esito prima della modalità e dell'override.
 
-**Regole possibili**, per ambiente: requisiti di progetto verificati o in deroga valida; nessuna CVE critica o alta (con o senza correzione, con una soglia tollerata) nell'ultima scansione della versione; change approvato (la richiesta è in una delle fasi scelte); finestra di rilascio (giorni, orari, fuso, blocchi del calendario); controlli della pipeline superati nell'ultimo esito del commit; condizioni libere nel linguaggio dei processi, sui dati dell'applicazione o della richiesta.
+**Regole possibili**, per ambiente: requisiti di progetto verificati o in deroga valida; nessuna CVE critica, critica o alta, oppure critica, alta o media (con o senza correzione, con una soglia tollerata) nell'ultima scansione della versione: con la terza scelta anche le medie fermano il rilascio; change approvato (la richiesta è in una delle fasi scelte); finestra di rilascio (giorni, orari, fuso, blocchi del calendario); controlli della pipeline superati nell'ultimo esito del commit; condizioni libere nel linguaggio dei processi, sui dati dell'applicazione o della richiesta.
 
 **Idempotenza.** La stessa domanda con lo stesso esito entro cinque minuti vale una decisione sola.
 

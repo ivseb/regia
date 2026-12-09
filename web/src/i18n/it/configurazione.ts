@@ -347,6 +347,7 @@ export default {
   "configurazione.gate.nonAmmettere": "Non ammettere",
   "configurazione.gate.cveCritiche": "CVE critiche",
   "configurazione.gate.cveCriticheEAlte": "CVE critiche e alte",
+  "configurazione.gate.cveCriticheAlteEMedie": "CVE critiche, alte e medie",
   "configurazione.common.oltre": "oltre",
   "configurazione.gate.quanteSeNeTollerano": "Quante se ne tollerano",
   "configurazione.gate.contaSoloQuelleCon": "Conta solo quelle con una correzione disponibile",

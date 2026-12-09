@@ -402,6 +402,7 @@ function RuleEditor({ rule, cfg, disabled, onChange, onRemove }: { rule: GateRul
                 <Select className="field w-auto py-1" disabled={disabled} value={asStr(p.severity, "high")} onChange={(e) => set({ severity: e.target.value })}>
                   <option value="critical">{t("configurazione.gate.cveCritiche")}</option>
                   <option value="high">{t("configurazione.gate.cveCriticheEAlte")}</option>
+                  <option value="medium">{t("configurazione.gate.cveCriticheAlteEMedie")}</option>
                 </Select>
                 {t("configurazione.common.oltre")}
                 <input

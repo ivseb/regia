@@ -346,6 +346,7 @@ export default {
   "configurazione.gate.nonAmmettere": "Don't allow",
   "configurazione.gate.cveCritiche": "critical CVEs",
   "configurazione.gate.cveCriticheEAlte": "critical and high CVEs",
+  "configurazione.gate.cveCriticheAlteEMedie": "critical, high and medium CVEs",
   "configurazione.common.oltre": "more than",
   "configurazione.gate.quanteSeNeTollerano": "How many are tolerated",
   "configurazione.gate.contaSoloQuelleCon": "Only count those with a fix available",

@@ -53,7 +53,7 @@ type GateRule struct {
 
 // Parametri delle regole.
 type vulnParams struct {
-	Severity      string `json:"severity"`       // critical | high (critiche e alte)
+	Severity      string `json:"severity"`       // critical | high (critiche e alte) | medium (critiche, alte e medie)
 	OnlyFixable   bool   `json:"only_fixable"`   // solo con correzione disponibile
 	Max           int    `json:"max"`            // quante se ne tollerano
 	RequireReport bool   `json:"require_report"` // senza scansione il gate fallisce
@@ -181,8 +181,8 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		if err := strictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
-		if p.Severity != "critical" && p.Severity != "high" {
-			return r, bad("la gravità è critical (critiche) o high (critiche e alte)")
+		if p.Severity != "critical" && p.Severity != "high" && p.Severity != "medium" {
+			return r, bad("la gravità è critical (critiche), high (critiche e alte) o medium (critiche, alte e medie)")
 		}
 		if p.Max < 0 || p.Max > 100000 {
 			return r, bad("il numero tollerato va da 0 a 100000")

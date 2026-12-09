@@ -24,6 +24,7 @@ type CVECounts struct {
 	Low             int        `json:"low"`
 	FixableCritical int        `json:"fixable_critical"`
 	FixableHigh     int        `json:"fixable_high"`
+	FixableMedium   int        `json:"fixable_medium"`
 	Image           Pair       `json:"image"`
 	App             Pair       `json:"app"`
 	ScannedAt       *time.Time `json:"scanned_at,omitempty"`
@@ -155,6 +156,7 @@ func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.
 		select m.service_id::text, m.at, m.scanners,
 		       `+countSev("critical", "")+`, `+countSev("high", "")+`, `+countSev("medium", "")+`, `+countSev("low", "")+`,
 		       `+countSev("critical", "coalesce(f.fixed_in, '') <> ''")+`, `+countSev("high", "coalesce(f.fixed_in, '') <> ''")+`,
+		       `+countSev("medium", "coalesce(f.fixed_in, '') <> ''")+`,
 		       `+countSev("critical", "f.layer = 'image'")+`, `+countSev("high", "f.layer = 'image'")+`,
 		       `+countSev("critical", "coalesce(f.layer, 'app') = 'app'")+`, `+countSev("high", "coalesce(f.layer, 'app') = 'app'")+`
 		from meta m join rep on rep.service_id = m.service_id
@@ -168,7 +170,7 @@ func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.
 	var sid string
 	var c CVECounts
 	var scanned time.Time
-	_, err = pgx.ForEachRow(rows, []any{&sid, &scanned, &c.Scanners, &c.Critical, &c.High, &c.Medium, &c.Low, &c.FixableCritical, &c.FixableHigh,
+	_, err = pgx.ForEachRow(rows, []any{&sid, &scanned, &c.Scanners, &c.Critical, &c.High, &c.Medium, &c.Low, &c.FixableCritical, &c.FixableHigh, &c.FixableMedium,
 		&c.Image.Critical, &c.Image.High, &c.App.Critical, &c.App.High}, func() error {
 		x := c
 		t := scanned
