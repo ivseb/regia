@@ -602,6 +602,8 @@ func (s *Server) Handler() http.Handler {
 	// DevSecOps: push delle pipeline, pannello, panoramica e configurazione (devsecops.go).
 	s.devsecopsRoutes(mux)
 	s.gateRoutes(mux)
+	// DevSecOps: calendario dei change e blocchi dei rilasci condivisi (change_calendario.go).
+	s.changeCalendarRoutes(mux)
 	// DevSecOps: metriche DORA delle quattro chiavi (devsecops_dora.go).
 	s.doraRoutes(mux)
 	// DevSecOps: rilasci con elementi, «in produzione dal…», certificazione del rilascio (rilasci.go).

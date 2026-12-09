@@ -108,12 +108,26 @@ func init() {
 		{"La richiesta {key} è in fase «{st}»: serve una tra {list}.", "Request {key} is in stage “{st}”: it needs one of {list}."},
 		{"La richiesta {key} è in fase «{st}».", "Request {key} is in stage “{st}”."},
 
+		// Condizioni del CAB
+		{"Condizione del CAB aperta: {t} (responsabile {o}, entro {d}).", "Open CAB condition: {t} (owner {o}, by {d})."},
+		{"Condizione del CAB aperta: {t} (responsabile {o}).", "Open CAB condition: {t} (owner {o})."},
+		{"Condizione del CAB aperta: {t} (entro {d}).", "Open CAB condition: {t} (by {d})."},
+		{"Condizione del CAB aperta: {t}.", "Open CAB condition: {t}."},
+
 		// Finestra
 		{"Oggi c'è un blocco dei rilasci: {x} (dal {a} al {b}).", "Releases are blocked today: {x} (from {a} to {b})."},
 		{"blocco dei rilasci", "release freeze"},
 		{"Fuori dalla finestra di rilascio ({x}): oggi è {day}.", "Outside the release window ({x}): today is {day}."},
 		{"Fuori dalla finestra di rilascio ({x}): sono le {a}.", "Outside the release window ({x}): it is {a}."},
 		{"Dentro la finestra di rilascio ({x}).", "Inside the release window ({x})."},
+		{"Il change {x} è un'emergenza autorizzata: la finestra di rilascio non si applica.", "Change {x} is an authorized emergency: the release window does not apply."},
+		{"Il blocco dei rilasci ({x}) non vale per l'emergenza.", "The release freeze ({x}) does not apply to the emergency."},
+		{"Dentro la finestra autorizzata del change {x} ({win}).", "Inside the authorized window of change {x} ({win})."},
+		{"Fuori dalla finestra autorizzata del change {x} ({win}): sono le {a}.", "Outside the authorized window of change {x} ({win}): it is {a}."},
+		{"Dentro la finestra del modello standard {m} ({x}).", "Inside the window of standard model {m} ({x})."},
+		{"Fuori dalla finestra del modello standard {m} ({x}): oggi è {day}.", "Outside the window of standard model {m} ({x}): today is {day}."},
+		{"Fuori dalla finestra del modello standard {m} ({x}): sono le {a}.", "Outside the window of standard model {m} ({x}): it is {a}."},
+		{"dal {a} al {b}", "from {a} to {b}"},
 		{"tutti i giorni {x}", "every day {x}"},
 		{"lun–{x}", "Mon–{x}"}, {"mar–{x}", "Tue–{x}"}, {"mer–{x}", "Wed–{x}"}, {"gio–{x}", "Thu–{x}"}, {"ven–{x}", "Fri–{x}"},
 		{"lun {x}", "Mon {x}"}, {"mar {x}", "Tue {x}"}, {"mer {x}", "Wed {x}"}, {"gio {x}", "Thu {x}"}, {"ven {x}", "Fri {x}"}, {"sab {x}", "Sat {x}"}, {"dom {x}", "Sun {x}"},

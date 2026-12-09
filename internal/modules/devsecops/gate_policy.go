@@ -86,6 +86,13 @@ type windowParams struct {
 	To        string     `json:"to"`
 	Timezone  string     `json:"timezone"`
 	Blackouts []blackout `json:"blackouts"`
+	// Finestra del change (ondata 3). UseChangeWindow: un change autorizzato con una sua finestra passa
+	// dentro quella finestra, anche fuori da giorni e ore standard, e non fuori. EmergencyIgnoresWindow:
+	// un change di emergenza autorizzato passa a qualsiasi ora. EmergencyIgnoresBlackout: lo stesso per i
+	// blocchi dei rilasci (spento di default).
+	UseChangeWindow          bool `json:"use_change_window,omitempty"`
+	EmergencyIgnoresWindow   bool `json:"emergency_ignores_window,omitempty"`
+	EmergencyIgnoresBlackout bool `json:"emergency_ignores_blackout,omitempty"`
 }
 
 type conditionParams struct {

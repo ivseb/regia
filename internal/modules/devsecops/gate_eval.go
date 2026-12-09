@@ -365,7 +365,7 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 		case RuleChangeApproved:
 			rs, err = s.ruleChange(ctx, tx, g, r)
 		case RuleWindow:
-			rs, err = s.ruleWindow(g, r)
+			rs, err = s.ruleWindow(ctx, tx, g, r)
 		case RuleChecks:
 			rs, err = s.ruleChecks(ctx, tx, g, r)
 		case RuleTests:
@@ -711,6 +711,18 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 				return nil, err
 			}
 			link = ref.URL
+			// Le condizioni poste dal CAB restano da soddisfare: finché una è aperta il gate non passa.
+			open, err := openCABConditions(ctx, tx, *ca.ElementID)
+			if err != nil {
+				return nil, err
+			}
+			if len(open) > 0 {
+				out := []GateReason{g.reason(r, "pass", msg, link)}
+				for _, c := range open {
+					out = append(out, g.reason(r, "fail", fmt.Sprintf("Condizione del CAB aperta: %s.", c), link))
+				}
+				return out, nil
+			}
 		}
 		return []GateReason{g.reason(r, "pass", msg, link)}, nil
 	}
@@ -859,7 +871,7 @@ func quoted(ss []string) string {
 
 var dayNames = []string{"", "lun", "mar", "mer", "gio", "ven", "sab", "dom"}
 
-func (s *Service) ruleWindow(g *gateCtx, r GateRule) ([]GateReason, error) {
+func (s *Service) ruleWindow(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
 	var p windowParams
 	if err := strictDecode(r.Params, &p); err != nil {
 		return nil, err
@@ -870,25 +882,83 @@ func (s *Service) ruleWindow(g *gateCtx, r GateRule) ([]GateReason, error) {
 	}
 	now := g.now.In(loc)
 	today := now.Format(time.DateOnly)
-	for _, b := range p.Blackouts {
+	// Il change del rilascio, se serve: la sua classe e la sua finestra.
+	var ci *changeInfo
+	if g.in.Change != "" && (p.UseChangeWindow || p.EmergencyIgnoresWindow || p.EmergencyIgnoresBlackout) {
+		if ci, err = loadChangeInfo(ctx, tx, g.in.Change); err != nil {
+			return nil, err
+		}
+	}
+	// Blocchi della regola e blocchi condivisi dell'organizzazione.
+	shared, err := sharedBlackouts(ctx, tx, g.env, today)
+	if err != nil {
+		return nil, err
+	}
+	extra := ""
+	for _, b := range append(slices.Clone(p.Blackouts), shared...) {
 		if today >= b.From && today <= b.To {
 			l := b.Label
 			if l == "" {
 				l = "blocco dei rilasci"
 			}
+			if p.EmergencyIgnoresBlackout && ci.emergency() {
+				extra = fmt.Sprintf(" Il blocco dei rilasci (%s) non vale per l'emergenza.", l)
+				continue
+			}
 			return []GateReason{g.reason(r, "fail", fmt.Sprintf("Oggi c'è un blocco dei rilasci: %s (dal %s al %s).", l, dayIT(b.From), dayIT(b.To)), "")}, nil
 		}
+	}
+	if ci.authorized() {
+		url := ""
+		if ci.Auth.ElementID != nil {
+			if ref, err := s.elementRefByID(ctx, tx, *ci.Auth.ElementID); err == nil {
+				url = ref.URL
+			}
+		}
+		if p.EmergencyIgnoresWindow && ci.emergency() {
+			return []GateReason{g.reason(r, "pass", fmt.Sprintf("Il change %s è un'emergenza autorizzata: la finestra di rilascio non si applica.", ci.Auth.Number)+extra, url)}, nil
+		}
+		if p.UseChangeWindow && ci.Sched.HasWindow() {
+			win := windowSpanText(ci.Sched.Start.In(loc), ci.Sched.End.In(loc))
+			at := g.now
+			if !at.Before(*ci.Sched.Start) && at.Before(*ci.Sched.End) {
+				return []GateReason{g.reason(r, "pass", fmt.Sprintf("Dentro la finestra autorizzata del change %s (%s).", ci.Auth.Number, win)+extra, url)}, nil
+			}
+			return []GateReason{g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra autorizzata del change %s (%s): sono le %s.", ci.Auth.Number, win, now.Format("15:04")), url)}, nil
+		}
+		// Un change standard senza finestra propria segue quella del suo modello, se il modello ne ha una.
+		if p.UseChangeWindow && ci.Sched.Class == ChangeClassStandard && ci.Sched.Model != "" && ModelWindow != nil {
+			spec, err := ModelWindow(ctx, tx, ci.Sched.Model)
+			if err != nil {
+				return nil, err
+			}
+			if spec != nil {
+				return []GateReason{s.recurringReason(g, r, *spec, ci.Sched.Model, now, extra)}, nil
+			}
+		}
+	}
+	return []GateReason{s.recurringReason(g, r, WindowSpec{Days: p.Days, From: p.From, To: p.To, Timezone: p.Timezone}, "", now, extra)}, nil
+}
+
+// recurringReason valuta una finestra ricorrente (giorni e ore) sull'istante dato, già nel fuso della finestra.
+// Con model è la finestra di un modello standard.
+func (s *Service) recurringReason(g *gateCtx, r GateRule, w WindowSpec, model string, now time.Time, extra string) GateReason {
+	if loc, err := time.LoadLocation(w.Timezone); err == nil {
+		now = now.In(loc)
 	}
 	wd := int(now.Weekday())
 	if wd == 0 {
 		wd = 7
 	}
-	desc := windowText(p)
-	if len(p.Days) > 0 && !slices.Contains(p.Days, wd) {
-		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra di rilascio (%s): oggi è %s.", desc, dayNames[wd]), "")}, nil
+	desc := windowText(windowParams{Days: w.Days, From: w.From, To: w.To, Timezone: w.Timezone})
+	if len(w.Days) > 0 && !slices.Contains(w.Days, wd) {
+		if model != "" {
+			return g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra del modello standard %s (%s): oggi è %s.", model, desc, dayNames[wd]), "")
+		}
+		return g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra di rilascio (%s): oggi è %s.", desc, dayNames[wd]), "")
 	}
-	from, _ := time.Parse("15:04", p.From)
-	to, _ := time.Parse("15:04", p.To)
+	from, _ := time.Parse("15:04", w.From)
+	to, _ := time.Parse("15:04", w.To)
 	cur := now.Hour()*60 + now.Minute()
 	a, b := from.Hour()*60+from.Minute(), to.Hour()*60+to.Minute()
 	ok := cur >= a && cur < b
@@ -898,10 +968,15 @@ func (s *Service) ruleWindow(g *gateCtx, r GateRule) ([]GateReason, error) {
 	if a == b { // dalle 00:00 alle 00:00: tutto il giorno
 		ok = true
 	}
-	if !ok {
-		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra di rilascio (%s): sono le %s.", desc, now.Format("15:04")), "")}, nil
+	switch {
+	case !ok && model != "":
+		return g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra del modello standard %s (%s): sono le %s.", model, desc, now.Format("15:04")), "")
+	case !ok:
+		return g.reason(r, "fail", fmt.Sprintf("Fuori dalla finestra di rilascio (%s): sono le %s.", desc, now.Format("15:04")), "")
+	case model != "":
+		return g.reason(r, "pass", fmt.Sprintf("Dentro la finestra del modello standard %s (%s).", model, desc)+extra, "")
 	}
-	return []GateReason{g.reason(r, "pass", fmt.Sprintf("Dentro la finestra di rilascio (%s).", desc), "")}, nil
+	return g.reason(r, "pass", fmt.Sprintf("Dentro la finestra di rilascio (%s).", desc)+extra, "")
 }
 
 func dayIT(d string) string {
