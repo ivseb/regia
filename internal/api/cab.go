@@ -14,6 +14,10 @@ import (
 // proposta di revoca e la composizione dell'ordine del giorno. L'approvazione del modello passa dalle
 // transizioni e dalle approvazioni generiche degli elementi.
 func (s *Server) cabInit(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/compose", inTenant(s.composeMeeting))
+	if s.eng == nil { // server senza motore (prove di base): niente modelli
+		return
+	}
 	s.cab = changemodel.Register(s.eng, s.approvals, s.gov)
 	if s.risk != nil {
 		s.risk.UseChangeModels(s.cab)
@@ -27,7 +31,6 @@ func (s *Server) cabInit(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/change-models/{ref}", inTenant(s.getChangeModel))
 	mux.HandleFunc("PATCH /api/v1/change-models/{ref}", inTenant(s.updateChangeModel))
 	mux.HandleFunc("POST /api/v1/change-models/{ref}/revocation", inTenant(s.revokeChangeModel))
-	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/compose", inTenant(s.composeMeeting))
 }
 
 func (s *Server) listChangeModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
