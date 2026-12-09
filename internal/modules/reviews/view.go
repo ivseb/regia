@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/i18n"
 )
 
 // Ref è un riferimento leggibile a un elemento.
@@ -96,6 +97,8 @@ type Can struct {
 	ByAdmin bool `json:"by_admin,omitempty"`
 	// TeamWho: il team che esamina e decide, in parole (per «decidi d'ufficio al posto di …»).
 	TeamWho string `json:"team_who,omitempty"`
+	// ClearRevisit: può togliere il segno «da rivedere» (con una nota).
+	ClearRevisit bool `json:"clear_revisit,omitempty"`
 }
 
 // View è tutto ciò che serve alla pagina della valutazione.
@@ -122,6 +125,33 @@ type View struct {
 	Highlights map[string][]string `json:"highlights"`
 	// AIProposals: le proposte dell'AI in attesa, solo quelle chieste da chi guarda.
 	AIProposals []AIProposal `json:"ai_proposals"`
+	// Dossier: per ogni domanda legata a un dato del dossier, il dato con la sua fonte e la differenza dalla risposta.
+	Dossier map[string]DossierEntry `json:"dossier"`
+	// Revisit: la valutazione conclusa usava un dato che poi è cambiato (nil se non c'è niente da rivedere).
+	Revisit *Revisit `json:"revisit"`
+	// CatalogProposals: le voci del catalogo accese dalle risposte, che alla conclusione diventano requisiti.
+	CatalogProposals []CatalogProposal `json:"catalog_proposals"`
+}
+
+// CatalogProposal è una regola che accende voci di un catalogo di requisiti per riferimento.
+type CatalogProposal struct {
+	RuleKey   string   `json:"rule_key"`
+	Catalog   string   `json:"catalog"`
+	Baselines []string `json:"baselines"`
+	Items     []string `json:"items"`
+}
+
+func catalogProposals(ctx context.Context, tx pgx.Tx, reviewID string) ([]CatalogProposal, error) {
+	rows, err := tx.Query(ctx, `select rule_key, catalog_key, baselines, items from review_catalog_proposals
+		where review_id = $1 order by created_at, rule_key`, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogProposal])
+	if out == nil {
+		out = []CatalogProposal{}
+	}
+	return out, err
 }
 
 // View restituisce la valutazione con questionario, risposte, valutazione delle condizioni,
@@ -318,6 +348,30 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	v.Highlights = def.Highlights()
 	if v.AIProposals, err = aiProposals(ctx, tx, r.ID, actor.MemberID); err != nil {
 		return nil, err
+	}
+	v.Dossier = map[string]DossierEntry{}
+	if def.hasDossier() {
+		ts, err := s.dossierTargets(ctx, tx, r)
+		if err != nil {
+			return nil, err
+		}
+		v.Dossier = resolveDossier(def, ts, r.Answers)
+		lang := i18n.Lang(ctx)
+		for k, e := range v.Dossier {
+			if a := appDatumOf(e.Key); a != nil {
+				e.Name = i18n.Name(lang, a.Name)
+				v.Dossier[k] = e
+			}
+		}
+	}
+	if v.CatalogProposals, err = catalogProposals(ctx, tx, r.ID); err != nil {
+		return nil, err
+	}
+	if r.Stage == StageConcluded && r.SupersededBy == nil {
+		if v.Revisit, err = revisitOf(ctx, tx, r.ID); err != nil {
+			return nil, err
+		}
+		v.Can.ClearRevisit = v.Revisit != nil && (p.team || p.lead || p.owner || p.admin)
 	}
 	return v, nil
 }
@@ -533,6 +587,8 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 type Inbox struct {
 	Compile []Summary `json:"compile"`
 	Team    []Summary `json:"team"`
+	// Revisit: valutazioni concluse del suo team che usavano un dato del dossier poi cambiato.
+	Revisit []Summary `json:"revisit"`
 	// More: la coda ha altre voci oltre le prime InboxLimit (le più urgenti).
 	More bool `json:"more"`
 }
@@ -551,7 +607,7 @@ func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*In
 
 // InboxN è Inbox con il numero di voci per coda (0 = InboxLimit).
 func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, limit int) (*Inbox, error) {
-	out := &Inbox{Compile: []Summary{}, Team: []Summary{}}
+	out := &Inbox{Compile: []Summary{}, Team: []Summary{}, Revisit: []Summary{}}
 	if actor.MemberID == "" {
 		return out, nil
 	}
@@ -587,6 +643,14 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 			return nil, err
 		}
 		out.More = out.More || more
+		out.Revisit, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and x.revisit_at is not null and x.team_id = any($1::uuid[])`, teams)
+		if err != nil {
+			return nil, err
+		}
+		out.More = out.More || more
+	}
+	for i := range out.Revisit {
+		out.Revisit[i].Role = "revisit"
 	}
 	for i := range out.Compile {
 		out.Compile[i].Role = "compile"

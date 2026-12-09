@@ -75,7 +75,9 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(TypeKey, s.reviewFacts)
 	eng.Facts(ProjectType, s.projectFacts)
 	eng.Facts(WorkPackageType, s.workPackageFacts)
-	eng.GateItems(s.gateItems) // chi sblocca il cancello delle valutazioni (ufficio.go)
+	eng.OnFieldsChanged(s.onFieldsChanged)           // «da rivedere»: un dato del dossier cambia dopo la conclusione (dossier.go)
+	eng.OnApplicationChanged(s.onApplicationChanged) // lo stesso per i dati dell'applicazione
+	eng.GateItems(s.gateItems)                       // chi sblocca il cancello delle valutazioni (ufficio.go)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)
 	eng.Action(ActionStage, s.actionStage, checkStage)
@@ -402,11 +404,17 @@ func (s *Service) counts(ctx context.Context, tx pgx.Tx, col, id string, f engin
 }
 
 func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	return s.counts(ctx, tx, "request_id", el.ID, f)
+	if err := s.counts(ctx, tx, "request_id", el.ID, f); err != nil {
+		return err
+	}
+	return s.revisitFacts(ctx, tx, "request_id", el.ID, f)
 }
 
 func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	return s.counts(ctx, tx, "impact_id", el.ID, f)
+	if err := s.counts(ctx, tx, "impact_id", el.ID, f); err != nil {
+		return err
+	}
+	return s.revisitFacts(ctx, tx, "impact_id", el.ID, f)
 }
 
 // projectFacts: le valutazioni del progetto, comprese quelle dei suoi work package (come la
@@ -430,13 +438,16 @@ func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	f.Set("valutazioni_progetto_non_favorevoli", projNeg)
 	f.Set("valutazioni_work_package_obbligatorie_aperte", wpOpen)
 	f.Set("valutazioni_work_package_non_favorevoli", wpNeg)
-	return nil
+	return s.revisitFacts(ctx, tx, "project_id", el.ID, f)
 }
 
 // workPackageFacts: le valutazioni del work package e, per le condizioni delle regole che le
 // aprono, criticità e funzione critica dell'applicazione che tocca.
 func (s *Service) workPackageFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	if err := s.counts(ctx, tx, "work_package_id", el.ID, f); err != nil {
+		return err
+	}
+	if err := s.revisitFacts(ctx, tx, "work_package_id", el.ID, f); err != nil {
 		return err
 	}
 	var app, crit, class *string

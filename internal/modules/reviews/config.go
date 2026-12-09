@@ -525,7 +525,7 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.OutputFields == nil {
 		in.OutputFields = []OutputField{}
 	}
-	if err := s.validateOutputs(ctx, tx, *in.Scope, in.Outcomes, in.OutputFields); err != nil {
+	if err := s.validateOutputs(ctx, tx, *in.Scope, *in.TemplateKey, in.Outcomes, in.OutputFields); err != nil {
 		return nil, err
 	}
 	outputs, _ := json.Marshal(in.OutputFields)
@@ -582,7 +582,10 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		outcomes, _ = json.Marshal(in.Outcomes)
 	}
 	// I campi di uscita si controllano con l'ambito e gli esiti che il tipo avrà dopo la modifica.
-	finalScope, finalOutcomes, finalOuts := t.Scope, t.Outcomes, t.OutputFields
+	finalScope, finalOutcomes, finalOuts, finalTemplate := t.Scope, t.Outcomes, t.OutputFields, t.TemplateKey
+	if in.TemplateKey != nil {
+		finalTemplate = *in.TemplateKey
+	}
 	if in.Scope != nil {
 		finalScope = *in.Scope
 	}
@@ -593,8 +596,8 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		finalOuts = in.OutputFields
 		outputs, _ = json.Marshal(in.OutputFields)
 	}
-	if in.OutputFields != nil || in.Scope != nil || in.Outcomes != nil {
-		if err := s.validateOutputs(ctx, tx, finalScope, finalOutcomes, finalOuts); err != nil {
+	if in.OutputFields != nil || in.Scope != nil || in.Outcomes != nil || in.TemplateKey != nil {
+		if err := s.validateOutputs(ctx, tx, finalScope, finalTemplate, finalOutcomes, finalOuts); err != nil {
 			return nil, err
 		}
 	}
@@ -730,6 +733,11 @@ func (s *Service) Template(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 		case "draft":
 			t.Draft = v
 			t.DraftProblems = v.Definition.Validate()
+			more, err := s.configProblems(ctx, tx, v.Definition)
+			if err != nil {
+				return nil, err
+			}
+			t.DraftProblems = append(t.DraftProblems, more...)
 		}
 		light := *v
 		light.Definition = nil
@@ -832,7 +840,12 @@ func (s *Service) PublishTemplate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	if ps := d.Validate(); hasErrors(ps) {
+	ps := d.Validate()
+	more, err := s.configProblems(ctx, tx, d)
+	if err != nil {
+		return nil, err
+	}
+	if ps = append(ps, more...); hasErrors(ps) {
 		return nil, &InvalidDefinition{Problems: ps}
 	}
 	if _, err := tx.Exec(ctx, "update questionnaire_templates set status = 'superseded' where key = $1 and status = 'published'", key); err != nil {

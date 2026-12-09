@@ -109,6 +109,8 @@ type Hooks struct {
 	GateItems []GateItemsFunc
 	// FieldsChanged: reazioni dei moduli ai campi cambiati (campi_cambiati.go).
 	FieldsChanged []FieldsChangedFunc
+	// ApplicationChanged: reazioni alla modifica dei dati dell'applicazione (dati_applicazione.go).
+	ApplicationChanged []ApplicationChangedFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione

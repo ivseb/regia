@@ -45,6 +45,9 @@ func (s *Server) reviewsHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/reviews/{ref}/prescriptions/{id}", inTenant(s.updatePrescription))
 	mux.HandleFunc("DELETE /api/v1/reviews/{ref}/prescriptions/{id}", inTenant(s.removePrescription))
 	mux.HandleFunc("POST /api/v1/reviews/{ref}/decision", inTenant(s.decideReview))
+	mux.HandleFunc("POST /api/v1/reviews/{ref}/dossier/refresh", inTenant(s.refreshReviewDossier))
+	mux.HandleFunc("POST /api/v1/reviews/{ref}/revisit/clear", inTenant(s.clearReviewRevisit))
+	mux.HandleFunc("GET /api/v1/review-config/dossier-fields", inTenant(s.reviewDossierFields))
 }
 
 // reviewsError aggiunge ai casi comuni i problemi di validazione dei modelli.
@@ -207,7 +210,38 @@ func (s *Server) validateTemplate(w http.ResponseWriter, r *http.Request, p *aut
 		s.engineError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"problems": d.Validate()})
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		ps, err := s.reviews.ValidateDefinition(r.Context(), tx, actorOf(r, p), d)
+		return map[string]any{"problems": ps}, err
+	})
+}
+
+// reviewDossierFields elenca i dati a cui si può legare una domanda (editor dei modelli).
+func (s *Server) reviewDossierFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.reviews.DossierFields(langCtx(r.Context(), tx, p), tx, actorOf(r, p))
+		return map[string]any{"fields": items}, err
+	})
+}
+
+// refreshReviewDossier rilegge i dati del dossier e precompila le domande ancora vuote.
+func (s *Server) refreshReviewDossier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
+		return s.reviews.RefreshDossier(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+// clearReviewRevisit toglie il segno «da rivedere» con una nota.
+func (s *Server) clearReviewRevisit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Note string `json:"note"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
+		return s.reviews.ClearRevisit(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in.Note)
+	})
 }
 
 func (s *Server) templateFacts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -289,7 +323,7 @@ func (s *Server) openReview(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 func (s *Server) getReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
-		return s.reviews.View(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+		return s.reviews.View(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"))
 	})
 }
 
@@ -301,7 +335,7 @@ func (s *Server) saveAnswers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.View, error) {
-		return s.reviews.SaveAnswers(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Answers)
+		return s.reviews.SaveAnswers(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("ref"), in.Answers)
 	})
 }
 

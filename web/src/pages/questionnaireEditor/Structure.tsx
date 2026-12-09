@@ -1,5 +1,7 @@
 import { Select } from "../../select";
 import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { reviewsApi } from "../../reviewsApi";
 import type { FactInfo } from "../../api";
 import { conditionKeys, compiled, type QDefinition, type QOption, type QSection, type QType, type Question } from "../../condition";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
@@ -470,6 +472,7 @@ function QuestionEditor({
   problems: Finding[];
 }) {
   const t = useT();
+  const dossierFields = useQuery({ queryKey: ["review-dossier-fields"], queryFn: reviewsApi.dossierFields, staleTime: 60_000 });
   const [cond, setCond] = useState(!!q.visible_when);
   const upd = (fn: (x: Question) => void, co?: string) =>
     change((d) => {
@@ -653,6 +656,17 @@ function QuestionEditor({
             value={q.prefill ?? ""}
             onChange={(e) => upd((x) => (x.prefill = e.target.value), "pf")}
           />
+        </Field>
+      )}
+
+      {q.type !== "attachment" && (
+        <Field label={t("valutazioni.dossier.campo")} hint={t("valutazioni.dossier.campoAiuto")}>
+          <Select className="field md:max-w-[420px]" value={q.dossier ?? ""} data-testid="domanda-dossier" onChange={(e) => upd((x) => (e.target.value ? (x.dossier = e.target.value) : delete x.dossier), "ds")}>
+            <option value="">{t("valutazioni.dossier.nessuno")}</option>
+            {(dossierFields.data?.fields ?? []).filter((f) => f.question_types.includes(q.type) || f.key === q.dossier).map((f) => (
+              <option key={f.key} value={f.key}>{f.name}</option>
+            ))}
+          </Select>
         </Field>
       )}
 

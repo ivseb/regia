@@ -584,11 +584,46 @@ func (s *Service) actionBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return fmt.Sprintf("catalogo %s: %d requisiti (%s)", a.Ref, len(keys), strings.Join(keys, ", ")), nil
 }
 
+// baselineOpts sono le opzioni con cui si applica un catalogo: l'azione del processo (una baseline,
+// una condizione in più) oppure le risposte di un questionario (baseline e voci accese, senza la
+// condizione della baseline: l'hanno già decisa le risposte).
+type baselineOpts struct {
+	Only       string   // una sola baseline (azione del processo)
+	Baselines  []string // baseline da accendere (risposte del questionario)
+	Items      []string // singole voci da accendere, al livello dell'oggetto (risposte del questionario)
+	IgnoreWhen bool     // ignora la condizione della baseline
+	When       string   // condizione in più sui fatti dell'impatto o del work package
+	ReviewID   string   // la valutazione da cui nascono i requisiti (per la storia e la relazione «nasce da»)
+}
+
 // applyBaselines crea i requisiti delle baseline del catalogo che si applicano: quelle di
-// applicazione per ogni impatto attivo (o per l'impatto indicato) la cui condizione è vera
-// sui fatti dell'impatto, quelle di progetto sulla richiesta. Le voci già presenti sullo
-// stesso oggetto non si ripetono. Restituisce le chiavi dei requisiti creati.
+// applicazione per ogni impatto (o work package) attivo, o per quello indicato, la cui condizione è
+// vera sui fatti dell'impatto, quelle di progetto sulla richiesta (o sul progetto). Le voci già
+// presenti sullo stesso oggetto non si ripetono. Restituisce le chiavi dei requisiti creati.
 func (s *Service) applyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, catalog, only, when string) ([]string, error) {
+	return s.applyCatalog(ctx, tx, actor, el, catalog, baselineOpts{Only: only, When: when})
+}
+
+// applyCatalogTo accende le baseline e le voci indicate dalle risposte di una valutazione, senza
+// guardare la condizione delle baseline.
+func (s *Service) applyCatalogTo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, catalog string, baselines, items []string, reviewID string) ([]string, error) {
+	return s.applyCatalog(ctx, tx, actor, el, catalog, baselineOpts{Baselines: baselines, Items: items, IgnoreWhen: true, ReviewID: reviewID})
+}
+
+// originRequest è la prima richiesta confluita nel progetto (nil se non ne ha).
+func (s *Service) originRequest(ctx context.Context, tx pgx.Tx, sys engine.Actor, projectID string) (*engine.Element, error) {
+	var id *string
+	if err := tx.QueryRow(ctx, `select pr.request_id::text from project_requests pr where pr.project_id = $1 order by pr.created_at, pr.request_id limit 1`,
+		projectID).Scan(&id); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if id == nil {
+		return nil, nil
+	}
+	return s.eng.Get(ctx, tx, sys, *id)
+}
+
+func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, catalog string, opt baselineOpts) ([]string, error) {
 	d, version, err := currentCatalog(ctx, tx, catalog)
 	if err != nil {
 		return nil, err
@@ -597,11 +632,11 @@ func (s *Service) applyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidParams("validation.requirements.catalog_unpublished", "catalog", map[string]any{"catalog": catalog}, "catalogo %s senza una versione pubblicata", catalog)
 	}
 	sys := reader(actor.MemberID)
-	var req *engine.Element
-	var impacts []string
+	var top *subject // dove nascono i requisiti di progetto (nil se l'oggetto è un impatto o un work package)
+	var units []subject
 	switch el.TypeKey {
 	case RequestType:
-		req = el
+		top = &subject{req: el}
 		rows, err := tx.Query(ctx, `select x.element_id::text from ext_impact x
 			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
@@ -609,91 +644,138 @@ func (s *Service) applyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if err != nil {
 			return nil, err
 		}
-		if impacts, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
 			return nil, err
+		}
+		for _, id := range ids {
+			imp, err := s.eng.Get(ctx, tx, sys, id)
+			if err != nil {
+				return nil, err
+			}
+			units = append(units, subject{req: el, imp: imp})
 		}
 	case ImpactType:
-		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+		req, err := s.eng.Get(ctx, tx, sys, deref(el.ParentID))
+		if err != nil {
 			return nil, err
 		}
-		impacts = []string{el.ID}
+		units = []subject{{req: req, imp: el}}
+	case ProjectType:
+		origin, err := s.originRequest(ctx, tx, sys, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		top = &subject{proj: el, req: origin}
+		rows, err := tx.Query(ctx, `select x.element_id::text from ext_work_package x
+			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+			where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			wp, err := s.eng.Get(ctx, tx, sys, id)
+			if err != nil {
+				return nil, err
+			}
+			units = append(units, subject{proj: el, req: origin, wp: wp})
+		}
+	case WorkPackageType:
+		proj, err := s.eng.Get(ctx, tx, sys, deref(el.ParentID))
+		if err != nil {
+			return nil, err
+		}
+		origin, err := s.originRequest(ctx, tx, sys, proj.ID)
+		if err != nil {
+			return nil, err
+		}
+		units = []subject{{proj: proj, req: origin, wp: el}}
 	default:
-		return nil, engine.InvalidCode("validation.requirements.baseline_element", "element", "le baseline si applicano a richieste e impatti")
+		return nil, engine.InvalidCode("validation.requirements.baseline_element", "element", "le baseline si applicano a richieste, impatti, progetti e work package")
 	}
 	var extra engine.Condition
-	if when != "" {
-		if extra, err = engine.ParseCondition(when); err != nil {
+	if opt.When != "" {
+		if extra, err = engine.ParseCondition(opt.When); err != nil {
 			return nil, engine.InvalidValue("when", "condizione non valida: %v", err)
 		}
 	}
 	var created []string
-	newFrom := func(b Baseline, it *Item) NewRequirement {
+	newFrom := func(baseline string, it *Item) (NewRequirement, error) {
 		in := NewRequirement{Title: it.Title, Text: it.Text, Category: it.Category, Origin: "catalog", CatalogKey: catalog,
-			CatalogVersion: version, CatalogItemKey: it.Key, BaselineKey: b.Key, Method: it.Verification.Method,
-			Check: it.Verification.Check, Criterion: it.Verification.Criterion, VerifierRole: it.Verification.Role}
-		return in
-	}
-	resolveTeam := func(in *NewRequirement, it *Item) error {
-		if it.Verification.Team == "" {
-			return nil
+			CatalogVersion: version, CatalogItemKey: it.Key, BaselineKey: baseline, Method: it.Verification.Method,
+			Check: it.Verification.Check, Criterion: it.Verification.Criterion, VerifierRole: it.Verification.Role, ReviewID: opt.ReviewID}
+		if it.Verification.Team != "" {
+			err := tx.QueryRow(ctx, "select id::text from review_teams where key = $1", it.Verification.Team).Scan(&in.VerifierTeamID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return in, engine.NotFound("verification", "team", "team valutatore %q inesistente", it.Verification.Team)
+			}
+			if err != nil {
+				return in, err
+			}
 		}
-		err := tx.QueryRow(ctx, "select id::text from review_teams where key = $1", it.Verification.Team).Scan(&in.VerifierTeamID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return engine.NotFound("verification", "team", "team valutatore %q inesistente", it.Verification.Team)
-		}
-		return err
+		return in, nil
 	}
-	var reqFacts engine.Facts
+	apply := func(sub subject, baseline string, keys []string) error {
+		for _, k := range keys {
+			it := d.item(k)
+			if it == nil {
+				continue
+			}
+			in, err := newFrom(baseline, it)
+			if err != nil {
+				return err
+			}
+			r, err := s.create(ctx, tx, actor, sub, in)
+			if err != nil {
+				return err
+			}
+			if r != nil {
+				created = append(created, r.Key)
+			}
+		}
+		return nil
+	}
+	var topFacts engine.Facts
 	for _, b := range d.Baselines {
-		if only != "" && b.Key != only {
+		if opt.Only != "" && b.Key != opt.Only {
 			continue
 		}
+		if opt.IgnoreWhen && !slices.Contains(opt.Baselines, b.Key) {
+			continue // dalle risposte si accendono solo le baseline indicate
+		}
 		cond := engine.Condition{}
-		if b.When != "" {
+		if b.When != "" && !opt.IgnoreWhen {
 			if cond, err = engine.ParseCondition(b.When); err != nil {
 				continue // la pubblicazione lo impedisce; per prudenza la baseline non si applica
 			}
 		}
 		if b.Scope == "project" {
-			if el.TypeKey != RequestType {
+			if top == nil {
 				continue
 			}
 			if !cond.Empty() {
-				if reqFacts == nil {
-					if reqFacts, err = s.eng.ElementFacts(ctx, tx, req); err != nil {
+				if topFacts == nil {
+					if topFacts, err = s.eng.ElementFacts(ctx, tx, top.target()); err != nil {
 						return nil, err
 					}
 				}
-				if !cond.Eval(reqFacts) {
+				if !cond.Eval(topFacts) {
 					continue
 				}
 			}
-			for _, k := range b.Items {
-				it := d.item(k)
-				if it == nil {
-					continue
-				}
-				in := newFrom(b, it)
-				if err := resolveTeam(&in, it); err != nil {
-					return nil, err
-				}
-				r, err := s.create(ctx, tx, actor, req, nil, in)
-				if err != nil {
-					return nil, err
-				}
-				if r != nil {
-					created = append(created, r.Key)
-				}
+			if err := apply(*top, b.Key, b.Items); err != nil {
+				return nil, err
 			}
 			continue
 		}
-		for _, id := range impacts {
-			imp, err := s.eng.Get(ctx, tx, sys, id)
-			if err != nil {
-				return nil, err
-			}
+		for _, u := range units {
 			if !cond.Empty() || !extra.Empty() {
-				f, err := s.eng.ElementFacts(ctx, tx, imp)
+				f, err := s.eng.ElementFacts(ctx, tx, u.target())
 				if err != nil {
 					return nil, err
 				}
@@ -701,22 +783,23 @@ func (s *Service) applyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 					continue
 				}
 			}
-			for _, k := range b.Items {
-				it := d.item(k)
-				if it == nil {
-					continue
-				}
-				in := newFrom(b, it)
-				if err := resolveTeam(&in, it); err != nil {
-					return nil, err
-				}
-				r, err := s.create(ctx, tx, actor, req, imp, in)
-				if err != nil {
-					return nil, err
-				}
-				if r != nil {
-					created = append(created, r.Key)
-				}
+			if err := apply(u, b.Key, b.Items); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// Le singole voci accese dalle risposte nascono sull'oggetto della valutazione, al suo livello.
+	if len(opt.Items) > 0 {
+		var own *subject
+		switch {
+		case top != nil:
+			own = top
+		case len(units) == 1:
+			own = &units[0]
+		}
+		if own != nil {
+			if err := apply(*own, "", opt.Items); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -731,7 +814,7 @@ func (s *Service) ApplyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	req := el
-	if el.TypeKey == ImpactType {
+	if el.TypeKey == ImpactType || el.TypeKey == WorkPackageType {
 		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), deref(el.ParentID)); err != nil {
 			return nil, err
 		}

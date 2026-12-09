@@ -37,6 +37,10 @@ const (
 	RequestType   = "business_request"
 	ImpactType    = "impact"
 	ReviewType    = "review"
+	// Il progetto e i suoi work package: i requisiti nati dalle valutazioni del progetto stanno sul
+	// progetto, le celle della matrice sul work package.
+	ProjectType     = "project"
+	WorkPackageType = "work_package"
 
 	// Ruoli sul requisito e sulla deroga.
 	RoleOwner     = "requirement_owner"    // accetta e realizza (il referente del team o il PM)
@@ -89,6 +93,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := &Service{eng: eng, ap: ap, Now: time.Now}
 	eng.Facts(RequestType, s.requestFacts)
 	eng.Facts(ImpactType, s.impactFacts)
+	eng.Facts(ProjectType, s.requestFacts)
+	eng.Facts(WorkPackageType, s.impactFacts)
 	eng.Facts(TypeKey, s.requirementFacts)
 	eng.Facts(ExceptionType, s.exceptionFacts)
 	eng.Guard(CheckRelease, s.releaseGuard)
@@ -112,6 +118,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	}
 	eng.DescribeFacts(RequestType, coverage...)
 	eng.DescribeFacts(ImpactType, coverage...)
+	eng.DescribeFacts(ProjectType, coverage...)
+	eng.DescribeFacts(WorkPackageType, coverage...)
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "stadio", Name: "Stadio del requisito", Kind: "text", Values: stages},
 		engine.FactInfo{Key: "ambito", Name: "Ambito", Kind: "text", Values: []string{"progetto", "applicazione"}},
@@ -316,32 +324,63 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 }
 
 // FromReview crea i requisiti dalle prescrizioni accettate di una valutazione conclusa che
-// non li hanno ancora. È idempotente. Restituisce le chiavi create.
+// non li hanno ancora, dai requisiti proposti dalle regole del questionario e dalle voci del
+// catalogo che le risposte accendono. È idempotente. Restituisce le chiavi create.
+//
+// Una valutazione di richiesta o di impatto mette i requisiti sulla richiesta (o sull'impatto). Una
+// di progetto o di work package li mette sul progetto, con le celle della matrice sul work package
+// (sul progetto: una cella per ogni work package).
 func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID string) ([]string, error) {
 	var teamID, reviewKey string
-	var requestIDp, impactID *string
-	// Valutazione di un progetto (o di un suo work package): i requisiti vanno sulla prima
-	// richiesta confluita nel progetto e sull'impatto da cui nasce il work package. Un progetto
-	// senza richiesta d'origine non ha dove metterli: le prescrizioni restano sulla valutazione.
-	if err := tx.QueryRow(ctx, `select coalesce(x.request_id,
-		         (select pr.request_id from project_requests pr where pr.project_id = x.project_id order by pr.created_at, pr.request_id limit 1))::text,
-		       coalesce(x.impact_id, (select w.impact_id from ext_work_package w join ext_impact i on i.tenant_id = w.tenant_id and i.element_id = w.impact_id
-		         where w.element_id = x.work_package_id))::text,
-		       x.team_id::text, e.ref
+	var requestIDp, impactID, projectID, wpID *string
+	if err := tx.QueryRow(ctx, `select x.request_id::text, x.impact_id::text, x.project_id::text, x.work_package_id::text, x.team_id::text, e.ref
 		from ext_review x join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1`, reviewID).
-		Scan(&requestIDp, &impactID, &teamID, &reviewKey); err != nil {
+		Scan(&requestIDp, &impactID, &projectID, &wpID, &teamID, &reviewKey); err != nil {
 		return nil, err
 	}
-	if requestIDp == nil {
-		return nil, nil
-	}
-	requestID := *requestIDp
 	var polarity string
 	if err := tx.QueryRow(ctx, "select coalesce(outcome_polarity, '') from ext_review where element_id = $1", reviewID).Scan(&polarity); err != nil {
 		return nil, err
 	}
 	if polarity == "negative" {
+		return nil, nil
+	}
+	sys := reader(actor.MemberID)
+	var sub subject
+	switch {
+	case projectID != nil:
+		var err error
+		if sub.proj, err = s.eng.Get(ctx, tx, sys, *projectID); err != nil {
+			return nil, err
+		}
+		if wpID != nil {
+			if sub.wp, err = s.eng.Get(ctx, tx, sys, *wpID); err != nil {
+				return nil, err
+			}
+		}
+		// La richiesta d'origine (la prima confluita nel progetto), se c'è: serve a chi guarda le deroghe e i ruoli.
+		var origin *string
+		if err := tx.QueryRow(ctx, `select pr.request_id::text from project_requests pr where pr.project_id = $1 order by pr.created_at, pr.request_id limit 1`,
+			*projectID).Scan(&origin); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if origin != nil {
+			if sub.req, err = s.eng.Get(ctx, tx, sys, *origin); err != nil {
+				return nil, err
+			}
+		}
+	case requestIDp != nil:
+		var err error
+		if sub.req, err = s.eng.Get(ctx, tx, sys, *requestIDp); err != nil {
+			return nil, err
+		}
+		if impactID != nil {
+			if sub.imp, err = s.eng.Get(ctx, tx, sys, *impactID); err != nil {
+				return nil, err
+			}
+		}
+	default:
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `select p.id::text, p.text, p.category from review_prescriptions p
@@ -368,26 +407,25 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if len(list) == 0 && len(props) == 0 {
-		return nil, nil
-	}
-	sys := reader(actor.MemberID)
-	req, err := s.eng.Get(ctx, tx, sys, requestID)
+	rows, err = tx.Query(ctx, `select p.catalog_key, p.baselines, p.items from review_catalog_proposals p
+		where p.review_id = $1 order by p.created_at, p.rule_key`, reviewID)
 	if err != nil {
 		return nil, err
 	}
-	var imp *engine.Element
-	if impactID != nil {
-		if imp, err = s.eng.Get(ctx, tx, sys, *impactID); err != nil {
-			return nil, err
-		}
+	type lit struct {
+		Catalog          string
+		Baselines, Items []string
+	}
+	lits, err := pgx.CollectRows(rows, pgx.RowToStructByPos[lit])
+	if err != nil {
+		return nil, err
 	}
 	var keys []string
 	for _, p := range list {
 		in := NewRequirement{Title: titleOf(p.Text), Text: p.Text, Category: p.Category, Origin: "prescription",
 			ReviewID: reviewID, PrescriptionID: p.ID, Method: "manual", VerifierTeamID: teamID,
 			Criterion: "Verifica del team che ha prescritto il requisito (" + reviewKey + ")."}
-		el, err := s.create(ctx, tx, actor, req, imp, in)
+		el, err := s.create(ctx, tx, actor, sub, in)
 		if err != nil {
 			return nil, err
 		}
@@ -403,13 +441,22 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		in := NewRequirement{Title: title, Text: p.Text, Category: p.Category, Origin: "questionnaire",
 			ReviewID: reviewID, RuleKey: p.RuleKey, Method: p.Method, Check: p.Check, VerifierTeamID: teamID,
 			Criterion: "Verifica del team che ha derivato il requisito dal questionario (" + reviewKey + ")."}
-		el, err := s.create(ctx, tx, actor, req, imp, in)
+		el, err := s.create(ctx, tx, actor, sub, in)
 		if err != nil {
 			return nil, err
 		}
 		if el != nil {
 			keys = append(keys, el.Key)
 		}
+	}
+	// Le voci del catalogo accese dalle risposte: requisiti con origine catalogo, una volta sola anche
+	// se più regole accendono la stessa voce (lo garantisce create).
+	for _, l := range lits {
+		created, err := s.applyCatalogTo(ctx, tx, actor, sub.target(), l.Catalog, l.Baselines, l.Items, reviewID)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, created...)
 	}
 	if len(keys) > 0 {
 		if err := engine.AddActivity(ctx, tx, reviewID, actor.MemberID, "requirement", "created",
@@ -454,18 +501,69 @@ type NewRequirement struct {
 	VerifierRole          string
 }
 
-// create crea il requisito sulla richiesta (imp nil, ambito di progetto) o sull'impatto
-// (ambito di applicazione), con le celle della matrice, i ruoli e la storia. Una voce di
-// catalogo già presente sullo stesso oggetto o una prescrizione già trasformata non si
-// ripetono (nil, nil).
-func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req, imp *engine.Element, in NewRequirement) (*engine.Element, error) {
-	scope := "project"
-	parent := req.ID
-	var impID any
-	if imp != nil {
-		scope, parent, impID = "application", imp.ID, imp.ID
+// subject è l'oggetto su cui nasce un requisito: la richiesta, oppure un suo impatto; il progetto,
+// oppure un suo work package. Per il progetto req è la richiesta d'origine, se ce n'è una.
+type subject struct {
+	req, imp *engine.Element
+	proj, wp *engine.Element
+}
+
+// target è l'elemento più specifico: il work package, l'impatto, il progetto o la richiesta.
+func (sb subject) target() *engine.Element {
+	switch {
+	case sb.wp != nil:
+		return sb.wp
+	case sb.imp != nil:
+		return sb.imp
+	case sb.proj != nil:
+		return sb.proj
 	}
-	target := parent
+	return sb.req
+}
+
+// parent è l'elemento sotto cui sta il requisito: l'impatto, la richiesta, il progetto.
+func (sb subject) parent() *engine.Element {
+	switch {
+	case sb.imp != nil:
+		return sb.imp
+	case sb.proj != nil:
+		return sb.proj
+	}
+	return sb.req
+}
+
+// main è la richiesta o il progetto (l'oggetto principale, senza impatto né work package).
+func (sb subject) main() *engine.Element {
+	if sb.proj != nil {
+		return sb.proj
+	}
+	return sb.req
+}
+
+// create crea il requisito sulla richiesta o sul progetto (ambito di progetto) o sull'impatto o sul
+// work package (ambito di applicazione), con le celle della matrice, i ruoli e la storia. Una voce
+// di catalogo già presente sullo stesso oggetto o una prescrizione già trasformata non si ripetono
+// (nil, nil). Un requisito di work package sta sul progetto, con la cella sul work package; uno di
+// progetto ha una cella per ogni work package del progetto.
+func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub subject, in NewRequirement) (*engine.Element, error) {
+	scope := "project"
+	if sub.imp != nil || sub.wp != nil {
+		scope = "application"
+	}
+	parent := sub.parent()
+	target := sub.target().ID
+	var impID, wpID, projID, reqID any
+	switch {
+	case sub.wp != nil:
+		wpID, projID = sub.wp.ID, sub.proj.ID
+	case sub.proj != nil:
+		projID = sub.proj.ID
+	case sub.imp != nil:
+		impID = sub.imp.ID
+	}
+	if sub.req != nil {
+		reqID = sub.req.ID
+	}
 	// Una sola creazione alla volta per oggetto (le regole possono scattare in parallelo).
 	if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 11))", "req/"+target); err != nil {
 		return nil, err
@@ -473,7 +571,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 	var exists bool
 	switch in.Origin {
 	case "catalog":
-		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_requirement where origin = 'catalog' and coalesce(impact_id, request_id) = $1
+		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_requirement where origin = 'catalog' and coalesce(work_package_id, impact_id, project_id, request_id) = $1
 			and catalog_key = $2 and catalog_item_key = $3)`, target, in.CatalogKey, in.CatalogItemKey).Scan(&exists); err != nil {
 			return nil, err
 		}
@@ -503,44 +601,59 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 		}
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeKey, Title: in.Title, BodyText: in.Text,
-		ParentID: parent, DeferStart: true})
+		ParentID: parent.ID, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_requirement (tenant_id, element_id, request_id, impact_id, scope, origin, review_id, prescription_id,
+	if _, err := tx.Exec(ctx, `insert into ext_requirement (tenant_id, element_id, request_id, impact_id, project_id, work_package_id, scope, origin, review_id, prescription_id,
 		catalog_key, catalog_version, catalog_item_key, baseline_key, category, verification_method, verification_check, verification_criterion,
 		verifier_team_id, verifier_role, rule_key)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-		el.ID, req.ID, impID, scope, in.Origin, nullable(in.ReviewID), nullable(in.PrescriptionID),
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+		el.ID, reqID, impID, projID, wpID, scope, in.Origin, nullable(in.ReviewID), nullable(in.PrescriptionID),
 		nullable(in.CatalogKey), nullableInt(in.CatalogVersion), nullable(in.CatalogItemKey), nullable(in.BaselineKey),
 		strings.TrimSpace(in.Category), in.Method, nullable(in.Check), strings.TrimSpace(in.Criterion),
 		nullable(in.VerifierTeamID), nullable(in.VerifierRole), nullable(in.RuleKey)); err != nil {
 		return nil, err
 	}
-	// Celle: l'impatto del requisito, oppure ogni impatto attivo della richiesta.
-	if imp != nil {
-		if err := addCell(ctx, tx, el.ID, req.ID, imp.ID); err != nil {
+	// Celle: l'impatto o il work package del requisito, oppure ogni impatto attivo della richiesta o
+	// ogni work package attivo del progetto.
+	switch {
+	case sub.imp != nil:
+		if err := addCell(ctx, tx, el.ID, sub.req.ID, "", sub.imp.ID); err != nil {
 			return nil, err
 		}
-	} else if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
-		select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
-		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
-		on conflict do nothing`, el.ID, req.ID); err != nil {
-		return nil, err
+	case sub.wp != nil:
+		if err := addCell(ctx, tx, el.ID, "", sub.proj.ID, sub.wp.ID); err != nil {
+			return nil, err
+		}
+	case sub.proj != nil:
+		if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, project_id, target_element_id, status, progress)
+			select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
+			from ext_work_package x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+			where x.project_id = $2 and coalesce(o.category, '') <> 'cancelled'
+			on conflict do nothing`, el.ID, sub.proj.ID); err != nil {
+			return nil, err
+		}
+	default:
+		if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
+			select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
+			from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+			where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
+			on conflict do nothing`, el.ID, sub.req.ID); err != nil {
+			return nil, err
+		}
 	}
-	// Ruoli: chi realizza (referente del team dell'impatto, altrimenti PM o demand manager),
-	// chi verifica (il gruppo del team valutatore, oppure i titolari del ruolo indicato).
-	impRef := ""
-	if imp != nil {
-		impRef = imp.ID
-	}
+	// Ruoli: chi realizza (referente del team dell'impatto o del work package, altrimenti PM o demand
+	// manager), chi verifica (il gruppo del team valutatore, oppure i titolari del ruolo indicato).
+	subRef, mainRef := "", sub.main().ID
 	ownerRoles := []string{"project_manager", "demand_manager"}
-	if imp != nil {
+	if sub.imp != nil || sub.wp != nil {
+		subRef = target
 		ownerRoles = []string{"team_lead", "technical_analyst"}
 	}
-	owners, err := holdersOf(ctx, tx, ownerRoles, impRef, req.ID)
+	owners, err := holdersOf(ctx, tx, ownerRoles, subRef, mainRef)
 	if err != nil {
 		return nil, err
 	}
@@ -559,7 +672,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 			return nil, err
 		}
 	} else if in.VerifierRole != "" {
-		vs, err := holdersOf(ctx, tx, []string{in.VerifierRole}, impRef, req.ID)
+		vs, err := holdersOf(ctx, tx, []string{in.VerifierRole}, subRef, mainRef)
 		if err != nil {
 			return nil, err
 		}
@@ -580,7 +693,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 		return nil, err
 	}
 	payload := map[string]any{"requirement": el.Key, "title": el.Title, "origin": in.Origin, "scope": scope}
-	for _, id := range []string{req.ID, impRef} {
+	for _, id := range []string{mainRef, subRef} {
 		if id == "" {
 			continue
 		}
@@ -588,7 +701,10 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 			return nil, err
 		}
 	}
-	auditPayload := map[string]any{"origin": in.Origin, "scope": scope, "request": req.Key}
+	auditPayload := map[string]any{"origin": in.Origin, "scope": scope, "request": sub.main().Key}
+	if sub.proj != nil {
+		auditPayload["project"] = sub.proj.Key
+	}
 	if in.PrescriptionID != "" {
 		auditPayload["prescription"] = in.PrescriptionID
 		auditPayload["review"] = in.ReviewID
@@ -616,11 +732,13 @@ func nullableInt(n int) any {
 	return n
 }
 
-func addCell(ctx context.Context, tx pgx.Tx, requirementID, requestID, impactID string) error {
-	_, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
-		select app_tenant(), $1, $2, $3, $4, case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
+// addCell aggiunge la cella del requisito su un impatto (con la richiesta) o su un work package (con il
+// progetto): l'oggetto principale è la richiesta oppure il progetto, l'altro resta vuoto.
+func addCell(ctx context.Context, tx pgx.Tx, requirementID, requestID, projectID, targetID string) error {
+	_, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, project_id, target_element_id, status, progress)
+		select app_tenant(), $1, $2, $3, $4, $5, case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
 		from ext_requirement r where r.element_id = $2
-		on conflict do nothing`, db.NewID(), requirementID, requestID, impactID)
+		on conflict do nothing`, db.NewID(), requirementID, nullable(requestID), nullable(projectID), targetID)
 	return err
 }
 
@@ -637,7 +755,7 @@ func (s *Service) actionSync(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		select app_tenant(), gen_random_uuid(), r.element_id, r.request_id, $1,
 		       case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
 		from ext_requirement r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where r.request_id = $2 and r.scope = 'project'
+		where r.request_id = $2 and r.scope = 'project' and r.project_id is null
 		on conflict do nothing`, el.ID, *el.ParentID)
 	if err != nil {
 		return "", err

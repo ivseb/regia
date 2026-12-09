@@ -11,6 +11,7 @@ import {
   collab,
 
   type ReviewAnswer,
+  type ReviewDossierEntry,
   type ReviewOutcome,
   type ReviewPrescription,
   type ReviewSummary,
@@ -553,6 +554,54 @@ export function ScoreBox({ ev, def, outcomes }: { ev: QEvaluation; def: QDefinit
   );
 }
 
+/** Dato del dossier legato a una domanda: la fonte, il valore e la differenza dalla risposta. */
+function DossierNote({ entry, format, onFill }: { entry: ReviewDossierEntry; format: (v: unknown) => string; onFill?: () => void }) {
+  const t = useT();
+  if (entry.source === "none" && entry.empty) return null;
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="dossier-nota">
+      <span>{t("valutazioni.dossier.fonte", { source: entry.ref?.key ?? entry.name })}</span>
+      {entry.empty ? <span>{t("valutazioni.dossier.nessuno")}</span> : <span className="font-mono">{format(entry.value)}</span>}
+      {entry.differs && !entry.empty && (
+        <span className="font-semibold text-warn" data-testid="dossier-differenza">
+          {t("valutazioni.dossier.differenza")}
+        </span>
+      )}
+      {entry.fill && onFill && (
+        <button type="button" className="font-semibold text-accent hover:underline" onClick={onFill}>
+          {t("valutazioni.dossier.aggiorna")}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** Valutazione conclusa che usava un dato poi cambiato: chi può la conferma con una nota. */
+function RevisitBanner({ v, reviewKey, onDone }: { v: ReviewView; reviewKey: string; onDone: (nv?: ReviewView) => void }) {
+  const t = useT();
+  const [note, setNote] = useState("");
+  const clear = useMutation({ mutationFn: () => reviewsApi.clearRevisit(reviewKey, note.trim()), onSuccess: (nv) => onDone(nv) });
+  if (!v.revisit) return null;
+  return (
+    <section className="flex flex-col gap-2 border border-warn p-3" role="status" data-testid="valutazione-da-rivedere">
+      <span className="label text-warn">{t("valutazioni.dossier.daRivedere")}</span>
+      <span>{t("valutazioni.dossier.daRivedereMotivo", { fields: v.revisit.reasons.map((x) => x.name).join(", ") })}</span>
+      {v.can.clear_revisit && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-[240px] flex-1 flex-col gap-1">
+            <span className="text-[12.5px] text-muted">{t("valutazioni.dossier.nota")}</span>
+            <input className="field" value={note} onChange={(e) => setNote(e.target.value)} data-testid="revisit-nota" />
+          </label>
+          <button type="button" className="btn" disabled={!note.trim() || clear.isPending} onClick={() => clear.mutate()} data-testid="revisit-conferma">
+            {t("valutazioni.dossier.conferma")}
+          </button>
+        </div>
+      )}
+      {clear.error && <ErrorNote error={clear.error} />}
+    </section>
+  );
+}
+
 /** Le prescrizioni che le risposte propongono, calcolate dal vivo. */
 /** Requisiti proposti dalle regole del questionario: alla chiusura (esito favorevole o con prescrizioni) diventano requisiti veri. */
 export function RequirementProposals({ proposals }: { proposals: { rule_key: string; title?: string; text: string; category: string; method: string; check?: string | null; requirement?: string | null }[] }) {
@@ -799,6 +848,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           {!v.can.read_only_reason && !anyEditable && !v.can.who && (
             <p className="m-0 text-[13px] text-muted">{t("lavoro.reviews.readOnlyWho")}</p>
           )}
+          <RevisitBanner v={v} reviewKey={reviewKey} onDone={refresh} />
           <Questionnaire
             def={v.template}
             facts={v.facts}
@@ -826,6 +876,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
                   editor={(q, val, set) => <QuestionField q={q} value={val} idPrefix="proposta-campo" missing={false} disabled={false} onChange={(x) => set(x)} />}
                   onDone={refresh}
                 />
+                {v.dossier?.[q.key] && <DossierNote entry={v.dossier[q.key]} format={(x) => formatValue(q, x)} onFill={() => void reviewsApi.refreshDossier(reviewKey).then((nv) => refresh(nv))} />}
                 <QuestionHistory reviewKey={reviewKey} q={q} meta={v.answers[q.key]} />
               </>
             )}

@@ -40,6 +40,9 @@ export const reviewsApi = {
   updatePrescription: (ref: string, id: string, p: { status?: string; text?: string; category?: string }) =>
     call<ReviewView>("PATCH", `${rv(ref)}/prescriptions/${q(id)}`, p),
   removePrescription: (ref: string, id: string) => call<ReviewView>("DELETE", `${rv(ref)}/prescriptions/${q(id)}`),
+  refreshDossier: (ref: string) => call<ReviewView>("POST", `${rv(ref)}/dossier/refresh`, {}),
+  clearRevisit: (ref: string, note: string) => call<ReviewView>("POST", `${rv(ref)}/revisit/clear`, { note }),
+  dossierFields: () => call<{ fields: { key: string; name: string; source: string; data_type: string; question_types: string[] }[] }>("GET", "/api/v1/review-config/dossier-fields"),
   decide: (ref: string, outcome: string, note: string) => call<ReviewView>("POST", `${rv(ref)}/decision`, { outcome, note }),
   aiPropose: (ref: string, section: string) => call<{ view: ReviewView; result: AIProposeResult }>("POST", `${rv(ref)}/ai-proposals`, { section }),
   aiDecide: (ref: string, decisions: AIDecision[]) => call<{ view: ReviewView }>("POST", `${rv(ref)}/ai-proposals/decide`, { decisions }),
