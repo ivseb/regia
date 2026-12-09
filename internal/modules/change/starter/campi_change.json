@@ -1,0 +1,282 @@
+{
+  "format": "regia.fields/v1",
+  "fields": [
+    {
+      "key": "classe_change",
+      "name": "Classe del change",
+      "data_type": "enum",
+      "help": "Standard: modello già approvato dal CAB. Normale: passa dall'autorizzazione. Emergenza: urgente, autorizzata dal CAB ristretto.",
+      "options": [
+        {
+          "name": "Standard",
+          "color": "muted"
+        },
+        {
+          "name": "Normale",
+          "color": "accent"
+        },
+        {
+          "name": "Emergenza",
+          "color": "flag"
+        }
+      ],
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Classificazione",
+          "ordinal": 0
+        }
+      ]
+    },
+    {
+      "key": "impatto_change",
+      "name": "Impatto",
+      "data_type": "enum",
+      "help": "Quanto sono gravi le conseguenze se il change va male.",
+      "options": [
+        {
+          "name": "Basso",
+          "color": "muted"
+        },
+        {
+          "name": "Medio",
+          "color": "accent"
+        },
+        {
+          "name": "Alto",
+          "color": "flag"
+        }
+      ],
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Classificazione",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "key": "esposizione_change",
+      "name": "Esposizione",
+      "data_type": "enum",
+      "help": "Quante persone, sistemi o clienti sono toccati dal change.",
+      "options": [
+        {
+          "name": "Basso",
+          "color": "muted"
+        },
+        {
+          "name": "Medio",
+          "color": "accent"
+        },
+        {
+          "name": "Alto",
+          "color": "flag"
+        }
+      ],
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Classificazione",
+          "ordinal": 2
+        }
+      ]
+    },
+    {
+      "key": "rischio_change",
+      "name": "Rischio del change",
+      "data_type": "computed",
+      "help": "Si ricava da impatto ed esposizione: non si scrive a mano.",
+      "options": [],
+      "settings": {
+        "formula": {
+          "kind": "matrix",
+          "rows": "impatto_change",
+          "cols": "esposizione_change",
+          "cells": {
+            "Basso": {
+              "Basso": "Basso",
+              "Medio": "Basso",
+              "Alto": "Medio"
+            },
+            "Medio": {
+              "Basso": "Basso",
+              "Medio": "Medio",
+              "Alto": "Alto"
+            },
+            "Alto": {
+              "Basso": "Medio",
+              "Medio": "Alto",
+              "Alto": "Alto"
+            }
+          },
+          "options": [
+            "Basso",
+            "Medio",
+            "Alto"
+          ]
+        }
+      },
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Classificazione",
+          "ordinal": 3
+        }
+      ]
+    },
+    {
+      "key": "modello_standard",
+      "name": "Modello standard",
+      "data_type": "string",
+      "help": "La chiave del modello standard approvato dal CAB, se il change ne segue uno. Lo controlla Regia al momento dell'autorizzazione.",
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Classificazione",
+          "ordinal": 4
+        }
+      ]
+    },
+    {
+      "key": "finestra_inizio",
+      "name": "Inizio della finestra",
+      "data_type": "datetime",
+      "help": "Quando è previsto l'inizio dell'intervento.",
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Finestra",
+          "ordinal": 0
+        }
+      ]
+    },
+    {
+      "key": "finestra_fine",
+      "name": "Fine della finestra",
+      "data_type": "datetime",
+      "help": "Quando è previsto che l'intervento sia concluso.",
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Finestra",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "key": "istruzioni_deploy",
+      "name": "Istruzioni di rilascio",
+      "data_type": "text",
+      "help": "I passi per mettere il change in esercizio.",
+      "settings": {
+        "markdown": true
+      },
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Piano di attuazione",
+          "ordinal": 0
+        }
+      ]
+    },
+    {
+      "key": "strategia_rollback",
+      "name": "Strategia di rollback",
+      "data_type": "text",
+      "help": "Come si torna indietro se qualcosa va storto, e chi decide.",
+      "settings": {
+        "markdown": true
+      },
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Piano di attuazione",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "key": "file_configurazione",
+      "name": "File di configurazione",
+      "data_type": "text",
+      "help": "I file o i parametri di configurazione che cambiano.",
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Piano di attuazione",
+          "ordinal": 2
+        }
+      ]
+    },
+    {
+      "key": "giorni_osservazione",
+      "name": "Giorni di osservazione",
+      "data_type": "integer",
+      "help": "Quanti giorni dopo il rilascio in produzione si osserva il change prima di consegnarlo all'esercizio.",
+      "default": 3,
+      "settings": {
+        "min": 0,
+        "max": 90
+      },
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Osservazione e esito",
+          "ordinal": 0
+        }
+      ]
+    },
+    {
+      "key": "esito_change",
+      "name": "Esito del change",
+      "data_type": "enum",
+      "help": "Come è andato il change. Serve per consegnarlo all'esercizio.",
+      "options": [
+        {
+          "name": "Riuscito",
+          "color": "accent"
+        },
+        {
+          "name": "Riuscito con problemi",
+          "color": "flag"
+        },
+        {
+          "name": "Fallito",
+          "color": "flag"
+        },
+        {
+          "name": "Rollback eseguito",
+          "color": "muted"
+        }
+      ],
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Osservazione e esito",
+          "ordinal": 1
+        }
+      ]
+    }
+  ]
+}

@@ -246,7 +246,7 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return "", "", err
 	}
 	all := append([]string{number}, als...)
-	rows, err := tx.Query(ctx, `select id::text, number, aliases, coalesce(request_element_id::text, '') from changes
+	rows, err := tx.Query(ctx, `select id::text, number, aliases, coalesce(request_element_id::text, ''), coalesce(element_id::text, '') from changes
 		where number = any($1) or aliases && $1 order by (number = $2) desc, created_at`, all, number)
 	if err != nil {
 		return "", "", err
@@ -255,10 +255,11 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		id, number string
 		aliases    []string
 		request    string
+		element    string // l'elemento del change (ondata 3), se c'è già
 	}
 	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (chg, error) {
 		var c chg
-		err := r.Scan(&c.id, &c.number, &c.aliases, &c.request)
+		err := r.Scan(&c.id, &c.number, &c.aliases, &c.request, &c.element)
 		return c, err
 	})
 	if err != nil {
@@ -298,6 +299,13 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if _, err := tx.Exec(ctx, "delete from changes where id = $1", c.id); err != nil {
 				return "", "", err
 			}
+			// Il change che sopravvive prende l'elemento di quello che sparisce, se non ne ha uno suo.
+			if keep.element == "" && c.element != "" {
+				keep.element = c.element
+				if _, err := tx.Exec(ctx, "update changes set element_id = $2 where id = $1", id, c.element); err != nil {
+					return "", "", err
+				}
+			}
 		}
 		if keep.number != number {
 			merged = append(merged, keep.number) // il numero provvisorio diventa un alias
@@ -336,6 +344,10 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				return "", "", err
 			}
 		}
+	}
+	// Il change ha il suo elemento con processo (modulo «change», ondata 3): se non c'è lo crea chi ascolta.
+	if err := s.eng.Emit(ctx, tx, EventChange, id); err != nil {
+		return "", "", err
 	}
 	return id, request, nil
 }
@@ -702,6 +714,18 @@ func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if changeID != "" {
+		// Il rilascio ora c'è: l'elemento del change può annotarne l'origine.
+		if err := s.eng.Emit(ctx, tx, EventChange, changeID); err != nil {
+			return nil, err
+		}
+	}
+	if changeID != "" && envID != "" && prod {
+		// Un rilascio riuscito in produzione porta il change in attuazione e in osservazione.
+		if err := s.eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
+			return nil, err
+		}
+	}
+	if changeID != "" {
 		_ = tx.QueryRow(ctx, `select c.number, coalesce(e.ref, '') from changes c
 			left join elements e on e.tenant_id = c.tenant_id and e.id = c.request_element_id
 			left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where c.id = $1`, changeID).Scan(&rc.Change, &rc.Request)
@@ -921,6 +945,11 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	if err := clearWaiting(ctx, tx, ref.ID, envID, extRef, version, status, at); err != nil {
 		return nil, err
+	}
+	if changeID != "" && prod && status == "succeeded" {
+		if err := s.eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
+			return nil, err
+		}
 	}
 	// Anche fuori produzione: può essere cambiata la versione seguita (trackedVersion).
 	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {

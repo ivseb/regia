@@ -118,3 +118,13 @@ func changeViaLabel(via string) string {
 	}
 	return via
 }
+
+// Eventi del motore (engine.On/Emit) con cui il modulo «change» ascolta l'anagrafica senza che i due
+// pacchetti si importino. L'id è quello della riga di changes.
+const (
+	// EventChange: il change è stato trovato o creato dall'anagrafica (rilascio, deploy, piano). Chi ascolta
+	// gli dà il suo elemento con processo, se non l'ha ancora.
+	EventChange = "devsecops.change"
+	// EventChangeInProduction: un rilascio o un deploy riuscito in produzione porta questo change.
+	EventChangeInProduction = "devsecops.change.in_production"
+)

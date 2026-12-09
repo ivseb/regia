@@ -23,6 +23,7 @@ import (
 	"regia/internal/engine/webhooks"
 	"regia/internal/modules/access"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/change"
 	"regia/internal/modules/collab"
 	"regia/internal/modules/continuity"
 	"regia/internal/modules/demand"
@@ -136,6 +137,8 @@ type Server struct {
 	cont *continuity.Service
 	// Gestione dei test (testing.go).
 	tm *testmgmt.Service
+	// chg: il change di esercizio come elemento con processo (change.go).
+	chg *change.Service
 	// Revisione degli accessi (access.go).
 	acc *access.Service
 	// Vista DPO (privacy.go).
@@ -318,6 +321,10 @@ func New(o Options) *Server {
 	s.continuityInit(o)
 	// Gestione dei test (testing.go).
 	s.testingInit(o)
+	// Change di esercizio come elemento con processo (change.go): dopo il DevSecOps, di cui ascolta gli eventi.
+	if o.Engine != nil {
+		s.chg = change.Register(o.Engine, o.Approvals)
+	}
 	// Revisione degli accessi (access.go): dopo la conformità, per le evidenze delle campagne.
 	s.accessInit(o)
 	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
@@ -357,6 +364,7 @@ func (s *Server) Handler() http.Handler {
 	s.problemRoutes(mux)
 	s.continuityRoutes(mux)
 	s.testingRoutes(mux)
+	s.changeRoutes(mux)
 	s.accessRoutes(mux)
 	s.moduleRoutes(mux)
 	s.avvioRoutes(mux)

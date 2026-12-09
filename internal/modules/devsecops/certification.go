@@ -154,6 +154,9 @@ type CertData struct {
 	Security   []CertSecurity `json:"security"`
 	Gate       []CertGate     `json:"gate"`
 	Approvals  []CertApproval `json:"approvals"`
+	// ChangeFile: il fascicolo del change con elemento (classe, finestra, autorizzazione, decisione dell'organo,
+	// verifiche, consegna). Assente nelle istantanee più vecchie e nei change senza elemento.
+	ChangeFile *ChangeFile `json:"change_file,omitempty"`
 	// Verdict: i rilievi in testa al documento (assente nelle istantanee più vecchie).
 	Verdict *CertVerdict `json:"verdict,omitempty"`
 	At      time.Time    `json:"at"` // quando i dati sono stati letti
@@ -202,7 +205,9 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
-		where c.number = $1 or $1 = any(c.aliases) order by (c.number = $1) desc limit 1`, n).
+		where c.number = $1 or $1 = any(c.aliases)
+		   or c.element_id in (select e.id from elements e where e.ref = $1 and e.deleted_at is null)
+		order by (c.number = $1) desc limit 1`, n).
 		Scan(&c.ID, &c.Number, &c.Aliases, &c.Title, &reqKey, &reqTitle, &reqState)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -364,6 +369,9 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		d.Gate = append(d.Gate, g)
 		return nil
 	}); err != nil {
+		return nil, err
+	}
+	if d.ChangeFile, err = LoadChangeFile(ctx, tx, ch.ID); err != nil {
 		return nil, err
 	}
 	d.Verdict = certVerdict(d)

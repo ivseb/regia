@@ -31,6 +31,8 @@ type ChangeRef struct {
 	RequestTitle *string  `json:"request_title"`
 	RequestState *string  `json:"request_state"`
 	LinkedBy     *string  `json:"linked_by"`
+	// ElementKey: la chiave dell'elemento del change (CHG-12), se il change ne ha uno.
+	ElementKey *string `json:"element_key"`
 }
 
 // ReleaseView è un rilascio.
@@ -69,7 +71,7 @@ const selectRelease = `
 	       r.commit, r.image, r.digest, r.released_at, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url,
 	       r.change_number, r.cves_at_release, r.checks,
 	       c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source,
-	       rcv.display_name, r.received_at
+	       rcv.display_name, r.received_at, ce.ref
 	from releases r
 	left join members rcv on rcv.tenant_id = r.tenant_id and rcv.id = r.received_by
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
@@ -79,7 +81,8 @@ const selectRelease = `
 	  join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = r.id and c2.kind <> 'version' order by c2.created_at desc limit 1)) and c.kind <> 'version'
 	left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 	left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id`
+	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
+	left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id and ce.deleted_at is null`
 
 func loadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ReleaseView, error) {
 	rows, err := tx.Query(ctx, selectRelease+" where "+where, args...)
@@ -95,7 +98,7 @@ func loadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]
 		err := row.Scan(&r.ID, &r.ServiceID, &r.Service, &r.ApplicationID, &r.Application, &r.Environment, &r.Production, &r.Version,
 			&r.Commit, &r.Image, &r.Digest, &r.At, &r.RequestedBy, &r.ApprovedBy, &r.ApprovedAt, &r.PullRequest, &r.ReleaseURL,
 			&r.ChangeNumber, &cves, &checks, &cid, &cnum, &aliases, &ctitle, &ch.RequestID, &ch.RequestKey, &ch.RequestTitle, &ch.RequestState, &ch.LinkedBy,
-			&r.ReceivedBy, &r.ReceivedAt)
+			&r.ReceivedBy, &r.ReceivedAt, &ch.ElementKey)
 		if err != nil {
 			return r, err
 		}

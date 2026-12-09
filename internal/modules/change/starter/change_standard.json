@@ -1,0 +1,261 @@
+{
+  "format": "regia.process/v1",
+  "key": "change_standard",
+  "name": "Change di esercizio",
+  "description": "Pacchetto di partenza: registrato, autorizzato (dal modello standard, dal responsabile, dal CAB o dal CAB ristretto), attuato con il rilascio, osservato con le verifiche e consegnato all'esercizio. L'autorizzazione di Regia basta al gate di rilascio, anche senza richiesta.",
+  "type": "change",
+  "priority": 100,
+  "notes": "Pacchetto di partenza",
+  "definition": {
+    "phases": [
+      {
+        "name": "Registrato",
+        "category": "todo",
+        "color": "#6B7280",
+        "description": "Il change è registrato: si compilano classe, finestra e strategia di rollback."
+      },
+      {
+        "name": "In autorizzazione",
+        "category": "in_progress",
+        "color": "#3550C8",
+        "description": "Chi deve autorizzare lo sta valutando (responsabile, CAB o CAB ristretto)."
+      },
+      {
+        "name": "Autorizzato",
+        "category": "in_progress",
+        "color": "#0B6E8E",
+        "description": "Il change può essere rilasciato: il gate di rilascio lo accetta."
+      },
+      {
+        "name": "In attuazione",
+        "category": "in_progress",
+        "color": "#6B4FC8",
+        "description": "Il rilascio in produzione è avvenuto: si verifica che l'intervento sia concluso."
+      },
+      {
+        "name": "In osservazione",
+        "category": "in_progress",
+        "color": "#3A7A1C",
+        "description": "Il change è in produzione e si osserva per i giorni stabiliti, con le verifiche dopo il rilascio."
+      },
+      {
+        "name": "Consegnato all'esercizio",
+        "category": "in_progress",
+        "color": "#0F7A55",
+        "description": "Chi gestisce l'esercizio ha preso in carico il change."
+      },
+      {
+        "name": "Chiuso",
+        "category": "done",
+        "color": "#1F2937",
+        "description": "Il change è concluso e documentato."
+      },
+      {
+        "name": "Respinto",
+        "category": "cancelled",
+        "color": "#6B7280",
+        "description": "L'autorizzazione è stata negata.",
+        "off_path": true
+      },
+      {
+        "name": "Annullato",
+        "category": "cancelled",
+        "color": "#6B7280",
+        "description": "Il change non si farà più.",
+        "off_path": true
+      },
+      {
+        "name": "Rollback eseguito",
+        "category": "cancelled",
+        "color": "#6B7280",
+        "description": "Si è tornati alla situazione precedente.",
+        "off_path": true
+      }
+    ],
+    "initial": "Registrato",
+    "gates": [
+      {
+        "key": "classe",
+        "name": "Classe indicata",
+        "condition": "classe_change: presente",
+        "message": "indica la classe del change (standard, normale o emergenza)"
+      },
+      {
+        "key": "finestra",
+        "name": "Finestra indicata",
+        "condition": "finestra_inizio: presente",
+        "message": "indica quando inizia la finestra dell'intervento"
+      },
+      {
+        "key": "rollback",
+        "name": "Strategia di rollback",
+        "condition": "strategia_rollback: presente",
+        "message": "descrivi la strategia di rollback"
+      },
+      {
+        "key": "modello",
+        "name": "Modello standard valido",
+        "condition": "modello_standard_valido: sì",
+        "message": "il change non segue un modello standard valido"
+      },
+      {
+        "key": "consegna_verifiche",
+        "name": "Verifiche complete",
+        "condition": "verifiche_aperte: 0 verifiche_ko: 0",
+        "message": "le verifiche dopo il rilascio non sono tutte chiuse o ce n'è una con esito negativo"
+      },
+      {
+        "key": "consegna_esercizio",
+        "name": "Responsabile in esercizio",
+        "condition": "ruolo.operations_owner: presente",
+        "message": "indica il responsabile in esercizio che prende in carico il change"
+      },
+      {
+        "key": "consegna_esito",
+        "name": "Esito compilato",
+        "condition": "esito_change: presente",
+        "message": "indica l'esito del change"
+      }
+    ],
+    "transitions": [
+      {
+        "from": [
+          "Registrato"
+        ],
+        "to": "In autorizzazione",
+        "label": "Chiedi l'autorizzazione",
+        "gates": [
+          "classe",
+          "finestra",
+          "rollback"
+        ],
+        "approval": "stage_gate"
+      },
+      {
+        "from": [
+          "In autorizzazione"
+        ],
+        "to": "Autorizzato",
+        "system": true
+      },
+      {
+        "from": [
+          "In autorizzazione"
+        ],
+        "to": "Respinto",
+        "system": true
+      },
+      {
+        "from": [
+          "In autorizzazione"
+        ],
+        "to": "Registrato",
+        "system": true
+      },
+      {
+        "from": [
+          "Registrato"
+        ],
+        "to": "Autorizzato",
+        "label": "Autorizza con il modello standard",
+        "gates": [
+          "modello"
+        ]
+      },
+      {
+        "from": [
+          "Autorizzato"
+        ],
+        "to": "In attuazione",
+        "system": true
+      },
+      {
+        "from": [
+          "In attuazione"
+        ],
+        "to": "In osservazione",
+        "system": true
+      },
+      {
+        "from": [
+          "In attuazione",
+          "In osservazione"
+        ],
+        "to": "Rollback eseguito",
+        "label": "Esegui il rollback",
+        "roles": [
+          "change_manager",
+          "application_owner",
+          "operations_owner"
+        ],
+        "comment_required": true
+      },
+      {
+        "from": [
+          "In osservazione"
+        ],
+        "to": "Consegnato all'esercizio",
+        "label": "Consegna all'esercizio",
+        "roles": [
+          "change_manager",
+          "application_owner",
+          "operations_owner"
+        ],
+        "gates": [
+          "consegna_verifiche",
+          "consegna_esercizio",
+          "consegna_esito"
+        ]
+      },
+      {
+        "from": [
+          "Consegnato all'esercizio"
+        ],
+        "to": "Chiuso",
+        "label": "Chiudi il change",
+        "roles": [
+          "change_manager",
+          "application_owner",
+          "operations_owner"
+        ]
+      },
+      {
+        "from": [
+          "Registrato"
+        ],
+        "to": "Chiuso",
+        "system": true
+      },
+      {
+        "from": [
+          "Registrato",
+          "Autorizzato"
+        ],
+        "to": "Annullato",
+        "label": "Annulla il change",
+        "comment_required": true
+      },
+      {
+        "from": [
+          "Respinto",
+          "Annullato"
+        ],
+        "to": "Registrato",
+        "label": "Riapri come registrato",
+        "comment_required": true
+      }
+    ],
+    "rules": [
+      {
+        "key": "anagrafica",
+        "name": "Il change entra nell'anagrafica dei rilasci",
+        "on": "create",
+        "actions": [
+          {
+            "kind": "change_register"
+          }
+        ]
+      }
+    ]
+  }
+}

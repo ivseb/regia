@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/audit"
@@ -87,7 +88,8 @@ var typeRoles = map[string][]string{
 	projects.TypeProject:       {"pmo"},
 	projects.TypeWorkPackage:   {"team_lead", projects.RoleSupplierContact},
 	"impact":                   {"team_lead", "technical_analyst", "architect"},
-	"application":              {"architect", "technical_analyst"},
+	"application":              {"architect", "technical_analyst", change.RoleApplicationOwn},
+	change.TypeKey:             {change.RoleChangeManager, change.RoleApplicationOwn, change.RoleOperationsOwn},
 	projects.TypeChangeRequest: {"sponsor"},
 	projects.TypeProgressClaim: {projects.RoleSupplierContact},
 }
