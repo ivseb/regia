@@ -245,6 +245,7 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
       <span className="font-mono text-[12px] text-muted">{r.key}</span>
     );
   const outcome = (o: string | undefined) => (o ? t(`test.casi.${o}` as Key) : "—");
+  if (rows.length === 0) return null;
   return (
     <ul className="m-0 flex list-none flex-col p-0" data-testid="matrice">
       {rows.map((r) => (

@@ -310,7 +310,7 @@ func TestKnowledge(t *testing.T) {
 	autore.do("PUT", "/api/v1/kb/pages/"+secKey+"/control", map[string]any{"controlled": true, "reviewers": []string{lettore.member},
 		"approvers": []string{approvatore.member}}, http.StatusOK)
 	autore.do("PUT", "/api/v1/kb/pages/"+secKey+"/control", map[string]any{"controlled": true, "reviewers": []string{"00000000-0000-0000-0000-000000000001"},
-		"approvers": []string{approvatore.member}}, http.StatusNotFound)
+		"approvers": []string{approvatore.member}}, http.StatusUnprocessableEntity)
 	polV := int(ctl["page"].(map[string]any)["version"].(float64))
 	save(autore, polKey, ctl["page"].(map[string]any)["body"].(string)+"\n\n## Ambito\nTutti i sistemi del Portale B2B.", "Bozza completa", polV, http.StatusOK)
 	tr(autore, "In revisione", "", http.StatusOK)
