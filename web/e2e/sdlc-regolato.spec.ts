@@ -39,20 +39,19 @@ test.describe("SDLC regolato", () => {
 
   test("organizzazione vuota: il modello si applica dall'anteprima", async ({ page }) => {
     await login(page, "admin", slug);
-    if (process.env.SDLC_SOLO_API) {
-      await call(admin, "POST", "/api/v1/avvio/modelli/sdlc_regolato", {}); // TEMP: la scheda dell'interfaccia manca ancora
-    } else {
-      await page.goto("/configurazione/avvio?tab=modelli");
-      const scheda = page.getByTestId("modello-sdlc_regolato");
-      await expect(scheda).toContainText("SDLC regolato");
-      await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
-      const anteprima = page.getByTestId("modello-anteprima");
-      await expect(anteprima).toContainText("Tipi di valutazione");
-      await expect(anteprima).toContainText("Dimensione del progetto");
-      await expect(anteprima).toContainText("Nuove versioni dei processi");
-      await page.getByTestId("modello-applica").click();
-      await expect(page.getByTestId("modello-applicato")).toBeVisible();
+    await page.goto("/configurazione/avvio?tab=modelli");
+    const scheda = page.getByTestId("modello-sdlc_regolato");
+    await expect(scheda).toContainText("SDLC regolato");
+    await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
+    const anteprima = page.getByTestId("modello-anteprima");
+    for (const sezione of ["Tipi di valutazione", "Modelli di piano", "Piano documentale", "Chi approva", "Gate di rilascio", "Classi di deroga", "Modelli di change standard"]) {
+      await expect(anteprima, sezione).toContainText(sezione);
     }
+    await expect(anteprima).toContainText("Dimensione del progetto");
+    await expect(anteprima).toContainText("Progetto correttivo");
+    await page.getByTestId("modello-applica").click();
+    await expect(page.getByTestId("modello-applicato")).toBeVisible();
+    await expectNoHorizontalScroll(page);
 
     // Persone e anagrafica di base, via API: un referente di business (solo portale), la sicurezza e un
     // responsabile che firma i cancelli.

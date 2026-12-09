@@ -1,0 +1,151 @@
+# Il processo regolato: guida per chi adotta il modello «SDLC regolato»
+
+Questa guida è per chi amministra un'organizzazione in cui lo sviluppo del software segue regole scritte: dimensione del progetto, documenti richiesti, firme ai cancelli, change autorizzati dal CAB, sicurezza per classe. Il modello «SDLC regolato» porta tutto questo in Regia in un colpo solo, con **contenuti d'esempio generici**. Non sono i vostri: servono a vedere il processo funzionare e a sostituirli un pezzo alla volta con i vostri questionari, il vostro catalogo e le vostre soglie.
+
+Ogni passo descritto qui sotto è provato da `web/e2e/sdlc-regolato.spec.ts`, che parte da un'organizzazione vuota e percorre i tre casi: il progetto grande, il correttivo e la vulnerabilità critica.
+
+## Come si applica
+
+1. **Inizia da qui, Modelli** (`/configurazione/avvio?tab=modelli`).
+2. Scegli **SDLC regolato** e premi **Vedi cosa crea**: l'anteprima elenca, per tipo, ciò che il modello aggiungerebbe e ciò che c'è già.
+3. **Applica**. Il modello si può applicare anche a un'organizzazione già avviata: crea solo ciò che manca e non tocca ciò che avete già scritto (nell'anteprima è «già presente»). Riapplicarlo non duplica niente.
+
+Da riga di comando: `regia tenant apply-model --slug <organizzazione> --model sdlc_regolato`.
+
+## Cosa accende il modello
+
+**Moduli.** Demand e portafoglio, lavoro, knowledge, DevSecOps, rischi e conformità, architettura, continuità e gestione dei test.
+
+**Organi di governo.** Comitato investimenti, Design Authority (prenotabile, con una finestra d'esempio ogni mercoledì del mese successivo), CAB, CAB ristretto per le emergenze, comitato rischi. Ognuno ha come unico membro chi ha applicato il modello: aggiungete le persone vere.
+
+**Campi del progetto.**
+- Dimensione del progetto (grande, media, piccola), scritta dal questionario di dimensione. Si può cambiare a mano scrivendo il motivo.
+- Metodologia (cascata, agile, correttiva), esposizione (Internet o interna), e le domande del dossier: dati personali, uso di AI, uso del cloud, fornitori esterni, funzione critica, coinvolgimento della Design Authority.
+- **Classe di sicurezza**, calcolata: il tipo di intervento e l'esposizione danno «Critica» o «Medio-bassa». Non si scrive a mano; si può forzare con una motivazione.
+- Giorni di sviluppo e budget di sviluppo, con due campi calcolati: i **giorni di test** (25% dei giorni di sviluppo) e il **budget di automazione** (10% del budget). I tassi sono d'esempio: si cambiano in Configurazione, Campi.
+- Il tipo di intervento ha le opzioni «Prodotto nuovo», «Cambio maggiore», «Cambio minore», «Correttivo», «Aggiornamento di sicurezza» e «Configurazione» (le opzioni di sistema si rinominano, non se ne aggiungono di doppie).
+
+**Criticità delle applicazioni.** Quattro etichette d'esempio: marginale, rilevante, importante, vitale.
+
+**Questionari e valutazioni.** Sei questionari d'esempio, ciascuno con il suo tipo di valutazione e il suo team:
+- dimensione del progetto (sei domande sì/no pesate: dal punteggio si propone piccola, media o grande);
+- coinvolgimento della Design Authority;
+- sicurezza del progetto, con domande già legate al dossier;
+- checklist infrastrutturale;
+- privacy (si apre solo se il progetto tratta dati personali);
+- rischi dell'AI (si apre solo se il progetto usa AI).
+
+Le regole di apertura stanno nel processo del progetto: alla nascita si aprono dimensione e coinvolgimento della Design Authority; a dimensione conclusa, la sicurezza se la classe è critica o il progetto è medio o grande, e la checklist infrastrutturale per medi e grandi. Il parere di conformità si apre **una volta sola per progetto**, e solo se il progetto tocca una funzione critica.
+
+**Catalogo dei requisiti.** Un catalogo d'esempio di requisiti di sicurezza generici, con metodo di verifica, team verificatore e fonte. Il responsabile di ogni requisito segue il team verificatore del catalogo.
+
+**Processi e piani.** La cascata a sette fasi (Requisiti, Analisi funzionale, Analisi tecnica, Sviluppo, Test e accettazione, Deployment, Verifiche post-deployment) diventa il modello di piano predefinito, se nessuno ne aveva scelto un altro. Nasce anche il modello di piano «correttiva» (Analisi, Correzione, Test, Rilascio) e la variante **Progetto correttivo** del processo, che si sceglie con la metodologia «Correttiva».
+
+**Piano documentale.** Una ventina di righe: per ogni documento, la condizione (dimensione, classe, dati del dossier), la fase, il ruolo che lo scrive e chi lo approva. Il cancello di fase **blocca** finché i documenti richiesti dalla fase non sono approvati.
+
+**Chi approva.**
+- Cancello di fase: il progetto grande ha due firme (lo sponsor e il PMO; con la Design Authority al posto del PMO se è coinvolta), il medio e il piccolo una sola (lo sponsor).
+- Change request del progetto, per dimensione.
+- Budget oltre 50.000 euro: comitato investimenti.
+- Change: restano le regole dei moduli (standard con modello valido senza firma, rischio alto al CAB, emergenza al CAB ristretto, il resto al responsabile dell'applicazione). L'accettazione dei test (UAT) va al referente di business.
+
+**Vulnerabilità e rilascio.**
+- Tempi di correzione 30, 60 e 90 giorni per critiche, alte e medie, uguali per ogni criticità; eccezioni fino a 365 giorni.
+- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business; test di sicurezza fatto (non per i cambi minori). Le vulnerabilità medie compaiono come avviso.
+- **Gate di collaudo** (avvisa): solo le vulnerabilità critiche o alte.
+
+**Test.** Criteri di uscita predefiniti per i cicli di test (nessun difetto bloccante aperto, tutto eseguito) e cadenza dei test di sicurezza per criticità: 12, 24 e 36 mesi.
+
+**Deroghe.** Tre classi: deroga a un requisito (90 giorni, un rinnovo), eccezione su una vulnerabilità (180 giorni, comitato rischi), piano di rimedio (365 giorni, comitato rischi, ratifica in seduta).
+
+**Change standard.** Due modelli d'esempio, **in bozza e non approvati**: finché il CAB non ne approva uno, il catalogo è vuoto e nessun change si autorizza da solo.
+
+**Cosa il modello non fa.** Non porta il catalogo DORA, non crea la campagna d'esempio, non importa il catalogo dei requisiti da CSV.
+
+## Prima di cominciare: tre cose da indicare
+
+Il modello crea le regole, non le persone né gli spazi.
+1. **Lo spazio dei documenti.** Il piano documentale scrive le pagine dei documenti in uno spazio di documentazione. Crea uno spazio (per esempio «Documenti di progetto») e indicalo in Configurazione, Piano documentale. Senza, la scheda Documenti del progetto lo dice e non nasce nessuna pagina.
+2. **Le persone e i ruoli.** Gli sponsor, i PMO e i referenti di business si indicano sul progetto, in «Persone e ruoli». Chi manca blocca la richiesta di approvazione, con un messaggio che nomina il ruolo («manca PMO»).
+3. **Team e applicazioni.** Importa le applicazioni da CSV (codice, nome, team, criticità): i team nascono insieme, e ognuno ha lo spazio dei suoi test.
+
+## Percorso 1: il progetto grande
+
+Un portale per i clienti, su Internet, con dati critici. Chi agisce: il project manager, lo sponsor, il PMO e il referente di business (nella prova, Luca Neri, che usa solo il portale).
+
+1. **Il progetto nasce** dal modello di piano a sette fasi. Si aprono da soli i due questionari della nascita: dimensione e coinvolgimento della Design Authority. Indicate sul progetto il referente di business, lo sponsor e il PMO.
+2. **La dimensione.** Si compila il questionario di dimensione; con tutte le risposte «sì» il punteggio propone «Grande» e chi conclude lo conferma. La dimensione si scrive sul progetto.
+3. **La classe di sicurezza.** Indicate il tipo di intervento («Prodotto nuovo»), l'esposizione («Internet») e la metodologia («Cascata»): la classe di sicurezza si calcola da sola e dice **«Critica»**. Con 100 giorni di sviluppo i giorni di test sono 25; con 200.000 euro il budget di automazione è 20.000.
+4. **Le valutazioni aperte.** A dimensione conclusa si aprono la sicurezza del progetto e la checklist infrastrutturale. Finché sono aperte il progetto non può passare «In esecuzione».
+5. **I documenti e il cancello.** Nella scheda **Documenti** il piano chiede i documenti del progetto grande: oltre a requisiti, analisi funzionale e documenti di chiusura, l'analisi tecnica, la strategia di test e la valutazione del rischio di sicurezza (classe critica). Non chiede lo statement architetturale (la Design Authority non è coinvolta) né la valutazione d'impatto sulla privacy (niente dati personali).
+   - Nella scheda **Piano**, premere «Chiedi l'approvazione del cancello» della fase «Requisiti» **non funziona** finché il documento richiesto non è approvato: Regia dice quale manca.
+   - L'autore scrive il documento e lo invia in revisione. Revisione e approvazione sono due firme di persone diverse (lo sponsor e un'altra persona). A documento approvato, il cancello si può chiedere.
+   - Il progetto è grande, quindi il cancello ha due firme: prima lo sponsor, poi il PMO. A entrambe le firme la fase risulta «Approvata».
+6. **Il collaudo.** Un ciclo di test di tipo accettazione, collegato al progetto, con i criteri di uscita soddisfatti. Chi gestisce i test chiede l'accettazione; il referente di business la trova in **Da decidere** nel portale, apre il riepilogo e **firma**.
+7. **Il test di sicurezza.** Un pentest richiesto per l'applicazione e collegato al progetto: richiesto, in preparazione (si spunta la lista di preparazione), in esecuzione, concluso con l'esito e il rapporto.
+8. **Il change e il CAB.** Il rilascio è un change normale su Internet, a impatto alto: il rischio calcolato è **alto**. Senza autorizzazione il gate di produzione è rosso («Il change non è ancora autorizzato»). Chiesta l'autorizzazione, il rischio alto va al CAB e il punto compare già all'ordine del giorno della seduta, con la dicitura «attende la decisione dell'organo». Il CAB si riunisce e approva.
+9. **Il gate è verde e il rilascio.** Con il change autorizzato, i requisiti a posto, nessuna vulnerabilità critica o alta, la finestra del change in corso, l'UAT firmato e il pentest concluso, il gate passa. Il rilascio in produzione porta il change in **osservazione**; si registrano le verifiche dopo il rilascio.
+
+## Percorso 2: il correttivo
+
+Una correzione al calcolo di un'applicazione: percorso corto.
+
+1. Si crea il progetto con il modello di piano **«correttiva»** e si imposta la metodologia **«Correttiva»**. Il progetto passa alla variante **Progetto correttivo** del processo.
+2. Il piano ha quattro fasi (Analisi, Correzione, Test, Rilascio) e il cancello sul collaudo.
+3. I documenti richiesti sono **quattro**: analisi del difetto, esito dei test di regressione, note di rilascio e chiusura della correzione. Non servono i requisiti di business né gli altri documenti del grande (se il progetto aveva già il piano della metodologia di partenza, quei documenti diventano «Non più richiesto» e la pagina resta).
+4. **Il modello di change standard.** I due modelli d'esempio nascono in bozza. Si chiede l'approvazione di «Modifica di un parametro di configurazione»: la seduta del CAB ha il modello all'ordine del giorno e il comitato lo approva. Da quel momento il modello vale.
+5. **Il change del correttivo.** Un change standard su un parametro di configurazione che segue il modello, nella serata prevista (martedì o giovedì, dalle 18 alle 23), **si autorizza da solo**: nessuna richiesta di approvazione e nessun punto nella seduta successiva del CAB.
+
+Attenzione: i due modelli d'esempio hanno come condizione il tipo di intervento «Configurazione». Un correttivo che cambia codice è un'altra cosa: se ne volete uno anche per quello, scrivete un modello con la condizione che vi serve.
+
+## Percorso 3: la CVE critica in produzione
+
+1. Il rapporto della pipeline mette una **CVE critica** sulla versione in produzione. Compare nell'elenco delle vulnerabilità con la sua scadenza (30 giorni).
+2. Il **change d'emergenza** per la correzione: l'autorizzazione va al **CAB ristretto**, che decide subito, senza aspettare la seduta.
+3. La versione di correzione porta ancora la critica: il **gate di produzione è rosso**, per la vulnerabilità e solo per quella. Il change è autorizzato e la finestra non si applica all'emergenza.
+4. Si fa firmare dal business l'UAT della nuova versione (anche una correzione d'emergenza ha il suo UAT: è una regola del gate) e la pipeline ricostruisce la versione con la libreria corretta. Il gate diventa **verde**.
+5. Il rilascio porta il change in osservazione.
+6. **Revisione a posteriori.** Nella seduta ordinaria del CAB dopo l'emergenza, il change entra all'ordine del giorno nel gruppo «Revisioni a posteriori»: il CAB conferma o no la decisione presa dal comitato ristretto.
+
+## Cosa si spegne e come
+
+Il modello è un punto di partenza. Ogni semplificazione è un'opzione, e riguarda solo la vostra organizzazione.
+
+| Cosa | Dove | Come |
+|---|---|---|
+| Cancello del piano documentale | Configurazione, Piano documentale | Modalità del cancello «avvisa» invece di «blocca»; oppure togliete le righe che non vi servono |
+| Cancello di una fase | Scheda Piano del progetto, «Gestisci» sulla fase | Spegnete «Serve un'approvazione per passare alla fase successiva» |
+| Firme del cancello e dei change | Configurazione, Chi approva | Una sola firma per tutti, o altri ruoli e organi |
+| Una regola del gate | Configurazione, Gate (ambiente «production») | Accesa o spenta, «blocca» o «avvisa»; la finestra e il blocco di fine anno si cambiano o si tolgono. Per far passare l'emergenza anche nel blocco, accendete «le emergenze ignorano i blocchi» |
+| Le vulnerabilità medie | stessa pagina | La regola «Vulnerabilità medie» passa da «avvisa» a «blocca» |
+| UAT e test di sicurezza al gate | stessa pagina | Spegnete le regole «UAT firmato» e «Test di sicurezza fatto», o cambiatene la condizione |
+| Questionari | Configurazione, Valutazioni | Un tipo di valutazione si archivia; l'obbligatorietà si cambia; le regole di apertura stanno in Configurazione, Processi |
+| La variante correttiva | Configurazione, Processi | Archiviate il processo «Progetto correttivo», o cambiatene la condizione |
+| Tempi di correzione | Configurazione, Vulnerabilità | Giorni per gravità e criticità, durata massima delle eccezioni |
+| Classi di deroga | Configurazione, Deroghe ed eccezioni | Durata, rinnovi, preavviso e organo che decide |
+| Modelli di change standard | Configurazione, Change, Modelli standard | Non approvando nessun modello, ogni change passa dal responsabile o dal CAB |
+| Un processo modificato dal modello | Inizia da qui, «Applicato» | Si ripristina la versione di partenza con l'anteprima della differenza |
+
+## Come importare i propri questionari e il proprio catalogo
+
+I contenuti d'esempio stanno negli stessi formati JSON che l'interfaccia già importa ed esporta. Il percorso consigliato: **esportate l'esempio, modificatelo, importatelo** con le vostre chiavi.
+
+- **Questionari e tipi di valutazione** (formato `regia.reviews/v1`): con l'API: `GET /api/v1/review-config/export` e `POST /api/v1/review-config/import?publish=true`. Un tipo di valutazione ha un team, un questionario, gli esiti e i campi che l'esito scrive sul progetto.
+- **Catalogo dei requisiti** (formato `regia.requirements/v1`): con l'API: `GET /api/v1/requirement-config/export` e `POST /api/v1/requirement-config/import?publish=true`. Ogni voce ha dominio, metodo di verifica, team verificatore e fonte; le baseline dicono quali voci valgono per quali applicazioni. Un importatore da CSV per il catalogo non c'è ancora: si parte dal JSON.
+- **Campi** (formato `regia.fields/v1`): Configurazione, Campi. API: `GET /api/v1/fields/export` e `POST /api/v1/fields/import`. Anche i campi calcolati (la classe di sicurezza, i giorni di test) viaggiano così.
+- **Piano documentale** (formato `regia.document-plan/v1`): Configurazione, Piano documentale, «Esporta» e «Importa». Ogni riga ha condizione, fase, autore, approvatore e fonte (nel modello: «Scelta del modello»).
+- **Processi** (formato `regia.process/v1`): Configurazione, Processi, «Importa da JSON».
+- **Applicazioni, team e criticità**: CSV, da Configurazione, Applicazioni (colonne codice, nome, team, criticità).
+
+I contenuti d'esempio non vanno cancellati: quando avete i vostri, **archiviateli**. Riapplicare il modello non li ricrea se la chiave c'è già.
+
+## Dove guardare per l'aderenza
+
+- Valutazioni e questionari: [Valutazioni](valutazioni.md).
+- Progetti, piano, cancelli e documenti: [capitolo 4 della guida](guide/04-progetti.md) e [Valutazioni nel progetto](sviluppo/valutazioni-progetto.md).
+- Change, modelli standard e CAB: [Il change di esercizio](change.md) e [Modelli di change standard e CAB](change-modelli.md).
+- Rilasci, gate e sicurezza: [Rilasci](rilasci.md), [Vulnerabilità](vulnerabilita.md) e [DevSecOps](devsecops.md).
+- Test e accettazione: [Gestione dei test](test-management.md) e [Test di sicurezza](test-sicurezza.md).
+- Deroghe, eccezioni e scadenze: [Deroghe ed eccezioni](deroghe.md).
+- Numeri e soglie: [Indicatori](indicatori.md).
+- Cosa il modello ha creato e cosa è cambiato: Inizia da qui, «Applicato».
