@@ -184,6 +184,7 @@ export function RulesPanel({ def, change, baseFacts, problems }: { def: QDefinit
               <Select aria-label={t("configurazione.qScoring.cheCosaGenera")} className="field ml-auto w-auto py-1" value={r.kind ?? "prescription"} onChange={(e) => upd(i, (x) => (x.kind = e.target.value as Derivation["kind"]))}>
                 <option value="prescription">{t("configurazione.qScoring.prescrizione")}</option>
                 <option value="requirement">{t("configurazione.qScoring.requisito")}</option>
+                <option value="catalog">{t("valutazioni.dossier.catalogo")}</option>
               </Select>
               <button type="button" className="btn px-2 py-1 hover:text-danger" aria-label={t("configurazione.common.togliLaRegola")} onClick={() => change((d) => void d.derivations!.splice(i, 1))}>
                 ×
@@ -191,18 +192,33 @@ export function RulesPanel({ def, change, baseFacts, problems }: { def: QDefinit
             </div>
             <Notes items={problems(`derivations[${i}]`)} />
             <ConditionBuilder label={t("configurazione.vuln.quando")} empty={t("configurazione.processEditor.vaAggiuntaAlmenoUna")} value={r.when} facts={facts} onChange={(v) => upd(i, (x) => (x.when = v), "when")} />
-            <p className="m-0 text-[12.5px] text-muted">{r.kind === "requirement" ? t("configurazione.requisitiQ.regola.guidaRequisito") : t("configurazione.requisitiQ.regola.guidaPrescrizione")}</p>
+            {r.kind === "catalog" && (
+              <div className="flex flex-wrap gap-3" data-testid="regola-catalogo">
+                <Field label={t("valutazioni.dossier.catalogo")}>
+                  <input className="field font-mono text-[12.5px]" value={r.catalog ?? ""} onChange={(e) => upd(i, (x) => (x.catalog = e.target.value), "cat")} />
+                </Field>
+                <Field label={t("valutazioni.dossier.baseline")}>
+                  <input className="field font-mono text-[12.5px]" value={(r.baselines ?? []).join(", ")} onChange={(e) => upd(i, (x) => (x.baselines = e.target.value.split(",").map((v) => v.trim()).filter(Boolean)), "bl")} />
+                </Field>
+                <Field label={t("valutazioni.dossier.voci")}>
+                  <input className="field font-mono text-[12.5px]" value={(r.items ?? []).join(", ")} onChange={(e) => upd(i, (x) => (x.items = e.target.value.split(",").map((v) => v.trim()).filter(Boolean)), "it")} />
+                </Field>
+              </div>
+            )}
+            {r.kind !== "catalog" && <p className="m-0 text-[12.5px] text-muted">{r.kind === "requirement" ? t("configurazione.requisitiQ.regola.guidaRequisito") : t("configurazione.requisitiQ.regola.guidaPrescrizione")}</p>}
             {r.kind === "requirement" && (
               <Field label={t("configurazione.requisitiQ.regola.titolo")}>
                 <input className="field" maxLength={140} placeholder={t("configurazione.requisitiQ.regola.titoloPlaceholder")} value={r.title ?? ""} onChange={(e) => upd(i, (x) => (x.title = e.target.value), "title")} />
               </Field>
             )}
+            {r.kind !== "catalog" && (<>
             <Field label={r.kind === "requirement" ? t("configurazione.qScoring.requisitoProposto") : t("configurazione.qScoring.prescrizioneProposta")}>
               <textarea className="field min-h-[64px]" value={r.text} onChange={(e) => upd(i, (x) => (x.text = e.target.value), "text")} />
             </Field>
             <Field label={t("configurazione.qScoring.categoriaFacoltativa")}>
               <input className="field md:max-w-[320px]" placeholder={t(r.kind === "requirement" ? "configurazione.qScoring.requisito" : "configurazione.qScoring.esPrivacy")} value={r.category ?? ""} onChange={(e) => upd(i, (x) => (x.category = e.target.value), "cat")} />
             </Field>
+            </>)}
             {r.kind === "requirement" && (
               <div className="flex flex-wrap gap-3">
                 <Field label={t("configurazione.requisitiQ.regola.metodo")}>

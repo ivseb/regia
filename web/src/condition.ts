@@ -205,6 +205,8 @@ export type Question = {
   help?: string;
   visible_when?: string;
   prefill?: string;
+  /** Dato del dossier a cui la domanda è legata (chiave del campo o «applicazione.…»). */
+  dossier?: string;
   options?: QOption[];
   multiline?: boolean;
   min?: number;
@@ -232,7 +234,11 @@ export type Derivation = {
   when: string;
   text: string;
   category?: string;
-  kind?: "prescription" | "requirement";
+  kind?: "prescription" | "requirement" | "catalog";
+  /** Solo per kind «catalog»: il catalogo, le baseline e le voci che le risposte accendono. */
+  catalog?: string;
+  baselines?: string[];
+  items?: string[];
   /** Solo per i requisiti: titolo, metodo di verifica e controllo (con metodo «evidence»). */
   title?: string;
   method?: "manual" | "evidence";

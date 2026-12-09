@@ -1599,6 +1599,17 @@ export type ReviewAISource = { kind: "answer" | "similar" | "page" | "fact" | "a
 export type ReviewAIConfidence = "alta" | "media" | "bassa" | "nessuna";
 /** Proposta dell'AI in attesa: la vede solo chi l'ha chiesta. value null = nessuna fonte. */
 export type ReviewAIProposal = { id: string; question: string; value: unknown; sources: ReviewAISource[]; reason: string; confidence: ReviewAIConfidence; created_at: string };
+export type ReviewDossierEntry = {
+  key: string;
+  name: string;
+  source: "project" | "work_package" | "request" | "impact" | "application" | "none";
+  ref?: { key: string; title?: string } | null;
+  value: unknown;
+  empty: boolean;
+  writable: boolean;
+  differs: boolean;
+  fill: boolean;
+};
 export type ReviewView = {
   review: {
     id: string;
@@ -1645,9 +1656,13 @@ export type ReviewView = {
   assignments: { section: string; member_id: string; name: string }[];
   prescriptions: ReviewPrescription[];
   requirement_proposals: ReviewRequirementProposal[];
+  catalog_proposals: { rule_key: string; catalog: string; baselines: string[]; items: string[] }[];
+  dossier: Record<string, ReviewDossierEntry>;
+  revisit: { at: string; reasons: { key: string; name: string; question: string; element: string; before: unknown; after: unknown; at: string }[] } | null;
   outcomes: ReviewOutcome[];
   attachments: { id: string; name: string; size: number }[];
   can: {
+    clear_revisit?: boolean;
     answer_all: boolean;
     sections: string[];
     assign: boolean;
