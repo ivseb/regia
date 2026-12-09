@@ -85,6 +85,9 @@ func dossierShapeProblem(q Question) string {
 }
 
 // dossierTypes sono i tipi d'elemento che portano i campi del dossier.
+// dossierKindOf: il nome con cui l'API chiama la fonte di un dato (project, work_package, request, impact).
+var dossierKindOf = map[string]string{ProjectType: "project", WorkPackageType: "work_package", RequestType: "request", ImpactType: "impact"}
+
 var dossierTypes = []string{ProjectType, WorkPackageType, RequestType, ImpactType}
 
 // optionFor trova l'opzione del campo che corrisponde a un'opzione della domanda (per valore o etichetta).
@@ -153,8 +156,9 @@ func (s *Service) dossierFieldsByType(ctx context.Context, tx pgx.Tx) (map[strin
 	out := map[string]map[string]engine.FieldChoice{}
 	for _, tk := range dossierTypes {
 		m, err := s.eng.FieldChoices(ctx, tx, tk)
-		if errors.Is(err, engine.ErrNotFound) {
-			continue
+		var ve *engine.ValidationError
+		if errors.Is(err, engine.ErrNotFound) || (errors.As(err, &ve) && ve.Code == "validation.not_found") {
+			continue // il tipo non c'è in questa organizzazione (modulo non attivo)
 		}
 		if err != nil {
 			return nil, err
@@ -218,7 +222,7 @@ func (s *Service) DossierFields(ctx context.Context, tx pgx.Tx, actor engine.Act
 			if len(types) == 0 {
 				continue
 			}
-			out = append(out, DossierField{Key: k, Name: c.Name, Source: tk, DataType: c.DataType, Multi: c.Multi, Options: c.Options, Types: types})
+			out = append(out, DossierField{Key: k, Name: c.Name, Source: dossierKindOf[tk], DataType: c.DataType, Multi: c.Multi, Options: c.Options, Types: types})
 		}
 	}
 	for _, a := range appData {
