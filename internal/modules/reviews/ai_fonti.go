@@ -254,6 +254,19 @@ func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ou
 		}
 		return nil
 	}
+	// Prima i fatti dell'applicazione: rispondono alle domande sull'applicazione (hosting, dati,
+	// criticità) e non devono restare fuori dal tetto perché la richiesta ha molti fatti suoi.
+	if appID != "" {
+		if app, err := s.eng.Get(ctx, tx, actor, appID); err == nil { // non si legge più: niente fatti suoi
+			af, err := s.eng.ElementFacts(ctx, tx, app)
+			if err != nil {
+				return err
+			}
+			if err := add(app.TypeKey, af, *out.App, ""); err != nil {
+				return err
+			}
+		}
+	}
 	rootType, subType, prefix := RequestType, ImpactType, "richiesta."
 	if onProject {
 		rootType, subType, prefix = ProjectType, WorkPackageType, "progetto."
@@ -262,24 +275,9 @@ func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ou
 		if err := add(subType, facts, *out.Impact, ""); err != nil {
 			return err
 		}
-		if err := add(rootType, facts, out.Request, prefix); err != nil {
-			return err
-		}
-	} else if err := add(rootType, facts, out.Request, ""); err != nil {
-		return err
+		return add(rootType, facts, out.Request, prefix)
 	}
-	if appID == "" {
-		return nil
-	}
-	app, err := s.eng.Get(ctx, tx, actor, appID)
-	if err != nil {
-		return nil // l'applicazione non si legge più: niente fatti suoi
-	}
-	af, err := s.eng.ElementFacts(ctx, tx, app)
-	if err != nil {
-		return err
-	}
-	return add(app.TypeKey, af, *out.App, "")
+	return add(rootType, facts, out.Request, "")
 }
 
 // similarApps sono le applicazioni con la stessa classificazione dei dati e la stessa criticità
