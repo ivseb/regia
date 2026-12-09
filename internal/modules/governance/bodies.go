@@ -26,6 +26,8 @@ type Service struct {
 	// composers e hooks: l'ordine del giorno composto e le reazioni alle decisioni per scopo (agenda.go).
 	composers []Composer
 	hooks     map[string][]DecisionHook
+	// milestones: la milestone «Esito <organo>» nel piano del progetto (booking.go), iniettata dal livello API.
+	milestones MilestoneFunc
 }
 
 func New(eng *engine.Service, ap *approval.Service) *Service {
@@ -35,6 +37,7 @@ func New(eng *engine.Service, ap *approval.Service) *Service {
 	if ap != nil {
 		ap.OnOpened(s.enrollOnOpen)
 	}
+	s.registerBookings()
 	return s
 }
 
@@ -103,6 +106,11 @@ type Body struct {
 	Archived         bool        `json:"archived"`
 	Members          []Member    `json:"members"` // membri diretti (modificabili)
 	Groups           []BodyGroup `json:"groups"`
+	// Bookable: l'organo pubblica finestre che si prenotano (agenda prenotabile, booking.go). SlotMinutes è lo
+	// spazio di una iniziativa dentro la finestra, OutcomeDays i giorni lavorativi proposti per promettere l'esito.
+	Bookable    bool `json:"bookable"`
+	SlotMinutes int  `json:"slot_minutes"`
+	OutcomeDays int  `json:"outcome_days"`
 	// Effective: membri effettivi, calcolati ora (diretti più gruppi); il quorum li usa.
 	Effective   []EffectiveMember `json:"effective"`
 	Pending     int               `json:"pending"` // richieste con un passo attivo assegnato all'organo
@@ -131,6 +139,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	rows, err := tx.Query(ctx, `
 		select b.id, b.name, b.kind, b.description, b.chair_id, c.display_name, b.secretary_id, sec.display_name,
 		       b.quorum, b.approval_limit_cents, b.inline_decision, b.auto_agenda, b.sample_size, b.archived, b.ratify_offsession,
+		       b.bookable, b.slot_minutes, b.outcome_days,
 		       (select count(distinct rq.element_id) from approval_step_assignees a
 		          join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		          join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
@@ -149,7 +158,8 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	for rows.Next() {
 		var b Body
 		if err := rows.Scan(&b.ID, &b.Name, &b.Kind, &b.Description, &b.ChairID, &b.Chair, &b.SecretaryID, &b.Secretary,
-			&b.Quorum, &b.ApprovalLimitCents, &b.InlineDecision, &b.AutoAgenda, &b.SampleSize, &b.Archived, &b.RatifyOffsession, &b.Pending, &b.NextMeeting); err != nil {
+			&b.Quorum, &b.ApprovalLimitCents, &b.InlineDecision, &b.AutoAgenda, &b.SampleSize, &b.Archived, &b.RatifyOffsession,
+			&b.Bookable, &b.SlotMinutes, &b.OutcomeDays, &b.Pending, &b.NextMeeting); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -274,6 +284,10 @@ type BodyInput struct {
 	RatifyOffsession *bool         `json:"ratify_offsession"`
 	Archived         bool          `json:"archived"`
 	Members          []MemberInput `json:"members"`
+	// Bookable, SlotMinutes e OutcomeDays: l'agenda prenotabile; assenti = invariati in modifica, «no», 30 e 10 alla creazione.
+	Bookable    *bool `json:"bookable"`
+	SlotMinutes *int  `json:"slot_minutes"`
+	OutcomeDays *int  `json:"outcome_days"`
 	// Groups sostituisce i gruppi dell'organo; assente = invariati.
 	Groups *[]GroupInput `json:"groups"`
 }
@@ -332,6 +346,12 @@ func (in *BodyInput) normalize() error {
 	in.Members = members
 	if in.SampleSize != nil && (*in.SampleSize < 0 || *in.SampleSize > 50) {
 		return engine.OutOfRange("sample_size", 0, 50, "il campione va da 0 a 50 elementi")
+	}
+	if in.SlotMinutes != nil && (*in.SlotMinutes < 5 || *in.SlotMinutes > 240) {
+		return engine.OutOfRange("slot_minutes", 5, 240, "lo spazio di una iniziativa va da 5 a 240 minuti")
+	}
+	if in.OutcomeDays != nil && (*in.OutcomeDays < 1 || *in.OutcomeDays > 120) {
+		return engine.OutOfRange("outcome_days", 1, 120, "i giorni per l'esito vanno da 1 a 120")
 	}
 	if in.Quorum != nil && *in.Quorum < 1 {
 		return engine.InvalidCode("validation.governance.quorum_min", "quorum", "il quorum è almeno 1")
@@ -417,7 +437,7 @@ func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.body.update", EntityType: "governance_body", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"kind": in.Kind, "members": len(in.Members), "quorum": in.Quorum, "archived": in.Archived, "inline_decision": in.InlineDecision}}); err != nil {
+		Payload: map[string]any{"kind": in.Kind, "members": len(in.Members), "quorum": in.Quorum, "archived": in.Archived, "inline_decision": in.InlineDecision, "bookable": in.Bookable}}); err != nil {
 		return nil, err
 	}
 	return s.body(ctx, tx, actor, id)
@@ -430,15 +450,17 @@ func (s *Service) writeBody(ctx context.Context, tx pgx.Tx, id string, in BodyIn
 		auto_agenda = coalesce($11, auto_agenda), sample_size = coalesce($12, sample_size),
 		ratify_offsession_from = case when $13::boolean is true and not ratify_offsession then now()
 		                              when $13::boolean is false then null else ratify_offsession_from end,
-		ratify_offsession = coalesce($13, ratify_offsession) where id = $1`
+		ratify_offsession = coalesce($13, ratify_offsession),
+		bookable = coalesce($14, bookable), slot_minutes = coalesce($15, slot_minutes), outcome_days = coalesce($16, outcome_days) where id = $1`
 	if create {
 		q = `insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision,
-				auto_agenda, sample_size, ratify_offsession, ratify_offsession_from)
+				auto_agenda, sample_size, ratify_offsession, ratify_offsession_from, bookable, slot_minutes, outcome_days)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, true), coalesce($11, false), coalesce($12, 0),
-				coalesce($13, false), case when $13::boolean is true then now() end)`
+				coalesce($13, false), case when $13::boolean is true then now() end, coalesce($14, false), coalesce($15, 30), coalesce($16, 10))`
 	}
 	if _, err := tx.Exec(ctx, q, id, in.Name, in.Kind, in.Description, in.ChairID, nullable(in.SecretaryID), in.Quorum,
-		in.ApprovalLimitCents, in.Archived, in.InlineDecision, in.AutoAgenda, in.SampleSize, in.RatifyOffsession); err != nil {
+		in.ApprovalLimitCents, in.Archived, in.InlineDecision, in.AutoAgenda, in.SampleSize, in.RatifyOffsession,
+		in.Bookable, in.SlotMinutes, in.OutcomeDays); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return engine.NotFound("chair_id", "", "presidente o segretario inesistente")
 		}

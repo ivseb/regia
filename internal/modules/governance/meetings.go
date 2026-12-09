@@ -629,6 +629,10 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 	}
+	// L'agenda prenotabile (booking.go): le prenotazioni seguono lo stato della seduta.
+	if err := s.bookingsOnStatus(ctx, tx, actor, m, to, reason); err != nil {
+		return nil, err
+	}
 	if to == Cancelled {
 		if err := s.agendaCancelled(ctx, tx, actor, m, reason); err != nil {
 			return nil, err
@@ -745,6 +749,9 @@ func (s *Service) RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if tag.RowsAffected() == 0 {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_missing", "element", map[string]any{"key": el.Key}, "%s non è all'ordine del giorno o è già stato deciso", el.Key)
+	}
+	if err := s.bookingRemoved(ctx, tx, actor, m, el.ID); err != nil { // un punto prenotato tolto annulla la prenotazione
+		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.item_remove", EntityType: "meeting", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID}}); err != nil {

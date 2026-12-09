@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
 	"regia/internal/modules/report"
 	"regia/internal/modules/reviews"
@@ -217,6 +218,8 @@ type todoCounts struct {
 
 	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
 	Conditions int `json:"conditions"`
+	// Agenda: date da promettere ed esiti da consegnare degli organi che presiedi (dafare_agenda.go).
+	Agenda int `json:"agenda"`
 }
 
 type todoResponse struct {
@@ -251,6 +254,8 @@ type todoResponse struct {
 
 	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
 	Conditions []approval.ConditionTodo `json:"conditions"`
+	// Agenda: l'agenda prenotabile degli organi (dafare_agenda.go).
+	Agenda []governance.BookingTodo `json:"agenda"`
 }
 
 func (s *Server) todoRoutes(mux *http.ServeMux) {
@@ -417,11 +422,14 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		return nil, err
 	}
 	smore = smore || cmore
+	if err := s.todoAgenda(ctx, tx, actor, out, full); err != nil {
+		return nil, err
+	}
 
 	c := &out.Counts
 	c.More = more || smore
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
-		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings
+		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings + c.Agenda
 	if full {
 		if out.NextMeeting, err = nextMeeting(ctx, tx, p.MemberID); err != nil {
 			return nil, err

@@ -185,6 +185,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Revisione degli accessi: scadenze, promemoria delle campagne, segnalazioni all'IdP verificate.
 	go apiSrv.Access().Run(ctx, 15*time.Minute, log)
 	go riskSvc.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
+	// Esiti promessi dagli organi (agenda prenotabile, ondata 5): sollecito il giorno prima e il giorno dopo.
+	go apiSrv.Governance().RunBookingReminders(ctx, rt.db, 15*time.Minute, log)
 	// Automazioni: regole dei processi a tempo e periodiche (docs/sviluppo/automazioni.md).
 	go eng.RunAutomations(ctx, rt.db, 15*time.Minute, log)
 	// Vulnerabilità governate: scadenze, eccezioni scadute ed escalation (piano, passo 21, fase 2).
