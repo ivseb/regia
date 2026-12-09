@@ -149,6 +149,35 @@ export type CycleBrief = {
   ends_on: string | null;
   counts: Counts;
   mine: number;
+  /** Tipo del ciclo (null = «senza tipo»: cicli importati o di prima) e progetto a cui appartiene. */
+  kind: CycleKind | null;
+  project: Ref | null;
+  acceptance_status: AcceptanceStatus;
+};
+export const CYCLE_KINDS = ["sistema", "integrazione", "accettazione", "regressione", "prestazioni", "sicurezza"] as const;
+export type CycleKind = (typeof CYCLE_KINDS)[number];
+export type AcceptanceStatus = "none" | "requested" | "signed" | "rejected";
+export type DefectLimits = { critical?: number; high?: number; medium?: number };
+/** Criteri di uscita: i campi assenti seguono i predefiniti del tipo. */
+export type ExitCriteria = {
+  min_executed_pct?: number;
+  max_failed?: number;
+  max_blocked?: number;
+  max_open_defects?: DefectLimits;
+  requirements_covered?: boolean;
+};
+export type ExitLine = { key: string; want: number; got: number; total: number; ok: boolean; items: string[]; text: string };
+export type ExitResult = { met: boolean; kind: string; criteria: ExitCriteria; lines: ExitLine[] };
+export type AcceptanceView = {
+  status: AcceptanceStatus;
+  signed_by: string | null;
+  signed_at: string | null;
+  note: string;
+  request_id: string | null;
+  can_request: boolean;
+  /** Perché non si può chiedere: imported, kind, project, requested, signed, empty, permission. */
+  why?: string;
+  step_id?: string;
 };
 export type CycleItem = {
   id: string;
@@ -174,6 +203,10 @@ export type CycleView = CycleBrief & {
   can: { edit: boolean; execute: boolean };
   /** Chi concede i ruoli dei test (amministratori), per chi non può eseguire o modificare il ciclo. */
   access_from?: string[];
+  exit?: ExitResult;
+  exit_criteria?: ExitCriteria;
+  acceptance?: AcceptanceView;
+  suggested_project?: Ref;
 };
 export type CycleInput = Partial<{
   name: string;
@@ -185,8 +218,39 @@ export type CycleInput = Partial<{
   ends_on: string;
   description: string;
   status: "open" | "closed";
+  /** «» toglie il tipo o il progetto. */
+  kind: CycleKind | "";
+  project: string;
+  exit_criteria: ExitCriteria;
 }>;
-export type CycleFilter = { application?: string; status?: string; mine?: boolean; q?: string };
+export type CycleFilter = { application?: string; status?: string; mine?: boolean; q?: string; kind?: string; project?: string };
+
+/** Ciò che si firma dal passo: il riepilogo del ciclo di accettazione o la versione di un documento controllato. */
+export type AcceptanceReview = {
+  cycle: CycleBrief;
+  project: Ref;
+  exit: ExitResult;
+  cases: { key: string; title: string; status: Outcome; defects: number }[];
+  defects: { key: string; summary: string; severity: string }[];
+  matrix: { rows: TraceRow[]; kinds: string[]; total: number; shown: number; uncovered: number };
+  status: AcceptanceStatus;
+  note: string;
+};
+export type PageToSign = { key: string; title: string; space: string; version: number; author: string; note: string; created_at: string; body: string; stage: string };
+export type StepSign = { kind: "test_acceptance"; review: AcceptanceReview } | { kind: "page"; page: PageToSign };
+
+export type TraceRow = {
+  business: Ref | null;
+  element: Ref;
+  type: string;
+  type_name: string;
+  state: string;
+  cases: { id: string; key: string; title: string; outcome: string }[];
+  outcomes: Record<string, string>;
+  open_defects: Ref[];
+  covered: boolean;
+};
+export type TraceMatrix = { project: Ref; kinds: string[]; rows: TraceRow[]; summary: { total: number; uncovered: number; with_defects: number } };
 
 export type StepStatus = "passed" | "failed" | "blocked" | "na" | "no_run";
 export type RunStep = { position: number; action: string; expected: string; data: string; status: StepStatus; actual: string; bug: Ref | null; executed_at: string | null };
@@ -265,6 +329,8 @@ export type TestSettings = {
   native: { cases: number; cycles: number };
   updated_at: string | null;
   can: Can;
+  /** Criteri di uscita in vigore per tipo di ciclo. */
+  exit_defaults?: Record<string, ExitCriteria>;
 };
 
 const qs = (f: Record<string, string | number | boolean | undefined>) => {
@@ -298,6 +364,11 @@ export const testingApi = {
   createCycle: (c: CycleInput) => call<CycleView>("POST", `${B}/cycles`, c),
   cycle: (id: string) => call<CycleView>("GET", `${B}/cycles/${q(id)}`),
   updateCycle: (id: string, c: CycleInput) => call<CycleView>("PUT", `${B}/cycles/${q(id)}`, c),
+  requestAcceptance: (id: string) => call<CycleView>("POST", `${B}/cycles/${q(id)}/acceptance`),
+  stepSign: (step: string) => call<StepSign>("GET", `/approvals/steps/${q(step)}/firma`),
+  traceability: (project: string, f: { uncovered?: boolean; defects?: boolean } = {}) =>
+    call<TraceMatrix>("GET", `/projects/${q(project)}/traceability${qs({ uncovered: f.uncovered, defects: f.defects })}`),
+  traceabilityCsv: (project: string) => `/api/v1/projects/${q(project)}/traceability.csv`,
   planCases: (id: string, p: { cases?: string[]; folder?: string; deep?: boolean; assignee?: string }) =>
     call<{ added: number; skipped: number }>("POST", `${B}/cycles/${q(id)}/items`, p),
   assignItem: (id: string, assignee: string) => call<void>("PUT", `${B}/items/${q(id)}`, { assignee }),
@@ -311,7 +382,7 @@ export const testingApi = {
   finishRun: (id: string, f: { status?: string; notes?: string } = {}) => call<RunView>("POST", `${B}/runs/${q(id)}/finish`, f),
   abortRun: (id: string) => call<void>("DELETE", `${B}/runs/${q(id)}`),
   settings: () => call<TestSettings>("GET", `${B}/settings`),
-  saveSettings: (p: { source?: TestSource; junit_space?: string }) => call<TestSettings>("PUT", `${B}/settings`, p),
+  saveSettings: (p: { source?: TestSource; junit_space?: string; exit_defaults?: Record<string, ExitCriteria> }) => call<TestSettings>("PUT", `${B}/settings`, p),
   setAppSource: (app: string, source: TestSource | "") => call<TestSettings>("PUT", `${B}/settings/applications/${q(app)}`, { source }),
   imports: () => call<{ items: ImportView[] }>("GET", `${B}/alm-imports`),
   importSources: () => call<{ items: ImportSource[] }>("GET", `${B}/alm-imports/sources`),

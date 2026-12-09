@@ -11,8 +11,11 @@ import { PageHeader, useMe } from "../../shell";
 import { Dialog } from "../work-ui";
 import { testingApi, type CycleBrief, type CycleInput } from "../../testingApi";
 import { CountsBar, OutcomeTag, RoleNote, TestNav } from "./ui";
+import { KindProjectFields, kindName } from "./Accettazione";
+import { CYCLE_KINDS } from "../../testingApi";
+import type { Key } from "../../i18n/core";
 
-export type CyclesSearch = { stato?: string; q?: string };
+export type CyclesSearch = { stato?: string; q?: string; tipo?: string };
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
 type Known = { change_known?: boolean };
 
@@ -24,7 +27,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const canExecute = perms.includes("*") || perms.includes("testing.execute");
   const status = search.stato ?? "open";
   const [text, setText] = useState(search.q ?? "");
-  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q }) });
+  const list = useQuery({ queryKey: ["testing", "cycles", status, search.q ?? "", search.tipo ?? ""], queryFn: () => testingApi.cycles({ status: status === "all" ? "" : status, q: search.q, kind: search.tipo }) });
   const mine = useQuery({ queryKey: ["testing", "mine"], queryFn: testingApi.mine });
   const [creating, setCreating] = useState(false);
   const go = (patch: Partial<CyclesSearch>) => nav({ to: "/test/cicli", search: (s: CyclesSearch) => ({ ...s, ...patch }), replace: true });
@@ -75,6 +78,18 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
               <option value="all">{t("testing.cycles.all")}</option>
             </Select>
           </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("test.kind.label")}</span>
+            <Select className="field" value={search.tipo ?? ""} onChange={(e) => go({ tipo: e.target.value || undefined })}>
+              <option value="">{t("test.kind.any")}</option>
+              {CYCLE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {t(`test.kind.${k}` as Key)}
+                </option>
+              ))}
+              <option value="none">{t("test.kind.none")}</option>
+            </Select>
+          </label>
           <form
             className="flex flex-1 flex-wrap items-end gap-2"
             onSubmit={(e) => {
@@ -118,6 +133,8 @@ function CycleRow({ c }: { c: CycleBrief }) {
             {c.name}
           </Link>
           {c.origin === "import" && <span className="border border-hair px-1 text-[10.5px] text-muted">{t("testing.origin.import")}</span>}
+          {c.kind && <span className="border border-hair px-1 text-[10.5px] text-muted" data-testid="ciclo-tipo">{kindName(t, c.kind)}</span>}
+          {c.acceptance_status === "signed" && <span className="border border-ok px-1 text-[10.5px] text-ok">{t("test.acc.status.signed")}</span>}
           {c.status === "closed" && c.origin !== "import" && <span className="border border-hair px-1 text-[10.5px] text-muted">{t("testing.cycles.closedTag")}</span>}
           {c.mine > 0 && <span className="text-[11.5px] text-accent">{t("testing.cycles.mine", { count: c.mine })}</span>}
         </span>
@@ -160,6 +177,8 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
     starts_on: cycle?.starts_on ?? "",
     ends_on: cycle?.ends_on ?? "",
     description: cycle?.description ?? "",
+    kind: cycle?.kind ?? "",
+    project: cycle?.project?.id ?? "",
   });
   const set = (k: keyof CycleInput, v: string) => setF((x) => ({ ...x, [k]: v }));
   // Il numero di change che Regia non conosce (G30): un refuso stacca i test da certificazione e gate.
@@ -206,6 +225,7 @@ export function CycleDialog({ cycle, onClose }: { cycle?: import("../../testingA
             onChange={(v) => set("application", v)}
           />
         </label>
+        <KindProjectFields f={f} set={set} cycle={cycle} />
         <div className="grid gap-3 md:grid-cols-2">
           {field("version", t("testing.cycle.version"), { maxLength: 200 })}
           {field("environment", t("testing.cycle.environment"), { maxLength: 120 })}

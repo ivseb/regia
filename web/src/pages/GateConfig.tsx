@@ -49,7 +49,7 @@ const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
 
 /** Giorni della settimana abbreviati nella lingua corrente (lunedì = 1). */
 const dayNames = () => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)));
-const KINDS: RuleKind[] = ["requirements", "vulnerabilities", "change_approved", "checks", "tests", "code_quality", "window", "condition"];
+const KINDS: RuleKind[] = ["requirements", "vulnerabilities", "change_approved", "checks", "tests", "code_quality", "acceptance", "window", "condition"];
 
 const asNum = (v: unknown, d: number) => (typeof v === "number" ? v : d);
 const asStr = (v: unknown, d = "") => (typeof v === "string" ? v : d);

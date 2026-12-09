@@ -45,9 +45,15 @@ export function DaDecidereHome() {
               <span className="text-[13px] text-muted">{i.stage}</span>
               {i.amount_cents != null && <span className="text-[13px] tabular">{t("portale.decisioni.home.amount", { amount: moneyExact(i.amount_cents) })}</span>}
             </span>
-            <Link to="/portale/richieste/$key" params={{ key: i.element_key }} className="btn btn-primary touch-44 no-underline" aria-label={t("portale.decisioni.home.openNamed", { title: i.title })}>
-              {t("portale.decisioni.home.open")}
-            </Link>
+            {i.approval_subject === "test_acceptance" || i.element_type === "page" ? (
+              <Link to="/portale/firma/$step" params={{ step: i.step_id }} className="btn btn-primary touch-44 no-underline" aria-label={t("portale.decisioni.home.openNamed", { title: i.title })}>
+                {t("portale.decisioni.home.open")}
+              </Link>
+            ) : (
+              <Link to="/portale/richieste/$key" params={{ key: i.element_key }} className="btn btn-primary touch-44 no-underline" aria-label={t("portale.decisioni.home.openNamed", { title: i.title })}>
+                {t("portale.decisioni.home.open")}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

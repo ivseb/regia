@@ -720,6 +720,15 @@ export const portalRequestRoute = createRoute({
     return <PortalRequestPage key={key} refKey={key} justSent={inviata} />;
   },
 });
+const PortalFirma = lazyRouteComponent(() => import("./pages/PortalFirma"), "PortalFirma");
+export const portalFirmaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portale/firma/$step",
+  component: function PortalFirmaRoute() {
+    const { step } = portalFirmaRoute.useParams();
+    return <PortalFirma key={step} step={step} />;
+  },
+});
 const progressConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avanzamento", component: ProgressConfig });
 // Fornitori delegati (internal/api/fornitori.go): gestione in Configurazione (?sel=<id> o «nuovo») e
 // portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portale.tsx).
@@ -769,7 +778,7 @@ const modificheRoute = createRoute({ getParentRoute: () => rootRoute, path: "/co
 const modificaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modifiche/$id", component: ModificaPage });
 const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/AvvisiOrg"), "AvvisiOrganizzazione");
 const avvisiOrgRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/avvisi", component: AvvisiOrganizzazione });
-const progressRoutes = [modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, progressConfigRoute, portalCatalogConfigRoute];
+const progressRoutes = [modificheRoute, modificaRoute, avvisiOrgRoute, chiApprovaPageRoute, dashboardRoute, portalRoute, portalNewRoute, portalRequestRoute, portalFirmaRoute, progressConfigRoute, portalCatalogConfigRoute];
 // Persone e accessi, Registro di audit, Webhook (piano, passo 15) e pagine pubbliche dei
 // link monouso (invito, password). Si caricano alla prima visita.
 const AdminPage = lazyRouteComponent(() => import("./pages/Admin"), "AdminPage");
@@ -1176,7 +1185,7 @@ const RunPageTM = lazy(() => import("./pages/test/RunPage").then((m) => ({ defau
 const testCyclesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test/cicli",
-  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string } => ({ stato: str(s.stato), q: str(s.q) }),
+  validateSearch: (s: Record<string, unknown>): { stato?: string; q?: string; tipo?: string } => ({ stato: str(s.stato), q: str(s.q), tipo: str(s.tipo) }),
   component: function TestCyclesRoute() {
     const search = testCyclesRoute.useSearch();
     return (

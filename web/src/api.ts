@@ -349,6 +349,8 @@ export type InboxItem = {
   inline_decision: boolean;
   /** «stage_gate», «budget», … o «timesheet»: una settimana di timesheet non ha elemento (element_key vuoto). */
   approval_subject: string;
+  /** Tipo dell'elemento del passo («project», «page»…): serve a scegliere dove si firma. */
+  element_type?: string;
   timesheet_member: string | null;
   timesheet_week: string | null;
   /** Nome di chi sostituisci, se il passo arriva solo per sostituzione. */

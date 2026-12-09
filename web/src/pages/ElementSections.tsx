@@ -420,6 +420,10 @@ export function describe(
       return added?.comment
         ? h("stateComment", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added.comment) })
         : h("state", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?") });
+    case "test":
+      if (field === "acceptance_decayed")
+        return added?.case ? t("test.storia.acceptance_decayed", { case: s(added.case), cycle: s(added?.cycle ?? "") }) : t("test.storia.acceptance_decayed_none", { cycle: s(added?.cycle ?? "") });
+      return t(`test.storia.${field}` as Key, { cycle: s(added?.cycle ?? "") });
     case "confidential":
       return t(("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key);
     case "stakeholder":
