@@ -91,6 +91,29 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await expect(politica).toBeVisible();
 });
 
+test("processo: una regola può avere una condizione («Solo se…»), scritta con le frasi, e si scarta", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/processi/demand_standard");
+  await page.getByRole("tab", { name: "Chi approva" }).click();
+  const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+  // In sola lettura nessun costruttore di condizioni.
+  await expect(politica.getByTestId("chi-approva-condizione")).toHaveCount(0);
+  await politica.getByRole("button", { name: "Modifica" }).click();
+  await politica.getByRole("button", { name: "Aggiungi una condizione alla regola 1" }).click();
+  const cond = politica.getByTestId("chi-approva-condizione");
+  await expect(cond).toContainText("Solo se (regola 1)");
+  await cond.getByRole("button", { name: "Aggiungi una riga" }).click();
+  await expect(cond.getByRole("combobox", { name: "Dato" })).toBeVisible();
+  // Condizione ancora da scrivere: non si pubblica, e lo dice.
+  const cambia = politica.getByTestId("chi-approva-cambia");
+  await expect(cambia).toContainText("Scrivi la condizione della regola, oppure toglila.");
+  await expect(cambia.getByRole("button", { name: "Pubblica" })).toBeDisabled();
+  await expectNoHorizontalScroll(page);
+  // Si toglie la condizione e non resta niente da pubblicare.
+  await cond.getByRole("button", { name: "Togli la condizione dalla regola 1" }).click();
+  await expect(politica.getByTestId("chi-approva-condizione")).toHaveCount(0);
+});
+
 test("chi non gestisce l'area vede chi approva in sola lettura", async ({ page }) => {
   await login(page, "dm");
   await page.goto("/rischi?tab=configurazione");
@@ -131,5 +154,19 @@ test.describe("telefono", () => {
     const aggiungi = budget.getByRole("button", { name: "Aggiungi una soglia" });
     const r = await aggiungi.boundingBox();
     expect(r?.height ?? 0, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);
+  });
+
+  test("375 px: la condizione di una regola sta nello schermo", async ({ page }) => {
+    await login(page, "admin");
+    await page.goto("/processi/demand_standard");
+    await page.getByRole("tab", { name: "Chi approva" }).click();
+    const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
+    await politica.getByRole("button", { name: "Modifica" }).click();
+    const aggiungi = politica.getByRole("button", { name: "Aggiungi una condizione alla regola 1" });
+    expect((await aggiungi.boundingBox())?.height ?? 0, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);
+    await aggiungi.click();
+    await politica.getByTestId("chi-approva-condizione").getByRole("button", { name: "Aggiungi una riga" }).click();
+    await expect(politica.getByTestId("chi-approva-condizione").getByRole("combobox", { name: "Dato" })).toBeVisible();
+    await expectNoHorizontalScroll(page);
   });
 });

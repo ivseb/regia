@@ -19,7 +19,7 @@ test("l'impostazione «Budget e richiesta si approvano» si vede e si salva", as
   const campo = page.getByRole("combobox", { name: "Budget e richiesta si approvano" });
   await expect(campo).toBeVisible();
   await expect(campo).toContainText("Insieme");
-  await expect(page.getByText("chi approva il budget approva anche la richiesta, una volta sola", { exact: false })).toBeVisible();
+  await expect(page.getByText("chi ha già approvato il budget non approva di nuovo la richiesta", { exact: false })).toBeVisible();
   await campo.scrollIntoViewIfNeeded();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("catena-1400.png"), fullPage: false });

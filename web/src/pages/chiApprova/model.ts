@@ -15,6 +15,8 @@ export type Fmt = {
   levels?: Level[];
   /** Le soglie della bozza: la soglia «tutto il resto» si legge «Oltre <il limite più alto>». */
   context?: Rule[];
+  /** La condizione libera di una regola a parole («Se Dimensione è grande»); senza, si legge com'è scritta. */
+  ifText?: (src: string) => string;
 };
 
 /** I confini della soglia sulla dimensione della politica (importo o rischio). */
@@ -22,8 +24,19 @@ export function boundsOf(w: When, kind: Thresholds): { lte?: number; gt?: number
   return kind === "risk" ? { lte: w.risk_lte, gt: w.risk_gt } : { lte: w.amount_lte, gt: w.amount_gt };
 }
 
-export function isCatchAll(w: When): boolean {
+/** Senza soglie né driver (la condizione libera si guarda a parte: vedi hasIf). */
+export function isBare(w: When): boolean {
   return w.amount_lte == null && w.amount_gt == null && w.risk_lte == null && w.risk_gt == null && !w.driver;
+}
+
+/** La regola ha una condizione libera (anche ancora da scrivere). */
+export function hasIf(w: When): boolean {
+  return w.if !== undefined;
+}
+
+/** Vale per tutti i casi: nessuna soglia, nessun driver, nessuna condizione libera. */
+export function isCatchAll(w: When): boolean {
+  return isBare(w) && !hasIf(w);
 }
 
 /** Il valore di un confine come si legge: importo, livello di rischio o punteggio. */
@@ -38,15 +51,17 @@ export function boundText(v: number, f: Fmt): string {
 /** Etichetta di una condizione presa da sola (anteprima): «Fino a 50.000 €», «In tutti gli altri casi». */
 export function whenText(w: When, f: Fmt): string {
   const { lte, gt } = boundsOf(w, f.kind);
+  const cond = w.if?.trim() ? (f.ifText ? f.ifText(w.if) : w.if) : "";
   let s: string;
   if (lte != null && gt != null) s = f.say("chi.approva.soglia.tra", { da: boundText(gt, f), a: boundText(lte, f) });
   else if (lte != null) s = f.say("chi.approva.soglia.fino", { v: boundText(lte, f) });
   else if (gt != null) s = f.say("chi.approva.soglia.oltre", { v: boundText(gt, f) });
+  else if (hasIf(w) && !w.driver) s = "";
   else {
     const tops = (f.context ?? []).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
     s = tops.length > 0 && !w.driver ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) }) : f.say("chi.approva.soglia.altrimenti");
   }
-  return w.driver ? `${s} · ${f.say("chi.approva.soglia.driver", { driver: w.driver })}` : s;
+  return [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ");
 }
 
 /**
@@ -178,7 +193,7 @@ export function euroInput(cents: number | undefined): string {
 /** Passi senza approvatori vuoti (un approvatore senza scelta si scarta, poi i passi vuoti). */
 export function cleanRules(rules: Rule[]): Rule[] {
   return rules.map((r) => ({
-    when: r.when,
+    when: r.when.if !== undefined && r.when.if.trim() === "" ? omitIf(r.when) : r.when,
     steps: r.steps
       .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.member ?? "").trim() !== "") }))
       .filter((s) => s.approvers.length > 0),
@@ -197,4 +212,27 @@ export function uniqueRoleNames<R extends { key: string; name: string }>(roles: 
   }
   const keep = new Set(chosen.values());
   return roles.filter((r) => keep.has(r));
+}
+
+function omitIf(w: When): When {
+  const { if: _unused, ...rest } = w;
+  return rest;
+}
+
+/** Una regola con una condizione libera ancora vuota: la bozza non è completa. */
+export function hasEmptyIf(rules: Rule[]): boolean {
+  return rules.some((r) => r.when.if !== undefined && r.when.if.trim() === "");
+}
+
+/**
+ * Una regola per un caso particolare (condizione libera), messa prima dell'ultima: dove non ci sono soglie
+ * (cancelli di fase) le regole con condizione vengono prima e l'ultima vale per tutto il resto. I passi si
+ * copiano dall'ultima regola, così si parte da qualcosa di sensato.
+ */
+export function addConditionRule(rules: Rule[]): Rule[] {
+  const out = copyRules(rules);
+  const last = out.at(-1);
+  const steps = last ? copyRules([last])[0].steps : [{ approvers: [{ role: "" }] }];
+  out.splice(Math.max(out.length - 1, 0), 0, { when: { if: "" }, steps });
+  return out;
 }

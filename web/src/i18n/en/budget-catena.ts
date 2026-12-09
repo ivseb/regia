@@ -5,5 +5,5 @@ export default {
   "budget.catena.label": "Budget and request are approved",
   "budget.catena.together": "Together",
   "budget.catena.separate": "Separately",
-  "budget.catena.help": "Together: whoever approves the budget also approves the request, only once. Separately: two distinct approvals.",
+  "budget.catena.help": "Together: whoever already approved the budget does not approve the request again; anyone who did not (for example the committee) still decides. Separately: two distinct approvals.",
 } satisfies Translation<typeof it>;

@@ -433,6 +433,11 @@ export function describe(
         return added?.to
           ? t("ritiro.historyBack", { stage: s(added?.stage ?? ""), to: s(added.to), reason: s(added?.reason ?? "") })
           : t("ritiro.history", { stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
+      if (field === "together_partial")
+        return t("lavoro.insiemeParziale.storia", {
+          covered: ((added?.covered as unknown[]) ?? []).map(s).join(", "),
+          remaining: ((added?.remaining as unknown[]) ?? []).map(s).join(", "),
+        });
       if (field === "reminded") return t("sollecito.history", { stage: s(added?.stage ?? "") });
       if (field === "overdue") return t("sollecito.historyOverdue", { stage: s(added?.stage ?? "") });
       if (field === "reassigned") return h("approvalReassigned", { from: s(added?.from ?? "?"), to: s(added?.to ?? "?"), reason: s(added?.reason ?? "") });

@@ -21,6 +21,7 @@ Ogni iter di approvazione dice **chi deve approvare, in che ordine e oltre quali
 - **Lo gestisce**: chi può modificarlo. Per il budget chi gestisce la finanza, per i rischi il risk manager, per le vulnerabilità e i gate chi cura l'architettura, per i processi chi amministra i processi; i documenti controllati solo chi amministra l'organizzazione, che può sempre tutto. Gli altri vedono le stesse regole in **sola lettura**.
 - **La tabella delle soglie**: ogni riga è una soglia, per esempio «Fino a 50.000 €», «Fino a 250.000 €», «Oltre 250.000 €». Vale **la prima riga che corrisponde**: per una richiesta da 100.000 € vale «Fino a 250.000 €». Per rischi, deroghe e vulnerabilità la soglia è il livello di rischio o la gravità, non l'importo. Dove non servono soglie c'è una sola riga, «Sempre».
 - **Chi approva, in ordine**: i passi uno dopo l'altro, per esempio «Sponsor → PMO → Comitato investimenti». Il passo dopo parte solo quando quello prima ha approvato. In un passo possono esserci più approvatori insieme («PMO e Finanza»): approvano tutti.
+- **Solo se…**: una regola può avere anche una **condizione** sui dati dell'elemento, scritta con le stesse frasi delle regole dei processi: «Dimensione è grande», «Metodologia non è correttivo», più condizioni insieme. Serve per esempio al cancello di fase di un progetto: «se la dimensione è grande approva anche la Design Authority», mentre un progetto piccolo chiede solo lo sponsor. La condizione si **combina** con le soglie (tutte devono essere vere). Dove non ci sono soglie (come nel cancello di fase) le regole con condizione stanno prima e l'ultima vale per tutto il resto: «In tutti gli altri casi».
 - Ogni approvatore è **una persona precisa**, **un ruolo** sull'elemento (lo sponsor di quella richiesta, il responsabile di quell'applicazione) oppure **un organo di governo** (il comitato investimenti).
 - Per il budget e i trasferimenti una riga può dire «Nessuna approvazione»: sotto quella soglia non serve nessuno.
 - Per i processi, sotto la tabella c'è cosa succede dopo la decisione: «Se approvata passa in «Pianificazione»», «Se respinta passa in «Respinta»», «Se rinviata passa in «Prioritizzazione»».
@@ -29,11 +30,13 @@ Ogni iter di approvazione dice **chi deve approvare, in che ordine e oltre quali
 
 1. Premi **Modifica**. Si aprono i menu.
 2. Cambia chi approva in ogni passo, **Aggiungi chi approva dopo** per un passo in più, **Aggiungi chi approva insieme** per un approvatore in parallelo, **Togli** per toglierlo.
-3. **Aggiungi una soglia** inserisce una riga prima di «Oltre», con gli stessi passi dell'ultima: cambi l'importo e chi approva. **Togli** accanto alla soglia la elimina.
+3. **Aggiungi una condizione alla regola** apre il costruttore di condizioni sotto la riga; **Aggiungi una regola per un caso particolare** (dove non ci sono soglie) mette una regola con condizione prima dell'ultima, con gli stessi passi da cambiare. **Togli la condizione** la elimina. **Aggiungi una soglia** inserisce una riga prima di «Oltre», con gli stessi passi dell'ultima: cambi l'importo e chi approva. **Togli** accanto alla soglia la elimina.
 4. Sotto compare **Cosa cambia se pubblichi**: le differenze scritte in frasi. Se ci sono approvazioni già aperte, lo dice: **restano con le regole di prima**, le nuove regole valgono per quelle che si aprono da quando pubblichi.
 5. **Pubblica** rende effettive le modifiche; **Scarta le modifiche** torna alle regole in vigore.
 
 Regia ti ferma se qualcosa non torna: un passo senza nessuno, una soglia che non scatterebbe mai perché quelle prima coprono già i suoi valori (le soglie vanno in ordine crescente), l'ultima soglia che non copre «tutto il resto», un ruolo o un organo che non esiste più, una persona non più attiva, una fase che non c'è nel processo.
+
+Per le regole con condizione Regia controlla che la condizione sia scritta bene, che l'ultima regola valga per tutto il resto (senza condizione) e che nessuna regola senza condizione venga prima di una con condizione, perché quella dopo non scatterebbe mai. Una regola con condizione non conta come copertura delle soglie: serve comunque una regola finale per tutto il resto. Le condizioni si scrivono dove la politica vale per un tipo di elemento solo (per esempio il cancello di fase dei progetti, che guarda i dati del progetto).
 
 Se qualcun altro ha pubblicato mentre lavoravi, Regia non sovrascrive: ricarica la pagina e rifai la modifica.
 
@@ -44,6 +47,12 @@ Ogni pubblicazione crea una versione nuova. **Versioni precedenti** mostra chi h
 ### Opzioni avanzate
 
 Per chi deve incollare molte regole, **Opzioni avanzate** (chiuso) mostra i passi come testo: passi separati da «→», approvatori dello stesso passo da «+», «organo:<tipo>» per un organo e «membro:<id>» per una persona.
+
+## Budget e richiesta: una catena sola, nessuno saltato in silenzio
+
+Con l'impostazione **Insieme** (nelle regole del budget), chi ha approvato il budget non deve approvare di nuovo la richiesta dello stesso elemento. Regia però confronta gli approvatori: salta **solo i passi di chi ha già approvato il budget** (stesso ruolo, stesso organo di governo o stessa persona), e li segna «Approvata insieme al budget…». Gli altri passi restano da decidere e la richiesta li aspetta.
+
+Un esempio: il budget da 10.000 € lo approva lo sponsor; la richiesta chiede sponsor e comitato investimenti. Quando la richiesta entra in approvazione lo sponsor è coperto, ma il comitato deve ancora decidere. Nella cronologia dell'elemento e nel registro compare «l'approvazione del budget ha coperto Sponsor; la richiesta aspetta ancora Comitato investimenti». Se invece la richiesta chiedeva solo lo sponsor, si chiude da sola come prima. Vale nei due versi: anche se la richiesta era già in attesa quando il budget viene approvato.
 
 ## Sostituti
 

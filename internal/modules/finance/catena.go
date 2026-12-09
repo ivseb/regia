@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 )
 
 // Una catena sola per budget e richiesta (G13).
@@ -18,6 +19,10 @@ import (
 //     catena, l'approvazione si chiude subito (togetherNote, registrata nel motore con Together);
 //   - se la richiesta è già in attesa quando il budget viene approvato, si chiude allo stesso modo
 //     (closeTogether, da closeBudget).
+//
+// Nessuno viene saltato in silenzio: si salta solo il passo il cui approvatore (stesso ruolo, stesso organo o
+// stessa persona) ha già approvato il budget; gli altri passi restano da decidere e la richiesta li aspetta,
+// con una nota nella cronologia e nel registro («approval.together_partial») che dice chi è coperto e chi resta.
 //
 // Per prudenza vale solo se la catena del budget ha avuto almeno una decisione di approvazione di una persona:
 // un budget approvato senza passi (nessuna politica, regola senza passi) non copre la richiesta. Una revisione
@@ -30,30 +35,30 @@ const (
 
 // togetherNote: la nota «Approvata insieme al budget…» se la richiesta dell'elemento si approva già con il
 // budget; vuota altrimenti.
-func (s *Service) togetherNote(ctx context.Context, tx pgx.Tx, el *engine.Element) (string, error) {
+func (s *Service) togetherNote(ctx context.Context, tx pgx.Tx, el *engine.Element) (approval.Together, error) {
 	if el.TypeKey != requestType {
-		return "", nil
+		return approval.Together{}, nil
 	}
 	st, err := GetBudgetSettings(ctx, tx)
 	if err != nil || st.ApprovalMode != ApprovalTogether {
-		return "", err
+		return approval.Together{}, err
 	}
-	var fy string
+	var fy, reqID string
 	var version int
 	var at *time.Time
-	err = tx.QueryRow(ctx, `select fy.name, b.version, b.approved_at
+	err = tx.QueryRow(ctx, `select fy.name, b.version, b.approved_at, b.approval_request_id::text
 		from budgets b join fiscal_years fy on fy.tenant_id = b.tenant_id and fy.id = b.fiscal_year_id
 		where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'
 		  and exists (select 1 from approval_steps st where st.request_id = b.approval_request_id
 		              and st.decision in ('approved', 'approved_with_conditions'))
-		order by b.approved_at desc nulls last limit 1`, el.ID).Scan(&fy, &version, &at)
+		order by b.approved_at desc nulls last limit 1`, el.ID).Scan(&fy, &version, &at, &reqID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return approval.Together{}, nil
 	}
 	if err != nil {
-		return "", err
+		return approval.Together{}, err
 	}
-	return togetherText(fy, version, at), nil
+	return approval.Together{Note: togetherText(fy, version, at), RequestID: reqID}, nil
 }
 
 func togetherText(fy string, version int, at *time.Time) string {
@@ -70,20 +75,20 @@ func (s *Service) closeTogether(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil || st.ApprovalMode != ApprovalTogether {
 		return err
 	}
-	var elementID, fy string
+	var elementID, fy, srcID string
 	var version int
 	var at *time.Time
 	var human bool
-	if err := tx.QueryRow(ctx, `select b.element_id::text, fy.name, b.version, b.approved_at,
+	if err := tx.QueryRow(ctx, `select b.element_id::text, b.approval_request_id::text, fy.name, b.version, b.approved_at,
 			b.kind <> 'forecast' and (select et.key from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id where e.id = b.element_id) = $2 and exists (
 			select 1 from approval_steps st where st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions'))
 		from budgets b join fiscal_years fy on fy.tenant_id = b.tenant_id and fy.id = b.fiscal_year_id where b.id = $1`, budgetID, requestType).
-		Scan(&elementID, &fy, &version, &at, &human); err != nil {
+		Scan(&elementID, &srcID, &fy, &version, &at, &human); err != nil {
 		return err
 	}
 	if !human {
 		return nil
 	}
-	_, err = s.ap.CloseTogether(ctx, tx, actor, elementID, togetherText(fy, version, at))
+	_, err = s.ap.CloseTogether(ctx, tx, actor, elementID, srcID, togetherText(fy, version, at))
 	return err
 }

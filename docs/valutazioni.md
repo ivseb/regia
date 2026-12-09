@@ -23,6 +23,7 @@ Serve a chi nel demand decide solo cosa fare e se c'è budget, e rimanda le valu
   - **parere compliance e DORA del progetto**, se l'applicazione sostiene una funzione critica. Il parere è uno per progetto, non è obbligatorio.
 - Un work package non passa «In corso» finché le sue valutazioni obbligatorie sono aperte o una ha esito non favorevole.
 - Il progetto non passa «In esecuzione» finché sono aperte le valutazioni obbligatorie del progetto o di uno qualunque dei suoi work package.
+- Le regole di apertura del work package vedono anche i **dati del suo progetto**, con il prefisso «progetto.»: per esempio «Progetto · Metodologia» (`progetto.metodologia`) o «Progetto · Dimensione» (`progetto.dimensione`), i campi che il tuo progetto ha. Così una regola può dire «apri la design review solo se il progetto non è correttivo» (`-progetto.metodologia: correttivo`) e una manutenzione correttiva non apre le stesse valutazioni di un progetto grande. L'editor del processo li propone tra i dati del work package; «progetto» da solo resta il titolo del progetto.
 
 Le valutazioni si vedono nella scheda **Valutazioni** del progetto, con quelle di tutti i work package, e in quella di ogni work package. Da lì si apre anche una valutazione a mano.
 

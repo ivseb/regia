@@ -27,6 +27,7 @@ package projects
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"slices"
 
@@ -144,6 +145,8 @@ func describe(eng *engine.Service) {
 		engine.FactInfo{Key: "fase", Name: "Fase del piano", Kind: "text"},
 		engine.FactInfo{Key: "avanzamento_piano", Name: "Avanzamento nel piano (%)", Kind: "number", Example: "100"},
 	)
+	// I campi del progetto padre: «progetto.dimensione», «progetto.metodologia»… (fatti_padre.go del motore).
+	eng.DescribeParentFacts(TypeWorkPackage, TypeProject, "progetto", "Progetto")
 	eng.DescribeFacts(TypeProject,
 		engine.FactInfo{Key: "modello", Name: "Modello di progetto", Kind: "text", Values: Templates, Example: "mixed"},
 		engine.FactInfo{Key: "avanzamento", Name: "Avanzamento del progetto (%)", Kind: "number", Example: "100"},
@@ -268,17 +271,29 @@ func installed(ctx context.Context, tx pgx.Tx) (bool, error) {
 func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	var mode, project string
 	var team, phase, supplier *string
-	err := tx.QueryRow(ctx, `select x.delivery_mode, p.title, t.name, ph.name, sp.title
+	var projectType string
+	var projectFields []byte
+	err := tx.QueryRow(ctx, `select x.delivery_mode, p.title, t.name, ph.name, sp.title, p.type_id::text, p.fields
 		from ext_work_package x
 		join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
 		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		left join plan_phases ph on ph.tenant_id = x.tenant_id and ph.id = x.phase_id
 		left join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = x.tenant_id and sp.id = x.supplier_id
-		where x.element_id = $1`, el.ID).Scan(&mode, &project, &team, &phase, &supplier)
+		where x.element_id = $1`, el.ID).Scan(&mode, &project, &team, &phase, &supplier, &projectType, &projectFields)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	// I campi del progetto padre come fatti «progetto.<campo>» (progetto resta il titolo).
+	var pf map[string]any
+	if len(projectFields) > 0 {
+		if err := json.Unmarshal(projectFields, &pf); err != nil {
+			return err
+		}
+	}
+	if err := engine.PrefixedFieldFacts(ctx, tx, projectType, pf, "progetto", f); err != nil {
 		return err
 	}
 	f.Set("modo_consegna", mode)

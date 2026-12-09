@@ -2,8 +2,8 @@
 // docs/sviluppo/chi-approva.md).
 import { call } from "./api";
 
-/** Condizione di una soglia. Importi in centesimi; il rischio è un punteggio. */
-export type When = { amount_lte?: number; amount_gt?: number; driver?: string; risk_lte?: number; risk_gt?: number };
+/** Condizione di una regola. Importi in centesimi; il rischio è un punteggio; `if` è la condizione libera sui dati dell'elemento. */
+export type When = { amount_lte?: number; amount_gt?: number; driver?: string; risk_lte?: number; risk_gt?: number; if?: string };
 /** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo) o persona precisa. */
 export type Approver = { role?: string; body?: string; member?: string };
 /** Gli approvatori di un passo decidono insieme; i passi vanno uno dopo l'altro. */
@@ -36,6 +36,8 @@ export type PolicySummary = {
   area: Area;
   processes: { key: string; name: string; phase: string }[];
   thresholds: Thresholds;
+  /** Tipo i cui dati si usano nella condizione libera; vuoto = la condizione libera qui non si scrive. */
+  fact_type?: string;
   needs_steps: boolean;
   has_outcomes: boolean;
   version: number;

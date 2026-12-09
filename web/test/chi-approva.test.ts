@@ -2,7 +2,7 @@
 // (web/src/pages/chiApprova/model.ts). `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addThreshold, changeText, parseEuro, setBound, stepsLine, thresholdLabel, uniqueRoleNames, type Fmt } from "../src/pages/chiApprova/model.ts";
+import { addConditionRule, addThreshold, cleanRules, hasEmptyIf, changeText, parseEuro, setBound, stepsLine, thresholdLabel, uniqueRoleNames, type Fmt } from "../src/pages/chiApprova/model.ts";
 import type { Rule } from "../src/chiApprovaApi.ts";
 
 // Al posto del catalogo: la chiave con i parametri, così il test vede cosa si chiede.
@@ -71,4 +71,19 @@ test("ruoli con lo stesso nome: uno solo nel selettore, quello già scelto se c'
   ];
   assert.deepEqual(uniqueRoleNames(roles).map((r) => r.key), ["compliance", "sponsor"]);
   assert.deepEqual(uniqueRoleNames(roles, "grc_reviewer").map((r) => r.key), ["sponsor", "grc_reviewer"]);
+});
+
+test("regole con condizione libera: a parole, prima dell'ultima, vuota = bozza incompleta", () => {
+  const rules: Rule[] = [{ when: {}, steps: [{ approvers: [{ role: "sponsor" }] }] }];
+  const out = addConditionRule(rules);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].when.if, "");
+  assert.deepEqual(out[0].steps, rules[0].steps);
+  assert.equal(hasEmptyIf(out), true);
+  // Una condizione vuota non parte verso il server.
+  assert.equal(cleanRules(out)[0].when.if, undefined);
+  const f: Fmt = { say: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), money: (c) => String(c), kind: "none", ifText: (s) => `Se ${s}` };
+  const filled: Rule[] = [{ when: { if: "dimensione: grande" }, steps: [] }, out[1]];
+  assert.equal(thresholdLabel(filled, 0, f), "Se dimensione: grande");
+  assert.equal(thresholdLabel(filled, 1, f), "chi.approva.soglia.altrimenti");
 });

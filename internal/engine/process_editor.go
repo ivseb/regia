@@ -76,7 +76,8 @@ type editorRegistry struct {
 	modFacts map[string][]FactInfo // per modulo, per i tipi senza fatti propri
 	actions  []ActionSchema
 	starters []Bundle
-	dates    map[string][]DateSource // date dei moduli per gli eventi «at:», per chiave del tipo
+	dates    map[string][]DateSource  // date dei moduli per gli eventi «at:», per chiave del tipo
+	parents  map[string][]parentFacts // campi di un altro elemento offerti come fatti con prefisso (fatti_padre.go)
 }
 
 // DescribeFacts dà nome, tipo e valori suggeriti ai fatti che un modulo fornisce per un
@@ -381,16 +382,18 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		return nil, "", err
 	}
 	for _, d := range defs {
-		f := FactInfo{Key: strings.ToLower(d.Key), Name: d.Name, Kind: fieldKind(d.DataType), Source: "campo"}
-		if d.DataType == "enum" && d.OptionSetID != nil {
-			rows, err := tx.Query(ctx, `select name from options where option_set_id = $1 and not archived order by ordinal`, *d.OptionSetID)
-			if err != nil {
-				return nil, "", err
-			}
-			if f.Values, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-				return nil, "", err
-			}
+		f, err := fieldFactInfo(ctx, tx, d, "", "")
+		if err != nil {
+			return nil, "", err
 		}
+		add(f)
+	}
+	// Campi di un altro elemento (il progetto del work package), con prefisso.
+	pfs, err := s.parentFactInfos(ctx, tx, t.Key)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, f := range pfs {
 		add(f)
 	}
 	// Due ruoli con lo stesso nome (es. «Compliance») si distinguono con la chiave.
