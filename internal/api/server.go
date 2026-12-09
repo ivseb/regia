@@ -78,6 +78,7 @@ type Server struct {
 	portfolio *portfolio.Service
 	gov       *governance.Service
 	cab       *changemodel.Service
+	camp      *demand.Campaigns // campagna di demand (demand_campaign.go)
 	events    *hub
 	log       *slog.Logger
 	web       fs.FS // contenuto compilato del frontend (può essere vuoto)
@@ -547,6 +548,7 @@ func (s *Server) Handler() http.Handler {
 	s.gov.SetBudgets(govBudgets{s.fin})
 	// Modelli di change standard e CAB (ondata 3, C7): dopo la governance, di cui usa l'ordine del giorno.
 	s.cabInit(mux)
+	s.campagnaInit(mux) // campagna di demand per esercizio (ondata 5, C11)
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", inTenant(s.updateBody))

@@ -1356,6 +1356,10 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if dm == nil {
 			return nil, errors.New("modulo demand non disponibile")
 		}
+		// Campagna aperta: il gruppo della persona invitata precompila il campo, la richiesta entra nella campagna.
+		if fields, err = demand.CampaignPrefill(ctx, tx, actor.MemberID, fields); err != nil {
+			return nil, err
+		}
 		in := demand.NewRequest{Title: d.Title, Description: desc, Fields: fields}
 		str := func(k string) *string {
 			if !slices.Contains(pt.Standard, k) {
@@ -1377,6 +1381,9 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 		if el, err = dm.Create(ctx, tx, actor, in); err != nil {
+			return nil, err
+		}
+		if err := demand.AttachToOpenCampaign(ctx, tx, el.ID); err != nil {
 			return nil, err
 		}
 	} else {

@@ -173,6 +173,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/solleciti.go).
 	go approvals.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	go reportSvc.RunReminders(ctx, rt.db, time.Hour, log)
+	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo (ondata 5, C11).
+	go apiSrv.Campaigns().RunReminders(ctx, rt.db, time.Hour, log)
 	// Versioni dei processi programmate: alla data di entrata in vigore la precedente diventa deprecata e
 	// le richieste previste dalla regola di transizione migrano.
 	go eng.RunVersioni(ctx, rt.db, time.Minute, log)
