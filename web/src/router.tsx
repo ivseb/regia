@@ -1418,7 +1418,15 @@ const ProjectsPage = lazyRouteComponent(() => import("./pages/progetti/ProjectsL
 const NewProjectPage = lazyRouteComponent(() => import("./pages/progetti/ProjectsList"), "NewProjectPage");
 const ProjectPlanRoute = lazyRouteComponent(() => import("./pages/progetti/ProjectPlan"), "ProjectPlanRoute");
 const ProjectSettingsPage = lazyRouteComponent(() => import("./pages/progetti/ProjectSettings"), "ProjectSettingsPage");
+const PianoDocConfigPage = lazyRouteComponent(() => import("./pages/progetti/PianoDocumentaleConfig"), "PianoDocumentaleConfigPage");
+const ModelliPianoPage = lazyRouteComponent(() => import("./pages/progetti/ModelliPianoConfig"), "ModelliPianoPage");
+const FascicoloPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "FascicoloPage");
+const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "DocumentoStampaPage");
 const projectRoutes = [
+  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/piano-documentale", component: PianoDocConfigPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modelli-di-piano", component: ModelliPianoPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/progetti/$key/fascicolo", component: FascicoloPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/documenti/stampa/$key", component: DocumentoStampaPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/progetti", component: ProjectsPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/progetti/nuovo", component: NewProjectPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/progetti/$key/piano", component: ProjectPlanRoute }), // i18n-ok: codice TypeScript letto come testo

@@ -64,6 +64,8 @@ const DEFS: Def[] = [
   { id: "azSla", goal: "devsecops", to: "/configurazione/azioni/sla", perms: ["devsecops.admin", "tenant.admin"], areas: ["devsecops"], keywords: "casa.indice.e.azSla.k" },
   { id: "azNorma", goal: "compliance", to: "/configurazione/azioni/norma", perms: ["grc.admin"], editPerms: ["grc.admin"], keywords: "casa.indice.e.azNorma.k" },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },
+  { id: "pianoDocumentale", goal: "processes", to: "/configurazione/piano-documentale", perms: ["tenant.admin"], title: "pianodoc.indice.plan.t", description: "pianodoc.indice.plan.d", keywords: "pianodoc.indice.plan.k" },
+  { id: "modelliPiano", goal: "processes", to: "/configurazione/modelli-di-piano", perms: ["tenant.admin"], title: "pianodoc.indice.tpl.t", description: "pianodoc.indice.tpl.d", keywords: "pianodoc.indice.tpl.k" },
   { id: "progress", goal: "processes", to: "/configurazione/avanzamento", perms: ["portfolio.admin", "tenant.admin"] },
   { id: "portal", goal: "processes", to: "/configurazione/portale", perms: ["portfolio.admin", "tenant.admin"], areas: ["portal"] },
   { id: "chiApprova", goal: "processes", to: "/configurazione/chi-approva", perms: ["process.admin", "tenant.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"], areas: ["approvals"], keywords: "casa.indice.e.chiApprova.k" },

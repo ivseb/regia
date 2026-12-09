@@ -487,7 +487,12 @@ export function describe(
       return t("scheda.calcolato.historyForced", { name: fieldNames[field ?? ""] ?? words(field ?? ""), value: s(added?.value ?? ""), reason: s(added?.reason ?? "") });
     case "computed_revert":
       return t("scheda.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
+    // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variante.go).
+    case "pianodoc":
+      return t(`pianodoc.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
     case "process":
+      if (field === "variant") return t("pianodoc.history.variant", { from: s(removed?.process), to: s(added?.process) });
+      if (field === "variant_blocked") return t("pianodoc.history.variantBlocked", { process: s(added?.wanted) });
       return field === "migration"
         ? h("processMigration", { version: s(added?.version), state: s(added?.state) })
         : h("processStart", { process: s(added?.process), version: s(added?.version) });
