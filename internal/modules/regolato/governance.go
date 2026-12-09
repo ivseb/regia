@@ -168,7 +168,7 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	prod := devsecops.GatePolicy{Mode: "block", OverrideEnabled: true, OverrideHours: 24, Rules: []devsecops.GateRule{
 		rule(devsecops.RuleRequirements, "block", "Requisiti verificati o con deroga", struct{}{}),
 		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità critica o alta", map[string]any{"severity": "high", "only_fixable": true, "max": 0, "require_report": false}),
-		rule(devsecops.RuleVulnerabilities, "warn", "Vulnerabilità medie", map[string]any{"severity": "medium", "only_fixable": true, "max": 0, "require_report": false}),
+		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità media: regola locale, più severa del minimo di gruppo", map[string]any{"severity": "medium", "only_fixable": true, "max": 0, "require_report": false}),
 		rule(devsecops.RuleChangeApproved, "block", "Change autorizzato", map[string]any{"phases": []string{}, "require_change": true}),
 		rule(devsecops.RuleWindow, "block", "Finestra di rilascio: martedì e giovedì sera", map[string]any{
 			"days": []int{2, 4}, "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
