@@ -71,6 +71,10 @@ type Facts struct {
 	Driver      string
 	// Risk: punteggio del rischio residuo (deroghe), per le soglie risk_lte e risk_gt.
 	Risk *int
+	// Extra: dati della richiesta, non dell'elemento ancorato (per esempio la classe e il rinnovo di una deroga),
+	// uniti ai fatti dell'elemento nella valutazione della condizione libera (When.If). Le chiavi si scrivono come
+	// i fatti: minuscole, senza spazi.
+	Extra map[string]any
 }
 
 type FactsFunc func(ctx context.Context, tx pgx.Tx, el *engine.Element) (Facts, error)
@@ -369,7 +373,19 @@ func (s *Service) match(ctx context.Context, tx pgx.Tx, el *engine.Element, rule
 					return Rule{}, false, err
 				}
 			}
-			if !cond.Eval(ef) {
+			if len(f.Extra) > 0 {
+				// Copia: i fatti dell'elemento non cambiano da una richiesta all'altra, i dati della richiesta sì.
+				merged := make(engine.Facts, len(ef)+len(f.Extra))
+				for k, v := range ef {
+					merged[k] = v
+				}
+				for k, v := range f.Extra {
+					merged.Set(k, v)
+				}
+				if !cond.Eval(merged) {
+					continue
+				}
+			} else if !cond.Eval(ef) {
 				continue
 			}
 		}

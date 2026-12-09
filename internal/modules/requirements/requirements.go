@@ -132,6 +132,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "punteggio_rischio", Name: "Punteggio del rischio residuo", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "scadenza", Name: "Scadenza della deroga", Kind: "date", Example: "2027-06-30"},
 		engine.FactInfo{Key: "giorni_alla_scadenza", Name: "Giorni alla scadenza", Kind: "number", Example: "30"},
+		engine.FactInfo{Key: "ratifica_negata", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
 	)
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionBaseline, Name: "Applica le baseline di un catalogo",
 		Description: "Crea i requisiti delle baseline la cui condizione è vera: quelle di applicazione per ogni impatto (sui suoi fatti), quelle di progetto sulla richiesta.",

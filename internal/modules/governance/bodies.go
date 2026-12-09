@@ -82,10 +82,12 @@ type Body struct {
 	QuorumRequired     int     `json:"quorum_required"` // valore effettivo
 	ApprovalLimitCents *int64  `json:"approval_limit_cents"`
 	// InlineDecision: i membri possono decidere dall'elenco senza aprire il pacchetto della richiesta.
-	InlineDecision bool        `json:"inline_decision"`
-	Archived       bool        `json:"archived"`
-	Members        []Member    `json:"members"` // membri diretti (modificabili)
-	Groups         []BodyGroup `json:"groups"`
+	InlineDecision bool `json:"inline_decision"`
+	// RatifyOffsession: le decisioni prese fuori seduta tornano alla seduta successiva per la ratifica (ratifica.go).
+	RatifyOffsession bool        `json:"ratify_offsession"`
+	Archived         bool        `json:"archived"`
+	Members          []Member    `json:"members"` // membri diretti (modificabili)
+	Groups           []BodyGroup `json:"groups"`
 	// Effective: membri effettivi, calcolati ora (diretti più gruppi); il quorum li usa.
 	Effective   []EffectiveMember `json:"effective"`
 	Pending     int               `json:"pending"` // richieste con un passo attivo assegnato all'organo
@@ -113,7 +115,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	}
 	rows, err := tx.Query(ctx, `
 		select b.id, b.name, b.kind, b.description, b.chair_id, c.display_name, b.secretary_id, sec.display_name,
-		       b.quorum, b.approval_limit_cents, b.inline_decision, b.archived,
+		       b.quorum, b.approval_limit_cents, b.inline_decision, b.archived, b.ratify_offsession,
 		       (select count(distinct rq.element_id) from approval_step_assignees a
 		          join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		          join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
@@ -132,7 +134,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	for rows.Next() {
 		var b Body
 		if err := rows.Scan(&b.ID, &b.Name, &b.Kind, &b.Description, &b.ChairID, &b.Chair, &b.SecretaryID, &b.Secretary,
-			&b.Quorum, &b.ApprovalLimitCents, &b.InlineDecision, &b.Archived, &b.Pending, &b.NextMeeting); err != nil {
+			&b.Quorum, &b.ApprovalLimitCents, &b.InlineDecision, &b.Archived, &b.RatifyOffsession, &b.Pending, &b.NextMeeting); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -249,9 +251,11 @@ type BodyInput struct {
 	Quorum             *int   `json:"quorum"`
 	ApprovalLimitCents *int64 `json:"approval_limit_cents"`
 	// InlineDecision: assente = invariato in modifica, «sì» alla creazione.
-	InlineDecision *bool         `json:"inline_decision"`
-	Archived       bool          `json:"archived"`
-	Members        []MemberInput `json:"members"`
+	InlineDecision *bool `json:"inline_decision"`
+	// RatifyOffsession: assente = invariato in modifica, «no» alla creazione.
+	RatifyOffsession *bool         `json:"ratify_offsession"`
+	Archived         bool          `json:"archived"`
+	Members          []MemberInput `json:"members"`
 	// Groups sostituisce i gruppi dell'organo; assente = invariati.
 	Groups *[]GroupInput `json:"groups"`
 }
@@ -399,14 +403,19 @@ func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func (s *Service) writeBody(ctx context.Context, tx pgx.Tx, id string, in BodyInput, create bool) error {
+	// ratify_offsession_from: da quando l'impostazione si accende; le decisioni fuori seduta di prima non si ratificano.
 	q := `update governance_bodies set name = $2, kind = $3, description = $4, chair_id = $5, secretary_id = $6, quorum = $7,
-		approval_limit_cents = $8, archived = $9, inline_decision = coalesce($10, inline_decision) where id = $1`
+		approval_limit_cents = $8, archived = $9, inline_decision = coalesce($10, inline_decision),
+		ratify_offsession_from = case when $11::boolean is true and not ratify_offsession then now()
+		                              when $11::boolean is false then null else ratify_offsession_from end,
+		ratify_offsession = coalesce($11, ratify_offsession) where id = $1`
 	if create {
-		q = `insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, true))`
+		q = `insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision,
+				ratify_offsession, ratify_offsession_from)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, true), coalesce($11, false), case when $11::boolean is true then now() end)`
 	}
 	if _, err := tx.Exec(ctx, q, id, in.Name, in.Kind, in.Description, in.ChairID, nullable(in.SecretaryID), in.Quorum,
-		in.ApprovalLimitCents, in.Archived, in.InlineDecision); err != nil {
+		in.ApprovalLimitCents, in.Archived, in.InlineDecision, in.RatifyOffsession); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return engine.NotFound("chair_id", "", "presidente o segretario inesistente")
 		}

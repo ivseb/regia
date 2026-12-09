@@ -48,6 +48,38 @@ type ExceptionInput struct {
 	Until        string   `json:"until"` // AAAA-MM-GG
 	Compensating string   `json:"compensating"`
 	Risk         string   `json:"risk"` // chiave di un rischio del registro, facoltativa
+	// Kind: «eccezione» (accetta il rischio, default) o «piano_rimedio» (si impegna a tappe, con Until come data obiettivo).
+	Kind  string      `json:"kind"`
+	Steps []StepInput `json:"steps"`
+}
+
+// Tipi di eccezione.
+const (
+	KindException = "eccezione"
+	KindPlan      = "piano_rimedio"
+)
+
+// StepInput è una tappa di un piano di rimedio.
+type StepInput struct {
+	Action string `json:"action"`
+	Due    string `json:"due"` // AAAA-MM-GG, non oltre la data obiettivo
+	Owner  string `json:"owner"`
+}
+
+// StepView è una tappa con il suo stato.
+type StepView struct {
+	ID       string     `json:"id"`
+	Ordinal  int        `json:"ordinal"`
+	Action   string     `json:"action"`
+	Due      string     `json:"due"`
+	DaysLeft int        `json:"days_left"`
+	Late     bool       `json:"late"`
+	OwnerID  *string    `json:"owner_id"`
+	Owner    *string    `json:"owner"`
+	Done     bool       `json:"done"`
+	DoneBy   *string    `json:"done_by"`
+	DoneAt   *time.Time `json:"done_at"`
+	Note     string     `json:"note"`
 }
 
 // ExceptionView è un'eccezione con le sue vulnerabilità.
@@ -72,6 +104,15 @@ type ExceptionView struct {
 	DecidedAt      *time.Time `json:"decided_at"`
 	Waiting        []string   `json:"waiting"`
 	CVEs           []string   `json:"cves,omitempty"`
+	// Piano di rimedio, classe di deroga e catena dei rinnovi.
+	Kind         string     `json:"kind"`
+	Steps        []StepView `json:"steps"`
+	ClassKey     *string    `json:"class_key"`
+	ClassName    *string    `json:"class_name"`
+	RenewalCount int        `json:"renewal_count"`
+	MaxRenewals  *int       `json:"max_renewals"`
+	RenewalOf    *string    `json:"renewal_of"`
+	RenewedBy    *string    `json:"renewed_by"`
 }
 
 const selectVulnExc = `
@@ -80,8 +121,12 @@ const selectVulnExc = `
 	       (select count(*) from vuln_exception_findings l where l.exception_id = x.id),
 	       coalesce((select (array_agg(f.severity order by case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc))[1]
 	                 from vuln_exception_findings l join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.exception_id = x.id), ''),
-	       m.display_name, x.requested_at, x.decided_at, x.approval_request_id::text
+	       m.display_name, x.requested_at, x.decided_at, x.approval_request_id::text,
+	       x.kind, x.renewal_count, wc.key, wc.name, wc.max_renewals,
+	       (select 'EV-' || o.number from vuln_exceptions o where o.tenant_id = x.tenant_id and o.id = x.renewal_of),
+	       (select 'EV-' || n.number from vuln_exceptions n where n.tenant_id = x.tenant_id and n.renewal_of = x.id order by n.number desc limit 1)
 	from vuln_exceptions x
+	left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.application_id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join elements re on re.tenant_id = x.tenant_id and re.id = x.risk_element_id
@@ -103,7 +148,8 @@ func (s *Service) scanExceptions(ctx context.Context, tx pgx.Tx, where, order st
 		var r row
 		var until time.Time
 		if err := rows.Scan(&r.v.ID, &r.v.Key, &r.v.ApplicationID, &r.v.ApplicationKey, &r.v.Application, &r.v.Reason, &r.v.Compensating, &until,
-			&r.v.Status, &r.v.RiskScore, &r.v.RiskKey, &r.v.RiskTitle, &r.v.Findings, &r.v.Worst, &r.v.RequestedBy, &r.v.RequestedAt, &r.v.DecidedAt, &r.req); err != nil {
+			&r.v.Status, &r.v.RiskScore, &r.v.RiskKey, &r.v.RiskTitle, &r.v.Findings, &r.v.Worst, &r.v.RequestedBy, &r.v.RequestedAt, &r.v.DecidedAt, &r.req,
+			&r.v.Kind, &r.v.RenewalCount, &r.v.ClassKey, &r.v.ClassName, &r.v.MaxRenewals, &r.v.RenewalOf, &r.v.RenewedBy); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -124,6 +170,12 @@ func (s *Service) scanExceptions(ctx context.Context, tx pgx.Tx, where, order st
 				return nil, err
 			}
 			r.v.Waiting = w
+		}
+		r.v.Steps = []StepView{}
+		if r.v.Kind == KindPlan {
+			if r.v.Steps, err = s.stepsOf(ctx, tx, r.v.ID); err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, r.v)
 	}
@@ -207,8 +259,16 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if !until.After(today) {
 		return nil, engine.InvalidCode("validation.devsecops.exception_until_past", "until", "la scadenza dell'eccezione deve essere futura")
 	}
-	if until.After(today.AddDate(0, 0, pol.MaxExceptionDays)) {
-		return nil, engine.InvalidParams("validation.devsecops.exception_too_long", "until", map[string]any{"max": daysText(pol.MaxExceptionDays)}, "un'eccezione dura al massimo %s", daysText(pol.MaxExceptionDays))
+	kind := strings.TrimSpace(in.Kind)
+	if kind == "" {
+		kind = KindException
+	}
+	if kind != KindException && kind != KindPlan {
+		return nil, engine.InvalidValue("kind", "tipo non ammesso: eccezione o piano di rimedio")
+	}
+	steps, err := s.checkSteps(ctx, tx, kind, in.Steps, until, today)
+	if err != nil {
+		return nil, err
 	}
 	riskID := ""
 	if r := strings.TrimSpace(in.Risk); r != "" {
@@ -277,18 +337,45 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	var created []string
 	for _, appID := range apps {
 		list := byApp[appID]
-		score := 1
+		score, worst := 1, "low"
 		for _, x := range list {
+			if sevScore(x.sev) >= score {
+				worst = x.sev
+			}
 			score = max(score, sevScore(x.sev))
+		}
+		class, err := s.classFor(ctx, tx, appID, kind, worst, 0)
+		if err != nil {
+			return nil, err
+		}
+		if kind == KindPlan && score < 3 {
+			return nil, engine.InvalidCode("validation.waivers.plan_severity", "kind", "un piano di rimedio si chiede per vulnerabilità alte o critiche")
+		}
+		if kind == KindPlan && score == 4 && class == nil {
+			return nil, engine.InvalidCode("validation.waivers.plan_critical", "kind", "per le vulnerabilità critiche il piano di rimedio serve una classe di deroga che lo ammetta")
+		}
+		maxDays := pol.MaxExceptionDays
+		if class != nil {
+			maxDays = class.MaxDays
+		}
+		if until.After(today.AddDate(0, 0, maxDays)) {
+			return nil, engine.InvalidParams("validation.devsecops.exception_too_long", "until", map[string]any{"max": daysText(maxDays)}, "un'eccezione dura al massimo %s", daysText(maxDays))
 		}
 		var number int
 		if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) + 1 from vuln_exceptions").Scan(&number); err != nil {
 			return nil, err
 		}
 		excID := db.NewID()
+		var classID any
+		if class != nil {
+			classID = class.ID
+		}
 		if _, err := tx.Exec(ctx, `insert into vuln_exceptions (tenant_id, id, number, application_id, reason, compensating, until, risk_score, risk_element_id,
-			requested_by, requested_at) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			excID, number, appID, reason, clip(in.Compensating, 4000), until, score, nullable(riskID), nullable(actor.MemberID), s.now()); err != nil {
+			requested_by, requested_at, kind, waiver_class_id) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			excID, number, appID, reason, clip(in.Compensating, 4000), until, score, nullable(riskID), nullable(actor.MemberID), s.now(), kind, classID); err != nil {
+			return nil, err
+		}
+		if err := insertSteps(ctx, tx, excID, steps); err != nil {
 			return nil, err
 		}
 		fids := make([]string, len(list))
@@ -305,7 +392,12 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 		if err != nil {
 			return nil, err
 		}
-		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectVulnException, PolicyVulnException, "Eccezione per vulnerabilità", approval.Facts{Risk: &score})
+		label := "Eccezione per vulnerabilità"
+		if kind == KindPlan {
+			label = "Piano di rimedio"
+		}
+		cs := s.caseOf(ctx, tx, appID, kind, worst, 0)
+		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectVulnException, PolicyVulnException, label, approval.Facts{Risk: &score, Extra: cs.Extra(class)})
 		if err != nil {
 			return nil, err
 		}
@@ -463,9 +555,9 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var id, appID string
 	var number int
 	var until time.Time
-	var requester *string
-	err := tx.QueryRow(ctx, `select id::text, application_id::text, number, until, requested_by::text from vuln_exceptions
-		where approval_request_id = $1 for update`, requestID).Scan(&id, &appID, &number, &until, &requester)
+	var requester, renewalOf *string
+	err := tx.QueryRow(ctx, `select id::text, application_id::text, number, until, requested_by::text, renewal_of::text from vuln_exceptions
+		where approval_request_id = $1 for update`, requestID).Scan(&id, &appID, &number, &until, &requester, &renewalOf)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -481,6 +573,18 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	case "approved", "approved_with_conditions":
 		if _, err := tx.Exec(ctx, "update vuln_exceptions set status = 'approved', decided_at = $2 where id = $1", id, s.now()); err != nil {
 			return err
+		}
+		if renewalOf != nil {
+			// Il rinnovo prende le vulnerabilità della precedente (anche quelle che la scadenza aveva liberato), che passa a «rinnovata».
+			if _, err := tx.Exec(ctx, `update findings f set exception_id = $1 from vuln_exception_findings l
+				where l.exception_id = $1 and l.finding_id = f.id and f.stage in ('open','taken','in_progress','exception')
+				  and (f.exception_id is null or f.exception_id = $2::uuid)`, id, *renewalOf); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `update vuln_exceptions set status = 'renewed', closed_at = coalesce(closed_at, $2)
+				where id = $1 and status in ('approved', 'expired')`, *renewalOf, s.now()); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `
 			with old as (select id, stage from findings where exception_id = $1 and stage in ('open','taken','in_progress') for update),

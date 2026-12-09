@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/deadlines"
 )
 
 // Fatti per le condizioni dei processi (es. "cve_critiche_produzione: 0" in un gate, o una
@@ -17,6 +18,18 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	if err := s.doraFacts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
+	// Tappe dei piani di rimedio in vigore scadute e non fatte (vulnplan.go).
+	var late int
+	if err := tx.QueryRow(ctx, `select count(*) from vuln_remediation_steps st join vuln_exceptions x on x.tenant_id = st.tenant_id and x.id = st.exception_id
+		where x.application_id = $1 and x.status = 'approved' and not st.done and st.due < $2`, el.ID, s.today()).Scan(&late); err != nil {
+		return err
+	}
+	f.Set("tappe_in_ritardo", late)
+	denied, err := deadlines.RatificaNegata(ctx, tx, el.ID)
+	if err != nil {
+		return err
+	}
+	f.Set("ratifica_negata", denied)
 	rows, err := tx.Query(ctx, "select id::text, first_seen_at is not null from services where archived_at is null and application_element_id = $1", el.ID)
 	if err != nil {
 		return err
