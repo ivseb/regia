@@ -166,3 +166,36 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 		t.Fatalf("emergenza già rivista: %v", it)
 	}
 }
+
+// La finestra del modello vale per un change standard senza finestra propria: il gate lo lascia passare dentro
+// e lo ferma fuori (il collegamento è devsecops.ModelWindow, impostato dal modulo dei modelli).
+func TestChangeModelloFinestraNelGate(t *testing.T) {
+	e := newChgEnv(t, "cmwin")
+	admin := e.admin
+	m := admin.do("POST", "/api/v1/change-models", map[string]any{"title": "Giovedì sera", "condition": "tipo_intervento: Correttivo"}, http.StatusCreated)
+	mkey := m["key"].(string)
+	admin.do("PATCH", "/api/v1/change-models/"+mkey, map[string]any{"window": map[string]any{"days": []int{4}, "from": "20:00", "to": "23:00", "timezone": "Europe/Rome"}}, http.StatusOK)
+	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "override_enabled": true, "override_hours": 24,
+		"rules": []any{map[string]any{"kind": "window", "enabled": true, "level": "block", "params": map[string]any{"days": []int{1, 2, 3, 4, 5}, "from": "08:00", "to": "18:00",
+			"timezone": "Europe/Rome", "blackouts": []any{}, "use_change_window": true}}}}, http.StatusOK)
+	e.setChange("CHG-W-3", "Standard", "", "", mkey, true)
+	ask := func() (string, string) {
+		g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"format": "regia.devsecops/v1", "application": "POL",
+			"environment": "prod", "version": "7.4.0", "change": "CHG-W-3"}, http.StatusOK)
+		for _, r := range cList(g["reasons"]) {
+			if cObj(r)["kind"] == "window" {
+				return cObj(r)["status"].(string), cObj(r)["message"].(string)
+			}
+		}
+		t.Fatalf("manca il motivo della finestra: %v", g)
+		return "", ""
+	}
+	e.setClock(2026, 12, 10, 21, 0) // giovedì sera: dentro la finestra del modello, fuori dalle ore standard
+	if st, msg := ask(); st != "pass" || !strings.Contains(msg, "Dentro la finestra del modello standard "+mkey) {
+		t.Fatalf("dentro la finestra del modello: %s %q", st, msg)
+	}
+	e.setClock(2026, 12, 9, 10, 0) // mercoledì mattina: ore standard, ma il modello vale solo il giovedì sera
+	if st, msg := ask(); st != "fail" || !strings.Contains(msg, "Fuori dalla finestra del modello standard "+mkey) {
+		t.Fatalf("fuori dalla finestra del modello: %s %q", st, msg)
+	}
+}

@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/changemodel"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/governance"
 )
 
@@ -23,7 +24,17 @@ const FieldIntervention = "tipo_intervento"
 
 // ConnectModels imposta ModelCheck su questo servizio: da qui il fatto modello_standard_valido e il passaggio
 // «Autorizza con il modello standard» consultano il catalogo dei modelli. Va chiamato una volta, all'avvio.
-func (s *Service) ConnectModels() { ModelCheck = s.checkModel }
+func (s *Service) ConnectModels() {
+	ModelCheck = s.checkModel
+	// La finestra del modello vale per il cancello di rilascio dei change standard senza finestra propria.
+	devsecops.ModelWindow = func(ctx context.Context, tx pgx.Tx, model string) (*devsecops.WindowSpec, error) {
+		days, from, to, tz, ok, err := changemodel.Window(ctx, tx, model)
+		if err != nil || !ok {
+			return nil, err
+		}
+		return &devsecops.WindowSpec{Days: days, From: from, To: to, Timezone: tz}, nil
+	}
+}
 
 // skipModelKey: chi calcola i fatti per un controllo del modello non deve richiamare il controllo.
 type skipModelKey struct{}
