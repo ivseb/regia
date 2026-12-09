@@ -654,9 +654,32 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		subRef = target
 		ownerRoles = []string{"team_lead", "technical_analyst"}
 	}
-	owners, err := holdersOf(ctx, tx, ownerRoles, subRef, mainRef)
-	if err != nil {
-		return nil, err
+	var owners []holder
+	// Con l'impostazione «catalog_team» il responsabile segue il team del catalogo, come il verificatore: il
+	// responsabile di quel team (o, se non ne ha uno, il suo gruppo). Senza team nella voce vale il solito.
+	if in.VerifierTeamID != "" {
+		st, err := loadSettings(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if st.OwnerFrom == OwnerFromCatalogTeam {
+			var lead *string
+			if err := tx.QueryRow(ctx, "select lead_id::text from review_teams where id = $1", in.VerifierTeamID).Scan(&lead); err != nil {
+				return nil, err
+			}
+			switch {
+			case lead != nil:
+				owners = []holder{{member: *lead}}
+			case verifierGroup != "":
+				owners = []holder{{group: verifierGroup}}
+			}
+		}
+	}
+	if len(owners) == 0 {
+		var err error
+		if owners, err = holdersOf(ctx, tx, ownerRoles, subRef, mainRef); err != nil {
+			return nil, err
+		}
 	}
 	if len(owners) == 0 && actor.MemberID != "" {
 		owners = []holder{{member: actor.MemberID}}

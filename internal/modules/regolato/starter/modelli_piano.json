@@ -1,0 +1,27 @@
+[
+  {
+    "key": "cascata_sdlc",
+    "name": "Cascata a sette fasi",
+    "description": "Requisiti, analisi funzionale, analisi tecnica, sviluppo, test e accettazione, deployment, verifiche post-deployment. Il cancello controlla i documenti richiesti dal piano documentale.",
+    "phases": [
+      {"name": "Requisiti", "gate": true, "build": false},
+      {"name": "Analisi funzionale", "gate": true, "build": false},
+      {"name": "Analisi tecnica", "gate": true, "build": false},
+      {"name": "Sviluppo", "gate": false, "build": true},
+      {"name": "Test e accettazione", "gate": true, "build": false},
+      {"name": "Deployment", "gate": true, "build": false},
+      {"name": "Verifiche post-deployment", "gate": false, "build": false}
+    ]
+  },
+  {
+    "key": "correttiva",
+    "name": "Correttiva",
+    "description": "Il percorso corto delle correzioni: analisi del difetto, correzione, test, rilascio.",
+    "phases": [
+      {"name": "Analisi", "gate": false, "build": false},
+      {"name": "Correzione", "gate": false, "build": true},
+      {"name": "Test", "gate": true, "build": false},
+      {"name": "Rilascio", "gate": false, "build": false}
+    ]
+  }
+]

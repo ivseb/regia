@@ -39,15 +39,25 @@ type Settings struct {
 	RiskLevels       []RiskLevel `json:"risk_levels"`
 	MaxExceptionDays int         `json:"max_exception_days"`
 	ExpiryNoticeDays int         `json:"expiry_notice_days"`
+	// OwnerFrom: da dove viene il responsabile dei requisiti nuovi. «element» (predefinito): il responsabile del
+	// progetto, della richiesta o del work package; «catalog_team»: il responsabile del team verificatore della
+	// voce del catalogo, come il verificatore (se la voce non ha un team si torna a «element»).
+	OwnerFrom string `json:"owner_from,omitempty"`
 }
+
+// Valori di Settings.OwnerFrom.
+const (
+	OwnerFromElement     = "element"
+	OwnerFromCatalogTeam = "catalog_team"
+)
 
 // DefaultRiskLevels sono i livelli di partenza.
 var DefaultRiskLevels = []RiskLevel{{"basso", "Basso", 1}, {"medio", "Medio", 2}, {"alto", "Alto", 3}, {"critico", "Critico", 4}}
 
 func loadSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
-	st := &Settings{RiskLevels: DefaultRiskLevels, MaxExceptionDays: 365, ExpiryNoticeDays: 14}
+	st := &Settings{RiskLevels: DefaultRiskLevels, MaxExceptionDays: 365, ExpiryNoticeDays: 14, OwnerFrom: OwnerFromElement}
 	var raw []byte
-	err := tx.QueryRow(ctx, "select risk_levels, max_exception_days, expiry_notice_days from requirement_settings").Scan(&raw, &st.MaxExceptionDays, &st.ExpiryNoticeDays)
+	err := tx.QueryRow(ctx, "select risk_levels, max_exception_days, expiry_notice_days, owner_from from requirement_settings").Scan(&raw, &st.MaxExceptionDays, &st.ExpiryNoticeDays, &st.OwnerFrom)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
@@ -103,16 +113,24 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
+	// Chi non indica da dove viene il responsabile (un client che non conosce l'impostazione) lascia quello di prima.
+	switch in.OwnerFrom {
+	case "":
+		in.OwnerFrom = prev.OwnerFrom
+	case OwnerFromElement, OwnerFromCatalogTeam:
+	default:
+		return nil, engine.InvalidValue("owner_from", "origine del responsabile non ammessa (element, catalog_team)")
+	}
 	raw, _ := json.Marshal(in.RiskLevels)
-	if _, err := tx.Exec(ctx, `insert into requirement_settings (tenant_id, risk_levels, max_exception_days, expiry_notice_days, updated_by)
-		values (app_tenant(), $1, $2, $3, $4)
+	if _, err := tx.Exec(ctx, `insert into requirement_settings (tenant_id, risk_levels, max_exception_days, expiry_notice_days, owner_from, updated_by)
+		values (app_tenant(), $1, $2, $3, $5, $4)
 		on conflict (tenant_id) do update set risk_levels = excluded.risk_levels, max_exception_days = excluded.max_exception_days,
-		  expiry_notice_days = excluded.expiry_notice_days, updated_by = excluded.updated_by, updated_at = now()`,
-		raw, in.MaxExceptionDays, in.ExpiryNoticeDays, nullable(actor.MemberID)); err != nil {
+		  expiry_notice_days = excluded.expiry_notice_days, owner_from = excluded.owner_from, updated_by = excluded.updated_by, updated_at = now()`,
+		raw, in.MaxExceptionDays, in.ExpiryNoticeDays, nullable(actor.MemberID), in.OwnerFrom); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "requirement_settings.update", "requirement_settings", "", map[string]any{
-		"levels": len(in.RiskLevels), "max_days": in.MaxExceptionDays, "notice_days": in.ExpiryNoticeDays, "before": prev}); err != nil {
+		"levels": len(in.RiskLevels), "max_days": in.MaxExceptionDays, "notice_days": in.ExpiryNoticeDays, "owner_from": in.OwnerFrom, "before": prev}); err != nil {
 		return nil, err
 	}
 	return loadSettings(ctx, tx)

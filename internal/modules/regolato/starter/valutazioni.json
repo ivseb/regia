@@ -1,0 +1,232 @@
+{
+  "format": "regia.reviews/v1",
+  "name": "Questionari d'esempio del processo regolato",
+  "description": "Sei questionari generici: dimensione del progetto, coinvolgimento dell'architettura, sicurezza, checklist infrastrutturale, privacy e rischi dell'AI. Si sostituiscono con i questionari dell'organizzazione.",
+  "groups": ["Infrastruttura"],
+  "teams": [
+    {"key": "infrastruttura", "name": "Infrastruttura", "description": "Piattaforme, reti e ambienti di esecuzione.", "group": "Infrastruttura", "sla_days": 5, "reminder_days": 1, "escalation_days": 2}
+  ],
+  "templates": [
+    {
+      "key": "q_dimensione",
+      "notes": "Modello SDLC regolato",
+      "definition": {
+        "name": "Dimensione del progetto",
+        "description": "Sei domande pesate: dal punteggio si propone piccola, media o grande. La dimensione decide il piano documentale e le firme del cancello di fase.",
+        "sections": [
+          {
+            "key": "misura",
+            "title": "Misura del progetto",
+            "questions": [
+              {"key": "durata", "label": "Il progetto dura più di sei mesi?", "type": "yes_no", "required": true, "weight": 2, "yes_score": 1, "no_score": 0},
+              {"key": "persone", "label": "Lavorano più di dieci persone?", "type": "yes_no", "required": true, "weight": 2, "yes_score": 1, "no_score": 0},
+              {"key": "applicazioni", "label": "Tocca più di tre applicazioni?", "type": "yes_no", "required": true, "weight": 2, "yes_score": 1, "no_score": 0},
+              {"key": "budget", "label": "Il budget supera la soglia dei progetti medi?", "type": "yes_no", "required": true, "weight": 3, "yes_score": 1, "no_score": 0},
+              {"key": "utenti", "label": "Ha utenti fuori dall'organizzazione?", "type": "yes_no", "required": true, "weight": 1, "yes_score": 1, "no_score": 0},
+              {"key": "dipendenze", "label": "Dipende da altri progetti in corso?", "type": "yes_no", "required": true, "weight": 1, "yes_score": 1, "no_score": 0},
+              {"key": "motivo_forzatura", "label": "Se la dimensione proposta non convince, perché si sceglie diversamente?", "type": "text", "multiline": true, "weight": 0,
+               "help": "Facoltativo. Chi conclude può scegliere un esito diverso da quello proposto: qui scrive il motivo, che finisce sul progetto."}
+            ]
+          }
+        ],
+        "scoring": {"thresholds": [{"min": 0, "outcome": "piccola"}, {"min": 35, "outcome": "media"}, {"min": 70, "outcome": "grande"}]}
+      }
+    },
+    {
+      "key": "q_coinvolgimento_da",
+      "notes": "Modello SDLC regolato",
+      "definition": {
+        "name": "Coinvolgimento della Design Authority",
+        "description": "Sei domande sì/no: se la risposta sì è prevalente la Design Authority è coinvolta.",
+        "sections": [
+          {
+            "key": "architettura",
+            "title": "Impatto sull'architettura",
+            "questions": [
+              {"key": "nuovo_componente", "label": "Introduce un componente o un servizio nuovo?", "type": "yes_no", "required": true, "yes_score": 1, "no_score": 0},
+              {"key": "nuova_tecnologia", "label": "Adotta una tecnologia che l'organizzazione non usa ancora?", "type": "yes_no", "required": true, "yes_score": 1, "no_score": 0},
+              {"key": "integrazioni", "label": "Cambia il modo in cui le applicazioni si scambiano i dati?", "type": "yes_no", "required": true, "yes_score": 1, "no_score": 0},
+              {"key": "dati_condivisi", "label": "Tocca dati usati da più applicazioni?", "type": "yes_no", "required": true, "yes_score": 1, "no_score": 0},
+              {"key": "scala", "label": "Cambia in modo sensibile i volumi o le prestazioni attese?", "type": "yes_no", "required": true, "yes_score": 1, "no_score": 0},
+              {"key": "standard", "label": "Si discosta dagli standard architetturali?", "type": "yes_no", "required": true, "yes_score": 1, "no_score": 0}
+            ]
+          }
+        ],
+        "scoring": {"thresholds": [{"min": 0, "outcome": "non_coinvolta"}, {"min": 34, "outcome": "coinvolta"}]}
+      }
+    },
+    {
+      "key": "q_sicurezza_progetto",
+      "notes": "Modello SDLC regolato",
+      "definition": {
+        "name": "Valutazione di sicurezza del progetto",
+        "description": "Dossier e controlli di base. Dalle risposte si accendono i requisiti del catalogo d'esempio.",
+        "sections": [
+          {
+            "key": "dossier",
+            "title": "Il progetto",
+            "description": "Dati già dichiarati nel dossier: conferma o correggi.",
+            "questions": [
+              {"key": "esposizione", "label": "Il risultato è raggiungibile da Internet?", "type": "single", "required": true, "dossier": "esposizione_progetto",
+               "options": [{"value": "Internet", "label": "Internet"}, {"value": "Interna", "label": "Interna"}]},
+              {"key": "dati_personali", "label": "Tratta dati personali?", "type": "yes_no", "required": true, "dossier": "dati_personali"},
+              {"key": "usa_cloud", "label": "Usa servizi cloud?", "type": "yes_no", "required": true, "dossier": "usa_cloud"},
+              {"key": "fornitori", "label": "Coinvolge fornitori esterni?", "type": "yes_no", "required": true, "dossier": "fornitori_esterni"},
+              {"key": "criticita", "label": "Criticità dell'applicazione", "type": "single", "required": true, "dossier": "applicazione.criticita",
+               "options": [{"value": "bassa", "label": "Bassa"}, {"value": "media", "label": "Media"}, {"value": "alta", "label": "Alta"}, {"value": "critica", "label": "Critica"}]}
+            ]
+          },
+          {
+            "key": "controlli",
+            "title": "Controlli di base",
+            "questions": [
+              {"key": "autenticazione", "label": "Come si autenticano gli utenti?", "type": "single", "required": true,
+               "options": [{"value": "sso", "label": "Accesso unico aziendale"}, {"value": "locale", "label": "Credenziali gestite dall'applicazione"}, {"value": "nessuna", "label": "Nessuna autenticazione"}]},
+              {"key": "mfa", "label": "Gli accessi da Internet richiedono un secondo fattore?", "type": "yes_no", "required": true, "visible_when": "esposizione: Internet"},
+              {"key": "segreti", "label": "Dove sono custoditi segreti e chiavi?", "type": "single", "required": true,
+               "options": [{"value": "vault", "label": "Gestore dei segreti"}, {"value": "config", "label": "File di configurazione o variabili"}, {"value": "codice", "label": "Nel codice"}]},
+              {"key": "registri", "label": "Accessi e operazioni amministrative sono registrati?", "type": "yes_no", "required": true},
+              {"key": "test_precedenti", "label": "L'applicazione ha già avuto un test di sicurezza negli ultimi due anni?", "type": "yes_no", "required": true},
+              {"key": "note", "label": "Note per il team di sicurezza", "type": "text", "multiline": true}
+            ]
+          }
+        ],
+        "derivations": [
+          {"key": "baseline_internet", "when": "esposizione: Internet", "kind": "catalog", "catalog": "catalogo_regolato", "baselines": ["accessi_critici"]},
+          {"key": "baseline_dati", "when": "dati_personali: sì", "kind": "catalog", "catalog": "catalogo_regolato", "baselines": ["dati_riservati"]},
+          {"key": "voce_mfa", "when": "mfa: no", "kind": "catalog", "catalog": "catalogo_regolato", "items": ["AUT-01"]},
+          {"key": "voce_segreti", "when": "segreti: codice", "kind": "catalog", "catalog": "catalogo_regolato", "items": ["CIF-03"]},
+          {"key": "voce_cloud", "when": "usa_cloud: sì", "kind": "catalog", "catalog": "catalogo_regolato", "items": ["CFG-03"]}
+        ]
+      }
+    },
+    {
+      "key": "q_infrastruttura",
+      "notes": "Modello SDLC regolato",
+      "definition": {
+        "name": "Checklist infrastrutturale",
+        "description": "Otto controlli sull'ambiente di esecuzione.",
+        "sections": [
+          {
+            "key": "ambiente",
+            "title": "Ambiente di esecuzione",
+            "questions": [
+              {"key": "capacita", "label": "La capacità richiesta (calcolo, memoria, disco) è stata dimensionata?", "type": "yes_no", "required": true},
+              {"key": "ambienti", "label": "Sono previsti ambienti separati di sviluppo, collaudo e produzione?", "type": "yes_no", "required": true},
+              {"key": "backup", "label": "Backup e ripristino sono definiti e provati?", "type": "yes_no", "required": true},
+              {"key": "monitoraggio", "label": "Monitoraggio e allarmi sono previsti?", "type": "yes_no", "required": true},
+              {"key": "rete", "label": "Le regole di rete necessarie sono state richieste?", "type": "yes_no", "required": true},
+              {"key": "certificati", "label": "Certificati e domini sono pronti e con scadenza gestita?", "type": "yes_no", "required": true},
+              {"key": "licenze", "label": "Le licenze del software di base sono coperte?", "type": "yes_no", "required": true},
+              {"key": "ripristino", "label": "Sono noti i tempi di ripristino attesi in caso di guasto?", "type": "yes_no", "required": true}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "q_privacy_progetto",
+      "notes": "Modello SDLC regolato",
+      "definition": {
+        "name": "Valutazione privacy del progetto",
+        "description": "Si apre solo se il dossier dichiara dati personali.",
+        "sections": [
+          {
+            "key": "trattamento",
+            "title": "Il trattamento",
+            "questions": [
+              {"key": "finalita", "label": "Qual è la finalità del trattamento?", "type": "text", "required": true, "multiline": true},
+              {"key": "categorie", "label": "Quali categorie di dati si trattano?", "type": "multi", "required": true,
+               "options": [{"value": "anagrafici", "label": "Anagrafici"}, {"value": "contatto", "label": "Di contatto"}, {"value": "finanziari", "label": "Finanziari"}, {"value": "particolari", "label": "Categorie particolari"}]},
+              {"key": "minori", "label": "Riguarda anche persone minori di età?", "type": "yes_no", "required": true},
+              {"key": "fuori_ue", "label": "I dati escono dall'Unione europea?", "type": "yes_no", "required": true},
+              {"key": "conservazione", "label": "Il periodo di conservazione è definito?", "type": "yes_no", "required": true},
+              {"key": "base_giuridica", "label": "La base giuridica è individuata e documentata?", "type": "yes_no", "required": true}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "q_rischi_ai",
+      "notes": "Modello SDLC regolato",
+      "definition": {
+        "name": "Rischi dell'intelligenza artificiale",
+        "description": "Si apre solo se il dossier dichiara l'uso di componenti di AI.",
+        "sections": [
+          {
+            "key": "uso",
+            "title": "Uso dell'AI",
+            "questions": [
+              {"key": "scopo", "label": "A cosa serve il componente di AI?", "type": "text", "required": true, "multiline": true},
+              {"key": "decisioni", "label": "Le sue uscite portano a decisioni su persone senza una verifica umana?", "type": "yes_no", "required": true},
+              {"key": "dati_addestramento", "label": "L'origine dei dati usati per addestrarlo o istruirlo è nota?", "type": "yes_no", "required": true},
+              {"key": "fornitore", "label": "Il modello è fornito da un terzo?", "type": "yes_no", "required": true},
+              {"key": "dati_inviati", "label": "Si inviano al fornitore dati riservati?", "type": "yes_no", "required": true, "visible_when": "fornitore: sì"},
+              {"key": "monitoraggio", "label": "Qualità e deriva delle risposte sono monitorate?", "type": "yes_no", "required": true}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "types": [
+    {
+      "key": "dimensione_progetto", "name": "Dimensione del progetto", "description": "Questionario di dimensione: la scrive sul progetto alla conclusione.",
+      "team": "architetture", "scope": "project", "template_key": "q_dimensione", "mandatory": false, "deciders": "team",
+      "owner_roles": ["project_manager"],
+      "outcomes": [{"key": "piccola", "label": "Piccola", "polarity": "positive"}, {"key": "media", "label": "Media", "polarity": "positive"}, {"key": "grande", "label": "Grande", "polarity": "positive"}],
+      "output_fields": [
+        {"source": "outcome", "field": "dimensione_progetto", "map": {"piccola": "Piccola", "media": "Media", "grande": "Grande"}},
+        {"source": "answer:motivo_forzatura", "field": "motivo_dimensione"}
+      ]
+    },
+    {
+      "key": "coinvolgimento_da", "name": "Coinvolgimento della Design Authority", "description": "Questionario di coinvolgimento: dice se la Design Authority entra nel progetto.",
+      "team": "architetture", "scope": "project", "template_key": "q_coinvolgimento_da", "mandatory": false, "deciders": "team",
+      "owner_roles": ["project_manager"],
+      "outcomes": [{"key": "non_coinvolta", "label": "Non coinvolta", "polarity": "positive"}, {"key": "coinvolta", "label": "Coinvolta", "polarity": "positive"}],
+      "output_fields": [{"source": "outcome", "field": "coinvolgimento_da", "map": {"non_coinvolta": "Non coinvolta", "coinvolta": "Coinvolta"}}]
+    },
+    {
+      "key": "sicurezza_progetto", "name": "Sicurezza del progetto", "description": "Valutazione di sicurezza del progetto, secondo classe e dimensione.",
+      "team": "sicurezza", "scope": "project", "template_key": "q_sicurezza_progetto", "mandatory": true, "deciders": "team",
+      "owner_roles": ["project_manager"]
+    },
+    {
+      "key": "checklist_infrastruttura", "name": "Checklist infrastrutturale", "description": "Controlli sull'ambiente di esecuzione dei progetti medi e grandi.",
+      "team": "infrastruttura", "scope": "project", "template_key": "q_infrastruttura", "mandatory": true, "deciders": "team",
+      "owner_roles": ["project_manager"]
+    },
+    {
+      "key": "privacy_progetto", "name": "Privacy del progetto", "description": "Valutazione privacy del progetto che tratta dati personali.",
+      "team": "privacy", "scope": "project", "template_key": "q_privacy_progetto", "mandatory": true, "deciders": "lead",
+      "owner_roles": ["project_manager"]
+    },
+    {
+      "key": "rischi_ai_progetto", "name": "Rischi dell'AI del progetto", "description": "Valutazione dei rischi del progetto che usa componenti di intelligenza artificiale.",
+      "team": "compliance", "scope": "project", "template_key": "q_rischi_ai", "mandatory": true, "deciders": "team",
+      "owner_roles": ["project_manager"]
+    }
+  ],
+  "process_patches": [
+    {
+      "process": "project_standard",
+      "notes": "Processo regolato: valutazioni secondo dimensione e classe",
+      "rules": [
+        {"key": "reg_dimensione", "name": "Alla nascita del progetto: questionario di dimensione", "on": "create", "actions": [{"kind": "open_review", "ref": "dimensione_progetto"}]},
+        {"key": "reg_coinvolgimento_da", "name": "Alla nascita del progetto: coinvolgimento della Design Authority", "on": "create", "actions": [{"kind": "open_review", "ref": "coinvolgimento_da"}]},
+        {"key": "reg_sicurezza", "name": "Concluso il questionario di dimensione: sicurezza per classe critica o dimensione media e grande", "on": "review:dimensione_progetto",
+         "when": "classe_sicurezza: Critica oppure dimensione_progetto: Grande, Media", "actions": [{"kind": "open_review", "ref": "sicurezza_progetto"}]},
+        {"key": "reg_infrastruttura", "name": "Concluso il questionario di dimensione: checklist infrastrutturale per i progetti medi e grandi", "on": "review:dimensione_progetto",
+         "when": "dimensione_progetto: Grande, Media", "actions": [{"kind": "open_review", "ref": "checklist_infrastruttura"}]},
+        {"key": "reg_privacy", "name": "Dati personali: valutazione privacy", "on": "change:dati_personali", "when": "dati_personali: sì", "actions": [{"kind": "open_review", "ref": "privacy_progetto"}]},
+        {"key": "reg_privacy_nascita", "name": "Dati personali dichiarati alla nascita: valutazione privacy", "on": "create", "when": "dati_personali: sì", "actions": [{"kind": "open_review", "ref": "privacy_progetto"}]},
+        {"key": "reg_ai", "name": "Uso di AI: valutazione dei rischi", "on": "change:usa_ai", "when": "usa_ai: sì", "actions": [{"kind": "open_review", "ref": "rischi_ai_progetto"}]},
+        {"key": "reg_ai_nascita", "name": "Uso di AI dichiarato alla nascita: valutazione dei rischi", "on": "create", "when": "usa_ai: sì", "actions": [{"kind": "open_review", "ref": "rischi_ai_progetto"}]},
+        {"key": "reg_conformita", "name": "Funzione critica: parere di conformità, una volta sola sul progetto", "on": "change:funzione_critica_progetto", "when": "funzione_critica_progetto: sì", "actions": [{"kind": "open_review", "ref": "parere_compliance_progetto"}]},
+        {"key": "reg_conformita_nascita", "name": "Funzione critica dichiarata alla nascita: parere di conformità", "on": "create", "when": "funzione_critica_progetto: sì", "actions": [{"kind": "open_review", "ref": "parere_compliance_progetto"}]}
+      ]
+    }
+  ]
+}

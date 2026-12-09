@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/change"
 	"regia/internal/modules/changemodel"
@@ -20,6 +23,7 @@ import (
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/portfolio"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/regolato"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
@@ -56,6 +60,11 @@ type avvioModel struct {
 	// Lean: modello «Demand snello, valutazioni nel progetto» (reviews.ApplyLean): dopo le Provision
 	// sposta le valutazioni dalla richiesta al progetto e ai work package, con nuove versioni dei processi.
 	Lean bool
+	// Regolato: modello «SDLC regolato» (regolato.Apply): parte dal modello snello e porta campi, requisiti,
+	// questionari, processi, piano documentale e il resto del processo regolato con contenuti d'esempio.
+	Regolato bool
+	// BookableBodies: chiavi degli organi (di Bodies) con l'agenda prenotabile.
+	BookableBodies []string
 }
 
 // avvioCatalogo: il primo modello è banca/assicurazione; gli altri hanno la struttura ma sono «in arrivo».
@@ -76,6 +85,17 @@ var avvioCatalogo = []avvioModel{
 	// budget con una stima di massima; sicurezza, architettura e compliance si valutano sul progetto.
 	{Key: LeanModelKey, Available: true, Lean: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"}},
+	// SDLC regolato (docs/sviluppo/primo-avvio.md): il processo regolato acceso con contenuti d'esempio generici.
+	{Key: regolato.ModelKey, Available: true, Lean: true, Regolato: true,
+		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"},
+		Bodies: []avvioBody{
+			{"comitato_investimenti", "investment_committee", "Comitato investimenti", "Investment committee"},
+			{"design_authority", "architecture_board", "Design Authority", "Design Authority"},
+			{"cab", "cab", "Comitato modifiche (CAB)", "Change advisory board (CAB)"},
+			{"cab_ristretto", "cab_emergency", "CAB ristretto per le emergenze", "Emergency CAB"},
+			{"comitato_rischi", "other", "Comitato rischi", "Risk committee"},
+		},
+		BookableBodies: []string{"design_authority"}},
 	{Key: "software_house"},
 	{Key: "pmi"},
 	{Key: "pa"},
@@ -167,8 +187,28 @@ func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
 
 // runModel porta nel tenant ciò che il modello prevede. Serve sia all'applicazione sia all'anteprima
 // (che lo esegue in un punto di salvataggio e lo annulla).
-func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, lang string) (*reviews.LeanResult, error) {
-	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor)
+func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, lang string) (*ModelResult, error) {
+	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor, s.regolatoDeps())
+}
+
+// ModelResult dice cosa hanno fatto le parti del modello che lo dicono: il modello snello e quello regolato.
+type ModelResult struct {
+	Lean     *reviews.LeanResult
+	Regolato *regolato.Result
+}
+
+// regolatoDeps sono i servizi che il modello «SDLC regolato» chiama.
+func (s *Server) regolatoDeps() regolato.Deps {
+	return regolato.Deps{Eng: s.eng, Reviews: s.reviews, Req: s.req, Proj: s.proj, Pdoc: s.pdoc}
+}
+
+// cliServer è un server senza rete né database, con i soli servizi dei moduli sullo stesso motore: serve a
+// «regia tenant apply-model», che deve chiamare gli stessi servizi del server vero.
+func cliServer() *Server {
+	eng := engine.New()
+	ap := approval.Register(eng)
+	return New(Options{Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Version: "cli"})
 }
 
 // LeanModelKey è la chiave del modello «Demand snello, valutazioni nel progetto».
@@ -180,6 +220,15 @@ const LeanModelKey = "demand_snello"
 // Dice cosa ha fatto il modello snello (nil per gli altri). I modelli con i passi (persona sola) si
 // applicano solo dal primo avvio guidato.
 func ApplyModel(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (*reviews.LeanResult, error) {
+	res, err := ApplyModelFull(ctx, tx, adminMemberID, key)
+	if err != nil || res == nil {
+		return nil, err
+	}
+	return res.Lean, nil
+}
+
+// ApplyModelFull è ApplyModel con anche l'esito del modello «SDLC regolato» (nil per gli altri).
+func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (*ModelResult, error) {
 	m, ok := avvioModelByKey(key)
 	if !ok || !m.Available {
 		return nil, fmt.Errorf("modello %q inesistente o non disponibile", key)
@@ -193,35 +242,41 @@ func ApplyModel(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (*rev
 	}
 	actor := engine.Actor{Permissions: []string{"*"}}
 	g := grc.Register(engine.New())
-	lean, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor)
+	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, cliServer().regolatoDeps())
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "avvio.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": lean}}); err != nil {
+	if err := audit.Append(ctx, tx, audit.Event{Action: "avvio.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": res.Lean}}); err != nil {
 		return nil, err
 	}
-	return lean, nil
+	return res, nil
 }
 
 type importStarterFn = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, publish bool) (*grc.StarterResult, error)
 
-func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor) (*reviews.LeanResult, error) {
+func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regolato.Deps) (*ModelResult, error) {
 	for _, prov := range avvioProvisioners() {
 		if err := prov(ctx, tx, memberID); err != nil {
 			return nil, err
 		}
 	}
-	var lean *reviews.LeanResult
+	out := &ModelResult{}
 	if m.Lean {
 		var err error
-		if lean, err = reviews.ApplyLean(ctx, tx, actorID); err != nil {
+		if out.Lean, err = reviews.ApplyLean(ctx, tx, actorID); err != nil {
+			return nil, err
+		}
+	}
+	if m.Regolato {
+		var err error
+		if out.Regolato, err = regolato.Apply(ctx, tx, reg, memberID); err != nil {
 			return nil, err
 		}
 	}
 	if err := runModelRest(ctx, tx, memberID, m, lang, importStarter, actor); err != nil {
 		return nil, err
 	}
-	return lean, nil
+	return out, nil
 }
 
 func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor) error {
@@ -263,6 +318,11 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 		}
 		if _, err := tx.Exec(ctx, `insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), $1, $2)`, id, memberID); err != nil {
 			return err
+		}
+		if slices.Contains(m.BookableBodies, b.Key) {
+			if _, err := tx.Exec(ctx, `update governance_bodies set bookable = true where id = $1`, id); err != nil {
+				return err
+			}
 		}
 	}
 	for _, mod := range m.ModulesOn {
@@ -384,7 +444,7 @@ func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if err != nil {
 		return nil, err
 	}
-	lean, err := s.runModel(ctx, tx, p, actor, m, lang)
+	out, err := s.runModel(ctx, tx, p, actor, m, lang)
 	if err != nil {
 		return nil, err
 	}
@@ -393,10 +453,30 @@ func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 		return nil, err
 	}
 	items, err := s.buildItems(ctx, tx, actor, m, lang, before, after)
-	if err != nil || lean == nil {
+	if err != nil {
 		return items, err
 	}
-	return append(items, leanItems(ctx, tx, lean)...), nil
+	if out.Lean != nil {
+		items = append(items, leanItems(ctx, tx, out.Lean)...)
+	}
+	if out.Regolato != nil {
+		items = append(items, regolatoItems(out.Regolato)...)
+	}
+	return items, nil
+}
+
+// regolatoItems: le voci del modello «SDLC regolato». I tipi di valutazione sono già nell'elenco del
+// modello snello solo per quelli suoi: qui ci sono quelli del modello regolato.
+func regolatoItems(r *regolato.Result) []avvioItem {
+	out := make([]avvioItem, 0, len(r.Items))
+	for _, it := range r.Items {
+		st := "present"
+		if it.New {
+			st = "new"
+		}
+		out = append(out, avvioItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st, Detail: it.Detail})
+	}
+	return out
 }
 
 // leanItems: tipi di valutazione e nuove versioni dei processi del modello snello.

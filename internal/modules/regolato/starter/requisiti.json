@@ -1,0 +1,90 @@
+{
+  "format": "regia.requirements/v1",
+  "name": "Requisiti di sicurezza d'esempio per il processo regolato",
+  "description": "Un catalogo d'esempio di diciotto requisiti generici in sei domini, con una baseline sempre applicabile e due di dominio. Il responsabile di ogni requisito segue il team che lo verifica. Serve a mettere in moto il processo: l'organizzazione importa il proprio catalogo e archivia questo.",
+  "settings": {
+    "risk_levels": [
+      {"key": "basso", "name": "Basso", "score": 1},
+      {"key": "medio", "name": "Medio", "score": 2},
+      {"key": "alto", "name": "Alto", "score": 3},
+      {"key": "critico", "name": "Critico", "score": 4}
+    ],
+    "max_exception_days": 365,
+    "expiry_notice_days": 14,
+    "owner_from": "catalog_team"
+  },
+  "catalogs": [
+    {
+      "key": "catalogo_regolato",
+      "notes": "Catalogo d'esempio del modello SDLC regolato",
+      "definition": {
+        "name": "Catalogo d'esempio dei requisiti di sicurezza",
+        "description": "Diciotto requisiti generici scritti per mostrare la struttura: dominio, metodo di verifica, team verificatore, fonte. Non sono un riferimento normativo.",
+        "items": [
+          {"key": "AUT-01", "title": "Secondo fattore per gli accessi amministrativi", "category": "Autenticazione",
+           "text": "Gli accessi con privilegi amministrativi richiedono un secondo fattore. Fonte: standard interno d'esempio, capitolo accessi.",
+           "verification": {"method": "audit", "team": "sicurezza", "criterion": "Prova di accesso amministrativo e configurazione del secondo fattore obbligatorio."}},
+          {"key": "AUT-02", "title": "Credenziali personali e mai condivise", "category": "Autenticazione",
+           "text": "Ogni persona accede con credenziali proprie; gli account condivisi non sono ammessi. Fonte: standard interno d'esempio, capitolo accessi.",
+           "verification": {"method": "audit", "team": "sicurezza", "criterion": "Elenco degli account dell'applicazione senza account condivisi."}},
+          {"key": "AUT-03", "title": "Blocco dopo tentativi falliti", "category": "Autenticazione",
+           "text": "Dopo una serie di tentativi falliti l'account si blocca o rallenta. Fonte: standard interno d'esempio, capitolo accessi.",
+           "verification": {"method": "pentest", "team": "sicurezza", "criterion": "Tentativi ripetuti in prova: l'accesso viene bloccato o rallentato."}},
+          {"key": "SES-01", "title": "Scadenza della sessione", "category": "Sessione",
+           "text": "La sessione scade dopo un periodo di inattività definito. Fonte: standard interno d'esempio, capitolo sessioni.",
+           "verification": {"method": "manual", "team": "sicurezza", "criterion": "Prova con sessione inattiva oltre il tempo definito."}},
+          {"key": "SES-02", "title": "Cookie di sessione protetti", "category": "Sessione",
+           "text": "I cookie di sessione sono marcati come sicuri e non leggibili dagli script. Fonte: standard interno d'esempio, capitolo sessioni.",
+           "verification": {"method": "pentest", "team": "sicurezza", "criterion": "Ispezione delle intestazioni delle risposte."}},
+          {"key": "SES-03", "title": "Chiusura effettiva della sessione", "category": "Sessione",
+           "text": "All'uscita la sessione non è più utilizzabile, nemmeno rigiocando una richiesta. Fonte: standard interno d'esempio, capitolo sessioni.",
+           "verification": {"method": "pentest", "team": "sicurezza", "criterion": "Richiesta rigiocata dopo l'uscita: respinta."}},
+          {"key": "VAL-01", "title": "Validazione dell'input lato server", "category": "Validazione dell'input",
+           "text": "Ogni dato in ingresso è validato sul server, indipendentemente dai controlli del client. Fonte: standard interno d'esempio, capitolo input.",
+           "verification": {"method": "pentest", "team": "sicurezza", "criterion": "Dati fuori formato inviati direttamente al server: respinti."}},
+          {"key": "VAL-02", "title": "Interrogazioni parametrizzate", "category": "Validazione dell'input",
+           "text": "L'accesso ai dati usa interrogazioni parametrizzate, mai testo assemblato a mano. Fonte: standard interno d'esempio, capitolo input.",
+           "verification": {"method": "manual", "team": "sicurezza", "criterion": "Revisione del codice di accesso ai dati."}},
+          {"key": "VAL-03", "title": "Codifica dell'output", "category": "Validazione dell'input",
+           "text": "I dati mostrati nelle pagine sono codificati secondo il contesto in cui compaiono. Fonte: standard interno d'esempio, capitolo input.",
+           "verification": {"method": "pentest", "team": "sicurezza", "criterion": "Dati con caratteri speciali mostrati senza essere interpretati."}},
+          {"key": "CIF-01", "title": "Cifratura dei dati in transito", "category": "Cifratura",
+           "text": "Le connessioni verso l'esterno e tra componenti usano una versione supportata del protocollo di trasporto sicuro, con certificati validi. Fonte: standard interno d'esempio, capitolo cifratura.",
+           "verification": {"method": "manual", "team": "sicurezza", "criterion": "Verifica della configurazione degli endpoint pubblicati."}},
+          {"key": "CIF-02", "title": "Cifratura dei dati a riposo", "category": "Cifratura",
+           "text": "I dati riservati sono cifrati su disco e nei backup. Fonte: standard interno d'esempio, capitolo cifratura.",
+           "verification": {"method": "audit", "team": "architetture", "criterion": "Configurazione della cifratura del database e dei backup."}},
+          {"key": "CIF-03", "title": "Segreti fuori dal codice", "category": "Cifratura",
+           "text": "Password, chiavi e token non stanno nel repository né nelle immagini: si leggono da un gestore dei segreti. Fonte: standard interno d'esempio, capitolo cifratura.",
+           "verification": {"method": "evidence", "check": "secret_scan", "team": "sicurezza", "criterion": "Scansione dei segreti della pipeline senza risultati aperti."}},
+          {"key": "LOG-01", "title": "Registrazione degli accessi", "category": "Registrazione",
+           "text": "Accessi, errori di autenticazione e operazioni amministrative sono registrati con utente, ora e origine. Fonte: standard interno d'esempio, capitolo registri.",
+           "verification": {"method": "audit", "team": "sicurezza", "criterion": "Eventi di prova presenti nei registri con i campi attesi."}},
+          {"key": "LOG-02", "title": "Nessun dato riservato nei registri", "category": "Registrazione",
+           "text": "Password, chiavi e dati personali non finiscono nei registri applicativi. Fonte: standard interno d'esempio, capitolo registri.",
+           "verification": {"method": "manual", "team": "sicurezza", "criterion": "Revisione di un campione di registri."}},
+          {"key": "LOG-03", "title": "Conservazione e orario dei registri", "category": "Registrazione",
+           "text": "I registri sono conservati per il periodo definito e hanno l'orario sincronizzato. Fonte: standard interno d'esempio, capitolo registri.",
+           "verification": {"method": "audit", "team": "architetture", "criterion": "Configurazione della conservazione e della sincronizzazione dell'orario."}},
+          {"key": "CFG-01", "title": "Configurazione minima", "category": "Configurazione",
+           "text": "Servizi, porte e funzioni non necessari sono disattivati e le credenziali predefinite sono cambiate. Fonte: standard interno d'esempio, capitolo configurazione.",
+           "verification": {"method": "audit", "team": "architetture", "criterion": "Confronto con la lista di controllo di configurazione."}},
+          {"key": "CFG-02", "title": "Dipendenze senza vulnerabilità critiche", "category": "Configurazione",
+           "text": "Al rilascio le dipendenze non hanno vulnerabilità critiche o alte per cui esiste una versione corretta. Fonte: standard interno d'esempio, capitolo configurazione.",
+           "verification": {"method": "evidence", "check": "sca_block", "team": "sicurezza", "criterion": "Esito dell'analisi delle dipendenze in modalità bloccante."}},
+          {"key": "CFG-03", "title": "Ambienti separati", "category": "Configurazione",
+           "text": "Sviluppo, collaudo e produzione sono separati e non condividono dati né credenziali. Fonte: standard interno d'esempio, capitolo configurazione.",
+           "verification": {"method": "audit", "team": "architetture", "criterion": "Verifica della separazione di reti, dati e credenziali."}}
+        ],
+        "baselines": [
+          {"key": "sempre", "name": "Sempre applicabile", "description": "Per ogni applicazione toccata dal progetto.", "scope": "application",
+           "items": ["AUT-02", "SES-01", "CIF-01", "CIF-03", "LOG-01", "CFG-01", "CFG-02"]},
+          {"key": "accessi_critici", "name": "Applicazioni critiche: accessi e sessioni", "description": "Per le applicazioni a criticità alta o critica.", "scope": "application",
+           "when": "criticita: alta, critica", "items": ["AUT-01", "AUT-03", "SES-02", "SES-03", "VAL-01", "VAL-03"]},
+          {"key": "dati_riservati", "name": "Dati riservati: cifratura e registri", "description": "Per le applicazioni che trattano dati personali, finanziari o credenziali.", "scope": "application",
+           "when": "classificazione_dati: personali, particolari, finanziari, credenziali", "items": ["CIF-02", "LOG-02", "LOG-03", "VAL-02", "CFG-03"]}
+        ]
+      }
+    }
+  ]
+}

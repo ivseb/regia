@@ -1,0 +1,159 @@
+{
+  "format": "regia.fields/v1",
+  "fields": [
+    {
+      "key": "dimensione_progetto",
+      "name": "Dimensione del progetto",
+      "data_type": "enum",
+      "help": "Grande, media o piccola: la scrive il questionario di dimensione alla conclusione. Decide il piano documentale e le firme del cancello di fase.",
+      "options": [
+        {"name": "Grande", "color": "flag"},
+        {"name": "Media", "color": "accent"},
+        {"name": "Piccola", "color": "muted"}
+      ],
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dimensione e metodo", "ordinal": 0}]
+    },
+    {
+      "key": "motivo_dimensione",
+      "name": "Motivo della dimensione scelta a mano",
+      "data_type": "text",
+      "help": "Se la dimensione proposta dal questionario non convince, si cambia a mano e qui si scrive perché.",
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dimensione e metodo", "ordinal": 1}]
+    },
+    {
+      "key": "metodologia",
+      "name": "Metodologia",
+      "data_type": "enum",
+      "help": "Come si lavora: a cascata o agile per i progetti veri, correttiva per le correzioni (percorso corto, solo la valutazione di sicurezza).",
+      "options": [
+        {"name": "Cascata", "color": "accent"},
+        {"name": "Agile", "color": "accent"},
+        {"name": "Correttiva", "color": "muted"}
+      ],
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dimensione e metodo", "ordinal": 2}]
+    },
+    {
+      "key": "esposizione_progetto",
+      "name": "Esposizione",
+      "data_type": "enum",
+      "help": "Il risultato del progetto è raggiungibile da Internet oppure resta nella rete interna.",
+      "options": [
+        {"name": "Internet", "color": "flag"},
+        {"name": "Interna", "color": "muted"}
+      ],
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 0}]
+    },
+    {
+      "key": "dati_personali",
+      "name": "Tratta dati personali",
+      "data_type": "boolean",
+      "help": "Se sì, si apre la valutazione privacy e il piano chiede la valutazione d'impatto.",
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 1}]
+    },
+    {
+      "key": "usa_ai",
+      "name": "Usa componenti di intelligenza artificiale",
+      "data_type": "boolean",
+      "help": "Se sì, si apre la valutazione dei rischi dell'AI e il piano chiede il registro dei rischi.",
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 2}]
+    },
+    {
+      "key": "usa_cloud",
+      "name": "Usa servizi cloud",
+      "data_type": "boolean",
+      "help": "Se sì, il piano chiede l'autorizzazione all'uso del cloud.",
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 3}]
+    },
+    {
+      "key": "fornitori_esterni",
+      "name": "Coinvolge fornitori esterni",
+      "data_type": "boolean",
+      "help": "Se sì, il parere di conformità considera anche la filiera dei fornitori.",
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 4}]
+    },
+    {
+      "key": "funzione_critica_progetto",
+      "name": "Tocca una funzione critica",
+      "data_type": "boolean",
+      "help": "Se sì, il parere di conformità si apre una volta sola, sul progetto.",
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 5}]
+    },
+    {
+      "key": "coinvolgimento_da",
+      "name": "Coinvolgimento della Design Authority",
+      "data_type": "enum",
+      "help": "Lo scrive il questionario di coinvolgimento dell'architettura. Se la Design Authority è coinvolta servono lo statement architetturale e la sua firma al cancello.",
+      "options": [
+        {"name": "Coinvolta", "color": "accent"},
+        {"name": "Non coinvolta", "color": "muted"}
+      ],
+      "settings": {},
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 6}]
+    },
+    {
+      "key": "classe_sicurezza",
+      "name": "Classe di sicurezza",
+      "data_type": "computed",
+      "help": "Si ricava da tipo di intervento ed esposizione: non si scrive a mano (si può forzare con una motivazione).",
+      "options": [],
+      "settings": {
+        "formula": {
+          "kind": "matrix",
+          "rows": "tipo_intervento",
+          "cols": "esposizione_progetto",
+          "cells": {
+            "Prodotto nuovo": {"Internet": "Critica", "Interna": "Medio-bassa"},
+            "Cambio maggiore": {"Internet": "Critica", "Interna": "Medio-bassa"},
+            "Cambio minore": {"Internet": "Medio-bassa", "Interna": "Medio-bassa"},
+            "Correttivo": {"Internet": "Medio-bassa", "Interna": "Medio-bassa"}
+          },
+          "options": ["Critica", "Medio-bassa"]
+        }
+      },
+      "types": [{"type": "project", "required": false, "section": "Dossier", "ordinal": 7}]
+    },
+    {
+      "key": "giorni_sviluppo",
+      "name": "Giorni di sviluppo",
+      "data_type": "integer",
+      "help": "La stima dei giorni di sviluppo: da qui si ricavano i giorni di test.",
+      "settings": {"min": 0},
+      "types": [{"type": "project", "required": false, "section": "Stime", "ordinal": 0}]
+    },
+    {
+      "key": "giorni_test",
+      "name": "Giorni di test",
+      "data_type": "computed",
+      "help": "Quota dei giorni di sviluppo dedicata ai test. Il tasso d'esempio è il 25%: si cambia in Configurazione, Campi.",
+      "options": [],
+      "settings": {"formula": {"kind": "percent", "of": "giorni_sviluppo", "rate": 25}},
+      "types": [{"type": "project", "required": false, "section": "Stime", "ordinal": 1}]
+    },
+    {
+      "key": "budget_sviluppo",
+      "name": "Budget di sviluppo",
+      "data_type": "decimal",
+      "help": "Il budget di sviluppo in euro: da qui si ricava la quota per l'automazione dei test.",
+      "settings": {"min": 0},
+      "types": [{"type": "project", "required": false, "section": "Stime", "ordinal": 2}]
+    },
+    {
+      "key": "budget_automazione",
+      "name": "Budget di automazione dei test",
+      "data_type": "computed",
+      "help": "Quota del budget di sviluppo dedicata all'automazione. Il tasso d'esempio è il 10%: si cambia in Configurazione, Campi.",
+      "options": [],
+      "settings": {"formula": {"kind": "percent", "of": "budget_sviluppo", "rate": 10}},
+      "types": [{"type": "project", "required": false, "section": "Stime", "ordinal": 3}]
+    }
+  ]
+}
