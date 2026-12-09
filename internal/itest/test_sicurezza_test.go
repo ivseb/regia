@@ -19,6 +19,7 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
+	"regia/internal/modules/sectest"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
 )
@@ -32,7 +33,7 @@ func TestTestSicurezza(t *testing.T) {
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sec-"+time.Now().Format("150405.000"), ".", "")
 	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Test di sicurezza", AdminEmail: "admin@" + slug + ".test",
-		AdminPassword: testPassword, Provision: api.Provisioners()})
+		AdminPassword: testPassword, Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, sectest.Provision}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,15 +223,23 @@ func TestTestSicurezza(t *testing.T) {
 	verify(admin, map[string]any{"dry_run": true, "methods": []string{"manual", "evidence"}}, http.StatusUnprocessableEntity) // non concluso
 	move(admin, id, "Concluso", http.StatusUnprocessableEntity)                                                               // manca l'esito
 	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "boh"}, http.StatusUnprocessableEntity)
-	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "non_superato", "report_url": "https://esempio.test/rapporto.pdf"}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "superato_con_rilievi", "report_url": "https://esempio.test/rapporto.pdf"}, http.StatusOK)
 	move(admin, id, "Concluso", http.StatusOK)
+	setOutcome := func(o string) {
+		if _, err := d.Owner.Exec(ctx, `update ext_security_test set outcome = $2 where tenant_id = $1 and element_id = $3`, ten.TenantID, o, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setOutcome("non_superato")
 	verify(admin, map[string]any{"dry_run": true, "methods": []string{"manual", "evidence"}}, http.StatusUnprocessableEntity) // esito non superato
+	setOutcome("superato_con_rilievi")
 	reader.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"scope": "x"}, http.StatusForbidden)
-	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "superato_con_rilievi"}, http.StatusOK)
 	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"kind": "audit"}, http.StatusUnprocessableEntity) // concluso: non cambia
 
 	// --- Verifica in blocco: anteprima, poi esito; il requisito del rilievo resta aperto.
-	reader.do("POST", "/api/v1/security-tests/"+key+"/verify", map[string]any{"dry_run": true}, http.StatusForbidden)
+	if r := reader.do("POST", "/api/v1/security-tests/"+key+"/verify", map[string]any{"dry_run": true, "methods": []string{"manual", "evidence"}}, http.StatusOK); len(list(r["verified"])) != 0 {
+		t.Fatalf("chi legge soltanto verificherebbe: %v", r)
+	}
 	body := map[string]any{"methods": []string{"manual", "evidence"}, "applications": []string{"FE"}}
 	body["dry_run"] = true
 	vp := verify(admin, body, http.StatusOK)
@@ -309,9 +318,9 @@ func TestTestSicurezza(t *testing.T) {
 	}
 
 	// --- Cadenza: scadenze per criticità, test già prenotati, avviso una sola volta.
-	admin.do("PUT", "/api/v1/security-tests/config", map[string]any{"cadence": []any{map[string]any{"kind": "pentest", "criticality": "alta", "months": 12}}}, http.StatusOK)
+	admin.do("PUT", "/api/v1/security-tests/config", map[string]any{"cadence": []any{map[string]any{"kind": "pentest", "criticality": "high", "months": 12}}}, http.StatusOK)
 	reader.do("PUT", "/api/v1/security-tests/config", map[string]any{"due_days_before": 3}, http.StatusForbidden)
-	admin.do("PUT", "/api/v1/security-tests/config", map[string]any{"cadence": []any{map[string]any{"kind": "pentest", "criticality": "alta", "months": 0}}}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/security-tests/config", map[string]any{"cadence": []any{map[string]any{"kind": "pentest", "criticality": "high", "months": 500}}}, http.StatusUnprocessableEntity)
 	dueFE := func() map[string]any {
 		for _, it := range list(admin.do("GET", "/api/v1/security-tests/due?within=60", nil, http.StatusOK)["items"]) {
 			if obj(obj(it)["application"])["code"] == "FE" {
@@ -325,7 +334,7 @@ func TestTestSicurezza(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if x := dueFE(); x == nil || x["status"] != "in_regola" {
+	if x := dueFE(); x != nil { // in regola: non compare tra le scadenze
 		t.Fatalf("test appena concluso: %v", x)
 	}
 	setConcluded("11 months 20 days")

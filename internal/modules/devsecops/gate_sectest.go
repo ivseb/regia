@@ -88,7 +88,7 @@ var sectestSeverityText = map[string][3]string{
 func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
 	p, msg := normSectestParams(r.Params)
 	if msg != "" {
-		return nil, errors.New(msg)
+		return nil, engine.Invalid("params", "%s", msg)
 	}
 	link := s.elementLink(g.app.Key, "produzione")
 	if p.When != "" {
