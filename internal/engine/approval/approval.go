@@ -49,6 +49,9 @@ type When struct {
 	// RiskLTE e RiskGT: soglie sul punteggio di rischio (deroghe ai requisiti, passo 6).
 	RiskLTE *int `json:"risk_lte,omitempty"`
 	RiskGT  *int `json:"risk_gt,omitempty"`
+	// If: condizione libera sui fatti dell'elemento, nel linguaggio delle regole di processo
+	// (es. «dimensione: grande», «metodologia: correttivo»). Si combina con le altre chiavi: tutte vere.
+	If string `json:"if,omitempty"`
 }
 
 // Step: gli approvatori di un passo decidono in parallelo; i passi vanno in sequenza.
@@ -160,22 +163,26 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent
 			return err
 		}
 	}
-	rule, ok := match(p.Rules, facts)
+	rule, ok, err := s.match(ctx, tx, el, p.Rules, facts)
+	if err != nil {
+		return err
+	}
 	if !ok {
 		return engine.InvalidCode("validation.approval.no_matching_rule", "approval", "nessuna regola della politica si applica a questa richiesta")
 	}
-	note := ""
+	var tg Together
 	if s.together != nil && ev.Transition.Approval == "stage_gate" && len(rule.Steps) > 0 {
-		if note, err = s.together(ctx, tx, el); err != nil {
+		if tg, err = s.together(ctx, tx, el); err != nil {
 			return err
 		}
 	}
-	reqID, err := s.createReq(ctx, tx, ev.Actor, el, policyID, ev.To, ev.Transition.Approval, facts.AmountCents, rule, note)
-	if err != nil || note == "" {
+	reqID, closed, err := s.createReq(ctx, tx, ev.Actor, el, policyID, ev.To, ev.Transition.Approval, facts.AmountCents, rule, tg)
+	if err != nil || !closed {
 		return err
 	}
-	// Chiusa subito: la richiesta prosegue come dopo un'approvazione normale (insieme.go).
-	return s.finish(ctx, tx, ev.Actor, reqID, el.ID, policyID, ev.Transition.Approval, "approved", note)
+	// Chiusa subito (tutti gli approvatori hanno già approvato il budget): la richiesta prosegue come dopo
+	// un'approvazione normale (insieme.go).
+	return s.finish(ctx, tx, ev.Actor, reqID, el.ID, policyID, ev.Transition.Approval, "approved", tg.Note)
 }
 
 // OpenSubject apre una richiesta di approvazione che non nasce da un cambio di stato
@@ -196,7 +203,10 @@ func (s *Service) OpenSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	facts.AmountCents = &amountCents
-	rule, ok := match(p.Rules, facts)
+	rule, ok, err := s.match(ctx, tx, el, p.Rules, facts)
+	if err != nil {
+		return "", err
+	}
 	if !ok {
 		return "", engine.InvalidParams("validation.approval.no_rule_for_amount", "approval", map[string]any{"policy": policyStage}, "nessuna regola della politica %q si applica a questo importo", policyStage)
 	}
@@ -232,7 +242,10 @@ func (s *Service) OpenSubjectWith(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil || p == nil {
 		return "", err
 	}
-	rule, ok := match(p.Rules, f)
+	rule, ok, err := s.match(ctx, tx, el, p.Rules, f)
+	if err != nil {
+		return "", err
+	}
 	if !ok || len(rule.Steps) == 0 {
 		return "", engine.InvalidParams("validation.approval.no_approvers_for_case", "approval", map[string]any{"policy": policyStage}, "la politica %q non prevede approvatori per questo caso", policyStage)
 	}
@@ -242,24 +255,21 @@ func (s *Service) OpenSubjectWith(ctx context.Context, tx pgx.Tx, actor engine.A
 // create scrive la richiesta e i suoi passi, risolve gli assegnatari e avvisa i primi.
 func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
 	amount *int64, rule Rule) (string, error) {
-	return s.createReq(ctx, tx, actor, el, policyID, stage, subject, amount, rule, "")
+	id, _, err := s.createReq(ctx, tx, actor, el, policyID, stage, subject, amount, rule, Together{})
+	return id, err
 }
 
-// createReq è create con, in più, la nota di chiusura automatica: se c'è, i passi nascono «saltati» con la
-// nota come commento, la richiesta nasce approvata e nessuno viene avvisato (insieme.go).
+// createReq è create con, in più, l'approvazione insieme a un'altra catena (insieme.go): i passi di chi ha già
+// approvato quella catena nascono «saltati» con la nota come commento. Se non ne resta nessuno la richiesta
+// nasce approvata, nessuno viene avvisato e restituisce closed; altrimenti prosegue con i passi rimasti.
 func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
-	amount *int64, rule Rule, autoNote string) (string, error) {
-	reqID := db.NewID()
+	amount *int64, rule Rule, tg Together) (reqID string, closed bool, err error) {
+	reqID = db.NewID()
 	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
 	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3))`,
 		reqID, el.ID, nullable(policyID), stage, subject, amount, nullable(actor.MemberID)); err != nil {
-		return "", err
-	}
-	if autoNote == "" {
-		if err := setDue(ctx, tx, reqID, policyID); err != nil {
-			return "", err
-		}
+		return "", false, err
 	}
 	for i, st := range rule.Steps {
 		for _, a := range st.Approvers {
@@ -268,29 +278,29 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				// Un organo preciso o, nelle politiche di prima, il primo organo del tipo (organi.go).
 				id, err := resolveBody(ctx, tx, a.Body)
 				if err != nil {
-					return "", err
+					return "", false, err
 				}
 				if id == "" {
 					if bodyByID(a.Body) {
-						return "", engine.InvalidCode("validation.approval.body_gone", "approval",
+						return "", false, engine.InvalidCode("validation.approval.body_gone", "approval",
 							"l'organo che deve decidere è archiviato o non c'è più: cambia chi approva in «Chi approva»")
 					}
 					name := bodyKindName(a.Body)
-					return "", engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
+					return "", false, engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
 						"nessun organo «%s» configurato: crealo in Governance o cambia chi approva in «Chi approva»", name)
 				}
 				bodyID = &id
 			}
 			if a.Role != "" {
 				if n, err := holders(ctx, tx, el.ID, a.Role); err != nil {
-					return "", err
+					return "", false, err
 				} else if n == 0 {
 					name, err := roleDisplayName(ctx, tx, a.Role)
 					if err != nil {
-						return "", err
+						return "", false, err
 					}
 					// Con il nome del tipo («Progetto PRJ-3: manca «Sponsor»»): non sempre «sulla richiesta».
-					return "", engine.InvalidParams("validation.approval.role_missing", "approval",
+					return "", false, engine.InvalidParams("validation.approval.role_missing", "approval",
 						map[string]any{"role": name, "role_key": a.Role, "type": el.TypeName, "key": el.Key},
 						"%s %s: manca «%s». Assegnalo in Persone e ruoli prima di chiedere l'approvazione", el.TypeName, el.Key, name)
 				}
@@ -298,21 +308,30 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
 				approver_member_id, approver_body_id, approver_role_key) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6)`,
 				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role)); err != nil {
-				return "", err
+				return "", false, err
 			}
 		}
 	}
-	if autoNote != "" {
-		return reqID, s.markTogether(ctx, tx, actor, el, reqID, stage, autoNote, len(rule.Steps))
+	var covered, remaining []string
+	if tg.Note != "" {
+		if covered, remaining, err = coverSteps(ctx, tx, reqID, tg.RequestID, tg.Note); err != nil {
+			return "", false, err
+		}
+		if len(remaining) == 0 {
+			return reqID, true, s.markTogether(ctx, tx, actor, el, reqID, stage, tg.Note, len(rule.Steps))
+		}
+	}
+	if err := setDue(ctx, tx, reqID, policyID); err != nil {
+		return "", false, err
 	}
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
-		return "", err
+		return "", false, err
 	}
 	if err := notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, 0); err != nil {
-		return "", err
+		return "", false, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", map[string]any{"request_id": reqID, "stage": stage, "steps": len(rule.Steps)}, nil); err != nil {
-		return "", err
+		return "", false, err
 	}
 	payload := map[string]any{"element_id": el.ID, "stage": stage, "amount_cents": amount}
 	if subject != "stage_gate" {
@@ -320,33 +339,63 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
-		return "", err
+		return "", false, err
+	}
+	if len(covered) > 0 {
+		if err := s.recordPartial(ctx, tx, actor, el.ID, reqID, stage, tg.Note, covered, remaining); err != nil {
+			return "", false, err
+		}
 	}
 	// Avvisi dell'organizzazione: «quando si apre un'approvazione, avvisa…» (solo per le richieste di un processo).
-	return reqID, s.eng.NotifyOrgRules(ctx, tx, actor, el, engine.OrgApprovalOpened, stage)
+	return reqID, false, s.eng.NotifyOrgRules(ctx, tx, actor, el, engine.OrgApprovalOpened, stage)
 }
 
-func match(rules []Rule, f Facts) (Rule, bool) {
+// match sceglie la prima regola la cui condizione è vera. I fatti dell'elemento per le condizioni libere (If)
+// si calcolano una volta sola e solo se qualche regola ne ha una.
+func (s *Service) match(ctx context.Context, tx pgx.Tx, el *engine.Element, rules []Rule, f Facts) (Rule, bool, error) {
+	var ef engine.Facts
 	for _, r := range rules {
-		w := r.When
-		if w.AmountLTE != nil && (f.AmountCents == nil || *f.AmountCents > *w.AmountLTE) {
+		if !matches(r.When, f) {
 			continue
 		}
-		if w.AmountGT != nil && (f.AmountCents == nil || *f.AmountCents <= *w.AmountGT) {
-			continue
+		if r.When.If != "" {
+			cond, err := engine.ParseCondition(r.When.If)
+			if err != nil {
+				return Rule{}, false, fmt.Errorf("condizione di una regola della politica non valida: %w", err)
+			}
+			if ef == nil {
+				var err error
+				if ef, err = s.eng.ElementFacts(ctx, tx, el); err != nil {
+					return Rule{}, false, err
+				}
+			}
+			if !cond.Eval(ef) {
+				continue
+			}
 		}
-		if w.Driver != "" && w.Driver != f.Driver {
-			continue
-		}
-		if w.RiskLTE != nil && (f.Risk == nil || *f.Risk > *w.RiskLTE) {
-			continue
-		}
-		if w.RiskGT != nil && (f.Risk == nil || *f.Risk <= *w.RiskGT) {
-			continue
-		}
-		return r, true
+		return r, true, nil
 	}
-	return Rule{}, false
+	return Rule{}, false, nil
+}
+
+// matches: le chiavi di soglia (importo, driver, rischio) della condizione sono vere per i fatti.
+func matches(w When, f Facts) bool {
+	if w.AmountLTE != nil && (f.AmountCents == nil || *f.AmountCents > *w.AmountLTE) {
+		return false
+	}
+	if w.AmountGT != nil && (f.AmountCents == nil || *f.AmountCents <= *w.AmountGT) {
+		return false
+	}
+	if w.Driver != "" && w.Driver != f.Driver {
+		return false
+	}
+	if w.RiskLTE != nil && (f.Risk == nil || *f.Risk > *w.RiskLTE) {
+		return false
+	}
+	if w.RiskGT != nil && (f.Risk == nil || *f.Risk <= *w.RiskGT) {
+		return false
+	}
+	return true
 }
 
 func holders(ctx context.Context, tx pgx.Tx, elementID, role string) (int, error) {

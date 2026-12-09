@@ -56,6 +56,8 @@ Funzioni SQL (security invoker, usabili nelle policy): `org_subtree(unit)`, `man
 
 `GET /api/v1/budget/settings` (ogni membro), `PUT` con `finance.write` (campi assenti invariati). Sono anche in `GET /api/v1/finance/overview` (`budget_settings`, più `periods`).
 
+`approval_mode` dice come si approvano budget e richiesta: `together` (il predefinito) salta nella richiesta **solo i passi di chi ha già approvato il budget** (stesso ruolo, stesso organo o stessa persona) e li segna «Approvata insieme al budget…»; chi non l'ha approvato (per esempio il comitato, se la politica del budget non lo prevede) deve ancora decidere e la richiesta lo aspetta. Cronologia e registro (`approval.together_partial`) dicono chi è coperto e chi resta; se tutti sono coperti la richiesta si chiude da sola (`approval.together`). Con `separate` le due approvazioni restano distinte.
+
 | campo | predefinito |
 | --- | --- |
 | `period_granularity` (`year`, `semester`, `quarter`, `month`) | `year` |

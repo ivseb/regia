@@ -5,5 +5,5 @@ export default {
   "budget.catena.label": "Budget e richiesta si approvano",
   "budget.catena.together": "Insieme",
   "budget.catena.separate": "Separatamente",
-  "budget.catena.help": "Insieme: chi approva il budget approva anche la richiesta, una volta sola. Separatamente: due approvazioni distinte.",
+  "budget.catena.help": "Insieme: chi ha già approvato il budget non approva di nuovo la richiesta; chi non l'ha approvato (per esempio il comitato) decide comunque. Separatamente: due approvazioni distinte.",
 } satisfies Source;
