@@ -108,7 +108,9 @@ type Service struct {
 func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := &Service{eng: eng, ap: ap, Now: time.Now}
 	eng.Facts(TypeKey, s.facts)
+	eng.Facts(TypeKey, s.condFacts)
 	describe(eng)
+	describeModelFacts(eng)
 	eng.Action(ActionRegister, s.actionRegister)
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionRegister, Name: "Iscrivi il change nell'anagrafica dei rilasci",
 		Description: "Dà al change un numero nell'anagrafica dei rilasci, quello che le pipeline e il gate di rilascio usano.", Fields: []engine.ActionField{}})
@@ -149,13 +151,15 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	if ca.Authorized() {
 		f.Set("via_autorizzazione", ca.Via)
 	}
-	ok, why, err := ModelCheck(ctx, tx, el)
-	if err != nil {
-		return err
-	}
-	f.Set("modello_standard_valido", ok)
-	if !ok && why != "" {
-		f.Set("modello_standard_perche", why)
+	if skip, _ := ctx.Value(skipModelKey{}).(bool); !skip {
+		ok, why, err := ModelCheck(ctx, tx, el)
+		if err != nil {
+			return err
+		}
+		f.Set("modello_standard_valido", ok)
+		if !ok && why != "" {
+			f.Set("modello_standard_perche", why)
+		}
 	}
 	var open, ko int
 	if ca != nil {

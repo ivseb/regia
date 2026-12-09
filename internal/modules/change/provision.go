@@ -183,10 +183,19 @@ func (s *Service) defaultPolicy(ctx context.Context, tx pgx.Tx) error {
 		where t.key = $1 and p.stage = $2)`, TypeKey, PolicyStage).Scan(&has); err != nil || has {
 		return err
 	}
+	step := func(approver map[string]string) []any {
+		return []any{map[string]any{"approvers": []map[string]string{approver}}}
+	}
+	// Instradamento (ondata 3, C7): l'emergenza la decide il CAB ristretto, un rischio alto il CAB, il resto il
+	// responsabile dell'applicazione. Se l'organizzazione non ha l'organo, il passo resta senza approvatori e si
+	// sistema in Configurazione, Chi approva.
 	rules, _ := json.Marshal(map[string]any{
 		"outcomes": map[string]string{"approve": PhaseAuthorized, "reject": PhaseRejected, "defer": PhaseRegistered},
-		"rules": []map[string]any{{"when": map[string]any{},
-			"steps": []any{map[string]any{"approvers": []map[string]string{{"role": RoleApplicationOwn}}}}}},
+		"rules": []map[string]any{
+			{"when": map[string]any{"if": FieldClass + ": Emergenza"}, "steps": step(map[string]string{"body": "cab_emergency"})},
+			{"when": map[string]any{"if": FieldRisk + ": Alto"}, "steps": step(map[string]string{"body": "cab"})},
+			{"when": map[string]any{}, "steps": step(map[string]string{"role": RoleApplicationOwn})},
+		},
 	})
 	_, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
 		select app_tenant(), $1, $2, id, $3, $4 from element_types where key = $5`,

@@ -18,6 +18,9 @@ func (s *Server) cabInit(mux *http.ServeMux) {
 	if s.risk != nil {
 		s.risk.UseChangeModels(s.cab)
 	}
+	if s.chg != nil {
+		s.chg.ConnectModels()
+	}
 	mux.HandleFunc("GET /api/v1/change-models", inTenant(s.listChangeModels))
 	mux.HandleFunc("POST /api/v1/change-models", inTenant(s.createChangeModel))
 	mux.HandleFunc("POST /api/v1/change-models/preview", inTenant(s.previewChangeModel))

@@ -146,13 +146,13 @@ func TestChangeCiclo(t *testing.T) {
 	// --- Creazione: il numero è la chiave dell'elemento; chi crea è il change manager; il resto passa dai campi.
 	c := e.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Nuovo calcolo del premio", "class": "Normale", "applications": []string{"POL"},
 		"window_start": "2026-12-12T22:00:00+01:00", "window_end": "2026-12-13T02:00:00+01:00",
-		"fields": map[string]any{"impatto_change": "Alto", "esposizione_change": "Medio"}}, http.StatusCreated)
+		"fields": map[string]any{"impatto_change": "Medio", "esposizione_change": "Medio"}}, http.StatusCreated)
 	key, _ := c["key"].(string)
 	if !strings.HasPrefix(key, "CHG-") || c["number"] != key || c["state"] != "Registrato" {
 		t.Fatalf("change creato: %v", c)
 	}
 	el := e.element(key)
-	if f := chgObj(el["fields"]); f["rischio_change"] != "Alto" {
+	if f := chgObj(el["fields"]); f["rischio_change"] != "Medio" {
 		t.Fatalf("il rischio si calcola da impatto ed esposizione: %v", f)
 	}
 	// Senza strategia di rollback la richiesta di autorizzazione è bloccata, con il motivo.
@@ -258,7 +258,7 @@ func TestChangeCiclo(t *testing.T) {
 	// --- Il fascicolo nella certificazione: autorizzazione, verifiche, consegna.
 	cert := e.admin.do("GET", "/api/v1/devsecops/changes/"+key+"/certification", nil, http.StatusOK)
 	cf := chgObj(cert["change_file"])
-	if cf == nil || cf["key"] != key || cf["class"] != "Normale" || cf["risk"] != "Alto" ||
+	if cf == nil || cf["key"] != key || cf["class"] != "Normale" || cf["risk"] != "Medio" ||
 		chgObj(cf["authorization"])["via_text"] != "responsabile dell'applicazione" || len(chgList(cf["verifications"])) != 4 || chgObj(cf["handover"]) == nil {
 		t.Fatalf("fascicolo del change nella certificazione: %v", cf)
 	}

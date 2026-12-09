@@ -14,9 +14,9 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Window è la finestra in cui un change del modello si può eseguire: stesso formato della finestra di
+// ModelWindow è la finestra in cui un change del modello si può eseguire: stesso formato della finestra di
 // rilascio del gate, senza i blocchi.
-type Window struct {
+type ModelWindow struct {
 	Days     []int  `json:"days"` // 1 = lunedì … 7 = domenica; vuoto = tutti
 	From     string `json:"from"` // HH:MM
 	To       string `json:"to"`
@@ -26,10 +26,10 @@ type Window struct {
 // Definition è ciò che un modello dice: la condizione, la finestra, la scadenza, il campione e l'eventuale
 // proposta di revoca.
 type Definition struct {
-	Condition  string  `json:"condition"`
-	Window     *Window `json:"window"`
-	ValidUntil *string `json:"valid_until"` // AAAA-MM-GG
-	SampleRate int     `json:"sample_rate"` // percentuale dei change del modello da rivedere a campione
+	Condition  string       `json:"condition"`
+	Window     *ModelWindow `json:"window"`
+	ValidUntil *string      `json:"valid_until"` // AAAA-MM-GG
+	SampleRate int          `json:"sample_rate"` // percentuale dei change del modello da rivedere a campione
 
 	RevokeProposedAt *time.Time `json:"revoke_proposed_at"`
 	RevokeReason     *string    `json:"revoke_reason"`
@@ -47,7 +47,7 @@ func readDefinition(ctx context.Context, tx pgx.Tx, elementID string) (*Definiti
 		return nil, err
 	}
 	if len(win) > 0 && string(win) != "null" {
-		d.Window = &Window{}
+		d.Window = &ModelWindow{}
 		if err := json.Unmarshal(win, d.Window); err != nil {
 			return nil, err
 		}
@@ -57,11 +57,11 @@ func readDefinition(ctx context.Context, tx pgx.Tx, elementID string) (*Definiti
 
 // DefinitionInput è la modifica della definizione: i campi assenti restano come sono.
 type DefinitionInput struct {
-	Condition  *string `json:"condition"`
-	Window     *Window `json:"window"`
-	ClearWin   bool    `json:"clear_window"`
-	ValidUntil *string `json:"valid_until"` // "" toglie la scadenza
-	SampleRate *int    `json:"sample_rate"`
+	Condition  *string      `json:"condition"`
+	Window     *ModelWindow `json:"window"`
+	ClearWin   bool         `json:"clear_window"`
+	ValidUntil *string      `json:"valid_until"` // "" toglie la scadenza
+	SampleRate *int         `json:"sample_rate"`
 }
 
 func parseHHMM(field, v string) (int, error) {
@@ -73,7 +73,7 @@ func parseHHMM(field, v string) (int, error) {
 }
 
 // normalize controlla la finestra e le dà i valori predefiniti.
-func (w *Window) normalize() error {
+func (w *ModelWindow) normalize() error {
 	if w.Timezone == "" {
 		w.Timezone = "Europe/Rome"
 	}
@@ -109,7 +109,7 @@ func (w *Window) normalize() error {
 var dayNames = map[int]string{1: "lunedì", 2: "martedì", 3: "mercoledì", 4: "giovedì", 5: "venerdì", 6: "sabato", 7: "domenica"}
 
 // Text è la finestra a parole, per i motivi e per l'interfaccia.
-func (w *Window) Text() string {
+func (w *ModelWindow) Text() string {
 	days := "tutti i giorni"
 	if len(w.Days) > 0 && len(w.Days) < 7 {
 		names := make([]string, len(w.Days))
@@ -134,7 +134,7 @@ func (w *Window) Text() string {
 }
 
 // contains: l'istante cade nella finestra.
-func (w *Window) contains(at time.Time) bool {
+func (w *ModelWindow) contains(at time.Time) bool {
 	loc, err := time.LoadLocation(w.Timezone)
 	if err != nil {
 		loc = time.UTC
@@ -311,4 +311,27 @@ func (s *Service) writeDefinition(ctx context.Context, tx pgx.Tx, actor engine.A
 func (s *Service) audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, id string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "change_model", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+}
+
+// Window è la finestra del modello, per chi la deve far rispettare altrove (il cancello di rilascio): giorni
+// (1 = lunedì), orari «HH:MM», fuso. ok è falso se il modello non esiste o non ha una finestra.
+func Window(ctx context.Context, tx pgx.Tx, modelKey string) (days []int, from, to, tz string, ok bool, err error) {
+	id, err := ResolveModel(ctx, tx, modelKey)
+	if noModel(err) {
+		return nil, "", "", "", false, nil
+	}
+	if err != nil {
+		return nil, "", "", "", false, err
+	}
+	d, err := readDefinition(ctx, tx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", "", "", false, nil
+	}
+	if err != nil {
+		return nil, "", "", "", false, err
+	}
+	if d.Window == nil {
+		return nil, "", "", "", false, nil
+	}
+	return d.Window.Days, d.Window.From, d.Window.To, d.Window.Timezone, true, nil
 }

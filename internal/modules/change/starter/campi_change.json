@@ -89,6 +89,39 @@
       ]
     },
     {
+      "key": "tipo_intervento",
+      "name": "Tipo di intervento",
+      "data_type": "enum",
+      "help": "Che cosa si fa: i modelli di change standard lo usano nella loro condizione.",
+      "options": [
+        {
+          "name": "Correttivo",
+          "color": "accent"
+        },
+        {
+          "name": "Evolutivo",
+          "color": "accent"
+        },
+        {
+          "name": "Aggiornamento di sicurezza",
+          "color": "flag"
+        },
+        {
+          "name": "Configurazione",
+          "color": "muted"
+        }
+      ],
+      "settings": {},
+      "types": [
+        {
+          "type": "change",
+          "required": false,
+          "section": "Classificazione",
+          "ordinal": 3
+        }
+      ]
+    },
+    {
       "key": "rischio_change",
       "name": "Rischio del change",
       "data_type": "computed",
