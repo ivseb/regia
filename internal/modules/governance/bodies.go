@@ -23,10 +23,17 @@ type Service struct {
 	eng       *engine.Service
 	approvals *approval.Service
 	budgets   BudgetReader
+	// composers e hooks: l'ordine del giorno composto e le reazioni alle decisioni per scopo (agenda.go).
+	composers []Composer
+	hooks     map[string][]DecisionHook
 }
 
 func New(eng *engine.Service, ap *approval.Service) *Service {
-	return &Service{eng: eng, approvals: ap}
+	s := &Service{eng: eng, approvals: ap}
+	if ap != nil {
+		ap.OnOpened(s.enrollOnOpen)
+	}
+	return s
 }
 
 // Kinds sono i tipi di organo del pacchetto di partenza, con il nome italiano. Il tenant
@@ -36,6 +43,7 @@ var Kinds = map[string]string{
 	"steering":             "Steering committee",
 	"architecture_board":   "Board architetturale",
 	"cab":                  "Change advisory board",
+	"cab_emergency":        "CAB ristretto",
 	"other":                "Altro organo",
 }
 
@@ -82,10 +90,15 @@ type Body struct {
 	QuorumRequired     int     `json:"quorum_required"` // valore effettivo
 	ApprovalLimitCents *int64  `json:"approval_limit_cents"`
 	// InlineDecision: i membri possono decidere dall'elenco senza aprire il pacchetto della richiesta.
-	InlineDecision bool        `json:"inline_decision"`
-	Archived       bool        `json:"archived"`
-	Members        []Member    `json:"members"` // membri diretti (modificabili)
-	Groups         []BodyGroup `json:"groups"`
+	InlineDecision bool `json:"inline_decision"`
+	// AutoAgenda: Regia iscrive da sola alla prossima seduta ciò che attende una decisione dell'organo e,
+	// alla convocazione, aggiunge i punti che dipendono dai dati (ordine del giorno composto).
+	AutoAgenda bool `json:"auto_agenda"`
+	// SampleSize: quanti elementi a campione l'organo rivede a ogni seduta (0 = nessuno).
+	SampleSize int         `json:"sample_size"`
+	Archived   bool        `json:"archived"`
+	Members    []Member    `json:"members"` // membri diretti (modificabili)
+	Groups     []BodyGroup `json:"groups"`
 	// Effective: membri effettivi, calcolati ora (diretti più gruppi); il quorum li usa.
 	Effective   []EffectiveMember `json:"effective"`
 	Pending     int               `json:"pending"` // richieste con un passo attivo assegnato all'organo
@@ -113,7 +126,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	}
 	rows, err := tx.Query(ctx, `
 		select b.id, b.name, b.kind, b.description, b.chair_id, c.display_name, b.secretary_id, sec.display_name,
-		       b.quorum, b.approval_limit_cents, b.inline_decision, b.archived,
+		       b.quorum, b.approval_limit_cents, b.inline_decision, b.auto_agenda, b.sample_size, b.archived,
 		       (select count(distinct rq.element_id) from approval_step_assignees a
 		          join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		          join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
@@ -132,7 +145,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 	for rows.Next() {
 		var b Body
 		if err := rows.Scan(&b.ID, &b.Name, &b.Kind, &b.Description, &b.ChairID, &b.Chair, &b.SecretaryID, &b.Secretary,
-			&b.Quorum, &b.ApprovalLimitCents, &b.InlineDecision, &b.Archived, &b.Pending, &b.NextMeeting); err != nil {
+			&b.Quorum, &b.ApprovalLimitCents, &b.InlineDecision, &b.AutoAgenda, &b.SampleSize, &b.Archived, &b.Pending, &b.NextMeeting); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -249,9 +262,12 @@ type BodyInput struct {
 	Quorum             *int   `json:"quorum"`
 	ApprovalLimitCents *int64 `json:"approval_limit_cents"`
 	// InlineDecision: assente = invariato in modifica, «sì» alla creazione.
-	InlineDecision *bool         `json:"inline_decision"`
-	Archived       bool          `json:"archived"`
-	Members        []MemberInput `json:"members"`
+	InlineDecision *bool `json:"inline_decision"`
+	// AutoAgenda e SampleSize: assenti = invariati in modifica, «no» e 0 alla creazione.
+	AutoAgenda *bool         `json:"auto_agenda"`
+	SampleSize *int          `json:"sample_size"`
+	Archived   bool          `json:"archived"`
+	Members    []MemberInput `json:"members"`
 	// Groups sostituisce i gruppi dell'organo; assente = invariati.
 	Groups *[]GroupInput `json:"groups"`
 }
@@ -308,6 +324,9 @@ func (in *BodyInput) normalize() error {
 		}
 	}
 	in.Members = members
+	if in.SampleSize != nil && (*in.SampleSize < 0 || *in.SampleSize > 50) {
+		return engine.OutOfRange("sample_size", 0, 50, "il campione va da 0 a 50 elementi")
+	}
 	if in.Quorum != nil && *in.Quorum < 1 {
 		return engine.InvalidCode("validation.governance.quorum_min", "quorum", "il quorum è almeno 1")
 	}
@@ -400,13 +419,14 @@ func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 func (s *Service) writeBody(ctx context.Context, tx pgx.Tx, id string, in BodyInput, create bool) error {
 	q := `update governance_bodies set name = $2, kind = $3, description = $4, chair_id = $5, secretary_id = $6, quorum = $7,
-		approval_limit_cents = $8, archived = $9, inline_decision = coalesce($10, inline_decision) where id = $1`
+		approval_limit_cents = $8, archived = $9, inline_decision = coalesce($10, inline_decision),
+		auto_agenda = coalesce($11, auto_agenda), sample_size = coalesce($12, sample_size) where id = $1`
 	if create {
-		q = `insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, true))`
+		q = `insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision, auto_agenda, sample_size)
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, true), coalesce($11, false), coalesce($12, 0))`
 	}
 	if _, err := tx.Exec(ctx, q, id, in.Name, in.Kind, in.Description, in.ChairID, nullable(in.SecretaryID), in.Quorum,
-		in.ApprovalLimitCents, in.Archived, in.InlineDecision); err != nil {
+		in.ApprovalLimitCents, in.Archived, in.InlineDecision, in.AutoAgenda, in.SampleSize); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return engine.NotFound("chair_id", "", "presidente o segretario inesistente")
 		}

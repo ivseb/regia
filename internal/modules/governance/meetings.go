@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -95,6 +96,12 @@ type Item struct {
 	Conditions    *string    `json:"conditions"`
 	DecidedBy     *string    `json:"decided_by"`
 	DecidedAt     *time.Time `json:"decided_at"`
+	// Purpose: a che titolo il punto è all'ordine del giorno (decisione, revisione a posteriori, campione,
+	// informazione, revoca); TypeKey e TypeName dicono che cosa è l'elemento.
+	Purpose     string `json:"purpose"`
+	PurposeName string `json:"purpose_name" db:"-"`
+	TypeKey     string `json:"type"`
+	TypeName    string `json:"type_name"`
 	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (G11, correzioni.go).
 	Corrections []Correction `json:"corrections" db:"-"`
 	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (contesto.go).
@@ -116,6 +123,17 @@ type Proposal struct {
 	AmountCents *int64    `json:"amount_cents"`
 	Score       *float64  `json:"score"`
 	RequestedAt time.Time `json:"requested_at"`
+	// Qualunque elemento con un passo dell'organo può essere proposto: il tipo e i suoi campi compilati.
+	TypeKey  string          `json:"type"`
+	TypeName string          `json:"type_name"`
+	Fields   []ProposalField `json:"fields" db:"-"`
+}
+
+// ProposalField è un campo compilato dell'elemento proposto, già leggibile.
+type ProposalField struct {
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // Attendee è un membro dell'organo alla seduta.
@@ -255,10 +273,11 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 		         join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		         join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 		         where a.tenant_id = e.tenant_id and a.body_id = $2 and rq.element_id = e.id),
-		       i.outcome, i.note, i.conditions, dm.display_name, i.decided_at
+		       i.outcome, i.note, i.conditions, dm.display_name, i.decided_at, i.purpose, t.key, t.name
 		from meeting_items i
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = i.tenant_id and e.id = i.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 		left join members dm on dm.tenant_id = i.tenant_id and dm.id = i.decided_by
@@ -272,6 +291,9 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 	if m.Items == nil {
 		m.Items = []Item{}
 	}
+	for i := range m.Items {
+		m.Items[i].PurposeName = Purposes[m.Items[i].Purpose]
+	}
 	if err := fillCorrections(ctx, tx, m); err != nil {
 		return err
 	}
@@ -281,6 +303,9 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 	m.Proposals = []Proposal{}
 	if m.Status != Minuted && m.Status != Cancelled {
 		if m.Proposals, err = proposals(ctx, tx, m.BodyID, m.ID); err != nil {
+			return err
+		}
+		if err := s.describeProposals(ctx, tx, m.actor, m.Proposals); err != nil {
 			return err
 		}
 	}
@@ -318,12 +343,13 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 func proposals(ctx context.Context, tx pgx.Tx, bodyID, meetingID string) ([]Proposal, error) {
 	rows, err := tx.Query(ctx, `
 		select e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(d.is_mandatory, false),
-		       rq.amount_cents, d.score, rq.requested_at
+		       rq.amount_cents, d.score, rq.requested_at, t.key, t.name
 		from approval_step_assignees a
 		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 		where a.body_id = $1
@@ -340,6 +366,81 @@ func proposals(ctx context.Context, tx pgx.Tx, bodyID, meetingID string) ([]Prop
 		out = []Proposal{}
 	}
 	return out, err
+}
+
+// describeProposals aggiunge a ogni proposta i campi compilati del suo tipo (al massimo sei): la proposta
+// non è più solo una richiesta, e chi decide vuole vedere di che cosa si tratta.
+func (s *Service) describeProposals(ctx context.Context, tx pgx.Tx, actor engine.Actor, ps []Proposal) error {
+	for i := range ps {
+		ps[i].Fields = []ProposalField{}
+		if ps[i].TypeKey == "business_request" {
+			continue
+		}
+		el, err := s.eng.Get(ctx, tx, actor, ps[i].ElementID)
+		if err != nil {
+			if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+				continue
+			}
+			return err
+		}
+		views, err := s.eng.FieldViews(ctx, tx, el)
+		if err != nil {
+			return err
+		}
+		for _, v := range views {
+			if len(ps[i].Fields) >= 6 {
+				break
+			}
+			if txt := fieldText(v); txt != "" {
+				ps[i].Fields = append(ps[i].Fields, ProposalField{Key: v.Key, Name: v.Name, Value: txt})
+			}
+		}
+	}
+	return nil
+}
+
+// fieldText è il valore di un campo come testo breve; vuoto se non è compilato.
+func fieldText(v engine.FieldView) string {
+	var vals []any
+	switch x := v.Value.(type) {
+	case nil:
+		return ""
+	case []any:
+		vals = x
+	default:
+		vals = []any{x}
+	}
+	out := make([]string, 0, len(vals))
+	for _, e := range vals {
+		switch x := e.(type) {
+		case string:
+			txt := x
+			for _, o := range v.Options {
+				if o.ID == x {
+					txt = o.Name
+				}
+			}
+			if l, ok := v.Labels[x]; ok {
+				txt = l.Label
+			}
+			if strings.TrimSpace(txt) != "" {
+				out = append(out, txt)
+			}
+		case float64:
+			out = append(out, strconv.FormatFloat(x, 'f', -1, 64))
+		case bool:
+			if x {
+				out = append(out, "sì")
+			} else {
+				out = append(out, "no")
+			}
+		}
+	}
+	txt := strings.Join(out, ", ")
+	if len([]rune(txt)) > 120 {
+		txt = string([]rune(txt)[:119]) + "…"
+	}
+	return txt
 }
 
 // MeetingInput crea o modifica una seduta.
@@ -409,7 +510,7 @@ func (s *Service) CreateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 		for _, p := range ps {
-			if err := s.addItem(ctx, tx, actor, id, b.Name, at, p.ElementID, true); err != nil {
+			if err := s.addItem(ctx, tx, actor, id, b.Name, at, p.ElementID, true, PurposeDecision); err != nil {
 				return nil, err
 			}
 			added++
@@ -506,6 +607,10 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err := refreshAttendance(ctx, tx, id, m.BodyID); err != nil {
 			return nil, err
 		}
+		// Regia compone l'ordine del giorno (ordine del giorno automatico dell'organo): idempotente.
+		if _, err := s.composeAgenda(ctx, tx, actor, m); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `update meetings set status = $2,
 		convened_at = case when $2 = 'convened' then now() else convened_at end,
@@ -564,18 +669,29 @@ func or(a, b string) string {
 	return b
 }
 
-func (s *Service) addItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, meetingID, body string, at time.Time, elementID string, proposed bool) error {
-	if _, err := tx.Exec(ctx, `insert into meeting_items (tenant_id, meeting_id, element_id, ordinal, proposed)
-		values (app_tenant(), $1, $2, coalesce((select max(ordinal) from meeting_items where meeting_id = $1), 0) + 1, $3)`,
-		meetingID, elementID, proposed); err != nil {
+func (s *Service) addItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, meetingID, body string, at time.Time, elementID string, proposed bool, purpose string) error {
+	if _, err := tx.Exec(ctx, `insert into meeting_items (tenant_id, meeting_id, element_id, ordinal, proposed, purpose)
+		values (app_tenant(), $1, $2, coalesce((select max(ordinal) from meeting_items where meeting_id = $1), 0) + 1, $3, $4)`,
+		meetingID, elementID, proposed, purpose); err != nil {
 		return err
 	}
 	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "meeting", "agenda",
 		map[string]any{"meeting_id": meetingID, "body": body, "scheduled_at": at}, nil)
 }
 
-// AddItem iscrive una richiesta all'ordine del giorno.
+// AddItem iscrive un elemento all'ordine del giorno, per una decisione.
 func (s *Service) AddItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, ref string) (*Meeting, error) {
+	return s.AddItemFor(ctx, tx, actor, id, ref, PurposeDecision)
+}
+
+// AddItemFor iscrive un elemento all'ordine del giorno con lo scopo indicato (vuoto = decisione).
+func (s *Service) AddItemFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, ref, purpose string) (*Meeting, error) {
+	if purpose == "" {
+		purpose = PurposeDecision
+	}
+	if !ValidPurpose(purpose) {
+		return nil, engine.InvalidValue("purpose", "scopo del punto non valido")
+	}
 	m, err := s.head(ctx, tx, actor, id, true)
 	if err != nil {
 		return nil, err
@@ -597,11 +713,11 @@ func (s *Service) AddItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	if exists {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_present", "element", map[string]any{"key": el.Key}, "%s è già all'ordine del giorno", el.Key)
 	}
-	if err := s.addItem(ctx, tx, actor, id, m.Body, m.ScheduledAt, el.ID, false); err != nil {
+	if err := s.addItem(ctx, tx, actor, id, m.Body, m.ScheduledAt, el.ID, false, purpose); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.item_add", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "purpose": purpose}}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -739,7 +855,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 		ctx = engine.WithByAdminReason(ctx, reason)
 	}
 	var decided bool
-	err = tx.QueryRow(ctx, "select outcome is not null from meeting_items where meeting_id = $1 and element_id = $2 for update", id, el.ID).Scan(&decided)
+	var purpose string
+	err = tx.QueryRow(ctx, "select outcome is not null, purpose from meeting_items where meeting_id = $1 and element_id = $2 for update", id, el.ID).Scan(&decided, &purpose)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_absent", "element", map[string]any{"key": el.Key}, "%s non è all'ordine del giorno", el.Key)
 	}
@@ -749,14 +866,20 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if decided {
 		return nil, approval.ErrNotPending
 	}
-	// Il passo dell'organo sulla richiesta (il primo ancora da decidere).
-	var stepID *string
-	err = tx.QueryRow(ctx, `select st.id from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-		where rq.element_id = $1 and st.approver_body_id = $2 and st.decision = 'pending'
-		order by st.ordinal limit 1`, el.ID, m.BodyID).Scan(&stepID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	// Un punto con uno scopo diverso dalla decisione ammette solo certi esiti.
+	if err := checkOutcome(purpose, in.Decision); err != nil {
 		return nil, err
+	}
+	// Il passo dell'organo sulla richiesta (il primo ancora da decidere): solo per i punti di decisione.
+	var stepID *string
+	if purpose == PurposeDecision {
+		err = tx.QueryRow(ctx, `select st.id from approval_steps st
+			join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
+			where rq.element_id = $1 and st.approver_body_id = $2 and st.decision = 'pending'
+			order by st.ordinal limit 1`, el.ID, m.BodyID).Scan(&stepID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
 	}
 	if stepID != nil && in.Decision != "informational" {
 		if err := s.approvals.Decide(ctx, tx, actor, *stepID, approval.DecideInput{
@@ -773,7 +896,11 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "meeting", "decision",
-		map[string]any{"meeting_id": id, "body": m.Body, "scheduled_at": m.ScheduledAt, "decision": in.Decision, "note": in.Note, "conditions": in.Conditions}, nil); err != nil {
+		map[string]any{"meeting_id": id, "body": m.Body, "scheduled_at": m.ScheduledAt, "decision": in.Decision, "note": in.Note, "conditions": in.Conditions, "purpose": purpose}, nil); err != nil {
+		return nil, err
+	}
+	if err := s.afterDecision(ctx, tx, actor, ItemDecision{MeetingID: id, BodyID: m.BodyID, BodyKind: m.BodyKind, ElementID: el.ID, Purpose: purpose,
+		Outcome: in.Decision, Note: in.Note}); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.decision", EntityType: "meeting", EntityID: id,

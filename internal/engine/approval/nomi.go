@@ -17,6 +17,7 @@ var bodyKinds = map[string]string{
 	"steering":             "Steering committee",
 	"architecture_board":   "Board architetturale",
 	"cab":                  "Change advisory board",
+	"cab_emergency":        "CAB ristretto",
 	"other":                "Altro organo",
 }
 

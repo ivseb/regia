@@ -87,7 +87,17 @@ type Service struct {
 	// together: se la richiesta di un processo che si apre si approva già insieme a un'altra catena
 	// (il budget, insieme.go); restituisce la nota da scrivere, vuota se la richiesta segue la sua strada.
 	together TogetherFunc
+	// opened: reazioni all'apertura di una richiesta con passi assegnati a organi (l'ordine del giorno
+	// composto, governance/agenda.go).
+	opened []OpenedFunc
 }
+
+// OpenedFunc reagisce all'apertura di una richiesta con almeno un passo assegnato a un organo: riceve
+// l'elemento e gli id degli organi, nella stessa transazione.
+type OpenedFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, requestID string, bodyIDs []string) error
+
+// OnOpened registra una reazione all'apertura di una richiesta con passi di un organo.
+func (s *Service) OnOpened(fn OpenedFunc) { s.opened = append(s.opened, fn) }
 
 // CloseFunc reagisce all'esito (approved, approved_with_conditions, rejected, deferred)
 // di una richiesta di approvazione, nella stessa transazione della decisione.
@@ -329,6 +339,23 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if err := notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, 0); err != nil {
 		return "", false, err
+	}
+	if len(s.opened) > 0 {
+		rows, err := tx.Query(ctx, `select distinct approver_body_id::text from approval_steps where request_id = $1 and approver_body_id is not null`, reqID)
+		if err != nil {
+			return "", false, err
+		}
+		bodies, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return "", false, err
+		}
+		if len(bodies) > 0 {
+			for _, fn := range s.opened {
+				if err := fn(ctx, tx, actor, el, reqID, bodies); err != nil {
+					return "", false, err
+				}
+			}
+		}
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", map[string]any{"request_id": reqID, "stage": stage, "steps": len(rule.Steps)}, nil); err != nil {
 		return "", false, err

@@ -129,12 +129,14 @@ func (s *Server) meetingStatus(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) addMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Element string `json:"element"`
+		// Purpose: lo scopo del punto (decisione, revisione_a_posteriori, campione, informazione, revoca); vuoto = decisione.
+		Purpose string `json:"purpose"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
-		return s.gov.AddItem(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Element)
+		return s.gov.AddItemFor(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Element, in.Purpose)
 	})
 }
 
