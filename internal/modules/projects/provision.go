@@ -156,7 +156,32 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return fmt.Errorf("pacchetto %s: %w %v", f, err, problems)
 		}
 	}
+	if err := provisionFields(ctx, tx, eng, actor); err != nil {
+		return err
+	}
 	return s.migrateRequests(ctx, tx, actor)
+}
+
+// provisionFields porta nel tenant il campo «Tipo di intervento» del progetto (nuovo, evolutivo maggiore,
+// evolutivo minore, correttivo): una sola volta, poi è configurazione del tenant (si rinomina, si cambiano le
+// opzioni, si toglie dal tipo). Se il campo c'è già, anche rinominato o archiviato, non si tocca.
+func provisionFields(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor) error {
+	var has bool
+	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = 'tipo_intervento')").Scan(&has); err != nil || has {
+		return err
+	}
+	raw, err := starters.ReadFile("starter/campi_progetto.json")
+	if err != nil {
+		return err
+	}
+	fb, err := engine.ParseFieldsBundle(raw)
+	if err != nil {
+		return err
+	}
+	if _, err := eng.ImportFields(ctx, tx, actor, fb); err != nil {
+		return fmt.Errorf("campi del progetto: %w", err)
+	}
+	return nil
 }
 
 // migrateRequests porta nei progetti le richieste approvate che non ne hanno ancora uno.

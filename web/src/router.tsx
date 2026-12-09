@@ -338,6 +338,9 @@ const DevsecopsConfigPage = lazyRouteComponent(() => import("./pages/Devsecops")
 const GateConfigPage = lazyRouteComponent(() => import("./pages/GateConfig"), "GateConfigPage");
 const CalendariPage = lazyRouteComponent(() => import("./pages/Calendari"), "CalendariPage");
 const calendariRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/calendari", component: CalendariPage });
+// Configurazione → Applicazioni: i nomi della criticità scelti dall'azienda.
+const CriticalityConfigPage = lazyRouteComponent(() => import("./pages/CriticalityConfig"), "CriticalityConfig");
+const criticalityConfigRoute = createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/applicazioni", component: CriticalityConfigPage });
 // Metriche di consegna (fase 5a): le quattro chiavi DORA, con periodo, ambito e soggetto nella query.
 const DoraPage = lazyRouteComponent(() => import("./pages/Dora"), "DoraPage");
 const DORA_PERIODS = ["week", "month", "quarter"];
@@ -1455,6 +1458,7 @@ export const router = createRouter({
     budgetRoute,
     orgConfigRoute,
     calendariRoute,
+    criticalityConfigRoute,
     ...reviewRoutes,
     ...elementRoutes,
     ...workRoutes,

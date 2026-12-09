@@ -14,6 +14,7 @@ import { api, type ApplicationInput, type ElementDetail } from "../api";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle } from "../ui";
+import { useCriticalityLabels } from "../criticita";
 import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import { fmtMinutes, splitMinutes, toMinutes, type DurationUnit } from "../continuityModel";
@@ -120,6 +121,7 @@ export function ApplicationFacts({ app }: { app: App }) {
 
 function EditApplication({ app, full, focus, onClose }: { app: App; full: boolean; focus: string; onClose: (saved: boolean) => void }) {
   const t = useT();
+  useCriticalityLabels();
   const norme = useNorme();
   const qc = useQueryClient();
   const rto0 = splitMinutes(app.rto_minutes);

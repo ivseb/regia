@@ -6,6 +6,7 @@ import { api, type Asset, type ImportReport } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { CatalogId } from "../catalogId";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading, useInvioUnico } from "../ui";
+import { useCriticalityLabels } from "../criticita";
 import { DataKindsPicker, dataText } from "./DatiApplicazione";
 import { workApi } from "../workApi";
 import { AreaTabs } from "./ea/tabs";
@@ -242,6 +243,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
 }
 
 function NewApplication() {
+  useCriticalityLabels();
   const norme = useNorme();
   const tn = useTypeNames();
   const qc = useQueryClient();

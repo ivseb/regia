@@ -26,6 +26,8 @@ Le viste dopo la prima si aprono dal fondo della pagina. Le pull request dei rob
 
 Il cruscotto in cima si richiude. Mostra, tra l'altro, le correzioni da firmare e ritirate, gli override da togliere e l'**orologio per fase**: il tempo diviso in smistamento, correzione, approvazione e rilascio, con le mediane per team e le critiche chiuse entro 48 ore. Una coda mostra le applicazioni con vulnerabilità e nessun team owner.
 
+I giorni per correggere sono una tabella gravità × criticità dell'applicazione, in **Configurazione → Regole delle vulnerabilità**. Se per una gravità i giorni sono gli stessi per tutte le criticità, si scrivono una volta sola nella colonna **Uguale per tutte** in fondo alla riga: l'editor copia il valore in ogni colonna (il server riceve sempre la tabella intera; la colonna mostra il valore comune e resta vuota se i valori sono diversi). Le criticità hanno il nome scelto dall'organizzazione, se l'ha cambiato ([Campi](campi.md#i-nomi-della-criticità-delle-applicazioni)).
+
 Due segni aiutano a scegliere da dove partire: **Usata in attacchi nel mondo** (la CVE è nel catalogo KEV della CISA: qualcuno l'ha già usata in attacchi reali, non per forza contro di voi) e la **probabilità di attacco** EPSS nei prossimi 30 giorni. Arrivano con i report di grype.
 
 ## 1. Triage: ci riguarda?

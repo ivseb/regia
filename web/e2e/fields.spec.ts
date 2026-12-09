@@ -1,7 +1,7 @@
 // Campi personalizzati: l'amministratore crea un campo e lo associa alle richieste, il demand
 // manager lo compila nel dettaglio e lo usa come filtro nella query.
 import { test, expect } from "@playwright/test";
-import { apiAs, login, newRequest, uniq, scegli } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq, scegli } from "./fixtures";
 
 test("campi personalizzati: crea, compila e filtra con la query", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
@@ -49,4 +49,68 @@ test("campi personalizzati: crea, compila e filtra con la query", async ({ page,
   await bar.press("Escape");
   await bar.press("Enter");
   await expect(page.getByRole("link", { name: key, exact: true })).toBeVisible();
+});
+
+test("campo calcolato: la classe si ricava dalla tabella, si forza con il motivo e torna al calcolo", async ({ page, playwright, baseURL }) => {
+  const { req: admin } = await apiAs(playwright, baseURL!, "admin");
+  const sfx = Date.now().toString(36) + Math.floor(Math.random() * 1e3).toString(36);
+  const opts = (...n: string[]) => n.map((name) => ({ name }));
+  const tipo = await call<{ options: { id: string; name: string }[] }>(admin, "POST", "/api/v1/fields", { key: `tipo_${sfx}`, name: `Tipo intervento ${sfx}`, data_type: "enum", options: opts("Nuovo", "Correttivo") });
+  const crit = await call<{ options: { id: string; name: string }[] }>(admin, "POST", "/api/v1/fields", { key: `crit_${sfx}`, name: `Criticità app ${sfx}`, data_type: "enum", options: opts("Alta", "Bassa") });
+  const id = (f: { options: { id: string; name: string }[] }, n: string) => f.options.find((o) => o.name === n)!.id;
+  const classe = `classe_${sfx}`;
+  await call(admin, "POST", "/api/v1/fields", {
+    key: classe, name: `Classe sicurezza ${sfx}`, data_type: "computed",
+    settings: { formula: { kind: "matrix", rows: `tipo_${sfx}`, cols: `crit_${sfx}`, options: ["Classe 1", "Classe 2"],
+      cells: { [id(tipo, "Nuovo")]: { [id(crit, "Alta")]: "Classe 1", [id(crit, "Bassa")]: "Classe 2" } } } },
+  });
+  for (const k of [`tipo_${sfx}`, `crit_${sfx}`, classe]) await call(admin, "PUT", `/api/v1/fields/${k}/types/business_request`, { section: "Classificazione" });
+  const { req } = await apiAs(playwright, baseURL!, "richiedente");
+  const { key } = await newRequest(req, uniq("Nuovo portale interno"), { fields: { [`tipo_${sfx}`]: id(tipo, "Nuovo"), [`crit_${sfx}`]: id(crit, "Alta") } });
+  await req.dispose();
+
+  await login(page, "admin");
+  await page.goto(`/e/${key}`);
+  const cell = page.getByTestId(`calcolato-${classe}`);
+  await expect(cell).toContainText("Classe 1");
+  await expect(cell).toContainText(`Calcolato da Tipo intervento ${sfx} × Criticità app ${sfx}`);
+  // Forza il valore: serve il motivo.
+  await cell.getByRole("button", { name: /^Forza il valore/ }).click();
+  const form = page.locator("form").filter({ has: page.getByLabel("Motivo") });
+  await scegli(form.getByLabel("Valore forzato"), "Classe 2");
+  await expect(form.getByRole("button", { name: "Forza il valore" })).toBeDisabled();
+  await form.getByLabel("Motivo").fill("Deciso dal comitato di sicurezza");
+  await form.getByRole("button", { name: "Forza il valore" }).click();
+  await expect(page.getByTestId(`forzato-${classe}`)).toContainText("Deciso dal comitato di sicurezza");
+  await expect(cell).toContainText("Classe 2");
+  // Torna al calcolo.
+  await cell.getByRole("button", { name: /^Torna al calcolo/ }).click();
+  await expect(page.getByTestId(`forzato-${classe}`)).toHaveCount(0);
+  await expect(cell).toContainText("Classe 1");
+
+  // Nella configurazione la tabella è una griglia che scorre dentro il suo riquadro, anche a 375 px.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/configurazione/campi?campo=${classe}`);
+  const grid = page.getByTestId("formula-griglia");
+  await expect(grid).toBeVisible();
+  await expect(grid.getByLabel(`Risultato per Nuovo e Alta`)).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await admin.dispose();
+});
+
+test("criticità: l'azienda sceglie i nomi e la scheda dell'applicazione li mostra", async ({ page, playwright, baseURL }) => {
+  const { req: admin } = await apiAs(playwright, baseURL!, "admin");
+  const app = await call<{ id: string; key: string }>(admin, "POST", "/api/v1/architecture/applications", { name: uniq("Anagrafica clienti"), criticality: "critical" });
+  await login(page, "admin");
+  await page.goto("/configurazione/applicazioni");
+  await page.getByLabel("Nome dell'azienda per Critica").fill("Livello 1");
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page.getByText("Nomi salvati.")).toBeVisible();
+  try {
+    await page.goto(`/e/${app.key || app.id}`);
+    await expect(page.getByText("Livello 1").first()).toBeVisible();
+  } finally {
+    await call(admin, "PUT", "/api/v1/architecture/criticality-labels", { items: [{ value: "critical", label: "" }] });
+    await admin.dispose();
+  }
 });

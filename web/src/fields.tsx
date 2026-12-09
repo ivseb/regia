@@ -13,7 +13,7 @@ import { useLang } from "./i18n/react";
 import { compiled, evalCondition, type Facts } from "./condition";
 import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel } from "./fieldsApi";
 import { useMe } from "./shell";
-import { EntitySelect, type EntityKind, type Opt } from "./select";
+import { EntitySelect, Select, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
 import { BloccoErrore, LockNote } from "./pages/Blocchi";
 import { CampiAltrove, hasDataElsewhere } from "./pages/CampiAltrove";
@@ -170,6 +170,9 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
     case "integer":
     case "decimal":
       return <span className="tabular">{Number(vals[0]).toLocaleString(loc())}</span>;
+    case "computed":
+      // La tabella dà un nome, la percentuale un numero.
+      return typeof vals[0] === "number" ? <span className="tabular">{vals[0].toLocaleString(loc())}</span> : <span className="break-words">{String(vals[0])}</span>;
     case "text":
       if (f.settings.markdown)
         return (
@@ -568,6 +571,103 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   );
 }
 
+/**
+ * Un campo calcolato nella scheda: il valore, da cosa viene e l'eventuale forzatura con la motivazione.
+ * «Forza il valore» chiede il valore e la motivazione (obbligatoria, finisce in storia e nel registro);
+ * «Torna al calcolo» toglie la forzatura e il valore si ricalcola.
+ */
+export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: ElementDetail; canEdit: boolean }) {
+  const [forcing, setForcing] = useState(false);
+  const [value, setValue] = useState("");
+  const [reason, setReason] = useState("");
+  const save = useSaveField(detail);
+  const formula = f.settings.formula;
+  const names = (f.depends_on ?? []).map((d) => d.name);
+  const origin =
+    formula?.kind === "percent"
+      ? formula.rate_field
+        ? tr("scheda.calcolato.percentFromField", { rate: names[1] ?? formula.rate_field, name: names[0] ?? "" })
+        : tr("scheda.calcolato.percentOf", { rate: String(formula.rate ?? 0), name: names[0] ?? "" })
+      : tr("scheda.calcolato.matrixFrom", { rows: names[0] ?? "", cols: names[1] ?? "" });
+  const editable = canEdit && !f.archived;
+  const open = () => {
+    setValue(typeof f.value === "string" || typeof f.value === "number" ? String(f.value) : "");
+    setReason("");
+    save.reset();
+    setForcing(true);
+  };
+  const id = `campo-forza-${f.key}`;
+  return (
+    <span className="flex min-h-7 flex-col justify-center gap-1" data-testid={`calcolato-${f.key}`}>
+      <FieldValue f={f} />
+      <span className="text-[12px] text-muted">{origin}</span>
+      {f.override && (
+        <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid={`forzato-${f.key}`}>
+          {tr("scheda.calcolato.forced", { reason: f.override.reason })}
+        </span>
+      )}
+      {!forcing && editable && (
+        <span className="flex flex-wrap gap-x-3 gap-y-1">
+          <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={open}>
+            {f.override ? tr("scheda.calcolato.changeForce") : tr("scheda.calcolato.force")}
+            <span className="sr-only"> {f.name}</span>
+          </button>
+          {f.override && (
+            <button
+              type="button"
+              className="text-[12px] text-muted underline hover:text-fg disabled:opacity-60"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ fields: { [f.key]: { override: false } } })}
+            >
+              {tr("scheda.calcolato.revert")}
+              <span className="sr-only"> {f.name}</span>
+            </button>
+          )}
+        </span>
+      )}
+      {forcing && (
+        <form
+          className="flex flex-col gap-1.5 py-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate({ fields: { [f.key]: { override: true, value: formula?.kind === "percent" ? Number(value.replace(",", ".")) : value, reason } } }, { onSuccess: () => setForcing(false) });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              setForcing(false);
+            }
+          }}
+        >
+          <label className="flex flex-col gap-1" htmlFor={id}>
+            <span className="label">{tr("scheda.calcolato.forcedValue")}</span>
+            {formula?.kind === "percent" ? (
+              <input id={id} className="field" inputMode="decimal" required autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
+            ) : (
+              <Select id={id} className="field" required autoFocus value={value} onChange={(e) => setValue(e.target.value)}>
+                <option value="">—</option>
+                {(formula?.options ?? []).map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </Select>
+            )}
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">{tr("scheda.calcolato.reason")}</span>
+            <textarea className="field min-h-16" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <span className="text-[12px] text-muted">{tr("scheda.calcolato.reasonHint")}</span>
+          </label>
+          <span className="flex gap-2">
+            <button className="btn btn-primary py-1" disabled={save.isPending || !value.trim() || !reason.trim()}>{tr("scheda.calcolato.confirm")}</button>
+            <button type="button" className="btn py-1" onClick={() => setForcing(false)}>{tr("altro.fields.cancel")}</button>
+          </span>
+        </form>
+      )}
+      <BloccoErrore error={save.error} elementKey={detail.element.key || detail.element.id} />
+    </span>
+  );
+}
+
 /** Etichetta del campo con gli indicatori di obbligo. */
 export function FieldLabel({ f }: { f: FieldView }) {
   return (
@@ -630,7 +730,13 @@ export function CustomFields({ detail, only, emptyNote = true }: { detail: Eleme
                     <FieldLabel f={f} />
                   </dt>
                   <dd className="m-0 min-w-0 border-b border-hair py-1">
-                    {only != null ? <span className="flex min-h-7 items-center"><FieldValue f={f} /></span> : <InlineField f={f} detail={detail} canEdit={canEdit} />}
+                    {only != null ? (
+                      <span className="flex min-h-7 items-center"><FieldValue f={f} /></span>
+                    ) : f.data_type === "computed" ? (
+                      <ComputedField f={f} detail={detail} canEdit={canEdit} />
+                    ) : (
+                      <InlineField f={f} detail={detail} canEdit={canEdit} />
+                    )}
                     {missing && <span className="block text-[11.5px] font-semibold text-flag">{tr("altro.fields.toFill")}</span>}
                   </dd>
                 </div>
@@ -680,7 +786,8 @@ export function CustomFieldsForm({
   facts: Facts;
   exclude?: string[];
 }) {
-  const shown = fields.filter((f) => !exclude.includes(f.key) && visibleIn(f, facts));
+  // I campi calcolati non si compilano: il valore si ricava quando l'elemento è salvato.
+  const shown = fields.filter((f) => f.data_type !== "computed" && !exclude.includes(f.key) && visibleIn(f, facts));
   if (shown.length === 0) return null;
   return (
     <>
@@ -723,7 +830,7 @@ export function payloadOf(fields: FieldView[], values: Record<string, unknown>, 
   const out: Record<string, unknown> = {};
   for (const f of fields) {
     const v = values[f.key];
-    if (!visibleIn(f, facts)) continue;
+    if (f.data_type === "computed" || !visibleIn(f, facts)) continue;
     if (isEmpty(v)) {
       // Il predefinito svuotato di proposito: lo si dice al server, che altrimenti lo applica.
       if (!isEmpty(f.default)) out[f.key] = null;

@@ -33,6 +33,7 @@ import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { blocchiApi, blocchiKeys } from "../blocchiApi";
 import { BlocchiTipo, PropostaBlocchi } from "./Blocchi";
+import { FormulaEditor } from "./FormulaEditor";
 
 const NEW = "nuovo";
 
@@ -468,6 +469,7 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
             onSet={(id) => set("option_set_id", id)}
           />
         )}
+        {d.data_type !== "computed" && (
         <section className="flex flex-col gap-2">
           <SectionTitle>{t("configurazione.fields.valorePredefinito")}</SectionTitle>
           {canDefault ? (
@@ -481,6 +483,8 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
             </p>
           )}
         </section>
+        )}
+        {d.data_type !== "computed" && (
         <section className="flex flex-col gap-2">
           <SectionTitle>{t("configurazione.common.anteprima")}</SectionTitle>
           <div className="flex flex-col gap-1.5 border border-hair p-3">
@@ -490,6 +494,7 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
             <span className="text-[12px] text-muted"><Trans k="configurazione.fields.readingValue" slots={{ value: <FieldValue f={{ ...preview, labels: {} }} value={d.defaultValue} /> }} /></span>
           </div>
         </section>
+        )}
         <ErrorNote error={save.error} />
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" disabled={save.isPending || !d.data_type}>{isNew ? t("configurazione.fields.creaIlCampo") : t("configurazione.common.salva")}</button>
@@ -548,6 +553,15 @@ function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v.replace(",", ".")));
   const toggle = (list: string[] | undefined, v: string) => ((list ?? []).includes(v) ? (list ?? []).filter((x) => x !== v) : [...(list ?? []), v]);
   const numeric = ["integer", "decimal", "money", "duration"].includes(d.data_type);
+  if (d.data_type === "computed") {
+    return (
+      <section className="flex flex-col gap-3">
+        <SectionTitle>{t("configurazione.campiCalcolati.formula")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.campiCalcolati.intro")}</p>
+        <FormulaEditor value={s.formula} ownKey={d.key} onChange={(formula) => onChange({ ...s, formula })} />
+      </section>
+    );
+  }
   if (!numeric && !["element", "member", "group", "text"].includes(d.data_type)) return null;
   return (
     <section className="flex flex-col gap-3">

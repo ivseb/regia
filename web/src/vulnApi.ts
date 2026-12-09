@@ -4,6 +4,7 @@
 import type { ManualInfo } from "./rilieviApi";
 import { call } from "./api";
 import { tr } from "./i18n/core";
+import { critLabel } from "./criticita";
 import type { Fasi } from "./vulnTriage";
 
 const q = encodeURIComponent;
@@ -13,7 +14,7 @@ export type Crit = "critical" | "high" | "medium" | "low" | "none";
 export const SEVERITIES: Sev[] = ["critical", "high", "medium", "low"];
 export const CRITICALITIES: Crit[] = ["critical", "high", "medium", "low", "none"];
 export const SEV_NAME: Record<string, string> = { get critical() { return tr("governance.vulnapi.critica"); }, get high() { return tr("governance.vulnapi.alta"); }, get medium() { return tr("governance.vulnapi.media"); }, get low() { return tr("governance.vulnapi.bassa"); }, get info() { return tr("governance.vulnapi.info"); } };
-export const CRIT_NAME: Record<Crit, string> = { get critical() { return tr("governance.vulnapi.critica"); }, get high() { return tr("governance.vulnapi.alta"); }, get medium() { return tr("governance.vulnapi.media"); }, get low() { return tr("governance.vulnapi.bassa"); }, get none() { return tr("governance.vulnapi.non_classificata"); } };
+export const CRIT_NAME: Record<Crit, string> = { get critical() { return critLabel("critical", tr("governance.vulnapi.critica")); }, get high() { return critLabel("high", tr("governance.vulnapi.alta")); }, get medium() { return critLabel("medium", tr("governance.vulnapi.media")); }, get low() { return critLabel("low", tr("governance.vulnapi.bassa")); }, get none() { return tr("governance.vulnapi.non_classificata"); } };
 export const STAGE_NAME: Record<string, string> = {
   get open() { return tr("governance.vulnapi.aperta"); },
   get taken() { return tr("governance.vulnerabilities.presa_in_carico"); },

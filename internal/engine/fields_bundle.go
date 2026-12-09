@@ -66,6 +66,7 @@ func (s *Service) ExportFields(ctx context.Context, tx pgx.Tx, actor Actor) (*Fi
 	for _, c := range list {
 		bf := BundleField{Key: c.Key, Name: c.Name, DataType: c.DataType, Multi: c.Multi, Help: c.Help, Settings: c.Settings,
 			Aliases: c.Aliases, Archived: c.Archived, OptionSet: c.OptionSet}
+		bf.Settings.Formula = formulaToNames(c.Settings.Formula, list)
 		for _, o := range c.Options {
 			bf.Options = append(bf.Options, BundleOption{Name: o.Name, Color: o.Color, Archived: o.Archived, Labels: o.Labels})
 		}
@@ -139,6 +140,13 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 			defRaw, _ = json.Marshal(bf.Default)
 		}
 		settings := bf.Settings
+		if settings.Formula != nil {
+			f, err := formulaToIDs(ctx, tx, settings.Formula)
+			if err != nil {
+				return nil, prefixed(err, path)
+			}
+			settings.Formula = f
+		}
 		aliases := bf.Aliases
 		if aliases == nil {
 			aliases = []string{}
@@ -266,4 +274,79 @@ func prefixed(err error, path func(string) string) error {
 		return &ValidationError{Field: "fields", Msg: path(ve.Error())}
 	}
 	return err
+}
+
+// formulaToNames porta le celle di una tabella da id a nome delle opzioni (nel file i riferimenti sono per nome).
+func formulaToNames(f *Formula, list []FieldConfig) *Formula {
+	if f == nil || f.Kind != "matrix" {
+		return f
+	}
+	names := func(key string) map[string]string {
+		m := map[string]string{}
+		for _, c := range list {
+			if c.Key == key {
+				for _, o := range c.Options {
+					m[o.ID] = o.Name
+				}
+			}
+		}
+		return m
+	}
+	rows, cols := names(f.Rows), names(f.Cols)
+	out := *f
+	out.Cells = map[string]map[string]string{}
+	for r, cs := range f.Cells {
+		if rows[r] == "" {
+			continue
+		}
+		out.Cells[rows[r]] = map[string]string{}
+		for c, v := range cs {
+			if cols[c] != "" {
+				out.Cells[rows[r]][cols[c]] = v
+			}
+		}
+	}
+	return &out
+}
+
+// formulaToIDs è l'inverso, all'import: nomi delle opzioni dei campi riga e colonna, già nel tenant, in id.
+func formulaToIDs(ctx context.Context, tx pgx.Tx, f *Formula) (*Formula, error) {
+	if f.Kind != "matrix" {
+		return f, nil
+	}
+	ids := func(key string) (map[string]string, error) {
+		rows, err := tx.Query(ctx, `select lower(o.name), o.id::text from options o join field_defs f on f.option_set_id = o.option_set_id where f.key = $1`, key)
+		if err != nil {
+			return nil, err
+		}
+		m := map[string]string{}
+		var n, id string
+		_, err = pgx.ForEachRow(rows, []any{&n, &id}, func() error { m[n] = id; return nil })
+		return m, err
+	}
+	rows, err := ids(f.Rows)
+	if err != nil {
+		return nil, err
+	}
+	cols, err := ids(f.Cols)
+	if err != nil {
+		return nil, err
+	}
+	out := *f
+	out.Cells = map[string]map[string]string{}
+	for r, cs := range f.Cells {
+		rid := rows[strings.ToLower(r)]
+		if rid == "" {
+			return nil, invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella cita l'opzione «%s», che non c'è nel campo «%s»", r, f.Rows)
+		}
+		out.Cells[rid] = map[string]string{}
+		for c, v := range cs {
+			cid := cols[strings.ToLower(c)]
+			if cid == "" {
+				return nil, invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella cita l'opzione «%s», che non c'è nel campo «%s»", c, f.Cols)
+			}
+			out.Cells[rid][cid] = v
+		}
+	}
+	return &out, nil
 }

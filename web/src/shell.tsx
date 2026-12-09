@@ -23,6 +23,7 @@ import { OrganizationSuspended } from "./pages/OrganizationSuspended";
 import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { startVisita, useVisita } from "./visita";
+import { useCriticalityLabels } from "./criticita";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
@@ -82,6 +83,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // Timesheet da approvare (piano, passo 18): il numero accanto alla voce Timesheet.
   const timePending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, enabled: !!me.active_tenant && moduleOn(me, "work"), staleTime: 60_000 });
   useLiveUpdates(me.active_tenant?.tenant_id);
+  // I nomi della criticità scelti dall'azienda, pronti prima che le pagine li mostrino.
+  useCriticalityLabels(!!me.active_tenant);
   // Sotto i 768 px il menu è a scomparsa: si apre dalla barra in alto e si chiude cambiando pagina.
   const [menuOpen, setMenuOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
