@@ -65,6 +65,7 @@ func (s *Server) testingInit(o Options) {
 		return
 	}
 	s.tm = testmgmt.Register(o.Engine)
+	s.tm.SetApprovals(o.Approvals)
 	// Migrazione da ALM con lo storico: usa il connettore in lettura, se c'è.
 	if o.ALM != nil && o.DB != nil {
 		s.tm.UseALM(o.ALM, o.DB, o.Log)
@@ -77,6 +78,7 @@ func (s *Server) testingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/setup", inTenant(s.tmSetup))
 	s.testingAIRoutes(mux)
 	s.testingRegressionRoutes(mux)
+	s.testingAcceptanceRoutes(mux)
 	mux.HandleFunc("GET "+base+"/spaces", inTenant(s.tmSpaces))
 	mux.HandleFunc("GET "+base+"/plan", inTenant(s.tmPlan))
 	mux.HandleFunc("POST "+base+"/folders", inTenant(s.tmCreateFolder))
@@ -233,7 +235,7 @@ func (s *Server) tmCaseRuns(w http.ResponseWriter, r *http.Request, p *auth.Prin
 
 func (s *Server) tmCycles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	f := testmgmt.CycleFilter{Application: q.Get("application"), Status: q.Get("status"), Mine: q.Get("mine") == "true", Q: q.Get("q")}
+	f := testmgmt.CycleFilter{Application: q.Get("application"), Status: q.Get("status"), Mine: q.Get("mine") == "true", Q: q.Get("q"), Kind: q.Get("kind"), Project: q.Get("project")}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.tm.Cycles(r.Context(), tx, actorOf(r, p), f)
 		return map[string]any{"items": items}, err
@@ -252,7 +254,7 @@ func (s *Server) tmCreateCycle(w http.ResponseWriter, r *http.Request, p *auth.P
 
 func (s *Server) tmCycle(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.CycleView, error) {
-		return s.tm.Cycle(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		return s.tm.Cycle(langCtx(r.Context(), tx, p), tx, actorOf(r, p), r.PathValue("id"))
 	})
 }
 

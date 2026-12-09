@@ -1,0 +1,115 @@
+package testmgmt
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+)
+
+// Il riepilogo di ciò che si firma: chi deve decidere l'accettazione la legge dal passo, senza il permesso di
+// lettura degli elementi (la referente di business ha di solito il solo ruolo «Richiedente»). Chi chiama ha già
+// verificato, con approval.StepRequest, che l'attore possa vedere la richiesta.
+
+// ReviewCase è un caso del ciclo con il suo ultimo esito.
+type ReviewCase struct {
+	Key     string `json:"key"`
+	Title   string `json:"title"`
+	Status  string `json:"status"`
+	Defects int    `json:"defects"`
+}
+
+// ReviewDefect è un difetto aperto del ciclo.
+type ReviewDefect struct {
+	Key      string `json:"key"`
+	Summary  string `json:"summary"`
+	Severity string `json:"severity"`
+}
+
+// AcceptanceReview è il riepilogo del ciclo da firmare.
+type AcceptanceReview struct {
+	Cycle   CycleBrief     `json:"cycle"`
+	Project Ref            `json:"project"`
+	Exit    *ExitResult    `json:"exit"`
+	Cases   []ReviewCase   `json:"cases"`
+	Defects []ReviewDefect `json:"defects"`
+	// Matrix: la matrice ridotta (le prime righe, con i non coperti in cima) e i totali.
+	Matrix struct {
+		Rows    []TraceRow `json:"rows"`
+		Kinds   []string   `json:"kinds"`
+		Total   int        `json:"total"`
+		Shown   int        `json:"shown"`
+		Missing int        `json:"uncovered"`
+	} `json:"matrix"`
+	Status string `json:"status"` // stato dell'accettazione: requested, signed, rejected, none
+	Note   string `json:"note"`
+}
+
+const reviewMatrixRows = 12
+
+// AcceptanceReviewOf compone il riepilogo del ciclo la cui accettazione ha la richiesta indicata.
+func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID string) (*AcceptanceReview, error) {
+	var cycleID string
+	err := tx.QueryRow(ctx, `select id::text from test_sets where acceptance_request_id::text = $1`, requestID).Scan(&cycleID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.cycleRow(ctx, tx, cycleID)
+	if err != nil {
+		return nil, err
+	}
+	out := &AcceptanceReview{Cycle: v.CycleBrief, Cases: []ReviewCase{}, Defects: []ReviewDefect{}, Status: v.AcceptanceStatus}
+	if v.Project != nil {
+		out.Project = *v.Project
+	}
+	if err := tx.QueryRow(ctx, `select acceptance_note from test_sets where id::text = $1`, cycleID).Scan(&out.Note); err != nil {
+		return nil, err
+	}
+	if out.Exit, err = s.CycleExit(ctx, tx, cycleID); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key), coalesce(c.title, i.test_name), i.status,
+			(select count(*) from test_defects d where d.open and $1::uuid = any(d.test_set_ids) and d.element_id is not null
+			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id))
+		from test_set_items i left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
+		where i.test_set_id = $1 order by i.position, i.test_key limit 500`, cycleID)
+	if err != nil {
+		return nil, err
+	}
+	var c ReviewCase
+	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Title, &c.Status, &c.Defects}, func() error {
+		out.Cases = append(out.Cases, c)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	drows, err := tx.Query(ctx, `select coalesce(e.ref, d.external_id), d.summary, d.severity from test_defects d
+		left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
+		where d.open and $1::uuid = any(d.test_set_ids) order by `+severityOrder+`, d.first_seen_at limit 100`, cycleID)
+	if err != nil {
+		return nil, err
+	}
+	var d ReviewDefect
+	if _, err := pgx.ForEachRow(drows, []any{&d.Key, &d.Summary, &d.Severity}, func() error {
+		out.Defects = append(out.Defects, d)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	out.Matrix.Rows = []TraceRow{}
+	if v.Project != nil {
+		m, err := s.buildMatrix(ctx, tx, *v.Project, TraceFilter{})
+		if err != nil {
+			return nil, err
+		}
+		out.Matrix.Kinds, out.Matrix.Total, out.Matrix.Missing = m.Kinds, m.Summary.Total, m.Summary.Uncovered
+		out.Matrix.Rows = m.Rows[:min(len(m.Rows), reviewMatrixRows)]
+		out.Matrix.Shown = len(out.Matrix.Rows)
+	}
+	return out, nil
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/platform/rbac"
 )
 
@@ -52,13 +53,15 @@ var starterFiles = []string{"test_case_standard.json"}
 // Service è il modulo.
 type Service struct {
 	eng *engine.Service
-	imp *importer // migrazione da ALM (almimport.go)
+	imp *importer         // migrazione da ALM (almimport.go)
+	ap  *approval.Service // accettazione firmata (accettazione.go); nil senza approvazioni
 	Now func() time.Time
 }
 
 // Register collega il modulo al motore: pacchetti di partenza dei processi.
 func Register(eng *engine.Service) *Service {
 	s := &Service{eng: eng, Now: time.Now}
+	registerFacts(eng)
 	for _, f := range starterFiles {
 		raw, err := starters.ReadFile("starter/" + f)
 		if err != nil {

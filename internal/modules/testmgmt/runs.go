@@ -372,6 +372,11 @@ func (s *Service) FinishRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 	}
+	if v.ItemID != nil {
+		if err := s.decayItemCycle(ctx, tx, actor, *v.ItemID); err != nil {
+			return nil, err
+		}
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.run.finish", EntityType: "test_run", EntityID: v.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"status": status}}); err != nil {
 		return nil, err

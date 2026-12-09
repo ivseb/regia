@@ -34,6 +34,7 @@ const (
 	AreaGateOverride  = "gate_override"   // @gate_override, deroghe ai gate di rilascio
 	AreaProjectGate   = "project_gate"    // «Cancello di fase» dei progetti
 	AreaChangeRequest = "change_request"  // «Change request» dei progetti
+	AreaTestAccept    = "test_acceptance" // @test_acceptance, accettazione del business sui cicli di test
 	AreaOther         = "other"
 )
 
@@ -49,6 +50,7 @@ const (
 var stageAreas = map[string]string{
 	"@budget": AreaBudget, "@budget_transfer": AreaTransfer, "@risk_acceptance": AreaRisk,
 	"@exception": AreaException, "@vuln_exception": AreaVuln, "@gate_override": AreaGateOverride,
+	"@test_acceptance": AreaTestAccept,
 }
 
 // Nomi delle politiche create dalla prima modifica (le altre nascono con il modulo).
@@ -57,6 +59,7 @@ var creatableStages = map[string]string{
 	"@exception":       "Approvazione delle deroghe",
 	"@vuln_exception":  "Approvazione delle eccezioni sulle vulnerabilità",
 	"@gate_override":   "Approvazione degli override del gate",
+	"@test_acceptance": "Accettazione del business sui test",
 }
 
 const projectTypeKey, pageTypeKey = "project", "page"
@@ -227,10 +230,16 @@ func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Acto
 		}
 	case AreaOther:
 		p.Thresholds = ThresholdAny
+	case AreaTestAccept:
+		// Si decide sui fatti del progetto (condizione libera), non su soglie.
+		p.Thresholds = ThresholdNone
 	default:
 		p.Thresholds = ThresholdNone
 	}
 	p.FactType = p.Type
+	if p.Area == AreaTestAccept {
+		p.FactType = projectTypeKey
+	}
 	// Senza un tipo solo (budget e trasferimenti riguardano richieste e progetti) la condizione libera usa i dati
 	// comuni ai tipi coinvolti.
 	if p.Type == "" {

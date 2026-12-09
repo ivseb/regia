@@ -2,6 +2,7 @@ package testmgmt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -56,6 +57,11 @@ type CycleBrief struct {
 	EndsOn       *string `json:"ends_on"`
 	Counts       Counts  `json:"counts"`
 	Mine         int     `json:"mine"` // casi assegnati all'attore e non ancora eseguiti
+	// Tipo del ciclo (sistema, accettazione…): nullo per i cicli importati e per quelli di prima.
+	Kind    *string `json:"kind"`
+	Project *Ref    `json:"project"`
+	// AcceptanceStatus: none, requested, signed, rejected (solo i cicli di accettazione lo usano).
+	AcceptanceStatus string `json:"acceptance_status"`
 }
 
 // CycleFilter filtra l'elenco dei cicli.
@@ -64,12 +70,15 @@ type CycleFilter struct {
 	Status      string // open, closed, "" = tutti
 	Mine        bool
 	Q           string
+	Kind        string // tipo del ciclo; «none» = senza tipo
+	Project     string // chiave o id del progetto
 }
 
 const cycleCols = `s.id, s.name, s.origin, s.status, a.id::text, a.ref, a.title, s.release, s.environment, s.change_number,
-	s.starts_on, s.ends_on`
+	s.starts_on, s.ends_on, s.cycle_kind, s.project_element_id::text, pj.ref, pj.title, s.acceptance_status`
 
 const cycleFrom = ` from test_sets s
+	left join elements pj on pj.tenant_id = s.tenant_id and pj.id = s.project_element_id and pj.deleted_at is null and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
 	left join elements a on a.tenant_id = s.tenant_id and a.id = s.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id`
 
@@ -77,9 +86,14 @@ func scanCycle(row pgx.Row, extra ...any) (CycleBrief, error) {
 	var c CycleBrief
 	var appID, appKey, appTitle *string
 	var starts, ends *time.Time
-	dest := append([]any{&c.ID, &c.Name, &c.Origin, &c.Status, &appID, &appKey, &appTitle, &c.Version, &c.Environment, &c.ChangeNumber, &starts, &ends}, extra...)
+	var projID, projKey, projTitle *string
+	dest := append([]any{&c.ID, &c.Name, &c.Origin, &c.Status, &appID, &appKey, &appTitle, &c.Version, &c.Environment, &c.ChangeNumber, &starts, &ends,
+		&c.Kind, &projID, &projKey, &projTitle, &c.AcceptanceStatus}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return c, err
+	}
+	if projID != nil && projKey != nil {
+		c.Project = &Ref{ID: *projID, Key: *projKey, Title: deref(projTitle)}
 	}
 	if appID != nil {
 		c.Application = &Ref{ID: *appID, Key: deref(appKey), Title: deref(appTitle)}
@@ -119,6 +133,14 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 	case CycleClosed:
 		where = append(where, "(s.origin = 'import' or s.status = 'closed')")
 	}
+	if f.Kind == "none" {
+		where = append(where, "s.cycle_kind is null")
+	} else if f.Kind != "" {
+		add("s.cycle_kind = $?", f.Kind)
+	}
+	if f.Project != "" {
+		add("(s.project_element_id::text = $? or s.project_element_id = element_ref_id($?))", f.Project)
+	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		add("(s.name ilike '%' || $? || '%' or s.change_number = upper($?) or s.release ilike '%' || $? || '%')", q)
 	}
@@ -129,7 +151,7 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 			count(i.id) filter (where i.assignee_id = $1 and i.status in ('no_run', 'not_completed'))`+cycleFrom+`
 		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 		where `+strings.Join(where, " and ")+`
-		group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id
+		group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id, pj.tenant_id, pj.id
 		order by (s.origin = 'native' and s.status = 'open') desc, coalesce(s.starts_on, s.first_seen_at::date) desc, s.name limit 300`, args...)
 	if err != nil {
 		return nil, err
@@ -197,6 +219,12 @@ type CycleView struct {
 	// ChangeKnown: esiste un change con quel numero (o alias). Un refuso stacca i test dalla
 	// certificazione e dal gate: l'interfaccia lo avvisa (G30). Assente senza numero.
 	ChangeKnown *bool `json:"change_known,omitempty"`
+	// Exit: criteri di uscita con l'esito riga per riga (solo cicli nativi). ExitCriteria: quelli del ciclo (nulli = predefiniti del tipo).
+	Exit         *ExitResult     `json:"exit,omitempty"`
+	ExitCriteria *ExitCriteria   `json:"exit_criteria,omitempty"`
+	Acceptance   *AcceptanceView `json:"acceptance,omitempty"`
+	// SuggestedProject: l'unico progetto con un work package su questa applicazione, se il ciclo non ne ha uno.
+	SuggestedProject *Ref `json:"suggested_project,omitempty"`
 }
 
 // changeKnown dice se il numero è quello di un change noto (dalla pipeline o messo a mano).
@@ -217,7 +245,7 @@ func (s *Service) cycleRow(ctx context.Context, tx pgx.Tx, id string) (*CycleVie
 	c, err := scanCycle(tx.QueryRow(ctx, `select `+cycleCols+`, s.description, `+countsCols+cycleFrom+`
 		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 		where s.id::text = $1 and s.origin in ('native', 'import')
-		group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id`, id), append([]any{&v.Description}, n.dest()...)...)
+		group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id, pj.tenant_id, pj.id`, id), append([]any{&v.Description}, n.dest()...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("cycle", "", "ciclo inesistente")
 	}
@@ -323,6 +351,11 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		return nil, err
 	}
 	native := v.Origin == "native"
+	if native {
+		if err := s.fillAcceptance(ctx, tx, actor, v); err != nil {
+			return nil, err
+		}
+	}
 	v.Can.Edit = native && actor.Has(PermWrite)
 	v.Can.Execute = native && v.Status == CycleOpen && actor.Has(PermExecute)
 	v.AccessFrom = []string{}
@@ -367,6 +400,11 @@ type CycleInput struct {
 	EndsOn       *string `json:"ends_on"`
 	Description  *string `json:"description"`
 	Status       *string `json:"status"`
+	// Kind: tipo del ciclo («» lo toglie). Project: chiave o id del progetto («» lo toglie).
+	Kind    *string `json:"kind"`
+	Project *string `json:"project"`
+	// ExitCriteria: criteri di uscita del ciclo; i campi assenti seguono i predefiniti del tipo.
+	ExitCriteria *ExitCriteria `json:"exit_criteria"`
 }
 
 func parseDay(field string, s *string) (*time.Time, bool, error) {
@@ -510,6 +548,9 @@ func (s *Service) applyCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 	}
+	if err := s.applyKindProject(ctx, tx, actor, id, in); err != nil {
+		return err
+	}
 	var bad bool
 	if err := tx.QueryRow(ctx, `select starts_on is not null and ends_on is not null and ends_on < starts_on from test_sets where id = $1`, id).Scan(&bad); err != nil {
 		return err
@@ -601,6 +642,11 @@ func (s *Service) AddItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		return nil, err
 	}
 	added := int(tag.RowsAffected())
+	if added > 0 {
+		if err := s.decayAcceptance(ctx, tx, actor, v.ID, ""); err != nil {
+			return nil, err
+		}
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.cycle.plan", EntityType: "test_cycle", EntityID: v.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"added": added}}); err != nil {
 		return nil, err
@@ -674,6 +720,69 @@ func (s *Service) RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if _, err := tx.Exec(ctx, `delete from test_set_items where id = $1`, itemID); err != nil {
 		return err
 	}
+	if err := s.decayAcceptance(ctx, tx, actor, cycleID, ""); err != nil {
+		return err
+	}
 	return audit.Append(ctx, tx, audit.Event{Action: "testing.cycle.unplan", EntityType: "test_cycle", EntityID: cycleID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+}
+
+// applyKindProject imposta tipo, progetto e criteri di uscita. Con l'accettazione richiesta o firmata
+// tipo e progetto non si cambiano: la firma riguarda quel ciclo di quel progetto.
+func (s *Service) applyKindProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in CycleInput) error {
+	if in.Kind == nil && in.Project == nil && in.ExitCriteria == nil {
+		return nil
+	}
+	var kind, proj *string
+	var acc string
+	if err := tx.QueryRow(ctx, `select cycle_kind, acceptance_status, project_element_id::text from test_sets where id = $1`, id).Scan(&kind, &acc, &proj); err != nil {
+		return err
+	}
+	locked := acc == AcceptRequested || acc == AcceptSigned
+	if in.Kind != nil {
+		k := strings.TrimSpace(*in.Kind)
+		if k != "" && !validKind(k) {
+			return engine.InvalidCode("validation.testing.cycle_kind", "kind", "tipo di ciclo non valido")
+		}
+		if locked && k != deref(kind) {
+			return engine.InvalidCode("validation.testing.acceptance_locked", "kind", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
+		}
+		if _, err := tx.Exec(ctx, `update test_sets set cycle_kind = $2, updated_at = now() where id = $1`, id, nullable(k)); err != nil {
+			return err
+		}
+	}
+	if in.Project != nil {
+		var pid any
+		if ref := strings.TrimSpace(*in.Project); ref != "" {
+			el, err := s.eng.Get(ctx, tx, actor, ref)
+			if err != nil {
+				return engine.NotFound("project", "", "progetto inesistente")
+			}
+			if el.TypeKey != "project" {
+				return engine.InvalidCode("validation.testing.project_type", "project", "l'elemento indicato non è un progetto")
+			}
+			pid = el.ID
+			if locked && el.ID != deref(proj) {
+				return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
+			}
+		} else if locked {
+			return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
+		}
+		if _, err := tx.Exec(ctx, `update test_sets set project_element_id = $2, updated_at = now() where id = $1`, id, pid); err != nil {
+			return err
+		}
+	}
+	if in.ExitCriteria != nil {
+		if err := in.ExitCriteria.validate(); err != nil {
+			return err
+		}
+		raw, _ := json.Marshal(in.ExitCriteria)
+		if string(raw) == "{}" {
+			raw = nil
+		}
+		if _, err := tx.Exec(ctx, `update test_sets set exit_criteria = $2, updated_at = now() where id = $1`, id, raw); err != nil {
+			return err
+		}
+	}
+	return nil
 }

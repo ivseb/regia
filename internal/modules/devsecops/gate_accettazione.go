@@ -1,0 +1,109 @@
+package devsecops
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Regola del gate «acceptance» («UAT firmato»): per l'applicazione e la versione del rilascio (o per il suo
+// change) c'è un ciclo di test di tipo accettazione firmato dal business. Legge le tabelle dei test con le sue
+// query: il modulo dei test dipende da questo (connettore ALM), non il contrario.
+
+// acceptanceParams: i tipi di ciclo che valgono come accettazione; vuoto = solo «accettazione».
+type acceptanceParams struct {
+	Kinds []string `json:"kinds"`
+}
+
+var acceptanceKinds = []string{"sistema", "integrazione", "accettazione", "regressione", "prestazioni", "sicurezza"}
+
+func (p acceptanceParams) kinds() []string {
+	if len(p.Kinds) == 0 {
+		return []string{"accettazione"}
+	}
+	return p.Kinds
+}
+
+func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
+	var p acceptanceParams
+	if err := strictDecode(r.Params, &p); err != nil {
+		return nil, err
+	}
+	what := g.app.Code
+	if what == "" {
+		what = g.app.Key
+	}
+	if g.in.Version != "" {
+		what += " " + g.in.Version
+	}
+	numbers, err := changeNumbers(ctx, tx, g)
+	if err != nil {
+		return nil, err
+	}
+	if numbers == nil {
+		numbers = []string{}
+	}
+	// Il ciclo più recente dell'applicazione per la versione (o il change) del rilascio.
+	var id, name, status string
+	var signedBy *string
+	var signedAt *time.Time
+	err = tx.QueryRow(ctx, `select s.id::text, s.name, s.acceptance_status, m.display_name, s.acceptance_signed_at
+		from test_sets s left join members m on m.tenant_id = s.tenant_id and m.id = s.acceptance_signed_by
+		where s.origin = 'native' and s.cycle_kind = any($1) and s.application_element_id::text = $2
+		  and (($3 = '' and cardinality($4::text[]) = 0) or ($3 <> '' and lower(s.release) = lower($3)) or s.change_number = any($4))
+		order by (s.acceptance_status = 'signed') desc, s.first_seen_at desc limit 1`, p.kinds(), g.appID, g.in.Version, numbers).
+		Scan(&id, &name, &status, &signedBy, &signedAt)
+	link := s.link("/test/cicli")
+	if err == pgx.ErrNoRows {
+		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Manca l'accettazione del business per %s.", what), link)}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	link = s.link("/test/cicli/" + url.PathEscape(id))
+	if status == "signed" {
+		who := "Business"
+		if signedBy != nil {
+			who = *signedBy
+		}
+		return []GateReason{g.reason(r, "pass", fmt.Sprintf("UAT di %s firmato da %s.", what, who), link)}, nil
+	}
+	var failed, blocked, noRun int
+	if err := tx.QueryRow(ctx, `select count(*) filter (where status = 'failed'), count(*) filter (where status = 'blocked'),
+			count(*) filter (where status in ('no_run', 'not_completed')) from test_set_items where test_set_id::text = $1`, id).Scan(&failed, &blocked, &noRun); err != nil {
+		return nil, err
+	}
+	var why string
+	switch {
+	case failed+blocked+noRun > 0:
+		var parts []string
+		if blocked > 0 {
+			parts = append(parts, countPhrase(blocked, "caso bloccato", "casi bloccati"))
+		}
+		if failed > 0 {
+			parts = append(parts, countPhrase(failed, "caso fallito", "casi falliti"))
+		}
+		if noRun > 0 {
+			parts = append(parts, countPhrase(noRun, "caso non eseguito", "casi non eseguiti"))
+		}
+		why = "criteri non soddisfatti (" + strings.Join(parts, ", ") + ")"
+	case status == "requested":
+		why = "la firma è stata chiesta e aspetta la decisione"
+	case status == "rejected":
+		why = "la firma è stata respinta"
+	default:
+		why = "la firma non è stata ancora chiesta"
+	}
+	return []GateReason{g.reason(r, "fail", fmt.Sprintf("UAT di %s non firmato: %s.", what, why), link)}, nil
+}
+
+func countPhrase(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}

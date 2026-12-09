@@ -2,6 +2,7 @@ package testmgmt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -45,6 +46,8 @@ type Settings struct {
 	} `json:"native"`
 	UpdatedAt *time.Time `json:"updated_at"`
 	Can       Can        `json:"can"`
+	// ExitDefaults: i criteri di uscita per tipo di ciclo in vigore (predefiniti del codice e scelte dell'organizzazione).
+	ExitDefaults map[string]ExitCriteria `json:"exit_defaults"`
 }
 
 // GetSettings restituisce lo strumento dei test, le eccezioni per applicazione e quanto c'è già
@@ -53,11 +56,18 @@ func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	st := &Settings{Source: SourceBoth, Applications: []AppSource{}, Can: can(actor)}
+	st := &Settings{Source: SourceBoth, Applications: []AppSource{}, Can: can(actor), ExitDefaults: map[string]ExitCriteria{}}
 	err := tx.QueryRow(ctx, `select t.source, sp.key, t.updated_at from testing_settings t left join spaces sp on sp.tenant_id = t.tenant_id and sp.id = t.junit_space_id`).
 		Scan(&st.Source, &st.JUnitSpace, &st.UpdatedAt)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	for _, k := range CycleKinds {
+		c, err := effectiveCriteria(ctx, tx, k, nil)
+		if err != nil {
+			return nil, err
+		}
+		st.ExitDefaults[k] = c
 	}
 	rows, err := tx.Query(ctx, `select a.application_id, coalesce(e.ref, ''), e.title, a.source, a.updated_at
 		from testing_app_source a join elements e on e.tenant_id = a.tenant_id and e.id = a.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -85,6 +95,8 @@ func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 type SettingsInput struct {
 	Source     *string `json:"source"`
 	JUnitSpace *string `json:"junit_space"` // "" = nessuno
+	// ExitDefaults: criteri di uscita predefiniti per tipo di ciclo; un tipo con {} torna ai predefiniti del codice.
+	ExitDefaults map[string]*ExitCriteria `json:"exit_defaults"`
 }
 
 func checkSource(src string) error {
@@ -128,6 +140,26 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 		payload["junit_space"] = *in.JUnitSpace
+	}
+	for kind, c := range in.ExitDefaults {
+		if !validKind(kind) || c == nil {
+			return nil, engine.InvalidCode("validation.testing.cycle_kind", "exit_defaults", "tipo di ciclo non valido")
+		}
+		if err := c.validate(); err != nil {
+			return nil, err
+		}
+		raw, _ := json.Marshal(c)
+		if string(raw) == "{}" {
+			_, err := tx.Exec(ctx, `update testing_settings set exit_defaults = exit_defaults - $1::text`, kind)
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if _, err := tx.Exec(ctx, `update testing_settings set exit_defaults = jsonb_set(exit_defaults, array[$1::text], $2::jsonb)`, kind, string(raw)); err != nil {
+			return nil, err
+		}
+		payload["exit_defaults_"+kind] = true
 	}
 	if _, err := tx.Exec(ctx, `update testing_settings set updated_by = $1, updated_at = now()`, nullable(actor.MemberID)); err != nil {
 		return nil, err
