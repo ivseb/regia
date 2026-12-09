@@ -50,7 +50,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Cruscotto", "Sviluppo", "Rilasci e certificazioni", "Calendario dei change", "Ambienti", "Vulnerabilità"]);
+  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Cruscotto", "Sviluppo", "Rilasci e certificazioni", "Calendario dei change", "Ambienti", "Vulnerabilità", "Test di sicurezza"]);
   await expect(dso.getByRole("link", { name: "Da decidere" })).toHaveAttribute("aria-current", "page");
   await dso.getByRole("link", { name: "Rilasci e certificazioni" }).click();
   await expect(page).toHaveURL(/\/rilasci$/);
@@ -65,7 +65,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "Rischi e conformità", exact: true }).click();
   await expect(page).toHaveURL(/\/rischi/);
   const grc = page.getByRole("navigation", { name: "Rischi e conformità" });
-  await expect(grc.getByRole("link")).toHaveCount(4);
+  await expect(grc.getByRole("link")).toHaveCount(5); // con «Scadenze»
   await grc.getByRole("link", { name: "Privacy" }).click();
   await expect(page).toHaveURL(/\/privacy/);
   await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute("aria-current", "page");

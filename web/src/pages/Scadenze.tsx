@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../select";
 import { PageHeader } from "../shell";
+import { GrcTabs } from "./portafoglio-ui";
 import { EmptyState } from "../emptyState";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
@@ -37,6 +38,7 @@ export function ScadenzePage() {
   return (
     <>
       <PageHeader path={t("deroghe.scadenze.path")} title={t("deroghe.scadenze.title")} />
+      <GrcTabs />
       <div className="flex min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="scadenze">
         <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("deroghe.scadenze.intro")}</p>
         <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("deroghe.scadenze.filters")}>

@@ -7,6 +7,7 @@ import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
+import { DevsecopsTabs } from "../portafoglio-ui";
 import { sectestApi, TEST_KINDS, type TestKind } from "../../sectestApi";
 
 export function TestSicurezzaElenco() {
@@ -17,6 +18,7 @@ export function TestSicurezzaElenco() {
   return (
     <div>
       <PageHeader path={t("sicurezza.path")} title={t("sicurezza.title")} />
+      <DevsecopsTabs />
       <div className="flex max-w-[980px] flex-col gap-6 px-4 pb-8 md:px-7">
         <p className="m-0 text-muted">{t("sicurezza.intro")}</p>
         <Due />

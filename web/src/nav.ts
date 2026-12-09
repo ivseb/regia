@@ -84,8 +84,6 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     me?.active_tenant?.committees || has("tenant.admin")
       ? { to: "/governance", label: tr("ondata.compiti.nav.committees"), solo: true, match: "/governance" }
       : { to: "/governance", label: tr("shell.nav.governance") },
-    // Scadenze di deroghe, eccezioni e piani di rimedio (la coda la filtra il database per chi guarda).
-    { to: "/scadenze", label: tr("deroghe.nav.scadenze") },
     // Budget e costi (piano, passi 11 e 12): solo per finanza e PMO.
     ...(has("finance.read") ? [{ to: "/finanza", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico (replica/budget.md): l'albero dei budget; ciò che si vede lo decide il database.
@@ -128,6 +126,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("grc.read", "grc.admin") ? [{ to: "/conformita", label: tr("shell.nav.compliance") }] : []),
     // Vista DPO (ondata 3): con privacy.read o privacy.write.
     ...(has("privacy.read", "privacy.write") ? [{ to: "/privacy", label: tr("shell.nav.privacy") }] : []),
+    // Scadenze di deroghe, eccezioni, piani di rimedio e test di sicurezza: scheda di Rischi e conformità
+    // (la coda la filtra il database per chi guarda).
+    ...(readEl ? [{ to: "/scadenze", label: tr("deroghe.nav.scadenze") }] : []),
     // Revisione degli accessi (G35): il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
     // permesso vero e proprio: l'amministratore ("*") la trova già nell'indice della Configurazione.
     ...(perms.includes("access.review") ? [{ to: "/configurazione/revisioni-accessi", label: tr("accessi.title"), match: "/configurazione/revisioni-accessi" }] : []),
@@ -283,8 +284,8 @@ const PORTFOLIO = ["/cabina", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
-export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/sviluppo", "/rilasci", "/change/calendario", "/devsecops/ambienti", "/devsecops/vulnerabilita"];
-export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio"];
+export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/sviluppo", "/rilasci", "/change/calendario", "/devsecops/ambienti", "/devsecops/vulnerabilita", "/sicurezza/test"];
+export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio", "/scadenze"];
 
 /**
  * Un gruppo di pagine che nel menu diventa una voce sola. `make` riceve le pagine raggiungibili del
