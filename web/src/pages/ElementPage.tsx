@@ -66,6 +66,7 @@ const StatusReportsTab = lazy(() => import("./StatusReports").then((m) => ({ def
 
 // Requisiti, verifica e deroghe (piano, passi 5 e 6): si caricano alla prima apertura.
 const RequirementsSection = lazy(() => import("./Requirements"));
+const TestSicurezzaBody = lazy(() => import("./sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaBody })));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
@@ -175,6 +176,7 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuita.test.title") });
   if (ty === "test_case") tabs.push({ key: "dettagli", label: t("testing.steps.title") });
   if (ty === "change") tabs.push({ key: "dettagli", label: t("change.tab") });
+  if (ty === "security_test") tabs.push({ key: "dettagli", label: t("sicurezza.summary") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request") tabs.push({ key: "analisi", label: t("lavoro.elementpage.tabAnalysis") });
   if (ty === "business_request" || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
@@ -209,7 +211,7 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
   // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
   // la sostanza sta lì, non nei commenti.
-  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case" || d.element.type === "change") && has("dettagli")) return "dettagli";
+  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case" || d.element.type === "change" || d.element.type === "security_test") && has("dettagli")) return "dettagli";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (d.element.type === "business_request" && mine.size > 0 && [...mine].every((r) => r === "requester" || r === "business_owner") && has("stato")) return "stato";
   if (mine.has("compliance") && has("gate")) return "gate";
@@ -783,6 +785,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {el.type === "change" && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <ChangeSection refKey={key} />
+            </Suspense>
+          )}
+          {el.type === "security_test" && (
+            <Suspense fallback={<Loading className="text-muted" />}>
+              <TestSicurezzaBody refKey={key} embedded />
             </Suspense>
           )}
           {el.type === "test_case" && (

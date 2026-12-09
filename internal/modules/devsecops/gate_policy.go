@@ -34,13 +34,14 @@ const (
 	RuleTests           = "tests"           // test del change (ALM in lettura, poi test management)
 	RuleCodeQuality     = "code_quality"    // quality gate di Sonar (connettore in lettura)
 	RuleAcceptance      = "acceptance"      // UAT firmato dal business (gate_accettazione.go)
-	gateWildcard        = "*"               // ambiente: tutti gli altri
-	gateOverrideStage   = "@gate_override"  // approval_policies.stage
-	gateOverrideSubject = "gate_override"   // approval_requests.subject
+	// RuleSectest (gate_sectest.go): il test di sicurezza concluso, senza rilievi bloccanti aperti.
+	gateWildcard        = "*"              // ambiente: tutti gli altri
+	gateOverrideStage   = "@gate_override" // approval_policies.stage
+	gateOverrideSubject = "gate_override"  // approval_requests.subject
 	maxGateRules        = 30
 )
 
-var ruleKinds = []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCodeQuality, RuleAcceptance, RuleCondition}
+var ruleKinds = []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCodeQuality, RuleAcceptance, RuleSectest, RuleCondition}
 
 // GateRule è una regola di un ambiente.
 type GateRule struct {
@@ -316,6 +317,12 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		}
 		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
 			return r, bad("l'età massima dell'analisi va da 0 (non conta) a 3650 giorni")
+		}
+		out = p
+	case RuleSectest:
+		p, msg := normSectestParams(r.Params)
+		if msg != "" {
+			return r, bad("%s", msg)
 		}
 		out = p
 	case RuleCondition:

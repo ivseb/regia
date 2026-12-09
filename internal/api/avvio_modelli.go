@@ -23,6 +23,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
+	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
@@ -96,7 +97,7 @@ type provisionFn = func(ctx context.Context, tx pgx.Tx, adminMemberID string) er
 func avvioProvisioners() []provisionFn {
 	return []provisionFn{demand.ProvisionNuova, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
 		work.Provision, projects.Provision, requirements.Provision, risk.Provision, grc.Provision, knowledge.Provision,
-		continuity.Provision, testmgmt.Provision, change.Provision, calendar.Provision, changemodel.Provision, engine.EnsureRefPrefixes}
+		continuity.Provision, testmgmt.Provision, change.Provision, calendar.Provision, changemodel.Provision, sectest.Provision, engine.EnsureRefPrefixes}
 }
 
 func (b avvioBody) name(lang string) string {

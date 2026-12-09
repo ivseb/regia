@@ -41,3 +41,20 @@
 - **Pagine:** scheda `?scheda=requisiti` della richiesta e dell'impatto, `/requisiti` (da verificare), `/configurazione/requisiti`.
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` crea tipi, ruoli, processi e, la prima volta, il pacchetto di partenza. Le richieste e gli impatti già avviati restano sulla loro versione di processo: senza migrazione non hanno la regola delle baseline né il gate di rilascio (le baseline si applicano anche a mano).
 - **Dati di esempio:** `scripts/dev-demo-requirements.sh [url]`, richiamato da `dev-demo-data.sh`.
+
+## Verifica in blocco e azioni in blocco (ondata 4, C9)
+
+Per i test di sicurezza pianificati (vedi `docs/test-sicurezza.md`).
+
+- **Metodi di verifica nuovi:** `pentest` e `audit` oltre a `manual` ed `evidence` (migrazione `0332` estende il vincolo di `ext_requirement.verification_method`). Il `check` vale solo per `evidence`; il catalogo ammette i quattro metodi.
+- **Verifica dal test:** `POST /api/v1/security-tests/{ref}/verify` con `{"methods": ["pentest"], "applications": [], "work_packages": [], "exclude": ["REQ-12"], "note": "", "dry_run": true}`.
+  - Solo a test concluso e con esito diverso da `non_superato`. I metodi predefiniti sono il tipo del test, solo per `pentest` e `audit`; per DAST e revisione del codice vanno indicati.
+  - Le celle sono quelle dei work package del progetto del test e quelle delle applicazioni del test, in stato `open` o `to_verify`, con requisito accettato.
+  - Una cella con un rilievo aperto del test che cita il requisito, sulla stessa applicazione, è respinta (verifica `rejected`, scritta una volta sola).
+  - Verificata: avanzamento `verified`, verifica firmata (sha256) con `method = automatic`, `collector = security_test`, `evidence_element_id` = il test.
+  - Permesso: ruolo `requirement_verifier` sul requisito, `security_test_owner` sul test, o chi amministra d'ufficio con motivazione (intestazione di motivazione e audit d'ufficio). Separazione dei compiti per cella: chi ha realizzato non verifica (`sod`); gli altri esclusi hanno `not_verifier` o `excluded`.
+  - Risposta: `{"dry_run", "verified": [], "rejected": [{"requirement", "finding"}], "skipped": [{"reason", "detail"}], "counts", "applications": [{"application", "verified", "rejected", "skipped"}], "message", "by_admin"}`. Un solo audit `requirement.bulk_verified` con i conteggi.
+- **Azioni in blocco:** `POST /api/v1/elements/{ref}/requirements/bulk` con `{"action": "accept" | "ready", "filter": {"applications": [], "work_packages": [], "methods": [], "stages": []}, "note": "", "exclude": [], "dry_run": true}`; `ref` è una richiesta, un impatto, un progetto o un work package.
+  - `accept` fa la transizione «Accetta» del requisito proposto (ruolo `requirement_owner`, o l'amministratore d'ufficio); `ready` passa a `to_verify` le celle aperte (come l'azione singola: responsabile, realizzatore o chi scrive).
+  - Ogni riga passa gli stessi controlli dell'azione singola; le altre restano ferme con il motivo. Audit `requirement.bulk_accept` e `requirement.bulk_ready`.
+- **Rilievi dei test:** la regola del gate `vulnerabilities` conta solo le CVE dei report dei servizi: i rilievi manuali (senza servizio né versione) non entrano. La regola `security_test` (`devsecops/gate_sectest.go`) li conta per applicazione.

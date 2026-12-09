@@ -1603,7 +1603,7 @@ export type ReviewRequirementProposal = {
   title: string;
   text: string;
   category: string;
-  method: "manual" | "evidence";
+  method: "manual" | "evidence" | "pentest" | "audit";
   check: string | null;
   /** Chiave del requisito creato (vuota finché la valutazione non si chiude). */
   requirement: string | null;

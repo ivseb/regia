@@ -576,7 +576,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		set(&ci.VerifierTeam, in.VerifierTeam)
 		set(&ci.VerifierRole, in.VerifierRole)
 	}
-	if ci.Method == "manual" {
+	if ci.Method != "evidence" {
 		ci.Check = ""
 	}
 	teamID, err := ci.verifier(ctx, tx)

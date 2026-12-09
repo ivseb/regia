@@ -125,7 +125,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "ambito", Name: "Ambito", Kind: "text", Values: []string{"progetto", "applicazione"}},
 		engine.FactInfo{Key: "origine", Name: "Origine", Kind: "text", Values: []string{"prescrizione", "catalogo", "manuale", "questionario"}},
 		engine.FactInfo{Key: "categoria", Name: "Categoria", Kind: "text", Example: "Identità e accessi"},
-		engine.FactInfo{Key: "verifica", Name: "Criterio di verifica", Kind: "text", Values: []string{"manuale", "evidenza"}},
+		engine.FactInfo{Key: "verifica", Name: "Criterio di verifica", Kind: "text", Values: []string{"manuale", "evidenza", "pentest", "audit"}},
 	)
 	eng.DescribeFacts(ExceptionType,
 		engine.FactInfo{Key: "rischio", Name: "Rischio residuo", Kind: "text", Example: "medio"},

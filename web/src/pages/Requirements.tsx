@@ -2,6 +2,7 @@
 // matrice di tracciabilità, dettaglio del requisito (celle, verifica con evidenze e firma,
 // deroghe), dettaglio della deroga, inbox «Da verificare». Il modulo si carica alla prima
 // visita: il bundle iniziale non cresce.
+import { BulkRequisiti } from "./sicurezza/BulkRequisiti";
 import { OptionSelect, Select } from "../select";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -19,6 +20,7 @@ import {
   type MatrixFilter,
   type RequirementCell,
   type RequirementView,
+  type VerificationMethod,
 } from "../requirementsApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
@@ -124,6 +126,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
           <a className="btn ml-auto py-1 text-[12.5px] no-underline" href={requirementsApi.csvUrl(refKey, flt)} download>{tr("governance.requirements.esporta_csv")}</a>
         </div>
       )}
+      {m && m.rows.length > 0 && !isImpact && <BulkRequisiti refKey={refKey} columns={m.columns} />}
       {m && m.rows.length === 0 && (
         <p className="m-0 text-[12.5px] text-muted">
           {filtered
@@ -196,6 +199,7 @@ function RowHead({ r }: { r: Matrix["rows"][number] }) {
         {r.scope === "project" ? tr("governance.requirements.progetto") : tr("governance.requirements.applicazione")}
         {r.category ? ` · ${r.category}` : ""} · {ORIGIN_LABELS[r.origin]}
         {r.method === "evidence" ? tr("governance.requirements.da_evidenza") : ""}
+        {r.method === "pentest" || r.method === "audit" ? ` · ${tr(`sicurezza.method.${r.method}`)}` : ""}
       </span>
     </span>
   );
@@ -376,9 +380,11 @@ function CreateForm({ refKey, matrix, isImpact, onDone }: { refKey: string; matr
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="label">{tr("governance.requirements.criterio_di_verifica")}</span>
-          <Select className="field" value={f.verification_method} onChange={(e) => set({ verification_method: e.target.value as "manual" | "evidence" })}>
+          <Select className="field" value={f.verification_method} onChange={(e) => set({ verification_method: e.target.value as VerificationMethod })}>
             <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
             <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
+            <option value="pentest">{tr("sicurezza.method.pentest.long")}</option>
+            <option value="audit">{tr("sicurezza.method.audit.long")}</option>
           </Select>
         </label>
         {f.verification_method === "evidence" && (

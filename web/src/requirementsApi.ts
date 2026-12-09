@@ -6,6 +6,9 @@ import { tr } from "./i18n/core";
 
 const q = encodeURIComponent;
 
+/** Come si verifica un requisito: a mano con la firma, da evidenza DevSecOps, da un pentest o da un audit concluso. */
+export type VerificationMethod = "manual" | "evidence" | "pentest" | "audit";
+
 export type CellStatus = "proposed" | "open" | "to_verify" | "verified" | "waived" | "not_applicable";
 
 export type MatrixColumn = { impact_id: string; impact_key: string; application: string; team: string; phase: string };
@@ -26,7 +29,7 @@ export type MatrixRow = {
   stage: string;
   phase: string;
   origin: "prescription" | "catalog" | "manual" | "questionnaire";
-  method: "manual" | "evidence";
+  method: VerificationMethod;
   impact_key?: string;
   status: CellStatus;
   cells: (MatrixCell | null)[];
@@ -84,7 +87,7 @@ export type RequirementInfo = {
   catalog_version: number | null;
   catalog_item: string | null;
   baseline_key: string | null;
-  verification_method: "manual" | "evidence";
+  verification_method: VerificationMethod;
   verification_check: string | null;
   verification_criterion: string;
   verifier_team: string | null;
@@ -175,7 +178,7 @@ export type CreateRequirementInput = {
   category?: string;
   scope: "project" | "application";
   impact?: string;
-  verification_method?: "manual" | "evidence";
+  verification_method?: VerificationMethod;
   verification_check?: string;
   verification_criterion?: string;
   verifier_team?: string;
@@ -191,7 +194,7 @@ export type ExceptionInput = {
 };
 
 // Configurazione
-export type CatalogVerification = { method: "manual" | "evidence"; check?: string; criterion?: string; team?: string; role?: string };
+export type CatalogVerification = { method: VerificationMethod; check?: string; criterion?: string; team?: string; role?: string };
 export type CatalogItem = { key: string; title: string; text?: string; category?: string; verification: CatalogVerification };
 export type Baseline = { key: string; name: string; description?: string; scope: "application" | "project"; when?: string; items: string[] };
 export type CatalogDefinition = { name: string; description?: string; items: CatalogItem[]; baselines: Baseline[] };

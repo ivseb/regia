@@ -52,6 +52,7 @@ import (
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
 	"regia/internal/modules/ritorno"
+	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -141,6 +142,8 @@ type Server struct {
 	tm *testmgmt.Service
 	// chg: il change di esercizio come elemento con processo (change.go).
 	chg *change.Service
+	// Test di sicurezza pianificati (sectest.go).
+	sec *sectest.Service
 	// Revisione degli accessi (access.go).
 	acc *access.Service
 	// Vista DPO (privacy.go).
@@ -327,6 +330,8 @@ func New(o Options) *Server {
 	if o.Engine != nil {
 		s.chg = change.Register(o.Engine, o.Approvals)
 	}
+	// Test di sicurezza pianificati (sectest.go): dopo i requisiti e il DevSecOps.
+	s.sectestInit(o)
 	// Revisione degli accessi (access.go): dopo la conformità, per le evidenze delle campagne.
 	s.accessInit(o)
 	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
@@ -367,6 +372,7 @@ func (s *Server) Handler() http.Handler {
 	s.continuityRoutes(mux)
 	s.testingRoutes(mux)
 	s.changeRoutes(mux)
+	s.sectestRoutes(mux)
 	s.accessRoutes(mux)
 	s.moduleRoutes(mux)
 	s.avvioRoutes(mux)

@@ -1,0 +1,40 @@
+{
+  "format": "regia.process/v1",
+  "key": "security_test_standard",
+  "name": "Ciclo di vita del test di sicurezza",
+  "description": "Pacchetto di partenza: un test di sicurezza si richiede, si prepara con la sua lista di controllo, si pianifica, si esegue nella finestra concordata e si conclude con un esito.",
+  "type": "security_test",
+  "priority": 100,
+  "notes": "Pacchetto di partenza",
+  "definition": {
+    "phases": [
+      {"name": "Richiesto", "category": "todo", "color": "#6B7280", "description": "Il test è stato chiesto: perimetro e applicazioni sono decisi, la preparazione non è partita."},
+      {"name": "In preparazione", "category": "in_progress", "color": "#3550C8", "description": "Si prepara tutto quello che serve al fornitore: la lista di controllo guida i preparativi."},
+      {"name": "Pianificato", "category": "in_progress", "color": "#0B6E8E", "description": "Finestra e fornitore confermati."},
+      {"name": "In esecuzione", "category": "in_progress", "color": "#6B4FC8", "description": "Il test è in corso."},
+      {"name": "Concluso", "category": "done", "color": "#3A7A1C", "description": "Esito registrato; i rilievi sono vulnerabilità come le altre."},
+      {"name": "Annullato", "category": "cancelled", "color": "#1F2937", "off_path": true, "description": "Il test non si fa."}
+    ],
+    "initial": "Richiesto",
+    "gates": [
+      {"key": "preparazione", "name": "Preparazione completa", "check": "sectest_checklist", "message": "chiudi tutte le voci della lista di controllo prima di avviare il test"},
+      {"key": "esito", "name": "Esito registrato", "check": "sectest_esito", "message": "registra l'esito del test prima di concluderlo"}
+    ],
+    "transitions": [
+      {"from": ["Richiesto"], "to": "In preparazione", "label": "Avvia la preparazione"},
+      {"from": ["In preparazione"], "to": "Pianificato", "label": "Conferma la finestra"},
+      {"from": ["In preparazione", "Pianificato"], "to": "In esecuzione", "label": "Avvia il test", "gates": ["preparazione"]},
+      {"from": ["In esecuzione"], "to": "Concluso", "label": "Concludi il test", "gates": ["esito"]},
+      {"from": ["Richiesto", "In preparazione", "Pianificato", "In esecuzione"], "to": "Annullato", "label": "Annulla", "comment_required": true},
+      {"from": ["Annullato"], "to": "Richiesto", "label": "Riapri"}
+    ],
+    "rules": [
+      {"key": "stadio_richiesto", "name": "Richiesto", "on": "enter:Richiesto", "actions": [{"kind": "sectest_stage", "ref": "requested"}]},
+      {"key": "stadio_preparazione", "name": "In preparazione", "on": "enter:In preparazione", "actions": [{"kind": "sectest_stage", "ref": "preparing"}]},
+      {"key": "stadio_pianificato", "name": "Pianificato", "on": "enter:Pianificato", "actions": [{"kind": "sectest_stage", "ref": "planned"}]},
+      {"key": "stadio_esecuzione", "name": "In esecuzione", "on": "enter:In esecuzione", "actions": [{"kind": "sectest_stage", "ref": "running"}]},
+      {"key": "stadio_concluso", "name": "Concluso", "on": "enter:Concluso", "actions": [{"kind": "sectest_stage", "ref": "concluded"}]},
+      {"key": "stadio_annullato", "name": "Annullato", "on": "enter:Annullato", "actions": [{"kind": "sectest_stage", "ref": "cancelled"}]}
+    ]
+  }
+}

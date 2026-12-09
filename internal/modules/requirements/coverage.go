@@ -320,7 +320,7 @@ func (s *Service) requirementFacts(ctx context.Context, tx pgx.Tx, el *engine.El
 	f.Set("ambito", scope, map[string]string{"project": "progetto", "application": "applicazione"}[scope])
 	f.Set("origine", origin, originNames[origin])
 	f.Set("categoria", category)
-	f.Set("verifica", method, map[string]string{"manual": "manuale", "evidence": "evidenza"}[method])
+	f.Set("verifica", method, map[string]string{"manual": "manuale", "evidence": "evidenza", "pentest": "pentest", "audit": "audit"}[method])
 	return nil
 }
 

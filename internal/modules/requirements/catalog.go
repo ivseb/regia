@@ -100,14 +100,14 @@ func DecodeDefinition(raw []byte) (*Definition, error) {
 
 func (v Verification) validate(path string, add func(path, msg string)) {
 	switch v.Method {
-	case "manual", "evidence":
+	case "manual", "evidence", "pentest", "audit":
 	default:
-		add(path+".method", "metodo di verifica non ammesso (manual, evidence)")
+		add(path+".method", "metodo di verifica non ammesso (manual, evidence, pentest, audit)")
 	}
 	if v.Method == "evidence" && !checkRe.MatchString(v.Check) {
 		add(path+".check", "per la verifica da evidenza indica la chiave del controllo (es. sca_block)")
 	}
-	if v.Method == "manual" && v.Check != "" {
+	if v.Method != "evidence" && v.Check != "" {
 		add(path+".check", "il controllo vale solo per la verifica da evidenza")
 	}
 	if (v.Team == "") == (v.Role == "") {

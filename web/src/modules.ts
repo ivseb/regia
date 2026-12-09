@@ -29,7 +29,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   projects: ["/progetti", "/configurazione/progetti"],
   work: ["/delivery", "/tempo"],
   knowledge: ["/documenti", "/elenco/documenti"],
-  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori", "/configurazione/change"],
+  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori", "/configurazione/change", "/sicurezza/test", "/configurazione/sicurezza-test"],
   grc: ["/conformita", "/audit-spazio", "/privacy", "/rischi", "/crisi", "/elenco/rischi", "/elenco/incidenti", "/elenco/controlli", "/configurazione/azioni/norma"],
   architecture: ["/architettura", "/elenco/applicazioni", "/elenco/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
@@ -61,7 +61,7 @@ export const MODULE_TYPES: Record<ModuleKey, string[]> = {
   projects: ["program", "project", "work_package", "plan_activity", "milestone", "deliverable", "change_request"],
   work: ["epic", "story", "task", "bug"],
   knowledge: ["page"],
-  devsecops: ["change"],
+  devsecops: ["change", "security_test"],
   grc: ["risk", "incident", "ict_provider", "control", "evidence"],
   architecture: ["application", "logical_asset", "capability"],
   continuity: ["bia", "resilience_test"],
