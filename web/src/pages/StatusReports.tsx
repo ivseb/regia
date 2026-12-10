@@ -412,6 +412,8 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
       </fieldset>
 
       <DataPanel report={r} />
+      {/* Una volta sola, senza la parola tecnica (verifica di usabilità L13). */}
+      <p className="m-0 text-[12px] text-muted">{t("lavoro.statusreports.markdownHint")}</p>
 
       {SECTION_LABELS.map((s) => (
         <label key={s.key} className="flex flex-col gap-1.5">
@@ -421,7 +423,7 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
             value={r.sections[s.key]}
             onChange={(e) => setSection(s.key, e.target.value)}
           />
-          <span className="text-[12px] text-muted">{t(s.hint)} {t("lavoro.statusreports.markdownHint")}</span>
+          <span className="text-[12px] text-muted">{t(s.hint)}</span>
         </label>
       ))}
 
@@ -799,7 +801,8 @@ function History({ items, current, onOpen }: { items: StatusReport[]; current?: 
               <span className="flex min-w-0 flex-col">
                 <span className="font-semibold">{period(r)}</span>
                 <span className="min-w-0 text-[12px] break-words text-muted">
-                  {r.author ?? "—"} · {r.acknowledged_at ? t("lavoro.statusreports.ackedShort") : t("lavoro.statusreports.ackPending")}
+                  {r.author ?? "—"} ·{" "}
+                  {r.status === "draft" ? t("lavoro.statusreports.draftShort") : r.acknowledged_at ? t("lavoro.statusreports.ackedShort") : t("lavoro.statusreports.ackPending")}
                 </span>
               </span>
               <span className="flex items-center gap-2">
