@@ -62,9 +62,10 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     await page.getByRole("button", { name: "Scarta le modifiche" }).click();
 
     // «Ultime modifiche qui»: solo le modifiche alla configurazione, non le decisioni della pipeline.
+    // La pagina ne ha due: quella del gate e quella di «Chi approva gli override».
     const recenti = page.getByTestId("ultime-modifiche");
-    await expect(recenti).toBeVisible();
-    await expect(recenti).not.toContainText("Cambiamento creato");
+    await expect(recenti.first()).toBeVisible();
+    for (const r of await recenti.all()) await expect(r).not.toContainText("Cambiamento creato");
   } finally {
     await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
     await admin.req.fetch(`/api/v1/devsecops/gate/policies/${ALTRO}`, { method: "DELETE" });
