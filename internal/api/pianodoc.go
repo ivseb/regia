@@ -18,6 +18,7 @@ import (
 //	POST /api/v1/projects/document-plan/import                come PUT: importa un pacchetto esportato
 //	GET  /api/v1/projects/document-plan/pages/{key}/print     documento per la stampa: versione che vale, approvatori, impronta
 //	GET  /api/v1/projects/{ref}/document-plan                 documenti richiesti al progetto, con l'avviso della variante di processo
+//	POST /api/v1/deliverables/{id}/remind                      sollecita l'autore di un documento (chi pianifica il progetto)
 //	POST /api/v1/projects/{ref}/document-plan/recalc          ricalcola i documenti richiesti (chi pianifica il progetto)
 //	GET  /api/v1/projects/{ref}/document-plan/dossier         fascicolo: documenti, stato, versione, approvatori, impronta, testi
 //	POST /api/v1/deliverables/{id}/complete                   l'autore completa un documento senza approvatore
@@ -42,6 +43,7 @@ func (s *Server) pianodocRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/{ref}/document-plan/recalc", inTenant(s.docPlanRecalc))
 	mux.HandleFunc("GET "+b+"/{ref}/document-plan/dossier", inTenant(s.docPlanDossier))
 	mux.HandleFunc("POST /api/v1/deliverables/{id}/complete", inTenant(s.docPlanComplete))
+	mux.HandleFunc("POST /api/v1/deliverables/{id}/remind", inTenant(s.docPlanRemind))
 	mux.HandleFunc("GET /api/v1/plan-templates", inTenant(s.planTemplates))
 	mux.HandleFunc("PUT /api/v1/plan-templates/{key}", inTenant(s.savePlanTemplate))
 }
@@ -89,6 +91,14 @@ func (s *Server) docPlanPrint(w http.ResponseWriter, r *http.Request, p *auth.Pr
 func (s *Server) docPlanComplete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*pianodoc.View, error) {
 		return s.pdoc.Complete(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+// docPlanRemind: «Sollecita» l'autore di un documento del piano; risponde con la scheda e se era già stato sollecitato.
+func (s *Server) docPlanRemind(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+		v, already, sent, err := s.pdoc.Remind(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+		return map[string]any{"view": v, "already": already, "sent": sent}, err
 	})
 }
 

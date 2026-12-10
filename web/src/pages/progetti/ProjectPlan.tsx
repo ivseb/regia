@@ -101,8 +101,12 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
 
   const undated = plan.items.filter((i) => !i.start && i.state_category !== "cancelled").length;
   const canEdit = plan.can_edit && !narrow;
+  // P2: «Fasi e cancelli» in cima; sul telefono le voci stanno sotto la loro fase, una lista sola.
+  const phone = narrow ? <PhoneRows plan={plan} /> : null;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <PhasesPanel phases={plan.phases} refKey={refKey} canEdit={plan.can_edit} run={run} busy={busy} always={narrow && plan.phases.length > 0} extra={narrow ? (ph) => <PhoneItems plan={plan} phaseId={ph.id} /> : undefined} />
+      {narrow && plan.phases.length > 0 && phone}
       <div className="flex flex-wrap items-center gap-2">
         {!narrow && <ZoomSwitch value={zoom} options={["giorni", "settimane", "mesi"]} onChange={setZoom} />}
         {!narrow && plan.baseline && (
@@ -125,11 +129,10 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
       </div>
       <ErrorNote error={err} />
       {narrow ? (
-        <PhoneList plan={plan} />
+        plan.phases.length === 0 && <PhoneItems plan={plan} phaseId={null} />
       ) : (
         <Gantt plan={plan} refKey={refKey} zoom={zoom} canEdit={canEdit} busy={busy} run={run} showBaseline={showBaseline && plan.baseline != null} />
       )}
-      <PhasesPanel phases={plan.phases} refKey={refKey} canEdit={plan.can_edit} run={run} busy={busy} />
       <CrossDepsPanel plan={plan} refKey={refKey} run={run} busy={busy} />
       <BaselinePanel plan={plan} refKey={refKey} />
     </div>
@@ -146,65 +149,68 @@ function dateRange(it: { start: string | null; end: string | null }, t: ReturnTy
   return s === e ? cal.shortYear(s) : t("progetti.piano.range", { from: cal.short(s), to: cal.shortYear(e) });
 }
 
-function PhoneList({ plan }: { plan: ProjectPlan }) {
+/** Le voci senza fase, sotto l'elenco delle fasi (solo telefono). */
+function PhoneRows({ plan }: { plan: ProjectPlan }) {
+  const t = useT();
+  if (!plan.items.some((i) => !i.phase_id || !plan.phases.some((p) => p.id === i.phase_id))) return null;
+  return (
+    <section className="flex flex-col" aria-label={t("progetti.piano.noPhase")}>
+      <h3 className="label m-0 border-b-2 border-rule pb-1.5">{t("progetti.piano.noPhase")}</h3>
+      <PhoneItems plan={plan} phaseId={null} />
+    </section>
+  );
+}
+
+/** Le voci di una fase (o senza fase) come elenco per il telefono. */
+function PhoneItems({ plan, phaseId }: { plan: ProjectPlan; phaseId: string | null }) {
   const t = useT();
   const conflictText = useConflictText();
   const rows = itemsByPhase(plan.phases, plan.items, new Map(), new Map(), false);
-  const groups: { phase: Phase | null; items: { it: PlanItem; depth: number }[] }[] = [];
+  const group: { it: PlanItem; depth: number }[] = [];
+  let on = false;
   for (const r of rows) {
-    if (r.k === "phase") groups.push({ phase: r.phase, items: [] });
-    else if (r.k === "item") groups[groups.length - 1].items.push({ it: r.it, depth: r.depth });
+    if (r.k === "phase") on = (r.phase?.id ?? null) === phaseId;
+    else if (r.k === "item" && on) group.push({ it: r.it, depth: r.depth });
   }
-  if (plan.items.length === 0) return <p className="m-0 text-muted">{t("progetti.piano.empty")}</p>;
+  if (plan.items.length === 0) return phaseId === null ? <p className="m-0 text-muted">{t("progetti.piano.empty")}</p> : null;
+  if (group.length === 0) return phaseId === null ? null : <p className="m-0 py-1 text-[13px] text-muted">{t("progetti.piano.phaseEmpty")}</p>;
   return (
-    <div className="flex flex-col gap-5">
-      {groups.map((g) => (
-        <section key={g.phase?.id ?? "none"} aria-label={g.phase?.name ?? t("progetti.piano.noPhase")}>
-          <div className="flex items-baseline gap-2 border-b-2 border-rule pb-1.5">
-            <h3 className="label m-0">{g.phase?.name ?? t("progetti.piano.noPhase")}</h3>
-            {g.phase?.gate_enabled && <span className="font-mono text-[11px] text-muted">{t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${g.phase.gate_status}`) })}</span>}
-            {g.phase && <span className="tabular ml-auto font-mono text-[12px] text-muted">{Math.round(g.phase.progress)}%</span>}
-          </div>
-          {g.items.length === 0 && <p className="m-0 py-2 text-[13px] text-muted">{t("progetti.piano.phaseEmpty")}</p>}
-          <ul className="m-0 list-none p-0">
-            {g.items.map(({ it, depth }) => (
-              <li key={it.id} className="border-b border-hair/60" style={{ paddingLeft: depth * 16 }}>
-                <Link to="/e/$key" params={{ key: it.key }} className="touch-44 flex flex-col gap-1 py-2 text-fg no-underline">
-                  <span className={`flex items-baseline gap-2 text-[14px] font-medium ${it.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
-                    {it.kind === "milestone" && <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rotate-45 bg-fg" />}
-                    <span className="min-w-0 flex-1 truncate">{it.title}</span>
-                    <span className="tabular font-mono text-[12px] text-muted">{Math.round(it.progress)}%</span>
+    <ul className="m-0 list-none p-0">
+      {group.map(({ it, depth }) => (
+          <li key={it.id} className="border-b border-hair/60" style={{ paddingLeft: depth * 16 }}>
+            <Link to="/e/$key" params={{ key: it.key }} className="touch-44 flex flex-col gap-1 py-2 text-fg no-underline">
+              <span className={`flex items-baseline gap-2 text-[14px] font-medium ${it.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
+                {it.kind === "milestone" && <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rotate-45 bg-fg" />}
+                <span className="min-w-0 flex-1 truncate">{it.title}</span>
+                <span className="tabular font-mono text-[12px] text-muted">{Math.round(it.progress)}%</span>
+              </span>
+              {it.kind !== "milestone" && (
+                <span className="block h-1.5 bg-hair" role="progressbar" aria-valuenow={Math.round(it.progress)} aria-valuemin={0} aria-valuemax={100} aria-label={it.title}>
+                  <span className="block h-full bg-accent" style={{ width: `${Math.min(100, Math.max(0, it.progress))}%` }} />
+                </span>
+              )}
+              {(it.conflicts?.length || it.claims_pending > 0) && (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <ConflictChip conflicts={it.conflicts ?? []} />
+                  <PendingChip count={it.claims_pending} />
+                </span>
+              )}
+              {it.conflicts?.map((c) => <span key={c.item_id + c.application_id} className="text-[12px] text-flag">{conflictText(c)}</span>)}
+              <span className="flex flex-wrap gap-x-3 font-mono text-[11px] text-muted">
+                <span>{it.key}</span>
+                {it.delivery_mode && <span>{t(`progetti.piano.mode.${it.delivery_mode}`)}</span>}
+                <span>{dateRange(it, t)}</span>
+                {plan.baseline && it.in_baseline && (
+                  <span>
+                    {t("progetti.baseline.phone", { dates: dateRange({ start: it.baseline_start, end: it.baseline_end }, t) })}
+                    {it.variance_days ? ` ${t("progetti.baseline.shift", { sign: it.variance_days > 0 ? "+" : "−", count: Math.abs(it.variance_days) })}` : ""}
                   </span>
-                  {it.kind !== "milestone" && (
-                    <span className="block h-1.5 bg-hair" role="progressbar" aria-valuenow={Math.round(it.progress)} aria-valuemin={0} aria-valuemax={100} aria-label={it.title}>
-                      <span className="block h-full bg-accent" style={{ width: `${Math.min(100, Math.max(0, it.progress))}%` }} />
-                    </span>
-                  )}
-                  {(it.conflicts?.length || it.claims_pending > 0) && (
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <ConflictChip conflicts={it.conflicts ?? []} />
-                      <PendingChip count={it.claims_pending} />
-                    </span>
-                  )}
-                  {it.conflicts?.map((c) => <span key={c.item_id + c.application_id} className="text-[12px] text-flag">{conflictText(c)}</span>)}
-                  <span className="flex flex-wrap gap-x-3 font-mono text-[11px] text-muted">
-                    <span>{it.key}</span>
-                    {it.delivery_mode && <span>{t(`progetti.piano.mode.${it.delivery_mode}`)}</span>}
-                    <span>{dateRange(it, t)}</span>
-                    {plan.baseline && it.in_baseline && (
-                      <span>
-                        {t("progetti.baseline.phone", { dates: dateRange({ start: it.baseline_start, end: it.baseline_end }, t) })}
-                        {it.variance_days ? ` ${t("progetti.baseline.shift", { sign: it.variance_days > 0 ? "+" : "−", count: Math.abs(it.variance_days) })}` : ""}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+                )}
+              </span>
+            </Link>
+          </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -492,14 +498,14 @@ function LabelCell(p: LabelProps) {
     const ph = r.phase;
     return (
       <div className="relative flex items-end gap-2 border-b border-hair bg-hair/25 px-3 pb-1" style={{ height: H.phase }}>
-        <span className="label truncate">{ph?.name ?? t("progetti.piano.noPhase")}</span>
+        <span className="label line-clamp-2 min-w-0 flex-1 break-words leading-tight" title={ph?.name ?? t("progetti.piano.noPhase")}>{ph?.name ?? t("progetti.piano.noPhase")}</span>
         {ph && p.canEdit && <PhaseMenu phase={ph} phases={p.plan.phases} run={p.run} busy={p.busy} compact />}
         {ph?.gate_enabled && (
           <span className="shrink-0 border border-rule px-1 font-mono text-[10.5px] text-muted" title={t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}>
             {t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}
           </span>
         )}
-        {ph && <span className="tabular ml-auto font-mono text-[11px] text-muted">{Math.round(ph.progress)}%</span>}
+        {ph && <span className="tabular shrink-0 font-mono text-[11px] text-muted">{Math.round(ph.progress)}%</span>}
       </div>
     );
   }

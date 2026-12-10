@@ -13,9 +13,9 @@ import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./InAttesa";
-import { AddPhase, GateLine, PhaseMenu } from "./PhaseControls";
+import { AddPhase, GateLine, PhaseMenu, daysSince, gateBefore } from "./PhaseControls";
 import { useMe } from "../../shell";
-import { reportsOf, type RAG } from "../../reportApi";
+import { RAG_LABEL, reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { statusLabel, versionLabel } from "../finance-ui";
@@ -267,7 +267,7 @@ function OverviewPhases({ data, refKey }: { data: Overview; refKey: string }) {
               {(p.gate_enabled || data.can_edit) && (
                 <div className="col-span-2 flex flex-wrap items-start gap-x-4 gap-y-2 md:col-span-3">
                   <span className="min-w-0 flex-1 basis-64">
-                    <GateLine phase={p} canEdit={data.can_edit} run={run} busy={busy} />
+                    <GateLine phase={p} canEdit={data.can_edit} run={run} busy={busy} after={gateBefore(phases, p)?.name} />
                   </span>
                   {data.can_edit && <PhaseMenu phase={p} phases={phases} run={run} busy={busy} />}
                 </div>
@@ -328,9 +328,26 @@ function ProgramRow({ data, refKey }: { data: Overview; refKey: string }) {
   );
 }
 
+/** L12: il semaforo qui lo calcola il piano; lo status report lo scrive il responsabile. Se l'ultimo inviato dice altro, si legge. */
+function ReportNote({ refKey, signal }: { refKey: string; signal: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => projectReports.list(refKey), retry: false });
+  const last = (q.data?.items ?? []).filter((r) => r.status === "submitted").sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
+  if (!last) return null;
+  const differs = (last.overall === "amber" && signal === "green") || (last.overall === "red" && signal !== "red") || (last.overall === "green" && (signal === "amber" || signal === "red"));
+  return (
+    <p className="m-0 flex max-w-prose flex-wrap items-center gap-x-2 text-[12.5px] text-muted" data-testid="semaforo-report">
+      <RagMark value={last.overall as RAG} />
+      <span>{t(differs ? "progetti.overview.reportDiffers" : "progetti.overview.reportSays", { rag: RAG_LABEL[last.overall as RAG], date: date(last.period_end) })}</span>
+    </p>
+  );
+}
+
 function Head({ data, refKey }: { data: Overview; refKey: string }) {
   const t = useT();
   const n = data.numbers;
+  // L2: un cancello in approvazione ferma il progetto anche se il piano è in regola.
+  const waitingGates = data.phases.filter((p) => p.gate_enabled && p.gate_status === "pending");
   const nm = n.next_milestone;
   const b = n.budget;
   return (
@@ -351,9 +368,9 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
           <SignalMark value={n.signal} size={14} />
           {t(`progetti.common.signal.${n.signal}`)}
         </span>
-        {n.reasons.length === 0 ? (
+        {n.reasons.length === 0 && waitingGates.length === 0 ? (
           <span className="text-[13px] text-muted">{t("progetti.overview.noReasons")}</span>
-        ) : (
+        ) : n.reasons.length === 0 ? null : (
           <ul className="m-0 list-none p-0 text-[13px]">
             {/* Per i ruoli mancanti: quali sono e «Assegna», che apre l'editor in «Persone e ruoli» (PeopleRoles.tsx). */}
             {n.reasons.map((r) =>
@@ -372,6 +389,19 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
             )}
           </ul>
         )}
+        {waitingGates.length > 0 && (
+          <ul className="m-0 list-none p-0 text-[13px]" data-testid="semaforo-cancelli">
+            {waitingGates.map((p) => (
+              <li key={p.id}>
+                {p.gate_since && daysSince(p.gate_since) > 0
+                  ? t("progetti.overview.gateWaiting", { phase: p.name, count: daysSince(p.gate_since) })
+                  : t("progetti.overview.gateWaitingToday", { phase: p.name })}
+                {p.gate_deciders && p.gate_deciders.length > 0 ? ` · ${t("progetti.overview.gateDecides", { names: p.gate_deciders.join(", ") })}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ReportNote refKey={refKey} signal={n.signal} />
       </div>
       <ProgramRow data={data} refKey={refKey} />
       <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">

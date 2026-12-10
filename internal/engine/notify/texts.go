@@ -48,6 +48,7 @@ func init() {
 		"notify.referent.close_requested": {It: "{actor} chiede di chiudere {key}: non gli serve più. La decidi tu: «{quote}»", En: "{actor} asks to close {key}: it is no longer needed. It is yours to decide: “{quote}”"},
 		"notify.referent.close_closed":    {It: "{actor} ha chiuso {key}, come avevi chiesto", En: "{actor} closed {key}, as you asked"},
 		"notify.referent.close_declined":  {It: "{actor} non chiude {key}: «{quote}»", En: "{actor} is not closing {key}: “{quote}”"},
+		"notify.referent.doc_nudge":       {It: "{actor} aspetta il documento «{document}» del progetto {project}", En: "{actor} is waiting for the document “{document}” of project {project}"},
 		"notify.referent.estimate_nudge":  {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
 
 		// Valutazioni

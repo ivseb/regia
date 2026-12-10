@@ -75,4 +75,5 @@ export default {
   // Aiuto sotto il campo dei commenti.
   "ondata2.c.description.help": "Puoi incollare link e fare elenchi con «-».",
   "ondata2.c.comments.helpSend": "Puoi incollare link, fare elenchi con «-» e citare qualcuno con @. ⌘/Ctrl+Invio per inviare.",
+  "ondata2.c.notif.docNudge": "{actor} aspetta il documento «{document}» del progetto {project}",
 } satisfies Source;

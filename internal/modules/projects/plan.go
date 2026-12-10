@@ -70,9 +70,17 @@ type Phase struct {
 	GateDecidedAt *time.Time `json:"gate_decided_at,omitempty"`
 	GateComment   string     `json:"gate_comment,omitempty"`
 	GateSponsors  []string   `json:"gate_sponsors,omitempty"`
-	Start         *string    `json:"start"`
-	End           *string    `json:"end"`
-	Progress      float64    `json:"progress"`
+	// Cancello nato dal modello del piano: spegnerlo chiede una motivazione.
+	GateFromModel bool `json:"gate_from_model,omitempty"`
+	// In approvazione: da quando aspetta, l'organo che decide (se c'è) con chi ne fa parte e la prossima seduta
+	// su cui il progetto è all'ordine del giorno.
+	GateSince       *time.Time `json:"gate_since,omitempty"`
+	GateBody        string     `json:"gate_body,omitempty"`
+	GateBodyMembers []string   `json:"gate_body_members,omitempty"`
+	GateMeetingAt   *time.Time `json:"gate_meeting_at,omitempty"`
+	Start           *string    `json:"start"`
+	End             *string    `json:"end"`
+	Progress        float64    `json:"progress"`
 }
 
 // Item è una voce del piano: work package, attività o milestone.
@@ -342,14 +350,14 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	if h.Deadline != nil {
 		h.Target, h.TargetKind = h.Deadline, "project"
 	}
-	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text
+	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text, gate_from_model
 		from plan_phases where project_id = $1 order by ordinal, created_at`, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	if p.Phases, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Phase, error) {
 		var ph Phase
-		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID)
+		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID, &ph.GateFromModel)
 		return ph, err
 	}); err != nil {
 		return nil, err

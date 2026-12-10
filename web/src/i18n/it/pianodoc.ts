@@ -122,4 +122,11 @@ export default {
   "pianodoc.dossier.fingerprint": "Impronta (sha256)",
   "pianodoc.dossier.restricted": "Non hai il permesso di leggere questo documento.",
   "pianodoc.dossier.notApproved": "Il documento non ha ancora una versione che vale.",
+  "pianodoc.scheda.due": "da consegnare entro il {date} (fine della fase)",
+  "pianodoc.scheda.dueLate": "in ritardo: era da consegnare entro il {date}",
+  "pianodoc.scheda.dueNone": "senza scadenza: la fase non ha ancora date nel piano",
+  "pianodoc.scheda.remind": "Sollecita",
+  "pianodoc.scheda.remindAria": "Sollecita l'autore di «{name}»",
+  "pianodoc.scheda.reminded": "Avviso mandato a {who}: un nuovo sollecito si può fare tra un giorno.",
+  "pianodoc.scheda.remindedNone": "Nessun avviso è partito: {who} ha silenziato questo tipo di avvisi o non può leggere il documento.",
 } satisfies Source;

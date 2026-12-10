@@ -94,7 +94,7 @@ test("Piano: sul telefono è un elenco per fase senza scorrimento orizzontale", 
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   await page.goto(`/e/${key}?scheda=piano`);
-  await expect(page.getByRole("heading", { name: phase.name })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem", { name: phase.name })).toBeVisible();
   const voce = page.getByRole("link", { name: /Pezzo sul telefono/ });
   await expect(voce).toBeVisible();
   await expect(voce).toContainText("dal");

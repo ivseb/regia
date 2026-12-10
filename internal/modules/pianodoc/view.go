@@ -117,6 +117,9 @@ type Item struct {
 	Source           string   `json:"source"`
 	DecisionNote     string   `json:"decision_note"`
 	CanComplete      bool     `json:"can_complete"`
+	// CanRemind: chi pianifica può sollecitare l'autore; Reminded: l'autore è già stato sollecitato nelle ultime 24 ore.
+	CanRemind bool `json:"can_remind"`
+	Reminded  bool `json:"reminded"`
 }
 
 // View è la scheda del piano documentale di un progetto.
@@ -234,6 +237,8 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 				v.Missing++
 			}
 		}
+		it.CanRemind = planner && it.Required && !it.Approved && it.PageKey != "" && (it.Status == "pending" || it.Status == "delivered") &&
+			(authorGroup != nil || (authorMember != nil && *authorMember != actor.MemberID))
 		if it.Required && !it.Approved && !it.HasApprover {
 			it.CanComplete = planner || (authorMember != nil && *authorMember == actor.MemberID)
 			if !it.CanComplete && authorGroup != nil && engine.IsUUID(actor.MemberID) {
@@ -253,6 +258,15 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 			return nil, err
 		}
 		v.Items[i].CanComplete = mine
+	}
+	for i := range v.Items {
+		if !v.Items[i].CanRemind {
+			continue
+		}
+		if err := tx.QueryRow(ctx, `select coalesce(reminded_at > now() - make_interval(secs => $2), false) from ext_deliverable where element_id::text = $1`,
+			v.Items[i].ID, docNudgeSecs).Scan(&v.Items[i].Reminded); err != nil {
+			return nil, err
+		}
 	}
 	pr, err := tx.Query(ctx, `select id::text, name, gate_enabled from plan_phases where project_id = $1 order by ordinal`, proj.ID)
 	if err != nil {

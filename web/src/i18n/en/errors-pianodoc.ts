@@ -22,4 +22,6 @@ export default {
   "errors.validation.projects.template_key": "The template key uses lowercase letters, digits and underscores, starting with a letter.",
   "errors.validation.projects.template_system": "System templates cannot be changed.",
   "errors.validation.projects.deliverable_internal": "This is an internal plan document: follow it from its page.",
+  "errors.validation.pianodoc.remind_status": "Only a document still to be written or completed can be reminded.",
+  "errors.validation.pianodoc.remind_no_author": "The document has no author to remind: name one among the project people.",
 } satisfies Translation<typeof it>;

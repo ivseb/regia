@@ -17,10 +17,10 @@ test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro»,
   await expect(conferma).toContainText("Correggi la fase");
   await conferma.getByRole("button", { name: "Annulla" }).click();
   await expect(conferma).toHaveCount(0);
-  await expect(page.getByText("Fase attuale: In pianificazione")).toBeVisible();
+  await expect(page.getByText("Stato del progetto: In pianificazione")).toBeVisible();
   await page.getByRole("button", { name: "Avvia l'esecuzione" }).click();
   await page.getByRole("button", { name: "Conferma «Avvia l'esecuzione»" }).click();
-  await expect(page.getByText("Fase attuale: In esecuzione")).toBeVisible();
+  await expect(page.getByText("Stato del progetto: In esecuzione")).toBeVisible();
 
   // L'avvio era un errore: «Altro» → «Correggi la fase…».
   await page.getByLabel("Altro: altre azioni").click();
@@ -36,7 +36,7 @@ test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro»,
   await box.getByLabel("Perché la correggi?").fill("Avviato prima che il budget fosse approvato");
   await riporta.click();
   await expect(page.getByTestId("correggi-fase-fatto")).toContainText("«In pianificazione»");
-  await expect(page.getByText("Fase attuale: In pianificazione")).toBeVisible();
+  await expect(page.getByText("Stato del progetto: In pianificazione")).toBeVisible();
   const d = await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${prj.key}`);
   expect(d.element.state).toBe("In pianificazione");
 
@@ -44,7 +44,7 @@ test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro»,
   await page.getByRole("button", { name: "Sospendi" }).click();
   await page.getByLabel("Motivazione per «Sospendi»").fill("In attesa del budget");
   await page.getByRole("button", { name: "Conferma", exact: true }).click();
-  await expect(page.getByText("Fase attuale: Sospeso")).toBeVisible();
+  await expect(page.getByText("Stato del progetto: Sospeso")).toBeVisible();
   await expect(page.getByRole("button", { name: "Riprendi il lavoro · In pianificazione" })).toBeVisible();
   await req.dispose();
 });

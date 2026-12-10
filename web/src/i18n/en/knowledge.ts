@@ -454,4 +454,5 @@ export default {
   "knowledge.md.externalImage": "[external image not shown: {name}]",
   "knowledge.md.done": "Done",
   "knowledge.md.todo": "To do",
+  "knowledge.main.page.projectDocs": "Project documents",
 } satisfies Translation<typeof it>;

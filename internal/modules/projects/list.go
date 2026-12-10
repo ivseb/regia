@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -25,6 +26,9 @@ type Summary struct {
 	WorkPackages  int      `json:"work_packages"`
 	NextMilestone *ItemRef `json:"next_milestone"`
 	Late          int      `json:"late"`
+	// Cancelli di fase in approvazione: quanti e da quanti giorni aspetta il più vecchio (L2).
+	GatesWaiting    int `json:"gates_waiting,omitempty"`
+	GateWaitingDays int `json:"gate_waiting_days,omitempty"`
 }
 
 // List elenca i progetti aperti (o tutti), i più recenti prima.
@@ -77,6 +81,14 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 			Start: n.Start, End: n.End, WorkPackages: n.WorkPackages, NextMilestone: n.NextMilestone, Late: len(n.Late)}
 		if sm.Start == nil {
 			sm.Start, sm.End = p.Project.Start, p.Project.End
+		}
+		for _, ph := range p.Phases {
+			if ph.GateEnabled && ph.GateStatus == "pending" {
+				sm.GatesWaiting++
+				if ph.GateSince != nil {
+					sm.GateWaitingDays = max(sm.GateWaitingDays, int(time.Since(*ph.GateSince).Hours()/24))
+				}
+			}
 		}
 		_ = tx.QueryRow(ctx, `select m.display_name from stakeholders sh
 			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'

@@ -1161,6 +1161,9 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const [dialog, setDialog] = useState<"move" | "control" | "delete" | "link" | "export" | "import" | null>(null);
   const [printing, setPrinting] = useState(false);
   const wide = !useNarrow();
+  // L5: un documento del piano documentale di un progetto parte dalle briciole del progetto, da cui si torna all'elenco.
+  const owner = useQuery({ queryKey: ["pianodoc", "page", p.key], queryFn: () => pianodocApi.print(p.key), retry: false, staleTime: 60_000 });
+  const project = owner.data?.project;
   const showingVersion = showApproved ? d.approved!.version : p.version;
   const showVersion = (v: number) => {
     if (v === d.approved?.version) onSearch({ approvata: true });
@@ -1185,6 +1188,14 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
       <article className="flex max-w-[880px] min-w-0 flex-col gap-5 px-4 py-6 md:px-8 xl:max-w-[1240px]" aria-label={title}>
         <header className="flex flex-col gap-2">
           <nav aria-label={t("knowledge.main.page.path")} className="flex flex-wrap items-center gap-x-1 font-mono text-[11.5px] text-muted">
+            {project && (
+              <>
+                <Link to="/e/$key" params={{ key: project.key }} search={{ scheda: "documenti" }} className="text-muted no-underline hover:text-accent" title={project.title} data-testid="briciola-progetto">{project.key}</Link>
+                <span aria-hidden="true">/</span>
+                <Link to="/e/$key" params={{ key: project.key }} search={{ scheda: "documenti" }} className="text-muted no-underline hover:text-accent">{t("knowledge.main.page.projectDocs")}</Link>
+                <span aria-hidden="true">/</span>
+              </>
+            )}
             <Link to="/documenti/spazi/$space" params={{ space: p.space_key }} className="text-muted no-underline hover:text-accent">{p.space_key}</Link>
             {d.path.map((c) => (
               <span key={c.key} className="flex items-center gap-1">

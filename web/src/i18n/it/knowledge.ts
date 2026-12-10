@@ -455,4 +455,5 @@ export default {
   "knowledge.md.externalImage": "[immagine esterna non mostrata: {name}]",
   "knowledge.md.done": "Fatto",
   "knowledge.md.todo": "Da fare",
+  "knowledge.main.page.projectDocs": "Documenti del progetto",
 } satisfies Source;

@@ -73,6 +73,13 @@ export type Phase = {
   gate_comment?: string;
   /** Da chiedere (o respinto): lo sponsor del progetto, che di norma decide. */
   gate_sponsors?: string[];
+  /** Cancello previsto dal modello del piano: per spegnerlo serve una motivazione. */
+  gate_from_model?: boolean;
+  /** In approvazione: da quando aspetta, l'organo che decide con i suoi membri e la prossima seduta in cui il progetto è all'ordine del giorno. */
+  gate_since?: string;
+  gate_body?: string;
+  gate_body_members?: string[];
+  gate_meeting_at?: string;
   start: string | null;
   end: string | null;
   progress: number;
@@ -313,6 +320,9 @@ export type ProjectSummary = {
   work_packages: number;
   next_milestone: ItemRef | null;
   late: number;
+  /** Cancelli di fase in approvazione: quanti e da quanti giorni aspetta il più vecchio. */
+  gates_waiting?: number;
+  gate_waiting_days?: number;
 };
 
 export type PlanItemView = PlanItem & {
@@ -700,7 +710,7 @@ export const projectsApi = {
   /** Crea (se manca) l'epic del work package agile sulla board del team. */
   createEpic: (id: string) => call<Element>("POST", `/plan-items/${q(id)}/epic`),
 
-  updatePhase: (id: string, p: { name?: string; gate_enabled?: boolean; ordinal?: number }) => call<Phase>("PATCH", `/plan-phases/${q(id)}`, p),
+  updatePhase: (id: string, p: { name?: string; gate_enabled?: boolean; ordinal?: number; reason?: string }) => call<Phase>("PATCH", `/plan-phases/${q(id)}`, p),
   deletePhase: (id: string) => call<void>("DELETE", `/plan-phases/${q(id)}`),
   /** Chiede l'approvazione del cancello della fase (motore delle approvazioni). */
   requestGate: (id: string) => call<Phase>("POST", `/plan-phases/${q(id)}/gate`),

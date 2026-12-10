@@ -109,7 +109,7 @@ export function ProjectsPage() {
               <thead>
                 <tr>
                   <th className={th}>{t("progetti.list.project")}</th>
-                  <th className={th}>{t("progetti.list.signal")}</th>
+                  <th className={th} title={t("progetti.list.signalHint")}>{t("progetti.list.signal")}</th>
                   <th className={th}>{t("progetti.list.progress")}</th>
                   <th className={th}>{t("progetti.list.pm")}</th>
                   <th className={th}>{t("progetti.list.dates")}</th>
@@ -129,6 +129,7 @@ export function ProjectsPage() {
                     </td>
                     <td className={td}>
                       <SignalName value={p.signal} />
+                      <GatesWaiting p={p} />
                     </td>
                     <td className={`${td} min-w-[120px]`}>
                       <div className="flex items-center gap-2">
@@ -160,6 +161,7 @@ export function ProjectsPage() {
                     <ItemLink itemKey={p.key} />
                     <SignalName value={p.signal} className="text-[12.5px]" />
                   </div>
+                  <GatesWaiting p={p} />
                   <TitleLink itemKey={p.key} title={p.title} />
                   <div className="flex items-center gap-2">
                     <ProgressBar percent={p.progress} />
@@ -439,5 +441,17 @@ function TitleLink({ itemKey, title, block = false }: { itemKey: string; title: 
     <Link to="/e/$key" params={{ key: itemKey }} className={`${block ? "block" : "self-start"} font-semibold text-fg no-underline hover:text-accent hover:underline`}>
       {title}
     </Link>
+  );
+}
+
+/** L2: sotto il semaforo, i cancelli di fase che aspettano una decisione e da quanti giorni. */
+function GatesWaiting({ p }: { p: ProjectSummary }) {
+  const t = useT();
+  if (!p.gates_waiting) return null;
+  const d = p.gate_waiting_days ?? 0;
+  return (
+    <div className="text-[12px] text-flag" data-testid="cancelli-in-attesa">
+      {d > 0 ? t("progetti.list.gatesWaiting", { count: p.gates_waiting, days: d }) : t("progetti.list.gatesWaitingToday", { count: p.gates_waiting })}
+    </div>
   );
 }

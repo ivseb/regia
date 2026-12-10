@@ -15,4 +15,5 @@ export default {
   "configurazione.audit.action.projects.plan_template": "Modello di piano modificato",
   "configurazione.audit.action.review.revisit": "Valutazione da rivedere",
   "configurazione.audit.action.review.revisit_clear": "Valutazione confermata dopo il cambio di un dato",
+  "configurazione.audit.action.pianodoc.remind": "Autore di un documento del piano sollecitato",
 } satisfies Source;

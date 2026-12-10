@@ -21,4 +21,6 @@ export default {
   "errors.validation.projects.template_key": "La chiave del modello ha lettere minuscole, cifre e trattini bassi, iniziando con una lettera.",
   "errors.validation.projects.template_system": "I modelli di sistema non si cambiano.",
   "errors.validation.projects.deliverable_internal": "Questo è un documento interno del piano: si segue dalla sua pagina.",
+  "errors.validation.pianodoc.remind_status": "Si sollecita solo un documento ancora da scrivere o da completare.",
+  "errors.validation.pianodoc.remind_no_author": "Il documento non ha un autore da sollecitare: indicalo nelle persone del progetto.",
 } satisfies Source;

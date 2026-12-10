@@ -109,7 +109,7 @@ export type Row =
   | { k: "add"; phaseId: string | null; id: string }
   | { k: "addact"; wp: PlanItem };
 
-export const H = { phase: 32, wp: 48, act: 32, ms: 36, add: 36, addact: 30 };
+export const H = { phase: 44, wp: 48, act: 32, ms: 36, add: 36, addact: 30 };
 
 export function rowHeight(r: Row): number {
   if (r.k === "phase") return H.phase;

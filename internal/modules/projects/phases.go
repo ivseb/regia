@@ -18,6 +18,8 @@ type PhaseInput struct {
 	Name        *string `json:"name"`
 	Ordinal     *int    `json:"ordinal"`
 	GateEnabled *bool   `json:"gate_enabled"`
+	// Reason: la motivazione per spegnere un cancello voluto dal modello del piano (resta nel registro).
+	Reason string `json:"reason,omitempty"`
 }
 
 func (s *Service) planProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
@@ -116,9 +118,14 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	var cur, status string
 	var reqID *string
-	if err := tx.QueryRow(ctx, "select name, gate_status, gate_request_id::text from plan_phases where id::text = $1 for update", phaseID).
-		Scan(&cur, &status, &reqID); err != nil {
+	var fromModel, wasOn bool
+	if err := tx.QueryRow(ctx, "select name, gate_status, gate_request_id::text, gate_from_model, gate_enabled from plan_phases where id::text = $1 for update", phaseID).
+		Scan(&cur, &status, &reqID, &fromModel, &wasOn); err != nil {
 		return nil, err
+	}
+	// Un cancello voluto dal modello non si spegne senza dire perché (chi amministra compreso: la motivazione resta nel registro).
+	if in.GateEnabled != nil && !*in.GateEnabled && wasOn && fromModel && strings.TrimSpace(in.Reason) == "" {
+		return nil, engine.InvalidCode("validation.reason_required", "reason", "il cancello è previsto dal modello del piano: scrivi perché lo spegni")
 	}
 	if in.Ordinal != nil {
 		// Spostamento: la fase prende la posizione (dentro il piano), le altre scorrono.
@@ -321,6 +328,9 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 					ph.GateDeciders = append(ph.GateDeciders, n)
 				}
 			}
+			if err := gateWaiting(ctx, tx, projectID, ph); err != nil {
+				return err
+			}
 			continue
 		}
 		if ph.GateRequestID != nil && (ph.GateStatus == "approved" || ph.GateStatus == "rejected") {
@@ -356,6 +366,41 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 			sponsors = slices.DeleteFunc(sponsors, func(n string) bool { return n == "" })
 		}
 		ph.GateSponsors = sponsors
+	}
+	return nil
+}
+
+// gateWaiting dice da quando aspetta il cancello in approvazione e, se decide un organo, quale, chi ne fa
+// parte e la prossima seduta in cui il progetto è all'ordine del giorno (verifica di usabilità, L3).
+func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) error {
+	if err := tx.QueryRow(ctx, "select requested_at from approval_requests where id::text = $1", *ph.GateRequestID).Scan(&ph.GateSince); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	var bodyID string
+	err := tx.QueryRow(ctx, `select b.id::text, b.name from approval_step_assignees a
+		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id
+		join governance_bodies b on b.tenant_id = a.tenant_id and b.id = a.body_id
+		where st.request_id::text = $1 and st.decision = 'pending' order by b.name limit 1`, *ph.GateRequestID).Scan(&bodyID, &ph.GateBody)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `select m.display_name from governance_body_members bm
+		join members m on m.tenant_id = bm.tenant_id and m.id = bm.member_id
+		where bm.body_id::text = $1 order by bm.voting desc, m.display_name limit 12`, bodyID)
+	if err != nil {
+		return err
+	}
+	if ph.GateBodyMembers, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return err
+	}
+	err = tx.QueryRow(ctx, `select min(mt.scheduled_at) from meetings mt
+		join meeting_items mi on mi.tenant_id = mt.tenant_id and mi.meeting_id = mt.id
+		where mt.body_id::text = $1 and mi.element_id::text = $2 and mt.status = 'planned' and mt.scheduled_at >= now()`, bodyID, projectID).Scan(&ph.GateMeetingAt)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
 	}
 	return nil
 }

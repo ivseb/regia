@@ -211,4 +211,41 @@ func TestFasiCancelli(t *testing.T) {
 	if dec, _ := ov[0].(map[string]any)["gate_deciders"].([]any); len(dec) != 1 {
 		t.Fatalf("Panoramica, chi decide: %v", ov[0])
 	}
+
+	// --- P1/L3: da quando aspetta il cancello in approvazione (e chi decide) -------------------
+	if again["gate_since"] == nil && byName(first["name"].(string))["gate_since"] == nil {
+		t.Fatalf("il cancello in approvazione dice da quando aspetta: %v", byName(first["name"].(string)))
+	}
+	list := admin.do("GET", "/api/v1/projects", nil, http.StatusOK)["items"].([]any)
+	var waiting float64
+	for _, it := range list {
+		if m := it.(map[string]any); m["key"] == key {
+			waiting, _ = m["gates_waiting"].(float64)
+		}
+	}
+	if waiting != 1 {
+		t.Fatalf("l'elenco dei progetti dice quanti cancelli aspettano: %v", waiting)
+	}
+
+	// --- P4: un cancello voluto dal modello non si spegne senza motivazione --------------------
+	wf := admin.do("POST", "/api/v1/projects", map[string]any{"title": "A cascata", "template": "waterfall"}, http.StatusCreated)
+	var wphases []any
+	wphases = admin.do("GET", "/api/v1/projects/"+wf["key"].(string)+"/plan", nil, http.StatusOK)["phases"].([]any)
+	first0 := wphases[0].(map[string]any)
+	if first0["gate_from_model"] != true {
+		t.Fatalf("il cancello della prima fase viene dal modello: %v", first0)
+	}
+	wid := first0["id"].(string)
+	bad := admin.do("PATCH", "/api/v1/plan-phases/"+wid, map[string]any{"gate_enabled": false}, http.StatusUnprocessableEntity)
+	if bad["code"] != "validation.reason_required" {
+		t.Fatalf("spegnere senza motivazione: %v", bad)
+	}
+	admin.do("PATCH", "/api/v1/plan-phases/"+wid, map[string]any{"gate_enabled": false, "reason": "   "}, http.StatusUnprocessableEntity)
+	ok := admin.do("PATCH", "/api/v1/plan-phases/"+wid, map[string]any{"gate_enabled": false, "reason": "Progetto interno, basta il PM"}, http.StatusOK)
+	if ok["gate_enabled"] != false {
+		t.Fatalf("spento con motivazione: %v", ok)
+	}
+	// Un cancello aggiunto a mano non lo chiede.
+	hand := admin.do("POST", "/api/v1/projects/"+wf["key"].(string)+"/phases", map[string]any{"name": "A mano", "gate_enabled": true}, http.StatusCreated)
+	admin.do("PATCH", "/api/v1/plan-phases/"+hand["id"].(string), map[string]any{"gate_enabled": false}, http.StatusOK)
 }

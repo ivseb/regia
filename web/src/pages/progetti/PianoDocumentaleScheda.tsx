@@ -2,9 +2,11 @@
 // stato, fase, autore e approvatori (facoltativi), il pulsante «Segna completo» per chi scrive un documento senza
 // approvatore, il ricalcolo, l'avviso se il processo scelto dal campo non ha potuto spostare il progetto e i link al
 // fascicolo e alla stampa di ogni documento. Non compare se il piano non ha righe.
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle, date } from "../../ui";
+import { projectKeys, projectsApi } from "../../projectsApi";
 import { useT } from "../../i18n/react";
 import { pianodocApi, type PlanItem } from "../../pianodocApi";
 
@@ -16,6 +18,17 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
     qc.setQueryData(["pianodoc", "project", refKey], v);
     qc.invalidateQueries({ queryKey: ["kb", "documents", refKey] });
   };
+  // L5: la scadenza di un documento è la fine prevista della sua fase (le date del piano).
+  const plan = useQuery({ queryKey: projectKeys.plan(refKey), queryFn: () => projectsApi.plan(refKey), retry: false, staleTime: 30_000 });
+  const phaseEnd = new Map((plan.data?.phases ?? []).map((p) => [p.id, p.end]));
+  const [nudged, setNudged] = useState<Record<string, string>>({});
+  const remind = useMutation({
+    mutationFn: (x: PlanItem) => pianodocApi.remind(x.id).then((r) => ({ ...r, who: x.author })),
+    onSuccess: (r, x) => {
+      refresh(r.view);
+      setNudged((m) => ({ ...m, [x.id]: r.already ? "already" : r.sent > 0 ? "sent" : "none" }));
+    },
+  });
   const complete = useMutation({ mutationFn: (id: string) => pianodocApi.complete(id), onSuccess: refresh });
   const recalc = useMutation({ mutationFn: () => pianodocApi.recalc(refKey), onSuccess: refresh });
   const v = q.data;
@@ -34,25 +47,34 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
       )}
       {v.no_space && <p className="m-0 max-w-2xl text-[13px] text-muted">{t("pianodoc.scheda.noSpace")}</p>}
       {v.has_rows && <p className="m-0 max-w-2xl text-[13px] text-muted">{t(v.missing > 0 ? "pianodoc.scheda.missing" : "pianodoc.scheda.allDone", { count: v.missing })}</p>}
-      <ErrorNote error={complete.error ?? recalc.error} />
+      <ErrorNote error={complete.error ?? recalc.error ?? remind.error} />
       <ul className="m-0 flex list-none flex-col p-0">
         {v.items.map((x) => (
           <li key={x.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-hair py-2" data-testid="piano-documento">
             <span className="flex min-w-48 flex-1 flex-col">
               <span className="font-semibold">
-                {x.page_key ? <Link to="/documenti/$key" params={{ key: x.page_key }} className="text-fg no-underline hover:text-accent">{x.name}</Link> : x.name}
+                {x.page_key ? <Link to="/documenti/$key" params={{ key: x.page_key }} className="text-accent underline">{x.name}</Link> : x.name}
               </span>
               <span className="text-[12px] text-muted">
                 {[x.phase, x.author && t("pianodoc.scheda.author", { name: x.author }),
                   x.has_approver ? t("pianodoc.scheda.approvers", { names: x.approvers.join(", ") || "—" }) : t("pianodoc.scheda.noApprover")].filter(Boolean).join(" · ")}
               </span>
+              <Due x={x} end={x.phase_id ? phaseEnd.get(x.phase_id) ?? null : null} />
               {x.no_longer_required && <span className="text-[12px] text-muted">{t("pianodoc.scheda.notRequired")}</span>}
             </span>
             <span className="text-[12.5px]">{label(x)}</span>
+            {x.can_remind && (
+              <span className="flex flex-col items-start gap-0.5">
+                <button type="button" className="btn touch-44" disabled={remind.isPending || x.reminded} aria-label={t("pianodoc.scheda.remindAria", { name: x.name })} onClick={() => remind.mutate(x)}>
+                  {t("pianodoc.scheda.remind")}
+                </button>
+                {(x.reminded || nudged[x.id]) && <span className="text-[12px] text-muted" role="status">{t(nudged[x.id] === "none" ? "pianodoc.scheda.remindedNone" : "pianodoc.scheda.reminded", { who: x.author || "—" })}</span>}
+              </span>
+            )}
             {x.can_complete && (
               <button type="button" className="btn touch-44" disabled={complete.isPending} onClick={() => complete.mutate(x.id)}>{t("pianodoc.scheda.complete")}</button>
             )}
-            {x.page_key && <Link to="/documenti/stampa/$key" params={{ key: x.page_key }} className="text-[12.5px] text-accent underline">{t("pianodoc.scheda.print")}</Link>}
+            {x.page_key && (x.page_version >= 2 || x.approved_version != null) && <Link to="/documenti/stampa/$key" params={{ key: x.page_key }} className="text-[12.5px] text-accent underline">{t("pianodoc.scheda.print")}</Link>}
           </li>
         ))}
       </ul>
@@ -62,4 +84,13 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
       </div>
     </section>
   );
+}
+
+/** «Entro quando?»: la fine della fase del documento; se è passata e il documento manca, lo dice. */
+function Due({ x, end }: { x: PlanItem; end: string | null }) {
+  const t = useT();
+  if (x.status === "cancelled" || x.status === "accepted" || !x.phase_id) return null;
+  if (!end) return <span className="text-[12px] text-muted">{t("pianodoc.scheda.dueNone")}</span>;
+  const late = end < new Date().toISOString().slice(0, 10);
+  return <span className={`text-[12px] ${late ? "font-semibold text-flag" : "text-muted"}`} data-testid="documento-scadenza">{t(late ? "pianodoc.scheda.dueLate" : "pianodoc.scheda.due", { date: date(end) })}</span>;
 }

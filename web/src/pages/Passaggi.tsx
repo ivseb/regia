@@ -44,7 +44,8 @@ function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string
   return tr("accordatura2.a.back.phase", { phase });
 }
 
-export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
+/** quietForward: il passaggio in avanti non è il pulsante in evidenza (nel progetto «Avvia l'esecuzione» è secondario: prima viene la fase del piano). */
+export function Transitions({ detail, onDone, quietForward = false }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean }) {
   const tr = useT();
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
@@ -98,7 +99,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           const forced = t.blocked.length > 0 && !!t.can_override;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
           // non si promuove un'alternativa.
-          const primary = i === 0 && !blocked && !forced && t.forward !== false && !t.override;
+          const primary = i === 0 && !blocked && !forced && t.forward !== false && !t.override && !quietForward;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
           const quiet = t.forward === false;
           const line = forced

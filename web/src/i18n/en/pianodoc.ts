@@ -123,4 +123,11 @@ export default {
   "pianodoc.dossier.fingerprint": "Fingerprint (sha256)",
   "pianodoc.dossier.restricted": "You are not allowed to read this document.",
   "pianodoc.dossier.notApproved": "The document does not have a version in force yet.",
+  "pianodoc.scheda.due": "due by {date} (end of the phase)",
+  "pianodoc.scheda.dueLate": "late: it was due by {date}",
+  "pianodoc.scheda.dueNone": "no due date: the phase has no dates in the plan yet",
+  "pianodoc.scheda.remind": "Remind",
+  "pianodoc.scheda.remindAria": "Remind the author of “{name}”",
+  "pianodoc.scheda.reminded": "Notice sent to {who}: you can remind again in a day.",
+  "pianodoc.scheda.remindedNone": "No notice was sent: {who} muted this kind of notice or cannot read the document.",
 } satisfies Translation<typeof it>;

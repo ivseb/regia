@@ -31,7 +31,7 @@ test("Piano: aggiungi, rinomina, sposta ed elimina una fase", async ({ page, pla
   await expect(riga).toContainText("sponsor del progetto, che non è ancora indicato");
 
   // Rinomina e sposta in testa dal menu «Gestisci».
-  await riga.getByRole("button", { name: `Gestisci la fase ${nome}` }).click();
+  await riga.getByRole("button", { name: `Modifica la fase ${nome}` }).click();
   const menu = page.getByRole("dialog", { name: `Fase «${nome}»` });
   const nuovo = `${nome} bis`;
   await menu.getByRole("textbox", { name: "Nome della fase" }).fill(nuovo);
@@ -44,7 +44,7 @@ test("Piano: aggiungi, rinomina, sposta ed elimina una fase", async ({ page, pla
   }
   await expect(menu2.getByRole("button", { name: /Sposta prima/ })).toBeDisabled();
   // Il Gantt segue: la prima fase è quella spostata.
-  await expect(page.getByRole("button", { name: /^Gestisci la fase / }).first()).toHaveAccessibleName(`Gestisci la fase ${nuovo}`);
+  await expect(page.getByRole("button", { name: /^Modifica la fase / }).first()).toHaveAccessibleName(`Modifica la fase ${nuovo}`);
 
   // Elimina: chiede conferma e dice che le voci restano nel piano.
   await expect(menu2).toContainText("Le voci della fase restano nel piano, senza fase.");
@@ -87,7 +87,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const panel = page.getByRole("region", { name: "Fasi e cancelli" });
   const riga = panel.getByRole("listitem", { name: fase.name });
   await expect(riga).toContainText("Si passa alla fase successiva senza approvazione.");
-  await riga.getByRole("button", { name: `Gestisci la fase ${fase.name}` }).click();
+  await riga.getByRole("button", { name: `Modifica la fase ${fase.name}` }).click();
   const menu = page.getByRole("dialog", { name: `Fase «${fase.name}»` });
   await menu.getByRole("checkbox", { name: "Serve un'approvazione per passare alla fase successiva" }).check();
   await expect(riga).toContainText("Di norma decide lo sponsor del progetto: Marta Ferri.");
@@ -104,7 +104,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   await expect(blocco.getByRole("button", { name: "+ Fase" })).toBeVisible();
 
   // Spegnere il cancello chiede conferma e annulla l'approvazione: lo sponsor non la trova più.
-  await blocco.getByRole("button", { name: `Gestisci la fase ${fase.name}` }).click();
+  await blocco.getByRole("button", { name: `Modifica la fase ${fase.name}` }).click();
   const m2 = page.getByRole("dialog", { name: `Fase «${fase.name}»` });
   page.once("dialog", (d) => d.accept());
   await m2.getByRole("checkbox", { name: "Serve un'approvazione per passare alla fase successiva" }).uncheck();

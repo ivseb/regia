@@ -143,7 +143,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 		for i, ph := range phs {
-			if _, err := tx.Exec(ctx, `insert into plan_phases (tenant_id, project_id, name, ordinal, gate_enabled) values (app_tenant(), $1, $2, $3, $4)`,
+			if _, err := tx.Exec(ctx, `insert into plan_phases (tenant_id, project_id, name, ordinal, gate_enabled, gate_from_model) values (app_tenant(), $1, $2, $3, $4, $4)`,
 				el.ID, ph.name, i, ph.gate); err != nil {
 				return nil, err
 			}

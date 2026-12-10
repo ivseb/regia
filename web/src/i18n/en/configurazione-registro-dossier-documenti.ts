@@ -15,4 +15,5 @@ export default {
   "configurazione.audit.action.projects.plan_template": "Plan template changed",
   "configurazione.audit.action.review.revisit": "Assessment to review again",
   "configurazione.audit.action.review.revisit_clear": "Assessment confirmed after a data change",
+  "configurazione.audit.action.pianodoc.remind": "Plan document author reminded",
 } satisfies Translation<typeof it>;

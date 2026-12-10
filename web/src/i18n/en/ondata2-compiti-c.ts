@@ -63,4 +63,5 @@ export default {
 
   "ondata2.c.description.help": "You can paste links and make lists with “-”.",
   "ondata2.c.comments.helpSend": "You can paste links, make lists with “-” and mention someone with @. ⌘/Ctrl+Enter to send.",
+  "ondata2.c.notif.docNudge": "{actor} is waiting for the document “{document}” of project {project}",
 } satisfies Translation<typeof it>;

@@ -1,7 +1,8 @@
-// Fasi del piano e cancelli di approvazione (verifica di usabilità B3, F3): per ogni fase un menu «Gestisci»
-// (rinomina, sposta, cancello acceso o spento, elimina), «+ Fase» e la riga del cancello con lo stato, chi
-// decide e «Chiedi l'approvazione del cancello». Le stesse parti nel Piano (Gantt e telefono) e nella Panoramica.
-import { useEffect, useState } from "react";
+// Fasi del piano e cancelli di approvazione (verifica di usabilità B3, F3, P1-P4, L3): la riga del cancello con lo
+// stato, chi decide, da quando aspetta e «Chiedi l'approvazione del cancello» (solo sulla fase corrente: le altre
+// dicono «dopo X»); per ogni fase un menu «Modifica» (rinomina, sposta, cancello acceso o spento con il motivo se
+// lo voleva il modello, elimina) e «+ Fase». Le stesse parti nel Piano (Gantt e telefono) e nella Panoramica.
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ApiError } from "../../api";
 import { projectsApi, type Phase } from "../../projectsApi";
@@ -11,10 +12,34 @@ import { useT } from "../../i18n/react";
 
 export type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
+/** La fase corrente del piano: la prima non ancora chiusa. Chiusa è la fase con il cancello approvato, o senza
+ * cancello e finita al 100%; anche una fase prima di un cancello approvato è alle spalle. */
+export function currentPhase(phases: Phase[]): Phase | null {
+  const sorted = [...phases].sort((a, b) => a.ordinal - b.ordinal);
+  let lastApproved = -1;
+  sorted.forEach((p, i) => {
+    if (p.gate_enabled && p.gate_status === "approved") lastApproved = i;
+  });
+  const open = sorted.find((p, i) => i > lastApproved && !(!p.gate_enabled && p.progress >= 100));
+  return open ?? null;
+}
+
+/** Il cancello che ferma «Chiedi l'approvazione» di una fase: il primo cancello acceso e non approvato tra quelle prima (P3). */
+export function gateBefore(phases: Phase[], phase: Phase): Phase | null {
+  const sorted = [...phases].sort((a, b) => a.ordinal - b.ordinal);
+  const i = sorted.findIndex((p) => p.id === phase.id);
+  return sorted.slice(0, Math.max(i, 0)).find((p) => p.gate_enabled && p.gate_status !== "approved") ?? null;
+}
+
+/** Giorni interi trascorsi da un istante (0 = oggi). */
+export function daysSince(iso: string): number {
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+}
+
 /** Stato del cancello in parole, con chi decide; per chi pianifica, «Chiedi l'approvazione del cancello». */
-export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit: boolean; run: Run; busy: boolean }) {
+export function GateLine({ phase, canEdit, run, busy, after }: { phase: Phase; canEdit: boolean; run: Run; busy: boolean; after?: string }) {
   const t = useT();
-  // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
+  // L'errore della richiesta sta prima di ogni uscita anticipata: gli hook non cambiano quando il cancello si accende.
   const [askErr, setAskErr] = useState<unknown>(null);
   if (!phase.gate_enabled) return <span className="text-[12.5px] text-muted">{t("progetti.fasi.gate.none")}</span>;
   const s = phase.gate_status;
@@ -27,7 +52,10 @@ export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit:
   else if (s === "rejected")
     text = phase.gate_decided_by && phase.gate_decided_at ? t("progetti.fasi.gate.rejectedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) }) : t("progetti.fasi.gate.rejected");
   else text = t("progetti.fasi.gate.open");
-  const canAsk = canEdit && (s === "open" || s === "rejected");
+  const canAsk = canEdit && (s === "open" || s === "rejected") && !after;
+  // P3: il pulsante è solo della fase corrente; le fasi dopo dicono quando si potrà chiedere.
+  const later = canEdit && (s === "open" || s === "rejected") && !!after;
+  // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
   const ask = () =>
     run(async () => {
       setAskErr(null);
@@ -43,6 +71,7 @@ export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit:
         <span className="font-semibold text-fg">{t("progetti.fasi.gate.label")}:</span> {text}
       </span>
       {phase.gate_comment && (s === "approved" || s === "rejected") && <span className="text-muted">{t("progetti.fasi.gate.comment", { text: phase.gate_comment })}</span>}
+      {s === "pending" && <GateWaiting phase={phase} />}
       {(s === "open" || s === "rejected") && (
         <span className="text-muted">{sponsors.length ? t("progetti.fasi.gate.sponsor", { names: sponsors.join(", ") }) : t("progetti.fasi.gate.noSponsor")}</span>
       )}
@@ -51,7 +80,29 @@ export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit:
           {s === "rejected" ? t("progetti.fasi.gate.askAgain") : t("progetti.fasi.gate.ask")}
         </button>
       )}
+      {later && <span className="text-muted" data-testid="cancello-dopo">{t("progetti.fasi.gate.after", { name: after ?? "" })}</span>}
       {canAsk && askErr != null && <AskError error={askErr} />}
+    </span>
+  );
+}
+
+/** Cancello in approvazione (L3): da quando aspetta, la seduta se è prenotata, chi fa parte dell'organo che decide. */
+function GateWaiting({ phase }: { phase: Phase }) {
+  const t = useT();
+  const bits: string[] = [];
+  if (phase.gate_since) {
+    const d = daysSince(phase.gate_since);
+    bits.push(d === 0 ? t("progetti.fasi.gate.sinceToday") : t("progetti.fasi.gate.since", { count: d }));
+  }
+  if (phase.gate_body) {
+    bits.push(phase.gate_meeting_at ? t("progetti.fasi.gate.meeting", { body: phase.gate_body, date: date(phase.gate_meeting_at) }) : t("progetti.fasi.gate.noMeeting", { body: phase.gate_body }));
+  }
+  const members = phase.gate_body_members ?? [];
+  if (bits.length === 0 && members.length === 0) return null;
+  return (
+    <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-attesa">
+      {bits.length > 0 && <span>{bits.join(" · ")}</span>}
+      {members.length > 0 && <span>{t("progetti.fasi.gate.members", { names: members.join(", ") })}</span>}
     </span>
   );
 }
@@ -107,7 +158,33 @@ export function PhaseEditor({ phase, phases, run, busy, onClose, floating }: { p
   const idx = sorted.findIndex((p) => p.id === phase.id);
   const pending = phase.gate_enabled && phase.gate_status === "pending";
   const move = (to: number) => run(() => projectsApi.updatePhase(phase.id, { ordinal: sorted[to].ordinal }));
+  // P4: spegnere un cancello voluto dal modello chiede il perché (resta nel registro).
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState("");
+  const switchOff = () => {
+    const reason = why.trim();
+    if (!reason) return;
+    setGate(false);
+    setAsking(false);
+    setWhy("");
+    run(async () => {
+      try {
+        await projectsApi.updatePhase(phase.id, { gate_enabled: false, reason });
+      } catch (e) {
+        setGate(true);
+        throw e;
+      }
+    });
+  };
   const toggle = (on: boolean) => {
+    if (on && asking) {
+      setAsking(false); // ci ha ripensato: il cancello resta acceso
+      return;
+    }
+    if (!on && phase.gate_from_model) {
+      setAsking(true);
+      return;
+    }
     if (!on && pending && !window.confirm(t("progetti.fasi.offPending"))) return;
     setGate(on);
     run(async () => {
@@ -134,6 +211,7 @@ export function PhaseEditor({ phase, phases, run, busy, onClose, floating }: { p
         <span className="font-semibold">{t("progetti.fasi.menuTitle", { name: phase.name })}</span>
         <span className="ml-auto font-mono text-[11px] text-muted">{t("progetti.fasi.position", { n: idx + 1, total: sorted.length })}</span>
       </div>
+      <p className="m-0 text-[12px] text-muted">{t("progetti.fasi.editHint")}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <span className="label">{t("progetti.fasi.name")}</span>
@@ -160,9 +238,26 @@ export function PhaseEditor({ phase, phases, run, busy, onClose, floating }: { p
         </button>
       </div>
       <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" className="size-5 shrink-0 accent-[var(--accent)]" checked={gate} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
+        <input type="checkbox" className="size-5 shrink-0 accent-[var(--accent)]" checked={gate && !asking} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
         <span>{t("progetti.fasi.gateToggle")}</span>
       </label>
+      {asking && (
+        <div role="group" aria-label={t("progetti.fasi.offModel.title")} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="cancello-modello-motivo">
+          <span className="text-[12.5px]">{pending ? t("progetti.fasi.offModel.helpPending") : t("progetti.fasi.offModel.help")}</span>
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("progetti.fasi.offModel.why")}</span>
+            <textarea className="field" rows={2} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} />
+          </label>
+          <span className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary py-1.5" disabled={busy || !why.trim()} onClick={switchOff}>
+              {t("progetti.fasi.offModel.go")}
+            </button>
+            <button type="button" className="btn py-1.5" onClick={() => { setAsking(false); setWhy(""); }}>
+              {t("common.cancel")}
+            </button>
+          </span>
+        </div>
+      )}
       <div className="flex flex-col gap-1.5 border-t border-hair pt-3">
         <span className="text-[12px] text-muted">{pending ? t("progetti.fasi.deleteHintPending") : t("progetti.fasi.deleteHint")}</span>
         <span className="flex flex-wrap items-center gap-2">
@@ -230,10 +325,29 @@ export function AddPhase({ refKey, run, busy }: { refKey: string; run: Run; busy
 }
 
 /** «Fasi e cancelli»: l'elenco delle fasi con il loro cancello, il menu di ciascuna e «+ Fase». */
-export function PhasesPanel({ phases, refKey, canEdit, run, busy }: { phases: Phase[]; refKey: string; canEdit: boolean; run: Run; busy: boolean }) {
+export function PhasesPanel({
+  phases,
+  refKey,
+  canEdit,
+  run,
+  busy,
+  extra,
+  always,
+}: {
+  phases: Phase[];
+  refKey: string;
+  canEdit: boolean;
+  run: Run;
+  busy: boolean;
+  /** Sotto ogni fase, per esempio le sue voci sul telefono: una lista sola invece di due (P2). */
+  extra?: (phase: Phase) => ReactNode;
+  /** Mostra l'elenco anche senza cancelli e senza diritto di modifica. */
+  always?: boolean;
+}) {
   const t = useT();
   const sorted = [...phases].sort((a, b) => a.ordinal - b.ordinal);
-  if (!canEdit && sorted.every((p) => !p.gate_enabled)) return null;
+  const cur = currentPhase(sorted);
+  if (!always && !canEdit && sorted.every((p) => !p.gate_enabled)) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("progetti.fasi.title")}>
       <h3 className="label m-0">{t("progetti.fasi.title")}</h3>
@@ -243,15 +357,19 @@ export function PhasesPanel({ phases, refKey, canEdit, run, busy }: { phases: Ph
       ) : (
         <ol className="m-0 flex list-none flex-col p-0">
           {sorted.map((p, i) => (
-            <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-2 sm:flex-row sm:items-start sm:gap-4" aria-label={p.name}>
-              <span className="flex min-w-0 items-baseline gap-2 sm:w-56 sm:shrink-0">
-                <span className="font-mono text-[11px] text-muted tabular">{i + 1}</span>
-                <span className="min-w-0 font-semibold break-words">{p.name}</span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <GateLine phase={p} canEdit={canEdit} run={run} busy={busy} />
-              </span>
-              {canEdit && <PhaseMenu phase={p} phases={sorted} run={run} busy={busy} />}
+            <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-2" aria-label={p.name} aria-current={cur?.id === p.id ? "step" : undefined}>
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
+                <span className="flex min-w-0 items-baseline gap-2 sm:w-56 sm:shrink-0">
+                  <span className="font-mono text-[11px] text-muted tabular">{i + 1}</span>
+                  <span className="min-w-0 font-semibold break-words">{p.name}</span>
+                  {cur?.id === p.id && sorted.length > 1 && <span className="shrink-0 border border-rule px-1 font-mono text-[10.5px] text-muted">{t("progetti.fasi.current")}</span>}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <GateLine phase={p} canEdit={canEdit} run={run} busy={busy} after={gateBefore(sorted, p)?.name} />
+                </span>
+                {canEdit && <PhaseMenu phase={p} phases={sorted} run={run} busy={busy} />}
+              </div>
+              {extra?.(p)}
             </li>
           ))}
         </ol>

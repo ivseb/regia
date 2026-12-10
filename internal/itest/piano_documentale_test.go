@@ -178,6 +178,20 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatal("il documento senza approvatore conta come mancante finché non è completato")
 	}
 	delID := c["id"].(string)
+	// L5: chi pianifica sollecita l'autore; un secondo sollecito nello stesso giorno non avvisa di nuovo; gli altri non possono.
+	if c["can_remind"] != true || c["reminded"] != false {
+		t.Fatalf("chi pianifica può sollecitare l'autore: %v", c)
+	}
+	if r := admin.do("POST", "/api/v1/deliverables/"+delID+"/remind", nil, http.StatusOK); r["already"] != false {
+		t.Fatalf("primo sollecito: %v", r["already"])
+	}
+	if r := admin.do("POST", "/api/v1/deliverables/"+delID+"/remind", nil, http.StatusOK); r["already"] != true {
+		t.Fatalf("secondo sollecito nello stesso giorno: %v", r["already"])
+	}
+	if items()["chiusura"]["reminded"] != true {
+		t.Fatal("la scheda dice che l'autore è già stato sollecitato")
+	}
+	altro.do("POST", "/api/v1/deliverables/"+delID+"/remind", nil, http.StatusForbidden)
 	req.do("POST", "/api/v1/deliverables/"+delID+"/complete", nil, http.StatusUnprocessableEntity) // nessuna versione scritta
 	altro.do("POST", "/api/v1/deliverables/"+delID+"/complete", nil, http.StatusForbidden)
 	cpage := req.do("GET", "/api/v1/kb/pages/"+c["page_key"].(string), nil, http.StatusOK)["page"].(map[string]any)

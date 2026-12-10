@@ -48,6 +48,7 @@ import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { useTypeNames } from "../typesApi";
 import { FaseChip } from "../faseChip";
+import { FaseProgetto } from "./progetti/FaseProgetto";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
 // Vista breve della richiesta e del progetto per chi non pianifica (verifica di usabilità, G15).
@@ -466,12 +467,17 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
         <div className="flex max-w-3xl flex-col gap-1.5">
           {/* Richiesta e impatto hanno le fasi nel Percorso, sotto: qui solo la fase attuale (G15). La barra resta
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
-          {(brief || narrow || active === "approvazioni" || (el.type !== "business_request" && el.type !== "impact")) && (
-            <StageGate states={detail.phases} current={el.state} size="lg" names />
+          {/* P1: nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
+          {el.type === "project" ? (
+            <FaseProgetto refKey={key} onPlan={() => onTab("piano")} />
+          ) : (
+            (brief || narrow || active === "approvazioni" || (el.type !== "business_request" && el.type !== "impact")) && (
+              <StageGate states={detail.phases} current={el.state} size="lg" names />
+            )
           )}
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
             <span>
-              {t("lavoro.elementpage.currentStage")} <FaseChip states={detail.phases} current={el.state} bare />
+              {el.type === "project" ? t("progetti.head.state") : t("lavoro.elementpage.currentStage")} <FaseChip states={detail.phases} current={el.state} bare />
             </span>
             {detail.process && (
               <span>
@@ -481,7 +487,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           </p>
         </div>
       )}
-      <Transitions detail={detail} onDone={refresh} />
+      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
       <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
