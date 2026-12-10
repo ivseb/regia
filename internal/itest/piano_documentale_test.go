@@ -221,6 +221,10 @@ func TestPianoDocumentale(t *testing.T) {
 	if pr["sha256"] != d0["sha256"] || pr["project"].(map[string]any)["key"] != pk {
 		t.Fatalf("stampa del documento: %v", pr)
 	}
+	// Anche un documento senza approvatore, completato dall'autore, si stampa (era un errore interno).
+	if p := admin.do("GET", "/api/v1/projects/document-plan/pages/"+c["page_key"].(string)+"/print", nil, http.StatusOK); p["text"] == "" || p["version"].(float64) < 2 {
+		t.Fatalf("stampa del documento completato: %v", p)
+	}
 
 	// --- Il dato torna a «Piccola»: quel che non era approvato non serve più, niente si cancella ------
 	// Il documento della chiusura era già completato (resta richiesto), l'analisi è approvata: restano.

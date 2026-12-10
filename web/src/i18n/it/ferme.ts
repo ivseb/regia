@@ -3,7 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "ferme.note": { one: "Un'approvazione ferma negli iter che amministri", other: "{count} approvazioni ferme negli iter che amministri" },
-  "ferme.note.hint": "nessuno può deciderle o sono scadute",
+  "ferme.note.hint": { one: "nessuno può deciderla o è scaduta", other: "nessuno può deciderle o sono scadute" },
   "ferme.path": "Approvazioni",
   "ferme.title": "Approvazioni ferme",
   "ferme.intro": "Le richieste aperte degli iter che amministri: prima quelle che nessuno può decidere, poi le scadute. Dalla scheda puoi sollecitare, riassegnare il passo o, se amministri l'organizzazione, decidere d'ufficio.",

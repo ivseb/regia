@@ -2,6 +2,7 @@
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
 // compiti, tema «Rilasci»; server: devsecops/plans.go, docs/rilasci.md). In testa si dice chi crea
 // un rilascio e da dove: la pipeline, oppure il release manager da qui.
+import { nomeAmbiente } from "../ambienti";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,7 +127,7 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
         <span className="label">{t("ondata.rilasci.filtro.ambiente")}</span>
         <Select className="field" value={search.ambiente ?? ""} onChange={(e) => set({ ambiente: e.target.value || undefined })}>
           <option value="">{t("ondata.rilasci.filtro.tutti")}</option>
-          {(d?.environments ?? []).map((e) => <option key={e} value={e}>{e}</option>)}
+          {(d?.environments ?? []).map((e) => <option key={e} value={e}>{nomeAmbiente(e)}</option>)}
         </Select>
       </label>
       <label className="flex min-w-0 flex-[0_1_240px] flex-col gap-1">
@@ -149,9 +150,9 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
 
 /** Dove: l'ambiente del rilascio o, per una versione pubblicata, dove gira adesso. */
 function whereText(t: ReturnType<typeof useT>, r: ReleaseRow): string {
-  if (r.environment) return r.environment;
+  if (r.environment) return nomeAmbiente(r.environment);
   if (r.kind === "plan") return "—";
-  return r.running_in?.length ? t("ambienti.pubblicata.gira_in", { ambienti: r.running_in.join(", ") }) : t("ambienti.pubblicata.non_installata");
+  return r.running_in?.length ? t("ambienti.pubblicata.gira_in", { ambienti: r.running_in.map(nomeAmbiente).join(", ") }) : t("ambienti.pubblicata.non_installata");
 }
 
 function Table({ rows }: { rows: ReleaseRow[] }) {
@@ -295,7 +296,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
           <span className="label">{t("ondata.rilasci.piano.ambiente")}</span>
           <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
             <option value="">{t("ondata.rilasci.piano.ambiente_produzione")}</option>
-            {d.environments.map((e) => <option key={e} value={e}>{e}</option>)}
+            {d.environments.map((e) => <option key={e} value={e}>{nomeAmbiente(e)}</option>)}
           </Select>
         </label>
         <p className="m-0 self-end text-[12px] text-muted sm:col-span-1">{t("ondata.rilasci.piano.aggancio")}</p>

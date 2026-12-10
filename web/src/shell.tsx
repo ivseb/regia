@@ -837,7 +837,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
             <Link to="/portale" className="flex shrink-0 items-center text-fg no-underline" aria-label={t("shell.portal.name")}>
               <Logo />
             </Link>
-            <OrgSelect me={me} onPick={(id) => switchTenant.mutate(id)} />
+            <OrgSelect me={me} className="sm:max-w-[340px]" onPick={(id) => switchTenant.mutate(id)} />
           </>
         ) : (
           <Link to="/portale" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">

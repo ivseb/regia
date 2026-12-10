@@ -509,7 +509,10 @@ func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it I
 		version = *it.ApprovedVersion
 	case !it.HasApprover && it.Status == "accepted":
 		var cv *int
-		_ = tx.QueryRow(ctx, `select completed_version from ext_deliverable where element_id = $1`, it.ID).Scan(&cv)
+		// Per pagina e non per elemento: alla stampa di una pagina sola l'elemento del piano non si sa (it.ID vuoto).
+		if err := tx.QueryRow(ctx, `select completed_version from ext_deliverable where internal and kb_page_id = $1 limit 1`, pg.ID).Scan(&cv); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
 		switch {
 		case cv != nil:
 			version = *cv

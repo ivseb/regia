@@ -64,7 +64,7 @@ export function ApprovazioniFermeNote() {
   return (
     <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]" data-testid="ferme-richiamo">
       <Link to="/approvazioni/ferme" className="font-semibold text-fg">{t("ferme.note", { count: stuck })}</Link>
-      <span className="text-muted"> · {t("ferme.note.hint")}</span>
+      <span className="text-muted"> · {t("ferme.note.hint", { count: stuck })}</span>
     </p>
   );
 }

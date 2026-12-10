@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
-import { Markdown } from "../markdown";
+import { PageMarkdown } from "../kbMarkdown";
 import { dafareApi } from "../dafareApi";
 import { testingApi, type AcceptanceReview, type PageToSign, type StepDecided } from "../testingApi";
 import { ExitLines, TraceTable } from "./test/Accettazione";
@@ -220,7 +220,7 @@ function PageBody({ p, decided }: { p: PageToSign; decided: boolean }) {
         {p.note ? ` · ${p.note}` : ""}
       </p>
       <article className="border border-rule p-4" data-testid="documento-da-firmare">
-        <Markdown text={p.body} />
+        <PageMarkdown text={p.body} compact />
       </article>
     </div>
   );

@@ -3,7 +3,7 @@ import type { Source } from "../types";
 
 export default {
   "ferme.note": { one: "One stuck approval in the flows you administer", other: "{count} stuck approvals in the flows you administer" },
-  "ferme.note.hint": "nobody can decide them or they are overdue",
+  "ferme.note.hint": { one: "nobody can decide it or it is overdue", other: "nobody can decide them or they are overdue" },
   "ferme.path": "Approvals",
   "ferme.title": "Stuck approvals",
   "ferme.intro": "Open requests of the approval flows you administer: first those nobody can decide, then the overdue ones. From the card you can send a reminder, reassign the step or, if you administer the organization, decide as administrator.",
