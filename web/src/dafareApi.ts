@@ -168,6 +168,12 @@ export type Todo = {
   /** Agenda degli organi: promessa e consegna dell'esito (agendaApi.ts). */
   agenda?: AgendaTodo[];
   next_meeting: { at: string; body: string; title: string } | null;
+  /** Finestre di seduta pubblicate, senza prenotazioni e lontane: una riga sola (P8). */
+  quiet_windows?: number;
+  /** Approvazioni ferme sui miei progetti, in sola lettura (L1). */
+  stalled?: TodoItem[];
+  /** Rilasci pianificati e oltre la data prevista, per chi li gestisce (L32). */
+  releases?: { planned: number; late: number } | null;
   /** Vulnerabilità da correggere senza assegnatario: solo per chi decide da sicurezza. */
   unowned_vulns?: { open: number; critical: number } | null;
   silenced: string[];
@@ -193,6 +199,8 @@ export type TodoItemKind =
   | "update_asked"
   | "wp"
   | "test"
+  | "test_cycle"
+  | "project_stalled"
   | "vuln"
   | "vuln_team"
   | "notification"

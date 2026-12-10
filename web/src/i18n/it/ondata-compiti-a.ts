@@ -10,14 +10,14 @@ export default {
   "ondata.compiti.ruolo.committee.chair": "Presidente del {body}",
   "ondata.compiti.ruolo.committee.secretary": "Segretario del {body}",
   "ondata.compiti.ruolo.committee.member": "Membro del {body}",
-  "ondata.compiti.ruolo.committee.next.chair": "Convoca le sedute, decidi i punti all'ordine del giorno e approva il verbale: le sedute che aspettano te sono qui sotto, in «Sedute».",
-  "ondata.compiti.ruolo.committee.next.secretary": "Prepara l'ordine del giorno, convoca, registra le decisioni e scrivi il verbale: le sedute che aspettano te sono qui sotto, in «Sedute».",
+  "ondata.compiti.ruolo.committee.next.chair": "Convoca le sedute, decidi i punti all'ordine del giorno e approva il verbale.",
+  "ondata.compiti.ruolo.committee.next.secretary": "Prepara l'ordine del giorno, convoca, registra le decisioni e scrivi il verbale.",
   "ondata.compiti.ruolo.committee.next.member": "Partecipa alle sedute e decidi i punti all'ordine del giorno.",
   "ondata.compiti.ruolo.committee.link": "Apri le sedute",
 
   // «Per Regia sei»: ruoli specialistici.
   "ondata.compiti.ruolo.risk.name": "Risk manager",
-  "ondata.compiti.ruolo.risk.next": "Valuta i rischi appena segnalati e segui i trattamenti: quelli che aspettano te sono qui sotto, in «Rischi da valutare o da trattare».",
+  "ondata.compiti.ruolo.risk.next": "Valuta i rischi appena segnalati e segui i trattamenti.",
   "ondata.compiti.ruolo.risk.link": "Apri il registro dei rischi",
   "ondata.compiti.ruolo.compliance.name": "Compliance officer",
   "ondata.compiti.ruolo.compliance.next": "Tieni sotto controllo i controlli del perimetro: valida le evidenze e segui le richieste dell'auditor e le loro scadenze.",
@@ -32,7 +32,7 @@ export default {
   "ondata.compiti.ruolo.architect.next": "Tieni aggiornate applicazioni e asset e guarda gli impatti delle richieste sulle applicazioni.",
   "ondata.compiti.ruolo.architect.link": "Apri l'architettura",
   "ondata.compiti.ruolo.tester.name": "Tester",
-  "ondata.compiti.ruolo.tester.next": "Esegui i casi di test che ti assegnano: li trovi qui sotto, in «Test da eseguire».",
+  "ondata.compiti.ruolo.tester.next": "Esegui i casi di test che ti assegnano.",
   "ondata.compiti.ruolo.tester.link": "Apri i test",
   "ondata.compiti.ruolo.continuity.name": "Continuità operativa",
   "ondata.compiti.ruolo.continuity.next": "Tieni aggiornate le BIA e i piani di continuità e organizza le prove.",
@@ -44,7 +44,7 @@ export default {
   "ondata.compiti.ruolo.incident.next": "Classifica gli incidenti e rispetta le scadenze delle notifiche alle autorità.",
   "ondata.compiti.ruolo.incident.link": "Apri gli incidenti",
   "ondata.compiti.ruolo.knowledge.name": "Revisore dei documenti",
-  "ondata.compiti.ruolo.knowledge.next": "Rivedi e approva i documenti che ti assegnano: li trovi qui sotto, in «Da rivedere e approvare».",
+  "ondata.compiti.ruolo.knowledge.next": "Rivedi e approva i documenti che ti assegnano.",
   "ondata.compiti.ruolo.knowledge.link": "Apri i documenti",
 
   // Sezioni nuove di «Da fare».

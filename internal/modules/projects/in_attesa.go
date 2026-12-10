@@ -107,7 +107,8 @@ func WaitingFor(ctx context.Context, tx pgx.Tx, memberID string, limit int) ([]W
 	if memberID == "" {
 		return []Waiting{}, nil
 	}
-	rows, err := tx.Query(ctx, waitingSQL+pmOrPMOSQL+` order by w.since limit $2`, memberID, limit)
+	// Un progetto annullato o chiuso non aspetta più niente (resolved_at si riempie con «Fatto» e «Annullato»).
+	rows, err := tx.Query(ctx, waitingSQL+`p.resolved_at is null and `+pmOrPMOSQL+` order by w.since limit $2`, memberID, limit)
 	if err != nil {
 		return nil, err
 	}

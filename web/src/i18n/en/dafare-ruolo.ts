@@ -16,7 +16,7 @@ export default {
   "dafare.ruolo.demand.link": "Open requests",
 
   "dafare.ruolo.decider.name": "Sponsor",
-  "dafare.ruolo.decider.next": "Decide the approvals waiting for you: they are below, under “Decisions”.",
+  "dafare.ruolo.decider.next": "Decide the approvals waiting for you.",
   "dafare.ruolo.decider.link": "Open approvals",
 
   "dafare.ruolo.pm.name": "Project manager",

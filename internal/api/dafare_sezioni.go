@@ -160,7 +160,11 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		{!off["knowledge"], func() ([]todoItem, error) { return s.todoReadings(ctx, tx, actor) }, &out.Readings, &c.Readings, "readings"},
 		// Verifica per compiti (dafare_compiti.go): rischi, sedute, richieste dell'auditor nel perimetro.
 		{!off["grc"], func() ([]todoItem, error) { return s.todoRisks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
-		{!off["demand"], func() ([]todoItem, error) { return s.todoMeetings(ctx, tx, actor) }, &out.Meetings, &c.Meetings, "meetings"},
+		{!off["demand"], func() ([]todoItem, error) {
+			items, quiet, err := s.todoMeetings(ctx, tx, actor)
+			out.QuietWindows = quiet
+			return items, err
+		}, &out.Meetings, &c.Meetings, "meetings"},
 		{!off["grc"], func() ([]todoItem, error) { return s.todoAuditWatch(ctx, tx, actor) }, &out.AuditWatch, &c.AuditWatch, "audit_watch"},
 		// In attesa di altri (dafare_attesa.go): le firme e le approvazioni che ho chiesto io.
 		{true, func() ([]todoItem, error) { return s.todoWaiting(ctx, tx, actor) }, &out.Waiting, &c.Waiting, "waiting"},
@@ -355,7 +359,7 @@ func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
-		join elements p on p.tenant_id = w.tenant_id and p.id = w.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+		join elements p on p.tenant_id = w.tenant_id and p.id = w.project_id and p.deleted_at is null and p.resolved_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		join spaces pp on pp.tenant_id = p.tenant_id and pp.id = p.space_id
 		where exists (select 1 from stakeholders sh where sh.element_id = e.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
 		order by e.due_at nulls last, e.created_at limit 100`, actor.MemberID)
@@ -407,11 +411,15 @@ func (s *Server) todoTests(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, err
 	}
 	var out []todoItem
+	mine := []string{}
 	for _, it := range items {
+		mine = append(mine, it.Cycle.ID)
 		out = append(out, todoItem{Kind: "test", ID: it.ID, Key: it.CaseKey, Title: it.CaseTitle, State: it.Status, Context: it.Cycle.Name, ContextID: it.Cycle.ID,
 			Resume: it.OpenRunID != nil})
 	}
-	return out, nil
+	// I cicli aperti del mio gruppo con casi non eseguiti dai colleghi (L20): altrimenti «Hai finito» è falso.
+	cycles, err := s.todoGroupCycles(ctx, tx, actor, mine)
+	return append(out, cycles...), err
 }
 
 // ---------------------------------------------------------------------

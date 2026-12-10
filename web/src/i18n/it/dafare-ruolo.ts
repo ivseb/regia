@@ -17,7 +17,7 @@ export default {
   "dafare.ruolo.demand.link": "Apri le richieste",
 
   "dafare.ruolo.decider.name": "Sponsor",
-  "dafare.ruolo.decider.next": "Decidi le approvazioni che aspettano te: sono qui sotto, in «Decisioni».",
+  "dafare.ruolo.decider.next": "Decidi le approvazioni che aspettano te.",
   "dafare.ruolo.decider.link": "Apri le approvazioni",
 
   "dafare.ruolo.pm.name": "Project manager",

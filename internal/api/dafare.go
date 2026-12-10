@@ -253,6 +253,11 @@ type todoResponse struct {
 	AuditWatch  []todoItem   `json:"audit_watch"`
 	Waiting     []todoItem   `json:"waiting"`
 	NextMeeting *todoMeeting `json:"next_meeting"`
+	// QuietWindows: finestre di seduta pubblicate, senza prenotazioni e ancora lontane: una riga sola (P8).
+	QuietWindows int `json:"quiet_windows"`
+	// Stalled: approvazioni ferme sui miei progetti, in sola lettura (L1). Releases: rilasci pianificati (L32).
+	Stalled  []todoItem    `json:"stalled"`
+	Releases *todoReleases `json:"releases"`
 	// UnownedVulns: vulnerabilità da correggere senza assegnatario, per chi decide da sicurezza.
 	// Non entrano nei conteggi: non sono «tue», ma «Hai finito» non deve nasconderle.
 	UnownedVulns *devsecops.UnownedVulns `json:"unowned_vulns"`
@@ -443,6 +448,19 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		}
 		if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {
 			return nil, err
+		}
+		if out.Stalled, err = s.todoStalled(ctx, tx, actor); err != nil {
+			return nil, err
+		}
+		if out.Stalled == nil {
+			out.Stalled = []todoItem{}
+		}
+		if off, err := s.modulesOff(ctx, p.TenantID); err != nil {
+			return nil, err
+		} else if !off["devsecops"] {
+			if out.Releases, err = s.todoReleaseSummary(ctx, tx, actor); err != nil {
+				return nil, err
+			}
 		}
 		if s.dso != nil {
 			if out.UnownedVulns, err = s.dso.Unowned(ctx, tx, actor); err != nil {

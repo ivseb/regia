@@ -216,7 +216,7 @@ test("stato vuoto utile e vecchie code che rimandano a Da fare", async ({ page, 
   test.skip(!who, "nessun accesso di prova senza voci in Da fare");
   await login(page, who);
   await page.goto("/da-fare");
-  await expect(page.getByRole("heading", { name: "Hai finito." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Hai finito|Hai del lavoro aperto|Niente è assegnato a te)\./ })).toBeVisible();
   await expect(page.getByText(/Prossima seduta di .*:|Nessuna seduta in programma\./)).toBeVisible();
   // Le vecchie code restano raggiungibili e rimandano qui.
   await page.goto("/approvazioni");

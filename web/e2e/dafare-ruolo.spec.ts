@@ -2,12 +2,12 @@
 // della persona (ruoli del tenant, ruoli sugli oggetti anche tramite i gruppi, team) e per ognuno c'è
 // il prossimo passo; da lì parte anche la visita guidata.
 import { test, expect } from "@playwright/test";
-import { expectNoHorizontalScroll, login } from "./fixtures";
+import { apriChiSei, expectNoHorizontalScroll, login } from "./fixtures";
 
 test("il demand manager si riconosce dal gruppo e parte dalle richieste", async ({ page }) => {
   await login(page, "dm");
   await page.goto("/da-fare");
-  const box = page.getByTestId("chi-sei");
+  const box = await apriChiSei(page);
   await expect(box.getByRole("heading", { level: 2 })).toHaveText(/^Per Regia sei: Demand manager/);
   const row = box.locator('[data-profile="demand_manager"]');
   await expect(row).toContainText("prepara la decisione");
@@ -18,17 +18,20 @@ test("il demand manager si riconosce dal gruppo e parte dalle richieste", async 
 test("ogni persona vede i propri profili", async ({ page }) => {
   await login(page, "lead");
   await page.goto("/da-fare");
+  await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").getByRole("heading", { level: 2 })).toHaveText("Per Regia sei: Project manager e Team Web"); // PM di PRJ-1 nella demo (dev-demo-progetto.sh)
   await expect(page.getByTestId("chi-sei").getByRole("link", { name: "Apri la board" })).toHaveAttribute("href", "/delivery/board");
 
   await page.context().clearCookies();
   await login(page, "sponsor");
   await page.goto("/da-fare");
+  await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="decider"]')).toContainText("Sponsor.");
 
   await page.context().clearCookies();
   await login(page, "sicurezza");
   await page.goto("/da-fare");
+  await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="assurance"]').getByRole("link", { name: "Apri le valutazioni" })).toBeVisible();
 });
 
@@ -37,7 +40,7 @@ test("sul telefono resta in colonna e avvia la visita guidata", async ({ page })
   await login(page, "finanza");
   await page.goto("/da-fare");
   const box = page.getByTestId("chi-sei");
-  // Sul telefono il riquadro parte chiuso, in una riga: «Sei: … · mostra».
+  // Il riquadro parte chiuso, in una riga: «Sei: … · mostra» (sul telefono come sul computer).
   await expect(box).toHaveAttribute("aria-expanded", "false");
   await box.click();
   await expect(box.locator('[data-profile="finance"]')).toBeVisible();
@@ -57,7 +60,7 @@ test("un Lettore richiedente di una richiesta altrui non è invitato ad aprirne 
   });
   await login(page, "sponsor");
   await page.goto("/da-fare");
-  const box = page.getByTestId("chi-sei");
+  const box = await apriChiSei(page);
   await expect(box.locator('[data-profile="decider"]')).toBeVisible();
   await expect(box.locator('[data-profile="requester"]')).toHaveCount(0);
   await expect(box.getByRole("link", { name: "Nuova richiesta" })).toHaveCount(0);

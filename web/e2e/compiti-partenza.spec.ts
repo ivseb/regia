@@ -4,7 +4,7 @@
 // appena segnalato per il risk manager, le sedute per segretario e presidente, l'epic nato dal work
 // package per il team lead.
 import { test, expect, type Page } from "@playwright/test";
-import { PASSWORD, apiAs, call, login, memberId, newRequest, uniq } from "./fixtures";
+import { PASSWORD, apiAs, apriChiSei, call, login, memberId, newRequest, uniq } from "./fixtures";
 
 const NAV = "Navigazione principale";
 
@@ -25,7 +25,7 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
 
   await entra(page, "rischi");
   await expect(page).toHaveURL(/\/da-fare$/);
-  const chi = page.getByTestId("chi-sei");
+  const chi = await apriChiSei(page);
   await expect(chi.locator('[data-profile="risk"]')).toContainText("Risk manager.");
   await expect(chi.locator('[data-profile="assurance"]')).toHaveCount(0);
   await expect(chi.locator('[data-profile="risk"]').getByRole("link", { name: "Apri il registro dei rischi" })).toHaveAttribute("href", "/rischi");
@@ -45,7 +45,7 @@ test("la pagina iniziale: il demand manager parte dalle richieste, lo sviluppato
   await entra(page, "dev");
   await expect(page).toHaveURL(/\/da-fare$/);
   // Il timer di «Oggi» non si confonde con il passaggio di fase.
-  const oggi = page.getByRole("region", { name: "Oggi" });
+  const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
   if ((await oggi.getByRole("button", { name: /^Avvia il timer su/ }).count()) > 0) await expect(oggi.getByRole("button", { name: /^Avvia il timer su/ }).first()).toHaveText("Avvia il timer");
 });
 
@@ -59,6 +59,7 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
     await page.context().clearCookies();
     await login(page, who);
     await page.goto("/da-fare");
+    await apriChiSei(page);
     const row = page.getByTestId("chi-sei").locator(`[data-profile="${profile}"]`);
     await expect(row.getByRole("link", { name: link })).toHaveAttribute("href", href);
     // Non è più «Sicurezza e conformità» per tutti.
@@ -83,13 +84,14 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await call(pmo.req, "POST", `/api/v1/governance/meetings/${m.id}/status`, { status: "convened" });
   await call(pmo.req, "POST", `/api/v1/governance/meetings/${m.id}/status`, { status: "held" });
   const futura = uniq("Seduta di pianificazione");
-  const tra = new Date(Date.now() + 20 * 86_400_000).toISOString();
+  const tra = new Date(Date.now() + 2 * 86_400_000).toISOString(); // entro 3 giorni: le finestre lontane e vuote restano fuori da «Da fare»
   const f = await call<{ id: string }>(pmo.req, "POST", "/api/v1/governance/meetings", { body_id: body.id, title: futura, scheduled_at: tra, propose: false });
   await pmo.req.dispose();
 
   // Il segretario (Davide Costa): il ruolo, la voce di menu, l'ordine del giorno e il verbale da scrivere.
   await login(page, "pmo");
   await page.goto("/da-fare");
+  await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(`Segretario del ${body.name}`);
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Comitati", exact: true })).toHaveAttribute("href", "/governance");

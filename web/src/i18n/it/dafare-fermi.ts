@@ -1,0 +1,22 @@
+// «Da fare» utile per ogni ruolo (verifica di usabilità P8, P9, L1, L14, L20, L32, C32): finestre di seduta
+// quiete, progetti fermi, rilasci, cicli di test del gruppo, lavoro di oggi in cima, sezioni citate dal riquadro dei ruoli.
+import type { Source } from "../types";
+
+export default {
+  "dafare.fermi.where": "Le trovi qui sotto, in «{section}».",
+  "dafare.fermi.quiet": { one: "Una finestra di seduta pubblicata, nessuna prenotazione.", other: "{count} finestre di seduta pubblicate, nessuna prenotazione." },
+  "dafare.fermi.quietLink": "Apri la Governance",
+  "dafare.fermi.releases": { one: "Un rilascio pianificato.", other: "{count} rilasci pianificati." },
+  "dafare.fermi.releasesLate": { one: "Uno ha superato la data prevista.", other: "{count} hanno superato la data prevista." },
+  "dafare.fermi.releasesLink": "Apri i rilasci",
+  "dafare.fermi.workTitle": "Il tuo lavoro di oggi",
+  "dafare.fermi.summaryWork": { one: "Hai un elemento di lavoro aperto.", other: "Hai {count} elementi di lavoro aperti." },
+  "dafare.empty.titleWork": "Hai del lavoro aperto.",
+  "dafare.fermi.stalled.title": "I tuoi progetti fermi",
+  "dafare.fermi.stalled.hint": "Approvazioni aperte sui progetti di cui sei project manager: che cosa si aspetta, da quanto e chi deve decidere. Non sono lavoro tuo, ma tengono fermo il progetto.",
+  "dafare.fermi.stalled.what": "In attesa di approvazione: {stage}",
+  "dafare.fermi.stalled.open": "Apri",
+  "dafare.s.kind.test_cycle": "Ciclo di test del tuo gruppo",
+  "dafare.s.cycleGroup": { one: "{count} caso da eseguire, assegnato a {who}", other: "{count} casi da eseguire, assegnati a {who}" },
+  "dafare.s.openCycle": "Apri il ciclo",
+} satisfies Source;

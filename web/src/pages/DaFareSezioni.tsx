@@ -36,7 +36,7 @@ export function waitingFor(iso: string): string | null {
 }
 
 /** «In attesa da 2 minuti», «In attesa da poco», «In attesa dal 3 ottobre». */
-function waitingText(t: ReturnType<typeof useT>, iso: string): string {
+export function waitingText(t: ReturnType<typeof useT>, iso: string): string {
   if ((Date.now() - new Date(iso).getTime()) / 86400000 > 30) return t("dafare.s.waitingSince", { date: fmtDate(iso) });
   const d = waitingFor(iso);
   return d ? t("dafare.s.waiting", { ago: d }) : t("dafare.s.waitingNow");
@@ -105,7 +105,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                 : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          {it.key && it.kind !== "test" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
+          {it.key && it.kind !== "test" && it.kind !== "test_cycle" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
           <Target it={it} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
             {it.kind === "coverage" ? t("chifacosa.todo.title", { count: Number(it.note ?? 0) }) : it.title || it.key}
           </Target>
@@ -138,6 +138,7 @@ function Target({ it, className, children }: { it: TodoItem; className: string; 
     case "deliverable":
       return it.parent_key ? <Link to="/e/$key" params={{ key: it.parent_key }} className={className}>{children}</Link> : <span className={className}>{children}</span>;
     case "test":
+    case "test_cycle":
       return <Link to="/test/cicli/$id" params={{ id: it.context_id ?? "" }} className={className}>{children}</Link>;
     case "vuln":
     case "vuln_team":
@@ -183,6 +184,9 @@ function Context({ it }: { it: TodoItem }) {
     case "test":
       if (it.key) parts.push(it.key);
       if (it.context) parts.push(t("dafare.s.cycle", { name: it.context }));
+      break;
+    case "test_cycle":
+      parts.push(t("dafare.s.cycleGroup", { count: Number(it.note ?? 0), who: it.assignee ?? "" }));
       break;
     case "vuln":
     case "vuln_team":
@@ -256,7 +260,7 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
     if (it.due) chips.push(<Chip key="when" tone={it.late ? "flag" : ""}>{t("ondata.compiti.meeting.when", { date: when(it.due) })}</Chip>);
     return chips.length > 0 ? <div className="flex flex-wrap gap-1.5">{chips}</div> : null;
   }
-  if (it.state && it.kind !== "notification" && it.kind !== "vuln" && it.kind !== "vuln_team" && it.kind !== "test")
+  if (it.state && it.kind !== "notification" && it.kind !== "vuln" && it.kind !== "vuln_team" && it.kind !== "test" && it.kind !== "test_cycle")
     chips.push(<Chip key="state">{t("dafare.s.state", { state: stateName(it.state) })}</Chip>);
   if (it.kind === "test" && it.state === "blocked") chips.push(<Chip key="blocked" tone="flag">{t("dafare.s.blocked")}</Chip>);
   if (it.kind === "budget" && it.note) {
@@ -305,6 +309,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       );
     case "test":
       return <RunTest it={it} />;
+    case "test_cycle":
+      return open("dafare.s.openCycle");
     case "vuln":
     case "vuln_team":
       return open("dafare.s.openVuln");

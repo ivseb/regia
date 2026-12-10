@@ -27,6 +27,7 @@ export const SECTION_ID = {
   meetings: "da-fare-sedute",
   auditWatch: "da-fare-auditor-perimetro",
   waiting: "da-fare-in-attesa",
+  stalled: "da-fare-progetti-fermi",
 } as const;
 
 /**

@@ -6,7 +6,7 @@
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { dafareApi, type BodyRole, type MyProfile } from "../dafareApi";
+import { dafareApi, type BodyRole, type MyProfile, type Todo } from "../dafareApi";
 import { useMe } from "../shell";
 import { moduleOn, type ModuleKey } from "../modules";
 import { useT } from "../i18n/react";
@@ -40,6 +40,14 @@ const PROFILES: Record<string, Profile> = {
   requester: { name: "dafare.ruolo.requester.name", next: "dafare.ruolo.requester.next", link: "dafare.ruolo.requester.link", to: "/richieste/nuova", module: "demand" },
 };
 
+/** Le sezioni di «Da fare» che il testo del profilo può citare («le trovi qui sotto»): solo se hanno voci. */
+const WHERE: Record<string, { count: "decisions" | "risks" | "tests" | "checks" | "meetings"; title: Key }> = {
+  decider: { count: "decisions", title: "dafare.sec.decisions" },
+  risk: { count: "risks", title: "ondata.compiti.sec.risks" },
+  tester: { count: "tests", title: "dafare.s.sec.tests" },
+  knowledge: { count: "checks", title: "dafare.s.sec.checks" },
+};
+
 const BODY_NAME: Record<BodyRole["role"], Key> = {
   chair: "ondata.compiti.ruolo.committee.chair",
   secretary: "ondata.compiti.ruolo.committee.secretary",
@@ -51,7 +59,7 @@ const BODY_NEXT: Record<BodyRole["role"], Key> = {
   member: "ondata.compiti.ruolo.committee.next.member",
 };
 
-/** Scelta ricordata per persona (per telefono: chiuso di partenza sotto i 640 px, il primo schermo resta alle cose da fare). */
+/** Scelta ricordata per persona; di partenza è chiuso, il primo schermo resta alle cose da fare. */
 function useBoxOpen(member: string): [boolean, (v: boolean) => void] {
   const key = `regia.dafare.ruolo.${member}`;
   const [open, setOpen] = useState(() => {
@@ -61,7 +69,7 @@ function useBoxOpen(member: string): [boolean, (v: boolean) => void] {
     } catch {
       /* archivio non disponibile: vale il predefinito */
     }
-    return typeof window === "undefined" || window.innerWidth >= 640;
+    return false; // si apre a richiesta: il primo schermo resta alle cose da fare (L1)
   });
   return [
     open,
@@ -76,7 +84,7 @@ function useBoxOpen(member: string): [boolean, (v: boolean) => void] {
   ];
 }
 
-export function ChiSeiPerRegia() {
+export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
   const t = useT();
   const me = useMe().data;
   const id = useId();
@@ -102,6 +110,11 @@ export function ChiSeiPerRegia() {
         : t(PROFILES[p].name);
   // Il passo è quello del posto più alto (l'elenco degli organi arriva già in quest'ordine).
   const nextOf = (p: string) => (p === "committee" ? t(BODY_NEXT[bodies[0].role] ?? BODY_NEXT.member) : t(PROFILES[p].next));
+  // «Le trovi qui sotto, in «Sedute»» solo quando la sezione c'è davvero (C32).
+  const whereOf = (p: string): string => {
+    const w = p === "committee" ? (bodies[0]?.role !== "member" ? { count: "meetings" as const, title: "ondata.compiti.sec.meetings" as Key } : undefined) : WHERE[p];
+    return w && (todo?.counts[w.count] ?? 0) > 0 ? t("dafare.fermi.where", { section: t(w.title) }) : "";
+  };
   const names = fmt.format(list.map(nameOf));
   if (!open && list.length > 0) {
     return (
@@ -134,7 +147,7 @@ export function ChiSeiPerRegia() {
           {list.map((p) => (
             <li key={p} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-profile={p}>
               <span className="min-w-0">
-                <span className="font-semibold">{nameOf(p)}.</span> {nextOf(p)}
+                <span className="font-semibold">{nameOf(p)}.</span> {nextOf(p)} {whereOf(p)}
               </span>
               <Link to={PROFILES[p].to as never} className="touch-44 inline-flex items-center text-accent underline md:min-h-0">
                 {t(PROFILES[p].link)}

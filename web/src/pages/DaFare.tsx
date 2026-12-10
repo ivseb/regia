@@ -39,6 +39,7 @@ import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
 import { accessApi } from "../accessApi";
 import { ChiSeiPerRegia } from "./DaFareRuolo";
+import { ProgettiFermi, RigheSole } from "./DaFareFermi";
 import { proposalTitle } from "./QuattroOcchi";
 import { BudgetInDecisione } from "./BudgetInDecisione";
 import type { Proposal } from "../quattroOcchiModel";
@@ -66,9 +67,10 @@ export function DaFare() {
         }
       />
       <div className="flex max-w-5xl flex-col gap-8 px-4 pb-12 md:px-7">
-        <ChiSeiPerRegia />
+        <ChiSeiPerRegia todo={data} />
         <p className="m-0 text-muted" aria-live="polite">
           {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
+          {data && todayItems.length > 0 && <> {t("dafare.fermi.summaryWork", { count: todayItems.length })}</>}
           <DoneNote msg={msg} />
         </p>
         <ErrorNote error={todo.error} />
@@ -77,7 +79,7 @@ export function DaFare() {
         {data && (
           <>
             {total > 0 && <JumpBar data={data} hasToday={todayItems.length > 0} />}
-            {total === 0 && <EmptyDone data={data} />}
+            {total === 0 && <EmptyDone data={data} work={todayItems.length} />}
             {data.unowned_vulns && (
               <p className="m-0 max-w-2xl border-l-2 border-flag pl-4 text-[13.5px]" data-testid="vulnerabilita-senza-assegnatario">
                 {t("dafare.unowned.text", { count: data.unowned_vulns.open })}
@@ -86,7 +88,10 @@ export function DaFare() {
                 <Link to="/devsecops/vulnerabilita" className="text-accent underline">{t("dafare.unowned.link")}</Link>
               </p>
             )}
+            <RigheSole data={data} />
             {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
+            {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo (L14). */}
+            {todayItems.length > 0 && <Today items={todayItems} loading={false} />}
             <Decisions items={data.decisions} onDone={setMsg} />
             <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
             <DaFareCondizioni items={data.conditions ?? []} />
@@ -95,6 +100,7 @@ export function DaFare() {
             <Verifications items={data.verifications} />
             <Impacts items={data.impacts} />
             <MoreSections data={data} only={["projects"]} onDone={setMsg} />
+            <ProgettiFermi items={data.stalled ?? []} />
             <TimeAndReports weeks={data.time} reports={data.reports} />
             <MoreSections data={data} only={["tests", "security", "audit", "checks", "readings", "audit_watch", "waiting"]} onDone={setMsg} />
             <Mentions data={data} />
@@ -102,7 +108,7 @@ export function DaFare() {
             <AccessTodo />
           </>
         )}
-        <Today items={todayItems} loading={mine.isPending} />
+        {todayItems.length === 0 && <Today items={todayItems} loading={mine.isPending} />}
       </div>
     </>
   );
@@ -200,14 +206,16 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
 }
 
 
-function EmptyDone({ data }: { data: Todo }) {
+function EmptyDone({ data, work }: { data: Todo; work: number }) {
   const t = useT();
   const m = data.next_meeting;
   const u = data.unowned_vulns;
   // Con vulnerabilità senza assegnatario «Hai finito» sarebbe falso: niente è tuo, ma c'è da fare.
-  const title = u ? t("dafare.empty.titleUnowned") : t("dafare.empty.title");
+  // Con lavoro aperto o rilasci in corso nemmeno «Niente è assegnato a te» sarebbe vero (L14, L32).
+  const open = work > 0 || (data.releases?.planned ?? 0) > 0;
+  const title = work > 0 ? t("dafare.empty.titleWork") : u ? t("dafare.empty.titleUnowned") : open ? t("dafare.empty.titleUnowned") : t("dafare.empty.title");
   return (
-    <section aria-label={title} className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-4 ${u ? "border-flag" : "border-ok"}`}>
+    <section aria-label={title} className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-4 ${u || open ? "border-flag" : "border-ok"}`}>
       <h2 className="m-0 text-[22px] font-bold">{title}</h2>
       <p className="m-0">
         {m ? t("dafare.empty.next", { body: m.body, when: fmtDateTime(m.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : t("dafare.empty.noMeeting")}
@@ -1046,7 +1054,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
   if (!loading && items.length === 0 && !timer && !sheet?.total) return null;
   return (
     <section id={SECTION_ID.today} aria-labelledby={`${SECTION_ID.today}-t`} className="flex scroll-mt-16 flex-col gap-3">
-      <h2 id={`${SECTION_ID.today}-t`} className="m-0 flex items-center gap-2 border-b-2 border-rule pb-1.5 text-[17px] font-bold"><ModuleChip module="work" size="sm" />{t("dafare.sec.today")}</h2>
+      <h2 id={`${SECTION_ID.today}-t`} className="m-0 flex items-center gap-2 border-b-2 border-rule pb-1.5 text-[17px] font-bold"><ModuleChip module="work" size="sm" />{t("dafare.fermi.workTitle")}</h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
         <p className="m-0 text-[16px] font-semibold tabular" data-testid="today-total">
           {day ? t("dafare.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) }) : t("dafare.today.totalNone")}

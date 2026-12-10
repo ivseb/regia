@@ -99,6 +99,14 @@ export async function reteFerma(page: Page, ms = 5000) {
   await page.waitForLoadState("networkidle", { timeout: ms }).catch(() => {});
 }
 
+/** «Per Regia sei…» di «Da fare» parte chiuso: lo apre, se serve, e lo restituisce aperto. */
+export async function apriChiSei(page: Page) {
+  const box = page.getByTestId("chi-sei");
+  await expect(box).toBeVisible();
+  if ((await box.getAttribute("aria-expanded")) === "false") await box.click();
+  return page.getByTestId("chi-sei");
+}
+
 /** Nessuno scorrimento orizzontale della pagina. */
 export async function expectNoHorizontalScroll(page: Page) {
   // Subito dopo un cambio di dimensione la pagina si sta ancora risistemando e per un istante può

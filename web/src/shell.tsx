@@ -705,7 +705,9 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
   const label = todo
     ? n
       ? t("dafare.bellTodo", { n: big ? t("shell.moreThan99") : n })
-      : t("dafare.bellNone")
+      : todoCount.data
+        ? t("dafare.bellNone")
+        : t("dafare.nav.todo") // finché il numero non è arrivato non si dice «niente in attesa» (P12)
     : n
       ? t("shell.notificationsUnread", { n: big ? t("shell.moreThan99") : n })
       : t("shell.notifications");

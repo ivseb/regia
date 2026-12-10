@@ -549,9 +549,13 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]any{"testing": true, "continuity": true}}, http.StatusOK)
 	e := &dafareEnv{t: t, slug: slug, srv: srv, users: map[string]*user{"admin": admin}}
-	for name, roles := range map[string][]string{"qa": {"test_manager"}, "tester": {"tester"}, "bcm": {"continuity_manager"}, "dm": {"editor"},
+	for name, roles := range map[string][]string{"qa": {"test_manager"}, "tester": {"tester"}, "tester2": {"tester"}, "bcm": {"continuity_manager"}, "dm": {"editor"},
 		"lead": {"viewer"}, "dev": {"viewer"}, "viewer": {"viewer"}} {
-		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: name + "@" + slug + ".test", Name: name, Password: testPassword, Roles: roles}); err != nil {
+		var groups []string
+		if strings.HasPrefix(name, "tester") {
+			groups = []string{"PMO"} // i due tester sono colleghi dello stesso gruppo
+		}
+		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: name + "@" + slug + ".test", Name: name, Password: testPassword, Roles: roles, Groups: groups}); err != nil {
 			t.Fatal(err)
 		}
 		e.users[name] = login(t, srv.URL, name+"@"+slug+".test", testPassword)
@@ -581,6 +585,26 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 		if n := e.count(w, "tests"); n != 0 {
 			t.Fatalf("%s ha %d test non suoi", w, n)
 		}
+	}
+	// Chi esegue test e non ha casi propri vede i cicli aperti dei colleghi del gruppo (L20): «Hai finito» non è vero.
+	if n := e.count("tester2", "tests"); n != 0 {
+		t.Fatalf("tester2 non ha mai avuto casi: %d", n)
+	}
+	f2 := u["qa"].do("POST", tb+"/folders", map[string]any{"space": space, "name": "Fumo"}, http.StatusCreated)
+	u["qa"].do("POST", tb+"/cases", map[string]any{"space": space, "folder_id": f2["id"], "title": "Accesso",
+		"steps": []any{map[string]any{"action": "Apri il sito", "expected": "Compare la home"}}}, http.StatusCreated)
+	cy2 := u["qa"].do("POST", tb+"/cycles", map[string]any{"name": "Fumo 2.5", "application": "ORD", "version": "2.5.0", "environment": "collaudo"}, http.StatusCreated)
+	u["qa"].do("POST", tb+"/cycles/"+cy2["id"].(string)+"/items", map[string]any{"folder": f2["id"], "assignee": u["tester2"].member}, http.StatusOK)
+	t1 := e.section("tester", "tests") // il suo caso e, dei colleghi, il ciclo «Fumo 2.5»
+	if len(t1) != 2 || t1[0]["kind"] != "test" || t1[1]["kind"] != "test_cycle" || t1[1]["context_id"] != cy2["id"] || t1[1]["note"] != "1" || t1[1]["assignee"] != "tester2" {
+		t.Fatalf("il tester vede il ciclo del collega: %v", t1)
+	}
+	t2 := e.section("tester2", "tests")
+	if len(t2) != 2 || t2[1]["kind"] != "test_cycle" || t2[1]["context_id"] != cy["id"] || t2[1]["assignee"] != "tester" {
+		t.Fatalf("il collega vede il ciclo del tester: %v", t2)
+	}
+	if n := e.count("qa", "tests"); n != 0 {
+		t.Fatalf("chi non esegue test non vede i cicli del gruppo: %d", n)
 	}
 
 	// --- Sicurezza: un report con due vulnerabilità scadute sull'applicazione del team Ordini.
@@ -649,5 +673,31 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 		if n := e.count(w, "checks"); n != 0 {
 			t.Fatalf("%s ha %d controlli non suoi", w, n)
 		}
+	}
+}
+
+// P9: i work package di un progetto annullato non sono più da accettare, e nemmeno i SAL in attesa.
+func TestDaFareProgettoAnnullatoNonChiedeNiente(t *testing.T) {
+	e := newDafareEnv(t)
+	u := e.users
+	admin := u["admin"]
+	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Progetto da annullare", "template": "contract", "no_phases": true}, http.StatusCreated)
+	pk := pj["key"].(string)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
+	team := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web", "lead_id": u["lead"].member}, http.StatusCreated)
+	app := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "App", "delivery_mode": "agile",
+		"team_id": team["id"], "estimate_effort_days": 8}, http.StatusCreated)
+	e.move("admin", app["id"].(string), "Proposto", "")
+	if e.find("lead", "projects", app["id"].(string)) == nil {
+		t.Fatal("il work package proposto di un progetto attivo è da accettare")
+	}
+	e.move("admin", pj["id"].(string), "Annullato", "Non serve più")
+	if it := e.find("lead", "projects", app["id"].(string)); it != nil {
+		t.Fatalf("il work package di un progetto annullato è ancora da accettare: %v", it)
+	}
+	// Le nuove chiavi della risposta ci sono sempre, vuote per chi non ha niente.
+	r := u["pm"].do("GET", "/api/v1/todo", nil, http.StatusOK)
+	if _, ok := r["stalled"].([]any); !ok || r["quiet_windows"] != 0.0 || r["releases"] != nil {
+		t.Fatalf("progetti fermi, finestre quiete e rilasci: %v", r)
 	}
 }

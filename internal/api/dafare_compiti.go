@@ -107,9 +107,13 @@ func (s *Server) todoRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // ---------------------------------------------------------------------
 // Sedute degli organi
 
-func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
+// quietWindowDays: una finestra di seduta senza prenotazioni entra in «Da fare» solo quando mancano meno
+// di questi giorni; prima è rumore (verifica di usabilità, P8). Le finestre ancora quiete si contano in una riga.
+const quietWindowDays = 3
+
+func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, int, error) {
 	if actor.MemberID == "" || !actor.Has("element.read") {
-		return nil, nil
+		return nil, 0, nil
 	}
 	rows, err := tx.Query(ctx, `
 		select m.id::text, m.title, b.name, m.status, m.scheduled_at, m.held_at,
@@ -120,9 +124,10 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		where (b.chair_id = $1 or b.secretary_id = $1) and m.status in ('planned', 'convened', 'held')
 		order by m.scheduled_at limit 100`, actor.MemberID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	now := time.Now()
+	quiet := 0
 	var out []todoItem
 	var (
 		id, title, body, status string
@@ -152,6 +157,9 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		case at.Before(now):
 			// La data è passata e la seduta non risulta svolta: presenze, decisioni, poi il verbale.
 			it.Kind, it.Late = "meeting_record", true
+		case items == 0 && status == "planned" && at.After(now.AddDate(0, 0, quietWindowDays)):
+			quiet++ // finestra pubblicata e non prenotata, ancora lontana: una riga sola in «Da fare»
+			return nil
 		case items == 0:
 			it.Kind = "meeting_agenda"
 		case status == "planned":
@@ -163,10 +171,10 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	props, err := s.todoCommitteeProposals(ctx, tx, actor)
-	return append(props, out...), err
+	return append(props, out...), quiet, err
 }
 
 // todoCommitteeProposals (C33): le richieste proposte a un organo di cui sono segretario (o presidente, se
