@@ -92,7 +92,7 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await login(page, "pmo");
   await page.goto("/da-fare");
   await apriChiSei(page);
-  await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(`Segretario del ${body.name}`);
+  await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(`Segretario di «${body.name}»`);
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Comitati", exact: true })).toHaveAttribute("href", "/governance");
   const sedute = page.getByRole("region", { name: /^Sedute/ });

@@ -7,9 +7,9 @@ export default {
   "ondata.compiti.nav.committees": "Comitati",
 
   // «Per Regia sei»: chi siede in un organo.
-  "ondata.compiti.ruolo.committee.chair": "Presidente del {body}",
-  "ondata.compiti.ruolo.committee.secretary": "Segretario del {body}",
-  "ondata.compiti.ruolo.committee.member": "Membro del {body}",
+  "ondata.compiti.ruolo.committee.chair": "Presidente di «{body}»",
+  "ondata.compiti.ruolo.committee.secretary": "Segretario di «{body}»",
+  "ondata.compiti.ruolo.committee.member": "Membro di «{body}»",
   "ondata.compiti.ruolo.committee.next.chair": "Convoca le sedute, decidi i punti all'ordine del giorno e approva il verbale.",
   "ondata.compiti.ruolo.committee.next.secretary": "Prepara l'ordine del giorno, convoca, registra le decisioni e scrivi il verbale.",
   "ondata.compiti.ruolo.committee.next.member": "Partecipa alle sedute e decidi i punti all'ordine del giorno.",
