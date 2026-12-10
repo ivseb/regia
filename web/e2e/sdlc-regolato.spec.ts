@@ -414,11 +414,11 @@ test.describe("SDLC regolato", () => {
     await ci.dispose();
   });
 
-  test("gate di produzione: la regola dell'UAT dice a schermo che non vale per le emergenze", async ({ page }) => {
+  test("gate di produzione: la regola dell'UAT dice a schermo che non vale per le emergenze né per i change standard", async ({ page }) => {
     await login(page, "admin", slug);
     await page.goto("/configurazione/gate");
     await page.getByRole("tab", { name: /^produ/i }).click();
-    await expect(page.getByRole("textbox", { name: "UAT firmato: vale solo quando" })).toHaveValue("-classe_change: Emergenza");
+    await expect(page.getByRole("textbox", { name: "UAT firmato: vale solo quando" })).toHaveValue("-classe_change: Emergenza, Standard");
     await expect(page.getByRole("textbox", { name: "Test di sicurezza: vale solo quando" })).toHaveValue('tipo_intervento: "Prodotto nuovo", "Cambio maggiore"');
     await expectNoHorizontalScroll(page);
   });
