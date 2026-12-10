@@ -120,6 +120,8 @@ type CoreProps = {
   name?: string;
   autoFocus?: boolean;
   title?: string;
+  /** Il nome scelto sta su una riga con i puntini se è lungo; il nome completo compare al passaggio del mouse. */
+  ellipsis?: boolean;
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-invalid"?: boolean | "true" | "false";
@@ -147,9 +149,10 @@ function Core(p: CoreProps) {
   const none = p.noneLabel != null ? p.noneLabel : undefined;
   const single = p.values[0] ?? "";
   let shown: ReactNode;
+  const wrap = p.ellipsis ? "truncate" : "[overflow-wrap:anywhere]";
   if (p.multiple) shown = <span className="text-muted">{ids.length ? tr("altro.select.addAnother") : (p.placeholder ?? tr("altro.select.add"))}</span>;
-  else if (single !== "") shown = <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere]">{labelOf(single) || (staticOpts ? "—" : "…")}</span>;
-  else if (staticOpts?.find((o) => o.value === "")) shown = <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere]">{staticOpts.find((o) => o.value === "")!.label}</span>;
+  else if (single !== "") shown = <span className={`min-w-0 flex-1 text-left ${wrap}`}>{labelOf(single) || (staticOpts ? "—" : "…")}</span>;
+  else if (staticOpts?.find((o) => o.value === "")) shown = <span className={`min-w-0 flex-1 text-left ${wrap}`}>{staticOpts.find((o) => o.value === "")!.label}</span>;
   else shown = <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere] text-muted">{none ?? p.placeholder ?? tr("altro.select.choose")}</span>;
 
   const close = useCallback((restore: boolean) => {
@@ -208,7 +211,7 @@ function Core(p: CoreProps) {
         aria-describedby={p["aria-describedby"]}
         aria-required={p.required || undefined}
         data-testid={p["data-testid"]}
-        title={p.title}
+        title={p.title ?? (p.ellipsis && !p.multiple && single !== "" ? labelOf(single) || undefined : undefined)}
         disabled={p.disabled}
         autoFocus={p.autoFocus}
         data-value={p.multiple ? undefined : single}
@@ -553,6 +556,8 @@ type SelectProps = Passthrough & {
   children?: ReactNode;
   /** Nome del campo per i recenti (facoltativo; per le liste lunghe). */
   memory?: string;
+  /** Nome scelto su una riga con i puntini, intero al passaggio del mouse. */
+  ellipsis?: boolean;
 };
 
 function fakeChange(value: string, name?: string): ChangeEvent<HTMLSelectElement> {

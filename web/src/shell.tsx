@@ -235,7 +235,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
             <Select
               aria-label={t("shell.organization")}
-              className="min-w-0 flex-1 truncate border-0 bg-transparent text-[15px] font-bold text-fg"
+              ellipsis
+              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg"
               value={me.active_tenant?.tenant_id ?? ""}
               onChange={(e) => switchTenant.mutate(e.target.value)}
             >
