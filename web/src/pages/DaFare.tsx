@@ -1003,6 +1003,9 @@ function writeTimer(member: string, v: Timer | null) {
   }
 }
 
+/** Quante voci del lavoro di oggi stanno in vista in cima a «Da fare». */
+const OGGI_IN_VISTA = 5;
+
 function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
   const t = useT();
   const stateName = useStateName();
@@ -1062,7 +1065,9 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
   const day = sheet?.days.find((d) => d.date === today);
   const elapsed = timer ? Math.max(0, Math.round((Date.now() - timer.startedAt) / 60_000)) : 0;
   const canSubmit = !!sheet && sheet.settings.require_approval && (sheet.status === "draft" || sheet.status === "rejected") && sheet.total > 0 && sheet.editable;
-  const shown = items.slice(0, 30);
+  // In cima a «Da fare» il lavoro di oggi mostra le prime voci; tutte le altre stanno in «Il mio lavoro»
+  // (collegamento «Tutti i …» sotto l'elenco).
+  const shown = items.slice(0, OGGI_IN_VISTA);
   if (!loading && items.length === 0 && !timer && !sheet?.total) return null;
   return (
     <section id={SECTION_ID.today} aria-labelledby={`${SECTION_ID.today}-t`} className="flex scroll-mt-16 flex-col gap-3">
