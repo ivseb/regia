@@ -24,6 +24,7 @@ export default {
   "chi.approva.area.gate_override": "Deroghe ai gate di rilascio",
   "chi.approva.area.project_gate": "Cancelli di fase dei progetti",
   "chi.approva.area.change_request": "Change request dei progetti",
+  "chi.approva.area.test_acceptance": "Accettazione dei test (UAT)",
   "chi.approva.modifica": "Modifica",
   "chi.approva.col.quando": "Quando",
   "chi.approva.col.chi": "Chi approva, in ordine",

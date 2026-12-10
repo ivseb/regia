@@ -24,6 +24,7 @@ export default {
   "chi.approva.area.gate_override": "Release gate waivers",
   "chi.approva.area.project_gate": "Project phase gates",
   "chi.approva.area.change_request": "Project change requests",
+  "chi.approva.area.test_acceptance": "Test acceptance (UAT)",
   "chi.approva.modifica": "Edit",
   "chi.approva.col.quando": "When",
   "chi.approva.col.chi": "Who approves, in order",
