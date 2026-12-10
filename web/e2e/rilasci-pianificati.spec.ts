@@ -21,12 +21,12 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
 
   await login(page, "rilasci");
 
-  // Da DevSecOps ai rilasci, e da lì a tutti i rilasci: in testa, chi crea un rilascio e da dove.
-  await page.goto("/devsecops");
-  const scheda = page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Rilasci e certificazioni" });
-  await scheda.click();
+  // Dalla voce «Rilasci» di Delivery ai rilasci, e da lì a tutti i rilasci: in testa, chi crea un rilascio e da dove.
+  await page.goto("/da-fare");
+  const voce = page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Rilasci", exact: true });
+  await voce.click();
   await expect(page).toHaveURL(/\/rilasci$/);
-  await expect(scheda).toHaveAttribute("aria-current", "page");
+  await expect(voce).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("apri-pianifica")).toBeVisible();
   await page.getByTestId("tutti-i-rilasci").click();
   await expect(page.getByTestId("chi-crea-rilasci")).toContainText("Dalla pipeline");

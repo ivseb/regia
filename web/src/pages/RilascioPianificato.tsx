@@ -11,6 +11,8 @@ import type { ManualDecl } from "../devsecopsApi";
 import { EntitySelect, Select } from "../select";
 import { ErrorNote, date } from "../ui";
 import { CampoChange } from "./devsecops/CampoChange";
+import { CampiFinestra } from "./devsecops/CampiFinestra";
+import { localToIso, toLocal } from "./devsecops/FinestraRilascio";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 
@@ -127,8 +129,10 @@ function EditPlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: (
   const [day, setDay] = useState(p.planned_for ?? "");
   const [change, setChange] = useState(ch && !byRequest ? (ch.element_id ?? ch.number) : "");
   const [request, setRequest] = useState(ch?.request_key ?? "");
+  const [winStart, setWinStart] = useState(toLocal(p.window_start));
+  const [winEnd, setWinEnd] = useState(toLocal(p.window_end));
   const save = useMutation({
-    mutationFn: () => rilasciApi.updatePlan(p.id, { version: version.trim(), planned_for: day, change: change.trim(), request }),
+    mutationFn: () => rilasciApi.updatePlan(p.id, { version: version.trim(), planned_for: day, change: change.trim(), request, window_start: localToIso(winStart), window_end: localToIso(winEnd) }),
     onSuccess: (res) => {
       qc.setQueryData(["release", id], res);
       void qc.invalidateQueries({ queryKey: ["releases"] });
@@ -154,13 +158,14 @@ function EditPlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: (
         <span className="label">{t("ondata.rilasci.piano.data")}</span>
         <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} data-testid="modifica-data" />
       </label>
+      <CampiFinestra start={winStart} end={winEnd} onStart={setWinStart} onEnd={setWinEnd} testId="modifica-finestra" />
       <CampoChange value={change} onChange={setChange} testId="modifica-change" />
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("ondata.rilasci.piano.richiesta")}</span>
         <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={request} onChange={setRequest} noneLabel={t("ondata.rilasci.piano.nessuna")} placeholder={t("selettori.change.cerca")} />
       </label>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button className="btn btn-primary" disabled={save.isPending || !version.trim()} data-testid="salva-pianificato">
+        <button className="btn btn-primary" disabled={save.isPending || !version.trim() || !winStart !== !winEnd} data-testid="salva-pianificato">
           {t("rilasci.pianificato.modifica.salva")}
         </button>
         <button type="button" className="btn" onClick={onClose}>{t("selettori.annulla")}</button>

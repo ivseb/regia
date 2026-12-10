@@ -54,7 +54,7 @@ function eventClass(e: CalendarEvent): string {
   return ["mt-1 block w-full min-w-0 truncate border-l-2 pl-1 text-left text-[11.5px]", TONE_BORDER[e.tone ?? "accent"], e.struck ? "text-muted line-through" : "text-fg"].join(" ");
 }
 
-export function MonthCalendar({ month, events, renderEvent }: { month: Date; events: CalendarEvent[]; renderEvent?: (e: CalendarEvent, day: string) => ReactNode }) {
+export function MonthCalendar({ month, events, renderEvent, dayAction }: { month: Date; events: CalendarEvent[]; renderEvent?: (e: CalendarEvent, day: string) => ReactNode; dayAction?: (day: string) => ReactNode }) {
   const first = (month.getDay() + 6) % 7; // lunedì = 0
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const today = ymd(new Date());
@@ -73,7 +73,12 @@ export function MonthCalendar({ month, events, renderEvent }: { month: Date; eve
         const band = here.find((e) => e.band);
         return (
           <div key={i} className={`min-h-20 min-w-0 border-r border-b border-hair p-1.5 ${band ? TONE_BAND[band.tone ?? "flag"] : i % 7 >= 5 ? "bg-hair/25" : ""}`}>
-            {d && <span className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}>{d}</span>}
+            {d && (
+              <span className="flex items-start justify-between gap-1">
+                <span className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}>{d}</span>
+                {dayAction?.(iso)}
+              </span>
+            )}
             {here.map((e) => {
               if (renderEvent) return <div key={e.id}>{renderEvent(e, iso)}</div>;
               // Una fascia mostra l'etichetta il primo giorno visibile (il primo del mese o l'inizio).

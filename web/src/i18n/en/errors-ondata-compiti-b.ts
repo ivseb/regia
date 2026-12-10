@@ -10,6 +10,7 @@ export default {
   "errors.validation.devsecops.asset_version_required": "Enter the version of {name}, or remove it from the release.",
   "errors.validation.devsecops.not_in_asset": "Not part of the asset: {name}.",
   "errors.validation.devsecops.plan_not_open": "The release is no longer planned: it has already arrived from the pipeline or was cancelled.",
+  "errors.validation.devsecops.window_order": "The window must end after it starts.",
   "errors.validation.devsecops.item_already_linked": "{key} has already been added by hand to this release.",
   "errors.validation.devsecops.cert_no_releases": "Change {change} has no release yet, neither from the pipeline nor planned: there is nothing to certify.",
 } satisfies Translation<typeof it>;

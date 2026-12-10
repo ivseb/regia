@@ -5,7 +5,7 @@
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
 import { Link, useRouterState } from "@tanstack/react-router";
-import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, navPages, type NavItem } from "../nav";
+import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, RILASCI_TABS, navPages, type NavItem } from "../nav";
 import { useMe } from "../shell";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
@@ -61,10 +61,16 @@ export function FinanceTabs() {
   return <PageTabs paths={["/finanza", "/budget"]} label={t("shell.menu.financeBudget")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
 }
 
-/** Schede di DevSecOps: Da decidere, Sviluppo, Rilasci e certificazioni, Ambienti, Vulnerabilità. */
+/** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */
 export function DevsecopsTabs() {
   const t = useT();
   return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("pannelli.decidere") }} />;
+}
+
+/** Schede dei rilasci: l'elenco con i pannelli e il calendario. */
+export function RilasciTabs() {
+  const t = useT();
+  return <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/rilasci": t("pannelli.rilasci") }} />;
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */

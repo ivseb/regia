@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/platform/rbac"
 )
 
@@ -15,11 +17,18 @@ import (
 //
 //	stalled        i progetti di cui sono PM con un'approvazione ferma: quale, da quando, chi deve decidere
 //	releases       rilasci pianificati e quelli in ritardo sulla data prevista (per chi gestisce i rilasci)
+//	to_decide      le cose da decidere del DevSecOps (pannello «Da decidere»), per chi gestisce i rilasci o il DevSecOps (R11)
 //	test_cycle     cicli di test aperti con casi non eseguiti dai colleghi del mio gruppo
 
 type todoReleases struct {
 	Planned int `json:"planned"`
 	Late    int `json:"late"`
+}
+
+// todoDecide: quante cose chiedono una decisione nel DevSecOps e in quanti prodotti.
+type todoDecide struct {
+	Count    int `json:"count"`
+	Products int `json:"products"`
 }
 
 // todoStalled: le approvazioni ferme sui miei progetti (engine/approval/progetti_fermi.go).
@@ -98,4 +107,23 @@ func (s *Server) todoGroupCycles(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil
 	})
 	return out, err
+}
+
+// todoToDecide: le cose da decidere del DevSecOps, per chi gestisce i rilasci o il DevSecOps. Senza niente da
+// decidere la riga non compare.
+func (s *Server) todoToDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*todoDecide, error) {
+	if s.dso == nil || !(actor.Has(rbac.ReleaseManage) || actor.Has(rbac.DevsecopsAdmin)) {
+		return nil, nil
+	}
+	list, err := s.dso.DecisionsOf(ctx, tx, actor, devsecops.MatrixFilter{})
+	if err != nil {
+		if errors.Is(err, engine.ErrForbidden) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if len(list.Items) == 0 {
+		return nil, nil
+	}
+	return &todoDecide{Count: len(list.Items), Products: list.Products}, nil
 }

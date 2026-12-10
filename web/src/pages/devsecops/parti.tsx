@@ -14,15 +14,15 @@ import type { OpKind } from "../../vulnOps";
 import { opsApi, type RequestInput } from "../../vulnOpsApi";
 import { PageHeader } from "../../shell";
 import { crumbs } from "../../crumbs";
-import { DevsecopsTabs } from "../portafoglio-ui";
+import { DevsecopsTabs, RilasciTabs } from "../portafoglio-ui";
 import { Dialog } from "../work-ui";
 
 /** La cornice di un pannello: titolo, schede, e il contenuto con il testo dei pannelli. */
-export function Pannello({ title, testid, actions, children }: { title: string; testid: string; actions?: ReactNode; children: ReactNode }) {
+export function Pannello({ title, testid, actions, rilasci, children }: { title: string; testid: string; actions?: ReactNode; rilasci?: boolean; children: ReactNode }) {
   return (
     <>
-      <PageHeader path={crumbs("devsecops")} title={title} actions={actions} />
-      <DevsecopsTabs />
+      <PageHeader path={crumbs(rilasci ? "delivery" : "devsecops")} title={title} actions={actions} />
+      {rilasci ? <RilasciTabs /> : <DevsecopsTabs />}
       <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-8 px-4 pt-5 pb-24 md:px-7" data-testid={testid}>{children}</div>
     </>
   );

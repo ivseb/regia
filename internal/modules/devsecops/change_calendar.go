@@ -79,6 +79,10 @@ type Calendar struct {
 	Meetings  []CalendarMeeting  `json:"meetings"`
 	Changes   []CalendarChange   `json:"changes"`
 	Conflicts []CalendarConflict `json:"conflicts"`
+	// Releases: i rilasci pianificati con il giorno o la finestra nell'intervallo (rilasci_finestra.go).
+	Releases []CalendarRelease `json:"releases"`
+	// CanPlan: chi guarda può pianificare un rilascio (release manager, chi configura il DevSecOps).
+	CanPlan bool `json:"can_plan"`
 }
 
 // fasi del change che non occupano più una finestra.
@@ -121,8 +125,13 @@ func (s *Service) ChangeCalendar(ctx context.Context, tx pgx.Tx, from, to string
 		return nil, fmt.Errorf("intervallo non valido: da %q a %q", from, to)
 	}
 	start, end := f, t.AddDate(0, 0, 1)
-	cal := &Calendar{From: from, To: to, Blackouts: []CalendarBlackout{}, Meetings: []CalendarMeeting{}, Changes: []CalendarChange{}, Conflicts: []CalendarConflict{}}
+	cal := &Calendar{From: from, To: to, Blackouts: []CalendarBlackout{}, Meetings: []CalendarMeeting{}, Changes: []CalendarChange{}, Conflicts: []CalendarConflict{}, Releases: []CalendarRelease{}}
 
+	rel, err := calendarReleases(ctx, tx, start, end)
+	if err != nil {
+		return nil, err
+	}
+	cal.Releases = rel
 	shared, err := ListBlackouts(ctx, tx, from, to)
 	if err != nil {
 		return nil, err

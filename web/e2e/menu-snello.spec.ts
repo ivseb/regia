@@ -13,7 +13,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toBeVisible();
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
   // «Comitati» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
-  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(20);
+  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(21); // con «Rilasci» in Delivery (R1)
   for (const name of ["Portafoglio", "Finanza e budget", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
@@ -57,17 +57,27 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // DevSecOps: sei pannelli; «Da decidere» non resta attivo sugli altri.
+  // Rilasci (R1): una voce di Delivery, con il calendario come seconda scheda.
+  await nav.getByRole("link", { name: "Rilasci", exact: true }).click();
+  await expect(page).toHaveURL(/\/rilasci$/);
+  const ril = page.getByRole("navigation", { name: "Rilasci" });
+  await expect(ril.getByRole("link")).toHaveText(["Rilasci e certificazioni", "Calendario dei change"]);
+  await expect(nav.getByRole("link", { name: "Rilasci", exact: true })).toHaveAttribute("aria-current", "page");
+  await ril.getByRole("link", { name: "Calendario dei change" }).click();
+  await expect(page).toHaveURL(/\/change\/calendario$/);
+  await expect(nav.getByRole("link", { name: "Rilasci", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // DevSecOps: i pannelli sono schede; la vista d'insieme non resta attiva sugli altri.
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveText(["Da decidere", "Cruscotto", "Sviluppo", "Rilasci e certificazioni", "Calendario dei change", "Ambienti", "Vulnerabilità", "Test di sicurezza"]);
-  await expect(dso.getByRole("link", { name: "Da decidere" })).toHaveAttribute("aria-current", "page");
-  await dso.getByRole("link", { name: "Rilasci e certificazioni" }).click();
-  await expect(page).toHaveURL(/\/rilasci$/);
-  await expect(dso.getByRole("link", { name: "Rilasci e certificazioni" })).toHaveAttribute("aria-current", "page");
-  await expect(dso.getByRole("link", { name: "Da decidere" })).not.toHaveAttribute("aria-current", "page");
-  // Le metriche stanno in fondo ai rilasci.
+  await expect(dso.getByRole("link")).toHaveText(["Vista d'insieme", "Cruscotto", "Sviluppo", "Ambienti", "Vulnerabilità", "Test di sicurezza"]);
+  await expect(dso.getByRole("link", { name: "Vista d'insieme" })).toHaveAttribute("aria-current", "page");
+  await dso.getByRole("link", { name: "Sviluppo" }).click();
+  await expect(dso.getByRole("link", { name: "Sviluppo" })).toHaveAttribute("aria-current", "page");
+  await expect(dso.getByRole("link", { name: "Vista d'insieme" })).not.toHaveAttribute("aria-current", "page");
+  // Le metriche stanno in fondo ai pannelli.
+  await page.goto("/rilasci");
   await page.locator("main").getByRole("link", { name: "Metriche di consegna" }).click();
   await expect(page).toHaveURL(/\/devsecops\/metriche/);
   await expect(nav.getByRole("link", { name: "DevSecOps", exact: true })).toHaveAttribute("aria-current", "page");

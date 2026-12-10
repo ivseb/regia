@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "pannelli.decidere": "Da decidere",
+  "pannelli.decidere": "Vista d'insieme",
   "pannelli.cruscotto": "Cruscotto",
   "pannelli.sviluppo": "Sviluppo",
   "pannelli.rilasci": "Rilasci e certificazioni",
@@ -33,7 +33,8 @@ export default {
   "pannelli.col.applicazione": "Applicazione",
   "pannelli.col.scadenza": "Scadenza",
   "pannelli.dec.cose": { one: "C'è una cosa da decidere", other: "Ci sono {count} cose da decidere" },
-  "pannelli.dec.in_prodotti": { one: "sull'unico prodotto seguito.", other: "in {n} prodotti su {count}." },
+  "pannelli.dec.in_prodotti": { one: "in un prodotto su {total}.", other: "in {count} prodotti su {total}." },
+  "pannelli.dec.in_unico": "sull'unico prodotto seguito.",
   "pannelli.dec.gli_altri": { one: "L'altro non chiede niente.", other: "Gli altri {count} non chiedono niente." },
   "pannelli.dec.niente": { one: "Niente da decidere sull'unico prodotto seguito.", other: "Niente da decidere: i {count} prodotti seguiti non chiedono niente." },
   "pannelli.dec.vuoto": "Qui compare ciò che chiede una decisione: una versione approvata e non installata, una scadenza vicina, una pipeline ferma. Nessuna pipeline racconta ancora niente a Regia.",

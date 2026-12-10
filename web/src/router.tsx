@@ -418,7 +418,7 @@ const RELEASE_STATI = ["planned", "published", "released", "production", "cancel
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci",
-  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; asset?: string; modifica?: string; app?: string; elenco?: boolean; rilascio?: string } => {
+  validateSearch: (s: Record<string, unknown>): { change?: string; ambiente?: string; stato?: "planned" | "published" | "released" | "production" | "cancelled"; pianifica?: boolean; applicazione?: string; versione?: string; asset?: string; modifica?: string; app?: string; elenco?: boolean; rilascio?: string; giorno?: string } => {
     const str = testo;
     return {
       elenco: vero(s.elenco),
@@ -432,6 +432,7 @@ const releasesRoute = createRoute({
       versione: str(s.versione),
       asset: str(s.asset),
       modifica: str(s.modifica),
+      giorno: typeof s.giorno === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.giorno) ? s.giorno : undefined,
     };
   },
   component: function ReleasesRoute() {

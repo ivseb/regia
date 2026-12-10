@@ -191,6 +191,9 @@ type PlanUpdate struct {
 	Request    string  `json:"request"`
 	PlannedFor string  `json:"planned_for"`
 	Note       *string `json:"note"`
+	// WindowStart e WindowEnd: la finestra del rilascio (RFC 3339); vuote tolgono quella scritta sul piano.
+	WindowStart string `json:"window_start"`
+	WindowEnd   string `json:"window_end"`
 }
 
 // UpdatePlan modifica il rilascio pianificato finché la pipeline (o la registrazione a mano) non l'ha
@@ -228,6 +231,10 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
+	winStart, winEnd, err := planWindow(in.WindowStart, in.WindowEnd)
+	if err != nil {
+		return nil, err
+	}
 	note := p.Note
 	if in.Note != nil {
 		if note, err = planNote(*in.Note); err != nil {
@@ -262,6 +269,16 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if note != p.Note {
 		diff["note"] = map[string]any{"from": p.Note, "to": note}
 	}
+	oldWin, newWin := "", ""
+	if p.WindowStart != nil && p.WindowEnd != nil {
+		oldWin = p.WindowStart.UTC().Format(time.RFC3339) + "/" + p.WindowEnd.UTC().Format(time.RFC3339)
+	}
+	if ws, ok := winStart.(time.Time); ok {
+		newWin = ws.Format(time.RFC3339) + "/" + winEnd.(time.Time).Format(time.RFC3339)
+	}
+	if newWin != oldWin {
+		diff["window"] = map[string]any{"from": oldWin, "to": newWin}
+	}
 	if len(diff) == 0 {
 		return s.ReleaseDetailOf(ctx, tx, actor, id)
 	}
@@ -278,8 +295,8 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				"c'è già un rilascio pianificato %s in %s", version, p.Environment)
 		}
 	}
-	if _, err := tx.Exec(ctx, `update release_plans set version = $2, change_id = $3, planned_for = $4::date, note = $5, updated_at = now() where id = $1`,
-		id, version, nullable(changeID), plannedFor, note); err != nil {
+	if _, err := tx.Exec(ctx, `update release_plans set version = $2, change_id = $3, planned_for = $4::date, note = $5, window_start = $6, window_end = $7, updated_at = now() where id = $1`,
+		id, version, nullable(changeID), plannedFor, note, winStart, winEnd); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.update", "release_plan", id, diff); err != nil {

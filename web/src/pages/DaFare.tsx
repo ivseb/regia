@@ -212,7 +212,7 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
   const u = data.unowned_vulns;
   // Con vulnerabilità senza assegnatario «Hai finito» sarebbe falso: niente è tuo, ma c'è da fare.
   // Con lavoro aperto o rilasci in corso nemmeno «Niente è assegnato a te» sarebbe vero (L14, L32).
-  const open = work > 0 || (data.releases?.planned ?? 0) > 0;
+  const open = work > 0 || (data.releases?.planned ?? 0) > 0 || (data.to_decide?.count ?? 0) > 0;
   const title = work > 0 ? t("dafare.empty.titleWork") : u ? t("dafare.empty.titleUnowned") : open ? t("dafare.empty.titleUnowned") : t("dafare.empty.title");
   return (
     <section aria-label={title} className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-4 ${u || open ? "border-flag" : "border-ok"}`}>

@@ -127,7 +127,7 @@ export function DeciderePage() {
                 <b className="text-fg">{tr("pannelli.dec.niente", { count: d.total })}</b>
               ) : (
                 <>
-                  <b className="text-fg">{tr("pannelli.dec.cose", { count: d.items.length })} {tr("pannelli.dec.in_prodotti", { count: d.total, n: d.products })}</b>
+                  <b className="text-fg">{tr("pannelli.dec.cose", { count: d.items.length })} {d.total === 1 ? tr("pannelli.dec.in_unico") : tr("pannelli.dec.in_prodotti", { count: d.products, total: d.total })}</b>
                   {d.total > d.products && <> {tr("pannelli.dec.gli_altri", { count: d.total - d.products })}</>}
                 </>
               )}

@@ -21,6 +21,7 @@ import { EntitySelect } from "../select";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
 import { useT } from "../i18n/react";
+import { FinestraRilascio } from "./devsecops/FinestraRilascio";
 import { crumbs } from "../crumbs";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
@@ -72,7 +73,7 @@ export function ReleasePage({ id }: { id: string }) {
   const title = d ? releaseName(d.release.service, d.release.version) : t("rilasci.titolo");
   return (
     <>
-      <PageHeader path={`${crumbs("devsecops")} / ${t("ondata.rilasci.titolo")}`} title={planned ? t("ondata.rilasci.titolo_pianificato", { nome: title }) : title} />
+      <PageHeader path={`${crumbs("delivery")} / ${t("ondata.rilasci.titolo")}`} title={planned ? t("ondata.rilasci.titolo_pianificato", { nome: title }) : title} />
       <div className="flex max-w-4xl flex-col gap-8 px-4 pb-10 md:px-7">
         <Link to="/rilasci" className="self-start text-[12.5px]" data-testid="tutti-i-rilasci">{t("ondata.rilasci.tutti")}</Link>
         {q.isPending && <Loading className="m-0 text-muted" />}
@@ -127,6 +128,31 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
   );
 }
 
+/** «Quando esce»: la finestra con data e ora, dal change o dal piano; senza, dice come scriverla. */
+function Finestra({ d }: { d: ReleaseDetail }) {
+  const t = useT();
+  const open = d.plan?.status === "planned";
+  const change = d.release.change;
+  if (!d.finestra && !open) return null;
+  return (
+    <p className="m-0 text-[14px]" data-testid="finestra-quando">
+      <span className="label mr-2">{t("rilasci.finestra.etichetta")}</span>
+      {d.finestra ? (
+        <FinestraRilascio f={d.finestra} change={change?.number} className="tabular" />
+      ) : (
+        <span className="text-muted">
+          {change?.element_key ? (
+            <>
+              {t("rilasci.finestra.nessuna_change", { change: change.number })}{" "}
+              <Link to="/e/$key" params={{ key: change.element_key }} data-testid="compila-finestra-change">{t("rilasci.finestra.compila_change")}</Link>
+            </>
+          ) : d.can_manage ? t("rilasci.finestra.nessuna_modifica") : t("rilasci.finestra.nessuna")}
+        </span>
+      )}
+    </p>
+  );
+}
+
 /** Il rilascio pianificato che la pipeline non ha ancora dichiarato (o annullato). */
 function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
   const t = useT();
@@ -153,6 +179,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
         <span className="tabular">{p.planned_for ? t("ondata.rilasci.previsto", { data: date(p.planned_for) }) : t("ondata.rilasci.senza_data")}</span>
         {where && <span className="text-muted">{where}</span>}
       </p>
+      <Finestra d={d} />
       <p className="m-0 text-[13px] text-muted">
         {p.created_by ? t("ondata.rilasci.pianificato_da", { nome: p.created_by, quando: fmtDateTime(p.created_at) }) : t("ondata.rilasci.pianificato_il", { quando: fmtDateTime(p.created_at) })}
       </p>
@@ -268,6 +295,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
           {r.application && <span className="text-muted">{r.application}</span>}
           {r.manual && <span className="border border-flag px-1.5 text-[12px] font-semibold text-flag" data-testid="etichetta-a-mano">{t("rilasci.pianificato.etichetta_a_mano")}</span>}
         </p>
+        <Finestra d={d} />
         <ChangeLine d={d} />
         <p className="m-0 text-[13px] text-muted" data-testid="finestra-rilascio">
           {w.from

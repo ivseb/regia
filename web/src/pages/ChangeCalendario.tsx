@@ -3,16 +3,18 @@
 // del CAB ristretto, e i conflitti da guardare. Sotto il tablet la griglia lascia il posto a un elenco.
 // I blocchi condivisi li gestisce chi configura il gate (devsecops.admin).
 import { useMemo, useState, type FormEvent } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { calendarioChangeApi, type CalChange, type CalMeeting, type ChangeCalendar } from "../calendarioChangeApi";
 import { MonthCalendar, monthRange, ymd, type CalendarEvent, type CalendarTone } from "../components/MonthCalendar";
 import { PageHeader, useMe } from "../shell";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { crumbs } from "../crumbs";
-import { DevsecopsTabs } from "./portafoglio-ui";
+import { RilasciTabs } from "./portafoglio-ui";
 import { useT } from "../i18n/react";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
+import { BottonePianifica } from "./devsecops/BottonePianifica";
+import { finestraTesto } from "./devsecops/FinestraRilascio";
 
 const CLASS_TONE: Record<string, CalendarTone> = { standard: "ok", normale: "accent", emergenza: "danger", "": "muted" };
 
@@ -58,6 +60,21 @@ export function ChangeCalendarPage() {
         onSelect: () => nav({ to: "/governance/sedute/$id", params: { id: m.id } }),
       });
     }
+    for (const r of data.releases ?? []) {
+      // Senza finestra, il giorno previsto; con la finestra, il giorno in cui comincia (in ora locale).
+      const day = r.finestra ? localDay(r.finestra.start) : r.day;
+      if (!day) continue;
+      const quando = r.finestra ? finestraTesto(r.finestra) : t("rilasci.calendario.senza_finestra");
+      out.push({
+        id: `r-${r.id}`,
+        start: day,
+        end: r.finestra?.end ? localDay(r.finestra.end) : undefined,
+        label: `${r.finestra ? fmtTime(r.finestra.start) + " " : ""}${t("rilasci.calendario.rilascio", { nome: r.name, versione: r.version })}`,
+        title: t("rilasci.calendario.titolo_rilascio", { nome: r.name, versione: r.version, quando, change: r.change ? ` · ${r.change}` : "" }),
+        tone: "accent",
+        onSelect: () => nav({ to: "/rilasci/$id", params: { id: r.id } }),
+      });
+    }
     for (const c of data.changes) {
       out.push({
         id: `c-${c.id}`,
@@ -82,8 +99,8 @@ export function ChangeCalendarPage() {
   const step = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   return (
     <>
-      <PageHeader path={`${crumbs("devsecops")} / ${t("calendario.crumb")}`} title={t("calendario.title")} />
-      <DevsecopsTabs />
+      <PageHeader path={`${crumbs("delivery")} / ${t("calendario.crumb")}`} title={t("calendario.title")} actions={data ? <BottonePianifica canPlan={!!data.can_plan} /> : undefined} />
+      <RilasciTabs />
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("calendario.intro")}</p>
         <section className="flex flex-col gap-3">
@@ -107,7 +124,26 @@ export function ChangeCalendarPage() {
           {data && (
             <>
               <Legend />
-              <MonthCalendar month={month} events={events} />
+              <MonthCalendar
+                month={month}
+                events={events}
+                dayAction={
+                  data.can_plan
+                    ? (day) => (
+                        <Link
+                          to="/rilasci"
+                          search={{ pianifica: true, giorno: day }}
+                          className="touch-44 px-1 font-mono text-[12px] leading-none text-accent no-underline hover:underline"
+                          aria-label={t("rilasci.calendario.nuovo_giorno", { giorno: fmtDate(day, { weekday: "long", day: "numeric", month: "long" }) })}
+                          title={t("rilasci.calendario.nuovo")}
+                          data-testid="pianifica-nel-giorno"
+                        >
+                          +
+                        </Link>
+                      )
+                    : undefined
+                }
+              />
               <AgendaList data={data} classLabel={classLabel} conflicted={conflicted} />
             </>
           )}
@@ -181,6 +217,23 @@ function AgendaList({ data, classLabel, conflicted }: { data: ChangeCalendar; cl
         </button>
       ),
     })),
+    ...(data.releases ?? []).flatMap((r) => {
+      const at = r.finestra?.start ?? (r.day ? `${r.day}T00:00` : "");
+      return at
+        ? [{
+            at,
+            key: `r-${r.id}`,
+            node: (
+              <span>
+                <button type="button" className="cursor-pointer bg-transparent p-0 text-left text-accent underline" onClick={() => nav({ to: "/rilasci/$id", params: { id: r.id } })}>
+                  {t("rilasci.calendario.rilascio", { nome: r.name, versione: r.version })}
+                </button>{" "}
+                <span className="text-muted">· {r.finestra ? finestraTesto(r.finestra) : t("rilasci.calendario.senza_finestra")}{r.change ? ` · ${r.change}` : ""}</span>
+              </span>
+            ),
+          }]
+        : [];
+    }),
     ...data.changes.map((c) => ({
       at: c.start,
       key: `c-${c.id}`,

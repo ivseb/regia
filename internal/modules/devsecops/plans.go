@@ -69,6 +69,10 @@ type PlanView struct {
 	CancelledBy    *string    `json:"cancelled_by"`
 	CancelledAt    *time.Time `json:"cancelled_at"`
 	CancelReason   *string    `json:"cancel_reason"`
+	// Finestra: quando esce, dal change o dal piano; nil se non si sa. WindowStart e WindowEnd: quella scritta sul piano.
+	Finestra    *RelFinestra `json:"finestra"`
+	WindowStart *time.Time   `json:"window_start"`
+	WindowEnd   *time.Time   `json:"window_end"`
 	// Asset: il piano fa parte del rilascio di un asset.
 	Asset               *PlanAsset `json:"asset"`
 	changeID, serviceID *string
@@ -84,7 +88,7 @@ type PlanAsset struct {
 const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref, ap.title, sp.key, sp.name, sv.name,
 		coalesce(p.environment, ''), coalesce(en.is_production, false), to_char(p.planned_for, 'YYYY-MM-DD'), p.note, p.status,
 		p.release_id::text, p.attached_at, cm.display_name, p.created_at, xm.display_name, p.cancelled_at, p.cancel_reason, p.change_id::text,
-		ar.id::text, coalesce(ae.ref, ''), coalesce(ae.title, ''), p.service_id::text
+		ar.id::text, coalesce(ae.ref, ''), coalesce(ae.title, ''), p.service_id::text, p.window_start, p.window_end
 	from release_plans p
 	left join asset_releases ar on ar.tenant_id = p.tenant_id and ar.id = p.asset_release_id
 	left join elements ae on ae.tenant_id = ar.tenant_id and ae.id = ar.asset_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
@@ -108,7 +112,7 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		var a PlanAsset
 		err := r.Scan(&p.ID, &p.Version, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.SpaceKey, &p.Space, &p.Service,
 			&p.Environment, &p.Production, &p.PlannedFor, &p.Note, &p.Status, &p.ReleaseID, &p.AttachedAt, &p.CreatedBy, &p.CreatedAt,
-			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID, &asset, &a.Key, &a.Title, &p.serviceID)
+			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID, &asset, &a.Key, &a.Title, &p.serviceID, &p.WindowStart, &p.WindowEnd)
 		if asset != nil && a.Key != "" {
 			a.ID = *asset
 			p.Asset = &a
@@ -158,6 +162,26 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 			p.Change = &c
 		}
 	}
+	numbers, planIDs := []string{}, []string{}
+	for _, p := range plans {
+		if p.Change != nil {
+			numbers = append(numbers, p.Change.Number)
+		}
+		planIDs = append(planIDs, p.ID)
+	}
+	byChange, byPlan, err := finestre(ctx, tx, numbers, planIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range plans {
+		p := &plans[i]
+		if p.Change != nil {
+			p.Finestra = byChange[p.Change.Number]
+		}
+		if p.Finestra == nil {
+			p.Finestra = byPlan[p.ID]
+		}
+	}
 	return plans, nil
 }
 
@@ -192,6 +216,8 @@ type ReleaseRow struct {
 	RunningIn []string `json:"running_in"`
 	// Manual: il rilascio è stato dichiarato a mano, senza pipeline (plans_manual.go).
 	Manual *ManualDecl `json:"manual,omitempty"`
+	// Finestra: quando esce, dal change o dal piano (rilasci_finestra.go); nil se non si sa.
+	Finestra *RelFinestra `json:"finestra"`
 }
 
 // ReleaseFilter filtra l'elenco: change (numero o chiave della richiesta, anche in parte),
@@ -327,6 +353,28 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if len(out.Items) > maxReleaseRows {
 		out.Items, out.Truncated = out.Items[:maxReleaseRows], true
 	}
+	numbers, planIDs := []string{}, []string{}
+	for _, x := range out.Items {
+		if x.ChangeNumber != nil && *x.ChangeNumber != "" {
+			numbers = append(numbers, *x.ChangeNumber)
+		}
+		if x.PlanID != nil {
+			planIDs = append(planIDs, *x.PlanID)
+		}
+	}
+	byChange, byPlan, err := finestre(ctx, tx, numbers, planIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out.Items {
+		x := &out.Items[i]
+		if x.ChangeNumber != nil {
+			x.Finestra = byChange[*x.ChangeNumber]
+		}
+		if x.Finestra == nil && x.PlanID != nil {
+			x.Finestra = byPlan[*x.PlanID]
+		}
+	}
 	envRows, err := tx.Query(ctx, `select name from environments order by ordinal, name`)
 	if err != nil {
 		return nil, err
@@ -399,6 +447,9 @@ type PlanInput struct {
 	Change      string `json:"change"`
 	Request     string `json:"request"`
 	PlannedFor  string `json:"planned_for"`
+	// WindowStart e WindowEnd: la finestra del rilascio (RFC 3339), insieme o nessuna (L26).
+	WindowStart string `json:"window_start"`
+	WindowEnd   string `json:"window_end"`
 	Note        string `json:"note"`
 }
 
@@ -465,11 +516,15 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	winStart, winEnd, err := planWindow(in.WindowStart, in.WindowEnd)
+	if err != nil {
+		return nil, err
+	}
 	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, appID, st)
 	if err != nil {
 		return nil, err
 	}
-	id, err := s.openPlan(ctx, tx, actor, newPlan{version: version, app: appID, space: spaceID, service: svcID, env: env, change: changeID, number: number, plannedFor: plannedFor, note: note})
+	id, err := s.openPlan(ctx, tx, actor, newPlan{version: version, app: appID, space: spaceID, service: svcID, env: env, change: changeID, number: number, plannedFor: plannedFor, note: note, winStart: winStart, winEnd: winEnd})
 	if err != nil {
 		return nil, err
 	}
@@ -578,6 +633,7 @@ type newPlan struct {
 	change, number                          string // id e numero del change
 	asset                                   string // il rilascio dell'asset di cui fa parte
 	plannedFor                              any
+	winStart, winEnd                        any // la finestra (time.Time) o nil
 }
 
 // openPlan apre il piano e lo aggancia subito se la pipeline ha già dichiarato quella versione.
@@ -594,9 +650,9 @@ func (s *Service) openPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 			"c'è già un rilascio pianificato %s in %s", p.version, p.env)
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into release_plans (tenant_id, id, version, application_id, space_id, service_id, environment, change_id, planned_for, note, created_by, asset_release_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11)`,
-		id, p.version, nullable(p.app), nullable(p.space), nullable(p.service), p.env, nullable(p.change), p.plannedFor, p.note, nullable(actor.MemberID), nullable(p.asset)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into release_plans (tenant_id, id, version, application_id, space_id, service_id, environment, change_id, planned_for, note, created_by, asset_release_id, window_start, window_end)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12, $13)`,
+		id, p.version, nullable(p.app), nullable(p.space), nullable(p.service), p.env, nullable(p.change), p.plannedFor, p.note, nullable(actor.MemberID), nullable(p.asset), p.winStart, p.winEnd); err != nil {
 		return "", err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, map[string]any{"version": p.version,

@@ -40,6 +40,18 @@ export type CalChange = {
 
 export type CalConflict = { kind: "blackout" | "overlap" | "no_meeting"; changes: string[]; blackout?: string; message: string };
 
+/** Un rilascio pianificato nel calendario: il giorno previsto e, se si sa, la finestra (dal change o dal piano). */
+export type CalRelease = {
+  id: string;
+  version: string;
+  name: string;
+  environment: string;
+  production: boolean;
+  day: string | null;
+  finestra: { start: string; end: string | null; source: "change" | "plan" } | null;
+  change: string;
+};
+
 export type ChangeCalendar = {
   from: string;
   to: string;
@@ -47,6 +59,9 @@ export type ChangeCalendar = {
   meetings: CalMeeting[];
   changes: CalChange[];
   conflicts: CalConflict[];
+  releases?: CalRelease[];
+  /** Chi guarda può pianificare un rilascio. */
+  can_plan?: boolean;
 };
 
 export type BlackoutInput = { from: string; to: string; label: string; environments: string[] };

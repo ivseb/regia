@@ -51,7 +51,11 @@ func (s *Server) changeCalendar(w http.ResponseWriter, r *http.Request, p *auth.
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*devsecops.Calendar, error) {
-		return s.dso.ChangeCalendar(r.Context(), tx, from, to)
+		cal, err := s.dso.ChangeCalendar(r.Context(), tx, from, to)
+		if cal != nil {
+			cal.CanPlan = devsecops.CanManageReleases(actorOf(r, p))
+		}
+		return cal, err
 	})
 }
 

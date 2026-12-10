@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "pannelli.decidere": "To decide",
+  "pannelli.decidere": "Overview",
   "pannelli.cruscotto": "Dashboard",
   "pannelli.sviluppo": "Development",
   "pannelli.rilasci": "Releases and certifications",
@@ -33,7 +33,8 @@ export default {
   "pannelli.col.applicazione": "Application",
   "pannelli.col.scadenza": "Due date",
   "pannelli.dec.cose": { one: "There is one thing to decide", other: "There are {count} things to decide" },
-  "pannelli.dec.in_prodotti": { one: "on the only product being followed.", other: "in {n} products out of {count}." },
+  "pannelli.dec.in_prodotti": { one: "in one product out of {total}.", other: "in {count} products out of {total}." },
+  "pannelli.dec.in_unico": "on the only product being followed.",
   "pannelli.dec.gli_altri": { one: "The other one needs nothing.", other: "The other {count} need nothing." },
   "pannelli.dec.niente": { one: "Nothing to decide on the only product being followed.", other: "Nothing to decide: the {count} products being followed need nothing." },
   "pannelli.dec.vuoto": "This is where things that need a decision show up: a version approved but not installed, a due date getting close, a stuck pipeline. No pipeline is telling Regia anything yet.",

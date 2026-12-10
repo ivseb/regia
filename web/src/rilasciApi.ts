@@ -40,6 +40,10 @@ export type ReleasePlan = {
   change: Release["change"];
   /** AAAA-MM-GG */
   planned_for: string | null;
+  /** La finestra scritta sul piano (quella del change, se c'è, sta in `finestra`). */
+  window_start?: string | null;
+  window_end?: string | null;
+  finestra?: Finestra | null;
   note: string;
   status: "planned" | "released" | "cancelled";
   release_id: string | null;
@@ -81,6 +85,8 @@ export type ReleaseRow = {
   running_in?: string[];
   /** Dichiarato a mano, senza pipeline. */
   manual?: ManualDecl | null;
+  /** Quando esce: dal change o dal piano (L26). */
+  finestra?: Finestra | null;
 };
 
 export type ReleaseList = {
@@ -97,8 +103,13 @@ export type ReleaseList = {
 
 export type ReleaseFilter = { change?: string; environment?: string; status?: ReleaseStatus | ""; application?: string };
 
+/** La finestra di un rilascio: dal change quando ha la sua, altrimenti dal piano. */
+export type Finestra = { start: string; end: string | null; source: "change" | "plan" };
+
 export type PlanInput = {
   version: string;
+  window_start?: string;
+  window_end?: string;
   application?: string;
   space?: string;
   service?: string;
@@ -136,6 +147,8 @@ export type AssetReleaseInput = {
 
 export type ReleaseDetail = {
   release: Release;
+  /** Quando esce: dal change o dal piano (L26). */
+  finestra?: Finestra | null;
   /** Intervallo dei commit: (from, to]. from nullo = primo rilascio del servizio nell'ambiente. */
   window: { from: string | null; to: string; previous_version: string | null };
   items: ReleaseItem[];
@@ -186,7 +199,7 @@ export type DeclareInfo = {
   pipeline?: { releases: number; service: string; last_at: string } | null;
 };
 
-export type PlanUpdate = { version: string; change?: string; request?: string; planned_for?: string; note?: string };
+export type PlanUpdate = { version: string; change?: string; request?: string; planned_for?: string; note?: string; window_start?: string; window_end?: string };
 export type DeclareInput = { at?: string; reason: string; service?: string };
 
 export type ReleaseCommit = { sha: string; title: string; author: string; at: string; url: string };

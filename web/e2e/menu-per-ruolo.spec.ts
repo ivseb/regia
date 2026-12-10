@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { login } from "./fixtures";
 
 const NAV = "Navigazione principale";
-const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "DevSecOps"];
+const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "Rilasci", "DevSecOps"];
 
 test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto il menu» lo riapre e si ricorda", async ({ page }) => {
   await login(page, "sponsor");
@@ -46,6 +46,8 @@ test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la fina
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Board dei team", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Timesheet/ })).toBeVisible();
+  // Chi scrive trova «Rilasci» in Delivery (R1): non deve cercarlo sotto DevSecOps.
+  await expect(nav.getByRole("link", { name: "Rilasci", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveCount(0);
 
   await login(page, "finanza");
@@ -54,6 +56,6 @@ test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la fina
 
   await login(page, "admin");
   await page.goto("/richieste");
-  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^DevSecOps$/, /^Finanza e budget$/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
+  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^DevSecOps$/, /^Finanza e budget$/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
   await expect(nav.getByTestId("menu-mostra-tutto")).toHaveCount(0);
 });

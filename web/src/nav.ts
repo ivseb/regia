@@ -64,6 +64,7 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
   if (DELIVERY_PAGES.includes(to)) return write || team;
   if (to === "/tempo" || to === "/tempo/report") return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
   if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
+  if (RILASCI_TABS.includes(to)) return write || team || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   if (DEVSECOPS_TABS.includes(to) || to === "/devsecops/metriche") return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   return true;
 }
@@ -116,6 +117,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: has("element.write") ? "/tempo" : "/tempo/report", label: tr("shell.nav.time"), count: c.timePending, countLabel: tr("shell.nav.toApprove"), match: "/tempo", hot: true },
     // Gestione dei test (modulo «testing», spento di default): piano, cicli ed esecuzione.
     ...(has("element.read") ? [{ to: "/test", label: tr("testing.nav.menu") }] : []),
+    // Rilasci (R1): la pagina del release manager e di chi li segue sta in Delivery, non solo sotto DevSecOps;
+    // il pulsante «Pianifica un rilascio» è visibile a tutti e dice chi lo concede. Con il calendario è una voce sola.
+    ...(has("element.read") ? [{ to: "/rilasci", label: tr("pannelli.rilasci") }, { to: "/change/calendario", label: tr("calendario.nav") }] : []),
   ];
 
   // L'ex sezione «Governance» è divisa per modulo: rischi e conformità, DevSecOps, documenti, architettura.
@@ -148,8 +152,6 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
         { to: "/devsecops", label: tr("shell.nav.devsecops") },
         { to: "/devsecops/cruscotto", label: tr("pannelli.cruscotto") },
         { to: "/devsecops/sviluppo", label: tr("pannelli.sviluppo") },
-        { to: "/rilasci", label: tr("pannelli.rilasci") },
-        { to: "/change/calendario", label: tr("calendario.nav") },
         { to: "/devsecops/ambienti", label: tr("pannelli.ambienti") },
         { to: "/devsecops/vulnerabilita", label: tr("pannelli.vulnerabilita") },
         { to: "/sicurezza/test", label: tr("sicurezza.nav.menu"), match: "/sicurezza/test" },
@@ -288,7 +290,9 @@ const PORTFOLIO = ["/cabina", "/campagne", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
-export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/sviluppo", "/rilasci", "/change/calendario", "/devsecops/ambienti", "/devsecops/vulnerabilita", "/sicurezza/test"];
+export const DEVSECOPS_TABS = ["/devsecops", "/devsecops/cruscotto", "/devsecops/sviluppo", "/devsecops/ambienti", "/devsecops/vulnerabilita", "/sicurezza/test"];
+/** Rilasci e il loro calendario: una voce di Delivery con due schede (R1, L26). */
+export const RILASCI_TABS = ["/rilasci", "/change/calendario"];
 export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio", "/scadenze"];
 /** Il cruscotto con il monitoraggio per eccezione e gli indicatori (ondata 5, C15): una voce sola con le schede. */
 export const DASHBOARD_TABS = ["/cruscotto", "/monitoraggio", "/indicatori"];
@@ -327,9 +331,10 @@ const GROUPS: Group[] = [
   { of: (to) => PORTFOLIO.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.portfolio"), also: m.map((x) => x.to!) })) },
   { of: (to) => DASHBOARD_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DASHBOARD_TABS), label: tr("shell.nav.dashboard"), also: DASHBOARD_TABS })) },
   { of: (to) => FINANCE.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.financeBudget"), also: FINANCE })) },
-  // DevSecOps: i cinque pannelli sono schede (Da decidere, Sviluppo, Rilasci, Ambienti, Vulnerabilità); la voce ha il nome della sezione,
+  // DevSecOps: i pannelli sono schede (Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità); i Rilasci stanno in Delivery; la voce ha il nome della sezione,
   // quindi la testata stessa è il collegamento (shell.tsx).
   { of: (to) => DEVSECOPS_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DEVSECOPS_TABS), label: tr("shell.nav.devsecops"), also: DEVSECOPS_TABS })) },
+  { of: (to) => RILASCI_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, RILASCI_TABS), label: tr("shell.nav.rilasci"), also: RILASCI_TABS })) },
   // Rischi e conformità: le schede sono le pagine che i permessi lasciano (grc.audit, grc.read, privacy.read).
   { of: (to) => GRC_TABS.includes(to), make: (m, perms) => single(m, () => ({ to: firstOf(m, grcOrder(perms)), label: tr("shell.colori.section.grc"), also: GRC_TABS })) },
   { of: (to) => to.startsWith("/elenco/"), make: () => [{ to: "/elenco", label: tr("shell.nav.section.lists"), also: ["/elenco"] }] },

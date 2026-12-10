@@ -258,6 +258,8 @@ type todoResponse struct {
 	// Stalled: approvazioni ferme sui miei progetti, in sola lettura (L1). Releases: rilasci pianificati (L32).
 	Stalled  []todoItem    `json:"stalled"`
 	Releases *todoReleases `json:"releases"`
+	// ToDecide: le cose da decidere del DevSecOps, per chi gestisce i rilasci o il DevSecOps (R11).
+	ToDecide *todoDecide `json:"to_decide"`
 	// UnownedVulns: vulnerabilità da correggere senza assegnatario, per chi decide da sicurezza.
 	// Non entrano nei conteggi: non sono «tue», ma «Hai finito» non deve nasconderle.
 	UnownedVulns *devsecops.UnownedVulns `json:"unowned_vulns"`
@@ -459,6 +461,9 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 			return nil, err
 		} else if !off["devsecops"] {
 			if out.Releases, err = s.todoReleaseSummary(ctx, tx, actor); err != nil {
+				return nil, err
+			}
+			if out.ToDecide, err = s.todoToDecide(ctx, tx, actor); err != nil {
 				return nil, err
 			}
 		}

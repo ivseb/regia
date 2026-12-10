@@ -8,6 +8,7 @@ import { tr } from "../../i18n/core";
 import { pannelliApi, type Componente, type Rilascio } from "../../pannelliApi";
 import { releaseName } from "../../releaseNotes";
 import { ErrorNote, Loading } from "../../ui";
+import { BottonePianifica } from "./BottonePianifica";
 import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
 
 const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
@@ -37,7 +38,7 @@ function manca(m: Rilascio["missing"][number]): string {
     case "approval":
       return tr("pannelli.ril.manca.approval");
     case "install":
-      return tr("pannelli.ril.manca.install");
+      return names ? tr("pannelli.ril.manca.install_di", { names }) : tr("pannelli.ril.manca.install");
     default:
       return m.text ?? "";
   }
@@ -49,13 +50,43 @@ function pronti(g: Rilascio): { n: number; total: number } {
   return { n: total - g.expected.filter((e) => !e.arrived).length, total };
 }
 
+/** Chi è già installato in produzione e chi no: i nomi dei componenti, non degli ambienti. */
+function installazione(g: Rilascio): { fatti: string[]; mancano: string[] } {
+  const fatti = g.components.filter((c) => c.installed.length > 0).map((c) => c.service);
+  const mancano = [...g.components.filter((c) => c.installed.length === 0).map((c) => c.service), ...g.expected.filter((e) => !e.installed).map((e) => e.name)];
+  return { fatti, mancano };
+}
+
+type Stato = { testo: string; breve: string; tono: "ok" | "flag" | "muted" };
+
+/** Lo stato del rilascio, uno solo: è ciò che si legge per primo. */
+function statoDi(g: Rilascio): Stato {
+  const fase = (k: Rilascio["phases"][number]["key"]) => g.phases.find((f) => f.key === k);
+  const { fatti, mancano } = installazione(g);
+  if (g.done) return { testo: tr("pannelli.ril.stato.fatto"), breve: tr("pannelli.ril.stato.fatto.breve"), tono: "ok" };
+  if ((fase("installed")?.done ?? 0) > 0) return { testo: tr("pannelli.ril.stato.parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") }), breve: tr("pannelli.ril.stato.parte.breve"), tono: "flag" };
+  if ((fase("prepared")?.done ?? 0) < 1) return { testo: tr("pannelli.ril.stato.preparazione", pronti(g)), breve: tr("pannelli.ril.stato.preparazione.breve"), tono: "muted" };
+  const app = fase("approved");
+  if (app && app.done < 1) return { testo: tr("pannelli.ril.stato.approvare"), breve: tr("pannelli.ril.stato.approvare.breve"), tono: "flag" };
+  return { testo: tr("pannelli.ril.stato.installare"), breve: tr("pannelli.ril.stato.installare.breve"), tono: "flag" };
+}
+
+/** Ciò che chiede attenzione anche se il resto va bene: ritorni indietro di versione, vulnerabilità gravi in più. */
+function attenzioni(g: Rilascio): string[] {
+  const out: string[] = [];
+  const indietro = g.components.filter((c) => c.downgrade);
+  if (indietro.length > 0) out.push(tr("pannelli.ril.att.indietro", { names: indietro.map((c) => `${c.service} (${c.from} → ${c.to})`).join(", "), count: indietro.length }));
+  const piu = g.components.filter((c) => c.before !== null && c.after !== null && c.after > c.before);
+  if (piu.length > 0) out.push(tr("pannelli.ril.att.gravi", { names: piu.map((c) => `${c.service} (${c.before} → ${c.after})`).join(", "), count: piu.length }));
+  return out;
+}
+
 function faseTesto(g: Rilascio, f: Rilascio["phases"][number]): string {
   if (f.done >= 1) return f.at ? giorno(f.at) : tr("pannelli.ril.fase.fatto");
   if (f.key === "prepared" && f.done > 0) return tr("pannelli.ril.fase.pronti_su", pronti(g));
   if (f.key === "installed") {
-    const in_ = [...new Set(g.components.flatMap((c) => c.installed))];
-    const att = [...new Set(g.components.flatMap((c) => c.waiting))];
-    if (f.done > 0) return tr("pannelli.ril.fase.in_parte", { fatti: in_.join(", "), mancano: att.join(", ") || "…" });
+    const { fatti, mancano } = installazione(g);
+    if (f.done > 0) return tr("pannelli.ril.fase.in_parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") });
     if (g.planned_for) return tr("pannelli.ril.fase.previsto", { day: giorno(g.planned_for) });
   }
   return tr("pannelli.ril.fase.non_ancora");
@@ -92,11 +123,31 @@ function CertificaVersione({ c }: { c: Componente }) {
   );
 }
 
+/** «Certificato il 10 dicembre per sinistri-api 4.12.0»: vale per quelle versioni; se oggi ce ne sono altre lo dice. */
+function Certificato({ g }: { g: Rilascio }) {
+  const versioni = (g.certified ?? []).map((x) => (x.planned ? x.version : `${x.service} ${x.version}`));
+  const stale = g.cert_stale ?? [];
+  return (
+    <div className="flex flex-col gap-0.5" data-testid="rilascio-certificato">
+      <p className={`m-0 font-semibold ${stale.length ? "" : "text-ok"}`}>{versioni.length ? tr("pannelli.ril.certificato_per", { day: giorno(g.certified_at), versions: versioni.join(", ") }) : tr("pannelli.ril.certificato", { day: giorno(g.certified_at) })}</p>
+      {stale.length > 0 && <p className="m-0 text-flag">{tr("pannelli.ril.certificato_non_copre", { names: stale.join(", ") })}</p>}
+    </div>
+  );
+}
+
 function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: boolean; canPlan: boolean }) {
   const fuori = g.assets.flatMap((a) => a.excluded);
   const daCertificare = canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
+  const stato = statoDi(g);
+  const att = attenzioni(g);
   return (
     <div className="flex flex-col gap-5 pt-4 pb-7">
+      <p className={`m-0 text-[17px] font-semibold ${stato.tono === "ok" ? "text-ok" : ""}`} data-testid="stato-rilascio">{stato.testo}</p>
+      {att.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 border-l-2 border-flag pl-3 text-flag" data-testid="rilascio-attenzione">
+          {att.map((a) => <li key={a}>{a}</li>)}
+        </ul>
+      )}
       <ol className="m-0 grid list-none grid-cols-1 gap-1.5 p-0 md:grid-cols-3">
         {g.phases.map((f) => (
           <li key={f.key} className={`flex flex-col border-t-4 pt-2 pr-3 ${f.done >= 1 ? "border-ok" : f.done > 0 ? "border-flag" : "border-hair"}`}>
@@ -130,10 +181,16 @@ function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: bo
                     <div>
                       {c.release_id ? <Link to="/rilasci/$id" params={{ id: c.release_id }}><Mono>{c.to}</Mono></Link> : <Mono>{c.to}</Mono>}
                       {c.planned && <span className="block text-[13px] text-flag">{tr("pannelli.ril.era_prevista", { version: c.planned })}</span>}
+                      {c.downgrade && <span className="block text-[13px] font-semibold text-flag" data-testid="componente-indietro">{tr("pannelli.ril.indietro", { from: c.from })}</span>}
                       {c.elsewhere.length > 0 && <span className="block text-[13px] text-muted">{tr("pannelli.ril.gia_in", { envs: c.elsewhere.join(", ") })}</span>}
                     </div>
                   </td>
-                  <td data-l={tr("pannelli.ril.col.gravi")}><PrimaDopo before={c.before} after={c.after} /></td>
+                  <td data-l={tr("pannelli.ril.col.gravi")}>
+                    <div>
+                      <PrimaDopo before={c.before} after={c.after} />
+                      {c.before !== null && c.after !== null && c.after > c.before && <span className="block text-[13px] font-semibold text-flag">{tr("pannelli.ril.piu_gravi", { count: c.after - c.before })}</span>}
+                    </div>
+                  </td>
                   <td data-l={tr("pannelli.ril.col.prove")}>
                     <div>
                       <span className={mancano.length ? "font-semibold text-flag" : "text-ok"}>{tr("pannelli.ril.prove_su", { ok, total: c.proofs.length })}</span>
@@ -168,7 +225,7 @@ function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: bo
               <ul className="mt-2 mb-0 flex list-disc flex-col gap-1 pl-5">{g.missing.map((m) => <li key={m.code + m.names.join()}>{manca(m)}</li>)}</ul>
             </div>
           )}
-          {g.certified_at && <p className="m-0 font-semibold text-ok">{tr("pannelli.ril.certificato", { day: giorno(g.certified_at) })}</p>}
+          {g.certified_at && <Certificato g={g} />}
           <div className="flex flex-wrap gap-2">
             {canPlan && !g.done && g.assets.map((a) => <Link key={a.id} to="/rilasci" search={{ pianifica: true, modifica: a.id }} className="btn py-1.5 no-underline" data-testid="modifica-rilascio">{g.assets.length > 1 ? tr("pannelli.ril.modifica_di", { asset: a.title }) : tr("pannelli.ril.modifica")}</Link>)}
             {g.change && <Link to="/change/$numero/certificazione" params={{ numero: g.change }} className="btn py-1.5 no-underline">{tr(g.certified_at ? "pannelli.ril.vedi_prove" : "pannelli.ril.prepara_certificazione")}</Link>}
@@ -185,7 +242,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
   const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci() });
   const d = q.data;
   return (
-    <Pannello title={tr("pannelli.rilasci")} testid="pannello-rilasci" actions={d?.can_plan && <Link to="/rilasci" search={{ pianifica: true }} className="btn no-underline" data-testid="apri-pianifica">{tr("ondata.rilasci.pianifica")}</Link>}>
+    <Pannello rilasci title={tr("pannelli.rilasci")} testid="pannello-rilasci" actions={d && <BottonePianifica canPlan={d.can_plan} />}>
       <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.ril.intro")}</p>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
@@ -197,7 +254,7 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
               <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0} data-testid="rilascio">
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
                   <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
-                  <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, {g.done ? tr("pannelli.ril.concluso") : tr("pannelli.ril.mancano", { count: g.missing.length })}</span>
+                  <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, <b className={statoDi(g).tono === "ok" ? "text-ok" : "text-fg"}>{statoDi(g).breve}</b></span>
                   <span className="md:ml-auto">
                     {g.change ? <>{tr("pannelli.ril.change")} <Mono>{g.change}</Mono>{g.provisional && <b className="ml-1.5 text-flag">{tr("pannelli.ril.provvisorio")}</b>}</> : <span className="text-muted">{tr("pannelli.ril.senza_change")}</span>}
                   </span>

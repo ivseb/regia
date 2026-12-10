@@ -77,6 +77,8 @@ type ReleaseDetail struct {
 	// Plan: il rilascio pianificato (plans.go). Con Plan.Status «planned» la pipeline non l'ha
 	// ancora dichiarato: Release porta i dati del piano e Window non conta.
 	Plan *PlanView `json:"plan"`
+	// Finestra: quando esce, dal change o dal piano; nil se non si sa (rilasci_finestra.go).
+	Finestra *RelFinestra `json:"finestra"`
 	// CanManage: chi guarda può collegare e togliere gli elementi (release manager).
 	CanManage bool `json:"can_manage"`
 	// Grantors: chi può concedere il ruolo «Release manager», per chi non può gestire.
@@ -177,6 +179,24 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if out.Grantors, err = grantors(ctx, tx); err != nil {
 			return err
 		}
+	}
+	// La finestra: del change se c'è, altrimenti quella scritta sul piano (rilasci_finestra.go).
+	var numbers, planIDs []string
+	if out.Release.ChangeNumber != nil && *out.Release.ChangeNumber != "" {
+		numbers = append(numbers, *out.Release.ChangeNumber)
+	}
+	if out.Plan != nil {
+		planIDs = append(planIDs, out.Plan.ID)
+	}
+	byChange, byPlan, err := finestre(ctx, tx, numbers, planIDs)
+	if err != nil {
+		return err
+	}
+	if len(numbers) > 0 {
+		out.Finestra = byChange[numbers[0]]
+	}
+	if out.Finestra == nil && out.Plan != nil {
+		out.Finestra = byPlan[out.Plan.ID]
 	}
 	if ch := out.Release.Change; ch != nil {
 		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, deref(ch.RequestID)); err != nil {

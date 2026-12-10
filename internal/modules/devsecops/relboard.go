@@ -37,6 +37,8 @@ type RelComponent struct {
 	Elsewhere []string `json:"elsewhere"`
 	// Planned: la versione prevista dal piano, se ne è arrivata un'altra.
 	Planned string `json:"planned"`
+	// Downgrade: la versione è più vecchia di quella che gira in produzione (R9): è un ritorno indietro.
+	Downgrade bool `json:"downgrade"`
 }
 
 // RelProof è una prova della versione: scan, tests, quality, review.
@@ -80,6 +82,10 @@ type RelGroup struct {
 	Done        bool          `json:"done"`
 	CertifiedAt *time.Time    `json:"certified_at"`
 	CertPath    string        `json:"cert_path"`
+	// Certified: le versioni che la certificazione più recente copre (R9: «certificato» vale per quelle versioni).
+	// CertStale: i componenti di oggi che la certificazione non copre, «nome versione»: va rifatta.
+	Certified []CertedItem `json:"certified"`
+	CertStale []string     `json:"cert_stale"`
 	// Before e After: il totale del rilascio, se tutti i componenti sono analizzati.
 	Before *int `json:"before"`
 	After  *int `json:"after"`
@@ -133,6 +139,10 @@ type relChange struct {
 	aliases           []string
 	request           *Ref
 	certified         *time.Time
+	// certItems: le versioni dell'istantanea più recente (rilasci della pipeline) e le versioni dei rilasci pianificati.
+	certItems    []CertedItem
+	certPlanned  []string
+	certSnapshot bool
 }
 
 func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*relChange, error) {
@@ -159,7 +169,37 @@ func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*r
 		}
 		out[c.id] = c
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Le versioni coperte dall'ultima certificazione di ciascun change.
+	crows, err := tx.Query(ctx, `select distinct on (rc.change_id) rc.change_id::text,
+			coalesce((select jsonb_agg(jsonb_build_object('s', x->>'service', 'v', x->>'version')) from jsonb_array_elements(coalesce(rc.snapshot->'releases', '[]'::jsonb)) x), '[]'::jsonb),
+			coalesce((select jsonb_agg(x->>'version') from jsonb_array_elements(coalesce(rc.snapshot->'plans', '[]'::jsonb)) x), '[]'::jsonb)
+		from release_certifications rc where rc.change_id = any($1::uuid[]) order by rc.change_id, rc.version desc`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer crows.Close()
+	for crows.Next() {
+		var id string
+		var rel []struct {
+			S string `json:"s"`
+			V string `json:"v"`
+		}
+		var plans []string
+		if err := crows.Scan(&id, &rel, &plans); err != nil {
+			return nil, err
+		}
+		if c := out[id]; c != nil {
+			c.certSnapshot = true
+			for _, r := range rel {
+				c.certItems = append(c.certItems, CertedItem{Service: r.S, Version: r.V})
+			}
+			c.certPlanned = plans
+		}
+	}
+	return out, crows.Err()
 }
 
 func isReviewCheck(name string) bool {
@@ -295,6 +335,7 @@ func (b *boardService) component(v boardVersion, tests bool) RelComponent {
 			}
 		}
 	}
+	c.Downgrade = c.From != "" && !strings.EqualFold(c.From, v.Version) && compareVersions(v.Version, c.From) < 0
 	c.Before, c.After = scanTotal(b.scan(c.From)), scanTotal(b.scan(v.Version))
 	if c.From == "" {
 		c.Before = nil
@@ -361,7 +402,7 @@ func buildGroups(board []*boardService, changes map[string]*relChange, tests map
 }
 
 func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[string]bool, plans *relPlans) RelGroup {
-	g := RelGroup{Key: key, Components: []RelComponent{}, Missing: []RelMissing{}, Assets: []*RelAsset{}, Expected: []RelExpected{}}
+	g := RelGroup{Key: key, Components: []RelComponent{}, Missing: []RelMissing{}, Assets: []*RelAsset{}, Expected: []RelExpected{}, Certified: []CertedItem{}, CertStale: []string{}}
 	ch := changes[key]
 	if ch == nil {
 		ch = changes[ps[0].v.ChangeID]
@@ -387,6 +428,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		if !ch.own {
 			g.Change, g.Provisional, g.Title = ch.number, ch.provisional, ch.title
 		}
+		g.Certified = append([]CertedItem{}, ch.certItems...)
 	}
 	switch {
 	case g.Title != "":
@@ -476,6 +518,24 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 			}
 		}
 	}
+	// La certificazione vale per le versioni che ha fotografato: un componente arrivato o cambiato dopo non è coperto.
+	if ch != nil && ch.certified != nil && ch.certSnapshot && (len(ch.certItems) > 0 || len(ch.certPlanned) > 0) {
+		for _, c := range g.Components {
+			covered := slices.ContainsFunc(ch.certItems, func(i CertedItem) bool {
+				return strings.EqualFold(i.Service, c.Service) && strings.EqualFold(i.Version, c.To)
+			}) || slices.ContainsFunc(ch.certPlanned, func(v string) bool { return strings.EqualFold(v, c.To) })
+			if !covered {
+				g.CertStale = append(g.CertStale, c.Service+" "+c.To)
+			}
+		}
+	}
+	// Chi non è ancora installato in produzione: il nome serve a dire «manca l'installazione di …».
+	var pending []string
+	for _, c := range g.Components {
+		if len(c.Installed) == 0 {
+			pending = append(pending, c.Service)
+		}
+	}
 	total := len(ps)
 	for _, e := range g.Expected {
 		total, targets = total+1, targets+1
@@ -523,10 +583,9 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 	switch {
 	case needsApproval && approvals < total:
 		g.Missing = append(g.Missing, RelMissing{Code: "approval", Names: []string{}})
-	case len(miss["install"]) > 0:
-		add("install")
 	default:
-		g.Missing = append(g.Missing, RelMissing{Code: "install", Names: []string{}})
+		slices.Sort(pending)
+		g.Missing = append(g.Missing, RelMissing{Code: "install", Names: append([]string{}, slices.Compact(pending)...)})
 	}
 	for _, n := range notes {
 		g.Missing = append(g.Missing, RelMissing{Code: "note", Names: []string{}, Text: n})

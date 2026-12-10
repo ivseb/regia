@@ -48,13 +48,20 @@ export function RigheSole({ data }: { data: Todo }) {
   const t = useT();
   const quiet = data.quiet_windows ?? 0;
   const rel = data.releases;
-  if (quiet === 0 && !rel) return null;
+  const dec = data.to_decide;
+  if (quiet === 0 && !rel && !dec) return null;
   return (
     <div className="flex max-w-2xl flex-col gap-1.5">
       {quiet > 0 && (
         <p className="m-0 border-l-2 border-hair pl-4 text-[13.5px]" data-testid="finestre-quiete">
           {t("dafare.fermi.quiet", { count: quiet })}{" "}
           <Link to="/governance" className="text-accent underline">{t("dafare.fermi.quietLink")}</Link>
+        </p>
+      )}
+      {dec && (
+        <p className="m-0 border-l-2 border-flag pl-4 text-[13.5px]" data-testid="devsecops-da-decidere">
+          <span className="font-semibold">{t("dafare.fermi.decide", { count: dec.count })}</span> {t("dafare.fermi.decideIn", { count: dec.products })}{" "}
+          <Link to="/devsecops" className="text-accent underline">{t("dafare.fermi.decideLink")}</Link>
         </p>
       )}
       {rel && (

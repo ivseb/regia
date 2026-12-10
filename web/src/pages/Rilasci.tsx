@@ -13,8 +13,11 @@ import { useT } from "../i18n/react";
 import { CampoChange } from "./devsecops/CampoChange";
 import type { Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
-import { DevsecopsTabs } from "./portafoglio-ui";
+import { RilasciTabs } from "./portafoglio-ui";
 import { Scelta } from "./devsecops/parti";
+import { BottonePianifica } from "./devsecops/BottonePianifica";
+import { CampiFinestra } from "./devsecops/CampiFinestra";
+import { FinestraRilascio, localToIso } from "./devsecops/FinestraRilascio";
 import { FormAsset } from "./devsecops/RilascioAsset";
 import { ManualNote } from "./RilascioPianificato";
 
@@ -33,6 +36,8 @@ export type ReleasesSearch = {
   elenco?: boolean;
   /** Filtro dell'elenco per applicazione (chiave). */
   app?: string;
+  /** Con pianifica: il giorno (AAAA-MM-GG) scelto nel calendario. */
+  giorno?: string;
 };
 
 export const RELEASE_STATUSES: ReleaseStatus[] = ["planned", "published", "released", "production", "cancelled"];
@@ -60,17 +65,11 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
   return (
     <>
       <PageHeader
-        path={crumbs("devsecops")}
+        path={crumbs("delivery")}
         title={t("ondata.rilasci.titolo")}
-        actions={
-          d?.can_plan && !planning ? (
-            <button type="button" className="btn btn-primary" onClick={() => setPlanning(true)} data-testid="apri-pianifica">
-              {t("ondata.rilasci.pianifica")}
-            </button>
-          ) : undefined
-        }
+        actions={d && !planning ? <BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} /> : undefined}
       />
-      <DevsecopsTabs />
+      <RilasciTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link to="/rilasci" className="self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
         <WhoCreates d={d} />
@@ -195,6 +194,7 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
               </td>
               <td className="px-3 py-2 tabular">
                 {r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : "—"}
+                {r.finestra && <FinestraRilascio f={r.finestra} className="block text-[12px] text-muted" />}
               </td>
               <td className="px-3 py-2">
                 {r.change_number && r.change_number !== r.request_key && <span className="block font-mono text-[12.5px]">{r.change_number}</span>}
@@ -243,11 +243,14 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
   const [env, setEnv] = useState(search.ambiente ?? "");
   const [change, setChange] = useState("");
   const [request, setRequest] = useState("");
-  const [day, setDay] = useState("");
+  const [day, setDay] = useState(search.giorno ?? "");
+  const [winStart, setWinStart] = useState(search.giorno ? `${search.giorno}T00:00` : "");
+  const [winEnd, setWinEnd] = useState("");
   const plan = useMutation({
     mutationFn: () =>
       rilasciApi.plan({ version: version.trim(), application: app || undefined, space: space || undefined, environment: env || undefined,
-        change: change.trim() || undefined, request: request || undefined, planned_for: day || undefined }),
+        change: change.trim() || undefined, request: request || undefined, planned_for: day || undefined,
+        window_start: localToIso(winStart), window_end: localToIso(winEnd) }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["releases"] });
       void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
@@ -271,6 +274,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
           <span className="label">{t("ondata.rilasci.piano.data")}</span>
           <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
         </label>
+        <CampiFinestra start={winStart} end={winEnd} onStart={setWinStart} onEnd={setWinEnd} testId="piano-finestra" />
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.applicazione")}</span>
           <EntitySelect kind="application" value={app} onChange={setApp} noneLabel={t("ondata.rilasci.piano.nessuna")} placeholder={t("ondata.rilasci.piano.cerca_applicazione")} />

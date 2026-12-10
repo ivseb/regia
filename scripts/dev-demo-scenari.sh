@@ -42,4 +42,20 @@ for kind, name in [("rescan", "Rilancia l'analisi"), ("prepare_fix", "Prepara la
     for sha in sorted({f["sha"] for f in a["files"] if f["sha"] and not f["approved"]}):
         call("POST", OPS + "/catalog/" + a["id"] + "/approve", {"sha": sha, "note": "Azione simulata: non chiama nessun repository."})
 print("Azioni simulate pronte nell'organizzazione «esempio».")
+
+# Rilasci pianificati con data e ora (L26): il calendario dei rilasci ha qualcosa da mostrare. Una seconda
+# esecuzione non li duplica (il server rifiuta lo stesso rilascio pianificato due volte).
+import datetime
+apps = call("GET", "/api/v1/devsecops/releases").get("applications", [])[:3]
+oggi = datetime.datetime.now(datetime.timezone.utc).replace(hour=19, minute=0, second=0, microsecond=0)
+for i, app in enumerate(apps):
+    inizio = oggi + datetime.timedelta(days=2 + 3 * i)
+    corpo = {"version": f"{i + 5}.0.0-prossima", "application": app["key"], "planned_for": inizio.date().isoformat(),
+             "window_start": inizio.isoformat().replace("+00:00", "Z"), "window_end": (inizio + datetime.timedelta(hours=3)).isoformat().replace("+00:00", "Z")}
+    r = urllib.request.Request(base + "/api/v1/devsecops/release-plans", method="POST", data=json.dumps(corpo).encode(), headers={"Content-Type": "application/json"})
+    try:
+        web.open(r).read()
+    except urllib.error.HTTPError as e:
+        if e.code not in (409, 422):
+            sys.exit(f"POST release-plans: HTTP {e.code} {e.read()[:300]!r}")
 PY

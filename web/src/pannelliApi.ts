@@ -144,6 +144,8 @@ export type Componente = {
   elsewhere: string[];
   /** La versione prevista dal piano, se ne è arrivata un'altra. */
   planned: string;
+  /** La versione è più vecchia di quella che gira in produzione: è un ritorno indietro. */
+  downgrade?: boolean;
 };
 export type Atteso = { plan_id: string; name: string; application_ref: string | null; application: string | null; from: string; version: string; arrived: boolean; installed: boolean };
 export type Rilascio = {
@@ -165,6 +167,9 @@ export type Rilascio = {
   done: boolean;
   certified_at: string | null;
   cert_path: string;
+  /** Le versioni che la certificazione copre, e i componenti di oggi che non copre («nome versione»). */
+  certified?: { service: string; version: string; planned: boolean }[];
+  cert_stale?: string[];
   before: number | null;
   after: number | null;
 };
