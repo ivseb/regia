@@ -1,7 +1,7 @@
 // Configurazione → indice (replica/usabilita.md, proposta 7A): una casa unica per tutte le
 // impostazioni, per obiettivo e con ricerca, comprese quelle che stanno nelle pagine operative.
-import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { PageHeader } from "../shell";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
@@ -9,6 +9,24 @@ import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from 
 import { cosaFare } from "../casa/domande";
 import { MyAreas } from "./ResponsabiliUi";
 import { ContenutiRisultati, useContenuti } from "./ConfigContenuti";
+
+/** Quante domande di «Cosa vuoi fare?» si vedono subito; le altre stanno dietro «Altre N domande». */
+const DOMANDE_VISIBILI = 6;
+const SCHERMO_STRETTO = "(max-width: 767px)";
+
+/** Vero sotto i 768 px: i gruppi dell'indice partono chiusi, come intestazioni con il numero di voci. */
+function useStretto(): boolean {
+  const [stretto, setStretto] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(SCHERMO_STRETTO).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(SCHERMO_STRETTO);
+    if (!mq) return;
+    const on = () => setStretto(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return stretto;
+}
 
 export function ConfigHome() {
   const t = useT();
@@ -20,6 +38,19 @@ export function ConfigHome() {
   const shown = useMemo(() => searchEntries(all, q), [all, q]);
   const domande = useMemo(() => cosaFare(me.data), [me.data, t]);
   const dentro = useContenuti(q);
+  const stretto = useStretto();
+  const [altre, setAltre] = useState(false);
+  // Scelte della persona sui gruppi; dove non ha scelto, a schermo largo sono aperti e a schermo stretto chiusi.
+  const [scelti, setScelti] = useState<Record<string, boolean>>({});
+  const hash = useLocation({ select: (l) => l.hash });
+  const cerca = q.trim() !== "";
+  // Un collegamento con l'ancora di un gruppo (per esempio «Collegare un sistema») lo apre.
+  useEffect(() => {
+    const m = /^obiettivo-(.+)$/.exec(hash ?? "");
+    if (!m) return;
+    setScelti((c) => ({ ...c, [m[1]]: true }));
+    window.setTimeout(() => document.getElementById(`obiettivo-${m[1]}`)?.scrollIntoView?.(), 0);
+  }, [hash]);
   return (
     <>
       <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} />
@@ -44,8 +75,8 @@ export function ConfigHome() {
               <h2 id="cosa-fare" className="m-0 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
               <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
             </div>
-            <ul className="m-0 list-none p-0">
-              {domande.map((d) => (
+            <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
+              {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
                 <li key={d.id} className="border-b border-hair" data-testid={`domanda-${d.id}`}>
                   <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
                     <span className="font-semibold">{d.text}</span>
@@ -54,6 +85,18 @@ export function ConfigHome() {
                 </li>
               ))}
             </ul>
+            {domande.length > DOMANDE_VISIBILI && (
+              <button
+                type="button"
+                className="min-h-11 self-start py-2.5 text-left font-semibold text-accent underline"
+                aria-expanded={altre}
+                aria-controls="cosa-fare-elenco"
+                data-testid="cosa-fare-altre"
+                onClick={() => setAltre((v) => !v)}
+              >
+                {altre ? t("casa.cosaFare.meno") : t("casa.cosaFare.altre", { count: domande.length - DOMANDE_VISIBILI })}
+              </button>
+            )}
           </section>
         )}
         <label className="flex max-w-xl flex-col gap-1">
@@ -65,14 +108,26 @@ export function ConfigHome() {
         {GOALS.map((g) => {
           const items = shown.filter((e) => e.goal === g);
           if (items.length === 0) return null;
+          // Cercando si aprono da soli tutti i gruppi con risultati.
+          const aperto = cerca || (scelti[g] ?? !stretto);
           return (
             <section key={g} className="flex flex-col" aria-labelledby={`obiettivo-${g}`} data-testid={`obiettivo-${g}`}>
-              <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
-                <h2 id={`obiettivo-${g}`} className="m-0 text-[18px] font-bold">{goalTitle(g)}</h2>
-                <span className="text-[12.5px] text-muted">{goalDescription(g)}</span>
-                <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{t("casa.indice.count", { count: items.length })}</span>
-              </div>
-              <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 md:grid-cols-2">
+              <h2 id={`obiettivo-${g}`} className="m-0 text-[18px] font-bold">
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5 text-left"
+                  aria-expanded={aperto}
+                  aria-controls={`obiettivo-${g}-voci`}
+                  disabled={cerca}
+                  onClick={() => setScelti((c) => ({ ...c, [g]: !aperto }))}
+                >
+                  <span aria-hidden="true" className="font-mono text-[13px] text-muted">{aperto ? "−" : "+"}</span>
+                  <span>{goalTitle(g)}</span>
+                  <span className="text-[12.5px] font-normal text-muted">{goalDescription(g)}</span>
+                  <span className="ml-auto font-mono text-[11.5px] font-normal text-muted tabular">{t("casa.indice.count", { count: items.length })}</span>
+                </button>
+              </h2>
+              <ul id={`obiettivo-${g}-voci`} hidden={!aperto} className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 md:grid-cols-2">
                 {items.map((e) => (
                   <li key={e.id} className="border-b border-hair">
                     <Link

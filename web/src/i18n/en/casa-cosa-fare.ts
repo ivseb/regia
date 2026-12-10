@@ -4,6 +4,8 @@ import type it from "../it/casa-cosa-fare";
 export default {
   "casa.cosaFare.title": "What do you want to do?",
   "casa.cosaFare.intro": "The most common questions. You only see the ones you can do.",
+  "casa.cosaFare.altre": {"one": "One more question", "other": "{count} more questions"},
+  "casa.cosaFare.meno": "Show fewer questions",
   "casa.cosaFare.q.riprendi": "Resume a request withdrawn or closed by mistake",
   "casa.cosaFare.q.riprendi.h": "Open the request and use the resume transition in the “Path” panel. If it's missing, a process admin can add it from there in one click, or move just that request back to a stage it has been through with “Correct the stage”.",
   "casa.cosaFare.q.coinvolgi": "Involve a team in a process",

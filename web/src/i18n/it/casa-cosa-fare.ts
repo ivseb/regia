@@ -5,6 +5,8 @@ import type { Source } from "../types";
 export default {
   "casa.cosaFare.title": "Cosa vuoi fare?",
   "casa.cosaFare.intro": "Le cose che si chiedono più spesso. Vedi solo quelle che puoi fare.",
+  "casa.cosaFare.altre": {"one": "Un'altra domanda", "other": "Altre {count} domande"},
+  "casa.cosaFare.meno": "Mostra meno domande",
   "casa.cosaFare.q.riprendi": "Riprendere una richiesta ritirata o chiusa per errore",
   "casa.cosaFare.q.riprendi.h": "Apri la richiesta e usa «Riprendi» nel pannello «Percorso». Se manca, chi amministra i processi lo aggiunge da lì con un clic, oppure riporta solo quella richiesta in una fase già attraversata con «Correggi la fase».",
   "casa.cosaFare.q.coinvolgi": "Coinvolgere un team in un processo",

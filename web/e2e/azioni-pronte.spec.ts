@@ -18,6 +18,7 @@ test("dalle Impostazioni: un passaggio per tornare indietro, con anteprima e con
 
   await page.goto("/configurazione");
   const cosa = page.getByRole("region", { name: "Cosa vuoi fare?" });
+  await cosa.getByRole("button", { name: /^Altre \d+ domande$/ }).click();
   await cosa.getByRole("link", { name: /Aggiungere un passaggio per tornare indietro/ }).click();
   await expect(page).toHaveURL(/\/configurazione\/azioni\/indietro/);
 

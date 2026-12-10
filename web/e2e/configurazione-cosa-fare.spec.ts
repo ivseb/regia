@@ -3,13 +3,17 @@
 // e voci marcate «sola lettura» quando la persona le vede ma non le può modificare.
 import { expect, test } from "@playwright/test";
 import { login } from "./fixtures";
-import { reteFerma } from "./fixtures";
+import { expectNoHorizontalScroll, reteFerma } from "./fixtures";
 
 test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/configurazione");
   const cosa = page.getByRole("region", { name: "Cosa vuoi fare?" });
   await expect(cosa).toBeVisible();
+  // Subito le prime sei domande; le altre dietro «Altre N domande».
+  expect(await cosa.getByRole("listitem").count()).toBe(6);
+  await expect(cosa.getByTestId("domanda-azIndietro")).toHaveCount(0);
+  await cosa.getByRole("button", { name: /^Altre \d+ domande$/ }).click();
   expect(await cosa.getByRole("listitem").count()).toBeGreaterThanOrEqual(10);
   await expect(cosa.getByTestId("domanda-riprendi")).toContainText("Riprendi");
   // Viene prima dell'elenco per obiettivo.
@@ -38,6 +42,7 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   await cerca.fill("ferie");
   await expect(page.getByRole("link", { name: /^Apri Persone/ })).toBeVisible();
   await page.goto("/configurazione");
+  await page.getByTestId("cosa-fare-altre").click();
   await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByTestId("domanda-sostituisci")).toContainText("Sostituire chi è assente o se ne va");
   await page.getByLabel("Cerca una impostazione").fill("obbligatorio");
   await expect(page.getByRole("link", { name: "Apri Campi personalizzati" })).toBeVisible();
@@ -70,6 +75,9 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   await page.goto("/configurazione");
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria", exact: true })).toBeVisible();
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveCount(0);
+  // Oltre la sesta domanda le altre stanno dietro «Altre N domande».
+  const altre = page.getByTestId("cosa-fare-altre");
+  if (await altre.isVisible()) await altre.click();
   await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByTestId("domanda-comitato")).toBeVisible();
 });
 
@@ -97,4 +105,24 @@ test("la palette ⌘K usa i sinonimi dell'indice: «renovate» trova le regole d
   await dialog.getByRole("combobox").fill("sbom");
   await dialog.getByRole("option", { name: /Prepara le vulnerabilità/ }).click();
   await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\/prepara/);
+});
+
+test("sul telefono (375 px) i gruppi dell'indice partono chiusi e la ricerca li apre", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, "admin");
+  await page.goto("/configurazione");
+  // Sei domande e «Altre N domande»; i gruppi sono intestazioni con il numero di voci.
+  await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByRole("listitem")).toHaveCount(6);
+  const persone = page.getByTestId("obiettivo-people").getByRole("button", { expanded: false });
+  await expect(persone).toBeVisible();
+  await expect(persone).toContainText(/\d+ impostazion/);
+  await expect(page.getByRole("link", { name: /^Apri Persone, ruoli e gruppi/ })).toBeHidden();
+  await expectNoHorizontalScroll(page);
+  // Toccandolo si apre.
+  await persone.click();
+  await expect(page.getByRole("link", { name: /^Apri Persone, ruoli e gruppi/ })).toBeVisible();
+  // Cercando si aprono da soli i gruppi con risultati.
+  await page.getByLabel("Cerca una impostazione").fill("webhook");
+  await expect(page.getByRole("link", { name: "Apri Webhook" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
 });
