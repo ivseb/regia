@@ -838,7 +838,7 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("configurazione.gate.evidenzePerLaConformita")}>
       <SectionTitle>{t("configurazione.gate.evidenzePerLaConformita")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        <Trans k="configurazione.gate.evidenceHelp" slots={{ block: <span className="font-mono">{t("configurazione.gate.block")}</span> }} />
+        <Trans k="configurazione.gate.evidenceHelp" slots={{ block: <span>{t("configurazione.gate.block")}</span> }} />
       </p>
       {!ev.enabled && <p className="m-0 text-muted">{t("configurazione.gate.ilModuloDellaConformita")}</p>}
       {ev.enabled && ev.controls.length === 0 && (

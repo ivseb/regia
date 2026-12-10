@@ -52,8 +52,9 @@ function itLink(url: string | undefined): string | undefined {
  * motivi (finestra, change, controlli) non hanno una deroga: restano l'override.
  */
 function derogaTarget(kind: string, requestKey?: string): { to: string; search?: Record<string, string>; label: string } | null {
-  if (kind === "requirements" && requestKey) return { to: `/e/${requestKey}`, search: { scheda: "requisiti" }, label: tr("governance.gatepanel.chiedi_deroga") };
-  if (kind === "vulnerabilities") return { to: "/devsecops/vulnerabilita", search: { vista: "elenco" }, label: tr("governance.gatepanel.chiedi_deroga") };
+  // R8: accanto a «Chiedi override» (passa una volta, per questo rilascio) il nome dice su cosa vale la deroga.
+  if (kind === "requirements" && requestKey) return { to: `/e/${requestKey}`, search: { scheda: "requisiti" }, label: tr("governance.gatepanel.chiedi_deroga_requisito") };
+  if (kind === "vulnerabilities") return { to: "/devsecops/vulnerabilita", search: { vista: "elenco" }, label: tr("governance.gatepanel.chiedi_deroga_vulnerabilita") };
   return null;
 }
 

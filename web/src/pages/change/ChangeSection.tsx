@@ -72,7 +72,8 @@ export function ChangeSection({ refKey }: { refKey: string }) {
             {c.releases.map((r, i) => (
               <li key={i}>
                 {r.service} {r.version} · {r.environment}
-                {r.production ? ` · ${t("change.production")}` : ""} · {date(r.at)}
+                {/* R7: «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
+                {r.production && !/^(prod|production|produzione)$/i.test(r.environment) ? ` · ${t("change.production")}` : ""} · {date(r.at)}
               </li>
             ))}
           </ul>

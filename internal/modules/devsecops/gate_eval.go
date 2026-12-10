@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 )
 
 // Valutazione del gate di rilascio. Una chiamata della pipeline (o l'anteprima dell'editor)
@@ -435,7 +436,31 @@ func summarize(o *GateOutcome, mode string) string {
 		}
 		return fmt.Sprintf("%d regole con un avviso: il rilascio può procedere.", bad)
 	}
+	// K13: chi legge deve distinguere ciò che ferma il rilascio da ciò che avvisa soltanto.
+	fail := 0
+	for _, r := range o.Reasons {
+		if r.Status == "fail" {
+			fail++
+		}
+	}
+	if warn := bad - fail; warn > 0 && fail > 0 {
+		return fmt.Sprintf("Il rilascio è bloccato: %s, %s.", regoleCheBloccano(fail), regoleCheAvvisano(warn))
+	}
 	return fmt.Sprintf("Il rilascio è bloccato: %s.", regoleNonSoddisfatte(bad))
+}
+
+func regoleCheBloccano(n int) string {
+	if n == 1 {
+		return "1 regola lo blocca"
+	}
+	return fmt.Sprintf("%d regole lo bloccano", n)
+}
+
+func regoleCheAvvisano(n int) string {
+	if n == 1 {
+		return "1 avvisa soltanto"
+	}
+	return fmt.Sprintf("%d avvisano soltanto", n)
 }
 
 // regoleNonSoddisfatte scrive «1 regola non soddisfatta» o «N regole non soddisfatte».
@@ -1043,9 +1068,14 @@ func (s *Service) ruleCondition(ctx context.Context, tx pgx.Tx, g *gateCtx, r Ga
 		}
 		return []GateReason{g.reason(r, "pass", label+".", link)}, nil
 	}
-	msg := fmt.Sprintf("La condizione «%s» non è vera per %s.", p.When, what)
+	// K13: la condizione a parole, con i nomi dei dati, non le chiavi («cve_critiche_produzione: 0»).
+	when := p.When
+	if names, err := s.eng.FactNames(ctx, tx, el.TypeKey); err == nil {
+		when = cond.Phrase(names)
+	}
+	msg := fmt.Sprintf("La condizione «%s» non è vera per %s.", when, what)
 	if label != "" {
-		msg = fmt.Sprintf("%s: non soddisfatta per %s (condizione: %s).", label, what, p.When)
+		msg = fmt.Sprintf("%s: non soddisfatta per %s (serve che %s).", label, what, when)
 	}
 	return []GateReason{g.reason(r, "fail", msg, link)}, nil
 }
@@ -1053,6 +1083,11 @@ func (s *Service) ruleCondition(ctx context.Context, tx pgx.Tx, g *gateCtx, r Ga
 func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
 	var p checksParams
 	if err := strictDecode(r.Params, &p); err != nil {
+		return nil, err
+	}
+	// K13: nei motivi il nome del controllo («Segreti nel codice»), non la chiave della pipeline («secrets»).
+	names, err := controlNames(ctx, tx, i18n.Lang(ctx))
+	if err != nil {
 		return nil, err
 	}
 	link := s.elementLink(g.app.Key, "produzione")
@@ -1092,9 +1127,9 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 			}
 		}
 		if len(missing) > 0 {
-			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s (%s): controlli non superati o non eseguiti: %s.", g.svcName[id], short(commit), strings.Join(missing, ", ")), link))
+			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s (%s): controlli non superati o non eseguiti: %s.", g.svcName[id], short(commit), strings.Join(names(missing), ", ")), link))
 		} else {
-			out = append(out, g.reason(r, "pass", fmt.Sprintf("%s (%s): superati %s.", g.svcName[id], short(commit), strings.Join(p.Names, ", ")), link))
+			out = append(out, g.reason(r, "pass", fmt.Sprintf("%s (%s): superati %s.", g.svcName[id], short(commit), strings.Join(names(p.Names), ", ")), link))
 		}
 	}
 	return collapse(g, r, out), nil
@@ -1186,4 +1221,38 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		}
 	}
 	return out, nil
+}
+
+// controlNames dà, per ogni chiave e alias dei controlli della pipeline, il nome leggibile: dalla politica
+// salvata dell'organizzazione, altrimenti da quella di partenza. Un controllo che non c'è resta com'è.
+func controlNames(ctx context.Context, tx pgx.Tx, lang string) (func([]string) []string, error) {
+	def, _, err := LoadPolicy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if def == nil {
+		d := DefaultPolicyIn(lang)
+		def = &d
+	}
+	byKey := map[string]string{}
+	for _, c := range def.Controls {
+		if c.Name == "" {
+			continue
+		}
+		byKey[strings.ToLower(c.Key)] = c.Name
+		for _, a := range c.Aliases {
+			byKey[strings.ToLower(a)] = c.Name
+		}
+	}
+	return func(in []string) []string {
+		out := make([]string, len(in))
+		for i, n := range in {
+			if v, ok := byKey[strings.ToLower(n)]; ok {
+				out[i] = v
+			} else {
+				out[i] = n
+			}
+		}
+		return out
+	}, nil
 }
