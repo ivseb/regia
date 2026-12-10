@@ -13,7 +13,7 @@ import { dateTime } from "../pages/adminUi";
 import { useT } from "../i18n/react";
 import { RipristinaValori } from "./ripristino";
 
-export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = true, className = "" }: {
+export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = true, className = "", azioni }: {
   area: string;
   /** Tipo e chiave dell'oggetto (come in config_owners); senza, le modifiche di tutta l'area. */
   kind?: string;
@@ -22,11 +22,13 @@ export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = tr
   /** false per chi si sa già che non può modificare la pagina: nessuna chiamata. */
   enabled?: boolean;
   className?: string;
+  /** Solo queste azioni dell'area (prefissi), per le pagine che ne mostrano una parte. */
+  azioni?: string[];
 }) {
   const t = useT();
   const q = useQuery({
-    queryKey: ["config-audit", area, kind ?? "", objectKey ?? "", limit],
-    queryFn: () => adminApi.configAudit(area, kind, objectKey, limit),
+    queryKey: ["config-audit", area, kind ?? "", objectKey ?? "", limit, azioni ?? []],
+    queryFn: () => adminApi.configAudit(area, kind, objectKey, limit, azioni),
     retry: false,
     staleTime: 0,
     enabled,

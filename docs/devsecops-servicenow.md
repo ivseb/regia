@@ -128,7 +128,7 @@ Nella scheda dell'applicazione, la sezione ServiceNow mostra gli ultimi incident
 
 Le change lette si collegano ai **change di Regia** per numero o alias, e quindi a rilasci e richieste. Il collegamento si fa alla lettura, quindi resta giusto anche quando il change di Regia nasce dopo.
 
-Nella regola **Change approvato** del gate (Configurazione → Gate di rilascio) c'è l'opzione **Approvazione in ServiceNow**:
+Nella regola **Change autorizzato** del gate (Configurazione → Gate di rilascio) c'è l'opzione **Approvazione in ServiceNow**:
 
 | Valore | Effetto |
 |---|---|

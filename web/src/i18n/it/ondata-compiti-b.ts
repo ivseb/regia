@@ -107,7 +107,7 @@ export default {
   "ondata.rilasci.cert.senza_ruolo": "Per generare la certificazione serve il ruolo «Release manager» (o la configurazione del DevSecOps). Il ruolo lo concede {nomi}.",
   "ondata.rilasci.cert.a_mano": "aggiunto a mano da {nome}",
 
-  // Gate di rilascio: l'azione nella riga del motivo «Change approvato»
+  // Gate di rilascio: l'azione nella riga del motivo «Change autorizzato»
   "ondata.rilasci.gate.change_senza_richiesta": "Il change {numero} non ha una richiesta.",
   "ondata.rilasci.gate.pianifica": "Pianifica il rilascio con il change",
   "ondata.rilasci.gate.apri_rilascio": "Apri il rilascio",

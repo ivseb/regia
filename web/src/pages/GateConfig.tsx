@@ -33,22 +33,21 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { ReasonList, ResultBadge } from "./GatePanel";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
-import { lookup, tr } from "../i18n/core";
+import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { BozzaBar, useBozza } from "../casa/Bozza";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { diffFields, diffList, type Change } from "../casa/differenze";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
 import { Markdown } from "../markdown";
-
-const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
-  { key: "warn", get name() { return tr("configurazione.gate.mode.warn"); }, get help() { return tr("configurazione.gate.mode.warnHelp"); } },
-  { key: "block", get name() { return tr("configurazione.gate.mode.block"); }, get help() { return tr("configurazione.gate.mode.blockHelp"); } },
-  { key: "off", get name() { return tr("configurazione.gate.mode.off"); }, get help() { return tr("configurazione.gate.mode.offHelp"); } },
-];
+import { GateVistaInsieme } from "./GateVistaInsieme";
+import { StoricoVersioni } from "./GateVersioni";
+import { MODES, appsTouched, blockingEnv, envLabel, isProductionEnv, modeName, paramsText } from "./gateConfigModel";
 
 /** Giorni della settimana abbreviati nella lingua corrente (lunedì = 1). */
 const dayNames = () => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)));
+/** Le azioni del registro che sono modifiche alla configurazione del gate (non le decisioni della pipeline). */
+const GATE_CONFIG_ACTIONS = ["devsecops.gate_policy", "devsecops.gate_policy_delete", "devsecops.gate_evidence_map", "devsecops.gate_approvers"];
 const KINDS: RuleKind[] = ["requirements", "vulnerabilities", "change_approved", "checks", "tests", "code_quality", "acceptance", "window", "condition"];
 
 const asNum = (v: unknown, d: number) => (typeof v === "number" ? v : d);
@@ -82,12 +81,14 @@ export function GateConfigPage() {
         {cfg.isPending && <Loading className="m-0 text-muted" />}
         {c && (
           <>
+            <GateVistaInsieme cfg={c} env={blockingEnv(c, c.policies.map((p) => p.environment))} />
             <Environments cfg={c} />
             <Approvers cfg={c} />
             <EvidenceMap cfg={c} />
           </>
         )}
-        <UltimeModifiche area="devsecops" enabled={!!c?.can_edit} />
+        {/* Qui solo le modifiche alla configurazione del gate: le decisioni della pipeline stanno nel pannello e in «Decisioni del gate». */}
+        <UltimeModifiche area="devsecops" azioni={GATE_CONFIG_ACTIONS} enabled={!!c?.can_edit} />
       </div>
     </>
   );
@@ -103,10 +104,11 @@ function Environments({ cfg }: { cfg: GateConfig }) {
   const names = cfg.policies.map((p) => p.environment);
   const [added, setAdded] = useState<string[]>([]);
   const all = [...names, ...added.filter((a) => !names.includes(a))];
-  const current = sel && all.includes(sel) ? sel : all[0] ?? null;
+  // Si apre sull'ambiente che blocca (la produzione), non sul primo in ordine alfabetico.
+  const current = sel && all.includes(sel) ? sel : blockingEnv(cfg, all);
   const free = cfg.environments.map((e) => e.name).filter((n) => !all.includes(n));
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-label={t("configurazione.gate.regolePerAmbiente")}>
+    <section id="gate-regole" className="flex min-w-0 scroll-mt-4 flex-col gap-4" aria-label={t("configurazione.gate.regolePerAmbiente")}>
       <SectionTitle>{t("configurazione.gate.regolePerAmbiente")}</SectionTitle>
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("configurazione.gate.ambienti")}>
         {all.map((n) => {
@@ -119,8 +121,11 @@ function Environments({ cfg }: { cfg: GateConfig }) {
               className={`border px-2.5 py-1 text-[13px] ${n === current ? "border-accent bg-sel font-semibold" : "border-hair"}`}
               onClick={() => setSel(n)}
             >
-              {n === "*" ? t("configurazione.gate.tuttiGliAltri") : n}
-              <span className="ml-1.5 text-[11px] text-muted">{p ? MODES.find((m) => m.key === p.mode)?.name.toLowerCase() : t("configurazione.gate.newLower")}</span>
+              {envLabel(n)}
+              <span className="ml-1.5 text-[11px] text-muted">
+                {isProductionEnv(cfg, n) && n !== "*" && !/^produzione/i.test(n) ? `${t("configurazione.gatevers.produzione")} · ` : ""}
+                {p ? modeName(p.mode).toLowerCase() : t("configurazione.gate.newLower")}
+              </span>
             </button>
           );
         })}
@@ -193,6 +198,8 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
   const draft = bozza.draft;
   const setDraft = bozza.setDraft;
   const dirty = bozza.dirty;
+  // «Torna a questa»: la versione le cui regole sono state caricate nella modifica.
+  const [restoredFrom, setRestoredFrom] = useState<number | null>(null);
   const save = useMutation({
     mutationFn: () => gateApi.savePolicy(env, { mode: draft.mode, rules: draft.rules, override_enabled: draft.override_enabled, override_hours: draft.override_hours }),
     onSuccess: (p) => {
@@ -201,6 +208,7 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
       setDraft(p);
       void qc.invalidateQueries({ queryKey: ["gate-config"] });
       void qc.invalidateQueries({ queryKey: ["gate-panel"] });
+      void qc.invalidateQueries({ queryKey: ["gate-policy-history", env] });
     },
   });
   const del = useMutation({
@@ -208,6 +216,7 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
     onSuccess: (r) => {
       if (isProposed(r)) return;
       void qc.invalidateQueries({ queryKey: ["gate-config"] });
+      void qc.invalidateQueries({ queryKey: ["gate-policy-history", env] });
       onGone();
     },
   });
@@ -298,13 +307,23 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
               error={save.error}
               published={save.isSuccess && !dirty}
               publishLabel={saved ? t("casa.bozza.publish") : t("configurazione.gate.creaLeRegole")}
-              impact={initial.mode !== draft.mode ? t("casa.gate.impactMode", { mode: MODES.find((m) => m.key === draft.mode)?.name ?? "", help: MODES.find((m) => m.key === draft.mode)?.help ?? "" }) : t("casa.gate.impact")}
+              impact={
+                <>
+                  {initial.mode !== draft.mode ? t("casa.gate.impactMode", { mode: MODES.find((m) => m.key === draft.mode)?.name ?? "", help: MODES.find((m) => m.key === draft.mode)?.help ?? "" }) : t("casa.gate.impact")}{" "}
+                  <span data-testid="gate-impatto-app">{t(env === "*" ? "configurazione.gatevers.toccaJolly" : "configurazione.gatevers.tocca", { count: appsTouched(cfg, env) })}</span>
+                </>
+              }
               onPublish={() => save.mutate()}
               onDiscard={() => {
                 bozza.discard();
                 save.reset();
               }}
             />
+            {restoredFrom !== null && dirty && (
+              <p className="m-0 border-l-2 border-accent pl-3 text-[13px]" data-testid="gate-caricata">
+                {t("configurazione.torna.politica.caricata", { n: restoredFrom })}
+              </p>
+            )}
             {saved && (
               <div>
                 <button
@@ -321,28 +340,20 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
           </>
         )}
         <ErrorNote error={save.error ?? del.error} />
+        <StoricoVersioni
+          env={env}
+          canRestore={edit}
+          onRestore={(v) => {
+            setDraft({ environment: env, mode: v.mode, rules: v.rules.map((r) => ({ ...r })), override_enabled: v.override_enabled, override_hours: v.override_hours });
+            setRestoredFrom(v.version);
+            save.reset();
+          }}
+        />
         {!edit && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.gate.leRegoleLeModifica")}</p>}
       </div>
       <Preview env={env} draft={draft} />
     </div>
   );
-}
-
-/**
- * I parametri di una regola a parole (verifica di usabilità, F8): «età massima dell'analisi: 30 giorni»
- * al posto di {"max_age_days":30}. Una chiave senza testo resta col suo nome.
- */
-function paramsText(params: Record<string, unknown> | undefined): string {
-  const value = (v: unknown): string => {
-    if (typeof v === "boolean") return v ? tr("configurazione.gate.param.yes") : tr("configurazione.gate.param.no");
-    if (Array.isArray(v)) return v.length === 0 ? tr("configurazione.gate.param.none") : v.every((x) => typeof x !== "object") ? v.join(", ") : tr("configurazione.gate.param.count", { count: v.length });
-    if (v == null || v === "") return tr("configurazione.gate.param.none");
-    if (typeof v === "object") return tr("configurazione.gate.param.count", { count: Object.keys(v).length });
-    return lookup(`configurazione.gate.param.v.${String(v)}`) ?? String(v);
-  };
-  return Object.entries(params ?? {})
-    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${value(v)}`)
-    .join("; ");
 }
 
 /** «Cosa cambia» nelle regole di un ambiente: modalità, override e una riga per regola. */
@@ -806,7 +817,7 @@ function Approvers({ cfg }: { cfg: GateConfig }) {
   const t = useT();
   const qc = useQueryClient();
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={t("configurazione.gate.chiApprovaGliOverride")}>
+    <section id="gate-approvatori" className="flex min-w-0 scroll-mt-4 flex-col gap-3" aria-label={t("configurazione.gate.chiApprovaGliOverride")}>
       <SectionTitle>{t("configurazione.gate.chiApprovaGliOverride")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.gate")}</p>
       <ChiApprova stage="@gate_override" canCreate={cfg.can_edit} onSaved={() => void qc.invalidateQueries({ queryKey: ["gate-config"] })} />

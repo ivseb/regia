@@ -1,0 +1,166 @@
+package devsecops
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/platform/i18n"
+)
+
+// Il gate nei rilasci (verifica di usabilità K12 e L31): per ogni versione di un rilascio, che cosa dice il
+// gate dell'ambiente di produzione e, se la versione va avanti senza qualcosa che mancava, chi ha accettato di
+// andare avanti (un override, il gate in avviso, la pipeline che non ha atteso).
+
+// Come si è andati avanti senza il via libera del gate.
+const (
+	AcceptedOverride   = "override"    // un override approvato
+	AcceptedWarn       = "warn"        // il gate dell'ambiente avvisa soltanto: non blocca
+	AcceptedIgnored    = "ignored"     // il gate aveva detto no e la pipeline ha installato lo stesso
+	AcceptedNoDecision = "no_decision" // la pipeline ha installato senza chiedere il gate
+)
+
+// ReleaseGateItem è una versione di cui si chiede lo stato del gate.
+type ReleaseGateItem struct {
+	Application string `json:"application"` // chiave o codice
+	Version     string `json:"version"`
+	Change      string `json:"change"`
+	// Environment: l'ambiente di produzione (vuoto: il primo con regole).
+	Environment string `json:"environment"`
+	// Installed: la versione gira già nell'ambiente.
+	Installed bool `json:"installed"`
+}
+
+// GateAccepted dice chi ha accettato di andare avanti e in che modo.
+type GateAccepted struct {
+	How        string     `json:"how"`
+	By         string     `json:"by,omitempty"`
+	ApprovedBy []string   `json:"approved_by,omitempty"`
+	At         *time.Time `json:"at,omitempty"`
+	Reason     string     `json:"reason,omitempty"`
+}
+
+// ReleaseGate è lo stato del gate di una versione nell'ambiente di produzione.
+type ReleaseGate struct {
+	Application GateRef       `json:"application"`
+	Version     string        `json:"version"`
+	Environment string        `json:"environment"`
+	Result      string        `json:"result"` // pass | warn | fail
+	Blocked     bool          `json:"blocked"`
+	Mode        string        `json:"mode"`
+	Summary     string        `json:"summary"`
+	Reasons     []GateReason  `json:"reasons"`
+	Accepted    *GateAccepted `json:"accepted,omitempty"`
+	// Per il rimando alla regola e all'override.
+	CanOverride bool `json:"can_override,omitempty"`
+}
+
+// ReleaseGates risponde per un elenco di versioni (al massimo 60), nell'ordine dato; salta le versioni
+// che il gate lascia passare perché l'ambiente non ha regole.
+func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []ReleaseGateItem) ([]ReleaseGate, bool, error) {
+	if !actor.Has(PermRead) {
+		return nil, false, engine.ErrForbidden
+	}
+	if len(items) > 60 {
+		items = items[:60]
+	}
+	policies, err := loadPolicies(ctx, tx)
+	if err != nil {
+		return nil, false, err
+	}
+	rows, err := tx.Query(ctx, "select name from environments where is_production and not ignored order by ordinal, name")
+	if err != nil {
+		return nil, false, err
+	}
+	prod, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, false, err
+	}
+	pickEnv := func(want string) string {
+		if want != "" {
+			return want
+		}
+		for _, e := range prod {
+			if policyFor(policies, e) != nil {
+				return e
+			}
+		}
+		return ""
+	}
+	out := []ReleaseGate{}
+	for _, it := range items {
+		env := pickEnv(strings.TrimSpace(it.Environment))
+		if env == "" || strings.TrimSpace(it.Application) == "" || strings.TrimSpace(it.Version) == "" || policyFor(policies, env) == nil {
+			continue
+		}
+		o, err := s.Evaluate(ctx, tx, actor, GateInput{Application: it.Application, Environment: env, Version: it.Version, Change: it.Change, Prova: true}, nil)
+		if err != nil {
+			var ve *engine.ValidationError
+			if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+				continue
+			}
+			return nil, false, err
+		}
+		g := ReleaseGate{Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
+			Blocked: o.Result == "fail" && !o.Overridden, Summary: o.Summary, Reasons: []GateReason{}}
+		for _, r := range o.Reasons {
+			if r.Status != "pass" {
+				g.Reasons = append(g.Reasons, r)
+			}
+		}
+		if g.Accepted, err = s.acceptedBy(ctx, tx, o, it); err != nil {
+			return nil, false, err
+		}
+		if g.Blocked {
+			ab, err := s.abilityOf(ctx, tx, actor, policies, o.Application.ID, o)
+			if err != nil {
+				return nil, false, err
+			}
+			g.CanOverride = ab.can
+		}
+		out = append(out, *g.localized(ctx))
+	}
+	return out, CanConfigure(actor), nil
+}
+
+// localized traduce motivi e riepilogo nella lingua di chi legge (la stessa del pannello del gate).
+func (g *ReleaseGate) localized(ctx context.Context) *ReleaseGate {
+	o := &GateOutcome{Reasons: g.Reasons, Summary: g.Summary}
+	o.In(i18n.Lang(ctx))
+	g.Reasons, g.Summary = o.Reasons, o.Summary
+	return g
+}
+
+// acceptedBy: se la versione va avanti senza il via libera pieno del gate, in che modo e chi l'ha accettato.
+func (s *Service) acceptedBy(ctx context.Context, tx pgx.Tx, o *GateOutcome, it ReleaseGateItem) (*GateAccepted, error) {
+	if o.Overridden && o.Override != nil {
+		return &GateAccepted{How: AcceptedOverride, By: o.Override.RequestedBy, ApprovedBy: o.Override.ApprovedBy, At: o.Override.DecidedAt, Reason: o.Override.Reason}, nil
+	}
+	if o.RawResult == "fail" && o.Mode == "warn" {
+		return &GateAccepted{How: AcceptedWarn}, nil
+	}
+	if !it.Installed {
+		return nil, nil
+	}
+	// Già in esercizio: la pipeline ha chiesto il gate prima di installare? E che cosa ha risposto?
+	var outcome string
+	var overridden bool
+	var at time.Time
+	err := tx.QueryRow(ctx, `select outcome, overridden, created_at from gate_decisions
+		where application_element_id::text = $1 and lower(environment) = lower($2) and lower(version) = lower($3)
+		order by created_at desc limit 1`, o.Application.ID, o.Environment, it.Version).Scan(&outcome, &overridden, &at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return &GateAccepted{How: AcceptedNoDecision}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if outcome == "fail" && !overridden {
+		return &GateAccepted{How: AcceptedIgnored, At: &at}, nil
+	}
+	return nil, nil
+}

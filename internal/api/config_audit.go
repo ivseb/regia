@@ -134,6 +134,26 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			return
 		}
 	}
+	// azioni: restringe l'area a certe azioni (elenco separato da virgole), che devono stare nell'area.
+	prefissi := audit.PrefissiArea(area)
+	if v := strings.TrimSpace(q.Get("azioni")); v != "" {
+		var scelti []string
+		for _, a := range strings.Split(v, ",") {
+			a = strings.TrimSpace(a)
+			dentro := false
+			for _, pf := range prefissi {
+				if a == pf || strings.HasPrefix(a, pf+".") {
+					dentro = true
+				}
+			}
+			if !dentro || len(a) > 80 {
+				writeProblem(w, r, http.StatusBadRequest, "request.invalid_param", "azioni non ammesse per l'area")
+				return
+			}
+			scelti = append(scelti, a)
+		}
+		prefissi = scelti
+	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
 		ok, err := configAuditAllowed(ctx, tx, actorOf(r, p), area, kind, key)
@@ -155,7 +175,7 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			keyArg = key
 		}
 		rows, err := tx.Query(ctx, "select * from audit_search_area(null, $1, null, null, null, null, null, null, $2, $3::uuid[], $4)",
-			limit, audit.PrefissiArea(area), ids, keyArg)
+			limit, prefissi, ids, keyArg)
 		if err != nil {
 			return nil, err
 		}

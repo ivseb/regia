@@ -511,7 +511,7 @@ export default {
   "governance.dora.un_rilascio_in_produzione_e": "A production release has failed if, within the window, an incident arises on the application, the previous version is restored, or a release follows with one of these words in the version, the change title or the pull request. A release with status “failed” or “canceled” always counts.",
   "governance.dora.un_valore_e_a_un": "A value is at a level if it reaches the threshold. Frequency goes up (from 7 per week up is elite); for the others the value must stay below the threshold. Below “medium” the level is low. The overall level is the average of the four, rounded down.",
   "governance.gateapi.analisi_statica_della_sicurezza": "Static security analysis",
-  "governance.gateapi.change_approvato": "Approved change",
+  "governance.gateapi.change_approvato": "Authorized change",
   "governance.gateapi.condizione_libera": "Free condition",
   "governance.gateapi.test_di_sicurezza": "Security test",
   "governance.gateapi.test_di_sicurezza_aiuto": "The application has a concluded security test, recent enough and with no serious open findings.",

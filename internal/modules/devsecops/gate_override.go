@@ -37,11 +37,15 @@ func (s *Service) activeOverride(ctx context.Context, tx pgx.Tx, g *gateCtx) (*O
 	if g.reqID != "" {
 		reqID = g.reqID
 	}
-	err := tx.QueryRow(ctx, `select id::text, status, reason, expires_at from gate_overrides
-		where application_element_id = $1 and environment = $2 and status = 'approved' and expires_at > $3
-		  and (version is null or lower(version) = lower($4))
-		  and (request_element_id is null or request_element_id = $5::uuid)
-		order by expires_at desc limit 1`, g.appID, g.env, g.now, g.in.Version, reqID).Scan(&o.ID, &o.Status, &o.Reason, &exp)
+	err := tx.QueryRow(ctx, `select o.id::text, o.status, o.reason, o.expires_at, coalesce(m.display_name, ''), o.decided_at,
+			coalesce((select array_agg(distinct dm.display_name) from approval_steps st
+				join members dm on dm.tenant_id = st.tenant_id and dm.id = st.decided_by
+				where st.tenant_id = o.tenant_id and st.request_id = o.approval_request_id and st.decision in ('approved', 'approved_with_conditions')), '{}'::text[])
+		from gate_overrides o left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
+		where o.application_element_id = $1 and o.environment = $2 and o.status = 'approved' and o.expires_at > $3
+		  and (o.version is null or lower(o.version) = lower($4))
+		  and (o.request_element_id is null or o.request_element_id = $5::uuid)
+		order by o.expires_at desc limit 1`, g.appID, g.env, g.now, g.in.Version, reqID).Scan(&o.ID, &o.Status, &o.Reason, &exp, &o.RequestedBy, &o.DecidedAt, &o.ApprovedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

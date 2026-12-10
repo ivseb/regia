@@ -1,0 +1,108 @@
+// Configurazione del gate (verifica di usabilità A5, A6, A7, K14) e il gate nelle pagine dei rilasci (K12):
+//  - la pagina si apre sull'ambiente che blocca (non sul primo in ordine alfabetico), con la vista «che cosa controlla»;
+//  - la regola ha un nome solo, «Change autorizzato», come nel pannello;
+//  - le versioni delle regole si leggono a parole e «Torna a questa» le porta nella modifica;
+//  - «Cosa cambia» dice quante applicazioni tocca; «Ultime modifiche» non mescola le decisioni della pipeline;
+//  - un rilascio pianificato che il gate fermerebbe dice «Bloccato dal gate di produzione: perché».
+import { test, expect } from "@playwright/test";
+import { apiAs, call, login } from "./fixtures";
+
+test.describe.configure({ mode: "serial" });
+
+const PROD = "prod-e2e";
+const ALTRO = "aaa-collaudo-e2e";
+const regola = { kind: "change_approved", enabled: true, level: "block", params: { phases: [], require_change: true } };
+
+test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le versioni e «Torna a questa»", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const salva = (env: string, mode: string, ore: number) =>
+    call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${env}`, { mode, rules: [regola], override_enabled: true, override_hours: ore });
+  try {
+    await salva(ALTRO, "warn", 24);
+    await salva(PROD, "block", 24);
+    await salva(PROD, "block", 12);
+
+    await login(page, "admin");
+    await page.goto("/configurazione/gate");
+    // Si apre sulla produzione che blocca, non sul primo in ordine alfabetico.
+    // (Se il tenant ha già una produzione con le regole che bloccano, è quella a aprirsi: in ogni caso non il collaudo che avvisa soltanto.)
+    const aperta = page.getByRole("tab", { selected: true });
+    await expect(aperta).toHaveCount(1);
+    await expect(aperta).toContainText(/blocco/i);
+    await expect(page.getByRole("tab", { name: new RegExp(`^${ALTRO.charAt(0).toUpperCase()}${ALTRO.slice(1)}`) })).toHaveAttribute("aria-selected", "false");
+    await page.getByRole("tab", { name: /^Prod-e2e/ }).click();
+
+    // La vista «che cosa controlla»: regole, pipeline, vulnerabilità, chi approva; un nome solo per la regola.
+    const vista = page.getByTestId("gate-vista");
+    await expect(vista).toContainText("Gate di produzione: che cosa controlla");
+    await expect(vista).toContainText("Regole del gate · ");
+    await expect(vista).toContainText("Change autorizzato");
+    await expect(vista).toContainText("Controlli della pipeline, per classe di applicazione");
+    await expect(vista).toContainText("Chi approva gli override");
+    await expect(page.getByText("Change approvato")).toHaveCount(0);
+
+    // «Cosa cambia» dice anche quante applicazioni tocca.
+    await page.getByRole("radio", { name: /^Avvisa/ }).check();
+    await expect(page.getByTestId("gate-impatto-app")).toContainText(/applicazion/);
+
+    // Lo storico a parole, senza JSON.
+    await page.getByRole("button", { name: "Scarta le modifiche" }).click();
+    await page.getByText("Versioni delle regole").click();
+    const storico = page.getByTestId("gate-storico");
+    await expect(storico).toContainText("Versione 2");
+    await expect(storico).toContainText("in vigore");
+    await expect(storico).toContainText("Versione 1");
+    await expect(storico).toContainText("al massimo 24 ore");
+    await expect(storico).not.toContainText('"kind"');
+    // «Torna a questa»: la versione 1 va nella modifica, da controllare e pubblicare.
+    await page.getByTestId("gate-torna-v1").click();
+    await expect(page.getByTestId("gate-caricata")).toContainText("versione 1");
+    await expect(page.getByLabel("Ore di validità dell'override")).toHaveValue("24");
+    await page.screenshot({ path: "test-results/gate-configurazione-vista.png", fullPage: true });
+    await page.getByRole("button", { name: "Scarta le modifiche" }).click();
+
+    // «Ultime modifiche qui»: solo le modifiche alla configurazione, non le decisioni della pipeline.
+    const recenti = page.getByTestId("ultime-modifiche");
+    await expect(recenti).toBeVisible();
+    await expect(recenti).not.toContainText("Cambiamento creato");
+  } finally {
+    await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
+    await admin.req.fetch(`/api/v1/devsecops/gate/policies/${ALTRO}`, { method: "DELETE" });
+  }
+});
+
+test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  try {
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, { mode: "block", rules: [regola], override_enabled: true, override_hours: 24 });
+    await login(page, "admin");
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto("/configurazione/gate");
+    await expect(page.getByTestId("gate-vista")).toBeVisible();
+    const largo = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(largo).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: "test-results/gate-configurazione-375.png", fullPage: true });
+  } finally {
+    await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
+  }
+});
+
+test("un rilascio pianificato fermato dal gate dice «Bloccato dal gate di produzione: perché»", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const rnd = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const code = `GR${rnd}`.toUpperCase();
+  try {
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, { mode: "block", rules: [regola], override_enabled: true, override_hours: 24 });
+    await call(admin.req, "POST", "/api/v1/architecture/applications/import", { csv: `codice;nome;criticita\n${code};Portale gate ${rnd};alta\n` });
+    const piano = await call(admin.req, "POST", "/api/v1/devsecops/release-plans", { version: "9.9.0", application: code, environment: PROD });
+    await login(page, "admin");
+    await page.goto(`/rilasci/${piano.plan?.id ?? piano.release.id}`);
+    const box = page.getByTestId("gate-bloccato");
+    await expect(box).toContainText("Bloccato dal gate di produzione: perché");
+    await expect(box).toContainText("Change autorizzato");
+    await expect(box.getByTestId("gate-apri-regola")).toBeVisible();
+    await page.screenshot({ path: "test-results/gate-rilascio-bloccato.png", fullPage: true });
+  } finally {
+    await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
+  }
+});

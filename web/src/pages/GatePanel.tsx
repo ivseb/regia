@@ -86,7 +86,7 @@ function derogaTarget(kind: string, requestKey?: string): { to: string; search?:
 }
 
 /**
- * L'azione che sistema il motivo «Change approvato» (verifica per compiti, tema «Rilasci»): con il
+ * L'azione che sistema il motivo «Change autorizzato» (verifica per compiti, tema «Rilasci»): con il
  * change ma senza richiesta, «Collega a una richiesta» qui; senza change, «Pianifica il rilascio»
  * con il change (il gate lo userà alla prossima domanda); e il rilascio, se la pipeline l'ha già.
  */

@@ -1,0 +1,89 @@
+// Il gate nelle pagine dei rilasci (verifica di usabilità K12 e L31): «Bloccato dal gate di produzione: perché»,
+// con i motivi e il collegamento alla regola, e «Andato avanti senza il via libera pieno», che dice in chiaro
+// chi ha accettato (un override, il gate in avviso, la pipeline che non ha atteso). Il server risponde
+// in devsecops/gate_rilascio.go; i motivi sono quelli del pannello del gate (ReasonList).
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { gateApi, type GateAccepted, type ReleaseGate, type ReleaseGateItem } from "../gateApi";
+import { useT } from "../i18n/react";
+import { fmtDateTime } from "../i18n/format";
+import { ReasonList } from "./GatePanel";
+
+/** Lo stato del gate delle versioni di un rilascio. Senza versioni da chiedere (o `enabled` falso) non chiama il server. */
+export function useGateRilascio(items: ReleaseGateItem[], enabled = true) {
+  const asked = items.filter((i) => i.application && i.version);
+  return useQuery({
+    queryKey: ["gate-rilascio", asked],
+    queryFn: () => gateApi.releaseGates(asked),
+    enabled: enabled && asked.length > 0,
+    staleTime: 30_000,
+  });
+}
+
+/** Questo rilascio è fermo al gate: almeno una versione bloccata e non superata da un override. */
+export const bloccato = (gates: ReleaseGate[] | undefined): boolean => !!gates?.some((g) => g.blocked);
+
+/** Le versioni del rilascio che il gate ha fermato, o che sono andate avanti senza il suo via libera pieno. */
+export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gates: ReleaseGate[]; canConfigure: boolean; showApp?: boolean }) {
+  const t = useT();
+  const stop = gates.filter((g) => g.blocked);
+  const avanti = gates.filter((g) => g.accepted);
+  if (stop.length === 0 && avanti.length === 0) return null;
+  const nome = (g: ReleaseGate) => (showApp ? `${g.application.title} ${g.version}` : g.version);
+  return (
+    <div className="flex min-w-0 flex-col gap-4" data-testid="gate-rilascio">
+      {stop.length > 0 && (
+        <section className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3" aria-label={t("rilasci.gate.bloccato")} data-testid="gate-bloccato">
+          <h3 className="m-0 text-[15px] font-bold text-flag">{t("rilasci.gate.bloccato")}</h3>
+          {stop.map((g) => (
+            <div key={`${g.application.id}|${g.version}`} className="flex min-w-0 flex-col gap-1.5">
+              <p className="m-0 text-[13px]">
+                <span className="font-semibold">{nome(g)}</span>
+                <span className="text-muted"> · {t("rilasci.gate.in", { env: g.environment })}</span>
+                {g.mode !== "block" && <span className="text-muted"> · {t("rilasci.gate.modo", { mode: g.mode })}</span>}
+              </p>
+              <ReasonList reasons={g.reasons.filter((r) => r.status === "fail")} />
+              <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+                <Link to="/e/$key" params={{ key: g.application.key }} search={{ scheda: "gate" }} data-testid="gate-apri-pannello">{g.can_override ? t("rilasci.gate.chiediOverride") : t("rilasci.gate.apriPannello")}</Link>
+                {canConfigure && <Link to="/configurazione/gate" data-testid="gate-apri-regola">{t("rilasci.gate.apriRegola", { env: g.environment })}</Link>}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+      {avanti.length > 0 && (
+        <section className="flex min-w-0 flex-col gap-1.5" aria-label={t("rilasci.gate.avanti")} data-testid="gate-andato-avanti">
+          <h3 className="m-0 text-[13px] font-semibold">{t("rilasci.gate.avanti")}</h3>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+            {avanti.map((g) => (
+              <li key={`${g.application.id}|${g.version}`} data-how={g.accepted!.how}>
+                <span className="font-semibold">{nome(g)}</span>: <Chi a={g.accepted!} env={g.environment} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Chi ha accettato, in una frase: «override chiesto da X, approvato da Y il …». */
+function Chi({ a, env }: { a: GateAccepted; env: string }) {
+  const t = useT();
+  const quando = a.at ? t("rilasci.gate.il", { when: fmtDateTime(a.at) }) : "";
+  switch (a.how) {
+    case "override":
+      return (
+        <>
+          {t("rilasci.gate.chi.override", { by: a.by || t("rilasci.gate.qualcuno"), approvato: a.approved_by?.length ? a.approved_by.join(", ") : t("rilasci.gate.qualcuno"), when: quando })}
+          {a.reason && <span className="text-muted"> {t("rilasci.gate.chi.motivo", { reason: a.reason })}</span>}
+        </>
+      );
+    case "warn":
+      return <>{t("rilasci.gate.chi.warn", { env })}</>;
+    case "ignored":
+      return <>{t("rilasci.gate.chi.ignored", { when: quando })}</>;
+    default:
+      return <>{t("rilasci.gate.chi.noDecision", { env })}</>;
+  }
+}

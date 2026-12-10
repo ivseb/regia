@@ -31,6 +31,9 @@ type GateConfig struct {
 	Facts   map[string][]engine.FactInfo `json:"facts"`
 	Samples map[string]string            `json:"samples"`
 	CanEdit bool                         `json:"can_edit"`
+	// AppsByEnv: per ogni ambiente (nome), le applicazioni con un'installazione in esercizio;
+	// serve a dire «Cosa cambia: tocca N applicazioni».
+	AppsByEnv map[string][]string `json:"apps_by_env"`
 }
 
 // PhaseOption è una fase della richiesta in cui il change può dirsi approvato.
@@ -66,6 +69,9 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	if c.Evidence, err = s.evidenceConfig(ctx, tx); err != nil {
+		return nil, err
+	}
+	if c.AppsByEnv, err = appsByEnvironment(ctx, tx); err != nil {
 		return nil, err
 	}
 	envs, err := tx.Query(ctx, "select id::text, name, is_production, ordinal from environments order by ordinal, name")
@@ -149,7 +155,7 @@ type DecisionView struct {
 	// OverrideMaxHours: la durata massima dell\'override nell\'ambiente, per il modulo.
 	OverrideMaxHours int           `json:"override_max_hours,omitempty"`
 	Override         *OverrideView `json:"override,omitempty"`
-	// CanLinkChange e CanPlan: le azioni nella riga del motivo «Change approvato» (verifica per
+	// CanLinkChange e CanPlan: le azioni nella riga del motivo «Change autorizzato» (verifica per
 	// compiti): collegare il change a una richiesta e, senza change, pianificare il rilascio.
 	CanLinkChange bool `json:"can_link_change"`
 	CanPlan       bool `json:"can_plan"`
@@ -503,4 +509,27 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	return p, nil
+}
+
+// appsByEnvironment: le applicazioni con almeno un'installazione non dismessa, per nome dell'ambiente.
+func appsByEnvironment(ctx context.Context, tx pgx.Tx) (map[string][]string, error) {
+	rows, err := tx.Query(ctx, `select distinct en.name, s.application_element_id::text
+		from installations i
+		join environments en on en.tenant_id = i.tenant_id and en.id = i.environment_id
+		join services s on s.tenant_id = i.tenant_id and s.id = i.service_id
+		where i.retired_at is null and s.application_element_id is not null and s.archived_at is null`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var env, app string
+		if err := rows.Scan(&env, &app); err != nil {
+			return nil, err
+		}
+		env = strings.ToLower(env)
+		out[env] = append(out[env], app)
+	}
+	return out, rows.Err()
 }

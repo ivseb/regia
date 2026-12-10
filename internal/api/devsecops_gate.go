@@ -32,8 +32,10 @@ func (s *Server) gateInit(o Options) {
 func (s *Server) gateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/gate", can(rbac.DevsecopsGate, s.gateDecide))
 	mux.HandleFunc("POST /api/v1/devsecops/gate/preview", inTenant(s.gatePreview))
+	mux.HandleFunc("POST /api/v1/devsecops/gate/release", inTenant(s.gateRelease))
 	mux.HandleFunc("GET /api/v1/devsecops/gate/config", inTenant(s.gateConfig))
 	mux.HandleFunc("PUT /api/v1/devsecops/gate/policies/{env}", inTenant(s.gateSavePolicy))
+	mux.HandleFunc("GET /api/v1/devsecops/gate/policies/{env}/history", inTenant(s.gatePolicyHistory))
 	mux.HandleFunc("DELETE /api/v1/devsecops/gate/policies/{env}", inTenant(s.gateDeletePolicy))
 	mux.HandleFunc("PUT /api/v1/devsecops/gate/approvers", inTenant(s.gateSaveApprovers))
 	mux.HandleFunc("PUT /api/v1/devsecops/gate/evidence-map", inTenant(s.gateSaveEvidenceMap))
@@ -128,6 +130,21 @@ func (s *Server) gatePreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// gateRelease: per le versioni di un rilascio, che cosa dice il gate di produzione e chi ha accettato di
+// andare avanti senza il via libera pieno (pagine «Rilasci»).
+func (s *Server) gateRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Items []devsecops.ReleaseGateItem `json:"items"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, can, err := s.dso.ReleaseGates(langCtx(r.Context(), tx, p), tx, actorOf(r, p), in.Items)
+		return map[string]any{"items": items, "can_configure": can}, err
+	})
+}
+
 func (s *Server) gateConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.dso.GateConfig(langCtx(r.Context(), tx, p), tx, actorOf(r, p))
@@ -140,6 +157,13 @@ func (s *Server) gateSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.
 		return
 	}
 	s.submitJSON(w, r, p, vGatePolicy, gateEnv(r), in, http.StatusOK)
+}
+
+func (s *Server) gatePolicyHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.dso.GatePolicyHistory(r.Context(), tx, actorOf(r, p), gateEnv(r))
+		return map[string]any{"items": items}, err
+	})
 }
 
 func (s *Server) gateDeletePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

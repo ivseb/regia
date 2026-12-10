@@ -1318,7 +1318,7 @@ export default {
   "configurazione.gate.noControlsYet": "There are no compliance controls yet. {link}, then come back here.",
   "configurazione.gate.rule.requirements": "Project requirements",
   "configurazione.gate.rule.vulnerabilities": "Vulnerabilities",
-  "configurazione.gate.rule.change_approved": "Change approved",
+  "configurazione.gate.rule.change_approved": "Authorized change",
   "configurazione.gate.rule.window": "Release window",
   "configurazione.gate.rule.checks": "Pipeline checks",
   "configurazione.gate.rule.condition": "Free condition",

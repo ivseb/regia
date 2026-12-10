@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -436,12 +437,30 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		rules = append(rules, n)
 	}
 	raw, _ := json.Marshal(rules)
+	// Versione: il «prima» finisce nello storico; se nulla è cambiato non nasce una versione nuova.
+	prev, err := currentPolicyRow(ctx, tx, env)
+	if err != nil {
+		return nil, err
+	}
+	version := 1
+	if prev != nil {
+		if prev.same(in.Mode, raw, in.OverrideEnabled, in.OverrideHours) {
+			version = prev.version
+		} else {
+			version = prev.version + 1
+			if err := archivePolicyRow(ctx, tx, actor, env, prev, false); err != nil {
+				return nil, err
+			}
+		}
+	} else if err := tx.QueryRow(ctx, "select coalesce(max(version), 0) + 1 from gate_policy_versions where environment = $1", env).Scan(&version); err != nil {
+		return nil, err
+	}
 	var id string
-	err := tx.QueryRow(ctx, `insert into gate_policies (tenant_id, id, environment, mode, rules, override_enabled, override_hours, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, now())
+	err = tx.QueryRow(ctx, `insert into gate_policies (tenant_id, id, environment, mode, rules, override_enabled, override_hours, updated_by, updated_at, version)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, now(), $8)
 		on conflict (tenant_id, environment) do update set mode = excluded.mode, rules = excluded.rules,
-		  override_enabled = excluded.override_enabled, override_hours = excluded.override_hours, updated_by = excluded.updated_by, updated_at = now()
-		returning id::text`, db.NewID(), env, in.Mode, raw, in.OverrideEnabled, in.OverrideHours, nullable(actor.MemberID)).Scan(&id)
+		  override_enabled = excluded.override_enabled, override_hours = excluded.override_hours, updated_by = excluded.updated_by, updated_at = now(), version = excluded.version
+		returning id::text`, db.NewID(), env, in.Mode, raw, in.OverrideEnabled, in.OverrideHours, nullable(actor.MemberID), version).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -462,12 +481,18 @@ func (s *Service) DeleteGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.
 		return engine.ErrForbidden
 	}
 	env = strings.ToLower(strings.TrimSpace(env))
-	tag, err := tx.Exec(ctx, "delete from gate_policies where environment = $1", env)
+	prev, err := currentPolicyRow(ctx, tx, env)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if prev == nil {
 		return engine.ErrNotFound
+	}
+	if err := archivePolicyRow(ctx, tx, actor, env, prev, true); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "delete from gate_policies where environment = $1", env); err != nil {
+		return err
 	}
 	return auditEvent(ctx, tx, actor, "devsecops.gate_policy_delete", "gate_policy", "", map[string]any{"environment": env})
 }
@@ -568,4 +593,92 @@ func (s *Service) SaveApprovers(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return loadApprovers(ctx, tx)
+}
+
+// ---------------------------------------------------------------------------
+// Versioni delle regole di un ambiente («Torna a questa»).
+
+type policyRow struct {
+	version         int
+	mode            string
+	rules           []byte
+	overrideEnabled bool
+	overrideHours   int
+	by              *string
+	at              time.Time
+}
+
+// same: le regole salvate sono identiche a quelle in vigore (a parità di contenuto, non di testo JSON).
+func (r *policyRow) same(mode string, rules []byte, overrideEnabled bool, overrideHours int) bool {
+	if r.mode != mode || r.overrideEnabled != overrideEnabled || r.overrideHours != overrideHours {
+		return false
+	}
+	var a, b []map[string]any
+	if json.Unmarshal(r.rules, &a) != nil || json.Unmarshal(rules, &b) != nil {
+		return false
+	}
+	// L'id di una regola nuova lo assegna il server a ogni salvataggio: non conta per dire «è cambiato qualcosa».
+	for _, l := range [][]map[string]any{a, b} {
+		for _, m := range l {
+			delete(m, "id")
+		}
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+func currentPolicyRow(ctx context.Context, tx pgx.Tx, env string) (*policyRow, error) {
+	var r policyRow
+	err := tx.QueryRow(ctx, `select version, mode, rules, override_enabled, override_hours, updated_by::text, updated_at
+		from gate_policies where environment = $1 for update`, env).Scan(&r.version, &r.mode, &r.rules, &r.overrideEnabled, &r.overrideHours, &r.by, &r.at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &r, err
+}
+
+// archivePolicyRow copia la versione in vigore nello storico, sostituita da chi agisce ora.
+func archivePolicyRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, env string, r *policyRow, removed bool) error {
+	_, err := tx.Exec(ctx, `insert into gate_policy_versions (tenant_id, environment, version, mode, rules, override_enabled, override_hours, created_by, created_at, replaced_by, replaced_at, removed)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
+		on conflict (tenant_id, environment, version) do nothing`,
+		env, r.version, r.mode, r.rules, r.overrideEnabled, r.overrideHours, r.by, r.at, nullable(actor.MemberID), removed)
+	return err
+}
+
+// GatePolicyVersion è una versione delle regole di un ambiente.
+type GatePolicyVersion struct {
+	Version         int             `json:"version"`
+	Current         bool            `json:"current"`
+	Removed         bool            `json:"removed"`
+	By              *string         `json:"by"`
+	At              *time.Time      `json:"at"`
+	ReplacedBy      *string         `json:"replaced_by"`
+	ReplacedAt      *time.Time      `json:"replaced_at"`
+	Mode            string          `json:"mode"`
+	Rules           json.RawMessage `json:"rules"`
+	OverrideEnabled bool            `json:"override_enabled"`
+	OverrideHours   int             `json:"override_hours"`
+}
+
+// GatePolicyHistory: la versione in vigore (se c'è) e quelle sostituite, dalla più recente.
+func (s *Service) GatePolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, env string) ([]GatePolicyVersion, error) {
+	if !actor.Has(PermRead) && !CanConfigure(actor) {
+		return nil, engine.ErrForbidden
+	}
+	env = strings.ToLower(strings.TrimSpace(env))
+	rows, err := tx.Query(ctx, `
+		select p.version, true, false, m.display_name, p.updated_at, null::text, null::timestamptz, p.mode, p.rules, p.override_enabled, p.override_hours
+		from gate_policies p left join members m on m.tenant_id = p.tenant_id and m.id = p.updated_by
+		where p.environment = $1
+		union all
+		select v.version, false, v.removed, cm.display_name, v.created_at, rm.display_name, v.replaced_at, v.mode, v.rules, v.override_enabled, v.override_hours
+		from gate_policy_versions v
+		left join members cm on cm.tenant_id = v.tenant_id and cm.id = v.created_by
+		left join members rm on rm.tenant_id = v.tenant_id and rm.id = v.replaced_by
+		where v.environment = $1
+		order by 1 desc`, env)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[GatePolicyVersion])
 }

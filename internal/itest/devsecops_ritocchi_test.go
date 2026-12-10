@@ -117,7 +117,7 @@ func TestDevsecopsRitocchi(t *testing.T) {
 		// quale delle due conta poco qui, conta che i motivi arrivino tradotti.
 		m1, _ := obj(r[1])["message"].(string)
 		if len(r) != 2 || obj(r[0])["label"] != "Vulnerabilities" || !strings.HasPrefix(obj(r[0])["message"].(string), "No vulnerability report for ") ||
-			obj(r[1])["label"] != "Approved change" || !(strings.HasPrefix(m1, "No change given") || strings.HasPrefix(m1, "Change ")) {
+			obj(r[1])["label"] != "Authorized change" || !(strings.HasPrefix(m1, "No change given") || strings.HasPrefix(m1, "Change ")) {
 			t.Fatalf("motivi in inglese: %s", jsonString(where))
 		}
 	}

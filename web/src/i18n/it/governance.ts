@@ -512,7 +512,7 @@ export default {
   "governance.dora.un_rilascio_in_produzione_e": "Un rilascio in produzione è fallito se, entro la finestra, nasce un incidente sull'applicazione, si torna alla versione precedente, o segue un rilascio con una di queste parole nella versione, nel titolo del change o nella pull request. Il rilascio con stato «fallito» o «annullato» conta sempre.",
   "governance.dora.un_valore_e_a_un": "Un valore è a un livello se raggiunge la soglia. La frequenza sale (da 7 a settimana in su è elite); per le altre il valore deve restare sotto la soglia. Sotto «medio» il livello è basso. Il livello complessivo è la media dei quattro, per difetto.",
   "governance.gateapi.analisi_statica_della_sicurezza": "Analisi statica della sicurezza",
-  "governance.gateapi.change_approvato": "Change approvato",
+  "governance.gateapi.change_approvato": "Change autorizzato",
   "governance.gateapi.condizione_libera": "Condizione libera",
   "governance.gateapi.test_di_sicurezza": "Test di sicurezza",
   "governance.gateapi.test_di_sicurezza_aiuto": "Per l'applicazione c'è un test di sicurezza concluso, abbastanza recente e senza rilievi gravi aperti.",

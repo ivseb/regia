@@ -9,6 +9,8 @@ import { pannelliApi, type Componente, type Rilascio } from "../../pannelliApi";
 import { releaseName } from "../../releaseNotes";
 import { ErrorNote, Loading } from "../../ui";
 import { BottonePianifica } from "./BottonePianifica";
+import { GateDelRilascio, bloccato, useGateRilascio } from "../GateRilascio";
+import type { ReleaseGate } from "../../gateApi";
 import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parti";
 
 const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
@@ -135,7 +137,13 @@ function Certificato({ g }: { g: Rilascio }) {
   );
 }
 
-function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: boolean; canPlan: boolean }) {
+/** Le risposte del gate che riguardano le versioni di questo rilascio. */
+function gateDi(g: Rilascio, all: ReleaseGate[] | undefined): ReleaseGate[] {
+  const mine = new Set(g.components.filter((c) => c.application_ref).map((c) => `${c.application_ref!.toLowerCase()}|${c.to.toLowerCase()}`));
+  return (all ?? []).filter((x) => mine.has(`${x.application.key.toLowerCase()}|${x.version.toLowerCase()}`) || (x.application.code && mine.has(`${x.application.code.toLowerCase()}|${x.version.toLowerCase()}`)));
+}
+
+function CorpoRilascio({ g, canCertify, canPlan, gates, canConfigure }: { g: Rilascio; canCertify: boolean; canPlan: boolean; gates: ReleaseGate[]; canConfigure: boolean }) {
   const fuori = g.assets.flatMap((a) => a.excluded);
   const daCertificare = canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
   const stato = statoDi(g);
@@ -143,6 +151,7 @@ function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: bo
   return (
     <div className="flex flex-col gap-5 pt-4 pb-7">
       <p className={`m-0 text-[17px] font-semibold ${stato.tono === "ok" ? "text-ok" : ""}`} data-testid="stato-rilascio">{stato.testo}</p>
+      <GateDelRilascio gates={gates} canConfigure={canConfigure} showApp={g.components.length > 1} />
       {att.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 border-l-2 border-flag pl-3 text-flag" data-testid="rilascio-attenzione">
           {att.map((a) => <li key={a}>{a}</li>)}
@@ -241,6 +250,13 @@ function CorpoRilascio({ g, canCertify, canPlan }: { g: Rilascio; canCertify: bo
 export function RilasciPannello({ aperto }: { aperto?: string }) {
   const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci() });
   const d = q.data;
+  // Che cosa dice il gate di produzione di ogni versione (una sola chiamata per tutto il pannello).
+  const gate = useGateRilascio(
+    (d?.groups ?? []).flatMap((g) =>
+      g.components.filter((c) => c.application_ref).map((c) => ({ application: c.application_ref!, version: c.to, change: g.change || undefined, environment: c.installed[0] ?? c.waiting[0] ?? undefined, installed: c.installed.length > 0 })),
+    ),
+    !!d,
+  );
   return (
     <Pannello rilasci title={tr("pannelli.rilasci")} testid="pannello-rilasci" actions={d && <BottonePianifica canPlan={d.can_plan} />}>
       <p className="m-0 max-w-[72ch] text-[16px] text-muted">{tr("pannelli.ril.intro")}</p>
@@ -254,12 +270,14 @@ export function RilasciPannello({ aperto }: { aperto?: string }) {
               <details key={g.key} className="border-b border-rule" open={aperto ? aperto === g.key : i === 0} data-testid="rilascio">
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
                   <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
-                  <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, <b className={statoDi(g).tono === "ok" ? "text-ok" : "text-fg"}>{statoDi(g).breve}</b></span>
+                  <span className="text-muted">{g.expected.length > 0 ? tr("pannelli.ril.pronti_su", pronti(g)) : tr("pannelli.ril.componenti", { count: g.components.length })}, <b className={statoDi(g).tono === "ok" ? "text-ok" : "text-fg"}>{statoDi(g).breve}</b>
+                    {bloccato(gateDi(g, gate.data?.items)) && <>, <b className="text-flag" data-testid="rilascio-bloccato-gate">{tr("rilasci.gate.tag")}</b></>}
+                  </span>
                   <span className="md:ml-auto">
                     {g.change ? <>{tr("pannelli.ril.change")} <Mono>{g.change}</Mono>{g.provisional && <b className="ml-1.5 text-flag">{tr("pannelli.ril.provvisorio")}</b>}</> : <span className="text-muted">{tr("pannelli.ril.senza_change")}</span>}
                   </span>
                 </summary>
-                <CorpoRilascio g={g} canCertify={d.can_certify} canPlan={d.can_plan} />
+                <CorpoRilascio g={g} canCertify={d.can_certify} canPlan={d.can_plan} gates={gateDi(g, gate.data?.items)} canConfigure={!!gate.data?.can_configure} />
               </details>
             ))}
             {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("pannelli.troncato")}</p>}

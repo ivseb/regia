@@ -85,6 +85,10 @@ type OverrideRef struct {
 	Status    string     `json:"status"`
 	Reason    string     `json:"reason"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Chi l'ha chiesto, chi l'ha approvato e quando: «chi ha accettato di andare avanti».
+	RequestedBy string     `json:"requested_by,omitempty"`
+	ApprovedBy  []string   `json:"approved_by,omitempty"`
+	DecidedAt   *time.Time `json:"decided_at,omitempty"`
 }
 
 func (s *Service) link(path string) string {
@@ -320,7 +324,7 @@ func RuleLabel(kind string) string {
 	case RuleVulnerabilities:
 		return "Vulnerabilità"
 	case RuleChangeApproved:
-		return "Change approvato"
+		return "Change autorizzato"
 	case RuleWindow:
 		return "Finestra di rilascio"
 	case RuleChecks:

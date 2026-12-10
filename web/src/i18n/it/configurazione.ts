@@ -1319,7 +1319,7 @@ export default {
   "configurazione.gate.noControlsYet": "Non ci sono ancora controlli di conformità. {link}, poi tornano qui.",
   "configurazione.gate.rule.requirements": "Requisiti di progetto",
   "configurazione.gate.rule.vulnerabilities": "Vulnerabilità",
-  "configurazione.gate.rule.change_approved": "Change approvato",
+  "configurazione.gate.rule.change_approved": "Change autorizzato",
   "configurazione.gate.rule.window": "Finestra di rilascio",
   "configurazione.gate.rule.checks": "Controlli della pipeline",
   "configurazione.gate.rule.condition": "Condizione libera",

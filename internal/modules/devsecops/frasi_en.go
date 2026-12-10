@@ -14,7 +14,7 @@ func init() {
 		// Nomi delle regole
 		{"Requisiti di progetto", "Project requirements"},
 		{"Vulnerabilità", "Vulnerabilities"},
-		{"Change approvato", "Approved change"},
+		{"Change autorizzato", "Authorized change"},
 		{"Finestra di rilascio", "Release window"},
 		{"Controlli della pipeline", "Pipeline checks"},
 		{"Test del change", "Tests of the change"},

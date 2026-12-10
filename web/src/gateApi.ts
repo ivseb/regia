@@ -162,7 +162,7 @@ export type DecisionView = {
   override_by?: string[];
   override_max_hours?: number;
   override?: OverrideView;
-  /** Azioni nella riga del motivo «Change approvato»: collegare il change a una richiesta, pianificare il rilascio. */
+  /** Azioni nella riga del motivo «Change autorizzato»: collegare il change a una richiesta, pianificare il rilascio. */
   can_link_change?: boolean;
   can_plan?: boolean;
   /** Il rilascio della pipeline con questo servizio, ambiente e versione, se c'è. */
@@ -219,6 +219,42 @@ export type GateConfig = {
   facts: Record<string, FactInfo[]>;
   samples: Record<string, string>;
   can_edit: boolean;
+  /** Per ambiente (nome in minuscolo), le applicazioni con un'installazione in esercizio. */
+  apps_by_env?: Record<string, string[]>;
+};
+
+/** Una versione delle regole di un ambiente (storico, «Torna a questa»). */
+export type GatePolicyVersion = {
+  version: number;
+  current: boolean;
+  /** La versione è finita perché le regole dell'ambiente sono state tolte. */
+  removed: boolean;
+  by: string | null;
+  at: string | null;
+  replaced_by: string | null;
+  replaced_at: string | null;
+  mode: GatePolicy["mode"];
+  rules: GateRule[];
+  override_enabled: boolean;
+  override_hours: number;
+};
+
+/** Una versione di cui si chiede lo stato del gate di produzione (pagine «Rilasci»). */
+export type ReleaseGateItem = { application: string; version: string; change?: string; environment?: string; installed?: boolean };
+/** Come si è andati avanti senza il via libera pieno: un override, il gate in avviso, la pipeline che non ha atteso. */
+export type GateAccepted = { how: "override" | "warn" | "ignored" | "no_decision"; by?: string; approved_by?: string[]; at?: string; reason?: string };
+export type ReleaseGate = {
+  application: GateRef;
+  version: string;
+  environment: string;
+  result: GateResult;
+  blocked: boolean;
+  mode: string;
+  summary: string;
+  /** Solo i motivi che non passano. */
+  reasons: GateReason[];
+  accepted?: GateAccepted;
+  can_override?: boolean;
 };
 
 export type PreviewInput = {
@@ -248,9 +284,11 @@ export const gateApi = {
     return call<{ items: DecisionView[] }>("GET", `/devsecops/gate/decisions${s.size ? "?" + s : ""}`);
   },
   savePolicy: (env: string, p: Omit<GatePolicy, "environment">) => call<GatePolicy>("PUT", `/devsecops/gate/policies/${q(env)}`, p),
+  policyHistory: (env: string) => call<{ items: GatePolicyVersion[] }>("GET", `/devsecops/gate/policies/${q(env)}/history`),
   deletePolicy: (env: string) => call<void>("DELETE", `/devsecops/gate/policies/${q(env)}`),
   saveApprovers: (approvers: GateApprover[]) => call<{ approvers: GateApprover[] }>("PUT", "/devsecops/gate/approvers", { approvers }),
   saveEvidenceMap: (items: EvidenceMapItem[]) => call<EvidenceConfig>("PUT", "/devsecops/gate/evidence-map", { items }),
+  releaseGates: (items: ReleaseGateItem[]) => call<{ items: ReleaseGate[]; can_configure: boolean }>("POST", "/devsecops/gate/release", { items }),
   preview: (p: PreviewInput) => call<GateOutcome>("POST", "/devsecops/gate/preview", p),
   requestOverride: (decision: string, reason: string, hours?: number) =>
     call<OverrideView>("POST", "/devsecops/gate/overrides", { decision, reason, hours }),

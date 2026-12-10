@@ -1,0 +1,68 @@
+// Le versioni delle regole di un ambiente (verifica di usabilità, K14): chi le ha scritte e quando,
+// a parole (modalità, override, una riga per regola: mai JSON) e «Torna a questa», che porta le
+// regole nella modifica in corso: si controlla «Cosa cambia» e si pubblica, come per «Chi approva».
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { gateApi, type GatePolicyVersion } from "../gateApi";
+import { ErrorNote, Loading } from "../ui";
+import { fmtDateTime } from "../i18n/format";
+import { useT } from "../i18n/react";
+import { modeName, ruleLine, ruleName } from "./gateConfigModel";
+
+export function StoricoVersioni({ env, canRestore, onRestore }: { env: string; canRestore: boolean; onRestore: (v: GatePolicyVersion) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const h = useQuery({ queryKey: ["gate-policy-history", env], queryFn: () => gateApi.policyHistory(env), enabled: open });
+  const who = (n: string | null) => n ?? t("chi.approva.qualcuno");
+  return (
+    <details className="text-[12.5px]" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="gate-storico">
+      <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">{t("configurazione.gatevers.titolo")}</summary>
+      {h.isPending && open && <Loading className="mt-1 text-muted" rows={2} />}
+      <ErrorNote error={h.error} />
+      {h.data && h.data.items.length <= 1 && h.data.items[0]?.current && <p className="m-0 mt-1 text-muted">{t("configurazione.gatevers.vuoto")}</p>}
+      {h.data && (
+        <ol className="m-0 mt-1 flex list-none flex-col gap-2.5 p-0">
+          {h.data.items.map((v) => (
+            <li key={v.version} className="flex min-w-0 flex-col gap-0.5 border-b border-hair pb-2 last:border-b-0">
+              <span className="flex flex-wrap gap-x-2">
+                <span className="font-semibold">{t("chi.approva.versione", { n: v.version })}</span>
+                {v.current && <span className="text-ok">{t("chi.approva.inVigore")}</span>}
+                <span className="text-muted">{v.at ? t("chi.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) }) : t("chi.approva.iniziale")}</span>
+                {v.replaced_at && !v.removed && <span className="text-muted">{t("chi.approva.sostituitaDa", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}</span>}
+                {v.removed && v.replaced_at && <span className="text-flag">{t("configurazione.gatevers.tolta", { who: who(v.replaced_by), when: fmtDateTime(v.replaced_at) })}</span>}
+                {canRestore && !v.current && (
+                  <button type="button" className="inline-flex min-h-11 items-center text-accent underline md:min-h-0" onClick={() => onRestore(v)} data-testid={`gate-torna-v${v.version}`}>
+                    {t("configurazione.gatevers.tornaQuesta")}
+                  </button>
+                )}
+              </span>
+              <Riepilogo v={v} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
+
+/** Le regole di una versione a parole: modalità, override e una riga per regola. */
+function Riepilogo({ v }: { v: GatePolicyVersion }) {
+  const t = useT();
+  return (
+    <div className="flex min-w-0 flex-col text-muted">
+      <span>
+        {t("configurazione.gatevers.modoRiga", { mode: modeName(v.mode).toLowerCase() })} ·{" "}
+        {t("configurazione.gatevers.override", { stato: v.override_enabled ? t("configurazione.gatevers.overrideOn", { count: v.override_hours }) : t("configurazione.gatevers.overrideOff") })}
+      </span>
+      {v.mode !== "off" && (v.rules.length === 0 ? (
+        <span>{t("configurazione.gatevers.nessunaRegola")}</span>
+      ) : (
+        v.rules.map((r, i) => (
+          <span key={r.id || i} className="[overflow-wrap:anywhere]">
+            <span className="text-fg">{ruleName(r)}</span>: {ruleLine(r)}
+          </span>
+        ))
+      ))}
+    </div>
+  );
+}
