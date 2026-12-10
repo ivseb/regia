@@ -154,7 +154,8 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	var overridden []string
 	if len(failed) > 0 {
 		if !o.Override || o.System || o.Rule || !ActsAsAdmin(actor) {
-			return nil, invalid("gate", "%s", strings.Join(failed, "; "))
+			// Il code lascia al client il testo per chi non è tecnico; il detail in italiano elenca i controlli per chi legge l'API.
+			return nil, InvalidParams("validation.transition_gate", "gate", nil, "%s", strings.Join(failed, "; "))
 		}
 		if comment == "" {
 			comment = ByAdminReasonOf(ctx)
