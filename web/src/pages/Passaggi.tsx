@@ -60,9 +60,16 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   const [comment, setComment] = useState("");
   // Conferma con nota facoltativa (rischio): la nota non è obbligatoria.
   const [note, setNote] = useState(false);
+  // Dopo un passaggio all'indietro resta scritto che è fatto e dove è andato: la pagina poi dice
+  // «Nessuna azione per te» e senza questa riga non si capisce se ha funzionato (verifica di usabilità, C14).
+  const [done, setDone] = useState<string | null>(null);
+  const request = detail.element.type === "business_request";
   const run = useMutation({
     mutationFn: (t: Passaggio & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
-    onSuccess: () => {
+    onSuccess: (_r, t) => {
+      setDone(t.forward === false && !t.force && !t.override
+        ? tr("passaggi.back.done", { label: t.label, phase: nm(t.to) }) + (request && comment.trim() ? " " + tr("passaggi.back.doneRequester") : "")
+        : null);
       setPending(null);
       setNote(false);
       setComment("");
@@ -71,15 +78,20 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   });
   const start = (t: Passaggio) => {
     setNote(false);
+    setDone(null);
     if (t.blocked.length > 0 && t.can_override) return setPending({ ...t, force: true, comment_required: true });
     if (needsConfirm(t) || t.comment_required) return setPending(t);
     if (detail.element.type === "risk") return setNote(true), setPending(t);
     run.mutate(t);
   };
-  if (list.length === 0 && others.length === 0) return null;
+  const doneNote = done && (
+    <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">{done}</p>
+  );
+  if (list.length === 0 && others.length === 0) return doneNote || null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
   return (
     <div className="flex flex-col gap-2">
+      {doneNote}
       <div className="flex flex-wrap items-start gap-2">
         {(primaryFirst(list) as Passaggio[]).map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;
@@ -209,7 +221,9 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
                   ? tr("ufficio.passaggio.reason", { label: pending.label })
                   : pending.override
                     ? tr("passaggi.override.reason", { label: pending.label })
-                    : tr("lavoro.elementsections.reasonFor", { label: pending.label })}
+                    : request && pending.forward === false
+                      ? tr("passaggi.back.reasonRequester", { label: pending.label })
+                      : tr("lavoro.elementsections.reasonFor", { label: pending.label })}
               </span>
               <textarea className="field min-h-20" required value={comment} onChange={(e) => setComment(e.target.value)} />
             </label>

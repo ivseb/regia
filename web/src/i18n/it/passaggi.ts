@@ -10,5 +10,8 @@ export default {
   "passaggi.override.reason": "Perché forzi «{label}» (resta nella storia)",
   "passaggi.reserved.line": "spetta a {roles}.",
   "passaggi.undo": "Se è un errore, il responsabile può tornare indietro con «Correggi la fase», dal menu «Altro».",
+  "passaggi.back.done": "Fatto: «{label}», ora è in «{phase}».",
+  "passaggi.back.doneRequester": "Chi ha chiesto la ritrova nel portale con la tua motivazione.",
+  "passaggi.back.reasonRequester": "Motivazione per «{label}»: la leggerà chi ha chiesto",
   "passaggi.go": "Conferma «{label}»",
 } satisfies Source;
