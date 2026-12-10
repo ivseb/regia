@@ -59,6 +59,7 @@ export function MyWork() {
             <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
             {t("lavoro.mywork.showDone")}
           </label>
+          {workIds.length > 0 && <span className="text-[12.5px] text-muted">{t("lavoro.mywork.selectHint")}</span>}
         </p>
         <ErrorNote error={mine.error} />
         {groups
@@ -83,7 +84,10 @@ export function MyWork() {
                         <Link to="/e/$key" params={{ key: it.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
                           {it.key}
                         </Link>
-                        <span className="min-w-0 flex-[1_1_240px] break-words"><ElementTitle type={it.type} title={it.title} /></span>
+                        {/* Il titolo apre l'elemento, come la chiave (verifica di usabilità L17). */}
+                        <Link to="/e/$key" params={{ key: it.key }} className="min-w-0 flex-[1_1_240px] break-words text-fg no-underline hover:underline">
+                          <ElementTitle type={it.type} title={it.title} />
+                        </Link>
                         {it.tags && it.tags.length > 0 && <TagChips tags={it.tags} />}
                         <span className="flex shrink-0 items-center gap-2.5 text-[12px] text-muted">
                           {it.priority && (
