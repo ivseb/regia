@@ -100,6 +100,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   // La Panoramica mostra il cancello in attesa nel semaforo; le fasi con i cancelli e chi decide stanno nel Piano.
   await page.goto(`/e/${pk}?scheda=panoramica`);
   await expect(page.getByTestId("semaforo-cancelli")).toContainText(`Cancello «${fase.name}» in attesa di approvazione`);
+  await expect(page.getByTestId("semaforo-cancelli")).toContainText("decide Marta Ferri");
   await page.goto(`/e/${pk}?scheda=piano`);
   const blocco = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(blocco.getByRole("listitem", { name: fase.name })).toContainText("In approvazione: decide Marta Ferri.");

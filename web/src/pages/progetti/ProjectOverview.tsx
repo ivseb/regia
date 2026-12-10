@@ -82,7 +82,15 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
             </button>
           }
         />
-      ) : (
+      ) : null}
+      {/* Col piano ancora vuoto restano in vista la fase in corso e i cancelli in attesa: prima stavano in «Fasi». */}
+      {empty && (
+        <>
+          <GatesWaiting data={q.data} />
+          <CurrentPhase data={q.data} onTab={onTab} />
+        </>
+      )}
+      {empty ? null : (
         <>
           <Head data={q.data} refKey={refKey} />
           {/* Terza ondata: ciò che non torna (G28), scadenza (G27) e richieste collegate (F4). */}
@@ -336,18 +344,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
             )}
           </ul>
         )}
-        {waitingGates.length > 0 && (
-          <ul className="m-0 list-none p-0 text-[13px]" data-testid="semaforo-cancelli">
-            {waitingGates.map((p) => (
-              <li key={p.id}>
-                {p.gate_since && daysSince(p.gate_since) > 0
-                  ? t("progetti.overview.gateWaiting", { phase: p.name, count: daysSince(p.gate_since) })
-                  : t("progetti.overview.gateWaitingToday", { phase: p.name })}
-                {p.gate_deciders && p.gate_deciders.length > 0 ? ` · ${t("progetti.overview.gateDecides", { names: p.gate_deciders.join(", ") })}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
+        <GatesWaiting data={data} />
         <ReportNote refKey={refKey} signal={n.signal} />
       </div>
       {/* Budget non approvato (verifica di usabilità, N2): subito dopo lo stato, prima dei numeri. */}
@@ -462,6 +459,25 @@ function Details({ title, count, testId, children }: { title: string; count: num
 }
 
 /** La fase in corso in una riga (le fasi con i cancelli stanno nella scheda «Piano»). */
+/** I cancelli di fase in attesa di approvazione, con da quanto e chi decide (L2): nel semaforo, e da soli col piano vuoto. */
+function GatesWaiting({ data }: { data: Overview }) {
+  const t = useT();
+  const waitingGates = data.phases.filter((p) => p.gate_enabled && p.gate_status === "pending");
+  if (waitingGates.length === 0) return null;
+  return (
+    <ul className="m-0 list-none p-0 text-[13px]" data-testid="semaforo-cancelli">
+      {waitingGates.map((p) => (
+        <li key={p.id}>
+          {p.gate_since && daysSince(p.gate_since) > 0
+            ? t("progetti.overview.gateWaiting", { phase: p.name, count: daysSince(p.gate_since) })
+            : t("progetti.overview.gateWaitingToday", { phase: p.name })}
+          {p.gate_deciders && p.gate_deciders.length > 0 ? ` · ${t("progetti.overview.gateDecides", { names: p.gate_deciders.join(", ") })}` : ""}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function CurrentPhase({ data, onTab }: { data: Overview; onTab: (t: TabKey) => void }) {
   const t = useT();
   const phases = [...data.phases].sort((a, b) => a.ordinal - b.ordinal);
