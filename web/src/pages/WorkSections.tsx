@@ -43,7 +43,7 @@ export function WorkSidebar({ detail, narrow }: { detail: ElementDetail; narrow:
   if (!["business_request", "impact"].includes(el.type) && !workTypes.isWork(el.type) && !planItem) return null;
   return (
     <>
-      {!planItem && <DeliveryBlock refKey={key} detail={detail} open={!narrow} />}
+      {!planItem && <DeliveryBlock refKey={key} detail={detail} open={!["business_request", "impact"].includes(el.type) && !narrow} />}
       {(workTypes.isWork(el.type) || planItem) && <TimeBlock refKey={key} open={!narrow} />}
     </>
   );

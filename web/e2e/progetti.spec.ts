@@ -74,7 +74,8 @@ test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {
   await page.getByRole("button", { name: "Crea il progetto" }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
   await expect(page.getByText("Il piano non ha ancora voci")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Fasi" })).toBeVisible();
+  // Le fasi stanno nel Piano: in Panoramica solo quella in corso, in una riga.
+  await expect(page.getByTestId("fase-corrente")).toBeVisible();
 
   await page.goto("/progetti");
   await expect(page.getByRole("table", { name: "Progetti" }).getByText(title)).toBeVisible();

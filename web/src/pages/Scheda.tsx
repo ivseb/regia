@@ -19,6 +19,7 @@ import { RemedyButton, announceRemedy, remedyLabel, remedyTab } from "./Rimedio"
 import { BudgetCheckBlock, DecisionNumbers } from "./SchedaBudget";
 import { CondizioniAperte } from "./comitati/CondizioniAperte";
 import { sentence, withoutBlocked } from "./blocco";
+import { Piega } from "./Piega";
 
 // «È nato il progetto»: il modulo dei progetti si carica a parte.
 const RequestProjectBorn = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBorn })));
@@ -45,6 +46,16 @@ function Block({ title, aside, attention, children }: { title: string; aside?: R
       </SectionTitle>
       {children}
     </section>
+  );
+}
+
+/** «I numeri per decidere»: in vista quando c'è una decisione da prendere, altrimenti chiuso con il titolo. */
+function NumbersBlock({ title, inView, children }: { title: string; inView: boolean; children: ReactNode }) {
+  if (inView) return <Block title={title}>{children}</Block>;
+  return (
+    <Piega title={title} testId="numeri-per-decidere">
+      {children}
+    </Piega>
   );
 }
 
@@ -213,7 +224,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
         />
       </Block>
 
-      <Block title={t("scheda.req.numbers")}>
+      <NumbersBlock title={t("scheda.req.numbers")} inView={!!decision}>
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
           <Stat label={t("scheda.req.score")} value={s.score?.value != null ? fmtNumber(s.score.value, { maximumFractionDigits: 1 }) : t("scheda.req.scoreNone")} tone={s.score?.value == null ? "flag" : undefined}>
             {s.score?.version != null && <span>{t("scheda.req.scoreVersion", { version: s.score.version })}</span>}
@@ -279,7 +290,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
             )}
           </div>
         )}
-      </Block>
+      </NumbersBlock>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         {s.reviews && !noReviews && (

@@ -6,7 +6,7 @@
 // il work package del fornitore dice di sceglierlo; il richiedente legge le notifiche a modo suo; sotto i
 // commenti un aiuto comprensibile; il team lead dei dati demo scrive i commenti.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { advance, apiAs, call, login, newRequest, scegli, uniq } from "./fixtures";
+import { advance, apiAs, apriSezione, call, login, newRequest, scegli, uniq } from "./fixtures";
 
 type Notif = { kind: string; element_key: string; payload: Record<string, unknown> };
 
@@ -19,7 +19,8 @@ test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si le
 
   await login(page, "dm");
   await page.goto(`/e/${key}`);
-  // Le regole che scattano stanno chiuse (C35): si aprono dal titolo.
+  // Le regole che scattano stanno chiuse (C35), dentro «Cosa succede dopo» chiuso: si aprono dal titolo.
+  await apriSezione(page, "Cosa succede dopo");
   const regole = page.getByTestId("regole-che-scattano").first();
   await expect(regole).not.toHaveAttribute("open", "");
   await regole.locator("summary").first().click();

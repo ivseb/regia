@@ -13,7 +13,7 @@ import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./InAttesa";
-import { AddPhase, GateLine, PhaseMenu, daysSince, gateBefore } from "./PhaseControls";
+import { daysSince } from "./PhaseControls";
 import { useMe } from "../../shell";
 import { RAG_LABEL, reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
@@ -66,6 +66,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     emptyBlocks.roles && t("progetti.overview.roles"),
     emptyBlocks.byMode && t("progetti.overview.byMode"),
   ].filter(Boolean) as string[];
+  // Quante cose contiene «Altri dettagli»: programma, numero di spesa, budget, scadenza e richieste, status report, modi di consegna.
+  const moreCount = (q.data.project.program ? 1 : 0) + 1 + (n.budget_visible ? 1 : 0) + 2 + 1 + (emptyBlocks.byMode ? 0 : 1);
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
@@ -84,8 +86,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
         <>
           <Head data={q.data} refKey={refKey} />
           {/* Terza ondata: ciò che non torna (G28), scadenza (G27) e richieste collegate (F4). */}
-          <ProjectFrame data={q.data} refKey={refKey} />
-          {n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
+          <ProjectFrame data={q.data} refKey={refKey} part="alert" />
           <div className="grid gap-7 md:grid-cols-2">
             {!emptyBlocks.late && (
               <Block title={t("progetti.overview.late")}>
@@ -180,7 +181,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
             {!emptyBlocks.risks && <Block title={t("progetti.overview.risks")}>
               <ul className="m-0 list-none p-0">{n.risks.map((r) => <li key={r.id} className="border-b border-hair py-1"><ItemLink itemKey={r.key} title={r.title} /></li>)}</ul>
             </Block>}
-            {!emptyBlocks.roles && (
+            {/* Se il semaforo li nomina già (con «Assegna») non si ripetono qui. */}
+            {!emptyBlocks.roles && !n.reasons.includes("missing_roles") && (
               <Block title={t("progetti.overview.roles")}>
                 <ul className="m-0 list-none p-0">
                   {n.missing_roles.map((r) => (
@@ -192,27 +194,6 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                 </ul>
               </Block>
             )}
-            <ReportsBlock refKey={refKey} onTab={onTab} />
-            {!emptyBlocks.byMode && <Block title={t("progetti.overview.byMode")}>
-              {(
-                <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                  {n.by_mode.map((m) => (
-                    <li key={m.mode} className="flex flex-col gap-1">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-semibold">{t(`progetti.common.mode.${m.mode}`)}</span>
-                        <span className="tabular text-[12.5px] text-muted">
-                          {t("progetti.overview.byModeCount", { count: m.count })} · {Math.round(m.progress)}%
-                        </span>
-                      </div>
-                      <ProgressBar percent={m.progress} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
-                {t("progetti.overview.openWp")}
-              </button>
-            </Block>}
           </div>
           {emptyNames.length > 0 && (
             <p className="m-0 border-t border-hair pt-3 text-[12.5px] text-muted" data-testid="riquadri-vuoti">
@@ -222,66 +203,39 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
         </>
       )}
       {empty && <ProjectFrame data={q.data} refKey={refKey} />}
-      <Block title={t("progetti.overview.phases")}>
-        <OverviewPhases data={q.data} refKey={refKey} />
-      </Block>
-      {/* «Richiesta e budget»: azioni e storia del ritorno alla richiesta, in fondo perché servono di rado. */}
-      <RitornoRichiesta refKey={refKey} part="resto" />
+      {/* Le fasi stanno nella scheda «Piano»: qui solo quella in corso, in una riga. */}
+      <CurrentPhase data={q.data} onTab={onTab} />
+      {/* Il resto, chiuso: serve di rado o sta già in una scheda. */}
+      <Details title={t("progetti.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
+        <ProgramRow data={q.data} refKey={refKey} />
+        {!empty && <HeadMore data={q.data} />}
+        {!empty && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
+        {!empty && <ProjectFrame data={q.data} refKey={refKey} part="rest" />}
+        {!empty && <ReportsBlock refKey={refKey} onTab={onTab} />}
+        {!empty && !emptyBlocks.byMode && (
+          <Block title={t("progetti.overview.byMode")}>
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+              {n.by_mode.map((m) => (
+                <li key={m.mode} className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-semibold">{t(`progetti.common.mode.${m.mode}`)}</span>
+                    <span className="tabular text-[12.5px] text-muted">
+                      {t("progetti.overview.byModeCount", { count: m.count })} · {Math.round(m.progress)}%
+                    </span>
+                  </div>
+                  <ProgressBar percent={m.progress} />
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
+              {t("progetti.overview.openWp")}
+            </button>
+          </Block>
+        )}
+        {/* «Richiesta e budget» e «Altre azioni»: azioni e storia del ritorno alla richiesta. */}
+        <RitornoRichiesta refKey={refKey} part="resto" />
+      </Details>
     </div>
-  );
-}
-
-/** Blocco «Fasi»: date, avanzamento e cancello di ogni fase; chi pianifica ha il menu di ogni fase e «+ Fase». */
-function OverviewPhases({ data, refKey }: { data: Overview; refKey: string }) {
-  const t = useT();
-  const qc = useQueryClient();
-  const [err, setErr] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const phases = [...data.phases].sort((a, b) => a.ordinal - b.ordinal);
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await fn();
-    } catch (e) {
-      setErr(e);
-    } finally {
-      await qc.invalidateQueries({ queryKey: projectKeys.overview(refKey) });
-      qc.invalidateQueries({ queryKey: projectKeys.plan(refKey) });
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      {phases.length === 0 ? (
-        <None text={t("progetti.overview.phasesNone")} />
-      ) : (
-        <ul className="m-0 list-none p-0">
-          {phases.map((p) => (
-            <li key={p.id} aria-label={p.name} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
-              <span className="font-semibold">{p.name}</span>
-              <span className="tabular col-start-2 row-start-1 text-right text-[12.5px] text-muted md:col-start-3">
-                {p.start && p.end ? `${date(p.start)} – ${date(p.end)}` : t("progetti.common.none")}
-              </span>
-              <div className="col-span-2 flex items-center gap-3 md:col-span-1 md:col-start-2 md:row-start-1">
-                <ProgressBar percent={p.progress} />
-                <span className="tabular w-10 shrink-0 text-right text-[12.5px]">{Math.round(p.progress)}%</span>
-              </div>
-              {(p.gate_enabled || data.can_edit) && (
-                <div className="col-span-2 flex flex-wrap items-start gap-x-4 gap-y-2 md:col-span-3">
-                  <span className="min-w-0 flex-1 basis-64">
-                    <GateLine phase={p} canEdit={data.can_edit} run={run} busy={busy} after={gateBefore(phases, p)?.name} />
-                  </span>
-                  {data.can_edit && <PhaseMenu phase={p} phases={phases} run={run} busy={busy} />}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <ErrorNote error={err} />
-      {data.can_edit && <AddPhase refKey={refKey} run={run} busy={busy} />}
-    </>
   );
 }
 
@@ -406,8 +360,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
           </Link>
         </p>
       )}
-      <ProgramRow data={data} refKey={refKey} />
-      <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t("progetti.overview.progress")}>
           <span className="tabular text-[24px] font-bold leading-none">{Math.round(n.progress)}%</span>
           <ProgressBar percent={n.progress} className="mt-1" />
@@ -451,20 +404,6 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
             </span>
           )}
         </Stat>
-        <Stat label={t("progetti.overview.budget")}>
-          {b ? (
-            <>
-              <span className="tabular text-[18px] font-semibold">{euro(b.spent_cents)}</span>
-              <span className="text-[12.5px] text-muted">
-                {b.approved_cents != null ? t("progetti.overview.budgetOf", { approved: euro(b.approved_cents) }) : t("progetti.overview.budgetNoApproved")}
-              </span>
-              {b.approved_cents != null && b.approved_cents > 0 && <ProgressBar percent={(b.spent_cents / b.approved_cents) * 100} />}
-              {b.committed_cents > 0 && <span className="tabular text-[12.5px] text-muted">{t("progetti.overview.budgetCommitted", { amount: euro(b.committed_cents) })}</span>}
-            </>
-          ) : (
-            <span className="text-muted">{t("progetti.overview.budgetNone")}</span>
-          )}
-        </Stat>
         <Stat label={t("progetti.overview.margin")}>
           {n.margin_days != null ? (
             <>
@@ -479,6 +418,64 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
         </Stat>
       </dl>
     </section>
+  );
+}
+
+/** Il numero di spesa della testata (Budget), in «Altri dettagli». */
+function HeadMore({ data }: { data: Overview }) {
+  const t = useT();
+  const b = data.numbers.budget;
+  return (
+    <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label={t("progetti.overview.budget")}>
+          {b ? (
+            <>
+              <span className="tabular text-[18px] font-semibold">{euro(b.spent_cents)}</span>
+              <span className="text-[12.5px] text-muted">
+                {b.approved_cents != null ? t("progetti.overview.budgetOf", { approved: euro(b.approved_cents) }) : t("progetti.overview.budgetNoApproved")}
+              </span>
+              {b.approved_cents != null && b.approved_cents > 0 && <ProgressBar percent={(b.spent_cents / b.approved_cents) * 100} />}
+              {b.committed_cents > 0 && <span className="tabular text-[12.5px] text-muted">{t("progetti.overview.budgetCommitted", { amount: euro(b.committed_cents) })}</span>}
+            </>
+          ) : (
+            <span className="text-muted">{t("progetti.overview.budgetNone")}</span>
+          )}
+        </Stat>
+    </dl>
+  );
+}
+
+/** Gruppo chiuso con titolo e conteggio; una volta aperto dall'utente resta aperto. */
+function Details({ title, count, testId, children }: { title: string; count: number; testId: string; children: ReactNode }) {
+  return (
+    <details className="group flex flex-col" data-testid={testId}>
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 md:min-h-0 [&::-webkit-details-marker]:hidden">
+        <span className="label m-0">
+          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
+          {title}
+        </span>
+        <span className="font-mono text-[11.5px] text-muted tabular">{count || ""}</span>
+      </summary>
+      <div className="flex flex-col gap-7 pt-4">{children}</div>
+    </details>
+  );
+}
+
+/** La fase in corso in una riga (le fasi con i cancelli stanno nella scheda «Piano»). */
+function CurrentPhase({ data, onTab }: { data: Overview; onTab: (t: TabKey) => void }) {
+  const t = useT();
+  const phases = [...data.phases].sort((a, b) => a.ordinal - b.ordinal);
+  if (phases.length === 0) return null;
+  const cur = phases.find((p) => p.progress < 100) ?? phases[phases.length - 1];
+  return (
+    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]" data-testid="fase-corrente">
+      <span className="label text-muted">{t("progetti.overview.currentPhase")}</span>
+      <span className="font-semibold">{cur.name}</span>
+      <span className="tabular text-muted">{Math.round(cur.progress)}%</span>
+      <button type="button" className="text-accent underline" onClick={() => onTab("piano")}>
+        {t("progetti.overview.phasesInPlan", { count: phases.length })}
+      </button>
+    </p>
   );
 }
 

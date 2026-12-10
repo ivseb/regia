@@ -3,7 +3,7 @@
 import { test, expect } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { call, login, uniq } from "./fixtures";
+import { apriSezione, call, login, uniq } from "./fixtures";
 
 const TOKEN = "gitea-token-e2e-0123456789";
 
@@ -74,6 +74,7 @@ test("la scheda mostra i commit che citano la chiave", async ({ page }) => {
     await page.goto(`/e/${key}`);
     const blocco = page.getByTestId("sezione-codice");
     await expect(blocco).toBeVisible();
+    await apriSezione(page, "Codice");
     await expect(blocco.locator("summary")).toContainText("Codice");
     await expect(blocco.getByText(`${key} corregge il totale dell'ordine`)).toBeVisible();
     await expect(blocco.getByText("Ana Rossi", { exact: false })).toBeVisible();

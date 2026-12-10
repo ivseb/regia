@@ -65,8 +65,9 @@ export default {
   "progetti.overview.roles": "Missing required roles",
   "progetti.overview.byMode": "Progress by delivery mode",
   "progetti.overview.byModeCount": { one: "{count} work package", other: "{count} work packages" },
-  "progetti.overview.phases": "Phases",
-  "progetti.overview.phasesNone": "The project has no phases.",
+  "progetti.overview.more": "More details",
+  "progetti.overview.currentPhase": "Current phase",
+  "progetti.overview.phasesInPlan": { one: "See the phase in the Plan", other: "See the {count} phases in the Plan" },
   "progetti.overview.openWp": "Open the work package table",
 
   "progetti.tables.loadError": "The table could not be loaded.",

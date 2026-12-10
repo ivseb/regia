@@ -4,7 +4,7 @@
 // questionario salva l'ultima risposta uscendo, i filtri dei registri restano con «indietro»,
 // l'eliminazione torna all'elenco di provenienza.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "./fixtures";
+import { apiAs, apriSezione, call, login, newRequest, scegli, uniq, valoreScelto } from "./fixtures";
 
 /** Passa alla scheda «Attività» dell'elemento e torna a quella di prima. */
 async function cambiaSchedaETorna(page: Page) {
@@ -112,6 +112,7 @@ test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando s
   await expect(sal.getByLabel("Nota (facoltativa)")).toHaveValue("Primo rilascio");
 
   await page.goto(`/e/${p.key}?scheda=panoramica`);
+  await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-scadenza");
   await box.getByLabel("Scadenza del progetto").fill("2033-01-15");
   await cambiaSchedaETorna(page);

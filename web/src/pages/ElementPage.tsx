@@ -38,6 +38,7 @@ import { IncidentBand } from "./IncidentBand";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
+import { roleKeys, ruoliApi } from "../ruoliApi";
 import { CriteriInVista, RegistraOre } from "./LavoroInVista";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile (verifica di usabilità, N1 e G14).
 import { PeopleRoles } from "./PeopleRoles";
@@ -1253,16 +1254,20 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   const key = el.key || el.id;
   const shown = (detail.custom_fields ?? []).filter((f) => f.visible).length;
   useFieldRemedy();
+  // Stessa chiave di PeopleRoles: la richiesta è una sola; serve solo il conteggio nel titolo.
+  const rolesQ = useQuery({ queryKey: roleKeys.of(key), queryFn: () => ruoliApi.roles(key) });
+  const holders = new Set((rolesQ.data?.roles ?? []).flatMap((s) => s.holders.map((h) => h.member_id ?? h.group_id ?? h.name))).size;
+  const count = (n: number) => <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>;
   return (
     <>
       <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
         <CustomFields detail={detail} compact={8} />
       </SideSection>
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
-      <SideSection title={t("lavoro.elementpage.peopleRoles")} open={!narrow}>
+      <SideSection title={t("lavoro.elementpage.peopleRoles")} open={false} aside={count(holders)}>
         <PeopleRoles detail={detail} />
       </SideSection>
-      <SideSection title={t("lavoro.elementpage.dates")} open={!narrow}>
+      <SideSection title={t("lavoro.elementpage.dates")} open={false}>
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
           {(
             [
@@ -1284,28 +1289,28 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
       </SideSection>
       {/* Riservatezza: «Chi la vede» (compare per le richieste e per ciò che è già riservato). */}
       {(el.type === "business_request" || detail.confidential?.on) && detail.confidential && (
-        <SideSection title={t("riservatezza.title")} open={!narrow || detail.confidential.on}>
+        <SideSection title={t("riservatezza.title")} open={false}>
           <ConfidentialSide detail={detail} />
         </SideSection>
       )}
       {/* Nel progetto i documenti stanno nella scheda «Documenti»: qui non si ripetono. */}
       <Links
         refKey={key}
-        open={!narrow}
+        open={false}
         hideDocs={el.type === "project"}
         onTab={onTab}
         tabs={el.type === "project" ? { deliverable: "documenti", ...(testingOn ? { requirement: "tracciabilita" as TabKey } : {}) } : undefined}
       />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>
-        <CodiceSection refKey={key} open={!narrow} />
+        <CodiceSection refKey={key} open={false} />
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
       <WorkSidebar detail={detail} narrow={narrow} />
-      {el.type !== "project" && <LinkedDocuments refKey={key} open={!narrow} />}
+      {el.type !== "project" && <LinkedDocuments refKey={key} open={false} />}
       <Watchers refKey={key} />
       {/* Wiki personale (AI, ondata 4): «aggiungi alla wiki», anche senza AI. */}
-      <SideSection title={t("ai.wiki.sideTitle")} open={!narrow}>
+      <SideSection title={t("ai.wiki.sideTitle")} open={false}>
         <Suspense fallback={null}>
           <WikiAdd element={key} />
         </Suspense>
@@ -1426,7 +1431,7 @@ function Watchers({ refKey }: { refKey: string }) {
   if (!st.data) return null;
   const { followers, following, auto } = st.data;
   return (
-    <SideSection title={t("lavoro.elementpage.watchers")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{followers || ""}</span>}>
+    <SideSection title={t("lavoro.elementpage.watchers")} open={false} aside={<span className="font-mono text-[11.5px] text-muted tabular">{followers || ""}</span>}>
       <p className="m-0 text-[12.5px] text-muted">
         {t("lavoro.elementpage.followers", { count: followers })}{" "}
         {following ? (auto ? t("lavoro.elementpage.followingAuto") : t("lavoro.elementpage.following")) : t("lavoro.elementpage.notFollowing")}

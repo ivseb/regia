@@ -139,6 +139,21 @@ export async function mostraTuttoPortale(page: Page) {
   }
 }
 
+/**
+ * Apre (se è chiusa) la sezione a tendina della scheda il cui titolo contiene `nome`: le sezioni della colonna
+ * laterale («Persone e ruoli», «Date», «Collegamenti»…), «Altri dettagli» della Panoramica del progetto e
+ * «Chi è coinvolto», «Il lavoro che ne nasce», «Cosa succede dopo», «I numeri per decidere» della richiesta.
+ * Idempotente. Restituisce la sezione (`details`).
+ */
+export async function apriSezione(page: Page, nome: string | RegExp) {
+  const sommario = page.locator("details > summary").filter({ hasText: nome }).first();
+  await expect(sommario).toBeVisible();
+  await sommario.evaluate((el) => {
+    (el.parentElement as HTMLDetailsElement).open = true;
+  });
+  return sommario.locator("xpath=..");
+}
+
 /** Nessuno scorrimento orizzontale della pagina. */
 export async function expectNoHorizontalScroll(page: Page) {
   // Subito dopo un cambio di dimensione la pagina si sta ancora risistemando e per un istante può

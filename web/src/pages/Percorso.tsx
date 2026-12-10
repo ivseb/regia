@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import { ErrorNote, SectionTitle } from "../ui";
+import { ErrorNote } from "../ui";
 import { Term } from "../help";
 import { lookup } from "../i18n/core";
 import { useT } from "../i18n/react";
@@ -19,6 +19,7 @@ import { CorreggiFase } from "./CorreggiFase";
 import { InProduzione } from "./InProduzione";
 import { describeCondition } from "./processEditor/model";
 import { announceRemedy } from "./Rimedio";
+import { Piega } from "./Piega";
 
 type Name = (name: string, labels?: Record<string, string> | null) => string;
 
@@ -80,7 +81,7 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
       <Now p={p} onTab={onTab} />
       <PercorsoGuide p={p} phaseName={nm(p.current)} />
 
-      <div className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-4">
         <Involved p={p} onTab={onTab} />
         <Work p={p} />
         <Next p={p} nm={nm} />
@@ -201,8 +202,14 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
   const t = useT();
   const open = p.reviews.filter((r) => r.open).length;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t("percorso.richiesta.involved.title")}</SectionTitle>
+    // Aperto da sé quando serve coinvolgere i team (lavoro di ogni giorno di chi analizza): richiesta aperta senza
+    // team ancora coinvolti o con valutazioni in corso. Negli altri casi è chiuso con il conteggio.
+    <Piega
+      title={t("percorso.richiesta.involved.title")}
+      count={p.reviews.length + p.approvals.length + p.impacts.length}
+      open={p.type === "business_request" && !p.closed && (open > 0 || p.impacts.length === 0)}
+      testId="percorso-coinvolti"
+    >
       <div className="flex flex-col gap-1">
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] font-semibold">
           <Term k="valutazione">{t("percorso.richiesta.involved.reviews")}</Term>
@@ -268,7 +275,7 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
           </ul>
         )}
       </div>
-    </div>
+    </Piega>
   );
 }
 
@@ -305,8 +312,7 @@ function Work({ p }: { p: PercorsoData }) {
   const d = p.delivery;
   const total = d?.progress?.total ?? 0;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t("percorso.richiesta.work.title")}</SectionTitle>
+    <Piega title={t("percorso.richiesta.work.title")} count={d?.epics.length ?? 0} testId="percorso-lavoro">
       <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-[12.5px]" aria-label={t("percorso.richiesta.work.title")}>
         {p.type === "business_request" && (
           <li className="flex items-center gap-2">
@@ -357,7 +363,7 @@ function Work({ p }: { p: PercorsoData }) {
           </ul>
         </>
       )}
-    </div>
+    </Piega>
   );
 }
 
@@ -374,8 +380,7 @@ function Next({ p, nm }: { p: PercorsoData; nm: Name }) {
   const fwd = p.next.filter((n) => n.forward);
   const others = p.next.filter((n) => !n.forward);
   return (
-    <div className="flex min-w-0 flex-col gap-3 md:col-span-2">
-      <SectionTitle>{t("percorso.richiesta.next.title")}</SectionTitle>
+    <Piega title={t("percorso.richiesta.next.title")} count={p.closed ? 0 : fwd.length} testId="percorso-dopo">
       {p.closed ? (
         <span className="text-[12.5px] text-muted">{t("percorso.richiesta.next.closed")}</span>
       ) : fwd.length === 0 ? (
@@ -388,7 +393,7 @@ function Next({ p, nm }: { p: PercorsoData; nm: Name }) {
         </ul>
       )}
       {others.length > 0 && !p.closed && <span className="text-[12.5px] text-muted">{t("percorso.richiesta.next.others", { names: others.map((o) => nm(o.to)).join(", ") })}</span>}
-    </div>
+    </Piega>
   );
 }
 

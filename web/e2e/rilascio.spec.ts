@@ -4,7 +4,7 @@
 import { test, expect } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { call, login, uniq } from "./fixtures";
+import { apriSezione, call, login, uniq } from "./fixtures";
 
 const TOKEN = "gitea-token-e2e-0123456789";
 
@@ -80,6 +80,7 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
     // Dalla scheda alla pagina del rilascio.
     await page.goto(`/e/${key}`);
     const blocco = page.getByTestId("sezione-codice");
+    await apriSezione(page, "Codice");
     await expect(blocco.getByText(`Rilasciato in ${version}`, { exact: false })).toBeVisible();
     await blocco.getByTestId("link-rilascio").click();
     await expect(page).toHaveURL(/\/rilasci\//);

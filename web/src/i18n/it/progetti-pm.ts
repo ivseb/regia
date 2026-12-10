@@ -65,8 +65,9 @@ export default {
   "progetti.overview.roles": "Ruoli obbligatori mancanti",
   "progetti.overview.byMode": "Avanzamento per modo di consegna",
   "progetti.overview.byModeCount": { one: "{count} work package", other: "{count} work package" },
-  "progetti.overview.phases": "Fasi",
-  "progetti.overview.phasesNone": "Il progetto non ha fasi.",
+  "progetti.overview.more": "Altri dettagli",
+  "progetti.overview.currentPhase": "Fase in corso",
+  "progetti.overview.phasesInPlan": { one: "Vedi la fase nel Piano", other: "Vedi le {count} fasi nel Piano" },
   "progetti.overview.openWp": "Apri la tabella dei work package",
 
   "progetti.tables.loadError": "La tabella non si è caricata.",

@@ -13,9 +13,18 @@ import { projectKeys, projectsApi, type Coherence, type Overview } from "../../p
 import { ItemLink } from "./shared";
 import { CondizioniAperte } from "../comitati/CondizioniAperte";
 
-export function ProjectFrame({ data, refKey }: { data: Overview; refKey: string }) {
+export function ProjectFrame({ data, refKey, part = "all" }: { data: Overview; refKey: string; part?: "all" | "alert" | "rest" }) {
   const t = useT();
   const coherence = data.numbers.coherence ?? [];
+  // «alert»: ciò che non torna e le condizioni aperte (stato, restano in vista); «rest»: scadenza e richieste (Altri dettagli).
+  if (part === "rest") {
+    return (
+      <div className="grid gap-7 md:grid-cols-2">
+        <Deadline data={data} refKey={refKey} />
+        <Requests data={data} refKey={refKey} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-5">
       {coherence.length > 0 && (
@@ -27,10 +36,12 @@ export function ProjectFrame({ data, refKey }: { data: Overview; refKey: string 
         </section>
       )}
       <CondizioniAperte refKey={refKey} withRequest />
-      <div className="grid gap-7 md:grid-cols-2">
-        <Deadline data={data} refKey={refKey} />
-        <Requests data={data} refKey={refKey} />
-      </div>
+      {part === "all" && (
+        <div className="grid gap-7 md:grid-cols-2">
+          <Deadline data={data} refKey={refKey} />
+          <Requests data={data} refKey={refKey} />
+        </div>
+      )}
     </div>
   );
 }

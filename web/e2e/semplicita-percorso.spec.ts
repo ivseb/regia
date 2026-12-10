@@ -1,7 +1,7 @@
 // Ondata «semplicità»: il percorso visibile sulla richiesta e «Cosa faccio adesso», con la spiegazione dei
 // termini. Numeri uguali alle schede che li mostrano per esteso, impatto, telefono a 375 px, inglese.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { advance, apiAs, apriSezione, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
 
 const MOBILE = { width: 375, height: 812 };
 
@@ -41,9 +41,11 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("list", { name: "Fasi del processo" }).locator("li[aria-current=step]")).toHaveCount(1);
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Chi è coinvolto" })).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Il lavoro che ne nasce" })).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Cosa succede dopo" })).toBeVisible();
+  // «Chi è coinvolto», «Il lavoro che ne nasce» e «Cosa succede dopo» stanno chiusi, con titolo e conteggio.
+  for (const titolo of ["Chi è coinvolto", "Il lavoro che ne nasce", "Cosa succede dopo"]) {
+    await expect(panel.locator("details > summary").filter({ hasText: titolo })).toBeVisible();
+    await apriSezione(page, titolo);
+  }
   for (const r of pc.reviews) await expect(panel.getByRole("link", { name: r.key, exact: true })).toBeVisible();
   if (pc.next.some((n) => n.forward)) await expect(panel.getByText(/^Prossima fase: /).first()).toBeVisible();
 });

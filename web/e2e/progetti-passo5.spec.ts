@@ -3,7 +3,7 @@
 // request di perimetro), «In arrivo dai progetti» nel backlog del team. I dati si preparano via API come
 // amministratore del tenant demo.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, uniq } from "./fixtures";
+import { apiAs, apriSezione, call, login, uniq } from "./fixtures";
 
 type Item = { id: string; key: string };
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -29,6 +29,7 @@ test("il PM scrive lo status report del progetto partendo dai numeri; la Panoram
   await expect(page.getByText("Avvio regolare, nessun problema aperto.").first()).toBeVisible();
 
   await page.goto(`/e/${p.key}?scheda=panoramica`);
+  await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-report");
   await expect(box).toContainText("Avvio regolare");
   await expect(box).toContainText("da vedere");

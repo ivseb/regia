@@ -2,7 +2,7 @@
 // vede; chi non è nell'elenco non la trova (lettura, ricerca); chi è nell'elenco, lo sponsor e
 // l'amministratore sì; si può togliere. La vista da telefono non scorre in orizzontale.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { apiAs, apriSezione, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
 
 test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
@@ -14,6 +14,7 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
 
   await login(page, "admin");
   await page.goto(`/e/${key}`);
+  await apriSezione(page, "Accesso ristretto");
   const box = page.getByRole("group", { name: "Accesso ristretto" }).or(page.locator("details", { hasText: "Accesso ristretto" })).first();
   await expect(box).toBeVisible();
   await box.getByRole("checkbox", { name: "Limita l'accesso a questa richiesta" }).check();
@@ -51,6 +52,7 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
   await page.goto(`/e/${key}`);
 
   // Si toglie: serve la conferma, poi la richiesta torna visibile a tutti.
+  await apriSezione(page, "Accesso ristretto");
   const box2 = page.locator("details", { hasText: "Accesso ristretto" }).first();
   await box2.getByRole("checkbox", { name: "Limita l'accesso a questa richiesta" }).uncheck();
   page.once("dialog", (d) => d.accept());

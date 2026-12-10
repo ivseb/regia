@@ -2,7 +2,7 @@
 // un'accettazione (G24), invitare il contatto del fornitore (G25), scadenza del progetto (G27), cose che
 // non tornano (G28) e «Collega una richiesta» (F4). Dati via API come amministratore; date lontane.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, call, login, uniq } from "./fixtures";
+import { apiAs, apriSezione, call, login, uniq } from "./fixtures";
 
 type Item = { id: string; key: string; title: string };
 
@@ -95,6 +95,7 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
   });
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "In corso" });
   await page.goto(`/e/${key}?scheda=panoramica`);
+  await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-scadenza");
   await expect(box).toContainText(/31\/0?3\/2032/);
   await expect(box).toContainText("del progetto");
