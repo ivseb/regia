@@ -70,7 +70,7 @@ var prefissiArea = map[string][]string{
 	AreaIA:           {"ai"},
 	AreaOrganizzazione: {"tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules",
 		"import", "import_profile", "fields", "field", "type", "view", "automation", "time", "space", "sandbox",
-		"avvio.catalog", "avvio.model", "report", "config"},
+		"avvio.catalog", "avvio.model", "avvio.step", "report", "config"},
 	AreaCalendari: {"calendar"},
 	AreaContenuti: {"element", "comment", "attachment", "work", "work_log", "absence", "timesheet", "team", "assignment"},
 }

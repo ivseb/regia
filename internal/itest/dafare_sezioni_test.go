@@ -382,8 +382,23 @@ func TestDaFareDocumenti(t *testing.T) {
 
 	// Documento in revisione: lo trovano revisore e approvatore, non gli altri.
 	e.move("admin", pageID, "In revisione", "")
+	// Chi deve firmare adesso lo trova tra le decisioni e non anche tra i controlli (K7); chi viene dopo lo
+	// trova tra i controlli.
 	for _, w := range []string{"altro", "pm"} {
-		if it := e.find(w, "checks", key); it == nil || it["kind"] != "document" || it["context_key"] != "DOC" {
+		inDecisioni := false
+		for _, x := range e.users[w].do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
+			if x.(map[string]any)["element_key"] == key {
+				inDecisioni = true
+			}
+		}
+		it := e.find(w, "checks", key)
+		if inDecisioni {
+			if it != nil {
+				t.Fatalf("%s: documento da firmare sia nelle decisioni sia nei controlli", w)
+			}
+			continue
+		}
+		if it == nil || it["kind"] != "document" || it["context_key"] != "DOC" {
 			t.Fatalf("%s: documento da rivedere: %v", w, it)
 		}
 	}
