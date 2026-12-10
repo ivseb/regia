@@ -83,10 +83,11 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
   assert.ok(tutte.length >= 10);
   assert.ok(tutte.every((d) => d.text.length > 0));
 
-  // Chi scrive le richieste può riprenderle, ma non configura i processi.
-  assert.deepEqual(ids(cosaFare(me(["element.read", "element.write"]))), ["riprendi"]);
-  // Chi legge soltanto non ha niente da fare qui.
-  assert.deepEqual(cosaFare(me(["element.read"])), []);
+  // Chi scrive le richieste può riprenderle, ma non configura i processi; capire come funziona un progetto
+  // (pagina in sola lettura) è aperto a chi legge.
+  assert.deepEqual(ids(cosaFare(me(["element.read", "element.write"]))), ["riprendi", "progetto"]);
+  // Chi legge soltanto può solo capire come funziona un progetto.
+  assert.deepEqual(ids(cosaFare(me(["element.read"]))), ["progetto"]);
 
   // Coinvolgere un team: amministratore dell'organizzazione o dei processi.
   const proc = ids(cosaFare(me(["element.read", "process.admin"])));
