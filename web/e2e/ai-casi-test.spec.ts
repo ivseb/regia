@@ -67,7 +67,7 @@ test.describe("Casi di test dalla story", () => {
     await login(page, "admin", TENANT);
     await page.goto(`/e/${STORY}`);
     await expect(page.getByText("Criteri di accettazione").first()).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: "Sopra soglia chiede la conferma" })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Sopra soglia chiede la conferma" }).first()).toBeVisible();
     await openTests(page);
     await expect(page.getByRole("region", { name: "Test" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Proponi casi di test" })).toHaveCount(0);
