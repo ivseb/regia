@@ -166,7 +166,7 @@ test("richiedente: le notifiche parlano della sua richiesta e propongono solo le
   await advance(dm.req, id, "Bozza");
   await dm.req.dispose();
 
-  await login(page, "dm");
+  await login(page, "richiedente");
   await page.goto("/notifiche");
   await expect(page.getByRole("heading", { name: "Le tue notifiche", level: 1 })).toBeVisible();
   await expect(page.getByText(`${key} è tornata da te`).first()).toBeVisible();

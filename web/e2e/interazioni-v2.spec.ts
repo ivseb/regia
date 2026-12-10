@@ -10,9 +10,14 @@ import { apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "./fi
 async function cambiaSchedaETorna(page: Page) {
   const prima = page.getByRole("tab", { selected: true }).first();
   const nome = (await prima.innerText()).trim();
+  const gruppoPrima = page.locator("[data-gruppo][aria-current]");
+  const gruppo = (await gruppoPrima.count()) > 0 ? await gruppoPrima.getAttribute("data-gruppo") : null;
   const attivita = page.getByRole("tab", { name: /^Attività/ }).first();
+  // Il progetto raggruppa le schede (P7): «Attività» sta in «Storia».
+  if (!(await attivita.isVisible())) await page.locator('[data-gruppo="storia"]').click();
   await attivita.click();
   await expect(attivita).toHaveAttribute("aria-selected", "true");
+  if (gruppo && gruppo !== "storia") await page.locator(`[data-gruppo="${gruppo}"]`).click();
   await page.getByRole("tab").filter({ hasText: nome }).first().click();
 }
 
