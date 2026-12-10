@@ -243,6 +243,8 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
   const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // L'elenco aperto dal solo fuoco propone senza impegnare: nessuna voce è scelta, Invio cerca e Tab prosegue.
+  const [idle, setIdle] = useState(false);
   const [sugg, setSugg] = useState<{ for: string; data: Suggestions } | null>(null);
   const [scroll, setScroll] = useState(0);
   const pendingCaret = useRef<number | null>(null);
@@ -296,6 +298,7 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
     pendingCaret.current = from + s.insert.length;
     onChange(next);
     setOpen(true);
+    setIdle(false);
   }
 
   function syncCaret() {
@@ -331,7 +334,7 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
           aria-expanded={show}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={show ? `${listId}-${active}` : undefined}
+          aria-activedescendant={show && !idle ? `${listId}-${active}` : undefined}
           aria-invalid={err ? true : undefined}
           aria-describedby={err ? `${id}-errore` : undefined}
           autoComplete="off"
@@ -342,8 +345,14 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
             onChange(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setOpen(true);
+            setIdle(false);
           }}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            // Al fuoco il campo dice subito cosa si può scrivere (campi, valori), senza aspettare la prima lettera.
+            setFocused(true);
+            setOpen(true);
+            setIdle(true);
+          }}
           onBlur={() => {
             setFocused(false);
             setOpen(false);
@@ -354,6 +363,7 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
             if ((e.ctrlKey || e.metaKey) && e.key === " ") {
               e.preventDefault();
               setOpen(true);
+              setIdle(false);
               syncCaret();
               return;
             }
@@ -361,6 +371,18 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
               if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setOpen(true);
+                setIdle(false);
+              }
+              return;
+            }
+            if (idle) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setIdle(false);
+                setActive(e.key === "ArrowDown" ? 0 : items.length - 1);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setOpen(false);
               }
               return;
             }
@@ -397,14 +419,17 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
                 key={s.kind + s.label + i}
                 id={`${listId}-${i}`}
                 role="option"
-                aria-selected={i === active}
+                aria-selected={!idle && i === active}
                 // mousedown: il campo non perde il fuoco prima del completamento.
                 onMouseDown={(e) => {
                   e.preventDefault();
                   accept(s);
                 }}
-                onMouseEnter={() => setActive(i)}
-                className={`flex cursor-pointer items-baseline gap-3 border-b border-hair px-3 py-1.5 last:border-b-0 ${i === active ? "bg-sel" : ""}`}
+                onMouseEnter={() => {
+                  setActive(i);
+                  setIdle(false);
+                }}
+                className={`flex cursor-pointer items-baseline gap-3 border-b border-hair px-3 py-1.5 last:border-b-0 ${!idle && i === active ? "bg-sel" : ""}`}
               >
                 <span className={`font-mono text-[12.5px] ${s.kind === "field" || s.kind === "sort" ? "text-accent" : "text-fg"}`}>{s.label}</span>
                 <span className="min-w-0 flex-1 text-[12px] [overflow-wrap:anywhere] text-muted">{s.detail}</span>

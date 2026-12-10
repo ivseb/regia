@@ -203,16 +203,22 @@ export function ProgressBar({ percent, label }: { percent: number; label: string
   );
 }
 
-/** Chip «Solo i miei»: aggiunge o toglie `assegnatario: me` dalla query del filtro. */
+/**
+ * Chip «Solo i miei»: aggiunge o toglie `assegnatario: me` dalla query del filtro.
+ * Con `bar` sta dentro la barra del filtro, a destra del campo: una riga in meno sopra il lavoro.
+ */
 const MINE = "assegnatario: me";
-export function MineChip({ q, onChange }: { q?: string; onChange: (q: string | undefined) => void }) {
+export function MineChip({ q, onChange, bar = false }: { q?: string; onChange: (q: string | undefined) => void; bar?: boolean }) {
   const t = useT();
   const on = (q ?? "").includes(MINE);
+  const look = bar
+    ? `border-l border-hair px-3.5 ${on ? "bg-fg text-bg" : "bg-bg text-fg hover:bg-sel/60"}`
+    : `border px-3 py-1 ${on ? "border-fg bg-fg text-bg" : "border-rule text-fg hover:bg-sel/60"}`;
   return (
     <button
       type="button"
       aria-pressed={on}
-      className={`touch-44 border px-3 py-1 text-[12.5px] font-semibold ${on ? "border-fg bg-fg text-bg" : "border-rule text-fg hover:bg-sel/60"}`}
+      className={`touch-44 text-[12.5px] font-semibold ${look}`}
       onClick={() => {
         const rest = (q ?? "").replace(MINE, "").replace(/\s+/g, " ").trim();
         onChange(on ? rest || undefined : `${rest} ${MINE}`.trim());

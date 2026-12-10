@@ -301,10 +301,9 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         onSubmit={(v) => onSearch({ ...search, spazio: current, q: v.trim() || undefined })}
         submitted={{ query: search.q ?? "", error: board.error }}
         label={t("lavoro.board.filter")}
+        aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ ...search, spazio: current, q })} />}
       />
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-2 pb-1 md:px-7">
-        <MineChip q={search.q} onChange={(q) => onSearch({ ...search, spazio: current, q })} />
-      </div>
+      <div className="pb-2" />
       {/* I work package che i progetti hanno proposto al team, da accettare (il modulo dei progetti si carica a parte). */}
       <Suspense fallback={null}>
         <IncomingLine spaceKey={current} />

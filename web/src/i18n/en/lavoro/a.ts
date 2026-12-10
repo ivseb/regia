@@ -238,7 +238,6 @@ export default {
   "lavoro.requests.emptyTitle": "The portfolio doesn't have any {name} yet",
   "lavoro.requests.emptyText": "This is the demand that enters the portfolio: it goes through the process stages, gets evaluated, and gets decided. Create one to get started.",
   "lavoro.requests.noResults": "No results for this query.",
-  "lavoro.requests.soon": "Coming soon",
   "lavoro.requests.preview": "Preview {key}",
   "lavoro.requests.mandatory": "Regulatory obligation",
   "lavoro.requests.mandatoryDeadline": "Regulatory obligation · deadline {date}",

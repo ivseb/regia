@@ -491,7 +491,10 @@ export function useSaveField(detail: ElementDetail) {
   });
 }
 
-/** Un campo con la modifica sul posto: si apre con un clic, Invio o Salva conferma, Esc annulla. */
+/**
+ * Un campo con la modifica sul posto: si apre con un clic, Invio o Salva conferma, Esc annulla.
+ * Una scelta singola (opzioni, sì/no) non ha «Salva»: il clic sull'opzione è già la scelta e si salva subito.
+ */
 export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: ElementDetail; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<unknown>(null);
@@ -505,6 +508,17 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     setDraft(f.value ?? (f.multi ? [] : null));
     save.reset();
     setEditing(true);
+  };
+  // La modifica d'ufficio resta con la conferma: lì il clic in più è voluto.
+  const instant = !f.multi && !f.locked?.by_admin && (f.data_type === "enum" || f.data_type === "version" || f.data_type === "boolean");
+  const store = (v: unknown) => save.mutate({ fields: { [f.key]: isEmpty(v) ? null : v } }, { onSuccess: () => setEditing(false) });
+  const pick = (v: unknown) => {
+    if (!instant) return setDraft(v);
+    if (save.isPending) return;
+    // Il clic sull'opzione già scelta non la toglie: chiude e basta. Per toglierla c'è «Svuota».
+    if (isEmpty(v) || v === f.value) return setEditing(false);
+    setDraft(v);
+    store(v);
   };
   if (!editing) {
     // Un valore con link (indirizzo web, elemento) non sta dentro il pulsante: link e pulsante annidati non si
@@ -546,7 +560,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
       className="flex flex-col gap-1.5 py-1"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ fields: { [f.key]: isEmpty(draft) ? null : draft } }, { onSuccess: () => setEditing(false) });
+        if (!instant) store(draft);
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -555,7 +569,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
         }
       }}
     >
-      <FieldEditor f={f} value={draft} onChange={setDraft} autoFocus />
+      <FieldEditor f={f} value={draft} onChange={pick} autoFocus />
       {f.help && <span className="text-[12px] text-muted">{f.help}</span>}
       {f.locked?.by_admin && (
         <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid="campo-ufficio">
@@ -563,7 +577,12 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
         </span>
       )}
       <span className="flex gap-2">
-        <button className="btn btn-primary py-1" disabled={save.isPending}>{tr("altro.fields.save")}</button>
+        {!instant && <button className="btn btn-primary py-1" disabled={save.isPending}>{tr("altro.fields.save")}</button>}
+        {instant && !f.required_now && !isEmpty(f.value) && (
+          <button type="button" className="btn py-1" disabled={save.isPending} onClick={() => store(null)}>
+            {tr("altro.fields.clear")}
+          </button>
+        )}
         <button type="button" className="btn py-1" onClick={() => setEditing(false)}>{tr("altro.fields.cancel")}</button>
       </span>
       <BloccoErrore error={save.error} elementKey={refKey} />

@@ -203,10 +203,8 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
         onSubmit={(v) => onSearch({ spazio: current, q: v.trim() || undefined })}
         submitted={{ query: search.q ?? "", error: data.error }}
         label={t("lavoro.backlog.filter")}
+        aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ spazio: current, q })} />}
       />
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-2 md:px-7">
-        <MineChip q={search.q} onChange={(q) => onSearch({ spazio: current, q })} />
-      </div>
       {d && !d.can_work && (
         <div className="pt-2">
           <ReadOnlyBanner what={d.can_manage ? t("lavoro.backlog.readOnlyLead") : t("lavoro.backlog.readOnly")} from={d.access_from} lead={d.can_manage} />

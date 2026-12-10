@@ -174,6 +174,7 @@ export default {
   "altro.fields.editName": "Modifica {name}: ",
   "altro.fields.save": "Salva",
   "altro.fields.cancel": "Annulla",
+  "altro.fields.clear": "Svuota",
   "altro.fields.required": "Obbligatorio",
   "altro.fields.requiredLower": "obbligatorio",
   "altro.fields.requiredFrom": "obbligatorio da {from}",

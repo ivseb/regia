@@ -238,7 +238,6 @@ export default {
   "lavoro.requests.emptyTitle": "Il portafoglio non ha ancora {name}",
   "lavoro.requests.emptyText": "È la domanda che entra nel portafoglio: passa per le fasi del processo, viene valutata e decisa. Creane una per iniziare.",
   "lavoro.requests.noResults": "Nessun risultato per questa query.",
-  "lavoro.requests.soon": "In arrivo",
   "lavoro.requests.preview": "Anteprima {key}",
   "lavoro.requests.mandatory": "Obbligo normativo",
   "lavoro.requests.mandatoryDeadline": "Obbligo normativo · scadenza {date}",
