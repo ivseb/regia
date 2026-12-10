@@ -96,7 +96,7 @@ Una correzione al calcolo di un'applicazione: percorso corto.
 4. **Il modello di change standard.** I due modelli d'esempio nascono in bozza. Si chiede l'approvazione di «Modifica di un parametro di configurazione»: la seduta del CAB ha il modello all'ordine del giorno e il comitato lo approva. Da quel momento il modello vale.
 5. **Il change del correttivo.** Un change standard su un parametro di configurazione che segue il modello, nella serata prevista (martedì o giovedì, dalle 18 alle 23), **si autorizza da solo**: nessuna richiesta di approvazione e nessun punto nella seduta successiva del CAB.
 
-Attenzione: i due modelli d'esempio hanno come condizione il tipo di intervento «Configurazione». Un correttivo che cambia codice è un'altra cosa: se ne volete uno anche per quello, scrivete un modello con la condizione che vi serve.
+Attenzione: i due modelli d'esempio coprono la configurazione («Modifica di un parametro di configurazione») e l'aggiornamento di sicurezza su un'applicazione non critica («Rinnovo di un certificato»). Un correttivo che cambia codice è un'altra cosa: se ne volete uno anche per quello, scrivete un modello con la condizione che vi serve.
 
 ## Percorso 3: la CVE critica in produzione
 

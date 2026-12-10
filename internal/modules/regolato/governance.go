@@ -314,8 +314,8 @@ func applyChangeModels(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 	}
 	win := &changemodel.ModelWindow{Days: []int{2, 4}, From: "18:00", To: "23:00", Timezone: "Europe/Rome"}
 	for _, m := range []changemodel.CreateInput{
-		{Title: "Rinnovo di un certificato", Description: "Sostituzione di un certificato in scadenza con uno equivalente, senza altre modifiche. Esempio da adattare.",
-			DefinitionInput: changemodel.DefinitionInput{Condition: strp(`tipo_intervento: Configurazione`), Window: win}},
+		{Title: "Rinnovo di un certificato", Description: "Sostituzione di un certificato in scadenza con uno equivalente, senza altre modifiche, su un'applicazione non critica. Esempio da adattare.",
+			DefinitionInput: changemodel.DefinitionInput{Condition: strp(`tipo_intervento: "Aggiornamento di sicurezza" -applicazione.criticita: critical`), Window: win}},
 		{Title: "Modifica di un parametro di configurazione", Description: "Cambio di un valore di configurazione già previsto dal manuale operativo. Esempio da adattare.",
 			DefinitionInput: changemodel.DefinitionInput{Condition: strp(`tipo_intervento: Configurazione`), Window: win}},
 	} {
