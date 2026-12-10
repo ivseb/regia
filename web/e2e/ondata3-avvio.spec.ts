@@ -43,7 +43,10 @@ test("tenant vuoto: stati vuoti con una frase e il pulsante giusto, senza la que
 
 test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno porta alla pagina giusta", async ({ page }) => {
   await login(page, "avvio", "avvio");
+  // Il riquadro sta solo in «Da fare» e in Configurazione, su una riga; nelle altre pagine il lavoro viene prima.
   await page.goto("/richieste");
+  await expect(page.getByTestId("avvio-striscia")).toHaveCount(0);
+  await page.goto("/da-fare");
   const strip = page.getByTestId("avvio-striscia");
   await expect(strip).toContainText(/di 11 passi fatti/);
   await strip.getByRole("link", { name: "Apri" }).click();
@@ -83,6 +86,9 @@ test("modello banca/assicurazione: anteprima prima di applicare, testi normativi
   await expect(anteprima).toBeVisible();
   await expect(anteprima.getByTestId("nota-da-verificare")).toContainText("non fanno fede");
   await expect(anteprima.getByRole("heading", { name: /Cataloghi normativi/ })).toBeVisible();
+  // I gruppi dell'anteprima sono chiusi: si aprono quelli che interessano.
+  await anteprima.locator("summary").filter({ hasText: "Cataloghi normativi" }).click();
+  await anteprima.locator("summary").filter({ hasText: "Organi di governo" }).click();
   const dora = anteprima.getByRole("listitem").filter({ hasText: "DORA" });
   await expect(dora).toContainText("Da verificare");
   await expect(dora).toContainText("Nuovo");
@@ -94,21 +100,41 @@ test("modello banca/assicurazione: anteprima prima di applicare, testi normativi
   expect(prima.model).toBe("");
   expect(prima.done).toBeLessThan(8);
 
-  await banca.getByRole("button", { name: "Applica il modello" }).click();
+  // In cima si vede cosa cambia, e prima di applicare si chiede conferma.
+  await expect(banca.getByTestId("modello-riepilogo")).toContainText("Tornare indietro");
+  await banca.getByTestId("modello-applica").click();
+  await expect(banca.getByTestId("modello-conferma-riquadro")).toContainText("Applico «Banca o assicurazione»?");
+  await expect(call<{ model: string }>(page.request, "GET", "/api/v1/avvio")).resolves.toMatchObject({ model: "" });
+  await banca.getByTestId("modello-conferma").click();
   const fatto = banca.getByTestId("modello-applicato");
   await expect(fatto).toContainText("Fatto");
+  await fatto.locator("summary").filter({ hasText: "Cataloghi normativi" }).click();
   await expect(fatto.getByRole("listitem").filter({ hasText: "DORA" })).toContainText("Creato");
 
-  // I passi avanzano da soli: moduli scelti, processo, organi di governo e norme.
+  // I passi avanzano da soli: moduli scelti e norme. Processo e organi portati dal modello sono «di partenza, da rivedere»:
+  // negli organi c'è solo l'amministratore, quindi non contano ancora come fatti.
   await page.goto("/configurazione/avvio");
-  for (const k of ["moduli", "processo", "organi", "norme"]) await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "true");
+  for (const k of ["moduli", "norme"]) await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "true");
+  for (const k of ["processo", "organi"]) {
+    await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "false");
+    await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-starter", "true");
+  }
+  await expect(page.getByTestId("passo-organi-stato")).toContainText("Di partenza, da rivedere");
   await expect(page.getByTestId("passo-richiesta")).toHaveAttribute("data-done", "false");
+  // Passo 0: dice quale modello c'è.
+  await expect(page.getByTestId("avvio-passo-zero")).toContainText("Hai applicato «Banca o assicurazione»");
+  // «Va bene così» conferma un passo di partenza e lo rende fatto.
+  await page.getByTestId("passo-processo").getByRole("button", { name: /^Va bene così/ }).click();
+  await expect(page.getByTestId("passo-processo")).toHaveAttribute("data-done", "true");
+  await expect(page.getByTestId("passo-processo")).toHaveAttribute("data-starter", "false");
 
   // Cosa è applicato: i cataloghi sono «da verificare» finché una persona non li conferma.
   await page.goto("/configurazione/avvio?tab=applicato");
   const cat = page.getByTestId("catalogo-dora");
   await expect(cat).toHaveAttribute("data-unverified", "true");
   await expect(cat.getByText("Da verificare")).toBeVisible();
+  // Gli organi dicono da quale modello vengono.
+  await expect(page.getByRole("region", { name: "Organi di governo portati dai modelli" })).toContainText("portato dal modello «Banca o assicurazione»");
   await cat.getByRole("button", { name: /Segna come verificato/ }).click();
   await expect(page.getByTestId("catalogo-dora")).toHaveAttribute("data-unverified", "false");
   await expect(page.getByTestId("catalogo-nis2")).toHaveAttribute("data-unverified", "true");

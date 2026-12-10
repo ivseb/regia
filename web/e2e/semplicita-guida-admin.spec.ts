@@ -29,7 +29,7 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
   await expect(page).toHaveURL(/\/tempo\/team/); // i team si gestiscono in un posto solo: Timesheet → Team
 });
 
-test("guida unica su organizzazione attiva: le incoerenze stanno sotto il passo, con il collegamento per sistemarle", async ({ page }) => {
+test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai questo», in ordine, con il collegamento per sistemarle", async ({ page }) => {
   await login(page, "admin");
   const api = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(page.request, "GET", "/api/v1/avvio/percorso");
   await page.goto("/configurazione/avvio");

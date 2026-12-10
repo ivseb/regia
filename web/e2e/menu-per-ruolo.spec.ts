@@ -40,7 +40,7 @@ test("la pagina nascosta resta raggiungibile dall'indirizzo e dalla ricerca", as
   await expect(dialog.getByRole("option", { name: /Backlog/ }).first()).toBeVisible();
 });
 
-test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la finanza; l'amministratore tutto", async ({ page }) => {
+test("lo sviluppatore vede la consegna; la voce del budget ha lo stesso nome per tutti; l'amministratore tutto", async ({ page }) => {
   await login(page, "dev");
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: NAV });
@@ -48,7 +48,9 @@ test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la fina
   await expect(nav.getByRole("link", { name: /^Timesheet/ })).toBeVisible();
   // Chi scrive trova «Rilasci» in Delivery (R1): non deve cercarlo sotto DevSecOps.
   await expect(nav.getByRole("link", { name: "Rilasci", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveCount(0);
+  // La voce del budget si chiama «Finanza e budget» per tutti: cambia solo la pagina d'arrivo secondo i permessi.
+  await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveAttribute("href", "/budget");
+  await expect(nav.getByRole("link", { name: "Budget", exact: true })).toHaveCount(0);
 
   await login(page, "finanza");
   await page.goto("/richieste");
@@ -58,4 +60,18 @@ test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la fina
   await page.goto("/richieste");
   for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^DevSecOps$/, /^Finanza e budget$/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
   await expect(nav.getByTestId("menu-mostra-tutto")).toHaveCount(0);
+});
+
+test("la voce del budget ha lo stesso nome per tutti: «Finanza e budget», anche per chi vede solo il budget", async ({ page }) => {
+  await login(page, "lead");
+  await page.goto("/da-fare");
+  const nav = page.getByRole("navigation", { name: NAV });
+  await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Budget", exact: true })).toHaveCount(0);
+});
+
+test("tutti partono da «Da fare», anche l'amministratore che segue le richieste", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/da-fare$/);
 });

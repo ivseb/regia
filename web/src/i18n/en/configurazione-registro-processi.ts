@@ -19,6 +19,7 @@ export default {
   "configurazione.audit.action.coinvolgi.apply": "Team brought into a process",
   "configurazione.audit.action.avvio.process.restore": "Starter process restored",
   "configurazione.audit.action.avvio.model.apply": "Starter model applied",
+  "configurazione.audit.action.avvio.step.review": "Starter step confirmed",
   "configurazione.audit.action.avvio.catalog.verify": "Starter catalogue checked",
   "configurazione.audit.action.automation.settings": "Automation settings changed",
   "configurazione.audit.action.automation.run": "Automation run",

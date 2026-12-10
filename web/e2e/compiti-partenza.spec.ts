@@ -1,5 +1,5 @@
-// Verifica per compiti, «Partenza e Da fare»: chi entra arriva sul proprio lavoro (il demand manager
-// sulle richieste, gli altri su «Da fare»), «Per Regia sei» dice il ruolo vero con il suo primo passo,
+// Verifica per compiti, «Partenza e Da fare»: chi entra arriva su «Da fare», il proprio lavoro (anche il
+// demand manager: le richieste sono a un clic), «Per Regia sei» dice il ruolo vero con il suo primo passo,
 // e il lavoro che aspetta la persona è in «Da fare» con il pulsante che porta dove si fa: il rischio
 // appena segnalato per il risk manager, le sedute per segretario e presidente, l'epic nato dal work
 // package per il team lead.
@@ -38,9 +38,9 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
   await expect(page).toHaveURL(new RegExp(`/e/${risk.key}$`));
 });
 
-test("la pagina iniziale: il demand manager parte dalle richieste, lo sviluppatore da «Da fare»", async ({ page }) => {
+test("la pagina iniziale è «Da fare» per tutti: anche il demand manager parte da lì", async ({ page }) => {
   await entra(page, "dm");
-  await expect(page).toHaveURL(/\/richieste$/);
+  await expect(page).toHaveURL(/\/da-fare$/);
   await page.context().clearCookies();
   await entra(page, "dev");
   await expect(page).toHaveURL(/\/da-fare$/);

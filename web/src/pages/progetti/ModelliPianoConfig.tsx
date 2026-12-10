@@ -8,6 +8,26 @@ import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { projectsApi } from "../../projectsApi";
 import { pianodocApi, type PlanTemplate } from "../../pianodocApi";
+import type { Key } from "../../i18n/core";
+
+/** Le fasi dei modelli di sistema che hanno una riga di spiegazione. */
+const FASI = ["Analisi", "Disegno", "Sviluppo", "Realizzazione", "Test", "Collaudo", "Rilascio", "Gara", "Esecuzione", "Accettazione"];
+
+/** La chiave si ricava dal nome: minuscole senza accenti, parole unite da «_», sempre unica tra i modelli esistenti. */
+export function keyFromName(name: string, taken: string[]): string {
+  let base = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/^[^a-z]+/, "")
+    .slice(0, 56);
+  if (!base) return "";
+  let key = base;
+  for (let n = 2; taken.includes(key); n++) key = `${base}_${n}`;
+  return key;
+}
 
 const blank = (): PlanTemplate => ({ key: "", name: "", description: "", phases: [{ name: "", gate: false, build: false }], system: false, archived: false });
 
@@ -29,6 +49,11 @@ function Templates() {
   const list = useQuery({ queryKey: ["pianodoc", "templates"], queryFn: pianodocApi.templates });
   const settings = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
   const [edit, setEdit] = useState<PlanTemplate | null>(null);
+  const [formId, setFormId] = useState(0);
+  const open = (x: PlanTemplate) => {
+    setFormId((n) => n + 1);
+    setEdit(x);
+  };
   if (list.error) return <ErrorNote error={list.error} />;
   if (!list.data) return <Loading className="m-0 text-muted" />;
   const canEdit = settings.data?.can_edit ?? false;
@@ -45,24 +70,51 @@ function Templates() {
               </span>
               <span className="font-mono text-[11.5px] text-muted">{x.key}</span>
               <span className="text-[12.5px] text-muted">{x.phases.map((p) => p.name + (p.gate ? " ◆" : "")).join(" → ")}</span>
+              {x.system && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-[12.5px] text-accent underline">{t("pianodoc.tpl.fasi")}</summary>
+                  <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0 text-[12.5px] text-muted">
+                    {x.phases.map((p) => (
+                      <li key={p.name}>
+                        <span className="font-semibold text-fg">{p.name}</span>
+                        {FASI.includes(p.name) ? <> · {t(`pianodoc.tpl.fase.${p.name}` as Key)}</> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </span>
-            {canEdit && !x.system && <button type="button" className="btn touch-44" onClick={() => setEdit(structuredClone(x))}>{t("pianodoc.tpl.edit")}</button>}
+            <span className="flex flex-wrap gap-2">
+              {canEdit && !x.system && <button type="button" className="btn touch-44" onClick={() => open(structuredClone(x))}>{t("pianodoc.tpl.edit")}</button>}
+              {canEdit && (
+                <button
+                  type="button"
+                  className="btn touch-44"
+                  aria-label={t("pianodoc.tpl.duplicateOf", { name: x.name })}
+                  onClick={() => open({ ...structuredClone(x), key: "", name: t("pianodoc.tpl.copyName", { name: x.name }), system: false, archived: false })}
+                >
+                  {t("pianodoc.tpl.duplicate")}
+                </button>
+              )}
+            </span>
           </li>
         ))}
       </ul>
-      <p className="m-0 text-[12px] text-muted">{t("pianodoc.tpl.legend")}</p>
-      {canEdit && !edit && <div><button type="button" className="btn touch-44" onClick={() => setEdit(blank())}>{t("pianodoc.tpl.add")}</button></div>}
-      {edit && <TemplateForm key={edit.key || "new"} value={edit} isNew={!list.data.items.some((x) => x.key === edit.key)} onClose={() => setEdit(null)} />}
+      <p className="m-0 text-[12px] text-muted">{t("pianodoc.tpl.legend")} {t("pianodoc.tpl.systemHint")}</p>
+      {canEdit && !edit && <div><button type="button" className="btn touch-44" onClick={() => open(blank())}>{t("pianodoc.tpl.add")}</button></div>}
+      {edit && <TemplateForm key={formId} value={edit} isNew={!list.data.items.some((x) => x.key === edit.key)} taken={list.data.items.map((x) => x.key)} onClose={() => setEdit(null)} />}
     </section>
   );
 }
 
-function TemplateForm({ value, isNew, onClose }: { value: PlanTemplate; isNew: boolean; onClose: () => void }) {
+function TemplateForm({ value, isNew, taken, onClose }: { value: PlanTemplate; isNew: boolean; taken: string[]; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [tpl, setTpl] = useState(value);
+  // La chiave segue il nome finché chi compila non la tocca.
+  const [keyTouched, setKeyTouched] = useState(!isNew || value.key !== "");
   const save = useMutation({
-    mutationFn: () => pianodocApi.saveTemplate({ ...tpl, phases: tpl.phases.filter((p) => p.name.trim()) }),
+    mutationFn: () => pianodocApi.saveTemplate({ ...tpl, key: tpl.key || keyFromName(tpl.name, taken), phases: tpl.phases.filter((p) => p.name.trim()) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["pianodoc", "templates"] });
       onClose();
@@ -80,11 +132,28 @@ function TemplateForm({ value, isNew, onClose }: { value: PlanTemplate; isNew: b
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-56 flex-[2] flex-col gap-1">
           <span className="label">{t("pianodoc.tpl.name")}</span>
-          <input className="field" required maxLength={200} value={tpl.name} onChange={(e) => setTpl({ ...tpl, name: e.target.value })} />
+          <input
+            className="field"
+            required
+            maxLength={200}
+            value={tpl.name}
+            onChange={(e) => setTpl({ ...tpl, name: e.target.value, key: isNew && !keyTouched ? keyFromName(e.target.value, taken) : tpl.key })}
+          />
         </label>
         <label className="flex min-w-40 flex-1 flex-col gap-1">
           <span className="label">{t("pianodoc.tpl.key")}</span>
-          <input className="field font-mono" required disabled={!isNew} maxLength={63} value={tpl.key} onChange={(e) => setTpl({ ...tpl, key: e.target.value })} />
+          <input
+            className="field font-mono"
+            disabled={!isNew}
+            maxLength={63}
+            value={tpl.key}
+            aria-describedby={isNew ? "tpl-chiave-aiuto" : undefined}
+            onChange={(e) => {
+              setKeyTouched(true);
+              setTpl({ ...tpl, key: e.target.value });
+            }}
+          />
+          {isNew && <span id="tpl-chiave-aiuto" className="text-[12px] text-muted">{t("pianodoc.tpl.keyAuto")}</span>}
         </label>
       </div>
       <label className="flex flex-col gap-1">
@@ -93,6 +162,7 @@ function TemplateForm({ value, isNew, onClose }: { value: PlanTemplate; isNew: b
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label mb-1 p-0">{t("pianodoc.tpl.phases")}</legend>
+        <p id="tpl-build-aiuto" className="m-0 text-[12.5px] text-muted">{t("pianodoc.tpl.buildHint")}</p>
         {tpl.phases.map((p, i) => (
           <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <input className="field min-w-48 flex-1" aria-label={t("pianodoc.tpl.phaseName", { n: i + 1 })} value={p.name} maxLength={200} onChange={(e) => setPhase(i, { name: e.target.value })} />
@@ -101,7 +171,7 @@ function TemplateForm({ value, isNew, onClose }: { value: PlanTemplate; isNew: b
               {t("pianodoc.tpl.gate")}
             </label>
             <label className="flex items-center gap-1.5">
-              <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={p.build} onChange={(e) => setPhase(i, { build: e.target.checked })} />
+              <input type="checkbox" className="size-5 accent-[var(--accent)]" aria-describedby="tpl-build-aiuto" checked={p.build} onChange={(e) => setPhase(i, { build: e.target.checked })} />
               {t("pianodoc.tpl.build")}
             </label>
             <span className="flex gap-1">

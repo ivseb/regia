@@ -50,6 +50,7 @@ test.describe("SDLC regolato", () => {
     await expect(anteprima).toContainText("Dimensione del progetto");
     await expect(anteprima).toContainText("Progetto correttivo");
     await page.getByTestId("modello-applica").click();
+    await page.getByTestId("modello-conferma").click();
     await expect(page.getByTestId("modello-applicato")).toBeVisible();
     await expectNoHorizontalScroll(page);
 

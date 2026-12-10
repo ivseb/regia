@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"regia/internal/api"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
@@ -134,11 +136,28 @@ func TestAvvioModelloERipristino(t *testing.T) {
 		}
 	}
 	st = adm.do("GET", "/api/v1/avvio", nil, http.StatusOK)
-	for _, k := range []string{"moduli", "organi", "norme", "processo"} {
+	for _, k := range []string{"moduli", "norme"} {
 		if step(st, k)["done"] != true {
 			t.Fatalf("passo %s non avanzato: %v", k, st)
 		}
 	}
+	// Organi e processo portati dal modello sono «di partenza, da rivedere»: negli organi c'è solo l'amministratore.
+	for _, k := range []string{"organi", "processo"} {
+		if step(st, k)["done"] != false || step(st, k)["starter"] != true {
+			t.Fatalf("passo %s dovrebbe essere di partenza: %v", k, step(st, k))
+		}
+	}
+	// «Va bene così» lo rende fatto; si può togliere; un passo senza contenuti di partenza non si conferma.
+	st = adm.do("POST", "/api/v1/avvio/passi/processo/rivisto", nil, http.StatusOK)
+	if step(st, "processo")["done"] != true || step(st, "processo")["starter"] == true {
+		t.Fatalf("passo confermato: %v", step(st, "processo"))
+	}
+	st = adm.do("DELETE", "/api/v1/avvio/passi/processo/rivisto", nil, http.StatusOK)
+	if step(st, "processo")["starter"] != true {
+		t.Fatalf("conferma tolta: %v", step(st, "processo"))
+	}
+	adm.do("POST", "/api/v1/avvio/passi/norme/rivisto", nil, http.StatusUnprocessableEntity)
+	ed.do("POST", "/api/v1/avvio/passi/processo/rivisto", nil, http.StatusForbidden)
 	if step(st, "richiesta")["done"] != false || st["model"] != "banca_assicurazione" {
 		t.Fatalf("stato dopo il modello: %v", st)
 	}
@@ -226,4 +245,46 @@ func TestAvvioModelloERipristino(t *testing.T) {
 		return 0
 	}
 	adm.do("POST", "/api/v1/avvio/applicato/processi/"+key+"/ripristina", map[string]any{"from_version": nowVersion(done, key)}, http.StatusUnprocessableEntity)
+}
+
+// Il modello applicato dalla riga di comando lascia traccia in «Cosa è applicato» come quello applicato dall'interfaccia
+// (prima la pagina diceva «Nessun modello» a un'organizzazione nata da un modello).
+func TestAvvioModelloDaRigaDiComandoRegistrato(t *testing.T) {
+	d := needDB(t)
+	ctx := context.Background()
+	slug := strings.ReplaceAll("avvio-cli-"+time.Now().Format("150405.000"), ".", "")
+	provision := []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, grc.Provision}
+	if _, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Avvio cli", AdminEmail: "admin@" + slug + ".test",
+		AdminPassword: testPassword, Provision: provision}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, adminID string) error {
+		_, err := api.ApplyModel(ctx, tx, adminID, "banca_assicurazione")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	eng := engine.New()
+	ap := approval.Register(eng)
+	srv := httptest.NewServer(api.New(api.Options{
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
+		Reviews: reviews.Register(eng), Requirements: requirements.Register(eng, ap), GRC: grc.Register(eng),
+		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
+	}).Handler())
+	defer srv.Close()
+	adm := login(t, srv.URL, "admin@"+slug+".test", testPassword)
+	ap1 := adm.do("GET", "/api/v1/avvio/applicato", nil, http.StatusOK)
+	models, _ := ap1["models"].([]any)
+	bodies, _ := ap1["bodies"].([]any)
+	if len(models) != 1 || len(bodies) != 4 {
+		t.Fatalf("il modello dato dalla riga di comando non è registrato: modelli %d, organi %d", len(models), len(bodies))
+	}
+	if b, _ := bodies[0].(map[string]any); b["model"] != "banca_assicurazione" {
+		t.Fatalf("organo senza modello: %v", b)
+	}
+	st := adm.do("GET", "/api/v1/avvio", nil, http.StatusOK)
+	if st["model"] != "banca_assicurazione" {
+		t.Fatalf("stato: %v", st["model"])
+	}
 }

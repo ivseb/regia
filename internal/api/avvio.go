@@ -3,9 +3,11 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
@@ -15,6 +17,7 @@ import (
 //
 //	GET    /api/v1/avvio                                      i passi di «Inizia da qui», con lo stato calcolato
 //	POST   /api/v1/avvio/chiudi    DELETE ...                 richiude / riapre la pagina
+//	POST   /api/v1/avvio/passi/{key}/rivisto  DELETE ...      conferma / toglie la conferma di un passo «di partenza»
 //	GET    /api/v1/avvio/modelli                              i modelli per tipo di azienda
 //	GET    /api/v1/avvio/modelli/{key}                        anteprima: cosa crea, senza scrivere
 //	POST   /api/v1/avvio/modelli/{key}                        applica il modello
@@ -26,6 +29,8 @@ import (
 // Tutto richiede tenant.admin: i passi sono per chi configura l'organizzazione.
 func (s *Server) avvioRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/avvio", can(rbac.TenantAdmin, s.avvioSteps))
+	mux.HandleFunc("POST /api/v1/avvio/passi/{key}/rivisto", can(rbac.TenantAdmin, s.avvioReviewed(true)))
+	mux.HandleFunc("DELETE /api/v1/avvio/passi/{key}/rivisto", can(rbac.TenantAdmin, s.avvioReviewed(false)))
 	mux.HandleFunc("POST /api/v1/avvio/chiudi", can(rbac.TenantAdmin, s.avvioClose(true)))
 	mux.HandleFunc("DELETE /api/v1/avvio/chiudi", can(rbac.TenantAdmin, s.avvioClose(false)))
 	mux.HandleFunc("GET /api/v1/avvio/modelli", can(rbac.TenantAdmin, s.avvioModels))
@@ -43,6 +48,10 @@ type avvioStep struct {
 	// Done: il passo è fatto (o non serve, con NotNeeded).
 	Done      bool `json:"done"`
 	NotNeeded bool `json:"not_needed,omitempty"`
+	// Starter: c'è già qualcosa, ma viene dal modello o dall'avvio dell'organizzazione e nessuno l'ha riguardato:
+	// «di partenza, da rivedere». Non conta tra i passi fatti finché qualcuno non lo conferma (avvio_passi_rivisti)
+	// o non lo cambia a mano.
+	Starter bool `json:"starter,omitempty"`
 	// Count: quanti oggetti lo soddisfano (persone, team, organi…), per la frase sotto il titolo.
 	Count int `json:"count"`
 }
@@ -76,6 +85,19 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	hasModel := out.Model != ""
 	add := func(key string, count int, done, notNeeded bool) {
 		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded})
+	}
+	// Passi con contenuti di partenza: fatti se qualcuno li ha riguardati o cambiati a mano, altrimenti «di partenza».
+	reviewedRows, err := tx.Query(ctx, `select step from avvio_passi_rivisti`)
+	if err != nil {
+		return nil, err
+	}
+	reviewed, err := pgx.CollectRows(reviewedRows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	addStarter := func(key string, count int, hasContent, byHand, notNeeded bool) {
+		done := slices.Contains(reviewed, key) || byHand
+		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: (done && hasContent) || notNeeded, NotNeeded: notNeeded, Starter: hasContent && !done && !notNeeded})
 	}
 
 	n, err := one(`select count(*) from tenant_language`)
@@ -119,21 +141,26 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	add("spazi", n, n > 0 && noLead == 0, false)
+	addStarter("spazi", n, n > 0, false, false)
+	if noLead > 0 {
+		// Uno spazio senza responsabile non è «da rivedere»: manca proprio, e il passo resta da fare.
+		out.Steps[len(out.Steps)-1].Starter = false
+		out.Steps[len(out.Steps)-1].Done = false
+	}
 
 	n, err = one(`select count(*) from process_versions v join process_definitions d on d.id = v.process_id
 		join element_types t on t.id = d.type_id where t.key = 'business_request' and v.status = 'published' and v.number > 1`)
 	if err != nil {
 		return nil, err
 	}
-	add("processo", n, n > 0 || hasModel, off["demand"])
+	addStarter("processo", n, n > 0 || hasModel, n > 0 && !hasModel, off["demand"])
 
 	// Valutazioni e approvazioni: i tipi di valutazione e le regole di approvazione.
 	n, err = one(`select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%')`)
 	if err != nil {
 		return nil, err
 	}
-	add("valutazioni", n, n > 0 || hasModel, off["demand"])
+	addStarter("valutazioni", n, n > 0 || hasModel, false, off["demand"])
 
 	n, err = one(`select count(*) from governance_bodies where not archived`)
 	if err != nil {
@@ -143,7 +170,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	add("organi", n, n > 1 || more > 0, off["demand"])
+	addStarter("organi", n, n > 0, more > 0, off["demand"])
 
 	n, err = one(`select count(distinct f.id) from frameworks f join framework_versions v on v.framework_id = f.id
 		where f.owner_tenant_id = app_tenant() and v.status = 'published'`)
@@ -205,4 +232,33 @@ func (s *Server) avvioClose(closed bool) func(http.ResponseWriter, *http.Request
 func avvioAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "avvio", Payload: payload,
 		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: clientIP(r)})
+}
+
+// avvioReviewed conferma (o toglie la conferma) che un passo con contenuti di partenza è stato riguardato:
+// da «di partenza, da rivedere» diventa «fatto». Solo i passi che possono avere contenuti di partenza.
+func (s *Server) avvioReviewed(on bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
+	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		step := r.PathValue("key")
+		if !slices.Contains([]string{"spazi", "processo", "valutazioni", "organi"}, step) {
+			s.engineError(w, r, engine.InvalidCode("validation.avvio.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
+			return
+		}
+		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioState, error) {
+			ctx := r.Context()
+			var err error
+			if on {
+				_, err = tx.Exec(ctx, `insert into avvio_passi_rivisti (tenant_id, step, reviewed_by) values (app_tenant(), $1, $2)
+					on conflict (tenant_id, step) do update set reviewed_by = excluded.reviewed_by, reviewed_at = now()`, step, p.MemberID)
+			} else {
+				_, err = tx.Exec(ctx, `delete from avvio_passi_rivisti where step = $1`, step)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if err := avvioAudit(ctx, tx, r, p, "avvio.step.review", map[string]any{"step": step, "reviewed": on}); err != nil {
+				return nil, err
+			}
+			return s.computeAvvio(ctx, tx, p.TenantID)
+		})
+	}
 }

@@ -1,12 +1,11 @@
-// La pagina iniziale («/»), dalla verifica per compiti: ognuno parte dal proprio lavoro. «Da fare» ha in
-// testa «Per Regia sei» con il primo passo e la pagina da cui partire; solo il demand manager parte
-// dalle richieste, che sono il suo lavoro. Il revisore parte dal suo spazio, il richiedente dal portale,
+// La pagina iniziale («/»), dalla verifica per compiti: tutti partono da «Da fare». Lì c'è in
+// testa «Per Regia sei» con il primo passo e la pagina da cui partire; le richieste del demand manager
+// sono a un clic. Il revisore parte dal suo spazio, il richiedente dal portale,
 // la persona di un fornitore dal portale del fornitore.
 // Prima tutti tranne l'auditor arrivavano sull'elenco delle richieste, che a molti non dice niente.
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { Me } from "./api";
-import { dafareApi } from "./dafareApi";
 import { isAuditorProfile, moduleOn } from "./modules";
 import { useMe } from "./shell";
 
@@ -17,10 +16,8 @@ export async function startPath(me: Me | null | undefined): Promise<string | nul
   if (me.active_tenant.member_type === "supplier") return "/fornitore";
   if (isAuditorProfile(me) && moduleOn(me, "grc")) return "/audit-spazio";
   if (me.active_tenant.member_type === "requester") return "/portale";
-  // Senza la domanda accesa (per esempio un'organizzazione di una persona sola) si parte da «Da fare».
-  if (!moduleOn(me, "demand")) return "/da-fare";
-  const prof = await dafareApi.profile().catch(() => null);
-  return prof?.profiles.includes("demand_manager") ? "/richieste" : "/da-fare";
+  // Tutti partono da «Da fare», anche chi gestisce le richieste: la stessa pagina iniziale per ogni ruolo.
+  return "/da-fare";
 }
 
 /** «/» dopo l'accesso dal modulo: la sessione è nuova, si va alla pagina iniziale della persona. */

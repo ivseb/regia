@@ -31,7 +31,9 @@ const DEFS: Def[] = [
   { id: "riprendi", text: "casa.cosaFare.q.riprendi", hint: "casa.cosaFare.q.riprendi.h", to: "/richieste", perms: ["element.write"] },
   // Stessi permessi della voce «Coinvolgi un team» dell'indice.
   { id: "coinvolgi", text: "casa.cosaFare.q.coinvolgi", to: "/configurazione/coinvolgi", perms: ["tenant.admin", "process.admin"] },
-  { id: "passaggio", text: "casa.cosaFare.q.passaggio", to: "/processi", perms: ["process.admin"] },
+  // Due cose diverse con la stessa parola: le fasi del piano di un progetto e i passaggi di stato di un tipo di elemento.
+  { id: "fasiPiano", text: "casa.cosaFare.q.fasiPiano", hint: "casa.cosaFare.q.fasiPiano.h", to: "/configurazione/modelli-di-piano", perms: ["tenant.admin"] },
+  { id: "passaggio", text: "casa.cosaFare.q.passaggio", hint: "casa.cosaFare.q.passaggio.h", to: "/processi", perms: ["process.admin"] },
   // «Chi approva»: la pagina unica degli iter (richieste, progetti, budget, trasferimenti, eccezioni).
   { id: "approva", text: "casa.cosaFare.q.approva", hint: "usabilita.c5.cosaFare.approva.h", to: "/configurazione/chi-approva",
     perms: ["process.admin", "tenant.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"], areas: ["approvals"] },

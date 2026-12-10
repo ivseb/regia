@@ -48,6 +48,7 @@ test.describe("valutazioni nel progetto", () => {
     await expect(anteprima).toContainText("Security review dell'applicazione");
     await expect(anteprima).toContainText("Nuove versioni dei processi");
     await page.getByTestId("modello-applica").click();
+    await page.getByTestId("modello-conferma").click();
     await expect(page.getByTestId("modello-applicato")).toBeVisible();
 
     // Un progetto con due work package su applicazioni diverse (dati via API).

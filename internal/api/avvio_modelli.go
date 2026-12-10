@@ -273,8 +273,35 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (
 	}
 	actor := engine.Actor{Permissions: []string{"*"}}
 	g := grc.Register(engine.New())
-	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, cliServer().regolatoDeps())
+	srv := cliServer()
+	before, err := takeSnap(ctx, tx)
 	if err != nil {
+		return nil, err
+	}
+	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, srv.regolatoDeps())
+	if err != nil {
+		return nil, err
+	}
+	// Lo stesso registro dell'interfaccia: «Cosa è applicato» deve dire che il modello è arrivato anche da qui.
+	var items []avvioItem
+	if cat, err := srv.eng.Catalog(ctx, tx, actor); err == nil {
+		for _, st := range cat.Starters {
+			if _, was := before.procs[st.Key]; !was {
+				items = append(items, avvioItem{Kind: "process", Key: st.Key, State: "new"})
+			}
+		}
+	}
+	for _, k := range m.Catalogs {
+		if !before.fws[k] {
+			items = append(items, avvioItem{Kind: "catalog", Key: k, State: "new", Unverified: true})
+		}
+	}
+	for _, b := range m.Bodies {
+		if !before.bodies[b.It] && !before.bodies[b.En] {
+			items = append(items, avvioItem{Kind: "body", Key: b.Key, State: "new"})
+		}
+	}
+	if err := recordModelApplication(ctx, tx, m, adminMemberID, items); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "avvio.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": res.Lean}}); err != nil {
@@ -642,22 +669,8 @@ func (s *Server) avvioApply(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			return nil, err
 		}
-		rec := func(kind, key string, unverified bool) error {
-			_, err := tx.Exec(ctx, `insert into avvio_applicazioni (tenant_id, model, kind, key, applied_by, unverified)
-				values (app_tenant(), $1, $2, $3, $4, $5)
-				on conflict (tenant_id, kind, key) do update set applied_by = excluded.applied_by, applied_at = now()`, m.Key, kind, key, p.MemberID, unverified)
-			return err
-		}
-		if err := rec("modello", m.Key, false); err != nil {
+		if err := recordModelApplication(ctx, tx, m, p.MemberID, items); err != nil {
 			return nil, err
-		}
-		kinds := map[string]string{"process": "processo", "catalog": "catalogo", "body": "organo"}
-		for _, it := range items {
-			if kind, ok := kinds[it.Kind]; ok && !m.Persona && it.State == "new" {
-				if err := rec(kind, it.Key, it.Unverified); err != nil {
-					return nil, err
-				}
-			}
 		}
 		n, present := countItems(items)
 		if err := avvioAudit(ctx, tx, r, p, "avvio.model.apply", map[string]any{"model": m.Key, "new": n, "present": present}); err != nil {
@@ -665,4 +678,32 @@ func (s *Server) avvioApply(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		}
 		return &avvioPreview{Key: m.Key, Available: true, Items: items, New: n, Present: present, Applied: true}, nil
 	})
+}
+
+// recordModelApplication registra in «Cosa è applicato» che il modello è stato applicato e cosa ha portato
+// (processi, cataloghi, organi nuovi): serve a ogni canale (interfaccia, riga di comando), così la pagina
+// non dice «nessun modello» a un'organizzazione nata da un modello.
+func recordModelApplication(ctx context.Context, tx pgx.Tx, m avvioModel, memberID string, items []avvioItem) error {
+	var by any
+	if memberID != "" {
+		by = memberID
+	}
+	rec := func(kind, key string, unverified bool) error {
+		_, err := tx.Exec(ctx, `insert into avvio_applicazioni (tenant_id, model, kind, key, applied_by, unverified)
+			values (app_tenant(), $1, $2, $3, $4, $5)
+			on conflict (tenant_id, kind, key) do update set applied_by = excluded.applied_by, applied_at = now()`, m.Key, kind, key, by, unverified)
+		return err
+	}
+	if err := rec("modello", m.Key, false); err != nil {
+		return err
+	}
+	kinds := map[string]string{"process": "processo", "catalog": "catalogo", "body": "organo"}
+	for _, it := range items {
+		if kind, ok := kinds[it.Kind]; ok && !m.Persona && it.State == "new" {
+			if err := rec(kind, it.Key, it.Unverified); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

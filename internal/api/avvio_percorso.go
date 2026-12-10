@@ -204,7 +204,7 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select key from review_types where not archived`)
+	rows, err := tx.Query(ctx, `select key from review_types where not archived and scope in ('request', 'impact')`)
 	if err != nil {
 		return nil, err
 	}

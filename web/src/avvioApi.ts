@@ -4,7 +4,8 @@ import { call, type Definition } from "./api";
 
 export type StepKey = "organizzazione" | "moduli" | "persone" | "team" | "spazi" | "processo" | "valutazioni" | "organi" | "norme" | "codice" | "richiesta";
 
-export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; count: number };
+/** starter: c'è già qualcosa, ma viene da un modello o dall'avvio e nessuno l'ha riguardato («di partenza, da rivedere»). */
+export type AvvioStep = { key: StepKey; done: boolean; not_needed?: boolean; starter?: boolean; count: number };
 /** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
 export type AvvioState = { steps: AvvioStep[]; done: number; total: number; closed: boolean; model: string; role_gaps: number };
 
@@ -44,7 +45,7 @@ export type Applied = {
   models: { key: string; applied_at: string; applied_by: string | null }[];
   processes: AppliedProcess[];
   catalogs: AppliedCatalog[];
-  bodies: { key: string; name: string }[];
+  bodies: { key: string; name: string; model: string }[];
   modules: { key: string; name: string; enabled: boolean }[];
 };
 export type RestorePreview = {
@@ -87,6 +88,8 @@ export type Percorso = { tappe: Tappa[]; done: number; total: number; fresh: boo
 export const avvioApi = {
   percorso: () => call<Percorso>("GET", "/avvio/percorso"),
   state: () => call<AvvioState>("GET", "/avvio"),
+  review: (step: StepKey) => call<AvvioState>("POST", `/avvio/passi/${step}/rivisto`),
+  unreview: (step: StepKey) => call<AvvioState>("DELETE", `/avvio/passi/${step}/rivisto`),
   close: () => call<AvvioState>("POST", "/avvio/chiudi"),
   reopen: () => call<AvvioState>("DELETE", "/avvio/chiudi"),
   models: () => call<{ items: ModelRow[] }>("GET", "/avvio/modelli"),

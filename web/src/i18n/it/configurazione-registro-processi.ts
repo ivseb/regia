@@ -21,6 +21,7 @@ export default {
   "configurazione.audit.action.coinvolgi.apply": "Team coinvolto in un processo",
   "configurazione.audit.action.avvio.process.restore": "Processo di avvio ripristinato",
   "configurazione.audit.action.avvio.model.apply": "Modello di avvio applicato",
+  "configurazione.audit.action.avvio.step.review": "Passo di partenza confermato",
   "configurazione.audit.action.avvio.catalog.verify": "Catalogo di avvio verificato",
   "configurazione.audit.action.automation.settings": "Impostazioni delle automazioni modificate",
   "configurazione.audit.action.automation.run": "Automazione eseguita",

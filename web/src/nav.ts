@@ -330,7 +330,9 @@ const GROUPS: Group[] = [
   // Con «Comitati» da sola (voce solo) il Portafoglio resta attivo solo sulle sue schede.
   { of: (to) => PORTFOLIO.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.portfolio"), also: m.map((x) => x.to!) })) },
   { of: (to) => DASHBOARD_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DASHBOARD_TABS), label: tr("shell.nav.dashboard"), also: DASHBOARD_TABS })) },
-  { of: (to) => FINANCE.includes(to), make: (m) => single(m, () => ({ to: m[0].to, label: tr("shell.menu.financeBudget"), also: FINANCE })) },
+  // La voce ha lo stesso nome per tutti («Finanza e budget»): chi vede solo il budget ci arriva con lo stesso nome,
+  // e la destinazione si adatta ai permessi (la finanza apre «Finanza», gli altri l'albero dei budget).
+  { of: (to) => FINANCE.includes(to), make: (m) => [{ to: m[0].to, label: tr("shell.menu.financeBudget"), also: FINANCE }] },
   // DevSecOps: i pannelli sono schede (Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità); i Rilasci stanno in Delivery; la voce ha il nome della sezione,
   // quindi la testata stessa è il collegamento (shell.tsx).
   { of: (to) => DEVSECOPS_TABS.includes(to), make: (m) => single(m, () => ({ to: firstOf(m, DEVSECOPS_TABS), label: tr("shell.nav.devsecops"), also: DEVSECOPS_TABS })) },

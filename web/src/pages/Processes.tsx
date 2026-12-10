@@ -581,16 +581,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
       <div className="flex flex-col gap-8 px-4 md:px-7 pb-10">
         {proc.description && <p className="m-0 max-w-3xl text-muted">{proc.description}</p>}
         {proc.can_edit !== false && <AzioniOggetto nomi={["campo", "indietro"]} oggetto={proc.key} />}
-        <Settings proc={proc} />
-        {/* «Modificabile fino a» dei campi del tipo (blocchi per fase, Blocchi.tsx). */}
-        <BlocchiTipo typeKey={proc.type} />
-        <Versions proc={proc} selected={selected} onSelect={setShown} onRestored={() => {
-          // L'editor, se è aperto, si rimonta dalla bozza nuova senza riscriverla con i suoi cambiamenti non salvati.
-          if (view === "editor") evitaSalvataggioEditor(proc.key);
-          setEditorGen((g) => g + 1);
-        }} />
-        <ProcessPublishFlow proc={proc} />
-        <ProcessGuides proc={proc} />
+        {/* Il disegno del processo in cima: è quello che chi arriva vuole cambiare; applicabilità, campi, versioni e guide stanno sotto. */}
         <section className="flex flex-col gap-5">
           <div role="tablist" aria-label={t("configurazione.processes.vistaDellaDefinizione")} className="flex flex-wrap gap-x-5 border-b border-hair">
             {VIEWS.map((v) => (
@@ -625,6 +616,16 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
             </>
           )}
         </section>
+        <ProcessPublishFlow proc={proc} />
+        <Settings proc={proc} />
+        {/* «Modificabile fino a» dei campi del tipo (blocchi per fase, Blocchi.tsx). */}
+        <BlocchiTipo typeKey={proc.type} />
+        <Versions proc={proc} selected={selected} onSelect={setShown} onRestored={() => {
+          // L'editor, se è aperto, si rimonta dalla bozza nuova senza riscriverla con i suoi cambiamenti non salvati.
+          if (view === "editor") evitaSalvataggioEditor(proc.key);
+          setEditorGen((g) => g + 1);
+        }} />
+        <ProcessGuides proc={proc} />
         {cur && <Migration proc={proc} />}
         <UltimeModifiche area="processes" kind="process" objectKey={proc.key} enabled={proc.can_edit !== false} />
       </div>

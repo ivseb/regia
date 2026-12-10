@@ -33,6 +33,7 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   await campi.getByRole("textbox", { name: "Nome del team" }).click(); // esce dal campo: l'anteprima si rilegge
   await expect(anteprima).toContainText(`${chiave} · Kanban`);
   await page.getByTestId("modello-applica").click();
+  await page.getByTestId("modello-conferma").click();
   await expect(page.getByTestId("modello-applicato")).toBeVisible();
 
   // La board dello spazio: kanban senza sprint, tre colonne.

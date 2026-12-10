@@ -53,6 +53,8 @@ type avvioAppliedModel struct {
 type avvioBodyRow struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
+	// Model: il modello che ha portato l'organo.
+	Model string `json:"model"`
 }
 
 type avvioApplied struct {
@@ -204,16 +206,16 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 
 	for _, m := range avvioCatalogo {
 		for _, b := range m.Bodies {
-			var key, name string
-			err := tx.QueryRow(ctx, `select a.key, coalesce((select g.name from governance_bodies g where g.name = any($2) limit 1), a.key)
-				from avvio_applicazioni a where a.kind = 'organo' and a.key = $1`, b.Key, []string{b.It, b.En}).Scan(&key, &name)
+			var key, name, model string
+			err := tx.QueryRow(ctx, `select a.key, coalesce((select g.name from governance_bodies g where g.name = any($2) limit 1), a.key), a.model
+				from avvio_applicazioni a where a.kind = 'organo' and a.key = $1 and a.model = $3`, b.Key, []string{b.It, b.En}, m.Key).Scan(&key, &name, &model)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
 			if err != nil {
 				return nil, err
 			}
-			out.Bodies = append(out.Bodies, avvioBodyRow{Key: key, Name: name})
+			out.Bodies = append(out.Bodies, avvioBodyRow{Key: key, Name: name, Model: model})
 		}
 	}
 	out.Modules, err = readModules(ctx, tx)

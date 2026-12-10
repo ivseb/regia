@@ -1,11 +1,11 @@
 // Configurazione → Inizia da qui (replica/usabilita.md, proposta 7B): la checklist del primo avvio con
 // stato calcolato dal sistema, i modelli per tipo di azienda con anteprima prima di applicare e
 // l'elenco di ciò che è applicato, con il ripristino di un processo di partenza.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
-import { avvioApi, MODEL_KEYS, type ModelParams, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type IssueCode, type ItemKind, type ModelKey, type StepKey, type TappaKey } from "../avvioApi";
+import { avvioApi, MODEL_KEYS, type ModelParams, type Percorso, type Applied as AppliedData, type AppliedProcess, type AvvioItem, type AvvioPreview, type IssueCode, type ItemKind, type ModelKey, type StepKey, type TappaKey } from "../avvioApi";
 import { diffList, type Change } from "../casa/differenze";
 import type { Definition } from "../api";
 import { PageHeader, useMe } from "../shell";
@@ -94,6 +94,11 @@ function Steps() {
     mutationFn: (close: boolean) => (close ? avvioApi.close() : avvioApi.reopen()),
     onSuccess: (data) => qc.setQueryData(["avvio"], data),
   });
+  // «Va bene così»: conferma un passo con contenuti di partenza (o toglie la conferma).
+  const review = useMutation({
+    mutationFn: (v: { step: StepKey; on: boolean }) => (v.on ? avvioApi.review(v.step) : avvioApi.unreview(v.step)),
+    onSuccess: (data) => qc.setQueryData(["avvio"], data),
+  });
   // «Va bene l'italiano»: conferma la lingua attuale come lingua dell'organizzazione, senza passare dal profilo.
   const me = useMe().data;
   const current = me?.language?.effective;
@@ -115,6 +120,8 @@ function Steps() {
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-muted">{t("configurazione.avvio.intro")}</p>
+      <StepZero model={s.model} />
+      <OraFaiQuesto percorso={percorso.data} />
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold tabular" data-testid="avvio-progress">{t("configurazione.avvio.progress", { done: s.done, total: s.total })}</span>
         <div className="h-2 min-w-32 flex-1 bg-sel" aria-hidden="true">
@@ -127,47 +134,40 @@ function Steps() {
           const spaceIssues = st.key === "spazi" ? issuesOf("spazi") : [];
           const link = spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "spazio_team_senza_referente") ? { to: "/tempo/team" } : STEP_LINK[st.key];
           return (
-            <li key={st.key} className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-hair py-3" data-testid={`passo-${st.key}`} data-done={st.done ? "true" : "false"}>
+            <li key={st.key} className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-hair py-3" data-testid={`passo-${st.key}`} data-done={st.done ? "true" : "false"} data-starter={st.starter ? "true" : "false"}>
               <span
                 aria-hidden="true"
-                className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center border font-mono text-[12.5px] ${st.done ? "border-ok bg-ok text-bg" : "border-rule text-muted"}`}
+                className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center border font-mono text-[12.5px] ${st.done ? "border-ok bg-ok text-bg" : st.starter ? "border-ok text-ok" : "border-rule text-muted"}`}
               >
-                {st.done ? "✓" : i + 1}
+                {st.done ? "✓" : st.starter ? "◐" : i + 1}
               </span>
               <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
                 <span className="font-semibold">
                   {t(stepText(st.key, "title"))}
-                  <span className="sr-only"> — {st.done ? t("configurazione.avvio.stato.fatto") : t("configurazione.avvio.stato.dafare")}</span>
+                  <span className="sr-only"> — {st.done ? t("configurazione.avvio.stato.fatto") : st.starter ? t("configurazione.avvio.stato.dipartenza") : t("configurazione.avvio.stato.dafare")}</span>
                 </span>
                 <span className="text-[13px] text-muted">{t(stepText(st.key, "text"))}</span>
                 <span className="text-[12.5px] text-muted" data-testid={`passo-${st.key}-stato`}>
-                  {st.not_needed ? t("configurazione.avvio.nonServe") : t(stepText(st.key, st.done ? "done" : "todo"), { count: Math.max(0, st.count) })}
+                  {st.not_needed
+                    ? t("configurazione.avvio.nonServe")
+                    : st.starter
+                      ? t(st.key === "organi" ? "configurazione.avvio.step.organi.starter" : "configurazione.avvio.step.starter", { count: Math.max(0, st.count) })
+                      : t(stepText(st.key, st.done ? "done" : "todo"), { count: Math.max(0, st.count) })}
                 </span>
-                {!st.not_needed && issuesOf(st.key).length > 0 && (
-                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0" data-testid={`passo-${st.key}-incoerenze`}>
-                    {issuesOf(st.key).map((is) => {
-                      const to = ISSUE_LINK[is.code];
-                      return (
-                        <li key={is.code} className="flex flex-wrap items-center gap-x-3 text-[13px]">
-                          <span className="text-flag" aria-hidden="true">●</span>
-                          <span data-testid={`percorso-incoerenza-${is.code}`}>{t(`percorso.issue.${is.code}` as Key, { count: is.count })}</span>
-                          <Link to={to.to as never} search={to.search as never} className="touch-44 inline-flex items-center font-semibold text-accent underline">
-                            {t("percorso.sistema")}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
               </div>
               <span className="flex flex-wrap gap-2">
+                {st.starter && (
+                  <button className="btn" disabled={review.isPending} onClick={() => review.mutate({ step: st.key, on: true })} aria-label={t("configurazione.avvio.vaBeneCosiPer", { name: t(stepText(st.key, "title")) })}>
+                    {t("configurazione.avvio.vaBeneCosi")}
+                  </button>
+                )}
                 {st.key === "organizzazione" && !st.done && current && (
                   <button className="btn btn-primary" disabled={confirmLang.isPending} onClick={() => confirmLang.mutate()}>
                     {t("accordatura.c.avvio.vaBene", { lingua: LANGUAGES.find((l) => l.key === current)?.name ?? current })}
                   </button>
                 )}
                 <Link to={link.to as never} search={link.search as never} className="btn no-underline" aria-label={t("configurazione.avvio.apri", { name: t(stepText(st.key, "title")) })}>
-                  {st.done ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
+                  {st.done || st.starter ? t("configurazione.avvio.rivedi") : t("configurazione.avvio.vai")}
                 </Link>
               </span>
             </li>
@@ -175,9 +175,6 @@ function Steps() {
         })}
       </ol>
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/configurazione/avvio" search={{ tab: "modelli" }} className="btn no-underline">
-          {t("configurazione.avvio.vediModelli")}
-        </Link>
         <Link to="/mappa-processi" className="btn no-underline" data-testid="avvio-vai-mappa">
           {t("percorso.mappa")}
         </Link>
@@ -196,8 +193,73 @@ function Steps() {
         )}
         {!complete && <span className="text-[12.5px] text-muted">{t("configurazione.avvio.richiudiDopo")}</span>}
       </div>
-      <ErrorNote error={toggle.error ?? confirmLang.error} />
+      <ErrorNote error={toggle.error ?? confirmLang.error ?? review.error} />
     </div>
+  );
+}
+
+/** Passo 0: partire da un modello o da vuoto (la scelta che cambia tutti i passi dopo). */
+function StepZero({ model }: { model: string }) {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 border-y border-hair py-3" data-testid="avvio-passo-zero">
+      <span aria-hidden="true" className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center border border-rule font-mono text-[12.5px] text-muted">0</span>
+      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+        <span className="font-semibold">{t("configurazione.avvio.zero.title")}</span>
+        <span className="text-[13px] text-muted">
+          {model ? t("configurazione.avvio.zero.fatto", { name: t(`configurazione.avvio.modello.${model}.nome` as Key) }) : t("configurazione.avvio.zero.text")}
+        </span>
+      </div>
+      <Link to="/configurazione/avvio" search={{ tab: model ? "applicato" : "modelli" }} className="btn no-underline">
+        {model ? t("configurazione.avvio.vediApplicato") : t("configurazione.avvio.zero.scegli")}
+      </Link>
+    </div>
+  );
+}
+
+/** Ordine in cui si sistemano le incoerenze: prima le persone nei ruoli e nei team, poi spazi e processi. */
+const ORA_ORDINE: IssueCode[] = [
+  "ruoli_scoperti",
+  "valutazione_team_senza_membri",
+  "team_senza_membri",
+  "team_senza_spazio",
+  "spazio_senza_responsabile",
+  "spazio_team_senza_referente",
+  "processo_non_pubblicato",
+  "regola_valutazione_mancante",
+  "approvazione_senza_politica",
+  "valutazione_senza_regola",
+  "processo_di_partenza",
+];
+
+/** «Ora fai questo»: le cose da sistemare, in ordine, con il collegamento che le sistema. */
+function OraFaiQuesto({ percorso }: { percorso?: Percorso }) {
+  const t = useT();
+  const rows = (percorso?.tappe ?? [])
+    .filter((tp) => !tp.not_needed)
+    .flatMap((tp) => tp.issues)
+    .sort((a, b) => ORA_ORDINE.indexOf(a.code) - ORA_ORDINE.indexOf(b.code));
+  if (rows.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="avvio-ora" data-testid="avvio-ora">
+      <h2 id="avvio-ora" className="m-0 text-[15px] font-semibold">{t("configurazione.avvio.ora.title")}</h2>
+      <p className="m-0 text-[13px] text-muted">{t("configurazione.avvio.ora.intro")}</p>
+      <ol className="m-0 flex list-decimal flex-col gap-1 pl-6">
+        {rows.map((is) => {
+          const to = ISSUE_LINK[is.code];
+          return (
+            <li key={is.code} className="pl-1 text-[13.5px]">
+              <span className="inline-flex flex-wrap items-center gap-x-3">
+                <span data-testid={`percorso-incoerenza-${is.code}`}>{t(`percorso.issue.${is.code}` as Key, { count: is.count })}</span>
+                <Link to={to.to as never} search={to.search as never} className="touch-44 inline-flex items-center font-semibold text-accent underline">
+                  {t("percorso.sistema")}
+                </Link>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
@@ -215,6 +277,17 @@ function Models() {
   const models = useQuery({ queryKey: ["avvio", "modelli"], queryFn: avvioApi.models });
   const [open, setOpen] = useState<ModelKey | null>(null);
   const [result, setResult] = useState<AvvioPreview | null>(null);
+  // Prima di applicare si chiede conferma: il modello non si toglie con un pulsante.
+  const [confirming, setConfirming] = useState(false);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (confirming) {
+      confirmRef.current?.scrollIntoView({ block: "center" });
+      confirmRef.current?.querySelector("button")?.focus();
+    }
+  }, [confirming]);
+  // Le cose da fare dopo il modello, nell'ordine giusto.
+  const dopo = useQuery({ queryKey: ["avvio", "percorso"], queryFn: avvioApi.percorso, retry: false, enabled: !!result });
   // Parametri del modello «persona sola»: l'anteprima si rilegge quando si esce dal campo.
   const [draft, setDraft] = useState({ board_key: "HL", team_name: t("configurazione.persona.teamPredefinito") });
   const [params, setParams] = useState<ModelParams>(draft);
@@ -229,6 +302,7 @@ function Models() {
     mutationFn: (key: ModelKey) => avvioApi.apply(key, key === "persona_sola" ? { board_key: draft.board_key.trim().toUpperCase(), team_name: draft.team_name.trim() } : undefined),
     onSuccess: (data) => {
       setResult(data);
+      setConfirming(false);
       qc.invalidateQueries({ queryKey: ["avvio"] });
       qc.invalidateQueries({ queryKey: ["me"] });
       qc.invalidateQueries({ queryKey: ["tenant-modules"] });
@@ -260,6 +334,7 @@ function Models() {
                   aria-expanded={open === k}
                   onClick={() => {
                     setResult(null);
+                    setConfirming(false);
                     setOpen(open === k ? null : k);
                   }}
                 >
@@ -268,6 +343,7 @@ function Models() {
               )}
               {open === k && (
                 <div className="flex w-full basis-full flex-col gap-3 border-t border-hair pt-3">
+                  {!result && <ModelSummary k={k} />}
                   {k === "persona_sola" && !result && (
                     <PersonaFields
                       value={draft}
@@ -277,17 +353,29 @@ function Models() {
                   )}
                   {!result && preview.isPending && <Loading />}
                   <ErrorNote error={preview.error} />
+                  {!result && preview.data && (
+                    <ApplyBar
+                      testid="modello-applica"
+                      k={k}
+                      data={preview.data}
+                      confirming={confirming}
+                      confirmRef={confirmRef}
+                      pending={apply.isPending}
+                      disabled={preview.isError}
+                      onAsk={() => setConfirming(true)}
+                      onCancel={() => setConfirming(false)}
+                      onConfirm={() => apply.mutate(k)}
+                    />
+                  )}
                   {!result && preview.data && <PreviewList data={preview.data} />}
                   {result && <PreviewList data={result} done />}
                   <ErrorNote error={apply.error} />
-                  {!result && preview.data && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <button className="btn btn-primary" disabled={apply.isPending || preview.isError} onClick={() => apply.mutate(k)} data-testid="modello-applica">
-                        {apply.isPending ? t("configurazione.avvio.applicazione") : t("configurazione.avvio.applica")}
-                      </button>
-                      <span className="text-[12.5px] text-muted">{t("configurazione.avvio.nonCancellaNiente")}</span>
-                    </div>
+                  {!result && preview.data && !confirming && (
+                    <button className="btn self-start" disabled={apply.isPending || preview.isError} onClick={() => setConfirming(true)} data-testid="modello-applica-fondo">
+                      {t("configurazione.avvio.applica")}
+                    </button>
                   )}
+                  {result && <OraFaiQuesto percorso={dopo.data} />}
                   {result && (
                     <div className="flex flex-wrap items-center gap-3">
                       {k === "persona_sola" && result.items.some((i) => i.kind === "board") && (
@@ -305,6 +393,62 @@ function Models() {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** Tre righe in cima: cosa cambia nel lavoro, se si somma agli altri modelli, se si torna indietro. */
+function ModelSummary({ k }: { k: ModelKey }) {
+  const t = useT();
+  return (
+    <dl className="m-0 flex flex-col gap-1.5 border-l-2 border-rule pl-3 text-[13px]" data-testid="modello-riepilogo">
+      {(["cambia", "somma"] as const).map((r) => (
+        <div key={r} className="flex flex-wrap gap-x-2">
+          <dt className="font-semibold">{t(`configurazione.avvio.riga.${r}` as Key)}</dt>
+          <dd className="m-0 min-w-0 flex-1 basis-64 text-muted">{t(`configurazione.avvio.modello.${k}.${r}` as Key)}</dd>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-x-2">
+        <dt className="font-semibold">{t("configurazione.avvio.riga.indietro")}</dt>
+        <dd className="m-0 min-w-0 flex-1 basis-64 text-muted">{t("configurazione.avvio.indietro")}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function ApplyBar(props: {
+  testid: string;
+  k: ModelKey;
+  data: AvvioPreview;
+  confirming: boolean;
+  confirmRef: React.RefObject<HTMLDivElement | null>;
+  pending: boolean;
+  disabled: boolean;
+  onAsk: () => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useT();
+  if (props.confirming) {
+    return (
+      <div ref={props.confirmRef} role="group" aria-label={t("configurazione.avvio.conferma.titolo", { name: t(`configurazione.avvio.modello.${props.k}.nome` as Key) })} className="flex flex-col gap-2 border border-rule p-3" data-testid="modello-conferma-riquadro">
+        <p className="m-0 font-semibold">{t("configurazione.avvio.conferma.titolo", { name: t(`configurazione.avvio.modello.${props.k}.nome` as Key) })}</p>
+        <p className="m-0 text-[13px] text-muted">{t("configurazione.avvio.conferma.testo", { new: props.data.new, present: props.data.present })}</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary" disabled={props.pending} onClick={props.onConfirm} data-testid="modello-conferma">
+            {props.pending ? t("configurazione.avvio.applicazione") : t("configurazione.avvio.conferma.si")}
+          </button>
+          <button className="btn" disabled={props.pending} onClick={props.onCancel}>{t("configurazione.common.annulla")}</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button className="btn btn-primary" disabled={props.pending || props.disabled} onClick={props.onAsk} data-testid={props.testid}>
+        {t("configurazione.avvio.applica")}
+      </button>
+      <span className="text-[12.5px] text-muted">{t("configurazione.avvio.nonCancellaNiente")}</span>
     </div>
   );
 }
@@ -363,17 +507,21 @@ function PreviewList({ data, done = false }: { data: AvvioPreview; done?: boolea
       {KIND_ORDER.map((kind) => {
         const items = data.items.filter((i) => i.kind === kind);
         if (items.length === 0) return null;
+        const nuovi = items.filter((i) => i.state === "new").length;
         return (
-          <section key={kind} aria-labelledby={`k-${kind}`} className="flex flex-col">
-            <h3 id={`k-${kind}`} className="label m-0 border-b-2 border-rule pb-1">
-              {t(`configurazione.avvio.kind.${kind}` as Key)} <span className="font-mono tabular">{items.length}</span>
-            </h3>
+          <details key={kind} className="group border-b border-hair" data-kind={kind}>
+            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 py-1.5">
+              <h3 id={`k-${kind}`} className="label m-0 inline">
+                {t(`configurazione.avvio.kind.${kind}` as Key)} <span className="font-mono tabular">{items.length}</span>
+              </h3>
+              <span className="text-[12px] text-muted">{t("configurazione.avvio.gruppoConteggio", { new: nuovi, present: items.length - nuovi })}</span>
+            </summary>
             <ul className="m-0 list-none p-0">
               {items.map((it) => (
                 <PreviewRow key={`${it.kind}:${it.key}`} item={it} done={done} />
               ))}
             </ul>
-          </section>
+          </details>
         );
       })}
     </div>
@@ -423,7 +571,7 @@ function AppliedTab() {
         {a.models.map((m) => (
           <div key={m.key} className="border-b border-hair py-2">
             <span className="font-semibold">{t(`configurazione.avvio.modello.${m.key}.nome` as Key)}</span>
-            <span className="text-muted"> — {t("configurazione.avvio.applicato.il", { date: date(m.applied_at), by: m.applied_by ?? "—" })}</span>
+            <span className="text-muted"> — {m.applied_by ? t("configurazione.avvio.applicato.il", { date: date(m.applied_at), by: m.applied_by }) : t("configurazione.avvio.applicato.ilSistema", { date: date(m.applied_at) })}</span>
           </div>
         ))}
       </section>
@@ -478,7 +626,10 @@ function AppliedTab() {
         <SectionTitle>{t("configurazione.avvio.applicato.organi")}</SectionTitle>
         {a.bodies.length === 0 && <p className="m-0 text-muted">{t("configurazione.avvio.applicato.nessunOrgano")}</p>}
         {a.bodies.map((b) => (
-          <div key={b.key} className="border-b border-hair py-2">{b.name}</div>
+          <div key={b.key} className="flex flex-wrap items-center gap-x-3 border-b border-hair py-2">
+            <span className="min-w-0 flex-1 basis-48">{b.name}</span>
+            <span className="text-[12.5px] text-muted">{t("configurazione.avvio.portatoDal", { name: t(`configurazione.avvio.modello.${b.model}.nome` as Key) })}</span>
+          </div>
         ))}
       </section>
 
