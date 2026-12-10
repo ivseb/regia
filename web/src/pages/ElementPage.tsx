@@ -269,8 +269,8 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
   const hasBrief = BRIEF_TYPES.includes(d.element.type);
-  // Nella richiesta la descrizione va in cima (C34), tranne quando qui c'è una decisione mia da prendere.
-  const decideHere = awaitsMyDecision(d);
+  // Nella richiesta la descrizione va in cima (C34), tranne quando c'è una decisione in attesa: quella resta la prima cosa.
+  const decideHere = d.approvals.some((r) => r.status === "pending");
   const brief = hasBrief && !tab && briefPref && (askedBrief || !awaitsMyDecision(d));
   const setBrief = (b: boolean) => {
     setBriefPref(b);
@@ -316,7 +316,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           {/* La descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. Nella richiesta
               sta subito sotto stato e prossimo passo (C34): è ciò che il demand manager vuole leggere per primo. Nelle
               altre schede con la sintesi (applicazione) resta sotto. */}
-          {/* Chi ha una decisione da prendere qui la trova per prima; la descrizione segue nella sintesi. */}
+          {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
           <RegistraOre detail={d} />
           {(active !== "sintesi" || (d.element.type === "business_request" && !decideHere)) && <Description detail={d} />}
           <CriteriInVista detail={d} />
