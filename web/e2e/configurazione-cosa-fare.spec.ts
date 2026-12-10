@@ -2,7 +2,7 @@
 // «Cosa vuoi fare?» con le domande che la persona può portare a termine, sinonimi nella ricerca
 // e voci marcate «sola lettura» quando la persona le vede ma non le può modificare.
 import { expect, test } from "@playwright/test";
-import { login } from "./fixtures";
+import { login, apriGruppiConfigurazione } from "./fixtures";
 import { expectNoHorizontalScroll, reteFerma } from "./fixtures";
 
 test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi", async ({ page }) => {
@@ -64,6 +64,7 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   await expect(page).toHaveURL(/\/richieste/);
 
   await page.goto("/configurazione");
+  await apriGruppiConfigurazione(page);
   // Scorecard e organi si consultano, ma li modifica il governo del portafoglio.
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("sola lettura");
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria (sola lettura)" })).toBeVisible();
@@ -75,6 +76,7 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   // Il governo del portafoglio, invece, la scorecard la modifica.
   await login(page, "pmo");
   await page.goto("/configurazione");
+  await apriGruppiConfigurazione(page);
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria", exact: true })).toBeVisible();
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveCount(0);
   // Oltre la sesta domanda le altre stanno dietro «Altre N domande».
@@ -90,6 +92,7 @@ test.describe("in inglese", () => {
     await login(page, "dev");
     await page.goto("/configurazione");
     await expect(page.getByRole("region", { name: "What do you want to do?" })).toBeVisible();
+    await apriGruppiConfigurazione(page);
     await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("read-only");
     await page.getByLabel("Search a setting").fill("committee");
     await expect(page.getByRole("link", { name: /^Open .* \(read-only\)$/ }).first()).toBeVisible();

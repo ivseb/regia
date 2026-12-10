@@ -143,6 +143,8 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
+  // La roadmap è un gruppo chiuso con titolo e numero di richieste: si apre dal titolo.
+  await page.getByRole("button", { name: /^Roadmap con la linea di taglio/ }).click();
   await expect(page.locator("[data-roadmap-months]")).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);

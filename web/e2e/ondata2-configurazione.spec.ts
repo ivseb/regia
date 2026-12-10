@@ -3,7 +3,7 @@
 // «modifica → anteprima → pubblica», «Quando si apre» e righe per esiti e ruoli nel tipo di
 // valutazione, import unificati con i modelli CSV. Una parte in inglese.
 import { test, expect } from "@playwright/test";
-import { call, login, uniq, scegli } from "./fixtures";
+import { call, login, uniq, scegli, apriGruppiConfigurazione } from "./fixtures";
 
 test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli elementi", async ({ page }) => {
   await login(page, "admin");
@@ -75,7 +75,8 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   for (const g of ["people", "organization", "types", "processes", "governance", "finance", "devsecops", "compliance", "integrations", "language"]) {
     await expect(page.getByTestId(`obiettivo-${g}`)).toBeVisible();
   }
-  // Raccoglie anche le impostazioni che stanno nelle pagine operative.
+  // Raccoglie anche le impostazioni che stanno nelle pagine operative (i gruppi oltre i primi quattro partono chiusi).
+  await apriGruppiConfigurazione(page);
   await expect(page.getByRole("link", { name: "Apri Applicabilità delle norme" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri Tariffe e ore" })).toBeVisible();

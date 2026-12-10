@@ -170,3 +170,10 @@ export async function unitaRichiedente(admin: APIRequestContext): Promise<string
 export async function valoreScelto(trigger: Locator): Promise<string> {
   return (await trigger.getAttribute("data-value")) ?? "";
 }
+
+/** Indice della Configurazione: a schermo largo i primi gruppi sono aperti e gli altri chiusi; li apre tutti. */
+export async function apriGruppiConfigurazione(page: Page) {
+  const chiusi = page.locator('[data-testid^="obiettivo-"] h2 button[aria-expanded="false"]');
+  await expect(page.getByTestId("obiettivo-people")).toBeVisible();
+  while ((await chiusi.count()) > 0) await chiusi.first().click();
+}

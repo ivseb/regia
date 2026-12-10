@@ -199,6 +199,10 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
 
   await login(page, "finanza");
   await page.goto("/cabina");
+  await expect(page.locator("[data-cabina-ranking] tbody tr[data-pos]").first()).toBeVisible();
+  // Sotto la linea di taglio si vedono le prime cinque richieste: le altre dietro «Mostra tutte».
+  const tutte = page.getByTestId("graduatoria-tutte");
+  if (await tutte.isVisible()) await tutte.click();
   await expect(page.getByRole("link", { name: new RegExp(`^${outside.key}$|Richiesta altrove`) }).first()).toBeVisible();
   // Con l'area scelta compaiono solo le sue richieste e il budget è il residuo dello stanziamento.
   await scegli(page.getByRole("combobox", { name: "Area", exact: true }), new RegExp(s.area.name), { cerca: s.area.name });

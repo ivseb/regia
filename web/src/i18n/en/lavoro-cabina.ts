@@ -2,6 +2,9 @@ import type { Translation } from "../types";
 import type it from "../it/lavoro-cabina";
 
 export default {
+  "lavoro.cabina.rank.all": "Show all ({count})",
+  "lavoro.cabina.rank.less": "Show only up to the line and the first few below",
+  "lavoro.cabina.roadmapCount": { one: "{count} request", other: "{count} requests" },
   "lavoro.cabina.ranking": "Ranking and cut line",
   "lavoro.cabina.roadmap": "Roadmap with the cut line",
   "lavoro.cabina.capacity": "Team capacity",

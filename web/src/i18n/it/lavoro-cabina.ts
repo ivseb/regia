@@ -2,6 +2,9 @@
 import type { Source } from "../types";
 
 export default {
+  "lavoro.cabina.rank.all": "Mostra tutte ({count})",
+  "lavoro.cabina.rank.less": "Mostra solo fino alla linea e le prime sotto",
+  "lavoro.cabina.roadmapCount": { one: "{count} richiesta", other: "{count} richieste" },
   "lavoro.cabina.ranking": "Graduatoria e linea di taglio",
   "lavoro.cabina.roadmap": "Roadmap con la linea di taglio",
   "lavoro.cabina.capacity": "Capacità dei team",

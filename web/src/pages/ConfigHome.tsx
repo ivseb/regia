@@ -12,6 +12,8 @@ import { ContenutiRisultati, useContenuti } from "./ConfigContenuti";
 
 /** Quante domande di «Cosa vuoi fare?» si vedono subito; le altre stanno dietro «Altre N domande». */
 const DOMANDE_VISIBILI = 6;
+/** Quanti gruppi per obiettivo partono aperti a schermo largo: gli altri si aprono con un clic. */
+const GRUPPI_APERTI = 4;
 const SCHERMO_STRETTO = "(max-width: 767px)";
 
 /** Vero sotto i 768 px: i gruppi dell'indice partono chiusi, come intestazioni con il numero di voci. */
@@ -56,7 +58,9 @@ export function ConfigHome() {
       <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("casa.indice.intro")}</p>
-        <div className="grid grid-cols-1 gap-3 md:max-w-3xl md:grid-cols-2" data-testid="config-ingressi">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
           {admin && (
             <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border-2 border-rule p-3 text-fg no-underline hover:text-accent" data-testid="ingresso-avvio">
               <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
@@ -69,8 +73,9 @@ export function ConfigHome() {
           </Link>
         </div>
         <MyAreas />
+        </div>
         {domande.length > 0 && (
-          <section className="flex flex-col md:max-w-3xl" aria-labelledby="cosa-fare" data-testid="cosa-fare">
+          <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
             <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
               <h2 id="cosa-fare" className="m-0 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
               <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
@@ -99,17 +104,19 @@ export function ConfigHome() {
             )}
           </section>
         )}
+        </div>
         <label className="flex max-w-xl flex-col gap-1">
           <span className="label">{t("casa.indice.search")}</span>
           <input type="search" className="field" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
         </label>
         {shown.length === 0 && dentro.hits.length === 0 && !dentro.loading && <p className="m-0 text-muted" role="status">{dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}</p>}
         <ContenutiRisultati hits={dentro.hits} entries={all} />
-        {GOALS.map((g) => {
+        <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2">
+        {GOALS.filter((g) => shown.some((e) => e.goal === g)).map((g, pos) => {
           const items = shown.filter((e) => e.goal === g);
-          if (items.length === 0) return null;
-          // Cercando si aprono da soli tutti i gruppi con risultati.
-          const aperto = cerca || (scelti[g] ?? !stretto);
+          // Cercando si aprono da soli tutti i gruppi con risultati; altrimenti a schermo largo
+          // restano aperti i primi GRUPPI_APERTI, gli altri sono intestazioni con il numero di voci.
+          const aperto = cerca || (scelti[g] ?? (!stretto && pos < GRUPPI_APERTI));
           return (
             <section key={g} className="flex flex-col" aria-labelledby={`obiettivo-${g}`} data-testid={`obiettivo-${g}`}>
               <h2 id={`obiettivo-${g}`} className="m-0 text-[18px] font-bold">
@@ -127,13 +134,14 @@ export function ConfigHome() {
                   <span className="ml-auto font-mono text-[11.5px] font-normal text-muted tabular">{t("casa.indice.count", { count: items.length })}</span>
                 </button>
               </h2>
-              <ul id={`obiettivo-${g}-voci`} hidden={!aperto} className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 md:grid-cols-2">
+              <ul id={`obiettivo-${g}-voci`} hidden={!aperto} className="m-0 grid list-none grid-cols-1 p-0">
                 {items.map((e) => (
                   <li key={e.id} className="border-b border-hair">
                     <Link
                       to={e.to}
                       search={e.search as never}
-                      className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent"
+                      className="flex min-h-11 flex-col justify-center gap-0.5 py-1.5 text-fg no-underline hover:text-accent"
+                      title={e.description}
                       aria-label={e.readOnly ? t("casa.indice.openReadOnly", { name: e.title }) : t("casa.indice.open", { name: e.title })}
                     >
                       {/* Sola lettura: un'etichetta di testo accanto al titolo, e la voce resta nel suo
@@ -148,7 +156,7 @@ export function ConfigHome() {
                           </span>
                         )}
                       </span>
-                      <span className="text-[12.5px] text-muted">{e.description}</span>
+                      <span className="truncate text-[12.5px] text-muted">{e.description}</span>
                     </Link>
                   </li>
                 ))}
@@ -156,6 +164,7 @@ export function ConfigHome() {
             </section>
           );
         })}
+        </div>
       </div>
     </>
   );

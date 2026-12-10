@@ -94,6 +94,9 @@ export function CabinaPage({ unit, period, view = "portafoglio" }: { unit?: stri
   );
 }
 
+/** Richieste sotto la linea di taglio mostrate prima di «Mostra tutte». */
+const SOTTO_LINEA = 5;
+
 function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: string }) {
   const t = useT();
   const qc = useQueryClient();
@@ -105,6 +108,8 @@ function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: stri
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState("");
   const [zoom, setZoom] = useState<Zoom>("mesi");
+  // La roadmap è una vista di approfondimento: parte chiusa, con titolo e numero di richieste.
+  const [roadmapAperta, setRoadmapAperta] = useState(false);
 
   const budget = override ?? cab.ranking.budget_cents;
   const cut = Math.min(manualCut ?? autoCut(items, budget), items.length);
@@ -155,12 +160,20 @@ function Body({ cab, unit, period }: { cab: Cabina; unit?: string; period?: stri
       )}
       <RankList cab={cab} items={items} ev={ev} cut={cut} mandatoryFirst={mandatoryFirst} onCut={setManualCut} onTeam={setTeam} onMove={openMove} />
       <CapacityPanel cab={cab} items={items} ev={ev} cut={cut} mandatoryFirst={mandatoryFirst} team={team} onTeam={setTeam} onMove={openMove} />
-      <section aria-label={t("lavoro.cabina.roadmap")} className="flex flex-col gap-2">
+      <section aria-label={t("lavoro.cabina.roadmap")} className="flex flex-col gap-2" data-testid="cabina-roadmap">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-rule pb-1.5">
-          <h2 className="label m-0">{t("lavoro.cabina.roadmap")}</h2>
-          <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />
+          <h2 className="label m-0">
+            <button type="button" className="label touch-44 flex items-baseline gap-2 text-left" aria-expanded={roadmapAperta} aria-controls="cabina-roadmap-grafico" onClick={() => setRoadmapAperta((v) => !v)}>
+              <span aria-hidden="true" className="font-mono">{roadmapAperta ? "−" : "+"}</span>
+              <span>{t("lavoro.cabina.roadmap")}</span>
+              <span className="font-mono font-normal normal-case tabular">{t("lavoro.cabina.roadmapCount", { count: windows.length })}</span>
+            </button>
+          </h2>
+          {roadmapAperta && <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />}
         </div>
-        <RoadmapChart items={windows} zoom={zoom} cutAfter={cutAfter} />
+        <div id="cabina-roadmap-grafico" hidden={!roadmapAperta}>
+          {roadmapAperta && <RoadmapChart items={windows} zoom={zoom} cutAfter={cutAfter} />}
+        </div>
       </section>
       <Scenarios cab={cab} items={items} ev={ev} budget={budget} />
       <p className="m-0 text-[12.5px] text-muted">
@@ -414,6 +427,9 @@ function RankList(props: {
   };
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  // Sopra la linea di taglio si vedono tutte le richieste; sotto solo le prime SOTTO_LINEA, il resto dietro «Mostra tutte».
+  const [tutte, setTutte] = useState(false);
+  const visibili = tutte ? items.length : Math.min(items.length, cut + SOTTO_LINEA);
   const overById = new Map(ev.overloaded.map((s) => [s.id, s]));
   // Obblighi normativi in testa: non si scavalcano né si passa sopra di loro.
   const mandatory = props.mandatoryFirst ? items.filter((i) => i.is_mandatory).length : 0;
@@ -550,7 +566,7 @@ function RankList(props: {
           </tr>
         </thead>
         <tbody>
-          {items.map((it, i) => {
+          {items.slice(0, visibili).map((it, i) => {
             const out = i >= cut;
             const row = cab.rows[it.id];
             const win = cab.windows[it.id];
@@ -740,6 +756,11 @@ function RankList(props: {
         </tbody>
       </table>
       </div>
+      {items.length > cut + SOTTO_LINEA && (
+        <button type="button" className="touch-44 self-start font-semibold text-accent underline" aria-expanded={tutte} data-testid="graduatoria-tutte" onClick={() => setTutte((v) => !v)}>
+          {tutte ? t("lavoro.cabina.rank.less") : t("lavoro.cabina.rank.all", { count: items.length })}
+        </button>
+      )}
       <p className="sr-only" aria-live="polite">
         {t("budget.rank.cut.sr", { cut, total: items.length })}
       </p>

@@ -118,6 +118,10 @@ test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle
   await login(page, "admin", "altro");
   await page.goto("/cabina");
   const rows = page.locator("[data-cabina-ranking] tbody tr[data-pos]");
+  // Sotto la linea di taglio si vedono le prime cinque richieste: le altre dietro «Mostra tutte».
+  await expect(rows.first()).toBeVisible();
+  const tutte = page.getByTestId("graduatoria-tutte");
+  if (await tutte.isVisible()) await tutte.click();
   const order = async () => rows.evaluateAll((trs) => trs.map((r) => r.querySelector("a.font-medium")?.closest("td")?.querySelector("span.font-mono")?.textContent ?? ""));
   const rowOf = (key: string) => rows.filter({ has: page.locator(`a[href="/e/${key}"]`) });
   const handleOf = (key: string) => rowOf(key).locator("[data-drag-handle]");
