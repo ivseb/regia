@@ -403,6 +403,9 @@ type memberView struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"display_name"`
 	MemberType  string `json:"member_type"`
+	// Email sotto il nome nelle tendine, per distinguere gli omonimi (verifica di usabilità K19); solo per
+	// chi lavora nell'organizzazione, non per richiedenti e ospiti.
+	Email string `json:"email,omitempty"`
 }
 
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -410,10 +413,11 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		q, limit, ids := searchParams(r)
 		// q cerca nel nome, ids restringe a quelle voci, limit 0 = tutti.
-		rows, err := tx.Query(r.Context(), `select id, display_name, member_type from members
+		showEmail := p.MemberType == "" || p.MemberType == "standard"
+		rows, err := tx.Query(r.Context(), `select id, display_name, member_type, case when $4 then coalesce(email, '') else '' end from members
 			where status = 'active' and ($1 = '' or display_name ilike '%' || $1 || '%')
 			  and (cardinality($2::text[]) = 0 or id::text = any($2))
-			order by display_name, id limit nullif($3, 0)`, likeEscape(q), ids, limit)
+			order by display_name, id limit nullif($3, 0)`, likeEscape(q), ids, limit, showEmail)
 		if err != nil {
 			return err
 		}

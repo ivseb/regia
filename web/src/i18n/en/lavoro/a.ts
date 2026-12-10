@@ -60,6 +60,7 @@ export default {
   "lavoro.governance.body.groupVote": "vote",
   "lavoro.governance.body.sitting": { one: "Today {count} person sits on the board, {viaGroup} through a group.", other: "Today {count} people sit on the board, {viaGroup} through a group." },
   "lavoro.governance.body.save": "Save board",
+  "lavoro.governance.body.saved": "Body «{name}» saved.",
   "lavoro.governance.body.create": "Create board",
   "lavoro.governance.cancel": "Cancel",
   "lavoro.governance.meetingPath": "demand / governance / {body}",

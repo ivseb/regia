@@ -79,6 +79,7 @@ export function Governance() {
   }, [touched, nextMeeting, meetings.data, month]);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<GovBody | "new" | null>(null);
+  const [savedBody, setSavedBody] = useState<string | null>(null);
   const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
   const me = useQuery({ queryKey: ["ranking"], queryFn: portfolioApi.ranking }); // can_admin
   const canAdmin = !!me.data?.can_admin;
@@ -116,7 +117,7 @@ export function Governance() {
           >
             {t("lavoro.governance.bodies")}
           </SectionTitle>
-          {editing === "new" && <BodyForm onDone={() => setEditing(null)} />}
+          {editing === "new" && <BodyForm onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
           <ul className="m-0 flex list-none flex-col p-0">
             {(bodies.data?.items ?? []).map((b) => (
               <li key={b.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
@@ -162,7 +163,12 @@ export function Governance() {
                   </span>
                 </div>
                 {b.ratify_offsession && <DaRatificare bodyId={b.id} />}
-                {editing === b && <BodyForm body={b} onDone={() => setEditing(null)} />}
+                {savedBody === b.id && editing !== b && (
+                  <p role="status" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="m-0 text-[13px] font-semibold text-ok" data-testid="organo-salvato">
+                    {t("lavoro.governance.body.saved", { name: b.name })}
+                  </p>
+                )}
+                {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
                 {b.bookable && !b.archived && <FinestreOrgano body={b} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
@@ -352,7 +358,7 @@ function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () => void 
   );
 }
 
-function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
+function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const people = useQuery({ queryKey: ["members"], queryFn: api.members });
@@ -391,9 +397,9 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
       };
       return body ? portfolioApi.updateBody(body.id, input) : portfolioApi.createBody(input);
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["bodies"] });
-      onDone();
+      onDone(saved?.id ?? body?.id);
     },
   });
   const list = people.data?.items.filter((m) => m.member_type !== "requester") ?? [];
@@ -553,7 +559,7 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: () => void }) {
         <button className="btn btn-primary" disabled={save.isPending}>
           {body ? t("lavoro.governance.body.save") : t("lavoro.governance.body.create")}
         </button>
-        <button type="button" className="btn" onClick={onDone}>
+        <button type="button" className="btn" onClick={() => onDone()}>
           {t("lavoro.governance.cancel")}
         </button>
       </div>

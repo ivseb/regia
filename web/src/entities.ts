@@ -11,7 +11,7 @@ type Conf = { path: string; parse: (x: Record<string, unknown>) => Opt };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 
 const CONF: Record<Exclude<EntityKind, "element">, Conf> = {
-  member: { path: "/members", parse: (x) => ({ value: s(x.id), label: s(x.display_name), detail: x.member_type === "requester" ? tr("common.role.requester") : undefined, requester: x.member_type === "requester" || undefined }) },
+  member: { path: "/members", parse: (x) => ({ value: s(x.id), label: s(x.display_name), detail: x.member_type === "requester" ? tr("common.role.requester") : s(x.email) || undefined, requester: x.member_type === "requester" || undefined }) },
   group: { path: "/groups", parse: (x) => ({ value: s(x.id), label: s(x.name) }) },
   team: { path: "/teams", parse: (x) => ({ value: s(x.id), label: s(x.name) }) },
   unit: { path: "/org-units", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || undefined }) },

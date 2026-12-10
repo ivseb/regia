@@ -60,6 +60,7 @@ export default {
   "lavoro.governance.body.groupVote": "votano",
   "lavoro.governance.body.sitting": { one: "Oggi siede nell'organo {count} persona, di cui {viaGroup} tramite un gruppo.", other: "Oggi siedono nell'organo {count} persone, di cui {viaGroup} tramite un gruppo." },
   "lavoro.governance.body.save": "Salva l'organo",
+  "lavoro.governance.body.saved": "Organo «{name}» salvato.",
   "lavoro.governance.body.create": "Crea l'organo",
   "lavoro.governance.cancel": "Annulla",
   "lavoro.governance.meetingPath": "demand / governance / {body}",
