@@ -32,6 +32,7 @@ function SettingsForm() {
   const st = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings });
   const [s, setS] = useState<ProjectSettings | null>(null);
   const [pick, setPick] = useState("");
+  const orgTemplates = useOrgPlanTemplates();
   useEffect(() => setS(st.data ?? null), [st.data]);
   const save = useMutation({
     mutationFn: () => projectsApi.saveSettings({
@@ -52,7 +53,6 @@ function SettingsForm() {
     [roles[i], roles[i + d]] = [roles[i + d], roles[i]];
     setS({ ...s, roles });
   };
-  const orgTemplates = useOrgPlanTemplates();
   const free = s.available_roles.filter((a) => !s.roles.some((r) => r.key === a.key));
   return (
     <section className="flex flex-col gap-6" aria-label={t("progetti.voci.settings.title")}>

@@ -14,6 +14,8 @@ export type Run = (fn: () => Promise<unknown>) => Promise<void>;
 /** Stato del cancello in parole, con chi decide; per chi pianifica, «Chiedi l'approvazione del cancello». */
 export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit: boolean; run: Run; busy: boolean }) {
   const t = useT();
+  // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
+  const [askErr, setAskErr] = useState<unknown>(null);
   if (!phase.gate_enabled) return <span className="text-[12.5px] text-muted">{t("progetti.fasi.gate.none")}</span>;
   const s = phase.gate_status;
   const deciders = phase.gate_deciders ?? [];
@@ -26,8 +28,6 @@ export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit:
     text = phase.gate_decided_by && phase.gate_decided_at ? t("progetti.fasi.gate.rejectedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) }) : t("progetti.fasi.gate.rejected");
   else text = t("progetti.fasi.gate.open");
   const canAsk = canEdit && (s === "open" || s === "rejected");
-  // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
-  const [askErr, setAskErr] = useState<unknown>(null);
   const ask = () =>
     run(async () => {
       setAskErr(null);

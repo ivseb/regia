@@ -498,6 +498,9 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
                     key={`${si}-${o.value}`}
                     id={optId(i)}
                     role="option"
+                    // Il nome dell'opzione è l'etichetta; il dettaglio (l'email, la descrizione) è la sua descrizione.
+                    aria-label={o.detail ? o.label : undefined}
+                    aria-describedby={o.detail ? `${optId(i)}-d` : undefined}
                     data-value={o.value}
                     aria-selected={selected}
                     aria-disabled={o.disabled || undefined}
@@ -516,7 +519,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
                     {/* Il nome non si schiaccia mai: un dettaglio lungo (la descrizione di un ruolo) va a capo sotto il nome. */}
                     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                       <span className={`min-w-[min(100%,12ch)] flex-1 [overflow-wrap:anywhere] ${selected ? "font-semibold" : ""} ${o.value === "" ? "text-muted" : ""}`}>{o.label}</span>
-                      {o.detail && <span className="max-w-full min-w-0 text-[12px] text-muted [overflow-wrap:anywhere]">{o.detail}</span>}
+                      {o.detail && <span id={`${optId(i)}-d`} className="max-w-full min-w-0 text-[12px] text-muted [overflow-wrap:anywhere]">{o.detail}</span>}
                     </span>
                   </div>
                 );

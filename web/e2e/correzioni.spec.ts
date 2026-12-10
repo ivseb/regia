@@ -78,7 +78,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(riga).toContainText("Forzatura di una dipendenza indiretta");
   await expect(riga).toContainText(name);
   await expect(riga).toContainText("1.0.0 → 1.0.2");
-  await expect(riga).toContainText("da firmare (0 di 1)");
+  await expect(riga).toContainText(/da firmare da .+ \(0 di 1\)/);
 
   // --- Il dettaglio: l'indirizzo ricorda la correzione; motivi, linea del tempo, vulnerabilità corretta.
   await riga.getByRole("button", { name: new RegExp(fx.code) }).click();
