@@ -3,7 +3,7 @@
 //  - il release manager pianifica un rilascio con la finestra, la vede nella pagina del rilascio e nel calendario,
 //    e dal calendario apre «Pianifica un rilascio» già con il giorno scelto.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login } from "./fixtures";
+import { apiAs, call, login, mostraTutteDaFare } from "./fixtures";
 
 test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato con chi lo concede", async ({ page }) => {
   await login(page, "dev2");
@@ -117,6 +117,7 @@ test("le cose da decidere del DevSecOps arrivano in «Da fare» e la vista d'ins
   await admin.req.dispose();
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const riga = page.getByTestId("devsecops-da-decidere");
   if (dec.items.length > 0) {
     await expect(riga).toBeVisible();

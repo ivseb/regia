@@ -72,7 +72,7 @@ export function PortalHome() {
           <p className="m-0 max-w-2xl text-[15px] text-muted">{t("lavoro.portal.intro")}</p>
         )}
       </PortalHeader>
-      <div className="flex max-w-4xl flex-col gap-9 px-4 pb-12 md:px-7">
+      <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7">
         <ErrorNote error={portal.error} />
         {canSubmit && <CampagnaFascia />}
         {!canSubmit && (
@@ -231,30 +231,38 @@ function Returned({ items }: { items: MyRequest[] }) {
 /** Conclusa, respinta o ritirata: non aspetta più nessuno, sta dietro «Mostra le chiuse». */
 const isClosedRequest = (r: MyRequest) => r.category === "done" || r.category === "cancelled";
 
+/** Le richieste aperte in vista nella casa del portale; le altre dietro «Mostra tutte (N)». */
+const REQUESTS_IN_VIEW = 5;
+
 function MyRequests({ items }: { items: MyRequest[] }) {
   const t = useT();
   const phaseName = usePortalPhase();
   const [showClosed, setShowClosed] = useState(false);
-  const open = items.filter((r) => !isClosedRequest(r));
+  const [showAll, setShowAll] = useState(false);
+  // Quelle che aspettano il richiedente stanno già in «Tornata da te»; qui le aperte, le più recenti prima.
+  const open = items.filter((r) => !isClosedRequest(r)).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const visible = showAll ? open : open.slice(0, REQUESTS_IN_VIEW);
   const closed = items.filter(isClosedRequest);
   const row = (r: MyRequest) => (
     <li key={r.id}>
       <Link
         to="/portale/richieste/$key"
         params={{ key: r.key }}
-        className="grid grid-cols-1 gap-1.5 border-b border-hair py-2 text-fg no-underline hover:bg-sel/60 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-4"
+        className="grid grid-cols-1 gap-1 border-b border-hair py-1.5 text-fg no-underline hover:bg-sel/60 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-4"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-col">
           <span className="flex items-baseline gap-2">
             <span className="shrink-0 font-mono text-[12px] text-accent">{r.key}</span>
             <span className="min-w-0 text-[15px] font-semibold break-words">{r.title}</span>
           </span>
-          {/* La descrizione sta su due righe al massimo: il testo intero è nella pagina della richiesta. */}
-          <span className="line-clamp-2 text-[13px] text-muted" title={r.text}>{r.text}</span>
-          <span className="text-[12px] text-muted">
-            {r.role && <span className="font-semibold text-fg">{t("portale.home.myRole", { role: r.role })} · </span>}
-            {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
-            {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
+          {/* Una riga sola in piccolo: ruolo, aggiornamento, commenti e l'inizio della descrizione (il testo intero è nella pagina della richiesta). */}
+          <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-muted" title={r.text}>
+            <span className="shrink-0">
+              {r.role && <span className="font-semibold text-fg">{t("portale.home.myRole", { role: r.role })} · </span>}
+              {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
+              {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
+            </span>
+            {r.text && <span className="min-w-0 truncate">· {r.text}</span>}
           </span>
         </span>
         <Steps step={r.step} steps={r.steps} phase={phaseName(r.phase)} />
@@ -268,7 +276,12 @@ function MyRequests({ items }: { items: MyRequest[] }) {
         <p className="m-0 text-muted">{t("lavoro.portal.noneSent")}</p>
       ) : (
         <>
-          {open.length > 0 ? <ul className="m-0 flex list-none flex-col p-0">{open.map(row)}</ul> : <p className="m-0 text-muted">{t("portale.home.noneOpen")}</p>}
+          {open.length > 0 ? <ul className="m-0 flex list-none flex-col p-0">{visible.map(row)}</ul> : <p className="m-0 text-muted">{t("portale.home.noneOpen")}</p>}
+          {open.length > REQUESTS_IN_VIEW && (
+            <button type="button" className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll ? t("portale.home.showFewer") : t("portale.home.showAll", { count: open.length })}
+            </button>
+          )}
           {closed.length > 0 && (
             <>
               <button type="button" className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" aria-expanded={showClosed} onClick={() => setShowClosed(!showClosed)}>

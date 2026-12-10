@@ -1,7 +1,7 @@
 // Portale del richiedente, verifica di usabilità: chiarimento chiesto da chi segue la richiesta (C11, C12), una sola
 // lista di bozze in home (C2), «Correggi» dopo l'invio (C15), date dei passi e cosa serve da te (B1, B7). Anche a 375 px.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { advance, apiAs, expectNoHorizontalScroll, login, mostraTuttoPortale, newRequest, uniq } from "./fixtures";
 
 test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e risponde dal portale", async ({ page, playwright, baseURL }) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
@@ -27,6 +27,7 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
   await page.context().clearCookies();
   await login(page, "richiedente");
   await page.goto("/portale");
+  await mostraTuttoPortale(page);
   const tornate = page.getByTestId("portale-tornate");
   await expect(tornate).toContainText("Ti hanno fatto una domanda");
   await tornate.getByRole("link", { name: `Rispondi alla domanda su ${title}` }).click();
@@ -79,6 +80,7 @@ test("home del portale: una sola lista di bozze, e la richiesta inviata si segna
 
   await login(page, "richiedente");
   await page.goto("/portale");
+  await mostraTuttoPortale(page);
   // La richiesta ancora da inviare sta con le bozze, non tra le richieste; le carte non ripetono le bozze.
   await expect(page.getByRole("region", { name: "Bozze" }).getByText(bozza)).toBeVisible();
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(bozza)).toHaveCount(0);

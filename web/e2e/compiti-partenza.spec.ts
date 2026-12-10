@@ -4,7 +4,7 @@
 // appena segnalato per il risk manager, le sedute per segretario e presidente, l'epic nato dal work
 // package per il team lead.
 import { test, expect, type Page } from "@playwright/test";
-import { PASSWORD, apiAs, apriChiSei, call, login, memberId, newRequest, uniq } from "./fixtures";
+import { apiAs, apriChiSei, call, login, memberId, mostraTutteDaFare, newRequest, PASSWORD, uniq } from "./fixtures";
 
 const NAV = "Navigazione principale";
 
@@ -59,6 +59,7 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
     await page.context().clearCookies();
     await login(page, who);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await apriChiSei(page);
     const row = page.getByTestId("chi-sei").locator(`[data-profile="${profile}"]`);
     await expect(row.getByRole("link", { name: link })).toHaveAttribute("href", href);
@@ -70,6 +71,7 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
     await page.context().clearCookies();
     await login(page, who);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await expect(page.getByRole("navigation", { name: NAV }).getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute("href", href);
   }
 });
@@ -91,6 +93,7 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   // Il segretario (Davide Costa): il ruolo, la voce di menu, l'ordine del giorno e il verbale da scrivere.
   await login(page, "pmo");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(`Segretario di «${body.name}»`);
   const nav = page.getByRole("navigation", { name: NAV });
@@ -107,6 +110,7 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await page.context().clearCookies();
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.getByRole("region", { name: /^Sedute/ }).getByRole("listitem", { name: svolta, exact: true });
   await expect(voce.getByRole("link", { name: "Approva il verbale" })).toHaveAttribute("href", `/governance/sedute/${m.id}`);
 });
@@ -127,6 +131,7 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
 
   await login(page, "lead");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const card = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await card.getByRole("button", { name: "Accetta il work package", exact: true }).click();
   const fatto = page.getByTestId("dafare-fatto");
@@ -149,6 +154,7 @@ test("la conferma di «Prendi in carico» porta alla richiesta", async ({ page, 
   await rq.req.dispose();
   await login(page, "dm");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await card.getByRole("button", { name: "Prendi in carico", exact: true }).click();
   await page.getByTestId("dafare-fatto").getByRole("link", { name: `Apri ${key}` }).click();

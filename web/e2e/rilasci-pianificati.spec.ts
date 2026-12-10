@@ -3,7 +3,7 @@
 // richiesta e data, gli aggiunge a mano due elementi con il motivo e genera la certificazione del
 // change, confermando dove la pagina chiede conferma.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, newRequest, scegli, uniq } from "./fixtures";
+import { apiAs, call, login, mostraTutteDaFare, newRequest, scegli, uniq } from "./fixtures";
 
 test("il release manager pianifica un rilascio, aggiunge due elementi e genera la certificazione", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
@@ -23,6 +23,7 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
 
   // Dalla voce «Rilasci» di Delivery ai rilasci, e da lì a tutti i rilasci: in testa, chi crea un rilascio e da dove.
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Rilasci", exact: true });
   await voce.click();
   await expect(page).toHaveURL(/\/rilasci$/);

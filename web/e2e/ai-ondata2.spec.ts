@@ -5,7 +5,7 @@
 // le richieste create non cambiano le pagine degli altri test (né «demo» né «altro»).
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, mostraTutteDaFare, uniq } from "./fixtures";
 import { reteFerma } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -65,6 +65,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     const title = uniq("Portale fornitori");
     const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title, description: "Richiesta per le domande sul grafo." });
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await openGraph(page);
     const answer = await askGraph(page, "Quali richieste aperte ci sono?");
     const query = answer.getByTestId("query-grafo");
@@ -90,6 +91,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await openGraph(page);
     const answer = await askGraph(page, "Quali applicazioni critiche abbiamo?");
     await expect(answer.getByTestId("query-grafo")).toHaveValue("tipo: application");
@@ -105,6 +107,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     const title = uniq("Archivio documentale");
     const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title, description: "Testo." });
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
     const streamed = page.waitForRequest((r) => r.url().endsWith("/api/v1/ai/ask") && (r.headers()["accept"] ?? "").includes("text/event-stream"));
@@ -175,6 +178,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await expect(page.getByRole("heading", { name: "Domande sul grafo" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await openGraph(page);
     const answer = await askGraph(page, "Quali richieste aperte ci sono?");

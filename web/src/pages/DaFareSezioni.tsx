@@ -45,7 +45,7 @@ export function waitingText(t: ReturnType<typeof useT>, iso: string): string {
 type SectionKey = "requests" | "projects" | "tests" | "security" | "deadlines" | "audit" | "checks" | "readings" | "risks" | "meetings" | "audit_watch" | "waiting";
 
 /** Le sezioni nuove, nell'ordine della pagina, con il colore del modulo. */
-export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; module: UiModule }[] = [
+export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key; module: UiModule; closed?: boolean }[] = [
   { key: "requests", id: SECTION_ID.requests, title: "dafare.s.sec.requests", hint: "dafare.s.hint.requests", module: "demand" },
   // Verifica per compiti: sedute degli organi e rischi da valutare o da trattare.
   { key: "meetings", id: SECTION_ID.meetings, title: "ondata.compiti.sec.meetings", hint: "ondata.compiti.hint.meetings", module: "demand" },
@@ -58,7 +58,7 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
   // In sola lettura: le richieste dell'auditor del perimetro rivolte ad altri, con le scadenze.
   { key: "audit_watch", id: SECTION_ID.auditWatch, title: "ondata.compiti.sec.auditWatch", hint: "ondata.compiti.hint.auditWatch", module: "grc" },
   // Le firme e le approvazioni che ho chiesto io e che aspettano altri, con «Sollecita» (L9).
-  { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", module: "demand" },
+  { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", module: "demand", closed: true },
   { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks", module: "grc" },
   { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings", module: "knowledge" },
 ];
@@ -66,14 +66,24 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
 /** Le sezioni che stanno in alto, subito dopo le decisioni: chiedono una mossa che sblocca altri. */
 export const TOP_SECTIONS: SectionKey[] = ["requests", "deadlines"];
 
+/** Le più urgenti prima: scadute, poi in attesa da più tempo, poi le altre (a parità resta l'ordine di arrivo). */
+export function piuUrgentiPrima(items: TodoItem[]): TodoItem[] {
+  const rank = (i: TodoItem) => (i.late ? 0 : i.since ? 1 : 2);
+  return [...items].sort((a, b) => {
+    const r = rank(a) - rank(b);
+    if (r !== 0) return r;
+    return a.since && b.since ? new Date(a.since).getTime() - new Date(b.since).getTime() : 0;
+  });
+}
+
 export function MoreSections({ data, only, onDone }: { data: Todo; only: SectionKey[]; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   return (
     <>
       {MORE_SECTIONS.filter((s) => only.includes(s.key)).map((s) => {
-        const items = data[s.key] ?? [];
+        const items = piuUrgentiPrima(data[s.key] ?? []);
         return (
-          <Section key={s.key} module={s.module} id={s.id} title={t(s.title)} count={items.length} hint={t(s.hint)}>
+          <Section key={s.key} module={s.module} id={s.id} title={t(s.title)} count={items.length} hint={t(s.hint)} closed={s.closed}>
             {items.map((it) => (
               <ItemCard key={`${it.kind}-${it.id}`} it={it} onDone={onDone} />
             ))}

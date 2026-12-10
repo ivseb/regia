@@ -66,7 +66,7 @@ export function DaFare() {
           </Link>
         }
       />
-      <div className="flex max-w-5xl flex-col gap-8 px-4 pb-12 md:px-7">
+      <div className="flex max-w-5xl flex-col gap-4 px-4 md:gap-5 pb-12 md:px-7">
         <ChiSeiPerRegia todo={data} />
         <p className="m-0 text-muted" aria-live="polite">
           {todo.isPending ? t("dafare.loading") : total > 0 ? t("dafare.summary", { count: total }) : ""}
@@ -543,8 +543,10 @@ function OutcomeNote({ d, choice }: { d: TodoDecision; choice: Decision }) {
 // ---------------------------------------------------------------------
 // Valutazioni e verifiche
 
-function Reviews({ items }: { items: TodoReview[] }) {
+function Reviews({ items: all }: { items: TodoReview[] }) {
   const t = useT();
+  // Le più in ritardo prima (a parità resta l'ordine di arrivo).
+  const items = useMemo(() => [...all].sort((a, b) => Math.max(b.late_days, 0) - Math.max(a.late_days, 0)), [all]);
   return (
     <Section module="arch" id={SECTION_ID.reviews} title={t("dafare.sec.reviews")} count={items.length} hint={t("dafare.hint.reviews")}>
       {items.map((r) => (
@@ -559,15 +561,17 @@ function Reviews({ items }: { items: TodoReview[] }) {
                     {r.application ? ` · ${r.application}` : ""}
                   </Link>
                 </span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[12.5px] text-muted">
                   {r.request_key} {r.request_title} · {t("dafare.review.team", { team: r.team })}
                 </span>
-                <span className="mt-0.5 flex flex-wrap gap-1.5">
+                <span className="flex flex-wrap gap-1.5">
                   <Chip>{r.role === "compile" ? t("dafare.review.compile") : t("dafare.review.exam")}</Chip>
                   {r.mandatory && <Chip tone="flag">{t("dafare.review.mandatory")}</Chip>}
                   {r.required_missing > 0 && <Chip tone="flag">{t("dafare.review.missing", { count: r.required_missing })}</Chip>}
                   {r.due_on && <Chip tone={r.late_days > 0 ? "danger" : ""}>{t("dafare.review.due", { date: fmtDate(r.due_on) })}</Chip>}
                   {r.late_days > 0 && <Chip tone="danger">{t("dafare.review.late", { count: r.late_days })}</Chip>}
+                </span>
                 </span>
               </>
             }
@@ -598,14 +602,16 @@ function Verifications({ items }: { items: TodoVerify[] }) {
                     {v.title}
                   </Link>
                 </span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[12.5px] text-muted">
                   {v.application} <span className="font-mono">{v.impact_key}</span> · {v.request_key} {v.request_title}
                 </span>
-                <span className="mt-0.5 flex flex-wrap gap-1.5">
+                <span className="flex flex-wrap gap-1.5">
                   {v.category && <Chip>{v.category}</Chip>}
                   {v.team && <Chip>{t("dafare.review.team", { team: v.team })}</Chip>}
                   {v.implemented_by && <Chip>{t("dafare.verify.by", { name: v.implemented_by })}</Chip>}
                   <Chip>{t("dafare.verify.since", { ago: ago(v.since) })}</Chip>
+                </span>
                 </span>
               </>
             }

@@ -3,7 +3,7 @@
 // banca/assicurazione ha l'anteprima prima di applicare e porta i testi normativi «da verificare»;
 // un processo di partenza modificato si riporta all'originale con l'anteprima della differenza; telefono.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare } from "./fixtures";
 
 // Tutti i test lavorano sullo stesso tenant, uno dopo l'altro.
 test.describe.configure({ mode: "serial" });
@@ -47,6 +47,7 @@ test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno 
   await page.goto("/richieste");
   await expect(page.getByTestId("avvio-striscia")).toHaveCount(0);
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const strip = page.getByTestId("avvio-striscia");
   await expect(strip).toContainText(/di 11 passi fatti/);
   await strip.getByRole("link", { name: "Apri" }).click();

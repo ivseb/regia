@@ -5,7 +5,7 @@
 // creata apposta, così l'AI accesa e le richieste create non cambiano le pagine degli altri test.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, scegli, uniq } from "./fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, mostraTutteDaFare, scegli, uniq } from "./fixtures";
 import { reteFerma } from "./fixtures";
 
 // axe-core come in a11y.spec.ts: la CSP dell'app blocca lo script iniettato, solo nei test la si ignora.
@@ -141,6 +141,7 @@ test.describe("AI: fondamenta e assistente", () => {
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();
     const panel = await ask(page, "cerca magazzino");

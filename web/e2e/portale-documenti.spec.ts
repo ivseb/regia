@@ -4,7 +4,7 @@
 // piano è a posto. Le regole (solo la sua pagina, blocco, versioni, chi non è autore) le prova
 // internal/itest/piano_documentale_autore_test.go. Schermate a 1440 e 375 px.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, memberId, mostraTuttoPortale, uniq } from "./fixtures";
 
 async function foto(page: Page, nome: string) {
   for (const [w, h, tag] of [[1440, 1000, "1440"], [375, 900, "375"]] as const) {
@@ -52,6 +52,7 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   const me = await call<{ active_tenant: { permissions: string[] } }>(page.request, "GET", "/api/v1/me");
   expect(me.active_tenant.permissions).not.toContain("element.read");
   await page.goto("/portale");
+  await mostraTuttoPortale(page);
   const lista = page.getByTestId("portale-documenti");
   await expect(lista).toContainText(nome);
   await expect(lista).toContainText(p.key);

@@ -4,7 +4,7 @@
 // - «Proponi al comitato» sulla richiesta: il segretario la trova in «Da fare» e la aggiunge alla seduta, con la
 //   domanda e la descrizione breve.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "./fixtures";
+import { advance, apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newRequest, scegli, uniq } from "./fixtures";
 
 test("richiedente: in Inviata ritira con conferma, e può riprenderla con conferma", async ({ page, playwright, baseURL }) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
@@ -48,6 +48,7 @@ test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager 
 
   await login(page, "dm");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.getByTestId("dafare-close_asked").filter({ hasText: key }).locator("xpath=ancestor::li");
   await expect(voce).toContainText("Lo ha già fatto un altro reparto.");
   await voce.getByRole("button", { name: "Chiudi la richiesta" }).click();
@@ -89,6 +90,7 @@ test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta c
   // Il segretario (qui l'amministratore) la trova in «Da fare» e la aggiunge.
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.getByTestId("dafare-meeting_proposal").filter({ hasText: key }).locator("xpath=ancestor::li");
   await expect(voce).toContainText("Approvare il budget di 90.000 euro.");
   await voce.getByRole("button", { name: "Aggiungila alla prossima seduta" }).click();

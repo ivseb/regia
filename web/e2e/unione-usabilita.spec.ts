@@ -2,7 +2,7 @@
 // motivo e il rimedio, e chi non apre la finanza chiede il budget a chi lo prepara, che lo trova nel suo
 // «Da fare»; «Avvia l'esecuzione» lanciato da «Da fare» chiede la stessa conferma della scheda.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, advance, call, login, memberId, newRequest, uniq } from "./fixtures";
+import { advance, apiAs, call, login, memberId, mostraTutteDaFare, newRequest, uniq } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 type Detail = { element: { state: string; version: number }; approvals: { status: string; steps: { id: string; can_decide: boolean }[] }[] };
@@ -24,6 +24,7 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
   await dm.dispose();
   await login(page, "dm");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByText("Ferma: Chiedi l'approvazione")).toBeVisible();
   await expect(card.getByTestId("dafare-blocco")).toContainText("serve il budget approvato");
@@ -35,6 +36,7 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
   await page.context().clearCookies();
   await login(page, "finanza");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.getByRole("listitem", { name: key, exact: true });
   await expect(voce.getByText("Budget da preparare")).toBeVisible();
   await expect(voce.getByText(/Chiesto da/)).toBeVisible();
@@ -66,6 +68,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   const { project } = await call<{ project: { key: string } }>(admin, "GET", `/api/v1/demand/requests/${key}/project`);
   await login(page, "pmo");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByRole("link", { name: `Imposta il progetto ${project.key}` })).toHaveAttribute("href", `/e/${project.key}`);
   await expect(card.getByRole("button", { name: "Avvia l'esecuzione", exact: true })).toHaveCount(0);
@@ -89,6 +92,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   // Prima il risultato vero (la richiesta è partita), poi l'elenco, che sotto carico si aggiorna dopo.
   await expect.poll(async () => (await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("In esecuzione");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   await expect(card).toHaveCount(0, { timeout: 30_000 });
   for (const u of deciders) await u.dispose();
   await dm.dispose();

@@ -107,6 +107,38 @@ export async function apriChiSei(page: Page) {
   return page.getByTestId("chi-sei");
 }
 
+/**
+ * «Da fare» tiene in vista al più cinque voci per sezione («Mostra tutte (N)») e parte con «In attesa di
+ * altri» chiusa: apre tutte le sezioni chiuse e clicca ogni «Mostra tutte (N)», così le prove trovano la
+ * voce cercata anche tra le altre. Si chiama dopo `page.goto("/da-fare")` (o dopo una ricarica).
+ */
+export async function mostraTutteDaFare(page: Page) {
+  const sezioni = page.locator('section[id^="da-fare-"]');
+  // Aspetta che la pagina abbia caricato le sezioni (o che sia vuota) prima di cercare i pulsanti.
+  await sezioni.first().waitFor({ timeout: 4000 }).catch(() => {});
+  for (let giro = 0; giro < 6; giro++) {
+    const chiuse = sezioni.locator('h2 button[aria-expanded="false"]');
+    const altre = sezioni.getByRole("button", { name: /^Mostra tutte \(\d+\)$|^Show all \(\d+\)$/ });
+    const n = (await chiuse.count()) + (await altre.count());
+    if (n === 0) break;
+    while ((await chiuse.count()) > 0) await chiuse.first().click();
+    while ((await altre.count()) > 0) await altre.first().click();
+  }
+}
+
+/**
+ * La casa del portale tiene in vista le prime cinque richieste aperte e i primi tre documenti da scrivere
+ * («Mostra tutte (N)», «Mostra tutti (N)»): li apre, così le prove trovano la voce cercata anche tra le altre.
+ */
+export async function mostraTuttoPortale(page: Page) {
+  const altre = page.getByRole("button", { name: /^Mostra tutt[ei] \(\d+\)$|^Show all \(\d+\)$/ });
+  await page.getByRole("heading", { level: 2 }).first().waitFor({ timeout: 4000 }).catch(() => {});
+  await reteFerma(page, 3000);
+  for (let giro = 0; giro < 4 && (await altre.count()) > 0; giro++) {
+    while ((await altre.count()) > 0) await altre.first().click();
+  }
+}
+
 /** Nessuno scorrimento orizzontale della pagina. */
 export async function expectNoHorizontalScroll(page: Page) {
   // Subito dopo un cambio di dimensione la pagina si sta ancora risistemando e per un istante può

@@ -4,7 +4,7 @@
 // finto, in un'organizzazione creata apposta (l'AI accesa non cambia le pagine degli altri test).
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, mostraTutteDaFare, uniq } from "./fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -61,6 +61,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title, description: "Testo." });
     const release = await holdAsk(page);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
     const box = panel.getByLabel("La tua domanda");
@@ -102,6 +103,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
       route.fulfill({ status: 503, contentType: "application/problem+json", body: JSON.stringify({ status: 503, code: "ai.provider_down", detail: "fornitore non raggiungibile" }) }),
     );
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
     const box = panel.getByLabel("La tua domanda");
@@ -120,6 +122,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await enableFake(page.request);
     const release = await holdAsk(page);
     await page.goto("/da-fare");
+    await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");

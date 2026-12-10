@@ -1,7 +1,7 @@
 // Timesheet deciso in linea da «Da fare»: chi approva non apre la pagina del tempo. Approvare, respingere
 // con il motivo obbligatorio, la propria settimana senza pulsanti, e a 375 px senza scorrere di lato.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, uniq } from "./fixtures";
 
 // Ogni spec che invia settimane della stessa persona ha la sua fascia di 300 settimane (questa: 330-629 fa),
 // così due spec in parallelo non prendono la stessa settimana.
@@ -36,6 +36,7 @@ test("l'approvatore approva da «Da fare» senza aprire il tempo", async ({ page
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const r = riga(page, week);
   await expect(r).toBeVisible();
   await expect(r).toContainText("2h");
@@ -53,6 +54,7 @@ test("respingere da «Da fare» vuole il motivo, e la settimana torna modificabi
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const r = riga(page, week);
   await r.getByRole("button", { name: "Respingi" }).click();
   // Motivo vuoto: non parte, resta il campo con l'indicazione.
@@ -83,6 +85,7 @@ test("a 375 px i pulsanti sono alti 44 px e la pagina non scorre di lato", async
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const r = riga(page, week);
   await expect(r).toBeVisible();
   for (const nome of ["Approva", "Respingi"]) {
@@ -100,6 +103,7 @@ test("chi ha inviato la settimana non vede i pulsanti di decisione sulla propria
   await dev.req.dispose();
   await login(page, "dev");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   await expect(page.getByRole("heading", { name: "Da fare" }).first()).toBeVisible();
   await expect(page.locator(`a[href*="settimana=${week}"]`)).toHaveCount(0);
 });

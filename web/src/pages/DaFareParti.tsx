@@ -1,9 +1,10 @@
 // Mattoni di «Da fare» (DaFare.tsx e DaFareSezioni.tsx): sezione con titolo e numero, carta della
 // voce, etichetta, ancore della barra dei salti e ricarica dopo un'azione.
-import type { ReactNode } from "react";
+import { Children, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ModuleChip, type UiModule } from "../moduleIcon";
+import { useT } from "../i18n/react";
 
 export const SECTION_ID = {
   decisions: "da-fare-decisioni",
@@ -60,24 +61,67 @@ export function useRefreshTodo() {
   };
 }
 
-export function Section({ id, title, count, hint, module, children }: { id: string; title: string; count: number; hint?: string; module?: UiModule; children: ReactNode }) {
+/** Quante voci di una sezione stanno in vista; le altre dietro «Mostra tutte (N)». */
+export const VOCI_IN_VISTA = 5;
+
+/**
+ * La sezione di «Da fare»: titolo e numero, al massimo `limit` voci in vista (le più urgenti stanno già
+ * in testa, le ordina chi la usa) e «Mostra tutte (N)» che apre il resto sul posto. Con `closed` parte
+ * chiusa, con il numero nel titolo; si apre dal titolo e anche dal salto della barra delle sezioni.
+ */
+export function Section({ id, title, count, hint, module, children, limit = VOCI_IN_VISTA, closed = false }: { id: string; title: string; count: number; hint?: string; module?: UiModule; children: ReactNode; limit?: number; closed?: boolean }) {
+  const t = useT();
+  const [open, setOpen] = useState(!closed);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!closed) return;
+    const sync = () => {
+      if (window.location.hash === `#${id}`) setOpen(true);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [closed, id]);
   if (count === 0) return null;
+  const items = Children.toArray(children);
+  const shown = all || items.length <= limit ? items : items.slice(0, limit);
+  const heading = (
+    <>
+      {module && <ModuleChip module={module} size="sm" className="self-center" />}
+      {title}
+      <span className="font-mono text-[12px] font-normal text-muted tabular">{count}</span>
+    </>
+  );
   return (
-    <section id={id} aria-labelledby={`${id}-t`} className="flex scroll-mt-16 flex-col gap-2">
-      <h2 id={`${id}-t`} className="m-0 flex items-baseline gap-2 border-b-2 border-rule pb-1.5 text-[17px] font-bold">
-        {module && <ModuleChip module={module} size="sm" className="self-center" />}
-        {title}
-        <span className="font-mono text-[12px] font-normal text-muted tabular">{count}</span>
+    <section id={id} aria-labelledby={`${id}-t`} className="flex scroll-mt-16 flex-col gap-1.5">
+      <h2 id={`${id}-t`} className={`m-0 border-b-2 border-rule text-[17px] font-bold ${closed ? "" : "flex items-baseline gap-2 pb-1.5"}`}>
+        {closed ? (
+          <button type="button" aria-expanded={open} aria-controls={`${id}-l`} className="touch-44 flex w-full items-baseline gap-2 pb-1.5 text-left font-bold md:min-h-0" onClick={() => setOpen(!open)}>
+            {heading}
+            <span className="ml-auto text-[12.5px] font-normal text-accent underline">{open ? t("dafare.sec.hide") : t("dafare.sec.show")}</span>
+          </button>
+        ) : (
+          heading
+        )}
       </h2>
-      {hint && <p className="m-0 text-[12.5px] text-muted">{hint}</p>}
-      <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
+      {open && (
+        <>
+          {hint && <p className="m-0 text-[12.5px] text-muted">{hint}</p>}
+          <ul id={`${id}-l`} className="m-0 flex list-none flex-col p-0">{shown}</ul>
+          {items.length > limit && (
+            <button type="button" aria-expanded={all} className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" onClick={() => setAll(!all)}>
+              {all ? t("dafare.sec.fewer") : t("dafare.sec.all", { count: items.length })}
+            </button>
+          )}
+        </>
+      )}
     </section>
   );
 }
 
 export function Card({ children, label, className = "" }: { children: ReactNode; label?: string; className?: string }) {
   return (
-    <li aria-label={label} className={`flex flex-col gap-1.5 border-b border-hair py-2.5 ${className}`}>
+    <li aria-label={label} className={`flex flex-col gap-1 border-b border-hair py-2 ${className}`}>
       {children}
     </li>
   );

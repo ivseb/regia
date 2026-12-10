@@ -3,7 +3,7 @@
 // l'invio non resta «Modifiche salvate». Telefono a 375 px: chi arriva per decidere vede il titolo e i
 // pulsanti della decisione, e «+ Crea» non li copre.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "./fixtures";
+import { advance, apiAs, call, expectNoHorizontalScroll, login, mostraTuttoPortale, newRequest, uniq } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» all'ultimo passo", async ({ page, playwright, baseURL }) => {
@@ -18,6 +18,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
 
   await login(page, "richiedente");
   await page.goto("/portale");
+  await mostraTuttoPortale(page);
   // In evidenza, non tra le altre richieste.
   const tornate = page.getByTestId("portale-tornate");
   await expect(tornate).toContainText("Tornata da te: completala");
@@ -54,6 +55,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
 
   // Inviata, esce da «Tornate da te».
   await page.goto("/portale");
+  await mostraTuttoPortale(page);
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(title)).toBeVisible();
   await expect(page.getByTestId("portale-tornate")).toHaveCount(0);
 });

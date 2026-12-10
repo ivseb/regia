@@ -2,7 +2,7 @@
 // vuote e lontane stanno in una riga, un progetto annullato non chiede più niente, il riquadro dei ruoli
 // parte chiuso e cita solo le sezioni presenti, il lavoro di oggi sta in cima.
 import { test, expect } from "@playwright/test";
-import { apiAs, apriChiSei, call, expectNoHorizontalScroll, login, memberId, uniq } from "./fixtures";
+import { apiAs, apriChiSei, call, expectNoHorizontalScroll, login, memberId, mostraTutteDaFare, uniq } from "./fixtures";
 
 test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async ({ page, playwright, baseURL }) => {
   const pmo = await apiAs(playwright, baseURL!, "pmo");
@@ -15,6 +15,7 @@ test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async
 
   await login(page, "pmo");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const riga = page.getByTestId("finestre-quiete");
   await expect(riga).toContainText(/finestr[ae] di seduta pubblicat[ae], nessuna prenotazione\./);
   await expect(riga.getByRole("link", { name: "Apri la Governance" })).toHaveAttribute("href", "/governance");
@@ -42,6 +43,7 @@ test("un progetto annullato non chiede più di accettare i suoi work package", a
 
   await login(page, "lead");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await expect(voce).toBeVisible();
 
@@ -55,6 +57,7 @@ test("un progetto annullato non chiede più di accettare i suoi work package", a
 test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono", async ({ page }) => {
   await login(page, "sponsor");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const chiuso = page.getByTestId("chi-sei");
   await expect(chiuso).toHaveAttribute("aria-expanded", "false");
   const box = await apriChiSei(page);
@@ -73,6 +76,7 @@ test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono
 test("il lavoro di oggi sta in cima, con il suo nome, e sul telefono non scorre di lato", async ({ page }) => {
   await login(page, "dev");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
   if ((await oggi.count()) > 0) {
     // È la prima sezione dopo il riepilogo: nessun'altra sezione la precede.

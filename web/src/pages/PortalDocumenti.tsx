@@ -31,30 +31,37 @@ function useStatusLine() {
   };
 }
 
+/** I documenti in vista nella casa del portale; gli altri dietro «Mostra tutti (N)». */
+const DOCS_IN_VIEW = 3;
+
 /** «Documenti da scrivere» nella casa del portale: compare solo a chi è autore di qualche documento del piano. */
 export function DocumentiDaScrivere() {
   const t = useT();
   const status = useStatusLine();
   const q = useQuery({ queryKey: LIST_KEY, queryFn: portaleDocumentiApi.list, staleTime: 15_000 });
-  const items = q.data?.items ?? [];
+  const [all, setAll] = useState(false);
+  // Prima quelli ancora da scrivere o in corso, poi i completati (a parità resta l'ordine del piano).
+  const items = [...(q.data?.items ?? [])].sort((a, b) => Number(a.status === "accepted") - Number(b.status === "accepted"));
   if (items.length === 0) return null;
   const open = items.filter((d) => d.status !== "accepted").length;
+  const shown = all ? items : items.slice(0, DOCS_IN_VIEW);
   return (
     <section className="flex flex-col gap-2" aria-label={t("portale.documenti.home.title")} data-testid="portale-documenti">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{open || ""}</span>}>{t("portale.documenti.home.title")}</SectionTitle>
-      <p className="m-0 max-w-[70ch] text-[14px] text-muted">{t("portale.documenti.home.intro")}</p>
+      <p className="m-0 max-w-[70ch] text-[12.5px] text-muted">{t("portale.documenti.home.intro")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((d) => {
+        {shown.map((d) => {
           const s = status(d);
           return (
-            <li key={d.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hair py-2.5">
-              <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+            <li key={d.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair py-2">
+              <span className="flex min-w-0 flex-1 basis-56 flex-col">
                 <span className="font-semibold break-words">{d.name}</span>
-                <span className="text-[13px] text-muted break-words">
+                <span className="text-[12.5px] text-muted break-words">
                   <span className="font-mono text-[12px]">{d.project.key}</span> {d.project.title}
                   {d.phase ? ` · ${t("portale.documenti.fase", { phase: d.phase })}` : ""}
+                  {" · "}
+                  <span className={`font-semibold ${s.tone}`}>{s.text}</span>
                 </span>
-                <span className={`text-[13px] font-semibold ${s.tone}`}>{s.text}</span>
               </span>
               <Link
                 to="/portale/documenti/$key"
@@ -68,6 +75,11 @@ export function DocumentiDaScrivere() {
           );
         })}
       </ul>
+      {items.length > DOCS_IN_VIEW && (
+        <button type="button" className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t("portale.home.showFewer") : t("portale.documenti.home.showAll", { count: items.length })}
+        </button>
+      )}
     </section>
   );
 }

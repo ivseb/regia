@@ -16,6 +16,7 @@ export default {
   "portale.documenti.stato.nuovaVersione": "Nuova versione in bozza",
   "portale.documenti.stato.completato": "Completato",
   "portale.documenti.home.title": "Documenti da scrivere",
+  "portale.documenti.home.showAll": "Mostra tutti ({count})",
   "portale.documenti.home.intro": "Il progetto chiede questi documenti e sei tu a scriverli. Quando un documento è pronto, mandalo in revisione.",
   "portale.documenti.home.write": "Scrivi",
   "portale.documenti.home.open": "Apri",

@@ -3,7 +3,7 @@
 // voci con un responsabile che arrivano in «Da fare» (G12), «Chi approva» propone gli organi uno per uno e
 // avvisa se un tipo di organo è ambiguo (G9).
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, newRequest, scegli, uniq } from "./fixtures";
+import { advance, apiAs, call, login, mostraTutteDaFare, newRequest, scegli, uniq } from "./fixtures";
 import { budgetApprovato } from "./budget";
 
 /** Un organo di prova con l'amministratore presidente e unico votante, e una richiesta da mettere all'ordine del giorno. */
@@ -125,6 +125,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await page.context().clearCookies();
   await login(page, "dm");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const sezione = page.getByRole("region", { name: /^Condizioni da soddisfare/ });
   const voce = sezione.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key });
   await expect(voce).toBeVisible();
@@ -137,6 +138,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await expect(page.getByTestId("condizioni-richiesta")).toContainText("1 di 2 soddisfatte");
   await expect(prima).toContainText("soddisfatta da Sara Villa");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   await expect(page.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key })).toHaveCount(0);
 });
 

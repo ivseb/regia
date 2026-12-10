@@ -4,7 +4,7 @@
 // una voce in più nella cronologia. Le chiavi di prima: i work package della demo, fatti sembrare
 // nati prima della numerazione per tipo da scripts/dev-demo-data.sh (regia dev chiavi-precedenti).
 import { expect, test } from "@playwright/test";
-import { apiAs, call, login, uniq } from "./fixtures";
+import { apiAs, call, login, mostraTutteDaFare, uniq } from "./fixtures";
 
 type Detail = { element: { key: string; title: string }; previous_keys?: string[] };
 
@@ -57,6 +57,7 @@ test("un indirizzo con la chiave di prima porta alla chiave nuova e la sostituis
 
   await login(page, "admin");
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   await page.goto(`/e/${old}?scheda=attivita`);
   await expect(page).toHaveURL(new RegExp(`/e/${now}\\?scheda=attivita$`));
   await expect(page.getByRole("heading", { name: found!.element.title, level: 1 })).toBeVisible();

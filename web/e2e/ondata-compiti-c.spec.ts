@@ -4,7 +4,7 @@
 // «Completa il work package»; il PMO chiede un aggiornamento e il PM riceve l'avviso e lo
 // trova in «Da fare» finché non invia lo status report.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, compilaUnita, login, uniq } from "./fixtures";
+import { apiAs, call, compilaUnita, login, mostraTutteDaFare, uniq } from "./fixtures";
 
 type Draft = { id: string; entry: string; title: string; step: number };
 type Item = { id: string; key: string; state: string; epics: { key: string }[] };
@@ -162,6 +162,7 @@ test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'
   await expect(page.getByText(nota).first()).toBeVisible();
   // In «Da fare» la richiesta è una voce dei progetti, con la nota e il pulsante che porta alla scheda «Stato».
   await page.goto("/da-fare");
+  await mostraTutteDaFare(page);
   const voce = page.locator("#da-fare-progetti li").filter({ hasText: nota });
   await expect(voce).toContainText("Ti hanno chiesto un aggiornamento dello status report");
   await expect(voce).toContainText("Chiesto da");
