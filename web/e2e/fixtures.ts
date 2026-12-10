@@ -114,8 +114,10 @@ export async function apriChiSei(page: Page) {
  */
 export async function mostraTutteDaFare(page: Page) {
   const sezioni = page.locator('section[id^="da-fare-"]');
-  // Aspetta che la pagina abbia caricato le sezioni (o che sia vuota) prima di cercare i pulsanti.
-  await sezioni.first().waitFor({ timeout: 4000 }).catch(() => {});
+  // Aspetta che la pagina abbia caricato tutte le sezioni (ognuna ha la sua richiesta) prima di cercare i
+  // pulsanti: altrimenti una sezione che arriva dopo resta a cinque voci.
+  await sezioni.first().waitFor({ timeout: 8000 }).catch(() => {});
+  await reteFerma(page, 8000);
   for (let giro = 0; giro < 6; giro++) {
     const chiuse = sezioni.locator('h2 button[aria-expanded="false"]');
     const altre = sezioni.getByRole("button", { name: /^Mostra tutte \(\d+\)$|^Show all \(\d+\)$/ });
@@ -221,6 +223,7 @@ export async function valoreScelto(trigger: Locator): Promise<string> {
 /** Indice della Configurazione: a schermo largo i primi gruppi sono aperti e gli altri chiusi; li apre tutti. */
 export async function apriGruppiConfigurazione(page: Page) {
   const chiusi = page.locator('[data-testid^="obiettivo-"] h2 button[aria-expanded="false"]');
-  await expect(page.getByTestId("obiettivo-people")).toBeVisible();
+  // I gruppi dipendono dal ruolo: si aspetta il primo, qualunque sia.
+  await expect(page.locator('[data-testid^="obiettivo-"]').first()).toBeVisible();
   while ((await chiusi.count()) > 0) await chiusi.first().click();
 }

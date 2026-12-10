@@ -104,6 +104,7 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   await login(page, "dev");
   await page.goto("/configurazione");
   await expect(page.getByRole("link", { name: "Apri Persone, ruoli e gruppi" })).toHaveCount(0);
+  await apriGruppiConfigurazione(page);
   await expect(page.getByRole("link", { name: "Apri Aspetto" })).toBeVisible();
 });
 

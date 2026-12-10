@@ -97,6 +97,8 @@ test("impatto: il percorso funziona anche sull'impatto e la richiesta elenca l'i
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
   // Sulla richiesta l'impatto compare con il suo team.
   await page.goto(`/e/${r.key}?scheda=attivita`);
+  // Con il team già coinvolto e nessuna valutazione aperta, «Chi è coinvolto» è chiuso con il conteggio.
+  await apriSezione(page, "Chi è coinvolto");
   await expect(page.getByRole("region", { name: "Percorso", exact: true }).getByRole("link", { name: onReq.impacts[0].key, exact: true })).toBeVisible();
   await rq.dispose();
   await dm.dispose();
@@ -109,9 +111,9 @@ test("telefono a 375 px: il percorso si legge senza scorrere di lato", async ({ 
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel).toBeVisible();
   // Chiuso: una riga con la fase e cosa tocca a te; la scheda sotto resta in vista.
-  await expect(panel.locator("summary")).toContainText(/Percorso/);
+  await expect(panel.locator("summary").first()).toContainText(/Percorso/);
   await expectNoHorizontalScroll(page);
-  await panel.locator("summary").click();
+  await panel.locator("summary").first().click();
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await panel.locator("button[data-term=fase]").first().click();

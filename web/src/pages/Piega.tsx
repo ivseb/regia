@@ -6,10 +6,10 @@ export function Piega({ title, count, open = false, testId, children }: { title:
   return (
     <details open={open} className="group flex min-w-0 flex-col" data-testid={testId}>
       <summary className="flex min-h-[44px] cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 md:min-h-0 [&::-webkit-details-marker]:hidden">
-        <span className="label m-0">
+        <h3 className="label m-0">
           <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
           {title}
-        </span>
+        </h3>
         {count !== undefined && count !== 0 && count !== "" && <span className="font-mono text-[11.5px] text-muted tabular">{count}</span>}
       </summary>
       <div className="flex min-w-0 flex-col gap-3 pt-3">{children}</div>

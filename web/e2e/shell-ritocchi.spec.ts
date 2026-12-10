@@ -4,7 +4,7 @@
 // referente conta nel team; lo spazio sotto la pagina a 375 px; il CSV del registro con chiave e titolo.
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { apiAs, call, createTenant, login, memberId, newRequest, uniq } from "./fixtures";
+import { apiAs, call, createTenant, login, memberId, newRequest, uniq, apriSezione } from "./fixtures";
 import { reteFerma } from "./fixtures";
 
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-j";
@@ -47,6 +47,8 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
   await foto(page, "architettura-senza-dora");
 
   await page.goto(`/e/${inc.key}`);
+  // L'applicazione collegata sta in «Collegamenti», che nella colonna laterale parte chiusa.
+  await apriSezione(page, "Collegamenti");
   await expect(page.getByText("Modulo pagamenti").first()).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("DORA");
   await foto(page, "incidente-senza-dora");

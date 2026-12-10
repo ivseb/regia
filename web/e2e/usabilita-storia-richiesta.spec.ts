@@ -1,7 +1,7 @@
 // Verifica di usabilità (L15, L16, C34-C36, L42): la pagina della story per chi ci lavora, quella della richiesta
 // per il demand manager, le schede che scorrono e la tabella delle applicazioni colpite a schermo stretto.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, memberId, newRequest, uniq } from "./fixtures";
+import { advance, apiAs, call, login, memberId, newRequest, uniq, apriSezione } from "./fixtures";
 
 test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in alto e criteri in vista", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
@@ -58,7 +58,8 @@ test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei
   const yd = (await descr.boundingBox())!.y;
   const yn = (await numeri.boundingBox())!.y;
   expect(yd).toBeLessThan(yn);
-  // Mai valutata: niente «8 di 8, sotto la linea di taglio».
+  // Mai valutata: niente «8 di 8, sotto la linea di taglio». Senza decisione in attesa i numeri sono chiusi.
+  await apriSezione(page, "I numeri per decidere");
   await expect(page.getByText("in graduatoria dopo la valutazione")).toBeVisible();
   await expect(page.getByText("sotto la linea di taglio")).toHaveCount(0);
 
