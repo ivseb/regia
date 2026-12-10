@@ -420,6 +420,9 @@ test.describe("SDLC regolato", () => {
     await login(page, "admin", slug);
     await page.goto("/configurazione/gate");
     await page.getByRole("tab", { name: /^produ/i }).click();
+    // Le regole sono righe compatte: si apre quella che si vuole leggere.
+    await page.getByTestId("gate-regola-apri-acceptance").click();
+    await page.getByTestId("gate-regola-apri-security_test").click();
     await expect(page.getByRole("textbox", { name: "UAT firmato: vale solo quando" })).toHaveValue("-classe_change: Emergenza, Standard");
     await expect(page.getByRole("textbox", { name: "Test di sicurezza: vale solo quando" })).toHaveValue('tipo_intervento: "Prodotto nuovo", "Cambio maggiore"');
     await expectNoHorizontalScroll(page);

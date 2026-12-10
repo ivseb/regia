@@ -17,4 +17,7 @@ export default {
   "rilasci.gate.chi.ignored": "il gate aveva detto no e la pipeline ha installato lo stesso {when}. Nessun override approvato.",
   "rilasci.gate.chi.noDecision": "la pipeline ha installato in {env} senza chiedere il gate: nessuno ha deciso di andare avanti.",
   "rilasci.gate.tag": "bloccato dal gate",
+  "rilasci.gate.sintesi": { zero: "Nessuna regola non soddisfatta.", one: "{count} regola non soddisfatta.", other: "{count} regole non soddisfatte." },
+  "rilasci.gate.tuttiMotivi": "Tutti i motivi ({count})",
+  "rilasci.gate.menoMotivi": "Mostra meno motivi",
 } satisfies Source;

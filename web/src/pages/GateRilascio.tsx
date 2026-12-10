@@ -3,8 +3,9 @@
 // chi ha accettato (un override, il gate in avviso, la pipeline che non ha atteso). Il server risponde
 // in devsecops/gate_rilascio.go; i motivi sono quelli del pannello del gate (ReasonList).
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { gateApi, type GateAccepted, type ReleaseGate, type ReleaseGateItem } from "../gateApi";
+import { gateApi, type GateAccepted, type GateReason, type ReleaseGate, type ReleaseGateItem } from "../gateApi";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { ReasonList } from "./GatePanel";
@@ -42,7 +43,7 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
                 <span className="text-muted"> · {t("rilasci.gate.in", { env: g.environment })}</span>
                 {g.mode !== "block" && <span className="text-muted"> · {t("rilasci.gate.modo", { mode: g.mode })}</span>}
               </p>
-              <ReasonList reasons={g.reasons.filter((r) => r.status === "fail")} />
+              <MotiviDelGate reasons={g.reasons.filter((r) => r.status === "fail")} />
               <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                 <Link to="/e/$key" params={{ key: g.application.key }} search={{ scheda: "gate" }} data-testid="gate-apri-pannello">{g.can_override ? t("rilasci.gate.chiediOverride") : t("rilasci.gate.apriPannello")}</Link>
                 {canConfigure && <Link to="/configurazione/gate" data-testid="gate-apri-regola">{t("rilasci.gate.apriRegola", { env: g.environment })}</Link>}
@@ -64,6 +65,25 @@ export function GateDelRilascio({ gates, canConfigure, showApp = false }: { gate
         </section>
       )}
     </div>
+  );
+}
+
+/** Sintesi, i primi tre motivi e il resto dietro «Tutti i motivi (N)»: il riquadro non cresce con le regole mancate. */
+const MOTIVI_IN_VISTA = 3;
+function MotiviDelGate({ reasons }: { reasons: GateReason[] }) {
+  const t = useT();
+  const [tutti, setTutti] = useState(false);
+  const resto = reasons.length - MOTIVI_IN_VISTA;
+  return (
+    <>
+      <p className="m-0 text-[13px] text-muted" data-testid="gate-sintesi">{t("rilasci.gate.sintesi", { count: reasons.length })}</p>
+      <ReasonList reasons={tutti ? reasons : reasons.slice(0, MOTIVI_IN_VISTA)} />
+      {resto > 0 && (
+        <button type="button" className="btn min-h-[44px] w-fit justify-center py-1 text-[12.5px] md:min-h-0" aria-expanded={tutti} data-testid="gate-tutti-motivi" onClick={() => setTutti((v) => !v)}>
+          {tutti ? t("rilasci.gate.menoMotivi") : t("rilasci.gate.tuttiMotivi", { count: reasons.length })}
+        </button>
+      )}
+    </>
   );
 }
 

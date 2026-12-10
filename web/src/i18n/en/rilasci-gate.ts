@@ -17,4 +17,7 @@ export default {
   "rilasci.gate.chi.ignored": "the gate had said no and the pipeline installed anyway {when}. No override was approved.",
   "rilasci.gate.chi.noDecision": "the pipeline installed in {env} without asking the gate: nobody decided to go ahead.",
   "rilasci.gate.tag": "blocked by the gate",
+  "rilasci.gate.sintesi": { zero: "No unmet rules.", one: "{count} unmet rule.", other: "{count} unmet rules." },
+  "rilasci.gate.tuttiMotivi": "All reasons ({count})",
+  "rilasci.gate.menoMotivi": "Show fewer reasons",
 } satisfies Translation<typeof it>;

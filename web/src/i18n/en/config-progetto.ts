@@ -97,4 +97,5 @@ export default {
   "config.cerca.scope.work_package": "on work packages",
   "config.cerca.scope.request": "on the request",
   "config.cerca.scope.impact": "on impacts",
+  "config.progetto.documenti.nDocumenti": { zero: "no documents", one: "{count} document", other: "{count} documents" },
 } satisfies Translation<typeof it>;

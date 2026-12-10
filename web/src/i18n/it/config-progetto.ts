@@ -99,4 +99,5 @@ export default {
   "config.cerca.scope.work_package": "sui work package",
   "config.cerca.scope.request": "sulla richiesta",
   "config.cerca.scope.impact": "sugli impatti",
+  "config.progetto.documenti.nDocumenti": { zero: "nessun documento", one: "{count} documento", other: "{count} documenti" },
 } satisfies Source;

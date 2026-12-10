@@ -4,7 +4,8 @@
 import { isProposed } from "../quattroOcchiModel";
 import { ProposteInAttesa } from "./QuattroOcchi";
 import { Select } from "../select";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dsoApi } from "../devsecopsApi";
@@ -88,7 +89,10 @@ export function GateConfigPage() {
           </>
         )}
         {/* Qui solo le modifiche alla configurazione del gate: le decisioni della pipeline stanno nel pannello e in «Decisioni del gate». */}
-        <UltimeModifiche area="devsecops" azioni={GATE_CONFIG_ACTIONS} enabled={!!c?.can_edit} />
+        <div className="flex min-w-0 flex-col gap-4" data-testid="gate-cronologia">
+          <div id="gate-versioni-slot" className="min-w-0" />
+          <UltimeModifiche area="devsecops" azioni={GATE_CONFIG_ACTIONS} enabled={!!c?.can_edit} />
+        </div>
       </div>
     </>
   );
@@ -223,6 +227,10 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
   const setRule = (i: number, r: GateRule) => setDraft({ ...draft, rules: draft.rules.map((x, j) => (j === i ? r : x)) });
   const unused = KINDS.filter((k) => k === "condition" || !draft.rules.some((r) => r.kind === k));
   const edit = cfg.can_edit;
+  // Le regole aggiunte con i pulsanti partono aperte.
+  const fresh = useRef(new WeakSet<GateRule>());
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("gate-versioni-slot")), []);
   return (
     <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-5">
@@ -248,7 +256,11 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
                 rule={r}
                 cfg={cfg}
                 disabled={!edit}
-                onChange={(x) => setRule(i, x)}
+                startOpen={fresh.current.has(r)}
+                onChange={(x) => {
+                  if (fresh.current.has(r)) fresh.current.add(x);
+                  setRule(i, x);
+                }}
                 onRemove={() => setDraft({ ...draft, rules: draft.rules.filter((_, j) => j !== i) })}
               />
             ))}
@@ -264,6 +276,7 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
                       const rule: GateRule = base ? { ...base, id: "", enabled: true } : { id: "", kind: k, enabled: true, level: "block", params: k === "condition" ? { when: "", on: "application" } : k === "tests" ? { ...TESTS_DEFAULTS } : k === "code_quality" ? { ...QUALITY_DEFAULTS } : {} };
                       if (k === "tests") rule.params = testsParams(rule.params);
                       if (k === "code_quality") rule.params = qualityParams(rule.params);
+                      fresh.current.add(rule);
                       setDraft({ ...draft, rules: [...draft.rules, rule] });
                     }}
                   >
@@ -340,15 +353,21 @@ function PolicyEditor({ cfg, env, saved, onGone }: { cfg: GateConfig; env: strin
           </>
         )}
         <ErrorNote error={save.error ?? del.error} />
-        <StoricoVersioni
-          env={env}
-          canRestore={edit}
-          onRestore={(v) => {
-            setDraft({ environment: env, mode: v.mode, rules: v.rules.map((r) => ({ ...r })), override_enabled: v.override_enabled, override_hours: v.override_hours });
-            setRestoredFrom(v.version);
-            save.reset();
-          }}
-        />
+        {/* «Versioni delle regole» sta in fondo alla pagina, accanto a «Ultime modifiche qui». */}
+        {slot &&
+          createPortal(
+            <StoricoVersioni
+              env={env}
+              canRestore={edit}
+              onRestore={(v) => {
+                setDraft({ environment: env, mode: v.mode, rules: v.rules.map((r) => ({ ...r })), override_enabled: v.override_enabled, override_hours: v.override_hours });
+                setRestoredFrom(v.version);
+                save.reset();
+                document.getElementById("gate-regole")?.scrollIntoView({ block: "start" });
+              }}
+            />,
+            slot,
+          )}
         {!edit && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.gate.leRegoleLeModifica")}</p>}
       </div>
       <Preview env={env} draft={draft} />
@@ -376,8 +395,10 @@ function gateChanges(before: GatePolicy, after: GatePolicy, isNew: boolean): Cha
 // ---------------------------------------------------------------------
 // Una regola
 
-function RuleEditor({ rule, cfg, disabled, onChange, onRemove }: { rule: GateRule; cfg: GateConfig; disabled: boolean; onChange: (r: GateRule) => void; onRemove: () => void }) {
+function RuleEditor({ rule, cfg, disabled, startOpen = false, onChange, onRemove }: { rule: GateRule; cfg: GateConfig; disabled: boolean; startOpen?: boolean; onChange: (r: GateRule) => void; onRemove: () => void }) {
   const t = useT();
+  // Una riga compatta: i parametri si aprono a richiesta; una regola appena aggiunta parte aperta.
+  const [open, setOpen] = useState(startOpen);
   const p = rule.params ?? {};
   const set = (patch: Record<string, unknown>) => onChange({ ...rule, params: { ...p, ...patch } });
   return (
@@ -397,14 +418,20 @@ function RuleEditor({ rule, cfg, disabled, onChange, onRemove }: { rule: GateRul
           <option value="block">{t("configurazione.gate.blocca")}</option>
           <option value="warn">{t("configurazione.gate.avvisaSoltanto")}</option>
         </Select>
-        {!disabled && (
-          <button className="ml-auto text-[12px] text-muted underline" onClick={onRemove}>
-            {t("configurazione.common.togli")}
+        <span className="ml-auto flex items-center gap-3">
+          <button type="button" className="touch-44 inline-flex items-center text-[12.5px] text-accent underline" aria-expanded={open} data-testid={`gate-regola-apri-${rule.kind}`} onClick={() => setOpen((v) => !v)}>
+            {open ? t("configurazione.gate.chiudiParametri") : t("configurazione.gate.apriParametri")}
           </button>
-        )}
+          {!disabled && (
+            <button className="text-[12px] text-muted underline" onClick={onRemove}>
+              {t("configurazione.common.togli")}
+            </button>
+          )}
+        </span>
       </div>
-      <p className="m-0 pl-6 text-[12.5px] text-muted">{RULE_HELP[rule.kind]}</p>
-      {rule.enabled && (
+      {!open && <p className="m-0 pl-6 text-[12.5px] text-muted [overflow-wrap:anywhere]" data-testid={`gate-regola-sintesi-${rule.kind}`}>{regolaSintesi(rule)}</p>}
+      {open && <p className="m-0 pl-6 text-[12.5px] text-muted">{RULE_HELP[rule.kind]}</p>}
+      {open && rule.enabled && (
         <div className="flex min-w-0 flex-col gap-2.5 pl-6">
           {rule.kind === "vulnerabilities" && (
             <>
@@ -497,6 +524,16 @@ function RuleEditor({ rule, cfg, disabled, onChange, onRemove }: { rule: GateRul
       )}
     </div>
   );
+}
+
+/** La riga chiusa di una regola, a parole: «vale solo quando…» per le regole con condizione, altrimenti i suoi parametri. */
+function regolaSintesi(rule: GateRule): string {
+  const p = rule.params ?? {};
+  if (rule.kind === "acceptance" || rule.kind === "security_test" || rule.kind === "condition") {
+    const when = asStr(p.when).trim();
+    return when ? tr("configurazione.gate.valeSoloQuandoRiga", { when }) : tr("configurazione.gate.valeSempre");
+  }
+  return paramsText(p) || RULE_HELP[rule.kind];
 }
 
 // Come conta l'approvazione della change request letta da ServiceNow (sola lettura).

@@ -35,4 +35,8 @@ export default {
   "configurazione.gate.param.v.low": "low",
   "configurazione.gate.param.v.application": "of the application",
   "configurazione.gate.param.v.request": "of the request",
+  "configurazione.gate.apriParametri": "Parameters",
+  "configurazione.gate.chiudiParametri": "Close",
+  "configurazione.gate.valeSoloQuandoRiga": "Applies only when: {when}",
+  "configurazione.gate.valeSempre": "Always applies",
 } satisfies Translation<typeof it>;

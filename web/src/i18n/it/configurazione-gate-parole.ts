@@ -35,4 +35,8 @@ export default {
   "configurazione.gate.param.v.low": "bassa",
   "configurazione.gate.param.v.application": "dell'applicazione",
   "configurazione.gate.param.v.request": "della richiesta",
+  "configurazione.gate.apriParametri": "Parametri",
+  "configurazione.gate.chiudiParametri": "Chiudi",
+  "configurazione.gate.valeSoloQuandoRiga": "Vale solo quando: {when}",
+  "configurazione.gate.valeSempre": "Vale sempre",
 } satisfies Source;

@@ -3,7 +3,7 @@
 // (modelli di piano, impostazioni, piano documentale, Chi approva, valutazioni, organi, status report); ogni
 // blocco ha «Modifica» verso la pagina di oggi. Niente si cambia da qui.
 import { Link } from "@tanstack/react-router";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { configProgettoApi, type ProgettoView } from "../configProgettoApi";
 import { configEntries } from "../casa/indice";
@@ -224,6 +224,13 @@ function Documenti({ v, entries, factNames }: { v: ProgettoView; entries: Entrie
   const t = useT();
   const rows = v.documents.rows;
   const roleName = (k: string) => v.roles.find((r) => r.key === k)?.name ?? k;
+  // Un gruppo per fase, nell'ordine in cui le fasi compaiono nel piano.
+  const gruppi = rows.reduce<[string, typeof rows][]>((acc, r) => {
+    const g = acc.find(([f]) => f === (r.phase || ""));
+    if (g) g[1].push(r);
+    else acc.push([r.phase || "", [r]]);
+    return acc;
+  }, []);
   return (
     <Blocco id="documenti" title={t("config.progetto.documenti.title")} entries={entries} entryId="pianoDocumentale" fromModel={v.documents.from_model || undefined}>
       {rows.length === 0 ? (
@@ -231,38 +238,58 @@ function Documenti({ v, entries, factNames }: { v: ProgettoView; entries: Entrie
       ) : (
         <>
           <p className="m-0 text-[13px]">{v.documents.gate_mode === "warn" ? t("config.progetto.documenti.avvisa") : t("config.progetto.documenti.blocca")}</p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-left" data-testid="progetto-documenti-tabella">
-              <thead>
-                <tr className="border-b-2 border-rule text-[12px] text-muted">
-                  <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.fase")}</th>
-                  <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.documento")}</th>
-                  <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.autore")}</th>
-                  <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.approva")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const author = r.author_group || (r.author_role ? roleName(r.author_role) : "");
-                  const approver = r.approver_group || (r.approver_role ? roleName(r.approver_role) : "");
-                  return (
-                    <tr key={r.key} className="border-b border-hair align-top" data-testid={`progetto-documento-${r.key}`}>
-                      <td className="py-1.5 pr-3">{r.phase || <span className="text-muted">{t("config.progetto.documenti.senzaFase")}</span>}</td>
-                      <td className="py-1.5 pr-3">
-                        <span className="font-semibold">{r.name}</span>
-                        {r.condition.trim() && <span className="block text-[12.5px] text-muted">{t("config.progetto.documenti.quando", { condition: phrase(r.condition, factNames) })}</span>}
-                      </td>
-                      <td className="py-1.5 pr-3">{author || <span className="text-muted">{t("config.progetto.documenti.nessuno.autore")}</span>}</td>
-                      <td className="py-1.5 pr-3">{approver || <span className="text-muted">{t("config.progetto.documenti.nessuno.approvatore")}</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="flex flex-col" data-testid="progetto-documenti-gruppi">
+            {gruppi.map(([fase, righe], gi) => (
+              <GruppoFase key={fase} fase={fase || t("config.progetto.documenti.senzaFase")} righe={righe} apertoDa={gi < 2} roleName={roleName} factNames={factNames} />
+            ))}
           </div>
         </>
       )}
     </Blocco>
+  );
+}
+
+/** I documenti di una fase: a 1440 px sono aperti i primi due gruppi, a 375 tutti chiusi. Sotto i 768 px le righe diventano schede. */
+function GruppoFase({ fase, righe, apertoDa, roleName, factNames }: {
+  fase: string; righe: ProgettoView["documents"]["rows"]; apertoDa: boolean; roleName: (k: string) => string; factNames: Record<string, string>;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(() => apertoDa && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
+  const cella = "block py-0.5 before:block before:text-[11.5px] before:text-muted before:content-[attr(data-label)] md:table-cell md:py-1.5 md:pr-3 md:before:hidden";
+  return (
+    <details className="border-b border-hair" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="progetto-documenti-fase">
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-baseline gap-x-3 py-2 md:min-h-0">
+        <span className="font-semibold">{fase}</span>
+        <span className="text-[12.5px] text-muted">{t("config.progetto.documenti.nDocumenti", { count: righe.length })}</span>
+      </summary>
+      <table className="block w-full border-collapse text-left md:table" data-testid="progetto-documenti-tabella">
+        <thead className="sr-only md:table-header-group md:not-sr-only">
+          <tr className="border-b-2 border-rule text-[12px] text-muted">
+            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.fase")}</th>
+            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.documento")}</th>
+            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.autore")}</th>
+            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.approva")}</th>
+          </tr>
+        </thead>
+        <tbody className="block md:table-row-group">
+          {righe.map((r) => {
+            const author = r.author_group || (r.author_role ? roleName(r.author_role) : "");
+            const approver = r.approver_group || (r.approver_role ? roleName(r.approver_role) : "");
+            return (
+              <tr key={r.key} className="block border-t border-hair py-1.5 align-top first:border-t-0 md:table-row md:border-t md:py-0" data-testid={`progetto-documento-${r.key}`}>
+                <td className={cella} data-label={t("config.progetto.documenti.fase")}>{r.phase || <span className="text-muted">{t("config.progetto.documenti.senzaFase")}</span>}</td>
+                <td className={cella} data-label={t("config.progetto.documenti.documento")}>
+                  <span className="font-semibold">{r.name}</span>
+                  {r.condition.trim() && <span className="block text-[12.5px] text-muted">{t("config.progetto.documenti.quando", { condition: phrase(r.condition, factNames) })}</span>}
+                </td>
+                <td className={cella} data-label={t("config.progetto.documenti.autore")}>{author || <span className="text-muted">{t("config.progetto.documenti.nessuno.autore")}</span>}</td>
+                <td className={cella} data-label={t("config.progetto.documenti.approva")}>{approver || <span className="text-muted">{t("config.progetto.documenti.nessuno.approvatore")}</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </details>
   );
 }
 
