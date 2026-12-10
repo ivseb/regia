@@ -196,7 +196,8 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
       {(detail.approvals as ApprovalRequestMore[]).map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5">
           <div className="text-[12px] text-muted">
-            {t("lavoro.elementsections.stage", { stage: r.stage })}
+            {/* Il nome del passaggio basta: «Fase Cancello di fase» ripeteva la parola. */}
+            {r.stage}
             {/* Un cancello di fase non ha importo: niente «0 €». */}
             {r.amount_cents ? ` · ${euro(r.amount_cents)}` : ""} · {decisionName(r.status)}
             {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}

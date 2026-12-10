@@ -143,7 +143,6 @@ export default {
   "lavoro.elementsections.group": "(gruppo)",
   "lavoro.elementsections.people": "Persone",
   "lavoro.elementsections.approvals": "Approvazioni",
-  "lavoro.elementsections.stage": "Fase {stage}",
   "lavoro.elementsections.conditionsText": "Condizioni: {text}",
   "lavoro.elementsections.approve": "Approva",
   "lavoro.elementsections.withConditions": "Con condizioni",
