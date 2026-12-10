@@ -964,6 +964,7 @@ export default {
   "configurazione.gate.scegliAlmenoUnDato": "choose at least one field",
   "configurazione.gate.soloQuando": "Applies only when (optional)",
   "configurazione.gate.soloQuandoAiuto": "A condition on the application, change and request data; empty always applies. For example “-classe_change: Emergenza”: not for emergency changes.",
+  "configurazione.gate.soloQuandoAiutoSicurezza": "A condition on the application, change and request data; empty always applies. For example “tipo_intervento: \"Prodotto nuovo\"”: only for new products.",
   "configurazione.gate.soloQuandoDi": "{rule}: applies only when",
   "configurazione.fields.nonCambiaSuUn2": "Doesn't change on a field with values: add an alias.",
   "configurazione.fields.perQueryCondizioniE": "For queries, conditions, and the API (lowercase letters, digits, and _).",

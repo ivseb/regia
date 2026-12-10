@@ -455,7 +455,7 @@ function RuleEditor({ rule, cfg, disabled, onChange, onRemove }: { rule: GateRul
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("configurazione.gate.soloQuando")}</span>
               <input className="field font-mono text-[13px]" aria-label={t("configurazione.gate.soloQuandoDi", { rule: RULE_NAMES[rule.kind] })} disabled={disabled} value={asStr(p.when)} maxLength={500} onChange={(e) => set({ when: e.target.value || undefined })} />
-              <span className="text-[12px] text-muted">{t("configurazione.gate.soloQuandoAiuto")}</span>
+              <span className="text-[12px] text-muted">{t(rule.kind === "security_test" ? "configurazione.gate.soloQuandoAiutoSicurezza" : "configurazione.gate.soloQuandoAiuto")}</span>
             </label>
           )}
           {rule.kind === "condition" && (

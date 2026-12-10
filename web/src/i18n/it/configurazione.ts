@@ -965,6 +965,7 @@ export default {
   "configurazione.gate.scegliAlmenoUnDato": "scegli almeno un dato",
   "configurazione.gate.soloQuando": "Vale solo quando (facoltativo)",
   "configurazione.gate.soloQuandoAiuto": "Una condizione sui dati dell'applicazione, del change e della richiesta; vuota vale sempre. Per esempio «-classe_change: Emergenza»: non per i change d'emergenza.",
+  "configurazione.gate.soloQuandoAiutoSicurezza": "Una condizione sui dati dell'applicazione, del change e della richiesta; vuota vale sempre. Per esempio «tipo_intervento: \"Prodotto nuovo\"»: solo per i prodotti nuovi.",
   "configurazione.gate.soloQuandoDi": "{rule}: vale solo quando",
   "configurazione.fields.nonCambiaSuUn2": "Non cambia su un campo con valori: aggiungi un alias.",
   "configurazione.fields.perQueryCondizioniE": "Per query, condizioni e API (minuscole, cifre e _).",
