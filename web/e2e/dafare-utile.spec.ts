@@ -58,9 +58,15 @@ test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono
   const chiuso = page.getByTestId("chi-sei");
   await expect(chiuso).toHaveAttribute("aria-expanded", "false");
   const box = await apriChiSei(page);
-  const decisioni = await page.getByRole("region", { name: /^Decisioni/ }).count();
-  if (decisioni === 0) await expect(box).not.toContainText("qui sotto");
-  else await expect(box).toContainText("Le trovi qui sotto, in «Decisioni».");
+  // Le decisioni arrivano da un'altra richiesta e altri spec ne creano o chiudono: si aspetta che riquadro e
+  // sezione dicano la stessa cosa, invece di leggerli in due momenti diversi.
+  const decisioni = page.getByRole("region", { name: /^Decisioni/ });
+  await expect
+    .poll(async () => {
+      const testo = await box.innerText();
+      return (await decisioni.count()) === 0 ? !testo.includes("qui sotto") : testo.includes("Le trovi qui sotto, in «Decisioni».");
+    })
+    .toBe(true);
   await page.screenshot({ path: test.info().outputPath("ruoli-1440.png"), fullPage: true });
 });
 
