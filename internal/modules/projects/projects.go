@@ -104,6 +104,8 @@ type EpicFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef str
 type MissingDoc struct {
 	Name   string `json:"name"`
 	Author string `json:"author"`
+	// PageKey: la pagina del documento, per il collegamento accanto al pulsante del cancello (L4).
+	PageKey string `json:"page_key,omitempty"`
 }
 
 // DocsGateFunc elenca i documenti richiesti entro la fase (e le precedenti) e non approvati; block dice se il

@@ -2,9 +2,11 @@
 // (rinomina, sposta, cancello acceso o spento, elimina), «+ Fase» e la riga del cancello con lo stato, chi
 // decide e «Chiedi l'approvazione del cancello». Le stesse parti nel Piano (Gantt e telefono) e nella Panoramica.
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ApiError } from "../../api";
 import { projectsApi, type Phase } from "../../projectsApi";
 import { ConfirmButton } from "../adminUi";
-import { date } from "../../ui";
+import { ErrorNote, date } from "../../ui";
 import { useT } from "../../i18n/react";
 
 export type Run = (fn: () => Promise<unknown>) => Promise<void>;
@@ -24,6 +26,17 @@ export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit:
     text = phase.gate_decided_by && phase.gate_decided_at ? t("progetti.fasi.gate.rejectedBy", { name: phase.gate_decided_by, date: date(phase.gate_decided_at) }) : t("progetti.fasi.gate.rejected");
   else text = t("progetti.fasi.gate.open");
   const canAsk = canEdit && (s === "open" || s === "rejected");
+  // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
+  const [askErr, setAskErr] = useState<unknown>(null);
+  const ask = () =>
+    run(async () => {
+      setAskErr(null);
+      try {
+        await projectsApi.requestGate(phase.id);
+      } catch (e) {
+        setAskErr(e);
+      }
+    });
   return (
     <span className="flex flex-col gap-1.5 text-[12.5px]" data-gate={s}>
       <span className={s === "rejected" ? "text-flag" : s === "approved" ? "" : "text-muted"}>
@@ -34,11 +47,31 @@ export function GateLine({ phase, canEdit, run, busy }: { phase: Phase; canEdit:
         <span className="text-muted">{sponsors.length ? t("progetti.fasi.gate.sponsor", { names: sponsors.join(", ") }) : t("progetti.fasi.gate.noSponsor")}</span>
       )}
       {canAsk && (
-        <button type="button" className="btn btn-primary self-start py-1.5" disabled={busy} onClick={() => run(() => projectsApi.requestGate(phase.id))}>
+        <button type="button" className="btn btn-primary self-start py-1.5" disabled={busy} onClick={ask}>
           {s === "rejected" ? t("progetti.fasi.gate.askAgain") : t("progetti.fasi.gate.ask")}
         </button>
       )}
+      {canAsk && askErr != null && <AskError error={askErr} />}
     </span>
+  );
+}
+
+/** Il rifiuto della richiesta del cancello, con i documenti da completare cliccabili quando il server li elenca. */
+function AskError({ error }: { error: unknown }) {
+  const t = useT();
+  const p = error instanceof ApiError ? error.params : undefined;
+  const names = typeof p?.doc_names === "string" ? p.doc_names.split("\n") : [];
+  const pages = typeof p?.doc_pages === "string" ? p.doc_pages.split("\n") : [];
+  if (names.length === 0) return <ErrorNote error={error} />;
+  return (
+    <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3 text-[13px]" data-testid="cancello-mancano">
+      <span className="font-semibold">{t("progetti.fasi.gate.missingDocs", { count: names.length })}</span>
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+        {names.map((n, i) => (
+          <li key={n + i}>{pages[i] ? <Link to="/documenti/$key" params={{ key: pages[i] }}>{n}</Link> : n}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

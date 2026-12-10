@@ -34,6 +34,7 @@ export default {
   "progetti.fasi.gate.comment": "Motivazione: «{text}»",
   "progetti.fasi.gate.sponsor": "Di norma decide lo sponsor del progetto: {names}.",
   "progetti.fasi.gate.noSponsor": "Di norma decide lo sponsor del progetto, che non è ancora indicato: aggiungilo tra le persone del progetto.",
+  "progetti.fasi.gate.missingDocs": { one: "Prima di chiedere l'approvazione va completato questo documento:", other: "Prima di chiedere l'approvazione vanno completati questi {count} documenti:" },
   "progetti.fasi.gate.ask": "Chiedi l'approvazione del cancello",
   "progetti.fasi.gate.askAgain": "Chiedi di nuovo l'approvazione",
   "progetti.fasi.gate.label": "Cancello",

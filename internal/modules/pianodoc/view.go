@@ -88,7 +88,7 @@ func (s *Service) docsGate(ctx context.Context, tx pgx.Tx, projectID, phaseID st
 	}
 	out := make([]projects.MissingDoc, 0, len(docs))
 	for _, d := range docs {
-		out = append(out, projects.MissingDoc{Name: d.Name, Author: d.Author})
+		out = append(out, projects.MissingDoc{Name: d.Name, Author: d.Author, PageKey: d.PageKey})
 	}
 	return out, st.GateMode != GateWarn, nil
 }

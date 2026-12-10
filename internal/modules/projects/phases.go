@@ -239,13 +239,17 @@ func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		if len(missing) > 0 {
 			names := make([]string, 0, len(missing))
+			keys := make([]string, 0, len(missing))
 			for _, m := range missing {
 				names = append(names, m.Name)
+				keys = append(keys, m.PageKey)
 			}
 			list := strings.Join(names, ", ")
 			if block {
+				// doc_names e doc_pages (una riga per documento) servono al client per i collegamenti (L4).
 				return nil, engine.InvalidParams("validation.projects.gate_docs_missing", "gate",
-					map[string]any{"phase": name, "count": len(missing), "documents": list},
+					map[string]any{"phase": name, "count": len(missing), "documents": list,
+						"doc_names": strings.Join(names, "\n"), "doc_pages": strings.Join(keys, "\n")},
 					"la fase «%s» ha ancora %d documenti richiesti da approvare: %s", name, len(missing), list)
 			}
 			if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "gate_docs_warning",

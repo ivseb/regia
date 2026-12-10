@@ -34,6 +34,7 @@ export default {
   "progetti.fasi.gate.comment": "Reason: “{text}”",
   "progetti.fasi.gate.sponsor": "Usually the project sponsor decides: {names}.",
   "progetti.fasi.gate.noSponsor": "Usually the project sponsor decides, and none is set yet: add one among the project's people.",
+  "progetti.fasi.gate.missingDocs": { one: "Before asking for approval this document must be completed:", other: "Before asking for approval these {count} documents must be completed:" },
   "progetti.fasi.gate.ask": "Request the gate approval",
   "progetti.fasi.gate.askAgain": "Request the approval again",
   "progetti.fasi.gate.label": "Gate",
