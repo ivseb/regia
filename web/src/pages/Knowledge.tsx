@@ -20,6 +20,7 @@ import { useNarrow } from "./timeline";
 import { Dialog } from "./work-ui";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
+import { pianodocApi } from "../pianodocApi";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { Trans } from "../i18n/Trans";
 import { EmptyState } from "../emptyState";
@@ -1444,6 +1445,7 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
           <dt className="text-muted">{t("knowledge.main.panel.approvers")}</dt>
           <dd className="m-0">{d.approvers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
         </dl>
+        <ChiFirmaDaDove pageKey={p.key} />
       </details>
       {active && <ApprovalSteps steps={active.steps} onDone={refresh} />}
       {/* Chi aspetta le firme: da quando, entro quando, sollecito, scala e ritira (L9). */}
@@ -1532,6 +1534,23 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
         </Link>
       )}
     </section>
+  );
+}
+
+/** Da dove vengono revisori e approvatori (K2): la riga del piano documentale del progetto, con il collegamento
+ * alla regola; altrimenti la scelta fatta in «Documento controllato». */
+function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
+  const t = useT();
+  const doc = useQuery({ queryKey: ["pianodoc", "page", pageKey], queryFn: () => pianodocApi.print(pageKey), retry: false, staleTime: 60_000 });
+  if (doc.isLoading) return null;
+  // Senza permesso di leggere il piano non si sa da dove vengono: meglio non dire niente che dire il falso.
+  if (doc.error && !(doc.error instanceof ApiError && doc.error.status === 404)) return null;
+  if (!doc.data?.project) return <p className="m-0 pt-1 text-[12.5px] text-muted">{t("knowledge.chiFirma.manual")}</p>;
+  return (
+    <p className="m-0 pt-1 text-[12.5px] text-muted" data-testid="chi-firma-da-dove">
+      {t("knowledge.chiFirma.fromPlan", { project: doc.data.project.key, row: doc.data.name })}{" "}
+      <Link to="/configurazione/piano-documentale" className="text-accent underline">{t("knowledge.chiFirma.rule")}</Link>
+    </p>
   );
 }
 
