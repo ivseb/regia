@@ -278,6 +278,32 @@ func TestKnowledge(t *testing.T) {
 	if docs := admin.do("GET", "/api/v1/kb/elements/"+reqKey+"/documents", nil, http.StatusOK)["items"].([]any); len(docs) != 3 {
 		t.Fatalf("documenti collegati per l'amministratore: %v", docs)
 	}
+	// La storia dei due lati si legge e nomina l'altro lato; anche le voci vecchie, che portavano le
+	// chiavi al posto degli identificativi (prima la pagina rispondeva 400).
+	if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `insert into activities (tenant_id, element_id, kind, field_key, added)
+			select app_tenant(), element_ref_id(x), 'relation', 'documents', jsonb_build_object('source', $1::text, 'target', $2::text)
+			from unnest(array[$1::text, $2::text]) x`, runbook, reqKey)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for k, altro := range map[string]string{reqKey: runbook, runbook: reqKey} {
+		trovate := 0
+		for _, it := range lettore.do("GET", "/api/v1/elements/"+k+"/activity", nil, http.StatusOK)["items"].([]any) {
+			m := it.(map[string]any)
+			if m["kind"] != "relation" {
+				continue
+			}
+			if o, _ := m["other"].(string); !strings.HasPrefix(o, altro+" ") {
+				t.Fatalf("storia di %s: voce senza l'altro lato %s: %v", k, altro, m)
+			}
+			trovate++
+		}
+		if trovate != 2 {
+			t.Fatalf("storia di %s: %d voci di collegamento, attese 2", k, trovate)
+		}
+	}
 	links := lettore.do("GET", "/api/v1/elements/"+reqKey+"/links", nil, http.StatusOK)
 	if rel := links["relations"].([]any); len(rel) != 1 || rel[0].(map[string]any)["relation"] != "documentato da" {
 		t.Fatalf("relazioni della richiesta: %v", links)

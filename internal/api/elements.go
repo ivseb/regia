@@ -274,7 +274,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		if items, err = engine.History(ctx, tx, el.ID, after, 200); err != nil {
 			return err
 		}
-		return s.eng.Describe(ctx, tx, actorOf(r, p), items)
+		return s.eng.Describe(ctx, tx, actorOf(r, p), el.ID, items)
 	})
 	if err != nil {
 		s.engineError(w, r, err)

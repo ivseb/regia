@@ -91,8 +91,10 @@ func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limi
 
 // Describe arricchisce le voci di collegamento con il nome leggibile della relazione e
 // dell'altro elemento: la storia non deve mostrare chiavi interne come «uses_app.inverse».
-// L'altro elemento si nomina solo se actor può leggerlo.
-func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, items []Activity) error {
+// L'altro elemento si nomina solo se actor può leggerlo. elementID è l'elemento di cui si legge la
+// storia: le voci vecchie dei documenti collegati portano le chiavi dei due lati («DOC-3»,
+// «PRJ-1») e non gli identificativi, quindi l'altro lato è quello diverso da lui.
+func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, items []Activity) error {
 	lang := i18n.Lang(ctx)
 	names := map[string][2]string{}
 	rows, err := tx.Query(ctx, "select key, outward_name, inward_name, is_system from relation_types")
@@ -113,6 +115,17 @@ func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, items []
 	}
 	rows.Close()
 	refs := map[string]string{}
+	byKey := func(id string) (string, error) {
+		if uuidRe.MatchString(id) {
+			return id, nil
+		}
+		var found *string
+		err := tx.QueryRow(ctx, "select element_ref_id($1)::text", id).Scan(&found)
+		if err != nil || found == nil {
+			return "", err
+		}
+		return *found, nil
+	}
 	ref := func(id string) (string, error) {
 		if v, ok := refs[id]; ok {
 			return v, nil
@@ -150,6 +163,19 @@ func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, items []
 			m, _ := side.(map[string]any)
 			for _, f := range []string{"target", "source"} {
 				if id, _ := m[f].(string); id != "" && a.Other == "" {
+					id, err := byKey(id)
+					if err != nil {
+						return err
+					}
+					if id == "" {
+						continue
+					}
+					if id == elementID {
+						if n, ok := names[key]; ok && f == "target" {
+							a.RelationLabel = n[1]
+						}
+						continue
+					}
 					other, err := ref(id)
 					if err != nil {
 						return err

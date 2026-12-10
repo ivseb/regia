@@ -40,10 +40,11 @@ func (s *Service) Link(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, 
 		return nil, err
 	}
 	if tag.RowsAffected() > 0 {
-		for _, id := range []string{el.ID, t.ID} {
-			if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "relation", RelDocuments, map[string]any{"source": el.Key, "target": t.Key}, nil); err != nil {
-				return nil, err
-			}
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "relation", RelDocuments, map[string]any{"target": t.ID}, nil); err != nil {
+			return nil, err
+		}
+		if err := engine.AddActivity(ctx, tx, t.ID, actor.MemberID, "relation", RelDocuments+".inverse", map[string]any{"source": el.ID}, nil); err != nil {
+			return nil, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "page.link", EntityType: TypePage, EntityID: el.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target_id": t.ID}}); err != nil {
