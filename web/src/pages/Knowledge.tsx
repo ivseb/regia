@@ -1,5 +1,5 @@
 import { proposeSpaceKey } from "../kbKey";
-import { Select } from "../select";
+import { EntitySelect, Select } from "../select";
 import { ChiApprova } from "./chiApprova/ChiApprova";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
@@ -1767,35 +1767,63 @@ function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
+  // K6: se il documento è già controllato la periodicità resta quella che è (anche «nessuna»): il 12 si propone solo
+  // quando lo si rende controllato adesso.
   const [controlled, setControlled] = useState(true);
-  const [months, setMonths] = useState<string>(d.page.review_months ? String(d.page.review_months) : "12");
+  const [months, setMonths] = useState<string>(d.page.review_months ? String(d.page.review_months) : d.page.controlled ? "" : "12");
   const [reviewers, setReviewers] = useState<string[]>(d.reviewers.map((r) => r.id));
   const [approvers, setApprovers] = useState<string[]>(d.approvers.map((r) => r.id));
+  // Dopo il salvataggio di un documento già approvato: la proposta di avviare subito la nuova revisione.
+  const [after, setAfter] = useState<PageDetail | null>(null);
+  const hints = Object.fromEntries([...d.reviewers, ...d.approvers].map((r) => [r.id, r.name]));
+  const same = (a: string[], b: { id: string }[]) => a.length === b.length && a.every((x) => b.some((y) => y.id === x));
   const save = useMutation({
     mutationFn: () => kb.control(d.page.key, { controlled, review_months: controlled && months ? Number(months) : null, reviewers, approvers }),
     onSuccess: (r) => {
       qc.setQueryData(["kb", "page", d.page.key], r);
       qc.invalidateQueries({ queryKey: ["kb", "tree"] });
+      const changed = !same(reviewers, d.reviewers) || !same(approvers, d.approvers);
+      if (changed && r.page.controlled && r.page.state_category === "done") setAfter(r);
+      else onClose();
+    },
+  });
+  // «Avvia una nuova revisione» e «Invia in revisione» in un solo gesto.
+  const reopen = useMutation({
+    mutationFn: async () => {
+      const first = after!.transitions.find((x) => x.to !== "In revisione" && x.blocked.length === 0);
+      if (!first) throw new Error(t("knowledge.control.nonSiPuo"));
+      await api.transition(after!.page.id, first.to);
+      await api.transition(after!.page.id, "In revisione");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["kb"] });
+      qc.invalidateQueries({ queryKey: ["inbox"] });
       onClose();
     },
   });
-  const people = (members.data?.items ?? []).filter((m) => m.member_type !== "requester");
   const picker = (label: string, value: string[], set: (v: string[]) => void) => (
-    <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-      <legend className="label mb-1">{label}</legend>
-      <div className="flex max-h-[150px] flex-col overflow-y-auto border border-hair px-2 py-1">
-        {people.map((m) => (
-          <label key={m.id} className="flex items-center gap-2 py-0.5">
-            <input type="checkbox" checked={value.includes(m.id)} onChange={(e) => set(e.target.checked ? [...value, m.id] : value.filter((x) => x !== m.id))} />
-            {m.display_name}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="label">{label}</span>
+      <EntitySelect kind="member" multiple value={value} hints={hints} filter={(o) => !o.requester} onChange={(v) => set(v as string[])} aria-label={label} />
+    </label>
   );
   const locked = d.page.controlled && (d.page.approved_version != null || (d.page.state_category !== "" && d.page.state_category !== "todo"));
   const missingPeople = controlled && (reviewers.length === 0 || approvers.length === 0);
+  if (after) {
+    return (
+      <Dialog title={t("knowledge.main.panel.label")} onClose={onClose} wide>
+        <div className="flex flex-col gap-3" data-testid="controllo-nuova-revisione">
+          <p role="status" className="m-0">{t("knowledge.control.salvato")}</p>
+          <p className="m-0 text-[13px]">{t("knowledge.control.servePerFirmare", { version: after.page.approved_version ?? after.page.version })}</p>
+          <ErrorNote error={reopen.error} />
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn" onClick={onClose}>{t("knowledge.control.piuTardi")}</button>
+            <button type="button" className="btn btn-primary" disabled={reopen.isPending} onClick={() => reopen.mutate()}>{t("knowledge.control.avvia")}</button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
   return (
     <Dialog title={t("knowledge.main.panel.label")} onClose={onClose} wide>
       <form
@@ -1819,6 +1847,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
               <Select className="field" value={months} onChange={(e) => setMonths(e.target.value)}>
                 <option value="">{t("knowledge.main.control.none")}</option>
                 {[3, 6, 12, 24, 36].map((n) => <option key={n} value={n}>{t("knowledge.main.control.everyMonths", { count: n })}</option>)}
+                {months && ![3, 6, 12, 24, 36].includes(Number(months)) && <option value={months}>{t("knowledge.main.control.everyMonths", { count: Number(months) })}</option>}
               </Select>
             </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

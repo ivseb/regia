@@ -33,8 +33,6 @@ export default {
   "pianodoc.row.name": "Nome del documento",
   "pianodoc.row.key": "Chiave",
   "pianodoc.row.condition": "Serve quando",
-  "pianodoc.row.conditionExample": "dimensione_progetto: Media | Grande",
-  "pianodoc.row.conditionHelp": "Campo: valore, anche più valori separati da barra. Vuota vuol dire sempre.",
   "pianodoc.row.phase": "Fase entro cui serve",
   "pianodoc.row.template": "Modello di pagina",
   "pianodoc.row.source": "Fonte (procedura o norma)",

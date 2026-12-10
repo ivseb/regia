@@ -33,6 +33,7 @@ import {
   boundsOf,
   changeText,
   cleanRules,
+  cosaDi,
   copyRules,
   euroInput,
   hasEmptyIf,
@@ -164,7 +165,8 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   const allFacts = factType ? typeFacts.facts : common.facts;
   const factNames = useMemo(() => Object.fromEntries(allFacts.map((f) => [f.key, f.name || humanFact(f.key)])), [allFacts]);
   const ifText = (src: string) => t("chi.approva.condizione.se", { condition: phrase(src, factNames) });
-  const fmt: Fmt = { say, money, kind, levels, context: draft.rules, ifText };
+  const area = p?.area ?? areaOfStage(stage);
+  const fmt: Fmt = { say, money, kind, levels, context: draft.rules, ifText, area };
   const names = useMemo(() => {
     const m: Record<string, string> = { ...(p?.names ?? {}) };
     for (const r of choices.data?.roles ?? []) m[`role:${r.key}`] = r.name;
@@ -232,7 +234,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         {p && <Managers p={p} />}
         {creating && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.daCreare")}</p>}
       </div>
-      {p && p.open_requests > 0 && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.aperteOra", { count: p.open_requests })}</p>}
+      {p && p.open_requests > 0 && <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.aperteOra", { count: p.open_requests, ...cosaDi(fmt, p.open_requests) })}</p>}
       <OrganiAmbigui rules={edit ? draft.rules : saved.rules} ambiguous={p?.ambiguous ?? {}} />
       <ThresholdTable
         rules={edit ? draft.rules : saved.rules}
@@ -290,6 +292,8 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
       {p && (
         <History
           id={p.id}
+          nameOf={nameOf}
+          fmt={fmt}
           canRestore={canEdit}
           onRestore={(v) => {
             setDraft({ outcomes: { ...v.rules.outcomes }, rules: copyRules(v.rules.rules), due_days: v.rules.due_days ?? 0 });
@@ -798,7 +802,7 @@ function ChangesBar({ dirty, incomplete, incompleteText, changes, warnings = [],
 }
 
 /** Lo storico delle versioni: chi e quando. Si legge all'apertura. */
-function History({ id, canRestore, onRestore }: { id: string; canRestore?: boolean; onRestore?: (v: PolicyVersion) => void }) {
+function History({ id, nameOf, fmt, canRestore, onRestore }: { id: string; nameOf: (a: Approver) => string; fmt: Fmt; canRestore?: boolean; onRestore?: (v: PolicyVersion) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const h = useQuery({ queryKey: ["chi-approva", "history", id], queryFn: () => chiApprovaApi.history(id), enabled: open });
@@ -811,7 +815,8 @@ function History({ id, canRestore, onRestore }: { id: string; canRestore?: boole
       {h.data && (
         <ol className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
           {h.data.items.map((v) => (
-            <li key={v.version} className="flex flex-wrap gap-x-2">
+            <li key={v.version} className="flex flex-col gap-0.5 border-b border-hair pb-1.5">
+              <span className="flex flex-wrap gap-x-2">
               <span className="font-semibold">{t("chi.approva.versione", { n: v.version })}</span>
               {v.current && <span className="text-ok">{t("chi.approva.inVigore")}</span>}
               <span className="text-muted">{v.at ? t("chi.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) }) : t("chi.approva.iniziale")}</span>
@@ -821,6 +826,21 @@ function History({ id, canRestore, onRestore }: { id: string; canRestore?: boole
                   {t("configurazione.torna.politica.button")}
                 </button>
               )}
+              </span>
+              {/* K11: cosa conteneva la versione: per ogni caso, chi firma e in che ordine (tutti o uno). */}
+              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px]" data-testid="chi-approva-storico-passi">
+                {(v.rules.rules ?? []).map((r, i, all) => {
+                  const line = r.steps.length === 0
+                    ? say("chi.approva.nessunaApprovazione")
+                    : r.steps.map((st) => { const ns = st.approvers.map(nameOf); return modeText(st, ns, say) || ns.join(say("chi.approva.e")); }).join(" → ");
+                  return (
+                    <li key={i}>
+                      <span className="font-semibold">{thresholdLabel(all, i, { ...fmt, context: all })}</span>
+                      <span className="text-muted">{": "}{line}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             </li>
           ))}
         </ol>

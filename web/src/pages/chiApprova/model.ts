@@ -1,7 +1,7 @@
 // «Chi approva»: funzioni pure su soglie, passi e cambiamenti, provate con `pnpm test`
 // (web/test/chi-approva.test.ts). I testi arrivano dalla funzione `say` (la t() della pagina),
 // così qui non si importa il catalogo.
-import type { Approver, PolicyChange, Rule, Step, Thresholds, When } from "../../chiApprovaApi.ts";
+import type { Approver, Area, PolicyChange, Rule, Step, Thresholds, When } from "../../chiApprovaApi.ts";
 
 /** Un livello di rischio con nome (deroghe ai requisiti, vulnerabilità): punteggio → nome. */
 export type Level = { score: number; name: string };
@@ -17,7 +17,15 @@ export type Fmt = {
   context?: Rule[];
   /** La condizione libera di una regola a parole («Se Dimensione è grande»); senza, si legge com'è scritta. */
   ifText?: (src: string) => string;
+  /** K10: di cosa si decide (documenti, richieste, change…): le frasi del riquadro usano il nome della cosa. */
+  area?: Area;
 };
+
+/** K10: il nome della cosa su cui si decide, con l'accordo («3 documenti», «aperti»). */
+export function cosaDi(f: Pick<Fmt, "say" | "area">, count: number): { cosa: string; aperti: string } {
+  const a = f.area ?? "other";
+  return { cosa: f.say(`chi.approva.cosa.${a}`, { count }), aperti: f.say(`chi.approva.cosa.${a}.aperti`, { count }) };
+}
 
 /** I confini della soglia sulla dimensione della politica (importo o rischio). */
 export function boundsOf(w: When, kind: Thresholds): { lte?: number; gt?: number } {
@@ -59,9 +67,12 @@ export function whenText(w: When, f: Fmt): string {
   else if (hasIf(w) && !w.driver) s = "";
   else {
     const tops = (f.context ?? []).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
-    s = tops.length > 0 && !w.driver ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) }) : f.say("chi.approva.soglia.altrimenti");
+    // K10: «In tutti gli altri casi» solo se ci sono altri casi; con una regola sola vale sempre.
+    const others = (f.context?.length ?? 0) > 1;
+    s = tops.length > 0 && !w.driver ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) }) : others || w.driver ? f.say("chi.approva.soglia.altrimenti") : f.say("chi.approva.soglia.sempre");
   }
-  return [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ");
+  // K7: una regola appena creata non ha ancora né limiti né condizione: «Nuovo caso», non un titolo vuoto.
+  return [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ") || f.say("chi.approva.nuovoCaso");
 }
 
 /**
@@ -75,7 +86,7 @@ export function thresholdLabel(rules: Rule[], i: number, f: Fmt): string {
     const before = rules.slice(0, i).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
     if (before.length > 0) return f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...before), f) });
   }
-  return whenText(w, f);
+  return whenText(w, { ...f, context: f.context ?? rules });
 }
 
 export function approverKey(a: Approver): string {
@@ -144,13 +155,13 @@ export function changeText(c: PolicyChange, f: Fmt): string {
       return f.say(`chi.approva.cambia.esito.${o}`, { prima: phase(p.before), dopo: phase(p.after) });
     }
     case "open_requests":
-      return f.say("chi.approva.cambia.aperte", { count: Number(p.count ?? 0) });
+      return f.say("chi.approva.cambia.aperte", { count: Number(p.count ?? 0), ...cosaDi(f, Number(p.count ?? 0)) });
     case "due_days_changed":
       return Number(p.after ?? 0) > 0
         ? f.say("chi.approva.cambia.scadenza", { prima: Number(p.before ?? 0), dopo: Number(p.after ?? 0) })
         : f.say("chi.approva.cambia.scadenzaTolta");
     case "role_missing_open":
-      return f.say("chi.approva.cambia.ruoloMancante", { role: String(p.role ?? ""), count: Number(p.count ?? 0) });
+      return f.say("chi.approva.cambia.ruoloMancante", { role: String(p.role ?? ""), count: Number(p.count ?? 0), ...cosaDi(f, Number(p.count ?? 0)) });
     case "step_mode_changed":
       return f.say(p.after === "any" ? "chi.approva.cambia.modoUno" : "chi.approva.cambia.modoTutti", { n: Number(p.step ?? 1), names: asStrings(p.names).join(f.say("chi.approva.e")) });
     case "step_without_people":

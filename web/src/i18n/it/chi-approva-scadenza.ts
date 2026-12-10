@@ -9,7 +9,7 @@ export default {
   "chi.approva.cambia.scadenza": "La scadenza della decisione passa da {prima} a {dopo} giorni lavorativi (0 = nessuna).",
   "chi.approva.cambia.scadenzaTolta": "La decisione non avrà più una scadenza.",
   "chi.approva.cambia.ruoloMancante": {
-    one: "Attenzione: {count} richiesta aperta non ha «{role}». Chiedendo l'approvazione si fermerebbe finché qualcuno non lo assegna.",
-    other: "Attenzione: {count} richieste aperte non hanno «{role}». Chiedendo l'approvazione si fermerebbero finché qualcuno non lo assegna.",
+    one: "Attenzione: {count} {cosa} in corso non ha «{role}». Chiedendo l'approvazione si fermerebbe finché qualcuno non lo assegna.",
+    other: "Attenzione: {count} {cosa} in corso non hanno «{role}». Chiedendo l'approvazione si fermerebbero finché qualcuno non lo assegna.",
   },
 } satisfies Source;

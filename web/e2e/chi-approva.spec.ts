@@ -51,6 +51,8 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await storico.locator("summary").click();
   await expect(storico).toContainText("in vigore");
   await expect(storico).toContainText("sostituita da Admin Demo");
+  // K11: ogni versione dice cosa conteneva (per ogni caso, chi firma e in che ordine).
+  await expect(storico.getByTestId("chi-approva-storico-passi").first()).toBeVisible();
 
   // Si torna come prima: la soglia aggiunta si toglie e si pubblica.
   await budget.getByRole("button", { name: "Modifica" }).click();

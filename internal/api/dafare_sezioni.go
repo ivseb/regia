@@ -624,7 +624,21 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
+		// K7: un documento che aspetta la mia firma è già tra le «Decisioni»: qui non si ripete.
+		decided := map[string]bool{}
+		if len(td.Review) > 0 {
+			inbox, err := s.approvals.Inbox(ctx, tx, actor)
+			if err != nil {
+				return nil, err
+			}
+			for _, it := range inbox {
+				decided[it.ElementKey] = true
+			}
+		}
 		for _, d := range td.Review {
+			if decided[d.Key] {
+				continue
+			}
 			at := d.UpdatedAt
 			out = append(out, todoItem{Kind: "document", ID: d.Key, Key: d.Key, Title: d.Title, Context: d.SpaceName, ContextKey: d.SpaceKey, State: d.State,
 				By: d.UpdatedBy, Since: &at})

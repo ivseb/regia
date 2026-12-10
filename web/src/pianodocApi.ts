@@ -23,7 +23,29 @@ export type PlanRow = {
 
 export type PlanSettings = { space_key: string; gate_mode: "block" | "warn" };
 
-export type PlanPackage = { format?: string; rows: PlanRow[]; settings?: PlanSettings; can_edit?: boolean };
+export type PlanPackage = {
+  format?: string;
+  rows: PlanRow[];
+  settings?: PlanSettings;
+  can_edit?: boolean;
+  /** La versione in vigore (0 finché il piano non è stato salvato da qui). */
+  version?: number;
+  /** Salvando: la versione da cui si è partiti con «Torna a questa» (finisce nell'audit). */
+  restored_from?: number;
+};
+
+/** «Cosa cambia se salvi»: il codice e i parametri li trasforma in frase la pagina. */
+export type PlanChange = { code: "row_added" | "row_removed" | "row_changed" | "order_changed" | "settings_changed"; params?: Record<string, unknown> };
+export type PlanPreview = { changes: PlanChange[]; existing: number; version: number };
+export type PlanVersion = {
+  version: number;
+  current: boolean;
+  by: string | null;
+  at: string | null;
+  restored_from: number | null;
+  rows: PlanRow[];
+  settings: PlanSettings;
+};
 
 export type DocStatus = "pending" | "delivered" | "accepted" | "cancelled";
 
@@ -87,6 +109,8 @@ export type PlanTemplate = { key: string; name: string; description: string; pha
 export const pianodocApi = {
   config: () => call<PlanPackage>("GET", "/projects/document-plan"),
   save: (p: PlanPackage) => call<PlanPackage>("PUT", "/projects/document-plan", p),
+  preview: (p: PlanPackage) => call<PlanPreview>("POST", "/projects/document-plan/preview", p),
+  history: () => call<{ items: PlanVersion[] }>("GET", "/projects/document-plan/history"),
   forProject: (ref: string) => call<PlanView>("GET", `/projects/${q(ref)}/document-plan`),
   recalc: (ref: string) => call<PlanView>("POST", `/projects/${q(ref)}/document-plan/recalc`),
   complete: (deliverableId: string) => call<PlanView>("POST", `/deliverables/${q(deliverableId)}/complete`),

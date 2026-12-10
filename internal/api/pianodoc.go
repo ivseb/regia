@@ -36,6 +36,8 @@ func (s *Server) pianodocRoutes(mux *http.ServeMux) {
 	b := "/api/v1/projects"
 	mux.HandleFunc("GET "+b+"/document-plan", inTenant(s.docPlanConfig))
 	mux.HandleFunc("GET "+b+"/document-plan/export", inTenant(s.docPlanConfig))
+	mux.HandleFunc("GET "+b+"/document-plan/history", inTenant(s.docPlanHistory))
+	mux.HandleFunc("POST "+b+"/document-plan/preview", inTenant(s.docPlanPreview))
 	mux.HandleFunc("PUT "+b+"/document-plan", inTenant(s.docPlanSave))
 	mux.HandleFunc("POST "+b+"/document-plan/import", inTenant(s.docPlanSave))
 	mux.HandleFunc("GET "+b+"/document-plan/pages/{key}/print", inTenant(s.docPlanPrint))
@@ -51,6 +53,24 @@ func (s *Server) pianodocRoutes(mux *http.ServeMux) {
 func (s *Server) docPlanConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pianodoc.Package, error) {
 		return s.pdoc.Config(r.Context(), tx, actorOf(r, p))
+	})
+}
+
+func (s *Server) docPlanHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+		items, err := s.pdoc.History(r.Context(), tx, actorOf(r, p))
+		return map[string]any{"items": items}, err
+	})
+}
+
+// docPlanPreview: «cosa cambia se salvi», senza scrivere.
+func (s *Server) docPlanPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in pianodoc.Package
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pianodoc.Preview, error) {
+		return s.pdoc.Preview(r.Context(), tx, actorOf(r, p), in)
 	})
 }
 

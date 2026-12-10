@@ -29,8 +29,23 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await page.goto("/configurazione/piano-documentale");
   const cfg = page.getByTestId("pianodoc-config");
   await expect(page.getByRole("heading", { name: "Piano documentale", level: 1 })).toBeVisible();
-  await expect(cfg.getByTestId("pianodoc-row").last().getByLabel("Nome del documento")).toHaveValue(`Piano di collaudo ${sfx}`);
+  // K3: una riga per documento in tabella; si apre per cambiarlo, e «Serve quando» si sceglie da tendine.
+  const riga_ui = cfg.getByTestId("pianodoc-row").filter({ hasText: `Piano di collaudo ${sfx}` });
+  await expect(riga_ui).toHaveCount(1);
+  await expect(riga_ui).toContainText("Taglia");
   await foto(page, "piano-config");
+  await riga_ui.getByRole("button", { name: /^Modifica/ }).click();
+  const editor = cfg.getByTestId("pianodoc-editor");
+  await expect(editor.getByLabel("Nome del documento")).toHaveValue(`Piano di collaudo ${sfx}`);
+  await expect(editor.getByTestId("pianodoc-condizione")).toBeVisible();
+  // K5: cambiare qualcosa mostra «Cosa cambia se salvi»; si salva e compare la versione.
+  await editor.getByLabel("Fase entro cui serve").fill("Collaudo");
+  await expect(page.getByTestId("pianodoc-cambia")).toContainText(`Piano di collaudo ${sfx}`);
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Salvato: il piano è alla versione/ })).toBeVisible();
+  await page.getByTestId("pianodoc-storico").getByText("Versioni precedenti").click();
+  await expect(page.getByTestId("pianodoc-storico").getByText("in vigore")).toBeVisible();
+  await foto(page, "piano-config-versioni");
 
   const p = await call<{ key: string; id: string }>(req, "POST", "/api/v1/projects", { title: uniq("Portale ordini"), template: "agile", no_phases: true });
   // L'autore è un'altra persona: chi pianifica può sollecitarlo.

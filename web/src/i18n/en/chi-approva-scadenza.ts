@@ -10,7 +10,7 @@ export default {
   "chi.approva.cambia.scadenza": "The decision deadline goes from {prima} to {dopo} business days (0 = none).",
   "chi.approva.cambia.scadenzaTolta": "The decision will no longer have a deadline.",
   "chi.approva.cambia.ruoloMancante": {
-    one: "Note: {count} open request doesn't have “{role}”. Asking for approval would stop until someone assigns it.",
-    other: "Note: {count} open requests don't have “{role}”. Asking for approval would stop until someone assigns it.",
+    one: "Note: {count} {cosa} in progress doesn't have “{role}”. Asking for approval would stop until someone assigns it.",
+    other: "Note: {count} {cosa} in progress don't have “{role}”. Asking for approval would stop until someone assigns it.",
   },
 } satisfies Translation<typeof it>;

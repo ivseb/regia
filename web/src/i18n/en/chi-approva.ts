@@ -12,7 +12,10 @@ export default {
   "chi.approva.gestisce.gruppo": "group {name}",
   "chi.approva.gestisce.admin": "the organization administrators",
   "chi.approva.solaLettura": "Read only: ask whoever manages it to change it.",
-  "chi.approva.aperteOra": { one: "Right now {count} approval is open with these rules.", other: "Right now {count} approvals are open with these rules." },
+  "chi.approva.aperteOra": {
+    one: "Right now {count} {cosa} is {aperti} with these rules.",
+    other: "Right now {count} {cosa} are {aperti} with these rules.",
+  },
   "chi.approva.area.process": "Stage “{phase}” · {process}",
   "chi.approva.area.processNone": "Stage “{phase}”",
   "chi.approva.area.kb_document": "Controlled documents · stage “{phase}”",
@@ -83,8 +86,8 @@ export default {
   "chi.approva.cambia.esito.reject": "If rejected: it used to move to “{prima}”, now to “{dopo}”.",
   "chi.approva.cambia.esito.defer": "If deferred: it used to move to “{prima}”, now to “{dopo}”.",
   "chi.approva.cambia.aperte": {
-    one: "{count} approval is already open: it keeps the previous rules. The new rules apply to approvals opened from now on.",
-    other: "{count} approvals are already open: they keep the previous rules. The new rules apply to approvals opened from now on.",
+    one: "{count} {cosa} is already {aperti}: it keeps the previous rules. The new rules apply from now on.",
+    other: "{count} {cosa} are already {aperti}: they keep the previous rules. The new rules apply from now on.",
   },
   "chi.approva.cambia.nessuno": "No difference from the rules in force.",
   "chi.approva.pubblica": "Publish",

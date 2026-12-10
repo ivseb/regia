@@ -34,8 +34,6 @@ export default {
   "pianodoc.row.name": "Document name",
   "pianodoc.row.key": "Key",
   "pianodoc.row.condition": "Needed when",
-  "pianodoc.row.conditionExample": "dimensione_progetto: Media | Grande",
-  "pianodoc.row.conditionHelp": "Field: value, also several values separated by a bar. Empty means always.",
   "pianodoc.row.phase": "Phase it is needed by",
   "pianodoc.row.template": "Page template",
   "pianodoc.row.source": "Source (procedure or standard)",

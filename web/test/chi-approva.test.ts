@@ -59,8 +59,19 @@ test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
     changeText({ code: "outcome_changed", params: { outcome: "reject", before: "Respinta", after: "" } }, amount),
     "chi.approva.cambia.esito.reject(prima=Respinta,dopo=chi.approva.esito.nessuna)",
   );
-  assert.equal(changeText({ code: "open_requests", params: { count: 2 } }, amount), "chi.approva.cambia.aperte(count=2)");
+  assert.equal(changeText({ code: "open_requests", params: { count: 2 } }, amount), "chi.approva.cambia.aperte(count=2,cosa=chi.approva.cosa.other(count=2),aperti=chi.approva.cosa.other.aperti(count=2))");
   assert.equal(changeText({ code: "none" }, amount), "chi.approva.cambia.nessuno");
+});
+
+test("K10: «Sempre» da sola, «Nuovo caso» senza condizione, la cosa col suo nome", () => {
+  const one: Fmt = { ...amount, context: [{ when: {}, steps: [] }] };
+  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, one), "chi.approva.soglia.sempre");
+  assert.equal(thresholdLabel([{ when: { if: "" }, steps: [] }, { when: {}, steps: [] }], 0, amount), "chi.approva.nuovoCaso");
+  const doc: Fmt = { ...amount, area: "kb_document" };
+  assert.equal(
+    changeText({ code: "open_requests", params: { count: 2 } }, doc),
+    "chi.approva.cambia.aperte(count=2,cosa=chi.approva.cosa.kb_document(count=2),aperti=chi.approva.cosa.kb_document.aperti(count=2))",
+  );
 });
 
 test("ruoli con lo stesso nome: uno solo nel selettore, quello già scelto se c'è", () => {

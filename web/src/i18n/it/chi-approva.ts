@@ -12,7 +12,10 @@ export default {
   "chi.approva.gestisce.gruppo": "gruppo {name}",
   "chi.approva.gestisce.admin": "chi amministra l'organizzazione",
   "chi.approva.solaLettura": "Sola lettura: per cambiarlo chiedi a chi lo gestisce.",
-  "chi.approva.aperteOra": { one: "In questo momento c'è {count} approvazione aperta con queste regole.", other: "In questo momento ci sono {count} approvazioni aperte con queste regole." },
+  "chi.approva.aperteOra": {
+    one: "In questo momento c'è {count} {cosa} {aperti} con queste regole.",
+    other: "In questo momento ci sono {count} {cosa} {aperti} con queste regole.",
+  },
   "chi.approva.area.process": "Fase «{phase}» · {process}",
   "chi.approva.area.processNone": "Fase «{phase}»",
   "chi.approva.area.kb_document": "Documenti controllati · fase «{phase}»",
@@ -83,8 +86,8 @@ export default {
   "chi.approva.cambia.esito.reject": "Se respinta: prima passava in «{prima}», ora in «{dopo}».",
   "chi.approva.cambia.esito.defer": "Se rinviata: prima passava in «{prima}», ora in «{dopo}».",
   "chi.approva.cambia.aperte": {
-    one: "{count} approvazione è già aperta: resta con le regole di prima. Le regole nuove valgono per quelle che si aprono da ora.",
-    other: "{count} approvazioni sono già aperte: restano con le regole di prima. Le regole nuove valgono per quelle che si aprono da ora.",
+    one: "{count} {cosa} è già {aperti}: resta con le regole di prima. Le regole nuove valgono da ora in poi.",
+    other: "{count} {cosa} sono già {aperti}: restano con le regole di prima. Le regole nuove valgono da ora in poi.",
   },
   "chi.approva.cambia.nessuno": "Nessuna differenza con le regole in vigore.",
   "chi.approva.pubblica": "Pubblica",

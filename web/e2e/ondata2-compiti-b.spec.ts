@@ -137,8 +137,13 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   const finestra = page.getByRole("dialog", { name: "Documento controllato" });
   await expect(finestra.getByTestId("controllo-servono")).toBeVisible();
   await expect(finestra.getByRole("button", { name: "Salva" })).toBeDisabled();
-  await finestra.getByRole("group", { name: "Revisori" }).getByRole("checkbox", { name: "Anna Moretti" }).check();
-  await finestra.getByRole("group", { name: "Approvatori" }).getByRole("checkbox", { name: "Marco Gallo" }).check();
+  // K6: le persone si scelgono da un elenco con ricerca (come altrove nell'app), non da una lista lunga di caselle.
+  for (const [ruolo, persona] of [["Revisori", "Anna Moretti"], ["Approvatori", "Marco Gallo"]] as const) {
+    await finestra.getByRole("combobox", { name: ruolo }).click();
+    await page.getByRole("combobox", { name: /^Cerca/ }).fill(persona);
+    await page.getByRole("option", { name: persona }).first().click();
+    await page.keyboard.press("Escape");
+  }
   await expect(finestra.getByTestId("controllo-servono")).toHaveCount(0);
   await finestra.getByRole("button", { name: "Salva" }).click();
   await expect(page.getByRole("region", { name: "Documento controllato" })).toBeVisible();

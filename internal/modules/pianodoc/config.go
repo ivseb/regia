@@ -56,6 +56,10 @@ type Package struct {
 	Rows     []Row     `json:"rows"`
 	Settings *Settings `json:"settings,omitempty"`
 	CanEdit  bool      `json:"can_edit,omitempty"`
+	// Version: la versione in vigore (0 finché il piano non è mai stato salvato da qui).
+	Version int `json:"version"`
+	// RestoredFrom: salvando, la versione da cui si è partiti con «Torna a questa versione» (finisce nell'audit).
+	RestoredFrom int `json:"restored_from,omitempty"`
 }
 
 // loadRows legge le righe nell'ordine del piano (le archiviate solo se all).
@@ -98,7 +102,11 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 	if err != nil {
 		return nil, err
 	}
-	return &Package{Format: Format, Rows: rows, Settings: &st, CanEdit: actor.Has("tenant.admin")}, nil
+	ver, err := s.currentVersion(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return &Package{Format: Format, Rows: rows, Settings: &st, CanEdit: actor.Has("tenant.admin"), Version: ver}, nil
 }
 
 // Save sostituisce il piano con quello indicato: le righe elencate si creano o si aggiornano, quelle che mancano si
@@ -125,6 +133,10 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 			return nil, engine.Duplicate("rows", "la chiave «%s» c'è due volte", r.Key)
 		}
 		seen[r.Key] = true
+	}
+	before, err := s.state(ctx, tx)
+	if err != nil {
+		return nil, err
 	}
 	if in.Settings != nil {
 		if in.Settings.GateMode == "" {
@@ -171,9 +183,19 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 	if err != nil {
 		return nil, err
 	}
+	after, err := s.state(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.recordVersion(ctx, tx, actor, before, after, in.RestoredFrom); err != nil {
+		return nil, err
+	}
+	payload := map[string]any{"rows": len(in.Rows), "archived_missing": tag.RowsAffected()}
+	if in.RestoredFrom > 0 {
+		payload["restored_from_version"] = in.RestoredFrom
+	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.config", EntityType: "document_plan",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"rows": len(in.Rows), "archived_missing": tag.RowsAffected()}}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
 	return s.Config(ctx, tx, actor)
