@@ -14,6 +14,7 @@ export default {
   "ritorno.proposal.negative": "non favorevole",
   "ritorno.action.fromReview": "Riporta alla richiesta",
   "ritorno.action.open": "Riporta alla richiesta",
+  "ritorno.action.others": "Altre azioni",
   "ritorno.action.close": "Chiudi e restituisci il budget non impegnato",
   "ritorno.action.hint": "«Riporta alla richiesta» dice al business che così non si può: la richiesta passa a «{phase}» e il progetto resta dov'è, in attesa della sua decisione.",
   "ritorno.waiting.title": "In attesa della decisione del business",

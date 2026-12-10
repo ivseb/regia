@@ -68,7 +68,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   ].filter(Boolean) as string[];
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
-      <RitornoRichiesta refKey={refKey} />
+      {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
+      <RitornoRichiesta refKey={refKey} part="attesa" />
       {empty ? (
         <EmptyState
           title={t("progetti.overview.emptyTitle")}
@@ -224,6 +225,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       <Block title={t("progetti.overview.phases")}>
         <OverviewPhases data={q.data} refKey={refKey} />
       </Block>
+      {/* «Richiesta e budget»: azioni e storia del ritorno alla richiesta, in fondo perché servono di rado. */}
+      <RitornoRichiesta refKey={refKey} part="resto" />
     </div>
   );
 }
@@ -352,16 +355,6 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   const b = n.budget;
   return (
     <section aria-label={t("progetti.overview.signal")} className="flex flex-col gap-5">
-      {/* Budget non approvato (verifica di usabilità, N2): l'avviso si vede prima dei numeri. */}
-      {(!b || b.approved_cents == null) && (
-        <p role="note" className="m-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="budget-non-approvato">
-          <span className="font-semibold">{t("budgetCheck.warning")}</span>
-          <span className="text-[12.5px]">{b?.pending_cents ? t("budgetCheck.warningState.inviato") : t("budgetCheck.project")}</span>
-          <Link to="/finanza" search={{ tab: "budget", richiesta: refKey }} className="text-[12.5px] font-semibold text-accent underline">
-            {t("rimedio.budget")}
-          </Link>
-        </p>
-      )}
       <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" data-testid="semaforo">
         <span className="label text-muted">{t("progetti.overview.signal")}</span>
         <span className="flex items-center gap-2 text-[18px] font-semibold">
@@ -403,6 +396,16 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
         )}
         <ReportNote refKey={refKey} signal={n.signal} />
       </div>
+      {/* Budget non approvato (verifica di usabilità, N2): subito dopo lo stato, prima dei numeri. */}
+      {(!b || b.approved_cents == null) && (
+        <p role="note" className="m-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="budget-non-approvato">
+          <span className="font-semibold">{t("budgetCheck.warning")}</span>
+          <span className="text-[12.5px]">{b?.pending_cents ? t("budgetCheck.warningState.inviato") : t("budgetCheck.project")}</span>
+          <Link to="/finanza" search={{ tab: "budget", richiesta: refKey }} className="text-[12.5px] font-semibold text-accent underline">
+            {t("rimedio.budget")}
+          </Link>
+        </p>
+      )}
       <ProgramRow data={data} refKey={refKey} />
       <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         <Stat label={t("progetti.overview.progress")}>

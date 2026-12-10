@@ -705,8 +705,15 @@ export function CustomFields({ detail, only, emptyNote = true, compact }: { deta
   if (only != null) fields = fields.filter((f) => !isEmpty(f.value) || f.required_now).slice(0, only);
   // compact (colonna di destra, P5): i primi campi e quelli che la fase chiede ora; gli altri dietro «Mostra tutti».
   const total = fields.length;
-  const folded = compact != null && only == null && total > compact + 2;
-  if (folded && !allShown) fields = fields.filter((f, i) => i < compact! || f.required_now);
+  // Oltre 12 campi: prima i compilati e gli obbligatori mancanti (questi sempre in vista), in tutto al più 10; senza compilati, i primi.
+  const folded = compact != null && only == null && total > Math.max(12, compact + 2);
+  if (folded && !allShown) {
+    const lead = fields.filter((f) => !isEmpty(f.value) || f.required_now);
+    const must = new Set(fields.filter((f) => f.required_now && isEmpty(f.value)).map((f) => f.key));
+    const keep = new Set<string>(must);
+    for (const f of lead.length ? lead : fields) if (keep.size < Math.max(10, must.size)) keep.add(f.key);
+    fields = fields.filter((f) => keep.has(f.key));
+  }
   if (fields.length === 0) {
     if (!emptyNote) return null;
     // Rischio, incidente, controllo, BIA…: i dati stanno in una scheda, il pannello lo dice e ci porta.

@@ -20,7 +20,11 @@ const toCents = (s: string): number | null => {
 
 type Row = { text: string; cost: string; days: string };
 
-export function RitornoRichiesta({ refKey }: { refKey: string }) {
+/**
+ * part="attesa": solo l'avviso «in attesa della decisione del business», che è uno stato e sta in cima alla Panoramica.
+ * part="resto": il resto (proposte, azioni, storia, restituzioni), in fondo alla Panoramica.
+ */
+export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; part?: "attesa" | "resto" }) {
   const t = useT();
   const q = useQuery({ queryKey: ritornoKeys.project(refKey), queryFn: () => ritornoApi.project(refKey) });
   const [form, setForm] = useState<{ reviewId: string } | null>(null);
@@ -28,13 +32,16 @@ export function RitornoRichiesta({ refKey }: { refKey: string }) {
   const d = q.data;
   if (q.error || !d) return null;
   const mayAct = d.project_open && (d.can_return || d.can_close);
-  const nothing = !d.waiting && d.history.length === 0 && d.budget_returns.length === 0 && !mayAct;
+  if (part === "attesa") return d.waiting ? <Waiting r={d.waiting} /> : null;
+  const adminHint = !!d.waiting && d.can_close && d.project_open && !closing;
+  const nothing = d.history.length === 0 && d.budget_returns.length === 0 && !mayAct && !adminHint && !form;
   if (nothing) return null;
   const hasOpenRequest = d.requests.some((r) => r.open);
+  // «Riporta alla richiesta» che oggi non si può usare (manca la configurazione o una richiesta aperta): sta nel gruppo «Altre azioni» con la sua spiegazione.
+  const returnBlocked = d.can_return && (!d.configured || !hasOpenRequest);
   return (
     <section className="flex flex-col gap-3" aria-label={t("ritorno.title")} data-testid="ritorno-richiesta">
       <SectionTitle>{t("ritorno.title")}</SectionTitle>
-      {d.waiting && <Waiting r={d.waiting} />}
       {!d.waiting && d.project_open && d.can_return && !form && d.proposals.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-0 p-0" data-testid="ritorno-proposte">
           {d.proposals.map((p) => (
@@ -55,8 +62,8 @@ export function RitornoRichiesta({ refKey }: { refKey: string }) {
       {mayAct && !d.waiting && !form && !closing && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
-            {d.can_return && (
-              <button type="button" className="btn touch-44" disabled={!d.configured || !hasOpenRequest} onClick={() => setForm({ reviewId: "" })} data-testid="ritorno-apri">
+            {d.can_return && !returnBlocked && (
+              <button type="button" className="btn touch-44" onClick={() => setForm({ reviewId: "" })} data-testid="ritorno-apri">
                 {t("ritorno.action.open")}
               </button>
             )}
@@ -66,12 +73,25 @@ export function RitornoRichiesta({ refKey }: { refKey: string }) {
               </button>
             )}
           </div>
-          {d.can_return && !d.configured && <p className="m-0 text-[13px] text-flag" data-testid="ritorno-non-configurato">{t("ritorno.notConfigured")}</p>}
-          {d.can_return && d.configured && !hasOpenRequest && <p className="m-0 text-[13px] text-muted">{t("ritorno.noOpenRequest")}</p>}
-          {d.can_return && d.configured && hasOpenRequest && <p className="m-0 text-[13px] text-muted">{t("ritorno.action.hint", { phase: d.return_phase })}</p>}
+          {d.can_return && !returnBlocked && <p className="m-0 text-[13px] text-muted">{t("ritorno.action.hint", { phase: d.return_phase })}</p>}
+          {returnBlocked && (
+            <details className="text-[13px]" data-testid="ritorno-altre-azioni">
+              <summary className="cursor-pointer text-accent underline">{t("ritorno.action.others")}</summary>
+              <div className="flex flex-col gap-2 pt-2">
+                <button type="button" className="btn touch-44 self-start" disabled>
+                  {t("ritorno.action.open")}
+                </button>
+                {!d.configured ? (
+                  <p className="m-0 text-flag" data-testid="ritorno-non-configurato">{t("ritorno.notConfigured")}</p>
+                ) : (
+                  <p className="m-0 text-muted">{t("ritorno.noOpenRequest")}</p>
+                )}
+              </div>
+            </details>
+          )}
         </div>
       )}
-      {d.waiting && d.can_close && d.project_open && !closing && (
+      {adminHint && (
         <p className="m-0 text-[13px] text-muted">{t("ritorno.waiting.adminHint")}</p>
       )}
       {form && <ReturnForm refKey={refKey} data={d} reviewId={form.reviewId} onDone={() => setForm(null)} />}

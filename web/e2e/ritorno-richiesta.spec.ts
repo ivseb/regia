@@ -51,7 +51,8 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   await form.getByTestId("ritorno-alternativa").first().getByRole("textbox").first().fill("Consegna in due rilasci");
   await page.screenshot({ path: `test-results/ritorno-form-${info.project.name}.png` });
   await form.getByTestId("ritorno-invia").click();
-  await expect(sez.getByTestId("ritorno-attesa")).toContainText("In attesa della decisione del business");
+  // L'avviso «in attesa» è uno stato: sta in cima alla Panoramica, fuori dalla sezione «Richiesta e budget» in fondo.
+  await expect(page.getByTestId("ritorno-attesa")).toContainText("In attesa della decisione del business");
   await expectNoHorizontalScroll(page);
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);

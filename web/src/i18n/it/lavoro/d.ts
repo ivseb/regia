@@ -407,6 +407,8 @@ export default {
   "lavoro.elementpage.linksShow": "Mostra l'elenco",
   "lavoro.elementpage.linksHide": "Nascondi l'elenco",
   "lavoro.elementpage.linksTab": "Apri la scheda",
+  "lavoro.elementpage.linksTopShow": "Mostra tutti ({count})",
+  "lavoro.elementpage.linksTopHide": "Mostra meno",
   "lavoro.elementpage.parent": "Genitore",
   "lavoro.elementpage.relations": "Relazioni",
   "lavoro.elementpage.watchers": "Osservatori",

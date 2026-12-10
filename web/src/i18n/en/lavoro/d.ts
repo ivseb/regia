@@ -407,6 +407,8 @@ export default {
   "lavoro.elementpage.linksShow": "Show the list",
   "lavoro.elementpage.linksHide": "Hide the list",
   "lavoro.elementpage.linksTab": "Open the tab",
+  "lavoro.elementpage.linksTopShow": "Show all ({count})",
+  "lavoro.elementpage.linksTopHide": "Show fewer",
   "lavoro.elementpage.parent": "Parent",
   "lavoro.elementpage.relations": "Relations",
   "lavoro.elementpage.watchers": "Watchers",

@@ -13,6 +13,7 @@ export default {
   "ritorno.proposal.negative": "unfavourable",
   "ritorno.action.fromReview": "Send back to the request",
   "ritorno.action.open": "Send back to the request",
+  "ritorno.action.others": "Other actions",
   "ritorno.action.close": "Close and return the uncommitted budget",
   "ritorno.action.hint": "\"Send back to the request\" tells the business it cannot be done this way: the request moves to \"{phase}\" and the project stays as it is, waiting for the business's decision.",
   "ritorno.waiting.title": "Waiting for the business's decision",

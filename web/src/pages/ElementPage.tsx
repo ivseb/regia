@@ -1216,10 +1216,19 @@ function SideSection({ title, children, open = true, aside }: { title: string; c
  */
 function useFieldRemedy() {
   useEffect(() => {
-    const act = (r: Remedy) => {
+    const act = (r: Remedy, again = true) => {
       // Dopo il disegno: il pannello può essere appena comparso (arrivando da un'altra pagina).
       window.setTimeout(() => {
         const dt = remedyTarget(r);
+        if (dt?.tagName !== "DT" && again) {
+          // Il campo può stare dietro «Mostra tutti i campi»: lo si apre e si riprova.
+          const more = document.querySelector<HTMLButtonElement>('[data-testid="campi-mostra-tutti"][aria-expanded="false"]');
+          if (more) {
+            more.click();
+            act(r, false);
+          }
+          return;
+        }
         if (!dt || dt.tagName !== "DT") return;
         dt.closest("details")?.setAttribute("open", "");
         dt.scrollIntoView({ block: "center", behavior: "auto" });
@@ -1313,6 +1322,9 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
 
 /** Oltre questa soglia un gruppo di collegamenti diventa un riepilogo («185 requisiti, tutti verificati»), con l'elenco a richiesta. */
 const LINKS_FOLD = 6;
+/** Oltre LINKS_TOP_FOLD collegamenti in tutto la sezione ne mostra solo LINKS_TOP_SHOWN, con «Mostra tutti (N)». */
+const LINKS_TOP_FOLD = 8;
+const LINKS_TOP_SHOWN = 5;
 
 /** Il riepilogo di un gruppo lungo: «tutti Verificato» o «180 chiusi, 5 aperti». */
 function summaryOf(t: T, list: LinkedElement[]): string {
@@ -1355,20 +1367,39 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
   const n = l ? (l.parent ? 1 : 0) + l.children.length + l.relations.length : 0;
   const byType = new Map<string, LinkedElement[]>();
   for (const c of l?.children ?? []) byType.set(c.type_name, [...(byType.get(c.type_name) ?? []), c]);
+  // Oltre LINKS_TOP_FOLD voci in tutto: le prime LINKS_TOP_SHOWN (prima quelle aperte, poi le altre, nell'ordine di oggi) e «Mostra tutti (N)».
+  const [everything, setEverything] = useState(false);
+  const folded = n > LINKS_TOP_FOLD && !everything;
+  const top = (() => {
+    if (!l || !folded) return [] as LinkedElement[];
+    const all = [...(l.parent ? [l.parent] : []), ...l.children, ...l.relations];
+    const isClosed = (x: LinkedElement) => x.state_category === "done" || x.state_category === "cancelled";
+    return [...all.filter((x) => !isClosed(x)), ...all.filter(isClosed)].slice(0, LINKS_TOP_SHOWN);
+  })();
   return (
     <SideSection title={t("lavoro.elementpage.links")} open={open} aside={<span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>}>
       <ErrorNote error={links.error} />
       {l && n === 0 && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noLinks")}</p>}
-      {l?.parent && (
+      {folded && (
+        <div className="flex flex-col gap-0.5" data-testid="collegamenti-primi">
+          {top.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} />)}
+        </div>
+      )}
+      {n > LINKS_TOP_FOLD && (
+        <button type="button" className="self-start text-[12.5px] text-accent underline" aria-expanded={everything} onClick={() => setEverything(!everything)} data-testid="collegamenti-mostra-tutti">
+          {everything ? t("lavoro.elementpage.linksTopHide") : t("lavoro.elementpage.linksTopShow", { count: n })}
+        </button>
+      )}
+      {!folded && l?.parent && (
         <div className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.elementpage.parent")}</span>
           <LinkRow l={l.parent} />
         </div>
       )}
-      {[...byType.entries()].map(([type, list]) => (
+      {!folded && [...byType.entries()].map(([type, list]) => (
         <LinkGroup key={type} label={type} list={list} tab={tabs?.[list[0].type]} note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined} onTab={onTab} />
       ))}
-      {l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} />}
+      {!folded && l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} />}
     </SideSection>
   );
 }
