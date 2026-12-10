@@ -8,6 +8,7 @@ export default {
   },
   "ondata.compiti.c.portal.chooseIntro": "You can pick up where you left off, or start a new request: the draft stays as it is and you will find it in the portal.",
   "ondata.compiti.c.portal.resumeNamed": "Resume “{title}”",
+  "ondata.compiti.c.portal.resume": "Resume",
   "ondata.compiti.c.portal.startNew": "Start a new request",
 
   "ondata.compiti.c.request.born": "Project {key} was created from this request",

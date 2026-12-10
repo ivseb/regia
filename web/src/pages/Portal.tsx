@@ -366,8 +366,14 @@ function ResumeOrNew({ entry, drafts, onNew }: { entry: EntryView; drafts: Porta
                 <span className="min-w-0 font-semibold break-words">{d.title || t("lavoro.portal.untitled")}</span>
                 <span className="text-[12px] text-muted">{t("lavoro.portal.saved", { when: ago(d.updated_at) })}</span>
               </span>
-              <Link to="/portale/nuova" search={{ tipo: d.entry, bozza: d.id }} className="btn no-underline">
-                {t("ondata.compiti.c.portal.resumeNamed", { title: d.title || t("lavoro.portal.untitled") })}
+              {/* Il titolo è già accanto: sul pulsante basta «Riprendi», che sul telefono non esce dallo schermo. */}
+              <Link
+                to="/portale/nuova"
+                search={{ tipo: d.entry, bozza: d.id }}
+                aria-label={t("ondata.compiti.c.portal.resumeNamed", { title: d.title || t("lavoro.portal.untitled") })}
+                className="btn no-underline"
+              >
+                {t("ondata.compiti.c.portal.resume")}
               </Link>
             </li>
           ))}

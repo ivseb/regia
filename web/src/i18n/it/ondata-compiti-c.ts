@@ -11,6 +11,7 @@ export default {
   },
   "ondata.compiti.c.portal.chooseIntro": "Puoi riprendere da dove avevi lasciato, oppure iniziare una richiesta nuova: la bozza resta com'è e la ritrovi nel portale.",
   "ondata.compiti.c.portal.resumeNamed": "Riprendi «{title}»",
+  "ondata.compiti.c.portal.resume": "Riprendi",
   "ondata.compiti.c.portal.startNew": "Inizia una richiesta nuova",
 
   // Sintesi della richiesta approvata.
