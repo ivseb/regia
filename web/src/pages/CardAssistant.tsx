@@ -158,35 +158,36 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
   const blocked = st?.budget.state === "blocked";
   const kinds: DraftKind[] = el.reporter_id ? ["commento", "risposta", "descrizione"] : ["commento", "descrizione"];
   return (
-    <section aria-labelledby={`assistente-scheda-${refKey}`} className="flex min-w-0 max-w-3xl flex-col gap-3 border border-hair bg-side p-3" data-testid="assistente-scheda">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <section aria-labelledby={`assistente-scheda-${refKey}`} className="flex min-w-0 max-w-3xl flex-col gap-3 border border-hair bg-side px-3 py-2" data-testid="assistente-scheda">
+      {/* Titolo, pulsanti e nota su una riga sola: l'assistente c'è ma non spinge giù il lavoro. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id={`assistente-scheda-${refKey}`} className="label m-0">
           {t("ai.card.title")}
         </h2>
-        {/* Sul telefono la nota non si mostra e i pulsanti stanno su una riga: il contenuto della scheda resta nel primo schermo. */}
-        <span className="text-[12px] text-muted max-sm:hidden">{st?.masked ? t("ai.card.noteMasked") : t("ai.card.note")}</span>
+        {blocked ? (
+          <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
+        ) : (
+          <div className="flex min-w-0 flex-wrap gap-2 max-sm:flex-1 max-sm:flex-nowrap max-sm:overflow-x-auto [&>button]:shrink-0">
+            {f.riassunti && (
+              <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "riassunto" })}>
+                {t("ai.card.summary")}
+              </button>
+            )}
+            {f.mancanze && (
+              <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "mancanze" })}>
+                {t("ai.card.gaps")}
+              </button>
+            )}
+            {f.bozze && (
+              <button type="button" className="btn touch-44" aria-expanded={draftOpen} onClick={() => setDraftOpen((o) => !o)}>
+                {t("ai.card.draft")}
+              </button>
+            )}
+          </div>
+        )}
+        {/* Sul telefono la nota non si mostra: il contenuto della scheda resta nel primo schermo. */}
+        <span className="ml-auto text-[12px] text-muted max-sm:hidden">{st?.masked ? t("ai.card.noteMasked") : t("ai.card.note")}</span>
       </div>
-      {blocked ? (
-        <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
-      ) : (
-        <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto [&>button]:shrink-0">
-          {f.riassunti && (
-            <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "riassunto" })}>
-              {t("ai.card.summary")}
-            </button>
-          )}
-          {f.mancanze && (
-            <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "mancanze" })}>
-              {t("ai.card.gaps")}
-            </button>
-          )}
-          {f.bozze && (
-            <button type="button" className="btn touch-44" aria-expanded={draftOpen} onClick={() => setDraftOpen((o) => !o)}>
-              {t("ai.card.draft")}
-            </button>
-          )}
-        </div>
-      )}
       {draftOpen && f.bozze && !blocked && (
         <form
           className="flex flex-col gap-2 border-t border-hair pt-3"

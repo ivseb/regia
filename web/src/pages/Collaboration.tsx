@@ -278,6 +278,7 @@ export function MentionBox({
   placeholder,
   autoFocus,
   id,
+  compact = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -286,9 +287,16 @@ export function MentionBox({
   placeholder?: string;
   autoFocus?: boolean;
   id?: string;
+  /** Una riga finché non ci si scrive: si allarga al fuoco e torna bassa dopo l'invio. */
+  compact?: boolean;
 }) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [tall, setTall] = useState(!compact || !!value || !!autoFocus);
+  // Torna a una riga solo a testo vuoto e fuoco altrove (dopo l'invio): mai mentre si sta per premere un pulsante sotto.
+  useEffect(() => {
+    if (compact && value === "" && document.activeElement !== ref.current) setTall(false);
+  }, [compact, value]);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const suggestions = useMemo(() => {
@@ -345,7 +353,9 @@ export function MentionBox({
       <textarea
         ref={ref}
         id={id}
-        className="field min-h-24 resize-y text-[16px] md:text-[13.5px]"
+        className={`field resize-y text-[16px] md:text-[13.5px] ${tall ? "min-h-24" : "h-11 min-h-11 overflow-hidden md:h-[38px] md:min-h-[38px]"}`}
+        rows={tall ? undefined : 1}
+        onFocus={() => setTall(true)}
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -537,6 +547,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
         onSubmit={submit}
         members={members.data?.items ?? []}
         autoFocus={autoFocus}
+        compact
         placeholder={t("configurazione.collab.scriviUnCommentoPer")}
       />
       {files.length > 0 && (

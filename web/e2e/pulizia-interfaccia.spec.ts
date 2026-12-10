@@ -83,6 +83,17 @@ test("scheda di una story: la priorità si salva col clic, e «Lavoro» sta in c
   await page.keyboard.press("Escape");
   await expect(scelte).toHaveCount(0);
 
+  // Il commento parte su una riga, si allarga quando ci si scrive e torna basso dopo l'invio.
+  const commento = page.getByLabel("Nuovo commento");
+  const alto = async () => (await commento.boundingBox())!.height;
+  expect(await alto()).toBeLessThan(50);
+  await commento.fill("Ordinata: la priorità è da rivedere con il team");
+  expect(await alto()).toBeGreaterThan(90);
+  await page.getByRole("button", { name: "Commenta", exact: true }).click();
+  await expect(page.getByText("Ordinata: la priorità è da rivedere con il team")).toBeVisible();
+  await expect(commento).toHaveValue("");
+  await expect.poll(alto).toBeLessThan(50);
+
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
 });
