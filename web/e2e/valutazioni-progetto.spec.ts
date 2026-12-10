@@ -77,7 +77,8 @@ test.describe("valutazioni nel progetto", () => {
     await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText("3 obbligatorie aperte sui work package");
     const r = await page.request.post(`/api/v1/elements/${project.id}/transitions`, { data: { to: "In esecuzione" } });
     expect(r.status()).toBe(422);
-    expect(await r.text()).toContain("valutazioni obbligatorie del progetto e di tutti i work package");
+    // Il motivo dice quante ne mancano (L7), invece della regola generica.
+    expect(await r.text()).toMatch(/Mancano \d+ valutazioni obbligatorie/);
 
   });
 
