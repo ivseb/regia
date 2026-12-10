@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
 )
 
 // Regola del gate «acceptance» («UAT firmato»): per l'applicazione e la versione del rilascio (o per il suo
@@ -17,6 +19,9 @@ import (
 // acceptanceParams: i tipi di ciclo che valgono come accettazione; vuoto = solo «accettazione».
 type acceptanceParams struct {
 	Kinds []string `json:"kinds"`
+	// When: condizione sui fatti dell'applicazione, del change, della richiesta e del suo progetto (per esempio
+	// -classe_change: Emergenza); vuota = sempre.
+	When string `json:"when,omitempty"`
 }
 
 var acceptanceKinds = []string{"sistema", "integrazione", "accettazione", "regressione", "prestazioni", "sicurezza"}
@@ -39,6 +44,19 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	}
 	if g.in.Version != "" {
 		what += " " + g.in.Version
+	}
+	if when := strings.TrimSpace(p.When); when != "" {
+		cond, err := engine.ParseCondition(when)
+		if err != nil {
+			return nil, err
+		}
+		facts, err := s.sectestFacts(ctx, tx, g)
+		if err != nil {
+			return nil, err
+		}
+		if !cond.Eval(facts) {
+			return []GateReason{g.reason(r, "pass", fmt.Sprintf("L'UAT non è richiesto: la condizione «%s» non è vera.", when), "")}, nil
+		}
 	}
 	numbers, err := changeNumbers(ctx, tx, g)
 	if err != nil {

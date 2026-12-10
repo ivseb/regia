@@ -214,6 +214,21 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if g := gate("9.9.9"); g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "Manca l'accettazione del business per ORD 9.9.9") {
 		t.Fatalf("gate senza ciclo: %s", jsonString(g))
 	}
+	// Con una condizione («non per le emergenze») il change d'emergenza del rilascio la spegne; senza change vale.
+	conRegola := func(params map[string]any, status int) {
+		admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "override_enabled": false, "override_hours": 24, "rules": []any{
+			map[string]any{"kind": "acceptance", "enabled": true, "level": "block", "params": params}}}, status)
+	}
+	conRegola(map[string]any{"when": "oppure oppure"}, http.StatusUnprocessableEntity)
+	conRegola(map[string]any{"when": "-classe_change: Emergenza"}, http.StatusOK)
+	em := admin.do("POST", "/api/v1/changes", map[string]any{"title": "Correzione urgente degli ordini", "class": "Emergenza", "applications": []string{"ORD"}}, http.StatusCreated)
+	if g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"application": "ORD", "environment": "prod", "version": "9.9.9", "change": em["number"]}, http.StatusOK); g["result"] != "pass" || !strings.Contains(jsonString(g["reasons"]), "L'UAT non è richiesto") {
+		t.Fatalf("gate con il change d'emergenza: %s", jsonString(g))
+	}
+	if g := gate("9.9.9"); g["result"] != "fail" {
+		t.Fatalf("gate senza change, con la condizione: %s", jsonString(g))
+	}
+	conRegola(map[string]any{}, http.StatusOK)
 
 	// --- La firma decade se cambia un esito: un caso nuovo nel ciclo --------------------------------
 	qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"cases": []string{c3}}, http.StatusOK)

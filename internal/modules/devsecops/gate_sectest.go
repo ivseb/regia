@@ -198,6 +198,21 @@ func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *gateCtx) (engi
 		}
 		return nil
 	}
+	// I fatti del change del rilascio (classe, tipo di intervento): una regola può dire «non per le emergenze».
+	// Vengono prima della richiesta e del progetto, che sul tipo di intervento hanno l'ultima parola.
+	if g.in.Change != "" {
+		ca, err := ChangeAuthorization(ctx, tx, g.in.Change)
+		if err != nil {
+			return nil, err
+		}
+		if ca != nil && ca.ElementID != nil {
+			if ce, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, *ca.ElementID); err == nil {
+				if err := merge(ce); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	if g.reqEl != nil {
 		if err := merge(g.reqEl); err != nil {
 			return nil, err

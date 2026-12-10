@@ -151,6 +151,21 @@ func applyVulnerabilities(ctx context.Context, tx pgx.Tx, d Deps, actor engine.A
 		}
 		res.add("setting", "tempi_vulnerabilita", "Tempi di correzione delle vulnerabilità", true)
 	}
+	// Chi approva le eccezioni sulle vulnerabilità (accettazione del rischio, piano di rimedio): il comitato rischi.
+	// Senza una politica nessuna eccezione si può chiedere.
+	ep, err := d.Dso.GetExceptionPolicy(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if len(ep.Rules) > 0 {
+		res.add("approval_policy", "eccezioni_vulnerabilita", "Eccezioni sulle vulnerabilità", false)
+	} else {
+		rules := []approval.Rule{{When: approval.When{}, Steps: []approval.Step{{Approvers: []approval.Approver{{Body: "risk_committee"}}}}}}
+		if _, err := d.Dso.UpdateExceptionPolicy(ctx, tx, actor, rules); err != nil {
+			return fmt.Errorf("eccezioni sulle vulnerabilità: %w", err)
+		}
+		res.add("approval_policy", "eccezioni_vulnerabilita", "Eccezioni sulle vulnerabilità", true)
+	}
 	return applyGates(ctx, tx, d, actor, res)
 }
 
@@ -177,9 +192,10 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 		rule(devsecops.RuleWindow, "block", "Finestra di rilascio: martedì e giovedì sera", map[string]any{
 			"days": []int{2, 4}, "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
 			"blackouts": []any{blackout}, "use_change_window": true, "emergency_ignores_window": true, "emergency_ignores_blackout": true}),
-		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business", map[string]any{"kinds": []string{"accettazione"}}),
-		rule(devsecops.RuleSectest, "block", "Test di sicurezza fatto (non per i cambi minori)", map[string]any{
-			"kinds": []string{"pentest"}, "when": `-tipo_intervento: "Cambio minore"`}),
+		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business (non per le emergenze)", map[string]any{
+			"kinds": []string{"accettazione"}, "when": `-classe_change: Emergenza`}),
+		rule(devsecops.RuleSectest, "block", "Test di sicurezza fatto (prodotti nuovi e cambi maggiori)", map[string]any{
+			"kinds": []string{"pentest"}, "when": `tipo_intervento: "Prodotto nuovo", "Cambio maggiore"`}),
 	}}
 	collaudo := devsecops.GatePolicy{Mode: "warn", OverrideEnabled: true, OverrideHours: 24, Rules: []devsecops.GateRule{
 		rule(devsecops.RuleVulnerabilities, "warn", "Vulnerabilità critiche o alte", map[string]any{"severity": "high", "only_fixable": true, "max": 0, "require_report": false}),

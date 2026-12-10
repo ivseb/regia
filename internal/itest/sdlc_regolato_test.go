@@ -51,7 +51,7 @@ func TestSdlcRegolato(t *testing.T) {
 	// --- 1. Primo giro: tutto nuovo ---------------------------------------------------------------
 	first := apply()
 	for kind, want := range map[string]int{"review_type": 6, "document_plan": 18, "plan_template": 2, "process": 1, "catalog": 1,
-		"approval_policy": 4, "gate_rule": 2, "waiver_class": 3, "change_model": 2, "setting": 5, "space": 1} {
+		"approval_policy": 5, "gate_rule": 2, "waiver_class": 3, "change_model": 2, "setting": 5, "space": 1} {
 		if got := count(first, kind, true); got != want {
 			t.Errorf("voci nuove %s: %d, attese %d", kind, got, want)
 		}

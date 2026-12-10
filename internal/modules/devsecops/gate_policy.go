@@ -309,6 +309,10 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 				return r, bad("tipo di ciclo %q sconosciuto", k)
 			}
 		}
+		p.When = strings.TrimSpace(p.When)
+		if _, err := engine.ParseCondition(p.When); err != nil {
+			return r, bad("condizione non valida: %v", err)
+		}
 		out = p
 	case RuleCodeQuality:
 		var p qualityParams

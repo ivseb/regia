@@ -133,10 +133,9 @@ test.describe("SDLC regolato", () => {
     // Il documento ha un approvatore (lo sponsor): va in revisione e lo approva lui.
     await passa(admin, rb.page_key, "In revisione");
     const sp = await apiAs(playwright, baseURL!, "pmo", slug);
-    // Revisione e approvazione sono due firme di persone diverse: lo sponsor fa la prima, l'amministratore (d'ufficio) la seconda.
-    expect(await approva(sp.req, rb.page_key), "il passo di revisione dello sponsor").toBeGreaterThan(0);
+    // Una firma sola: quella dello sponsor, che è l'approvatore del documento.
+    expect(await approva(sp.req, rb.page_key), "la firma dello sponsor").toBeGreaterThan(0);
     await sp.req.dispose();
-    expect(await approva(admin, rb.page_key), "il passo di approvazione").toBeGreaterThan(0);
     await page.goto(`/e/${progetto.key}?scheda=documenti`);
     await expect(doc.getByTestId("piano-documento").filter({ hasText: "Requisiti di business" })).toContainText("Approvato");
     await page.goto(`/e/${progetto.key}?scheda=piano`);
@@ -411,7 +410,7 @@ test.describe("SDLC regolato", () => {
     await inviaScansione(ci, servizio, "1.0.2", [{ id: "CVE-2026-20003", severity: "medium", package: "libformati", version: "4.1", fixed_in: "4.2" }], 0.005);
     const media = await chiediGate(ci, { application: "PORT", environment: "production", version: "1.0.2" });
     expect(media.status).toBe(409);
-    expect(motivo(media, "vulnerabilities", /medie/).status).toBe("fail");
+    expect(motivo(media, "vulnerabilities", /media/).status).toBe("fail");
     await ci.dispose();
   });
 

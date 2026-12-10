@@ -51,7 +51,7 @@ Le regole di apertura stanno nel processo del progetto: alla nascita si aprono d
 
 **Vulnerabilità e rilascio.**
 - Tempi di correzione 30, 60 e 90 giorni per critiche, alte e medie, uguali per ogni criticità; eccezioni fino a 365 giorni.
-- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business; test di sicurezza fatto (non per i cambi minori). Blocca anche le vulnerabilità medie: è la regola locale, più severa del minimo di gruppo. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
+- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business (non per i change d'emergenza); test di sicurezza fatto (solo per i prodotti nuovi e i cambi maggiori). Blocca anche le vulnerabilità medie: è la regola locale, più severa del minimo di gruppo. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
 - **Gate di collaudo** (avvisa): solo le vulnerabilità critiche o alte.
 
 **Test.** Criteri di uscita predefiniti per i cicli di test (nessun difetto bloccante aperto, tutto eseguito) e cadenza dei test di sicurezza per criticità: 12, 24 e 36 mesi.
