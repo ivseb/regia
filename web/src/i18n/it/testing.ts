@@ -201,6 +201,9 @@ export default {
   "testing.run.finish": "Concludi",
   "testing.run.abort": "Annulla l'esecuzione",
   "testing.run.concluded": "Esecuzione conclusa",
+  "testing.run.nextCase": "Prossimo caso da eseguire:",
+  "testing.run.noNextCase": "Nel ciclo non restano casi da eseguire.",
+  "testing.run.backToCycle": "Torna al ciclo",
   "testing.run.duration": "{m} min",
   "testing.run.imported": "Esecuzione importata da ALM: si legge soltanto.",
 

@@ -12,6 +12,7 @@ import { PageHeader } from "../../shell";
 import { Dialog } from "../work-ui";
 import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } from "../../testingApi";
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
+import { StartButton } from "./CyclesPage";
 import { Markdown } from "../../markdown";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
@@ -184,7 +185,7 @@ function StepCard({ run, st, focused, onSaved, onBug }: { run: RunView; st: RunS
       {st.bug ? (
         <span className="text-[12.5px]">
           {t("testing.run.bug")}{" "}
-          <Link to="/e/$key" params={{ key: st.bug.key }} className="font-mono">
+          <Link to="/e/$key" params={{ key: st.bug.key }} className="font-mono text-accent underline">
             {st.bug.key}
           </Link>{" "}
           {st.bug.title}
@@ -278,7 +279,37 @@ function Concluded({ d }: { d: RunView }) {
       </p>
       {d.notes && <Markdown text={d.notes} />}
       {d.origin === "import" && <p className="m-0 text-[12px] text-muted">{t("testing.run.imported")}</p>}
+      {d.cycle && <AfterRun d={d} cycleId={d.cycle.id} />}
     </section>
+  );
+}
+
+/**
+ * Dopo «Concludi»: il prossimo caso del ciclo ancora da eseguire e il ritorno al ciclo, invece di una
+ * pagina che finisce lì (verifica di usabilità L23).
+ */
+function AfterRun({ d, cycleId }: { d: RunView; cycleId: string }) {
+  const t = useT();
+  const c = useQuery({ queryKey: ["testing", "cycle", cycleId], queryFn: () => testingApi.cycle(cycleId) });
+  const items = c.data?.items ?? [];
+  const here = items.findIndex((it) => it.id === d.item_id);
+  const todo = (it: (typeof items)[number]) => !!it.case_id && it.id !== d.item_id && (it.status === "no_run" || it.status === "not_completed" || !!it.open_run_id);
+  const next = items.slice(here + 1).find(todo) ?? items.slice(0, Math.max(here, 0)).find(todo);
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-3" data-testid="dopo-esecuzione">
+      {c.data?.can.execute && c.data.status === "open" && next && (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px]">
+            {t("testing.run.nextCase")} <span className="font-mono">{next.case_key}</span> {next.case_title}
+          </span>
+          <StartButton itemId={next.id} resume={!!next.open_run_id} small={false} />
+        </span>
+      )}
+      {c.data && !next && <span className="text-[13px] text-muted">{t("testing.run.noNextCase")}</span>}
+      <Link to="/test/cicli/$id" params={{ id: cycleId }} className="btn min-h-[44px] no-underline">
+        {t("testing.run.backToCycle")}
+      </Link>
+    </div>
   );
 }
 

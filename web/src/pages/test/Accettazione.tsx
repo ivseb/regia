@@ -31,6 +31,32 @@ export function ExitLines({ exit }: { exit: ExitResult }) {
   );
 }
 
+/**
+ * La frase d'insieme dei criteri. «Soddisfatti» da solo, con un caso fallito, uno da eseguire o
+ * l'accettazione respinta, sembrava contraddire la pagina (verifica di usabilità L22): si dice cosa resta
+ * dentro le soglie tollerate.
+ */
+function ExitSummary({ d }: { d: CycleView }) {
+  const t = useT();
+  if (!d.exit) return null;
+  if (!d.exit.met) return <p className="m-0 text-[13px] font-semibold text-muted">{t("test.exit.unmet")}</p>;
+  const c = d.counts;
+  const left: string[] = [];
+  if (c.failed > 0) left.push(t("test.exit.left.failed", { count: c.failed }));
+  if (c.blocked > 0) left.push(t("test.exit.left.blocked", { count: c.blocked }));
+  const notRun = c.no_run + c.not_completed;
+  if (notRun > 0) left.push(t("test.exit.left.notRun", { count: notRun }));
+  const rejected = d.kind === "accettazione" && d.acceptance?.status === "rejected";
+  if (left.length === 0 && !rejected) return <p className="m-0 text-[13px] font-semibold text-ok">{t("test.exit.met")}</p>;
+  return (
+    <p className="m-0 text-[13px]" data-testid="criteri-sintesi">
+      <span className="font-semibold">{t("test.exit.metWithin")}</span>{" "}
+      {left.length > 0 && t("test.exit.leftList", { list: left.join(", ") })}
+      {rejected && <> {t("test.exit.butRejected")}</>}
+    </p>
+  );
+}
+
 /** Stato dell'accettazione e criteri di uscita, nella pagina del ciclo. */
 export function AcceptanceBlock({ d }: { d: CycleView }) {
   const t = useT();
@@ -65,7 +91,7 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
         <>
           <p className="m-0 text-[12.5px] text-muted">{t("test.exit.intro")}</p>
           <ExitLines exit={d.exit} />
-          <p className={`m-0 text-[13px] font-semibold ${d.exit.met ? "text-ok" : "text-muted"}`}>{d.exit.met ? t("test.exit.met") : t("test.exit.unmet")}</p>
+          <ExitSummary d={d} />
         </>
       )}
       {isAcc && a && (

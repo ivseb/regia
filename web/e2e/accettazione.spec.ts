@@ -45,6 +45,14 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await expect(box).toContainText("Tutti i criteri sono soddisfatti");
   await expect(page.getByTestId("accettazione-esito")).toHaveText("Non ancora chiesta");
   await foto(page, "ciclo-criteri");
+  // I casi stanno sopra i criteri (L22); a esecuzione conclusa, «Torna al ciclo» e niente vicolo cieco (L23).
+  const casiY = (await page.getByRole("region", { name: "Casi pianificati" }).boundingBox())!.y;
+  expect(casiY).toBeLessThan((await box.boundingBox())!.y);
+  await page.goto(`/test/esecuzioni/${run.id}`);
+  const dopoEsecuzione = page.getByTestId("dopo-esecuzione");
+  await expect(dopoEsecuzione).toContainText("Nel ciclo non restano casi da eseguire.");
+  await dopoEsecuzione.getByRole("link", { name: "Torna al ciclo" }).click();
+  await expect(page).toHaveURL(new RegExp(`/test/cicli/${cy.id}`));
   await box.getByRole("button", { name: "Chiedi l'accettazione" }).click();
   await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
 

@@ -27,10 +27,15 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   // membro, poi il primo dell'elenco (verifica Voltaria, F78).
   const work = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, staleTime: 60_000 });
   const mineKeys = new Set((work.data?.items ?? []).filter((s) => s.mine).map((s) => s.key));
+  // Senza scelta esplicita si apre uno spazio che ha casi: aprire sul piano vuoto del primo team
+  // faceva pensare che non ci fosse niente da fare (verifica di usabilità L21).
+  const withCases = (k?: string) => !!k && (list.find((s) => s.key === k)?.cases ?? 0) > 0;
+  const ranked = [...list].sort((a, b) => Number(b.cases > 0) - Number(a.cases > 0));
+  const last = lastSpace();
   const space = pickSpace(
-    list.map((s) => ({ key: s.key, mine: mineKeys.has(s.key) })),
+    ranked.map((s) => ({ key: s.key, mine: mineKeys.has(s.key) && s.cases > 0 })),
     search.spazio,
-    lastSpace(),
+    withCases(last) ? last : undefined,
   );
   const folder = search.cartella ?? "";
   const [text, setText] = useState(search.q ?? "");

@@ -64,8 +64,6 @@ export function CyclePage({ id }: { id: string }) {
           <>
             <CycleFacts d={d} />
             <AccessNote d={d} />
-            <AcceptanceBlock d={d} />
-            {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <section className="flex flex-col gap-2" aria-label={t("testing.cycle.items")}>
               <SectionTitle
                 aside={
@@ -132,6 +130,8 @@ export function CyclePage({ id }: { id: string }) {
                 ))}
               </ul>
             </section>
+            <AcceptanceBlock d={d} />
+            {d.can.edit && d.status === "open" && <RegressionProposals cycle={d} />}
             <Defects d={d} />
           </>
         )}
