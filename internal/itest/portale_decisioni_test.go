@@ -80,7 +80,24 @@ func TestPortaleSponsorRichiedenteDecide(t *testing.T) {
 	}
 	// Respingere o rinviare senza nota non si può; con la nota sì.
 	rich.do("POST", "/api/v1/approvals/steps/"+step["step_id"].(string)+"/decision", map[string]any{"decision": "rejected"}, http.StatusUnprocessableEntity)
+	// L'avviso di firma resta «da leggere» finché non si decide…
+	unreadSign := func() int {
+		n := 0
+		for _, it := range rich.notes() {
+			if it["kind"] == "approval" && it["read_at"] == nil {
+				n++
+			}
+		}
+		return n
+	}
+	if unreadSign() == 0 {
+		t.Fatal("lo sponsor non ha l'avviso di firma da leggere prima di decidere")
+	}
 	rich.do("POST", "/api/v1/approvals/steps/"+step["step_id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	// …e si chiude da solo dopo la decisione.
+	if n := unreadSign(); n != 0 {
+		t.Fatalf("dopo la decisione l'avviso di firma è ancora da leggere (%d)", n)
+	}
 	for _, it := range rich.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
 		if it.(map[string]any)["step_id"] == step["step_id"] {
 			t.Fatal("il passo deciso è ancora nella posta")

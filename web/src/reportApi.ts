@@ -1,5 +1,5 @@
 // Avanzamento (piano, passi 13 e 14): status report, cruscotto di portafoglio, portale del richiedente.
-import { call, type Element } from "./api";
+import { ApiError, call, type Element } from "./api";
 import { tr } from "./i18n/core";
 import type { FieldView } from "./fieldsApi";
 import type { EntryView } from "./portalCatalogApi";
@@ -227,7 +227,9 @@ export type DashFilter = { unit?: string; driver?: string; from?: string; to?: s
 // Portale
 export type NamedField = { key: string; name: string };
 export type PortalTypeView = { type: string; label: string; description: string; fields: FieldView[]; standard: NamedField[] };
-export type PortalDraft = { id: string; entry: string; type: string; title: string; data: Record<string, unknown>; step: number; created_at: string; updated_at: string };
+/** Un allegato caricato nel modulo del portale (diventa allegato della richiesta all'invio). */
+export type PortalDraftFile = { id: string; name: string; mime_type: string; size_bytes: number; created_at: string };
+export type PortalDraft = { id: string; entry: string; type: string; title: string; data: Record<string, unknown>; step: number; files?: PortalDraftFile[]; created_at: string; updated_at: string };
 export type MyRequest = {
   id: string;
   key: string;
@@ -281,7 +283,13 @@ export type PortalRequest = {
   phase: string;
   category: string;
   text: string;
-  path: { name: string; state: "done" | "current" | "todo"; at?: string }[];
+  path: { name: string; state: "done" | "current" | "stopped" | "todo"; at?: string }[];
+  /** Come è finita una richiesta chiusa o respinta: fase, data, chi, motivo. */
+  outcome?: { from: string; at: string; by?: string; comment?: string };
+  /** Cosa è stato consegnato: progetto, rilascio e data in produzione. */
+  delivered?: { project?: { key: string; title: string }; release?: string; released_at?: string };
+  /** Un'altra richiesta della persona la riprende. */
+  continues_in?: { key: string; title: string };
   next_step: string;
   /** Che cosa serve da chi guarda nel passo che viene. */
   next_ask: string;
@@ -371,6 +379,27 @@ export const reportApi = {
   saveDraft: (id: string | null, d: { entry: string; type: string; title: string; data: Record<string, unknown>; step: number }) =>
     id ? call<PortalDraft>("PUT", `/portal/drafts/${id}`, d) : call<PortalDraft>("POST", "/portal/drafts", d),
   deleteDraft: (id: string) => call<void>("DELETE", `/portal/drafts/${id}`),
+  uploadDraftFile: (draftId: string, file: File) =>
+    new Promise<PortalDraftFile>((resolve, reject) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/v1/portal/drafts/${draftId}/files`);
+      xhr.withCredentials = true;
+      xhr.onload = () => {
+        let data: Record<string, unknown> = {};
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch {
+          /* risposta non JSON */
+        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data as unknown as PortalDraftFile);
+        else reject(new ApiError(xhr.status, String(data.code ?? "unknown"), String(data.detail ?? xhr.statusText)));
+      };
+      xhr.onerror = () => reject(new ApiError(0, "network", "Errore di rete durante il caricamento: riprova."));
+      xhr.send(form);
+    }),
+  deleteDraftFile: (draftId: string, fileId: string) => call<void>("DELETE", `/portal/drafts/${draftId}/files/${fileId}`),
   submitDraft: (id: string) => call<Element>("POST", `/portal/drafts/${id}/submit`),
   /** Salva le modifiche del richiedente alla sua richiesta in bozza (il modulo del portale già compilato). */
   updatePortalRequest: (ref: string, d: { title: string; data: Record<string, unknown>; version: number }) => call<Element>("PUT", `/portal/requests/${q(ref)}`, d),

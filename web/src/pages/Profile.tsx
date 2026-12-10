@@ -3,7 +3,7 @@ import { Suspense, lazy, useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ssoApi, type APIToken } from "../api";
-import { PageHeader, useMe } from "../shell";
+import { PageHeader, ThemeSwitch, useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -55,6 +55,59 @@ export function Profile() {
   const ssoName = a?.oidc_name || "SSO";
   const tenantName = a?.tenant?.name ?? me.data?.tenants.find((x) => x.tenant_id === me.data?.active_tenant?.tenant_id)?.name;
   const orgName = tenantName ?? t("profile.thisOrganization");
+  const active = me.data?.active_tenant;
+  const isAdmin = !!active?.permissions.some((p) => p === "tenant.admin" || p === "*");
+  // Chi ha solo il ruolo di richiedente vede l'essenziale (account, lingua, chiaro o scuro, due fattori): il resto
+  // (wiki, app collegate, temi e caratteri, token, nome tecnico dell'accesso) sta dietro «Altre impostazioni».
+  // Agli altri ruoli tutto resta dov'era.
+  const soloRichiedente = active?.member_type === "requester";
+
+  const methods = a && (
+    <Row label={t("profile.methods")}>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {a.identities.map((id) => (
+          <li key={id.issuer}>
+            <span className="font-semibold">{ssoName}</span>
+            <span className="text-muted">
+              {" "}· {t("profile.linkedOn", { date: date(id.linked_at) })}
+              {id.last_login_at && <> · {t("profile.usedWhen", { when: ago(id.last_login_at) })}</>}
+            </span>
+            <span className="block font-mono text-[11.5px] text-muted [overflow-wrap:anywhere]" title={id.issuer}>{id.issuer}</span>
+          </li>
+        ))}
+        {a.has_password && (
+          <li>
+            <span className="font-semibold">{t("profile.password")}</span>
+            {!a.password_login && (
+              <span className="text-muted"> · {t("profile.passwordOff", { name: ssoName })}{a.is_platform_admin ? ` (${t("profile.passwordEmergency")})` : ""}</span>
+            )}
+          </li>
+        )}
+        {a.identities.length === 0 && a.oidc_name && (
+          <li className="text-muted">{t("profile.noIdentity", { name: ssoName })}</li>
+        )}
+      </ul>
+    </Row>
+  );
+  const wiki = active && (
+    <section className="flex flex-col gap-2" data-testid="profilo-wiki">
+      <SectionTitle>{t("ai.wiki.title")}</SectionTitle>
+      <p className="m-0 max-w-[640px] text-muted">{t("ai.wiki.profileText")}</p>
+      <Link to="/profilo/wiki" className="touch-44 inline-flex items-center self-start font-semibold">
+        {t("ai.wiki.profileLink")}
+      </Link>
+    </section>
+  );
+  const mfa = a && a.method !== "token" && (
+    <Suspense fallback={null}>
+      <MfaSection />
+    </Suspense>
+  );
+  const apps = active && a && a.method !== "token" && (
+    <Suspense fallback={null}>
+      <ConnectedApps tenantName={orgName} />
+    </Suspense>
+  );
 
   return (
     <>
@@ -74,67 +127,52 @@ export function Profile() {
                 {a.method === "oidc" ? t("profile.sessionSso", { name: ssoName }) : a.method === "token" ? t("profile.sessionToken") : t("profile.sessionPassword")}
                 {a.last_login_at && <span className="text-muted"> · {t("profile.lastLogin", { when: ago(a.last_login_at) })}</span>}
               </Row>
-              <Row label={t("profile.methods")}>
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {a.identities.map((id) => (
-                    <li key={id.issuer}>
-                      <span className="font-semibold">{ssoName}</span>
-                      <span className="text-muted">
-                        {" "}· {t("profile.linkedOn", { date: date(id.linked_at) })}
-                        {id.last_login_at && <> · {t("profile.usedWhen", { when: ago(id.last_login_at) })}</>}
-                      </span>
-                      <span className="block font-mono text-[11.5px] text-muted [overflow-wrap:anywhere]" title={id.issuer}>{id.issuer}</span>
-                    </li>
-                  ))}
-                  {a.has_password && (
-                    <li>
-                      <span className="font-semibold">{t("profile.password")}</span>
-                      {!a.password_login && (
-                        <span className="text-muted"> · {t("profile.passwordOff", { name: ssoName })}{a.is_platform_admin ? ` (${t("profile.passwordEmergency")})` : ""}</span>
-                      )}
-                    </li>
-                  )}
-                  {a.identities.length === 0 && a.oidc_name && (
-                    <li className="text-muted">{t("profile.noIdentity", { name: ssoName })}</li>
-                  )}
-                </ul>
-              </Row>
+              {!soloRichiedente && methods}
             </dl>
           )}
         </section>
-        {me.data?.active_tenant && me.data.active_tenant.member_type !== "requester" && (
-          <Suspense fallback={null}>
-            <SostitutiSection />
-          </Suspense>
+        {soloRichiedente ? (
+          <>
+            <Suspense fallback={null}>{active && <LanguageSection tenantName={orgName} />}</Suspense>
+            <section className="flex flex-col gap-2" data-testid="profilo-aspetto-semplice">
+              <SectionTitle>{t("profile.look.title")}</SectionTitle>
+              <p className="m-0 max-w-[640px] text-muted">{t("profile.look.simpleText")}</p>
+              <div className="max-w-xs"><ThemeSwitch /></div>
+            </section>
+            {mfa}
+            <details className="flex flex-col gap-6" data-testid="profilo-altre-impostazioni">
+              <summary className="touch-44 cursor-pointer font-semibold md:min-h-0">{t("profile.more.title")}</summary>
+              <div className="mt-6 flex flex-col gap-10">
+                <p className="m-0 max-w-[640px] text-muted">{t("profile.more.text")}</p>
+                {a && <dl className="m-0">{methods}</dl>}
+                {wiki}
+                <Suspense fallback={null}>
+                  <AppearanceSection />
+                </Suspense>
+                {apps}
+                {active && <Tokens tenantName={orgName} />}
+              </div>
+            </details>
+          </>
+        ) : (
+          <>
+            {active && (
+              <Suspense fallback={null}>
+                <SostitutiSection />
+              </Suspense>
+            )}
+            {wiki}
+            {mfa}
+            <Suspense fallback={null}>
+              {active && <LanguageSection tenantName={orgName} />}
+              {isAdmin && <TenantLanguageSection tenantName={orgName} />}
+              <AppearanceSection />
+              {isAdmin && <TenantAppearanceSection tenantName={orgName} />}
+            </Suspense>
+            {apps}
+            {active && <Tokens tenantName={orgName} />}
+          </>
         )}
-        {me.data?.active_tenant && (
-          <section className="flex flex-col gap-2" data-testid="profilo-wiki">
-            <SectionTitle>{t("ai.wiki.title")}</SectionTitle>
-            <p className="m-0 max-w-[640px] text-muted">{t("ai.wiki.profileText")}</p>
-            <Link to="/profilo/wiki" className="touch-44 inline-flex items-center self-start font-semibold">
-              {t("ai.wiki.profileLink")}
-            </Link>
-          </section>
-        )}
-        {a && a.method !== "token" && (
-          <Suspense fallback={null}>
-            <MfaSection />
-          </Suspense>
-        )}
-        <Suspense fallback={null}>
-          {me.data?.active_tenant && <LanguageSection tenantName={orgName} />}
-          {me.data?.active_tenant?.permissions.some((p) => p === "tenant.admin" || p === "*") && <TenantLanguageSection tenantName={orgName} />}
-          <AppearanceSection />
-          {me.data?.active_tenant?.permissions.some((p) => p === "tenant.admin" || p === "*") && (
-            <TenantAppearanceSection tenantName={orgName} />
-          )}
-        </Suspense>
-        {me.data?.active_tenant && a && a.method !== "token" && (
-          <Suspense fallback={null}>
-            <ConnectedApps tenantName={orgName} />
-          </Suspense>
-        )}
-        {me.data?.active_tenant && <Tokens tenantName={orgName} />}
       </div>
     </>
   );

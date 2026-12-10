@@ -18,4 +18,5 @@ export default {
   "errors.validation.portal.route_target_unknown": "In rule {rule} the chosen team or group does not exist.",
   "errors.validation.portal.field_required": "The field “{field}” is required.",
   "errors.validation.portal.support_text": "Write a line saying you have the same need.",
+  "errors.validation.portal.too_many_files": "At most {max} attachments per request.",
 } satisfies Translation<typeof it>;

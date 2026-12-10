@@ -157,6 +157,8 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "withdrawn" || ev === "reminder" || ev === "overdue" || ev === "escalation")
         return R(`approval.${ev}`, { stage: str(p.stage), reason: str(p.reason), due: str(p.due), waiting: str(p.waiting) });
       if (ev === "ratified" || ev === "not_ratified") return <Rich k={`deroghe.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
+      // L'avviso di firma dice di che cosa si tratta (chiave e titolo), non in che «fase» sta.
+      if (n.title) return <Rich k="portale.notif.firma" params={{ title: n.title }} slots={{ key }} />;
       return R("approval", { stage: str(p.stage) });
     case "referent":
       if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
@@ -520,6 +522,11 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link to="/governance/sedute/$id" params={{ id: str(n.payload.meeting_id) }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
+      ) : n.kind === "project" && str(n.payload.event).startsWith("campaign_") ? (
+        // L'invito alla campagna porta dove si apre la richiesta; il sollecito, alle richieste.
+        <Link to={str(n.payload.event) === "campaign_reminder" ? "/portale" : "/portale/nuova"} className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
       ) : n.kind === "timesheet" ? (
         <Link to="/tempo" search={{ settimana: str(n.payload.week) || undefined, persona: n.payload.event === "submitted" || n.payload.event === "correction" ? str(n.payload.member_id) || undefined : undefined }} className={cls} onClick={() => onOpen(n)}>
           {body}
@@ -567,12 +574,54 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
 }
 
 /** Avvisi dello stesso giorno sullo stesso elemento: una riga di riepilogo con Silenzia, i dettagli ripiegati. */
-type Group = { id: string; elementId: string | null; key: string; title: string; type: string; items: Notification[] };
+type Group = {
+  id: string;
+  elementId: string | null;
+  key: string;
+  title: string;
+  type: string;
+  items: Notification[];
+  /** Avanzamenti della stessa ora verso la stessa fase su richieste diverse: una riga sola («15 richieste sono passate in …»). */
+  bundle?: { to: string };
+};
 
-function groupByElement(items: Notification[]): Group[] {
+/**
+ * Nel portale gli avanzamenti di tante richieste alla stessa ora (la stessa fase, lo stesso passaggio) sono una riga sola.
+ * Gli altri avvisi si raggruppano per richiesta, tranne quelli di firma: restano sempre in chiaro, uno per riga.
+ */
+function groupByElement(items: Notification[], portal = false): Group[] {
   const out: Group[] = [];
+  const bundles = new Map<string, Group>();
+  const perHour = new Map<string, Set<string>>();
+  const moveKey = (n: Notification) => `${str(n.payload.to)}|${n.created_at.slice(0, 13)}`;
+  // Solo gli avanzamenti semplici: «è tornata da te», le approvazioni e le chiusure restano ognuna per conto suo.
+  const isMove = (n: Notification) => portal && n.kind === "phase" && !n.payload.withdrawn && !!n.element_key && portalPhase(n.payload) === "moved";
+  if (portal) {
+    for (const n of items) {
+      if (!isMove(n)) continue;
+      const k = moveKey(n);
+      if (!perHour.has(k)) perHour.set(k, new Set());
+      perHour.get(k)!.add(n.element_key);
+    }
+  }
   const byKey = new Map<string, Group>();
   for (const n of items) {
+    if (isMove(n) && (perHour.get(moveKey(n))?.size ?? 0) > 1) {
+      const k = moveKey(n);
+      let b = bundles.get(k);
+      if (!b) {
+        b = { id: `bundle-${k}`, elementId: null, key: "", title: "", type: "", items: [], bundle: { to: str(n.payload.to) } };
+        bundles.set(k, b);
+        out.push(b);
+      }
+      b.items.push(n);
+      continue;
+    }
+    if (n.kind === "approval") {
+      // La firma richiesta non finisce in un gruppo: si vede e si apre da sola.
+      out.push({ id: `_${n.id}`, elementId: n.element_id, key: "", title: n.title, type: n.type, items: [n] });
+      continue;
+    }
     const k = n.element_key || `_${n.id}`;
     let g = byKey.get(k);
     if (!g) {
@@ -590,6 +639,7 @@ function groupByElement(items: Notification[]): Group[] {
  * passaggio a parole del richiedente: «È tornata da te», «Approvata», «Respinta».
  */
 function groupSummary(g: Group, t: ReturnType<typeof useT>, portal: boolean): string {
+  if (g.bundle) return t("portale.notif.movedMany", { count: g.items.length, to: g.bundle.to });
   const phases = g.items.filter((n) => n.kind === "phase");
   if (phases.length > 1 && phases.length === g.items.length) {
     if (portal) return t(PORTAL_GROUP[portalPhase(phases[0].payload)], { to: str(phases[0].payload.to) });
@@ -603,6 +653,27 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
   const [open, setOpen] = useState(false);
   const portal = usePortalOnly();
   if (g.items.length === 1 && !g.key) return <Row n={g.items[0]} onOpen={onOpen} />;
+  if (g.bundle) {
+    const unreadAny = g.items.some((n) => !n.read_at);
+    return (
+      <li className="border-b border-hair" data-testid="notifiche-raggruppo">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-7">
+          <span className={`size-2 shrink-0 ${unreadAny ? "bg-accent" : ""}`} aria-hidden="true" />
+          <span className={`min-w-0 flex-[1_1_200px] break-words font-medium ${unreadAny ? "" : "text-muted"}`}>{groupSummary(g, t, portal)}</span>
+          <button className="btn py-1 text-[12.5px]" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? t("dafare.act.hide") : t("dafare.act.show")}
+          </button>
+        </div>
+        {open && (
+          <ol className="m-0 list-none p-0">
+            {g.items.map((n) => (
+              <Row key={n.id} n={n} onOpen={onOpen} />
+            ))}
+          </ol>
+        )}
+      </li>
+    );
+  }
   const single = g.items.length === 1;
   const unread = g.items.some((n) => !n.read_at);
   // Silenzia vale per l'elemento: tace solo gli avvisi informativi (commenti, ruoli, fasi), mai ciò che chiede un'azione.
@@ -614,7 +685,16 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
           <span className={`size-2 shrink-0 ${unread ? "bg-accent" : ""}`} aria-hidden="true" />
           <Link to={g.type === "page" ? "/documenti/$key" : "/e/$key"} params={{ key: g.key }} className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{g.key}</Link>
           <span className="min-w-0 flex-[1_1_200px] break-words font-medium"><ElementTitle type={g.type} title={g.title} /></span>
-          <span className="shrink-0 text-[12.5px] text-muted">{groupSummary(g, t, portal)}</span>
+          <span className="min-w-0 flex-[1_1_160px] text-[12.5px] text-muted">
+            {groupSummary(g, t, portal)}
+            {/* Il titolo del gruppo dice l'ultimo fatto, non solo quanti avvisi sono. */}
+            {!g.items.every((n) => n.kind === "phase") && (
+              <>
+                {" · "}
+                {t("portale.notif.last")} <Describe n={g.items[0]} />
+              </>
+            )}
+          </span>
           <span className="flex shrink-0 gap-2">
             <button className="btn py-1 text-[12.5px]" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? t("dafare.act.hide") : t("dafare.act.show")}
@@ -689,7 +769,7 @@ export function Notifications() {
     if (perDay.at(-1)?.day !== day) perDay.push({ day, items: [] });
     perDay.at(-1)!.items.push(n);
   }
-  for (const d of perDay) groups.push({ day: d.day, groups: groupByElement(d.items) });
+  for (const d of perDay) groups.push({ day: d.day, groups: groupByElement(d.items, portal) });
 
   return (
     <InTodo.Provider value={inTodo}>

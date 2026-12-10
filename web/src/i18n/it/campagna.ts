@@ -166,7 +166,7 @@ export default {
   "campagna.fascia.scadenzaGruppo": "Scadenza «{phase}» per {group}: {due}",
   "campagna.fascia.gruppo": "La tua nuova richiesta sarà assegnata a {group}.",
 
-  "campagna.notif.open": "È aperta la campagna {campaign}: porta nel portale le richieste del tuo gruppo",
-  "campagna.notif.invite": "Sei invitato alla campagna {campaign}: porta nel portale le richieste del tuo gruppo",
-  "campagna.notif.reminder": "Campagna {campaign}: scadenza «{phase}» il {due}, restano {incomplete} richieste da completare",
+  "campagna.notif.open": "È aperta «{campaign}»: porta nel portale le richieste del tuo gruppo",
+  "campagna.notif.invite": "Sei invitato a «{campaign}»: porta nel portale le richieste del tuo gruppo",
+  "campagna.notif.reminder": "«{campaign}»: scadenza «{phase}» il {due}, restano {incomplete} richieste da completare",
 } satisfies Source;

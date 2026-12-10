@@ -138,4 +138,7 @@ export default {
   "profile.sample.approve": "Approva",
   "profile.sample.defer": "Rinvia",
   "profile.sample.reject": "Respingi",
+  "profile.look.simpleText": "Chiaro o scuro: scegli quello che ti riposa di più, oppure lascia che segua il tuo dispositivo.",
+  "profile.more.title": "Altre impostazioni",
+  "profile.more.text": "Impostazioni avanzate: il nome tecnico del sistema di accesso, la wiki personale, temi e caratteri, le app collegate e i token. Per chiedere e seguire le richieste non servono.",
 } satisfies Source;

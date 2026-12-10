@@ -137,4 +137,7 @@ export default {
   "profile.sample.approve": "Approve",
   "profile.sample.defer": "Defer",
   "profile.sample.reject": "Reject",
+  "profile.look.simpleText": "Light or dark: pick the one that is easier on your eyes, or let it follow your device.",
+  "profile.more.title": "More settings",
+  "profile.more.text": "Advanced settings: the technical name of the sign-in system, the personal wiki, themes and fonts, connected apps and tokens. You do not need them to make and follow requests.",
 } satisfies Translation<typeof it>;

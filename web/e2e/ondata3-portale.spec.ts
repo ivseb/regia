@@ -4,6 +4,25 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, scegli, uniq } from "./fixtures";
 
+/** La ricerca nel catalogo compare da questo numero di voci in su (pages/Portal.tsx, CATALOG_SEARCH_FROM). */
+const SEARCH_FROM = 6;
+
+/** Porta il catalogo del richiedente ad almeno `n` voci (create e pubblicate dall'amministratore). */
+async function catalogoDa(playwright: Parameters<typeof apiAs>[0], baseURL: string, n: number): Promise<void> {
+  const admin = await apiAs(playwright, baseURL, "admin");
+  const rich = await apiAs(playwright, baseURL, "richiedente");
+  try {
+    let have = (await call(rich.req, "GET", "/api/v1/portal")).entries.length as number;
+    while (have < n) {
+      const e = await call(admin.req, "POST", "/api/v1/portal/catalog", { label: uniq("Voce di prova"), type: "business_request" });
+      have = (await call(rich.req, "GET", "/api/v1/portal")).entries.length;
+    }
+  } finally {
+    await admin.req.dispose();
+    await rich.req.dispose();
+  }
+}
+
 test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale, instradata al team", async ({ page, playwright, baseURL }) => {
   const sfx = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e3).toString(36)}`;
   const typeKey = `accesso_${sfx}`;
@@ -71,7 +90,11 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   await login(page, "richiedente");
   await page.goto("/portale");
   const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
-  await catalog.getByRole("searchbox", { name: "Cerca nel catalogo" }).fill("accesso a un sistema");
+  // La ricerca c'è solo con molte voci: con poche basta guardarle.
+  const search = catalog.getByRole("searchbox", { name: "Cerca nel catalogo" });
+  const entries = ((await call(rich.req, "GET", "/api/v1/portal")).entries as unknown[]).length;
+  if (entries >= SEARCH_FROM) await search.fill("accesso a un sistema");
+  else await expect(search).toHaveCount(0);
   await expect(catalog.getByRole("heading", { name: label })).toBeVisible();
   await catalog.getByRole("link", { name: `Inizia: ${label}` }).click();
   await expect(page.getByRole("heading", { name: label, level: 1 })).toBeVisible();
@@ -141,7 +164,26 @@ test("portale: richieste simili con «È questa» e «No, è diversa»", async (
   }
 });
 
-test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizzontale", async ({ page }) => {
+test("catalogo: la ricerca compare da 6 voci in su e con poche voci non c'è", async ({ page, playwright, baseURL }) => {
+  const rich = await apiAs(playwright, baseURL!, "richiedente");
+  const n = ((await call(rich.req, "GET", "/api/v1/portal")).entries as unknown[]).length;
+  await rich.req.dispose();
+  await login(page, "richiedente");
+  await page.goto("/portale");
+  const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
+  const search = catalog.getByRole("searchbox", { name: "Cerca nel catalogo" });
+  // Il catalogo di partenza ha poche voci: senza ricerca. Dopo averlo portato a 6, la ricerca c'è.
+  if (n < SEARCH_FROM) {
+    await expect(catalog).toBeVisible();
+    await expect(search).toHaveCount(0);
+  }
+  await catalogoDa(playwright, baseURL!, SEARCH_FROM);
+  await page.goto("/portale");
+  await expect(search).toBeVisible();
+});
+
+test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
+  await catalogoDa(playwright, baseURL!, SEARCH_FROM);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "richiedente");
   await page.goto("/portale");

@@ -61,6 +61,9 @@ func defaultPolicy() map[string]any {
 	}
 }
 
+// urgencyHelp è il criterio per scegliere l'urgenza (si vede nel modulo del portale).
+const urgencyHelp = "Alta: serve entro il trimestre o c'è una scadenza esterna. Media: serve entro l'anno. Bassa: può aspettare."
+
 // benefitsHelp è l'aiuto del campo "Benefici attesi" (si vede nel form e nel dettaglio).
 const benefitsHelp = "Risparmi, ricavi, riduzione del rischio: meglio se misurabili."
 
@@ -143,7 +146,7 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []b
 		optionSet           *string
 		help                string
 	}{
-		{"urgenza", "Urgenza", "enum", &urgency, ""},
+		{"urgenza", "Urgenza", "enum", &urgency, urgencyHelp},
 		{"benefici_attesi", "Benefici attesi", "text", nil, benefitsHelp},
 	}
 	for i, f := range fields {

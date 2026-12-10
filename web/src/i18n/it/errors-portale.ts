@@ -18,4 +18,5 @@ export default {
   "errors.validation.portal.route_target_unknown": "Nella regola {rule} il team o il gruppo scelto non esiste.",
   "errors.validation.portal.field_required": "Il campo «{field}» è obbligatorio.",
   "errors.validation.portal.support_text": "Scrivi una riga per dire che hai la stessa esigenza.",
+  "errors.validation.portal.too_many_files": "Al massimo {max} allegati per richiesta.",
 } satisfies Source;

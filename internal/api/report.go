@@ -49,6 +49,7 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/portal/drafts/{id}", inTenant(s.savePortalDraft))
 	mux.HandleFunc("DELETE /api/v1/portal/drafts/{id}", inTenant(s.deletePortalDraft))
 	mux.HandleFunc("POST /api/v1/portal/drafts/{id}/submit", inTenant(s.submitPortalDraft))
+	s.portalDraftFileRoutes(mux)
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}", inTenant(s.portalRequest))
 	// «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue decide.
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/close-ask", inTenant(s.askRequestClose))

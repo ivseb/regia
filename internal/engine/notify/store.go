@@ -120,6 +120,14 @@ func MarkRead(ctx context.Context, tx pgx.Tx, memberID, id string) (bool, error)
 	return tag.RowsAffected() > 0, err
 }
 
+// ResolveApproval chiude gli avvisi di firma di una richiesta di approvazione: quando si è deciso non c'è più
+// niente da fare, e l'avviso non resta «non letto». memberID vuoto = tutti i destinatari (passo chiuso o richiesta conclusa).
+func ResolveApproval(ctx context.Context, tx pgx.Tx, requestID, memberID string) error {
+	_, err := tx.Exec(ctx, `update notifications set read_at = now()
+		where kind = 'approval' and read_at is null and payload->>'request_id' = $1 and ($2 = '' or member_id::text = $2)`, requestID, memberID)
+	return err
+}
+
 // MarkAllRead segna come lette tutte le notifiche del membro; restituisce quante.
 func MarkAllRead(ctx context.Context, tx pgx.Tx, memberID string) (int64, error) {
 	tag, err := tx.Exec(ctx, `update notifications set read_at = now() where member_id = $1 and read_at is null`, memberID)

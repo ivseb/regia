@@ -11,7 +11,23 @@ import type { PortalDraft } from "../reportApi";
 import { DRIVERS, date } from "../ui";
 import { DRIVER_FACT } from "../driverFatti";
 import { useT } from "../i18n/react";
+import type { Key } from "../i18n/core";
 import { Markdown } from "../markdown";
+import { useStateName } from "../stateLabels";
+import type { PortalDraftFile } from "../reportApi";
+
+/** Fasi che per chi chiede hanno un nome da persona, non da processo («Triage» → «Prima lettura»). */
+const PORTAL_PHASE: Record<string, Key> = {
+  Triage: "portale.fase.triage",
+  Prioritizzazione: "portale.fase.prioritizzazione",
+};
+
+/** Il nome di una fase come lo legge il richiedente: l'etichetta del portale se c'è, altrimenti quella della lingua. */
+export function usePortalPhase(): (name: string) => string {
+  const t = useT();
+  const stateName = useStateName();
+  return (name) => (PORTAL_PHASE[name] ? t(PORTAL_PHASE[name]) : stateName(name));
+}
 
 export type Form = {
   title: string;
@@ -192,12 +208,25 @@ export function StepBody({
             );
           case "driver":
             return (
-              <Field key={s.key} label={label(s, t("lavoro.portal.whyLabel"))} hint={s.help} required={s.required}>
-                <Select className="field" value={f.driver} onChange={set("driver")}>
-                  <option value="">{t("lavoro.portal.dontKnow")}</option>
-                  {Object.entries(DRIVERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </Select>
-              </Field>
+              <div key={s.key} className="flex flex-col gap-1.5">
+                <Field label={label(s, t("lavoro.portal.whyLabel"))} hint={s.help} required={s.required}>
+                  <Select className="field" value={f.driver} onChange={set("driver")}>
+                    <option value="">{t("lavoro.portal.dontKnow")}</option>
+                    {Object.entries(DRIVERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                </Field>
+                {/* Un esempio per voce: chi chiede non conosce la differenza tra «strategico» e «operativo». */}
+                <details className="text-[12.5px] text-muted">
+                  <summary className="touch-44 cursor-pointer md:min-h-0">{t("portale.nuova.driverExamples")}</summary>
+                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+                    {Object.entries(DRIVERS).map(([k, v]) => (
+                      <li key={k}>
+                        <span className="font-semibold text-fg">{v}</span>: {t(`portale.nuova.driverHint.${k}` as Key)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
             );
           case "desired_date":
             return (
@@ -258,25 +287,27 @@ export function stepOfMissing(entry: EntryView, m: "need" | "unit"): number {
 }
 
 /** «Controlla e invia»: il riepilogo di tutto ciò che si è scritto, con le voci vuote in evidenza («non indicata»). */
-export function ReviewStep({ entry, f, custom, units }: { entry: EntryView; f: Form; custom: Record<string, unknown>; units: NamedKey[] }) {
+export function ReviewStep({ entry, f, custom, units, files }: { entry: EntryView; f: Form; custom: Record<string, unknown>; units: NamedKey[]; files?: PortalDraftFile[] }) {
   const t = useT();
   const facts = entryFacts(entry, f, custom);
   const none = t("accordatura.c.portale.nonIndicata");
-  const rows: { label: string; value: string }[] = [
-    { label: entry.title_label || t("lavoro.portal.sumRequest"), value: f.title },
-    { label: entry.desc_label || t("lavoro.portal.sumNeed"), value: f.description.trim() },
+  // «req»: la voce è obbligatoria; le facoltative vuote si leggono in grigio, senza il puntino rosso.
+  const rows: { label: string; value: string; req: boolean }[] = [
+    { label: entry.title_label || t("lavoro.portal.sumRequest"), value: f.title, req: true },
+    { label: entry.desc_label || t("lavoro.portal.sumNeed"), value: f.description.trim(), req: !!entry.desc_required },
   ];
-  if (entry.sponsor === "requester") rows.push({ label: t("portale.ritorno.sponsor"), value: f.sponsor_name || t("portale.ritorno.sponsorLater") });
+  if (entry.sponsor === "requester") rows.push({ label: t("portale.ritorno.sponsor"), value: f.sponsor_name || t("portale.ritorno.sponsorLater"), req: false });
   // Nell'ordine dei passi e con le stesse etichette che il richiedente ha visto compilando.
   for (const st of entry.steps) {
     for (const sf of st.fields) {
       if (!stdVisible(sf, facts)) continue;
       if (sf.std) {
-        if (sf.key === "requesting_unit_id") rows.push({ label: sf.label || t("lavoro.portal.unitLabel"), value: units.find((u) => u.key === f.requesting_unit_id)?.name ?? "" });
-        else if (sf.key === "driver") rows.push({ label: sf.label || t("lavoro.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "" });
-        else if (sf.key === "desired_date") rows.push({ label: sf.label || t("lavoro.portal.whenLabel"), value: f.desired_date ? date(f.desired_date) : "" });
+        const req = !!sf.required;
+        if (sf.key === "requesting_unit_id") rows.push({ label: sf.label || t("lavoro.portal.unitLabel"), value: units.find((u) => u.key === f.requesting_unit_id)?.name ?? "", req });
+        else if (sf.key === "driver") rows.push({ label: sf.label || t("lavoro.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "", req });
+        else if (sf.key === "desired_date") rows.push({ label: sf.label || t("lavoro.portal.whenLabel"), value: f.desired_date ? date(f.desired_date) : "", req });
         else if (sf.key === "is_mandatory") {
-          rows.push({ label: sf.label || t("lavoro.portal.mandatory"), value: f.is_mandatory ? (f.regulatory_deadline ? t("lavoro.portal.yesDeadline", { date: date(f.regulatory_deadline) }) : t("lavoro.portal.yes")) : "" });
+          rows.push({ label: sf.label || t("lavoro.portal.mandatory"), value: f.is_mandatory ? (f.regulatory_deadline ? t("lavoro.portal.yesDeadline", { date: date(f.regulatory_deadline) }) : t("lavoro.portal.yes")) : "", req });
         }
         continue;
       }
@@ -286,16 +317,18 @@ export function ReviewStep({ entry, f, custom, units }: { entry: EntryView; f: F
       rows.push({
         label: fv.name,
         value: isEmpty(v) ? "" : (Array.isArray(v) ? (v as unknown[]) : [v]).map((x) => fv.options?.find((o) => o.id === x)?.name ?? String(x)).join(", "),
+        req: !!sf.required,
       });
     }
   }
+  if (files) rows.push({ label: t("portale.nuova.files.title"), value: files.map((x) => x.name).join(", "), req: false });
   return (
     <dl className="m-0 flex flex-col">
       {rows.map((r, i) => (
         <div key={`${r.label}-${i}`} className="grid grid-cols-1 gap-0.5 border-b border-hair py-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
           <dt className="text-muted">{r.label}</dt>
           <dd className={`m-0 break-words whitespace-pre-line ${r.value ? "" : "text-muted italic"}`}>
-            {r.value || <><span className="text-flag not-italic" aria-hidden="true">• </span>{none}</>}
+            {r.value || (r.req ? <><span className="text-flag not-italic" aria-hidden="true">• </span>{none}</> : t("portale.nuova.optionalEmpty"))}
           </dd>
         </div>
       ))}

@@ -166,7 +166,7 @@ export default {
   "campagna.fascia.scadenzaGruppo": "Deadline \"{phase}\" for {group}: {due}",
   "campagna.fascia.gruppo": "Your new request will be assigned to {group}.",
 
-  "campagna.notif.open": "The {campaign} campaign is open: bring your group's requests to the portal",
-  "campagna.notif.invite": "You are invited to the {campaign} campaign: bring your group's requests to the portal",
-  "campagna.notif.reminder": "Campaign {campaign}: the \"{phase}\" deadline is {due}, {incomplete} requests are still to be completed",
+  "campagna.notif.open": "“{campaign}” is open: bring your group's requests to the portal",
+  "campagna.notif.invite": "You are invited to “{campaign}”: bring your group's requests to the portal",
+  "campagna.notif.reminder": "“{campaign}”: the \"{phase}\" deadline is {due}, {incomplete} requests are still to be completed",
 } satisfies Translation<typeof it>;

@@ -73,7 +73,7 @@ func (s *Service) Comments(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		select c.id, c.element_id, c.author_id, coalesce(m.display_name, 'Utente rimosso'), c.body_text, c.body, c.created_at, c.edited_at
+		select c.id, c.element_id, c.author_id, coalesce(m.display_name, case when c.author_id is null and c.body->>'rule' is not null then 'Regia (automazione)' else 'Utente rimosso' end), c.body_text, c.body, c.created_at, c.edited_at
 		from comments c left join members m on m.tenant_id = c.tenant_id and m.id = c.author_id
 		where c.element_id = $1 and c.deleted_at is null
 		order by c.created_at, c.id limit 1000`, el.ID)
@@ -289,7 +289,7 @@ func (s *Service) comment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	var c Comment
 	var raw []byte
 	err := tx.QueryRow(ctx, `
-		select c.id, c.element_id, c.author_id, coalesce(m.display_name, 'Utente rimosso'), c.body_text, c.body, c.created_at, c.edited_at
+		select c.id, c.element_id, c.author_id, coalesce(m.display_name, case when c.author_id is null and c.body->>'rule' is not null then 'Regia (automazione)' else 'Utente rimosso' end), c.body_text, c.body, c.created_at, c.edited_at
 		from comments c left join members m on m.tenant_id = c.tenant_id and m.id = c.author_id
 		where c.id = $1 and c.deleted_at is null`, id).Scan(&c.ID, &c.ElementID, &c.AuthorID, &c.AuthorName, &c.Body, &raw, &c.CreatedAt, &c.EditedAt)
 	if errors.Is(err, pgx.ErrNoRows) {

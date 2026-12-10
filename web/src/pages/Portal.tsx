@@ -10,11 +10,12 @@ import { ApiError, api } from "../api";
 import { defaultsOf, payloadOf } from "../fields";
 import { Markdown } from "../markdown";
 import { catalogApi, type EntryView } from "../portalCatalogApi";
-import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalRequest } from "../reportApi";
+import { reportApi, type MyRequest, type Portal, type PortalDraft, type PortalDraftFile, type PortalRequest } from "../reportApi";
 import { useMe } from "../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { Attachments, Comments } from "./Collaboration";
-import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useMissingInStep, useStepTitle, type Form } from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ReviewStep, missingForSend, requiredForSend, stepOfMissing, SponsorField, StepBody, entryFacts, formOf, portalEntry, stepIncomplete, useMissingInStep, usePortalPhase, useStepTitle, type Form } from "./PortalForm";
+import { DraftFiles } from "./PortalAllegati";
 import { useT } from "../i18n/react";
 import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
 import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
@@ -99,7 +100,10 @@ const waitsForMe = (r: MyRequest) => !!r.returned || !!r.asked;
 /** La richiesta già creata ma ancora nella prima fase (bozza): sta con le bozze, non tra le richieste (C2). */
 const isDraftRequest = (r: MyRequest) => r.category === "todo" && r.step === 1 && !waitsForMe(r) && !r.role;
 
-/** Il catalogo: una carta per voce (nome, descrizione, icona, categoria), con la ricerca. */
+/** La ricerca nel catalogo serve da questo numero di voci in su: con poche voci basta guardarle. */
+export const CATALOG_SEARCH_FROM = 6;
+
+/** Il catalogo: una carta per voce (nome, descrizione, icona, categoria), con la ricerca quando le voci sono molte. */
 function Catalog({ portal }: { portal: Portal }) {
   const t = useT();
   const [search, setSearch] = useState("");
@@ -110,14 +114,16 @@ function Catalog({ portal }: { portal: Portal }) {
   return (
     <section className="flex flex-col gap-4" aria-label={t("portale.home.choose")}>
       <SectionTitle>{t("portale.home.choose")}</SectionTitle>
-      <input
-        type="search"
-        className="field max-w-md"
-        aria-label={t("lavoro.catalogo.search")}
-        placeholder={t("lavoro.catalogo.searchPlaceholder")}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      {portal.entries.length >= CATALOG_SEARCH_FROM && (
+        <input
+          type="search"
+          className="field max-w-md"
+          aria-label={t("lavoro.catalogo.search")}
+          placeholder={t("lavoro.catalogo.searchPlaceholder")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
       {shown.length === 0 && <p role="status" className="m-0 text-muted">{t("lavoro.catalogo.noMatch", { text: search.trim() })}</p>}
       {groups.map((cat) => (
         <div key={cat} className="flex flex-col gap-2">
@@ -224,6 +230,7 @@ function Returned({ items }: { items: MyRequest[] }) {
 
 function MyRequests({ items }: { items: MyRequest[] }) {
   const t = useT();
+  const phaseName = usePortalPhase();
   return (
     <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.myRequests")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("lavoro.portal.myRequests")}</SectionTitle>
@@ -250,7 +257,7 @@ function MyRequests({ items }: { items: MyRequest[] }) {
                     {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
                   </span>
                 </span>
-                <Steps step={r.step} steps={r.steps} phase={r.phase} />
+                <Steps step={r.step} steps={r.steps} phase={phaseName(r.phase)} />
               </Link>
             </li>
           ))}
@@ -266,6 +273,7 @@ function MyRequests({ items }: { items: MyRequest[] }) {
 /** «Richieste simili già aperte»: si cerca mentre si scrive il titolo (con una pausa); «È questa» aggiunge un voto e un commento. */
 function SimilarBox({ text }: { text: string }) {
   const t = useT();
+  const phaseName = usePortalPhase();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [typed, setTyped] = useState(text);
@@ -295,7 +303,7 @@ function SimilarBox({ text }: { text: string }) {
             <span className="flex flex-wrap items-baseline gap-x-2.5">
               <span className="font-mono text-[12px] text-accent">{r.key}</span>
               <span className="min-w-0 flex-1 font-semibold">{r.title}</span>
-              <span className="text-[12px] text-muted">{r.phase}</span>
+              <span className="text-[12px] text-muted">{phaseName(r.phase)}</span>
             </span>
             <span className="flex flex-wrap gap-2">
               {r.mine ? (
@@ -421,6 +429,8 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
   ];
   const [step, setStep] = useState(Math.min(draft?.step ?? 0, steps.length - 1));
   const [saved, setSaved] = useState<string | null>(draft?.updated_at ?? null);
+  // Gli allegati caricati nel modulo (restano con la bozza; solo per la richiesta nuova: quella inviata ha i suoi sotto la pagina).
+  const [files, setFiles] = useState<PortalDraftFile[]>(draft?.files ?? []);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [step]);
 
@@ -457,6 +467,7 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
     queue.current = run;
     return run;
   };
+  const ensureDraft = async () => (await persist(body(step))).id;
   const save = useMutation({
     mutationFn: (s: number) => persist(body(s)),
     onSuccess: (d) => {
@@ -535,6 +546,10 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
         </PortalHeader>
       )}
       <div className="flex max-w-3xl flex-col gap-6 px-4 pb-12 md:px-7">
+        {/* Sul telefono i nomi dei passi non stanno nella barra: una riga dice a che punto si è. */}
+        <p className="m-0 text-[13px] font-semibold sm:hidden" data-testid="portale-passo-telefono">
+          {t("portale.nuova.stepOf", { n: step + 1, total: steps.length, name: steps[step].label })}
+        </p>
         <ol className="m-0 flex list-none gap-1 p-0" aria-label={t("lavoro.portal.steps")}>
           {steps.map((s, i) => (
             <li key={s.key} className="flex min-w-0 flex-1 flex-col gap-1.5" aria-current={i === step ? "step" : undefined}>
@@ -559,8 +574,19 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
           </h2>
           {cur === "cosa" && <FirstStep entry={entry} f={f} set={set} extra={edit ? undefined : <SimilarBox text={f.title} />} />}
           {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}
+          {cur === "cosa" && !edit && <DraftFiles files={files} setFiles={setFiles} ensureDraft={ensureDraft} draftId={() => idRef.current} />}
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}
-          {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} />}
+          {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} files={edit ? undefined : files} />}
+          {cur === "invio" && (!edit || !!edit.send) && (
+            <section className="flex flex-col gap-1.5 border-l-2 border-hair pl-3" aria-label={t("portale.nuova.after.title")} data-testid="portale-dopo-invio">
+              <h3 className="m-0 text-[14px] font-bold">{t("portale.nuova.after.title")}</h3>
+              <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4 text-[13px] text-muted">
+                <li>{t("portale.nuova.after.read")}</li>
+                <li>{t("portale.nuova.after.follow")}</li>
+                <li>{t("portale.nuova.after.fix")}</li>
+              </ul>
+            </section>
+          )}
           {cur === "invio" && needsReply && (
             <label className="flex flex-col gap-1 border-l-2 border-flag pl-3" data-testid="portale-risposta-rimando-modulo">
               <span className="label text-muted">{t("portale.chiarimento.return.label")}</span>
@@ -760,6 +786,7 @@ function daysSince(t: ReturnType<typeof useT>, iso: string): string {
 
 export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSent?: boolean }) {
   const t = useT();
+  const phaseName = usePortalPhase();
   const qc = useQueryClient();
   const req = useQuery({ queryKey: ["portal-request", refKey], queryFn: () => reportApi.portalRequest(refKey) });
   const [comment, setComment] = useState("");
@@ -796,6 +823,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   if (!req.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   const r = req.data;
   const needsComment = r.actions.some((a) => a.comment_required);
+  // Respinta, ritirata, annullata: com'è finita sta in una frase sola nello stato (non in un riquadro a parte).
+  const ended = r.category === "cancelled" && !!r.outcome;
   const editEntry = r.edit && portal.data?.entries.find((e) => e.key === r.edit!.entry);
   // Il passaggio in avanti che la invia («Invia»): il modulo di modifica lo offre all'ultimo passo.
   const sendAction = r.actions.find((a) => a.to === r.path.find((p) => p.state === "todo")?.name && !a.comment_required && !a.blocked);
@@ -859,27 +888,71 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           <OpenQuestions r={r} />
           <DaDecidereRichiesta refKey={r.key} />
           <PortalRitornoDecisione refKey={r.key} />
-          {r.returned && <ReturnedBox note={r.returned} />}
+          {r.returned && !ended && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
             <SectionTitle>{t("lavoro.portal.status")}</SectionTitle>
-            <p className="m-0 text-[18px] leading-snug">
-              <span className="font-semibold">{r.phase}.</span> {r.text}
-            </p>
+            {/* Una frase sola: com'è finita, dove si è fermata, quando e perché (niente riquadro in alto e testo doppio sotto). */}
+            {ended && r.outcome ? (
+              <div className="flex flex-col gap-1" data-testid="portale-esito">
+                <p className="m-0 text-[18px] leading-snug font-semibold">
+                  {r.outcome.from
+                    ? t("portale.esito.in", { phase: phaseName(r.phase), from: phaseName(r.outcome.from), when: date(r.outcome.at) })
+                    : t("portale.esito.noFrom", { phase: phaseName(r.phase), when: date(r.outcome.at) })}
+                </p>
+                {r.outcome.comment && (
+                  <div className="max-w-2xl border-l-2 border-hair pl-3 text-[15px]">
+                    <span className="label text-muted">{t("portale.esito.reason")}</span>
+                    <Markdown text={r.outcome.comment} />
+                  </div>
+                )}
+                {r.continues_in && (
+                  <Link to="/portale/richieste/$key" params={{ key: r.continues_in.key }} className="self-start text-accent underline" title={t("portale.esito.continuesTitle", { key: r.continues_in.key, title: r.continues_in.title })} data-testid="portale-continua-in">
+                    {t("portale.esito.continues", { key: r.continues_in.key })}
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <p className="m-0 text-[18px] leading-snug">
+                <span className="font-semibold">{phaseName(r.phase)}.</span> {r.text}
+              </p>
+            )}
+            {r.delivered && (
+              <dl className="m-0 flex max-w-2xl flex-col text-[14px]" aria-label={t("portale.consegnato.title")} data-testid="portale-consegnato">
+                <dt className="label mb-1 text-muted">{t("portale.consegnato.title")}</dt>
+                {r.delivered.project && (
+                  <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
+                    <dd className="m-0 text-muted">{t("portale.consegnato.project")}</dd>
+                    <dd className="m-0 break-words">
+                      <span className="font-mono text-[12.5px] text-accent">{r.delivered.project.key}</span> {r.delivered.project.title}
+                    </dd>
+                  </div>
+                )}
+                {r.delivered.release && (
+                  <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
+                    <dd className="m-0 text-muted">{t("portale.consegnato.release")}</dd>
+                    <dd className="m-0 break-words">
+                      {r.delivered.released_at ? t("portale.consegnato.releaseDate", { version: r.delivered.release, when: date(r.delivered.released_at) }) : t("portale.consegnato.releaseNoDate", { version: r.delivered.release })}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
             <ol className="m-0 flex list-none flex-col gap-0 p-0">
               {r.path.map((s, i) => (
                 <li key={s.name} className="grid grid-cols-[22px_minmax(0,1fr)] items-center gap-2 py-1">
                   <span
                     aria-hidden="true"
                     className={`flex size-[18px] items-center justify-center border font-mono text-[10px] tabular ${
-                      s.state === "done" ? "border-fg bg-fg text-bg" : s.state === "current" ? "border-accent bg-accent text-accent-fg" : "border-hair text-muted"
+                      s.state === "done" ? "border-fg bg-fg text-bg" : s.state === "current" ? "border-accent bg-accent text-accent-fg" : s.state === "stopped" ? "border-flag bg-flag text-bg" : "border-hair text-muted"
                     }`}
                   >
                     {i + 1}
                   </span>
-                  <span className={s.state === "current" ? "font-semibold" : s.state === "done" ? "" : "text-muted"}>
-                    {s.name}
-                    <span className="sr-only">{s.state === "done" ? ` ${t("lavoro.portal.done")}` : s.state === "current" ? ` ${t("lavoro.portal.now")}` : ""}</span>
-                    {s.at && s.state === "done" && <span className="ml-2 font-mono text-[12px] font-normal text-muted tabular">{date(s.at)}</span>}
+                  <span className={s.state === "current" || s.state === "stopped" ? "font-semibold" : s.state === "done" ? "" : "text-muted"}>
+                    {phaseName(s.name)}
+                    <span className="sr-only">{s.state === "done" ? ` ${t("lavoro.portal.done")}` : s.state === "current" ? ` ${t("lavoro.portal.now")}` : s.state === "stopped" ? ` ${t("portale.esito.stoppedHere")}` : ""}</span>
+                    {s.state === "stopped" && <span className="ml-2 text-[12px] font-normal text-flag" aria-hidden="true">{t("portale.esito.stoppedHere")}</span>}
+                    {s.at && (s.state === "done" || s.state === "stopped") && <span className="ml-2 font-mono text-[12px] font-normal text-muted tabular">{date(s.at)}</span>}
                     {s.at && s.state === "current" && <span className="ml-2 text-[12px] font-normal text-muted">{daysSince(t, s.at)}</span>}
                   </span>
                 </li>

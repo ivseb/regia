@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -80,6 +81,9 @@ type PhaseText struct {
 	Default     string `json:"default"`     // testo semplice di prodotto
 }
 
+// afterApproval apre il testo delle fasi che seguono l'approvazione.
+const afterApproval = "È approvata: "
+
 // defaultPhaseTexts spiegano le fasi del processo standard in parole semplici.
 var defaultPhaseTexts = map[string]string{
 	"Bozza":            "La richiesta è ancora una bozza: puoi modificarla e inviarla quando è pronta.",
@@ -88,12 +92,12 @@ var defaultPhaseTexts = map[string]string{
 	"Valutazione":      "Stiamo stimando costi, benefici e rischi. Se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
 	"Prioritizzazione": "La stiamo confrontando con le altre richieste per decidere le priorità.",
 	"Approvazione":     "È in attesa della decisione dello sponsor e degli organi previsti.",
-	"Pianificazione":   "È approvata: stiamo organizzando team, budget e date.",
+	"Pianificazione":   afterApproval + "stiamo organizzando team, budget e date.",
 	"In esecuzione":    "I team ci stanno lavorando.",
 	"Chiusa":           "È stata completata e chiusa.",
 	"Sospesa":          "È ferma in attesa di una decisione o di una risorsa. Ti avviseremo quando riparte.",
 	"Da ridecidere":    "Chi lavora al progetto ha detto che così non si può fare. Qui sotto trovi il motivo e le alternative: scegli come andare avanti.",
-	"Respinta":         "Non è stata approvata. Il perché, se chi ha deciso l'ha scritto, è nella pagina della richiesta.",
+	"Respinta":         "Non è stata approvata.",
 	"Ritirata":         "È stata ritirata.",
 	// Modello «Demand snello, valutazioni nel progetto».
 	"Stima di massima": "Stiamo stimando a grandi linee tempi, costi e sistemi coinvolti. Se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
@@ -387,14 +391,16 @@ type PortalTypeView struct {
 }
 
 type Draft struct {
-	ID        string         `json:"id"`
-	Entry     string         `json:"entry"` // voce di catalogo (senza catalogo, la chiave del tipo)
-	Type      string         `json:"type"`
-	Title     string         `json:"title"`
-	Data      map[string]any `json:"data"`
-	Step      int            `json:"step"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
+	ID    string         `json:"id"`
+	Entry string         `json:"entry"` // voce di catalogo (senza catalogo, la chiave del tipo)
+	Type  string         `json:"type"`
+	Title string         `json:"title"`
+	Data  map[string]any `json:"data"`
+	Step  int            `json:"step"`
+	// Files: gli allegati già caricati nel modulo (diventano allegati della richiesta all'invio).
+	Files     []DraftFile `json:"files"`
+	CreatedAt time.Time   `json:"created_at"`
+	UpdatedAt time.Time   `json:"updated_at"`
 }
 
 // MyRequest è una richiesta nell'elenco «Le mie richieste».
@@ -588,7 +594,13 @@ type PortalRequest struct {
 	Category    string     `json:"category"`
 	Text        string     `json:"text"`
 	Path        []PathStep `json:"path"`
-	NextStep    string     `json:"next_step"`
+	// Outcome: come è finita una richiesta chiusa o respinta (in quale fase, quando, per mano di chi, con quale motivo).
+	Outcome *Outcome `json:"outcome,omitempty"`
+	// Delivered: cosa è stato consegnato (progetto, rilascio e data in produzione), per una richiesta conclusa.
+	Delivered *Delivered `json:"delivered,omitempty"`
+	// ContinuesIn: un'altra richiesta del richiedente la riprende («riproposta come DEM-19»).
+	ContinuesIn *KeyTitle `json:"continues_in,omitempty"`
+	NextStep    string    `json:"next_step"`
 	// NextAsk: che cosa serve da chi guarda nel passo che viene (B1).
 	NextAsk    string   `json:"next_ask"`
 	FollowedBy []Person `json:"followed_by"`
@@ -636,9 +648,30 @@ type PortalEdit struct {
 	Sent bool `json:"sent,omitempty"`
 }
 
+// Outcome è l'ultimo passaggio di una richiesta conclusa (chiusa, respinta, ritirata).
+type Outcome struct {
+	From    string    `json:"from"`
+	At      time.Time `json:"at"`
+	By      string    `json:"by,omitempty"`
+	Comment string    `json:"comment,omitempty"`
+}
+
+// KeyTitle è un elemento citato con chiave e titolo.
+type KeyTitle struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+}
+
+// Delivered: «Cosa è stato consegnato» di una richiesta conclusa.
+type Delivered struct {
+	Project    *KeyTitle  `json:"project,omitempty"`
+	Release    string     `json:"release,omitempty"`
+	ReleasedAt *time.Time `json:"released_at,omitempty"`
+}
+
 type PathStep struct {
 	Name  string `json:"name"`
-	State string `json:"state"` // done | current | todo
+	State string `json:"state"` // done | current | stopped | todo (stopped: la fase in cui una richiesta respinta si è fermata)
 	// At: per un passo fatto quando è stato completato, per quello corrente da quando c'è (B7).
 	At *time.Time `json:"at,omitempty"`
 }
@@ -767,13 +800,35 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			entered[main[0]] = el.CreatedAt
 		}
 	}
+	// Una richiesta conclusa o respinta: come è finita, e in quale fase si è fermata (la lista dei passi la segna).
+	stoppedAt := -1
+	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+		if out.Outcome, err = lastOutcome(ctx, tx, el); err != nil {
+			return nil, err
+		}
+		if cur < 0 && out.Outcome != nil && el.StateCategory == "cancelled" {
+			stoppedAt = slices.Index(main, out.Outcome.From)
+		}
+		if el.StateCategory == "done" {
+			if out.Delivered, err = deliveredOf(ctx, tx, el.ID); err != nil {
+				return nil, err
+			}
+		}
+		if el.StateCategory == "cancelled" {
+			if out.ContinuesIn, err = continuesIn(ctx, tx, actor, el, out.Outcome); err != nil {
+				return nil, err
+			}
+		}
+	}
 	for i, name := range main {
 		st := "todo"
 		switch {
-		case cur >= 0 && i < cur:
+		case cur >= 0 && i < cur, stoppedAt >= 0 && i < stoppedAt:
 			st = "done"
 		case i == cur:
 			st = "current"
+		case i == stoppedAt:
+			st = "stopped"
 		}
 		step := PathStep{Name: name, State: st}
 		switch st {
@@ -792,6 +847,9 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			if at, ok := entered[name]; ok {
 				step.At = &at
 			}
+		case "stopped":
+			at := out.Outcome.At
+			step.At = &at
 		}
 		out.Path = append(out.Path, step)
 	}
@@ -804,9 +862,23 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.NextStep = "Quando è completa, inviala: passerà a «" + main[1] + "»."
 	case cur >= 0 && cur+1 < len(main):
 		nx := main[cur+1]
-		out.NextStep = "«" + nx + "»"
-		if t := plainText(ps, nx, desc[nx]); t != "" {
-			out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
+		t := plainText(ps, nx, desc[nx])
+		if rest, ok := strings.CutPrefix(t, afterApproval); ok || strings.EqualFold(main[cur], "Approvazione") {
+			// Finché la decisione non c'è, la richiesta non è approvata: il passo che viene vale «se viene approvata».
+			if ok {
+				t = rest
+			}
+			out.NextStep = "Se viene approvata, passa a «" + nx + "»"
+			if t != "" {
+				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
+			} else {
+				out.NextStep += "."
+			}
+		} else {
+			out.NextStep = "«" + nx + "»"
+			if t != "" {
+				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
+			}
 		}
 	case cur < 0:
 		out.NextStep = "Ti avviseremo quando la richiesta riprende."
@@ -864,6 +936,11 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		for _, key := range pt.Fields {
 			for _, f := range views {
+				// Nel portale solo ciò che serve a chi chiede: non il canale (lo compila il portale) né i campi che
+				// il processo chiede più avanti a chi la segue (classificazione, piano di rilascio…).
+				if internalField(f) {
+					continue
+				}
 				if f.Key == key && f.Visible && f.Value != nil {
 					out.Data = append(out.Data, LabelValue{Label: f.Name, Value: fieldText(f)})
 				}
@@ -939,6 +1016,96 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return out, nil
+}
+
+// internalField: un campo del processo che il richiedente non compila (il canale o un campo richiesto solo da una fase
+// successiva, come il modulo del portale già nasconde).
+func internalField(f engine.FieldView) bool {
+	return portalChannel(f) != nil || (!f.Required && f.RequiredFrom != "")
+}
+
+// lastOutcome: l'ultimo passaggio di fase di una richiesta conclusa, anche senza motivo e anche se l'ha fatto chi guarda.
+func lastOutcome(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Outcome, error) {
+	var o Outcome
+	var to string
+	err := tx.QueryRow(ctx, `select coalesce(a.removed->>'name', ''), coalesce(a.added->>'name', ''), coalesce(a.added->>'comment', ''),
+		coalesce(m.display_name, ''), a.created_at
+		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
+		where a.element_id = $1 and a.kind = 'state' order by a.created_at desc, a.id desc limit 1`, el.ID).
+		Scan(&o.From, &to, &o.Comment, &o.By, &o.At)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if to != el.State {
+		return nil, nil
+	}
+	o.Comment = strings.TrimSpace(o.Comment)
+	return &o, nil
+}
+
+// deliveredOf: che cosa ha prodotto una richiesta conclusa: il progetto che la realizza, l'ultimo rilascio in produzione
+// dei change che la citano e la sua data.
+func deliveredOf(ctx context.Context, tx pgx.Tx, requestID string) (*Delivered, error) {
+	var d Delivered
+	var key, title string
+	err := tx.QueryRow(ctx, `select coalesce(pj.ref, ''), pj.title from project_requests pr
+		join elements pj on pj.tenant_id = pr.tenant_id and pj.id = pr.project_id and pj.deleted_at is null
+		  and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
+		where pr.request_id = $1`, requestID).Scan(&key, &title)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return nil, err
+	case key != "":
+		d.Project = &KeyTitle{Key: key, Title: title}
+	}
+	var version string
+	var at time.Time
+	err = tx.QueryRow(ctx, `select r.version, r.released_at from changes c
+		join releases r on r.tenant_id = c.tenant_id and r.change_id = c.id
+		join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id and en.is_production
+		where c.request_element_id = $1 order by r.released_at desc limit 1`, requestID).Scan(&version, &at)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return nil, err
+	default:
+		d.Release, d.ReleasedAt = version, &at
+	}
+	if d.Project == nil && d.Release == "" {
+		return nil, nil
+	}
+	return &d, nil
+}
+
+var requestKeyRe = regexp.MustCompile(`\b[A-Z][A-Z0-9]{1,9}-\d+\b`)
+
+// continuesIn: un'altra richiesta della persona che riprende questa («riproposta come DEM-19»): la chiave citata nel
+// motivo della chiusura, se è una sua richiesta.
+func continuesIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, o *Outcome) (*KeyTitle, error) {
+	if o == nil || o.Comment == "" {
+		return nil, nil
+	}
+	for _, k := range requestKeyRe.FindAllString(o.Comment, 5) {
+		if k == el.Key {
+			continue
+		}
+		var out KeyTitle
+		err := tx.QueryRow(ctx, `select e.ref, e.title from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
+			where e.ref = $2 and e.deleted_at is null and not e.is_draft and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			  and `+mineSQL, actor.MemberID, k).Scan(&out.Key, &out.Title)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &out, nil
+	}
+	return nil, nil
 }
 
 // phaseEntries: quando la richiesta è entrata per l'ultima volta in ogni fase, dalla storia dei passaggi.
@@ -1487,7 +1654,29 @@ func (s *Service) drafts(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, scanDraft)
+	out, err := pgx.CollectRows(rows, scanDraft)
+	if err != nil {
+		return nil, err
+	}
+	return s.withDraftFiles(ctx, tx, out)
+}
+
+// withDraftFiles aggiunge a ogni bozza i suoi allegati.
+func (s *Service) withDraftFiles(ctx context.Context, tx pgx.Tx, ds []Draft) ([]Draft, error) {
+	ids := make([]string, len(ds))
+	for i, d := range ds {
+		ids[i] = d.ID
+	}
+	files, err := s.draftFiles(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range ds {
+		if ds[i].Files = files[ds[i].ID]; ds[i].Files == nil {
+			ds[i].Files = []DraftFile{}
+		}
+	}
+	return ds, nil
 }
 
 func scanDraft(r pgx.CollectableRow) (Draft, error) {
@@ -1573,7 +1762,14 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	d, err := pgx.CollectExactlyOneRow(rows, scanDraft)
-	return &d, err
+	if err != nil {
+		return nil, err
+	}
+	withFiles, err := s.withDraftFiles(ctx, tx, []Draft{d})
+	if err != nil {
+		return nil, err
+	}
+	return &withFiles[0], nil
 }
 
 // DeleteDraft elimina una bozza del membro.
@@ -1716,6 +1912,9 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			break
 		}
 	}
+	if err := attachDraftFiles(ctx, tx, actor, id, el.ID); err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `delete from portal_drafts where id = $1`, id); err != nil {
 		return nil, err
 	}
@@ -1779,9 +1978,12 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 // unitsFor: le unità richiedenti e quella della persona. La radice dell'albero (l'azienda intera) non è un'unità
 // richiedente: si esclude se ha unità sotto.
 func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]NamedField, string, error) {
+	// Nell'elenco non entrano i centri di costo né l'azienda intera (la radice, o una società quando ci sono reparti
+	// veri): chi chiede indica l'unità che ha il bisogno.
 	rows, err := tx.Query(ctx, `select u.id::text, u.name from org_units u
 		where not u.archived and u.kind <> 'cost_center'
 		  and not (u.parent_id is null and exists (select 1 from org_units c where c.parent_id = u.id and not c.archived))
+		  and not (u.kind = 'legal_entity' and exists (select 1 from org_units c where not c.archived and c.kind in ('business_unit', 'department')))
 		order by u.name`)
 	if err != nil {
 		return nil, "", err
@@ -1798,9 +2000,21 @@ func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		err = tx.QueryRow(ctx, `select m.org_unit_id::text from org_unit_members m
 			join org_units u on u.tenant_id = m.tenant_id and u.id = m.org_unit_id and not u.archived and u.kind <> 'cost_center'
 			where m.member_id = $1 and not (u.parent_id is null and exists (select 1 from org_units c where c.parent_id = u.id and not c.archived))
+			  and not (u.kind = 'legal_entity' and exists (select 1 from org_units c where not c.archived and c.kind in ('business_unit', 'department')))
 			order by (m.role = 'manager') desc, m.created_at limit 1`, actor.MemberID).Scan(&mine)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", err
+		}
+		// Senza un'appartenenza, l'unità che dirige (se è una sola) è quella giusta.
+		if mine == "" {
+			var n int
+			var id string
+			if err := tx.QueryRow(ctx, `select count(*), coalesce(min(u.id::text), '') from org_units u where u.manager_id = $1 and not u.archived and u.kind <> 'cost_center'`, actor.MemberID).Scan(&n, &id); err != nil {
+				return nil, "", err
+			}
+			if n == 1 && slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {
+				mine = id
+			}
 		}
 	}
 	return units, mine, nil

@@ -754,6 +754,10 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if mode == ModeAll && everyone && !byAdmin && in.MeetingID == "" && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
 		done, err := s.sign(ctx, tx, actor, stepID, reqID, elementID, requestedBy, onBehalfOf, &in, conds)
 		if err != nil || !done {
+			if err == nil {
+				// Ha firmato: il suo avviso non serve più (gli altri titolari restano in attesa).
+				err = notify.ResolveApproval(ctx, tx, reqID, actor.MemberID)
+			}
 			return err
 		}
 	}
@@ -763,6 +767,20 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	}
 	if err := writeConditions(ctx, tx, actor, reqID, stepID, requestedBy, conds); err != nil {
 		return err
+	}
+	// L'avviso di firma si chiude da solo: chi ha deciso (e chi decideva al suo posto) non ha più nulla da fare; se la
+	// decisione chiude il passo o la richiesta, vale per tutti i destinatari.
+	resolveFor := actor.MemberID
+	if in.Decision == "rejected" || in.Decision == "deferred" || mode == ModeAny || byAdmin || in.MeetingID != "" {
+		resolveFor = ""
+	}
+	if err := notify.ResolveApproval(ctx, tx, reqID, resolveFor); err != nil {
+		return err
+	}
+	if onBehalfOf != nil && resolveFor != "" {
+		if err := notify.ResolveApproval(ctx, tx, reqID, *onBehalfOf); err != nil {
+			return err
+		}
 	}
 	payload := map[string]any{"request_id": reqID, "step_id": stepID, "decision": in.Decision}
 	if len(conds) > 0 {
@@ -826,6 +844,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		}
 	}
 	if _, err := tx.Exec(ctx, `update approval_requests set status = $2, closed_at = now() where id = $1`, reqID, outcome); err != nil {
+		return err
+	}
+	if err := notify.ResolveApproval(ctx, tx, reqID, ""); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {

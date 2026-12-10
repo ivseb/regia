@@ -317,7 +317,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <SourceLink className="text-muted" />
         </div>
       </nav>
-      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className={`flex min-w-0 flex-1 flex-col outline-none ${canCreate ? "max-md:pb-20" : ""}`}>
+      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className={`flex min-w-0 flex-1 flex-col outline-none ${canCreate && !path.startsWith("/portale") ? "max-md:pb-20" : ""}`}>
         {!me.active_tenant ? (
           // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
           me.is_platform_admin && path.startsWith("/piattaforma/") ? (
@@ -340,7 +340,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       {/* «+ Crea» sul telefono: in basso a destra, dove arriva il pollice. Non sulle pagine che hanno
           già una barra d'azioni fissa in basso (vista di crisi), dove la coprirebbe, né nella scheda di un
           elemento, dove copriva i pulsanti della decisione (resta nel menu e con la tastiera). */}
-      {canCreate && !paletteOpen && !creating && !path.startsWith("/crisi/") && !path.startsWith("/e/") && (
+      {canCreate && !paletteOpen && !creating && !path.startsWith("/crisi/") && !path.startsWith("/e/") && !path.startsWith("/portale") && (
         <button
           className="btn btn-primary fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 md:hidden"
           aria-haspopup="dialog"
