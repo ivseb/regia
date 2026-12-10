@@ -195,7 +195,7 @@ export default {
   "configurazione.common.gruppo": "Gruppo",
   "configurazione.admin.aggiungiAUnGruppo": "Aggiungi a un gruppo…",
   "configurazione.common.team": "Team",
-  "configurazione.admin.iTeamSiGestiscono": "I team si gestiscono in Tempo → Team.",
+  "configurazione.admin.iTeamSiGestiscono": "I team si gestiscono in Timesheet → Team.",
   "configurazione.common.riattiva": "Riattiva",
   "configurazione.admin.nonPuoiSospendereTe": "Non puoi sospendere te stesso.",
   "configurazione.admin.laSospensioneChiudeLe": "La sospensione chiude le sue sessioni in questa organizzazione, revoca i suoi token API e annulla gli inviti aperti. I dati restano.",

@@ -134,7 +134,7 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   await sec.req.dispose();
 });
 
-test("i team si creano in Tempo → Team; Architettura mostra e rimanda lì", async ({ page }) => {
+test("i team si creano in Timesheet → Team; Architettura mostra e rimanda lì", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/architettura?tab=team");
   await expect(page.getByRole("button", { name: "Aggiungi" })).toHaveCount(0);

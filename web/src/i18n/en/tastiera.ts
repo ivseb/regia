@@ -27,7 +27,7 @@ export default {
   "tastiera.go.board": "Team boards",
   "tastiera.go.backlog": "Backlog and sprints",
   "tastiera.go.mywork": "My work",
-  "tastiera.go.time": "Time",
+  "tastiera.go.time": "Timesheet",
   "tastiera.go.documents": "Documents",
   "tastiera.go.governance": "Governance",
   "tastiera.go.risks": "Risks and incidents",

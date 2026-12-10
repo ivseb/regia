@@ -4,7 +4,7 @@ import type it from "../../it/lavoro/e";
 export default {
   "lavoro.backlog.title": "Backlog and sprints",
   "lavoro.backlog.noSpace": "No delivery space",
-  "lavoro.backlog.noSpaceText": "A space holds a team's work: backlog, sprints, and board. Create one from the Team page (Time → Team).",
+  "lavoro.backlog.noSpaceText": "A space holds a team's work: backlog, sprints, and board. Create one from the Team page (Timesheet → Team).",
   "lavoro.backlog.goTeams": "Go to teams",
   "lavoro.backlog.name": "Backlog",
   "lavoro.backlog.newItem": "New item",
@@ -176,7 +176,7 @@ export default {
   "lavoro.board.forbidden": "you don't have permission for this transition",
   "lavoro.board.teamsTitle": "Team boards",
   "lavoro.board.noSpace": "No delivery space",
-  "lavoro.board.noSpaceText": "A space holds a team's work: board, backlog, and sprints. Create one from the Team page (Time → Team); it's also created with the team, or appears on its own when a team accepts a request's impact.",
+  "lavoro.board.noSpaceText": "A space holds a team's work: board, backlog, and sprints. Create one from the Team page (Timesheet → Team); it's also created with the team, or appears on its own when a team accepts a request's impact.",
   "lavoro.board.goTeams": "Go to teams",
   "lavoro.board.overWip": "over the WIP limit",
   "lavoro.board.columns": "Columns",

@@ -303,7 +303,7 @@ export default {
   "lavoro.tempoui.timesheet": "Timesheet",
   "lavoro.tempoui.report": "Report",
   "lavoro.tempoui.team": "Teams and capacity",
-  "lavoro.tempoui.nav": "Time",
+  "lavoro.tempoui.nav": "Timesheet",
   "lavoro.tempoui.toApprove": "{count} to approve",
   "lavoro.timeline.scale": "Time scale",
   "lavoro.timeline.zoom.giorni": "days",

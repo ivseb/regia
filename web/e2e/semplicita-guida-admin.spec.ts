@@ -26,7 +26,7 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
 
   await page.goto("/configurazione/avvio");
   await page.getByTestId("passo-team").getByRole("link").click();
-  await expect(page).toHaveURL(/\/tempo\/team/); // i team si gestiscono in un posto solo: Tempo → Team
+  await expect(page).toHaveURL(/\/tempo\/team/); // i team si gestiscono in un posto solo: Timesheet → Team
 });
 
 test("guida unica su organizzazione attiva: le incoerenze stanno sotto il passo, con il collegamento per sistemarle", async ({ page }) => {

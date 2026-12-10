@@ -31,7 +31,7 @@ export default {
   "tastiera.go.board": "Board dei team",
   "tastiera.go.backlog": "Backlog e sprint",
   "tastiera.go.mywork": "Il mio lavoro",
-  "tastiera.go.time": "Tempo",
+  "tastiera.go.time": "Timesheet",
   "tastiera.go.documents": "Documenti",
   "tastiera.go.governance": "Governance",
   "tastiera.go.risks": "Rischi e incidenti",

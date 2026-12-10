@@ -12,7 +12,7 @@ export default {
   "shell.nav.board": "Team boards",
   "shell.nav.backlog": "Backlog and sprints",
   "shell.nav.mywork": "My work",
-  "shell.nav.time": "Time",
+  "shell.nav.time": "Timesheet",
   "shell.nav.risks": "Risks and incidents",
   "shell.nav.compliance": "Compliance",
   "shell.nav.devsecops": "DevSecOps",

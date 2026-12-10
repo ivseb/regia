@@ -154,7 +154,7 @@ test("tempo: una sola navigazione tra Timesheet, Report e Team, con il contatore
 
   await login(page, "admin");
   await page.goto("/tempo/report");
-  const nav = page.getByRole("navigation", { name: "Tempo" });
+  const nav = page.getByRole("navigation", { name: "Timesheet" });
   await expect(nav.getByRole("link")).toHaveCount(3);
   // Chi approva vede quanti timesheet aspettano, con l'etichetta.
   await page.goto("/tempo");

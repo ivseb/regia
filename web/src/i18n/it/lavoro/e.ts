@@ -4,7 +4,7 @@ import type { Source } from "../../types";
 export default {
   "lavoro.backlog.title": "Backlog e sprint",
   "lavoro.backlog.noSpace": "Nessuno spazio di delivery",
-  "lavoro.backlog.noSpaceText": "Uno spazio raccoglie il lavoro di un team: backlog, sprint e board. Si crea dalla pagina Team (Tempo → Team).",
+  "lavoro.backlog.noSpaceText": "Uno spazio raccoglie il lavoro di un team: backlog, sprint e board. Si crea dalla pagina Team (Timesheet → Team).",
   "lavoro.backlog.goTeams": "Vai ai team",
   "lavoro.backlog.name": "Backlog",
   "lavoro.backlog.newItem": "Nuovo elemento",
@@ -176,7 +176,7 @@ export default {
   "lavoro.board.forbidden": "non hai i permessi per questo passaggio",
   "lavoro.board.teamsTitle": "Board dei team",
   "lavoro.board.noSpace": "Nessuno spazio di delivery",
-  "lavoro.board.noSpaceText": "Uno spazio raccoglie il lavoro di un team: board, backlog e sprint. Si crea dalla pagina Team (Tempo → Team), nasce con il team, oppure da solo quando un team accetta l'impatto di una richiesta.",
+  "lavoro.board.noSpaceText": "Uno spazio raccoglie il lavoro di un team: board, backlog e sprint. Si crea dalla pagina Team (Timesheet → Team), nasce con il team, oppure da solo quando un team accetta l'impatto di una richiesta.",
   "lavoro.board.goTeams": "Vai ai team",
   "lavoro.board.overWip": "oltre il limite WIP",
   "lavoro.board.columns": "Colonne",

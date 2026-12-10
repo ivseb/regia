@@ -1,11 +1,11 @@
-// Menu per ruolo: una voce di lavoro (Board, Backlog, Il mio lavoro, Tempo, Test, DevSecOps) compare solo a
+// Menu per ruolo: una voce di lavoro (Board, Backlog, Il mio lavoro, Timesheet, Test, DevSecOps) compare solo a
 // chi ci lavora davvero; l'amministratore vede tutto; una riga in fondo, «Mostra tutto il menu», riapre il
 // resto e la scelta si ricorda. Le pagine nascoste restano raggiungibili dall'indirizzo.
 import { expect, test } from "@playwright/test";
 import { login } from "./fixtures";
 
 const NAV = "Navigazione principale";
-const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Tempo", "DevSecOps"];
+const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "DevSecOps"];
 
 test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto il menu» lo riapre e si ricorda", async ({ page }) => {
   await login(page, "sponsor");
@@ -19,7 +19,7 @@ test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto 
   const tutto = nav.getByTestId("menu-mostra-tutto");
   await expect(tutto).toHaveText("Mostra tutto il menu");
   await tutto.click();
-  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Il mio lavoro$/, /^Tempo/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
+  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Il mio lavoro$/, /^Timesheet/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
 
   // La scelta resta dopo il ricaricamento, e si può tornare al menu del proprio ruolo.
   await page.reload();
@@ -45,7 +45,7 @@ test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la fina
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Board dei team", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: /^Tempo/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Timesheet/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Finanza e budget", exact: true })).toHaveCount(0);
 
   await login(page, "finanza");
@@ -54,6 +54,6 @@ test("lo sviluppatore vede la consegna e non la finanza; la finanza vede la fina
 
   await login(page, "admin");
   await page.goto("/richieste");
-  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Tempo/, /^DevSecOps$/, /^Finanza e budget$/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
+  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^DevSecOps$/, /^Finanza e budget$/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
   await expect(nav.getByTestId("menu-mostra-tutto")).toHaveCount(0);
 });

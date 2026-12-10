@@ -35,7 +35,7 @@ export default {
   "governance.architecture.nuove_aggiornate": "{created} new, {updated} updated",
   "governance.architecture.nuovo_asset_logico": "New logical asset",
   "governance.architecture.nuovo_team": "New team",
-  "governance.architecture.team_si_gestiscono_in_tempo": "Teams are created and managed in Time → Team: people, lead, hours, absences, and board.",
+  "governance.architecture.team_si_gestiscono_in_tempo": "Teams are created and managed in Timesheet → Team: people, lead, hours, absences, and board.",
   "governance.architecture.gestisci_i_team": "Manage teams",
   "governance.architecture.prodotto": "product",
   "governance.architecture.prova": "Test:",

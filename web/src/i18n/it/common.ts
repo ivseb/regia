@@ -76,7 +76,7 @@ export default {
   "common.crumb.architecture": "architettura",
   "common.crumb.devsecops": "devsecops",
   "common.crumb.configuration": "configurazione",
-  "common.crumb.time": "tempo",
+  "common.crumb.time": "timesheet",
   "common.crumb.requests": "richieste",
   "common.crumb.roadmap": "roadmap",
   "common.crumb.ranking": "graduatoria",
