@@ -814,6 +814,18 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		if cur < 0 && out.Outcome != nil && el.StateCategory == "cancelled" {
 			stoppedAt = slices.Index(main, out.Outcome.From)
+			// Respinta da una fase fuori percorso («Da ridecidere»): si è fermata nell'ultima fase del percorso in cui è
+			// entrata. È quella che si dice, perché la lista dei passi non ha l'altra (B6).
+			if stoppedAt < 0 {
+				for i, name := range main {
+					if at, ok := entered[name]; ok && (stoppedAt < 0 || !at.Before(entered[main[stoppedAt]])) {
+						stoppedAt = i
+					}
+				}
+				if stoppedAt >= 0 {
+					out.Outcome.From = main[stoppedAt]
+				}
+			}
 		}
 		if el.StateCategory == "done" {
 			if out.Delivered, err = deliveredOf(ctx, tx, el.ID); err != nil {
@@ -991,8 +1003,11 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	out.CanAnswer = !onlyDecides
-	if out.Asks, err = requestDocs(ctx, tx, actor, el.ID); err != nil {
-		return nil, err
+	// Una richiesta conclusa o respinta non chiede più documenti a nessuno.
+	if el.StateCategory != "done" && el.StateCategory != "cancelled" {
+		if out.Asks, err = requestDocs(ctx, tx, actor, el.ID); err != nil {
+			return nil, err
+		}
 	}
 	draft := cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey
 	out.NextAsk = nextAsk(ps, main, cur, desc, out.Asks, el.StateCategory, draft, onlyDecides)
@@ -1043,7 +1058,8 @@ func lastOutcome(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Outcome, 
 	err := tx.QueryRow(ctx, `select coalesce(a.removed->>'name', ''), coalesce(a.added->>'name', ''), coalesce(a.added->>'comment', ''),
 		coalesce(m.display_name, ''), a.created_at
 		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-		where a.element_id = $1 and a.kind = 'state' order by a.created_at desc, a.id desc limit 1`, el.ID).
+		where a.element_id = $1 and a.kind = 'state'
+		order by a.created_at desc, (a.added->>'name' = $2) desc, a.id desc limit 1`, el.ID, el.State).
 		Scan(&o.From, &to, &o.Comment, &o.By, &o.At)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -1096,19 +1112,32 @@ func deliveredOf(ctx context.Context, tx pgx.Tx, requestID string) (*Delivered, 
 var requestKeyRe = regexp.MustCompile(`\b[A-Z][A-Z0-9]{1,9}-\d+\b`)
 
 // continuesIn: un'altra richiesta della persona che riprende questa («riproposta come DEM-19»): la chiave citata nel
-// motivo della chiusura, se è una sua richiesta.
+// motivo della chiusura, oppure in un commento che dice che è ripresa altrove, se è una richiesta che vede nel portale.
 func continuesIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, o *Outcome) (*KeyTitle, error) {
-	if o == nil || o.Comment == "" {
-		return nil, nil
+	var keys []string
+	if o != nil {
+		keys = requestKeyRe.FindAllString(o.Comment, 5)
 	}
-	for _, k := range requestKeyRe.FindAllString(o.Comment, 5) {
+	rows, err := tx.Query(ctx, `select c.body_text from comments c where c.element_id = $1 and c.deleted_at is null and not c.visibility_limited
+		and c.body_text ~* '(ripropost|ripres[ao]|riprend|continua in|sostituit)' order by c.created_at desc limit 5`, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	texts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range texts {
+		keys = append(keys, requestKeyRe.FindAllString(t, 5)...)
+	}
+	for _, k := range keys {
 		if k == el.Key {
 			continue
 		}
 		var out KeyTitle
 		err := tx.QueryRow(ctx, `select e.ref, e.title from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 			where e.ref = $2 and e.deleted_at is null and not e.is_draft and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			  and `+mineSQL, actor.MemberID, k).Scan(&out.Key, &out.Title)
+			  and `+involvedSQL, actor.MemberID, k).Scan(&out.Key, &out.Title)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}

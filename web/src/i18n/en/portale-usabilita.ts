@@ -16,6 +16,7 @@ export default {
   "portale.consegnato.release": "Release",
   "portale.consegnato.releaseDate": "{version}, in production since {when}",
   "portale.consegnato.releaseNoDate": "{version}",
+  "portale.consegnato.noRelease": "no production release recorded",
 
   "portale.nuova.stepOf": "Step {n} of {total}: {name}",
   "portale.nuova.driverExamples": "Examples for each reason",

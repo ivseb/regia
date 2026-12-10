@@ -916,7 +916,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
         <div className="flex min-w-0 flex-col gap-7">
           <OpenQuestions r={r} />
           <DaDecidereRichiesta refKey={r.key} />
-          <PortalRitornoDecisione refKey={r.key} />
+          <PortalRitornoDecisione refKey={r.key} ended={ended} />
           {r.returned && !ended && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
             <SectionTitle>{t("lavoro.portal.status")}</SectionTitle>
@@ -956,6 +956,12 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                     </dd>
                   </div>
                 )}
+                {!r.delivered.release && (
+                  <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
+                    <dd className="m-0 text-muted">{t("portale.consegnato.release")}</dd>
+                    <dd className="m-0 text-muted">{t("portale.consegnato.noRelease")}</dd>
+                  </div>
+                )}
                 {r.delivered.release && (
                   <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
                     <dd className="m-0 text-muted">{t("portale.consegnato.release")}</dd>
@@ -981,8 +987,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                     {phaseName(s.name)}
                     <span className="sr-only">{s.state === "done" ? ` ${t("lavoro.portal.done")}` : s.state === "current" ? ` ${t("lavoro.portal.now")}` : s.state === "stopped" ? ` ${t("portale.esito.stoppedHere")}` : ""}</span>
                     {s.state === "stopped" && <span className="ml-2 text-[12px] font-normal text-flag" aria-hidden="true">{t("portale.esito.stoppedHere")}</span>}
-                    {s.at && (s.state === "done" || s.state === "stopped") && <span className="ml-2 font-mono text-[12px] font-normal text-muted tabular">{date(s.at)}</span>}
-                    {s.at && s.state === "current" && <span className="ml-2 text-[12px] font-normal text-muted">{daysSince(t, s.at)}</span>}
+                    {s.at && (s.state === "done" || s.state === "stopped" || (s.state === "current" && r.category === "done")) && <span className="ml-2 font-mono text-[12px] font-normal text-muted tabular">{date(s.at)}</span>}
+                    {s.at && s.state === "current" && r.category !== "done" && <span className="ml-2 text-[12px] font-normal text-muted">{daysSince(t, s.at)}</span>}
                   </span>
                 </li>
               ))}

@@ -15,13 +15,13 @@ const toCents = (s: string): number => {
   return clean && Number.isFinite(n) ? Math.round(n * 100) : 0;
 };
 
-export function PortalRitornoDecisione({ refKey }: { refKey: string }) {
+export function PortalRitornoDecisione({ refKey, ended = false }: { refKey: string; ended?: boolean }) {
   const t = useT();
   const q = useQuery({ queryKey: ritornoKeys.request(refKey), queryFn: () => ritornoApi.request(refKey) });
   const v = q.data;
   if (!v?.return) return null;
   const r = v.return;
-  if (r.status !== "open") return <Decided r={r} />;
+  if (r.status !== "open") return <Decided r={r} ended={ended} />;
   return (
     <section className="flex flex-col gap-3 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4" aria-label={t("ritorno.portal.title")} data-testid="portale-ritorno">
       <h2 className="m-0 text-[20px] font-bold">{t("ritorno.portal.title")}</h2>
@@ -53,12 +53,13 @@ export function PortalRitornoDecisione({ refKey }: { refKey: string }) {
   );
 }
 
-function Decided({ r }: { r: RitornoRecord }) {
+function Decided({ r, ended }: { r: RitornoRecord; ended: boolean }) {
   const t = useT();
   return (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]" data-testid="portale-ritorno-deciso">
       {t(`ritorno.portal.decided.${r.status}` as Key, { who: r.decided_by ?? "", day: r.decided_at ? date(r.decided_at) : "" })}
-      {r.decision_note && <span className="text-muted"> — {r.decision_note}</span>}
+      {/* A richiesta conclusa il motivo è già scritto sotto, in «A che punto è». */}
+      {r.decision_note && !ended && <span className="text-muted"> — {r.decision_note}</span>}
     </p>
   );
 }

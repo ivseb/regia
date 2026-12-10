@@ -19,6 +19,7 @@ export default {
   "portale.consegnato.release": "Rilascio",
   "portale.consegnato.releaseDate": "{version}, in produzione dal {when}",
   "portale.consegnato.releaseNoDate": "{version}",
+  "portale.consegnato.noRelease": "nessun rilascio in produzione registrato",
 
   // Modulo «Nuova richiesta».
   "portale.nuova.stepOf": "Passo {n} di {total}: {name}",

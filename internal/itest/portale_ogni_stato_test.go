@@ -115,10 +115,46 @@ func TestPortaleRichiestaInOgniFase(t *testing.T) {
 				approves = true
 			}
 		}
-		if !approves {
+		// Una richiesta conclusa o respinta non chiede più documenti.
+		if over := s.category == "done" || s.category == "cancelled"; over && len(list(pr["asks"])) > 0 {
+			t.Errorf("fase «%s»: una richiesta conclusa chiede ancora documenti: %v", s.name, pr["asks"])
+		} else if !over && !approves {
 			t.Errorf("fase «%s»: manca il documento da approvare che chi ha chiesto non scrive: %v", s.name, pr["asks"])
 		}
 		seen[s.category], prev = true, s.name
+	}
+	// Respinta da una fase fuori percorso: si dice (e si segna) l'ultima fase del percorso, e un commento che dice dov'è
+	// ripresa diventa il collegamento alla nuova richiesta.
+	byName := map[string]state{}
+	for _, s := range states {
+		byName[s.name] = s
+	}
+	dr2 := req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": "business_request", "title": "Cruscotto vendite, di nuovo",
+		"data": map[string]any{"description": "Serve.", "requesting_unit_id": unit["id"]}}, http.StatusCreated)
+	key2 := req.do("POST", "/api/v1/portal/drafts/"+dr2["id"].(string)+"/submit", nil, http.StatusCreated)["key"].(string)
+	if _, err := d.Owner.Exec(ctx, `delete from activities where element_id = $1 and kind = 'state'`, id); err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range [][2]string{{"Inviata", "Triage"}, {"Triage", "Da ridecidere"}, {"Da ridecidere", "Respinta"}} {
+		if _, err := d.Owner.Exec(ctx, `insert into activities (tenant_id, element_id, kind, removed, added, created_at) values ($1, $2, 'state',
+			jsonb_build_object('name', $3::text), jsonb_build_object('name', $4::text, 'comment', 'Passaggio di prova.'), now() + make_interval(secs => $5))`, tid, id, p[0], p[1], i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.Owner.Exec(ctx, `update elements set state_id = $2 where id = $1`, id, byName["Respinta"].id); err != nil {
+		t.Fatal(err)
+	}
+	req.do("POST", "/api/v1/elements/"+key+"/comments", map[string]any{"body": "Riproposta nella campagna nuova come " + key2 + "."}, http.StatusCreated)
+	pr := req.do("GET", "/api/v1/portal/requests/"+key, nil, http.StatusOK)
+	marks := map[string]string{}
+	for _, x := range list(pr["path"]) {
+		marks[obj(x)["name"].(string)], _ = obj(x)["state"].(string)
+	}
+	if obj(pr["outcome"])["from"] != "Triage" || marks["Triage"] != "stopped" || marks["Bozza"] != "done" || marks["Approvazione"] != "todo" {
+		t.Errorf("respinta da «Da ridecidere»: esito %v, passi %v", pr["outcome"], marks)
+	}
+	if obj(pr["continues_in"])["key"] != key2 {
+		t.Errorf("la richiesta che la riprende, dal commento: %v", pr["continues_in"])
 	}
 	for _, c := range []string{"todo", "done", "cancelled"} {
 		if !seen[c] {
