@@ -115,6 +115,17 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await expect(doc.getByTestId("stato-documento")).toHaveText("Approvato");
   await foto(page, "documento-approvato");
 
+  // Approvato, lo riapre per una nuova versione: quella approvata resta in vigore e la nuova si manda in revisione.
+  await doc.getByRole("button", { name: "Modifica" }).click();
+  await ed.getByRole("textbox", { name: "Paragrafo" }).last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Rivisto a fine trimestre.");
+  await ed.getByTestId("salva-documento").click();
+  await expect(doc.getByTestId("stato-documento")).toHaveText("Nuova versione in bozza");
+  await expect(doc.getByTestId("situazione-documento")).toContainText("resta in vigore la versione");
+  await expect(doc.getByTestId("manda-in-revisione")).toBeEnabled();
+  expect((await items()).status).toBe("accepted");
+
   // Il link del cancello porta alla Knowledge: per lei apre il documento nel portale.
   await page.goto(`/documenti/${docKey}`);
   await expect(page).toHaveURL(new RegExp(`/portale/documenti/${docKey}$`));

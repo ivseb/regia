@@ -21,8 +21,11 @@ const LIST_KEY = ["portale", "documenti"];
 function useStatusLine() {
   const t = useT();
   return (d: Pick<AuthorDoc, "status" | "state_category" | "controlled">) => {
-    if (d.status === "accepted") return { text: d.controlled ? t("portale.documenti.stato.approvato") : t("portale.documenti.stato.completato"), tone: "text-ok" };
+    if (!d.controlled && d.status === "accepted") return { text: t("portale.documenti.stato.completato"), tone: "text-ok" };
     if (d.controlled && d.state_category === "in_progress") return { text: t("portale.documenti.stato.inRevisione"), tone: "text-accent" };
+    if (d.controlled && d.state_category === "done") return { text: t("portale.documenti.stato.approvato"), tone: "text-ok" };
+    // Approvato e riaperto: la versione approvata resta in vigore mentre si scrive la successiva.
+    if (d.status === "accepted") return { text: t("portale.documenti.stato.nuovaVersione"), tone: "text-flag" };
     return { text: t("portale.documenti.stato.daScrivere"), tone: "text-flag" };
   };
 }
@@ -147,7 +150,9 @@ function Reader({ d, sent, onEdit, onChanged }: { d: AuthorPage; sent: "review" 
   const rejected = !inReview && lr && lr.status !== "approved" && lr.status !== "pending" ? lr.steps.find((st) => st.decision === "rejected" || st.decision === "deferred") : undefined;
   const approvers = doc.approvers.join(", ");
   const otherLock = d.lock && !d.lock.mine ? d.lock : null;
-  const canSendHere = doc.controlled && !inReview && doc.status !== "accepted";
+  // Si manda in revisione dalla bozza: anche la nuova versione di un documento già approvato (il deliverable
+  // resta «accettato» finché vale la versione approvata, quindi conta la fase della pagina).
+  const canSendHere = doc.controlled && !inReview && doc.state_category !== "done" && doc.state_category !== "cancelled";
   return (
     <>
       {sent && (
@@ -216,8 +221,9 @@ function Situation({ d, inReview, rejected }: { d: AuthorPage; inReview: boolean
   let border = "border-accent";
   if (!doc.controlled) text = doc.status === "accepted" ? t("portale.documenti.sit.completato") : t("portale.documenti.sit.senzaApprovatori");
   else if (inReview) text = t("portale.documenti.sit.inRevisione", { approvers });
-  else if (doc.status === "accepted" || doc.state_category === "done") (text = t("portale.documenti.sit.approvato", { n: doc.approved_version ?? doc.version })), (border = "border-ok");
+  else if (doc.state_category === "done") (text = t("portale.documenti.sit.approvato", { n: doc.approved_version ?? doc.version })), (border = "border-ok");
   else if (rejected) (text = t("portale.documenti.sit.respinto", { who: rejected.decided_by ?? rejected.approver, date: date(rejected.decided_at) })), (border = "border-flag");
+  else if (doc.approved_version) text = t("portale.documenti.sit.nuovaVersione", { n: doc.approved_version, approvers });
   else text = t("portale.documenti.sit.daScrivere", { approvers });
   return (
     <div className={`flex max-w-[70ch] flex-col gap-1 border-l-[3px] ${border} pl-3`} data-testid="situazione-documento">
