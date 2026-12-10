@@ -702,7 +702,9 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	switch {
 	case el.StateCategory == "done" || el.StateCategory == "cancelled":
 		out.NextStep = "Nessuno: la richiesta è conclusa."
-	case cur == 0 && el.StateCategory == "todo" && len(main) > 1:
+	// «Inviala» vale per la richiesta del richiedente; per un progetto (o altro) si dice la fase che viene
+	// e cosa vi succede, come per le fasi successive (verifica di usabilità B12).
+	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
 		out.NextStep = "Quando è completa, inviala: passerà a «" + main[1] + "»."
 	case cur >= 0 && cur+1 < len(main):
 		nx := main[cur+1]
