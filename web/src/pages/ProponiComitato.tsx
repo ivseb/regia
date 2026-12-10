@@ -12,14 +12,23 @@ import { Select } from "../select";
 import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
 
-export function ProponiComitato({ detail }: { detail: ElementDetail }) {
-  const t = useT();
-  const qc = useQueryClient();
+/** Le proposte della richiesta e se chi guarda può proporla: la stessa query per il riquadro e per «Altro». */
+export function useProposteComitato(detail: ElementDetail) {
   const el = detail.element;
   const key = el.key || el.id;
   const eligible = el.type === "business_request" && el.state_category !== "done" && el.state_category !== "cancelled";
   const q = useQuery({ queryKey: ["comitato-proposte", key], queryFn: () => portfolioApi.proposals(key), enabled: eligible });
-  const [open, setOpen] = useState(false);
+  return { key, eligible, q, canPropose: eligible && !!q.data?.can_propose && q.data.bodies.length > 0 };
+}
+
+/**
+ * Il riquadro sta nella testata solo quando serve: se c'è una proposta da seguire o se chi segue la richiesta ha
+ * scelto «Proponi al comitato…» dal menu «Altro» (struttura delle pagine: le azioni secondarie stanno in «Altro»).
+ */
+export function ProponiComitato({ detail, open, setOpen }: { detail: ElementDetail; open: boolean; setOpen: (v: boolean) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const { key, eligible, q } = useProposteComitato(detail);
   const [bodyId, setBodyId] = useState("");
   const [ask, setAsk] = useState("");
   const send = useMutation({
@@ -32,7 +41,7 @@ export function ProponiComitato({ detail }: { detail: ElementDetail }) {
   });
   if (!eligible || !q.data) return null;
   const v = q.data;
-  if (!v.can_propose && v.proposals.length === 0) return null;
+  if (v.proposals.length === 0 && !(open && v.can_propose)) return null;
   const chosen = v.bodies.find((b) => b.id === (bodyId || v.bodies[0]?.id));
   return (
     <section aria-labelledby="proponi-comitato" className={`flex max-w-2xl min-w-0 flex-col gap-2 border-l-2 pl-3 text-[13px] ${open ? "border-flag" : "border-hair"}`} data-testid="proponi-comitato">
@@ -61,9 +70,8 @@ export function ProponiComitato({ detail }: { detail: ElementDetail }) {
           ))}
         </ul>
       )}
-      {v.can_propose && !open && (
+      {v.can_propose && !open && v.bodies.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {v.bodies.length === 0 && <span className="text-muted">{t("comitato.propose.noBodies")}</span>}
           <button type="button" className="btn touch-44" disabled={v.bodies.length === 0} onClick={() => setOpen(true)} data-testid="proponi-comitato-apri">
             {t("comitato.propose.open")}
           </button>

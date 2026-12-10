@@ -25,7 +25,7 @@ import { useCorreggiDaBlocco } from "./Blocchi";
 import { REMEDY_EVENT, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
 import { ProposteProcesso } from "./ProposteProcesso";
 import { ChiediRitiro } from "./ChiediRitiro";
-import { ProponiComitato } from "./ProponiComitato";
+import { ProponiComitato, useProposteComitato } from "./ProponiComitato";
 import { indietroApi } from "../indietroApi";
 import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
@@ -372,6 +372,8 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
   const [correcting, setCorrecting] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const proposte = useProposteComitato(detail);
   const [corrected, setCorrected] = useState<string | null>(null);
   // La fase proposta quando la correzione si apre da un campo bloccato (Blocchi.tsx).
   const [correctTo, setCorrectTo] = useState<string | undefined>(undefined);
@@ -422,6 +424,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
           <MoreMenu
             detail={detail}
             onCorrect={c && c.targets.length > 0 ? () => openCorrection() : undefined}
+            onPropose={proposte.canPropose ? () => setProposing(true) : undefined}
           />
         </span>
       </div>
@@ -481,7 +484,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
       <Transitions detail={detail} onDone={refresh} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
-      <ProponiComitato detail={detail} />
+      <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
       {correcting && c && (
         <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase" data-rimedio="correct_phase">
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
@@ -557,7 +560,7 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail, onCorrect }: { detail: ElementDetail; onCorrect?: () => void }) {
+function MoreMenu({ detail, onCorrect, onPropose }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void }) {
   const t = useT();
   const el = detail.element;
   const ref = useRef<HTMLDetailsElement>(null);
@@ -595,6 +598,20 @@ function MoreMenu({ detail, onCorrect }: { detail: ElementDetail; onCorrect?: ()
             }}
           >
             {t("percorso.correggi.open")}
+          </button>
+        )}
+        {onPropose && (
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            data-testid="proponi-comitato-apri"
+            onClick={() => {
+              close();
+              onPropose();
+            }}
+          >
+            {t("comitato.propose.open")}
           </button>
         )}
         {el.type === "business_request" && (

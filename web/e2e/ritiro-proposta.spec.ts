@@ -75,6 +75,8 @@ test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta c
 
   await login(page, "dm");
   await page.goto(`/e/${key}`);
+  // «Proponi al comitato…» è un'azione secondaria: sta nel menu «Altro».
+  await page.getByLabel("Altro: altre azioni").click();
   await page.getByTestId("proponi-comitato-apri").click();
   const form = page.getByRole("form", { name: "Proponi al comitato" });
   await scegli(form.getByRole("combobox", { name: "Comitato" }), new RegExp(nome));
