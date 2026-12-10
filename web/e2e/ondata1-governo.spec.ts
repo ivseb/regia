@@ -144,9 +144,12 @@ test("heatmap: il clic su una cella elenca i rischi, con le frecce da inerente a
 
 test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo del blocco", async ({ page }) => {
   await login(page, "admin");
+  // Le decisioni del gate hanno la loro pagina (L30): non stanno più in fondo a «Pianifica un rilascio», che rimanda lì.
   await page.goto("/rilasci?elenco=1");
-  const gate = page.getByRole("region", { name: "Gate di rilascio" });
-  await expect(gate.getByRole("heading", { name: "Gate di rilascio" })).toBeVisible();
+  await page.getByTestId("vai-decisioni-gate").click();
+  await expect(page).toHaveURL(/\/devsecops\/gate$/);
+  const gate = page.locator("main");
+  await expect(gate.getByRole("heading", { name: "Decisioni del gate" }).first()).toBeVisible();
   // Le decisioni precedenti dello stesso rilascio stanno nella cronologia, non accanto allo stato.
   const history = gate.locator("details").filter({ hasText: "Cronologia di questo rilascio" }).first();
   await expect(history).toBeVisible();

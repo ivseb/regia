@@ -1,13 +1,13 @@
 // Gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5):
 // - GatePanel: scheda «Gate di rilascio» dell'applicazione e della richiesta, con lo stato per
 //   ambiente adesso, i motivi, lo storico delle decisioni e gli override;
-// - GateRecent: gli ultimi esiti, nella pagina /devsecops.
+// - DecisioniGate (pages/DecisioniGate.tsx) usa DecisionRow, ReleaseHistory e groupReleases di qui.
 // La pipeline chiama POST /api/v1/devsecops/gate prima del deploy; qui si vede cosa ha risposto.
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { gateApi, type DecisionView, type GateCell, type GateOutcome, type GateReason, type GateResult, type OverrideView } from "../gateApi";
-import { ErrorNote, SectionTitle, ago, Loading } from "../ui";
+import { gateApi, type DecisionView, type GateCell, type GateOutcome, type GateReason, type GateResult, type OverrideView, type ProvaInput } from "../gateApi";
+import { ErrorNote, SectionTitle, ago, date, Loading } from "../ui";
 import { ProblemActions } from "./ProblemActions";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 import { useT } from "../i18n/react";
@@ -33,7 +33,34 @@ export function ResultBadge({ result, overridden }: { result: GateResult; overri
   );
 }
 
-const MODE_TEXT: Record<string, string> = { get off() { return tr("governance.gatepanel.gate_spento"); }, get warn() { return tr("governance.gatepanel.in_avviso"); }, get block() { return tr("governance.gatepanel.bloccante"); }, get none() { return tr("governance.gatepanel.senza_regole"); } };
+/**
+ * Una frase sola per l'esito (R5): il verdetto in apertura e il resto che dice perché. Niente più «via libera · in avviso ·
+ * Tutte le regole sono soddisfatte · Mostra i motivi (1)»: quattro messaggi che non stavano insieme.
+ */
+export function gateSentence(o: GateOutcome): { lead: string; rest: string } {
+  // Le regole si nominano (i messaggi lunghi stanno nei motivi): «4 regole non soddisfatte: Requisiti di progetto, Vulnerabilità…».
+  const names = (rs: GateReason[]) => {
+    const l = [...new Set(rs.map((r) => r.label))];
+    return l.slice(0, 3).join(", ") + (l.length > 3 ? "…" : "");
+  };
+  const open = o.reasons.filter((r) => r.status !== "pass" && !r.overridden);
+  const first = names(open.length ? open : o.reasons.filter((r) => r.status !== "pass"));
+  const n = open.length;
+  if (o.overridden) {
+    const over = o.reasons.filter((r) => r.overridden);
+    return { lead: tr("gate.pannello.lead.override"), rest: over.length ? tr("gate.pannello.resto.override", { count: over.length, first: names(over) }) : "" };
+  }
+  if (o.mode === "none" || o.mode === "off") return { lead: tr("gate.pannello.lead.pass"), rest: o.summary };
+  if (o.result === "pass") {
+    return { lead: tr("gate.pannello.lead.pass"), rest: tr("gate.pannello.resto.tutteOk") };
+  }
+  if (o.result === "warn") {
+    // Il gate dell'ambiente avvisa e non blocca (esito grezzo «bloccato»), oppure le regole hanno solo un avviso.
+    const soloAvviso = o.raw_result === "fail";
+    return { lead: tr("gate.pannello.lead.warn"), rest: tr(soloAvviso ? "gate.pannello.resto.soloAvviso" : "gate.pannello.resto.avvisi", { count: n, first }) };
+  }
+  return { lead: tr("gate.pannello.lead.fail"), rest: tr("gate.pannello.resto.nonSoddisfatte", { count: n, first }) };
+}
 
 function itLink(url: string | undefined): string | undefined {
   // I link del gate sono assoluti se il tenant ha un indirizzo pubblico: dentro l'app si usa il percorso.
@@ -152,15 +179,20 @@ export function GatePanel({ refKey }: { refKey: string }) {
   if (panel.isPending) return <Loading className="m-0 text-muted" />;
   if (!p) return <ErrorNote error={panel.error} />;
   const isRequest = p.subject.type === "business_request";
+  const isChange = p.subject.type === "change";
   const apps = [...new Set(p.cells.map((c) => c.application.key))];
   return (
     <div className="flex min-w-0 flex-col gap-7">
       <p className="m-0 max-w-3xl text-muted">
-        <Trans
-          k="governance.gatepanel.prima_del_deploy_la_pipeline_chiede"
-          params={{ scope: isRequest ? tr("governance.gatepanel.per_le_applicazioni_di_questa") : "" }}
-          slots={{ now: <span className="font-semibold text-fg">{tr("governance.gatepanel.adesso")}</span> }}
-        />
+        {isChange ? (
+          <Trans k="gate.pannello.introChange" slots={{ now: <span className="font-semibold text-fg">{tr("gate.pannello.adesso")}</span> }} />
+        ) : (
+          <Trans
+            k="governance.gatepanel.prima_del_deploy_la_pipeline_chiede"
+            params={{ scope: isRequest ? tr("governance.gatepanel.per_le_applicazioni_di_questa") : "" }}
+            slots={{ now: <span className="font-semibold text-fg">{tr("governance.gatepanel.adesso")}</span> }}
+          />
+        )}
       </p>
       {!p.configured && (
         <div className="flex flex-col gap-2 border-l-2 border-rule pl-3">
@@ -169,14 +201,17 @@ export function GatePanel({ refKey }: { refKey: string }) {
         </div>
       )}
       {p.configured && p.cells.length === 0 && (
-        <p className="m-0 text-muted">{isRequest ? tr("governance.gatepanel.la_richiesta_non_ha_impatti") : tr("governance.gatepanel.nessun_ambiente_da_valutare")}</p>
+        <p className="m-0 text-muted">{isChange ? tr("gate.pannello.nessunaVersione") : isRequest ? tr("governance.gatepanel.la_richiesta_non_ha_impatti") : tr("governance.gatepanel.nessun_ambiente_da_valutare")}</p>
       )}
       {apps.map((k) => (
-        <ApplicationStatus key={k} cells={p.cells.filter((c) => c.application.key === k)} showApp={isRequest} />
+        <ApplicationStatus key={k} cells={p.cells.filter((c) => c.application.key === k)} showApp={isRequest || isChange} />
       ))}
-      <Decisions items={p.decisions} refKey={refKey} showApp={isRequest} />
+      <Decisions items={p.decisions} refKey={refKey} showApp={isRequest || isChange} />
       <Overrides items={p.overrides} refKey={refKey} canRevoke={p.can_configure} />
-      {p.can_configure && p.configured && <Link to="/configurazione/gate" className="self-start text-[12.5px]">{tr("governance.gatepanel.configurazione_gate_di_rilascio")}</Link>}
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        <Link to="/devsecops/gate" className="text-[12.5px]">{tr("gate.decisioni.tutte")}</Link>
+        {p.can_configure && p.configured && <Link to="/configurazione/gate" className="text-[12.5px]">{tr("governance.gatepanel.configurazione_gate_di_rilascio")}</Link>}
+      </div>
     </div>
   );
 }
@@ -189,7 +224,7 @@ function ApplicationStatus({ cells, showApp }: { cells: GateCell[]; showApp: boo
       </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {cells.map((c) => (
-          <li key={c.environment} className="border-b border-hair py-3">
+          <li key={`${c.environment}|${c.version ?? ""}`} className="border-b border-hair py-3">
             <Cell cell={c} />
           </li>
         ))}
@@ -198,27 +233,177 @@ function ApplicationStatus({ cells, showApp }: { cells: GateCell[]; showApp: boo
   );
 }
 
+/** Da dove viene la versione che si valuta: «rilascio pianificato per il 12/12/2026», «in esercizio»… */
+function sourceText(cell: GateCell): string {
+  switch (cell.source) {
+    case "planned":
+      return cell.planned_for ? tr("gate.pannello.fonte.plannedOn", { date: date(cell.planned_for) }) : tr("gate.pannello.fonte.planned");
+    case "deployed":
+      return tr("gate.pannello.fonte.deployed");
+    case "last_decision":
+      return tr("gate.pannello.fonte.last_decision");
+    case "change":
+      return tr("gate.pannello.fonte.change");
+    default:
+      return "";
+  }
+}
+
+/** Il verdetto in una frase: il simbolo e la parola colorati, poi il perché. */
+function Verdict({ o }: { o: GateOutcome }) {
+  const { lead, rest } = gateSentence(o);
+  const shown: GateResult = o.overridden ? "pass" : o.result;
+  return (
+    <p className="m-0 min-w-0 text-[13.5px]" data-testid="gate-frase">
+      <span aria-hidden="true" className={`mr-1 font-semibold ${TEXT_TONE[shown]}`}>{RESULT_MARK[shown]}</span>
+      <span className={`font-semibold ${TEXT_TONE[shown]}`}>{lead}</span>
+      {rest && <> <span className={shown === "pass" ? "text-muted" : ""}>{rest}</span></>}
+    </p>
+  );
+}
+
 function Cell({ cell }: { cell: GateCell }) {
   const o = cell.outcome;
-  const [open, setOpen] = useState(o.result !== "pass");
-  const bad = o.reasons.filter((r) => r.status !== "pass").length;
+  const [open, setOpen] = useState(!!o && o.result !== "pass");
+  const [probing, setProbing] = useState(!!cell.needs_input);
+  const prova: ProvaInput = { application: cell.application.key, environment: cell.environment, version: cell.version || undefined, change: cell.change || undefined, request: cell.change ? undefined : o?.request?.key };
+  const src = sourceText(cell);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="min-w-[88px] font-semibold">{cell.environment}</span>
-        <ResultBadge result={o.result} overridden={o.overridden} />
         <span className="text-[12px] text-muted">
-          {MODE_TEXT[o.mode]}
-          {cell.production ? tr("governance.gatepanel.produzione") : ""}
-          {o.version ? tr("governance.gatepanel.versione", { version: o.version }) : ""}
+          {[
+            cell.version ? tr("gate.pannello.versione", { version: cell.version }) : "",
+            src,
+            cell.change ? tr("gate.pannello.change", { number: cell.change }) : "",
+            cell.production ? tr("governance.gatepanel.produzione").replace(/^ · /, "") : "",
+          ].filter(Boolean).join(" · ")}
         </span>
-        <button className="ml-auto text-[12px] text-accent underline" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? tr("governance.gatepanel.nascondi_i_motivi") : tr("governance.gatepanel.mostra_i_motivi_n", { count: o.reasons.length, extra: bad ? tr("governance.gatepanel.da_guardare", { bad }) : "" })}
-        </button>
       </div>
-      <div className="text-[13px] text-muted"><Markdown text={o.summary} /></div>
-      {open && <ReasonList reasons={o.reasons} requestKey={o.request?.key} />}
+      {cell.needs_input && <p className="m-0 max-w-3xl text-[13px]" data-testid="gate-serve-versione">{tr("gate.pannello.nonSo", { env: cell.environment })}</p>}
+      {o && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <Verdict o={o} />
+          <button className="ml-auto text-[12px] text-accent underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? tr("governance.gatepanel.nascondi_i_motivi") : tr("gate.pannello.mostraMotivi")}
+          </button>
+        </div>
+      )}
+      {o && open && <ReasonList reasons={o.reasons} requestKey={o.request?.key} />}
+      {o && <OverrideAction cell={cell} outcome={o} prova={prova} />}
+      {probing ? (
+        <Prova cell={cell} onClose={() => setProbing(false)} />
+      ) : (
+        <button type="button" className="self-start text-[12.5px] text-accent underline" onClick={() => setProbing(true)} data-testid="gate-prova-apri">{tr("gate.prova.apri")}</button>
+      )}
     </div>
+  );
+}
+
+/**
+ * «Chiedi override» sotto l'esito: lo stesso del blocco di una decisione, solo per chi può chiederlo; agli altri dice chi
+ * può. Dalla simulazione il server registra la decisione di quella domanda (versione, change, istante) e chiede di superarla.
+ */
+function OverrideAction({ cell, outcome, prova }: { cell: GateCell; outcome: GateOutcome; prova: ProvaInput }) {
+  const [asking, setAsking] = useState(false);
+  if (outcome.raw_result !== "fail" || outcome.result !== "fail") return null;
+  if (cell.override_pending) return <p className="m-0 text-[12.5px] text-muted" data-testid="override-pendente">{tr("gate.prova.overridePendente")}</p>;
+  if (cell.can_override) {
+    const first = outcome.reasons.find((r) => r.status === "fail");
+    return (
+      <div className="flex flex-col gap-2">
+        {!asking && <button type="button" className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] md:min-h-0" onClick={() => setAsking(true)} data-testid="gate-chiedi-override">{tr("governance.gatepanel.chiedi_override")}</button>}
+        {asking && (
+          <OverrideForm
+            prova={prova}
+            cited={first ? tr("governance.gatepanel.si_rilascia_lo_stesso_nonostante", { label: first.label, message: first.message }) : ""}
+            maxHours={cell.override_max_hours}
+            onDone={() => setAsking(false)}
+          />
+        )}
+      </div>
+    );
+  }
+  if (cell.override_by) {
+    return (
+      <p className="m-0 text-[12.5px] text-muted" data-testid="override-chi">
+        {cell.override_by.length > 0
+          ? tr("governance.gatepanel.override_chiedilo_a", { names: cell.override_by.join(", ") })
+          : tr("governance.gatepanel.override_chiedilo_a_chi_puo")}
+      </p>
+    );
+  }
+  return null;
+}
+
+/**
+ * «Prova per»: versione, change, data e ora. Risponde alla domanda «passerà giovedì sera? e la 3.9.0?» senza
+ * registrare niente; l'esito ha gli stessi motivi e, se blocca, lo stesso «Chiedi override».
+ */
+function Prova({ cell, onClose }: { cell: GateCell; onClose: () => void }) {
+  const [version, setVersion] = useState(cell.version ?? "");
+  const [change, setChange] = useState(cell.change ?? "");
+  const [at, setAt] = useState("");
+  const [asked, setAsked] = useState<ProvaInput | null>(null);
+  const [empty, setEmpty] = useState(false);
+  const m = useMutation({
+    mutationFn: (p: ProvaInput) => gateApi.preview(p),
+  });
+  const build = (): ProvaInput | null => {
+    const v = version.trim();
+    const c = change.trim();
+    if (!v && !c) return null;
+    const when = at ? new Date(at) : null;
+    return { application: cell.application.key, environment: cell.environment, version: v || undefined, change: c || undefined, at: when && !isNaN(when.getTime()) ? when.toISOString() : undefined };
+  };
+  const o = m.data;
+  return (
+    <form
+      className="flex max-w-3xl flex-col gap-3 border-l-2 border-rule pl-3"
+      data-testid="gate-prova"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const p = build();
+        setEmpty(!p);
+        if (!p) return;
+        setAsked(p);
+        m.mutate(p);
+      }}
+    >
+      <p className="m-0 text-[13px] font-semibold">{tr("gate.prova.titolo")} {cell.application.key} · {cell.environment}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex w-40 flex-col gap-1">
+          <span className="label">{tr("gate.prova.versione")}</span>
+          <input className="field font-mono" value={version} onChange={(e) => setVersion(e.target.value)} />
+        </label>
+        <label className="flex w-40 flex-col gap-1">
+          <span className="label">{tr("gate.prova.change")}</span>
+          <input className="field font-mono" value={change} onChange={(e) => setChange(e.target.value)} placeholder={tr("gate.prova.changeEsempio")} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{tr("gate.prova.quando")}</span>
+          <input className="field tabular" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+        </label>
+      </div>
+      <p className="m-0 text-[12px] text-muted">{tr("gate.prova.quandoAiuto")}</p>
+      <span className="flex gap-2">
+        <button className="btn btn-primary" disabled={m.isPending}>{m.isPending ? tr("gate.prova.inCorso") : tr("gate.prova.vai")}</button>
+        <button type="button" className="btn" onClick={onClose}>{tr("gate.prova.chiudi")}</button>
+      </span>
+      {empty && <p className="m-0 text-[12.5px] text-danger" role="alert">{tr("gate.prova.versioneObbligatoria")}</p>}
+      <ErrorNote error={m.error} />
+      {o && asked && !m.isPending && (
+        <div className="flex flex-col gap-2" data-testid="gate-prova-esito">
+          <p className="m-0 text-[12px] text-muted">
+            {tr("gate.prova.risultato", { version: o.version || asked.change || "—", when: asked.at ? when(asked.at) : tr("gate.prova.adesso") })}
+          </p>
+          <Verdict o={o} />
+          <ReasonList reasons={o.reasons} requestKey={o.request?.key} />
+          <OverrideAction cell={cell} outcome={o} prova={{ ...asked, request: asked.change ? undefined : o.request?.key }} />
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -245,7 +430,7 @@ export function groupReleases(items: DecisionView[]): { latest: DecisionView; ol
   return groups;
 }
 
-function ReleaseHistory({ older, refKey, showApp }: { older: DecisionView[]; refKey?: string; showApp: boolean }) {
+export function ReleaseHistory({ older, refKey, showApp }: { older: DecisionView[]; refKey?: string; showApp: boolean }) {
   if (older.length === 0) return null;
   return (
     <details className="mt-2 text-[12.5px]">
@@ -346,12 +531,13 @@ const OVERRIDE_TEXT: Record<OverrideView["status"], string> = {
   get expired() { return tr("governance.risks.scaduto"); },
 };
 
-function OverrideForm({ decision, refKey, cited = "", maxHours, onDone }: { decision: string; refKey?: string; cited?: string; maxHours?: number; onDone: () => void }) {
+/** Il modulo dell'override: parte da una decisione registrata (decision) o da una simulazione (prova). */
+function OverrideForm({ decision, prova, refKey, cited = "", maxHours, onDone }: { decision?: string; prova?: ProvaInput; refKey?: string; cited?: string; maxHours?: number; onDone: () => void }) {
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const [hours, setHours] = useState("");
   const m = useMutation({
-    mutationFn: () => gateApi.requestOverride(decision, reason, hours ? Number(hours) : undefined),
+    mutationFn: () => (prova ? gateApi.requestOverrideProva(prova, reason, hours ? Number(hours) : undefined) : gateApi.requestOverride(decision ?? "", reason, hours ? Number(hours) : undefined)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["gate-panel"] });
       void qc.invalidateQueries({ queryKey: ["gate-decisions"] });
@@ -420,41 +606,6 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
         ))}
       </ul>
       <ErrorNote error={revoke.error} />
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------
-// Ultimi esiti nella pagina /devsecops
-
-export function GateRecent() {
-  const [onlyBad, setOnlyBad] = useState(false);
-  const q = useQuery({ queryKey: ["gate-decisions", onlyBad], queryFn: () => gateApi.decisions({ limit: 12, result: onlyBad ? "fail" : undefined }) });
-  const items = q.data?.items ?? [];
-  const groups = groupReleases(items);
-  return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.gatepanel.gate_di_rilascio")}>
-      <SectionTitle
-        aside={
-          <label className="flex items-center gap-1.5 text-[12px] text-muted">
-            <input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />{tr("governance.gatepanel.solo_i_bloccati")}</label>
-        }
-      >{tr("governance.gatepanel.gate_di_rilascio")}</SectionTitle>
-      <ErrorNote error={q.error} />
-      {q.isPending && <Loading className="m-0 text-muted" />}
-      {q.data && items.length === 0 && (
-        <p className="m-0 text-muted">
-          {onlyBad ? tr("governance.gatepanel.nessun_rilascio_bloccato_di_recente") : tr("governance.gatepanel.nessuna_decisione_ancora_la_pipeline")}
-        </p>
-      )}
-      <ul className="m-0 flex list-none flex-col p-0">
-        {groups.map(({ latest, older }) => (
-          <li key={latest.id} className="border-b border-hair py-2.5">
-            <DecisionRow d={latest} />
-            <ReleaseHistory older={older} showApp />
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

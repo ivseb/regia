@@ -90,7 +90,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 	if msg != "" {
 		return nil, engine.Invalid("params", "%s", msg)
 	}
-	link := s.elementLink(g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "produzione")
 	if p.When != "" {
 		cond, err := engine.ParseCondition(p.When)
 		if err != nil {
@@ -142,7 +142,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 		if err != nil {
 			return nil, err
 		}
-		testLink := s.elementLink(key, "")
+		testLink := s.elementLinkOf("security_test", key, "")
 		day := concluded.In(time.UTC).Format(time.DateOnly)
 		if outcome == "non_superato" {
 			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s %s non è superato.", txt[1], key), testLink))

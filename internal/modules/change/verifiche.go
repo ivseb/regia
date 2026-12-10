@@ -34,12 +34,15 @@ type Verification struct {
 
 // Verifications è la risposta di GET /api/v1/changes/{ref}/verifications.
 type Verifications struct {
-	Change  string         `json:"change"`
-	State   string         `json:"state"`
-	Items   []Verification `json:"items"`
-	Open    int            `json:"open"`
-	Failed  int            `json:"failed"`
-	CanEdit bool           `json:"can_edit"`
+	Change string         `json:"change"`
+	State  string         `json:"state"`
+	Items  []Verification `json:"items"`
+	// Open: le voci senza esito (da fare). Delivered: il change è già consegnato all'esercizio (o chiuso): una voce
+	// ancora senza esito allora è una consegna fatta a verifiche aperte, e la pagina lo dice.
+	Open      int  `json:"open"`
+	Failed    int  `json:"failed"`
+	Delivered bool `json:"delivered"`
+	CanEdit   bool `json:"can_edit"`
 }
 
 // VerificationInput: con ID aggiorna esito e nota di una voce; senza ID aggiunge una voce (Item);
@@ -130,7 +133,7 @@ func (s *Service) verificationsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	out := &Verifications{Change: el.Key, State: el.State, Items: items}
+	out := &Verifications{Change: el.Key, State: el.State, Items: items, Delivered: el.State == PhaseHandedOver || el.State == PhaseClosed}
 	for _, v := range items {
 		switch v.Outcome {
 		case "da_fare":

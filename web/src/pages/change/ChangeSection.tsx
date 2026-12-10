@@ -129,6 +129,10 @@ function Checks({ refKey }: { refKey: string }) {
   return (
     <section className="flex flex-col gap-2" aria-label={t("change.checks")} data-testid="change-checks">
       <SectionTitle aside={<span className="text-[12px] text-muted">{t("change.checksSummary", { open: checks.open, failed: checks.failed })}</span>}>{t("change.checks")}</SectionTitle>
+      {/* R10: consegnato o chiuso con verifiche rimaste senza esito (il cancello le chiede chiuse: solo un'eccezione d'ufficio le salta). */}
+      {checks.open > 0 && checks.delivered && (
+        <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="change-verifiche-vuote">{t("change.checksHandedOver", { count: checks.open, state: checks.state })}</p>
+      )}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-col gap-1 border border-rule p-2" data-testid="change-check">

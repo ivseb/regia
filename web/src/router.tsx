@@ -442,8 +442,15 @@ const releasesRoute = createRoute({
     return <ReleasesPage search={search} onSearch={(next) => navigate({ search: { ...next, elenco: true }, replace: true })} />;
   },
 });
+// Decisioni del gate: i blocchi aperti in cima e lo storico (prima stavano in fondo a «Pianifica un rilascio»).
+const decisioniGateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/gate",
+  component: lazyRouteComponent(() => import("./pages/DecisioniGate"), "DecisioniGatePage"),
+});
 const devsecopsRoutes = [
   releasesRoute,
+  decisioniGateRoute,
   releaseRoute,
   certificationRoute,
   changeCalendarRoute,

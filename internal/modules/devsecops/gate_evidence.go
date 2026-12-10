@@ -192,7 +192,7 @@ func (s *Service) gateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		summary += " Richiesta " + g.req.Key + "."
 	}
 	title := fmt.Sprintf("Gate superato: %s in %s", g.app.Key, g.env)
-	return s.recordEvidence(ctx, tx, actor, CollectorGate, "gate:"+out.DecisionID, title, summary, s.elementLink(g.app.Key, "gate"), g.app.Key, g.now, m[sourceGate])
+	return s.recordEvidence(ctx, tx, actor, CollectorGate, "gate:"+out.DecisionID, title, summary, s.elementLinkOf("application", g.app.Key, "gate"), g.app.Key, g.now, m[sourceGate])
 }
 
 func versionText(v string) string {

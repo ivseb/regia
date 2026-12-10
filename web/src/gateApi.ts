@@ -169,7 +169,26 @@ export type DecisionView = {
   release_id?: string;
 };
 
-export type GateCell = { application: GateRef; environment: string; production: boolean; outcome: GateOutcome };
+/** Da dove il pannello ha preso la versione da valutare. */
+export type CellSource = "planned" | "deployed" | "last_decision" | "change" | "none";
+
+export type GateCell = {
+  application: GateRef;
+  environment: string;
+  production: boolean;
+  /** Assente quando non si sa che cosa valutare (needs_input): il pannello chiede versione e change. */
+  outcome?: GateOutcome;
+  version?: string;
+  change?: string;
+  source: CellSource;
+  planned_for?: string;
+  needs_input?: boolean;
+  /** L'override per questo esito: come per le decisioni (can_override, override_by, override_max_hours), più «già in attesa». */
+  can_override?: boolean;
+  override_by?: string[];
+  override_max_hours?: number;
+  override_pending?: boolean;
+};
 
 export type GatePanel = {
   subject: { id: string; key: string; title: string; type: string };
@@ -209,15 +228,22 @@ export type PreviewInput = {
   service?: string;
   version?: string;
   commit?: string;
+  change?: string;
+  /** L'istante da simulare, RFC 3339; vuoto = adesso. */
+  at?: string;
   policy?: GatePolicy;
 };
+
+/** La domanda di una simulazione, da cui si può chiedere l'override (il server ne registra la decisione). */
+export type ProvaInput = { application: string; environment: string; version?: string; change?: string; request?: string; at?: string };
 
 export const gateApi = {
   config: () => call<GateConfig>("GET", "/devsecops/gate/config"),
   panel: (ref: string) => call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate`),
-  decisions: (p: { result?: string; limit?: number } = {}) => {
+  decisions: (p: { result?: string; limit?: number; change?: string } = {}) => {
     const s = new URLSearchParams();
     if (p.result) s.set("result", p.result);
+    if (p.change) s.set("change", p.change);
     if (p.limit) s.set("limit", String(p.limit));
     return call<{ items: DecisionView[] }>("GET", `/devsecops/gate/decisions${s.size ? "?" + s : ""}`);
   },
@@ -228,6 +254,9 @@ export const gateApi = {
   preview: (p: PreviewInput) => call<GateOutcome>("POST", "/devsecops/gate/preview", p),
   requestOverride: (decision: string, reason: string, hours?: number) =>
     call<OverrideView>("POST", "/devsecops/gate/overrides", { decision, reason, hours }),
+  /** Dalla simulazione: il server registra la decisione di quella domanda e chiede di superarla. */
+  requestOverrideProva: (prova: ProvaInput, reason: string, hours?: number) =>
+    call<OverrideView>("POST", "/devsecops/gate/overrides", { prova, reason, hours }),
   revokeOverride: (id: string) => call<void>("POST", `/devsecops/gate/overrides/${q(id)}/revoke`),
 };
 

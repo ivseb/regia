@@ -118,6 +118,20 @@ func (s *Service) loadOverrides(ctx context.Context, tx pgx.Tx, where string, ar
 	return out, nil
 }
 
+// RequestOverrideFor chiede l'override partendo da una simulazione del pannello: registra la decisione di quella
+// domanda (come farebbe la pipeline) e chiede di superarla. Come per RequestOverride serve poter scrivere sugli elementi:
+// chi non può non lascia nemmeno la decisione.
+func (s *Service) RequestOverrideFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, in GateInput, reason string, hours int) (*OverrideView, error) {
+	if !actor.Has("element.write") {
+		return nil, engine.ErrForbidden
+	}
+	out, err := s.Decide(ctx, tx, actor, in)
+	if err != nil {
+		return nil, err
+	}
+	return s.RequestOverride(ctx, tx, actor, out.DecisionID, reason, hours)
+}
+
 // RequestOverride chiede di superare una decisione fail.
 func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.Actor, decisionID, reason string, hours int) (*OverrideView, error) {
 	if !actor.Has("element.write") {

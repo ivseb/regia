@@ -195,7 +195,8 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "business_request" || ty === "project") tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabProduction") });
   if (ty === "application") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabServices") });
-  if (ty === "application" || (ty === "business_request" && show("gate", "Pianificazione"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
+  // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
+  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "Pianificazione"))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   if (ty === "business_request" || d.approvals.length > 0) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });

@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/auth"
@@ -51,11 +53,28 @@ type gateBody struct {
 	Request     string `json:"request"`
 	Version     string `json:"version"`
 	Commit      string `json:"commit"`
+	// At: solo per l'anteprima e per l'override dalla simulazione: l'istante da simulare (RFC 3339).
+	At string `json:"at"`
 }
 
 func (b gateBody) input() devsecops.GateInput {
 	return devsecops.GateInput{Application: b.Application, Service: b.Service, Environment: b.Environment, Change: b.Change,
 		Request: b.Request, Version: b.Version, Commit: b.Commit}
+}
+
+// inputProva è la domanda di una simulazione: come input, più l'istante da simulare (vuoto = adesso) e il change
+// dell'ultimo deploy della stessa versione quando nessuno lo indica.
+func (b gateBody) inputProva() (devsecops.GateInput, error) {
+	in := b.input()
+	in.Prova = true
+	if strings.TrimSpace(b.At) != "" {
+		at, err := time.Parse(time.RFC3339, strings.TrimSpace(b.At))
+		if err != nil {
+			return in, engine.InvalidCode("validation.devsecops.gate_at", "at", "data e ora non valide: usa il formato 2026-12-10T21:00:00+01:00")
+		}
+		in.At = &at
+	}
+	return in, nil
 }
 
 // gateDecide è la chiamata della pipeline: 200 con pass o warn, 409 con fail (stesso corpo).
@@ -100,7 +119,11 @@ func (s *Server) gatePreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		out, err := s.dso.Evaluate(r.Context(), tx, a, in.input(), in.Policy)
+		input, err := in.inputProva()
+		if err != nil {
+			return nil, err
+		}
+		out, err := s.dso.Evaluate(r.Context(), tx, a, input, in.Policy)
 		return out.In(i18n.Lang(langCtx(r.Context(), tx, p))), err
 	})
 }
@@ -148,7 +171,7 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.dso.Decisions(langCtx(r.Context(), tx, p), tx, actorOf(r, p), devsecops.DecisionFilter{
-			Application: q.Get("application"), Request: q.Get("request"), Result: q.Get("result"), Limit: limit})
+			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Limit: limit})
 		return map[string]any{"items": items}, err
 	})
 }
@@ -158,11 +181,20 @@ func (s *Server) gateRequestOverride(w http.ResponseWriter, r *http.Request, p *
 		Decision string `json:"decision"`
 		Reason   string `json:"reason"`
 		Hours    int    `json:"hours"`
+		// Senza decision: la simulazione da cui si chiede l'override (applicazione, ambiente, versione, change, istante).
+		Prova *gateBody `json:"prova"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		if in.Decision == "" && in.Prova != nil {
+			input, err := in.Prova.inputProva()
+			if err != nil {
+				return nil, err
+			}
+			return s.dso.RequestOverrideFor(r.Context(), tx, actorOf(r, p), input, in.Reason, in.Hours)
+		}
 		return s.dso.RequestOverride(r.Context(), tx, actorOf(r, p), in.Decision, in.Reason, in.Hours)
 	})
 }

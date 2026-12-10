@@ -13,7 +13,6 @@ import { useT } from "../i18n/react";
 import { CampoChange } from "./devsecops/CampoChange";
 import type { Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
-import { GateRecent } from "./GatePanel";
 import { DevsecopsTabs } from "./portafoglio-ui";
 import { Scelta } from "./devsecops/parti";
 import { FormAsset } from "./devsecops/RilascioAsset";
@@ -87,7 +86,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           {d && d.items.length > 0 && <Table rows={d.items} />}
           {d?.truncated && <p className="m-0 text-[12.5px] text-muted">{t("ondata.rilasci.troncato")}</p>}
         </section>
-        <GateRecent />
+        <Link to="/devsecops/gate" className="self-start text-accent underline" data-testid="vai-decisioni-gate">{t("gate.decisioni.vaiPannello")}</Link>
       </div>
     </>
   );

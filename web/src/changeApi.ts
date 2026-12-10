@@ -20,7 +20,7 @@ export type ChangeCondition = { text: string; owner?: string; due?: string | nul
 export type ChangeCheck = { item: string; outcome: ChangeOutcome; note?: string; by?: string; at?: string };
 
 export type ChangeVerification = { id: string; ordinal: number; item: string; outcome: ChangeOutcome; note: string; by: string | null; at: string | null };
-export type ChangeVerifications = { change: string; state: string; items: ChangeVerification[]; open: number; failed: number; can_edit: boolean };
+export type ChangeVerifications = { change: string; state: string; items: ChangeVerification[]; open: number; failed: number; delivered: boolean; can_edit: boolean };
 export type ChangeRelease = { service: string; version: string; environment: string; production: boolean; status: string; at: string };
 
 export type ChangeView = {

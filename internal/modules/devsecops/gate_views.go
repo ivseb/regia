@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -160,6 +161,7 @@ type DecisionView struct {
 type DecisionFilter struct {
 	Application string
 	Request     string
+	Change      string // numero del change
 	Result      string
 	Limit       int
 }
@@ -185,6 +187,10 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if f.Request != "" {
 		args = append(args, f.Request)
 		q += ` and d.request_element_id::text = $` + itoa(len(args))
+	}
+	if f.Change != "" {
+		args = append(args, f.Change)
+		q += ` and d.change_number = upper($` + itoa(len(args)) + `)`
 	}
 	if f.Result != "" {
 		args = append(args, f.Result)
@@ -302,15 +308,28 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // ---------------------------------------------------------------------------
 // Pannello dell'applicazione e della richiesta
 
-// GateCell è lo stato di un'applicazione in un ambiente, adesso.
+// GateCell è lo stato di un'applicazione in un ambiente: per la versione che si sta per rilasciare (o che gira),
+// adesso. Outcome manca quando non si sa che cosa valutare (NeedsInput): il pannello chiede versione e change.
 type GateCell struct {
 	Application GateRef      `json:"application"`
 	Environment string       `json:"environment"`
 	Production  bool         `json:"production"`
 	Outcome     *GateOutcome `json:"outcome"`
+	// Version e Change: quello che si è valutato; Source dice da dove lo si è saputo (CellPlanned, CellDeployed…).
+	Version    string `json:"version,omitempty"`
+	Change     string `json:"change,omitempty"`
+	Source     string `json:"source"`
+	PlannedFor string `json:"planned_for,omitempty"`
+	NeedsInput bool   `json:"needs_input,omitempty"`
+	// L'override per questo esito, come per le decisioni: CanOverride a chi può chiederlo; OverrideBy a chi non può,
+	// con i nomi di chi può; OverridePending se ce n'è già uno in attesa.
+	CanOverride      bool      `json:"can_override,omitempty"`
+	OverrideBy       *[]string `json:"override_by,omitempty"`
+	OverrideMaxHours int       `json:"override_max_hours,omitempty"`
+	OverridePending  bool      `json:"override_pending,omitempty"`
 }
 
-// GatePanel è la scheda «Gate di rilascio» dell'applicazione e della richiesta.
+// GatePanel è la scheda «Gate di rilascio» dell'applicazione, della richiesta e del change.
 type GatePanel struct {
 	Subject      GateSubject    `json:"subject"`
 	Cells        []GateCell     `json:"cells"`
@@ -328,9 +347,9 @@ type GateSubject struct {
 	Type  string `json:"type"`
 }
 
-// GatePanel calcola lo stato attuale del gate per ogni ambiente con regole. Per
-// un'applicazione la richiesta e la versione sono quelle dell'ultima decisione nell'ambiente
-// (cioè l'ultima domanda della pipeline); per una richiesta le applicazioni sono quelle dei suoi impatti.
+// GatePanel calcola lo stato attuale del gate per ogni ambiente con regole. Per un'applicazione si valuta il
+// prossimo rilascio pianificato, altrimenti la versione in esercizio con il suo change (cellSeed); per una richiesta
+// le applicazioni sono quelle dei suoi impatti; per un change le versioni collegate, ciascuna nel suo ambiente.
 func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*GatePanel, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
@@ -343,6 +362,7 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		Overrides: []OverrideView{}, CanConfigure: CanConfigure(actor)}
 	var appIDs []string
 	f := DecisionFilter{Limit: 15}
+	changeID, changeNumber := "", ""
 	switch el.TypeKey {
 	case "application":
 		appIDs = []string{el.ID}
@@ -356,8 +376,16 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 		f.Request = el.ID
+	case "change":
+		if err := tx.QueryRow(ctx, `select id::text, number from changes where element_id = $1`, el.ID).Scan(&changeID, &changeNumber); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return p, nil
+			}
+			return nil, err
+		}
+		f.Change = changeNumber
 	default:
-		return nil, engine.InvalidCode("validation.devsecops.gate_ref_scope", "ref", "il gate vale per applicazioni e richieste")
+		return nil, engine.InvalidCode("validation.devsecops.gate_ref_scope", "ref", "il gate vale per applicazioni, richieste e change")
 	}
 	policies, err := loadPolicies(ctx, tx)
 	if err != nil {
@@ -395,39 +423,81 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if len(show) > 8 {
 		show = show[:8]
 	}
-	for _, appID := range appIDs {
-		for _, e := range show {
-			in := GateInput{Application: appID, Environment: e.Name}
-			if el.TypeKey == "business_request" {
-				in.Request = el.Key
-			} else {
-				var reqKey, version string
-				err := tx.QueryRow(ctx, `select coalesce(r.ref, ''), coalesce(d.version, '') from gate_decisions d
-					left join elements r on r.tenant_id = d.tenant_id and r.id = d.request_element_id
-					left join spaces sp on sp.tenant_id = r.tenant_id and sp.id = r.space_id
-					where d.application_element_id = $1 and d.environment = $2 order by d.created_at desc limit 1`, appID, e.Name).Scan(&reqKey, &version)
+	envProd := map[string]bool{}
+	envNames := []string{}
+	for _, e := range show {
+		envProd[strings.ToLower(e.Name)] = e.Production
+		envNames = append(envNames, strings.ToLower(e.Name))
+	}
+	// Che cosa valutare, per applicazione e ambiente (o per versione collegata, sul change).
+	seeds := []cellSeed{}
+	switch el.TypeKey {
+	case "change":
+		if seeds, err = changeSeeds(ctx, tx, changeID, changeNumber, envNames, 12); err != nil {
+			return nil, err
+		}
+	case "business_request":
+		for _, appID := range appIDs {
+			for _, e := range show {
+				var version string
+				err := tx.QueryRow(ctx, `select coalesce(d.version, '') from gate_decisions d where d.application_element_id::text = $1 and d.environment = $2
+					order by d.created_at desc limit 1`, appID, e.Name).Scan(&version)
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return nil, err
 				}
-				in.Request, in.Version = reqKey, version
+				seeds = append(seeds, cellSeed{appID: appID, env: e.Name, version: version, request: el.Key, source: CellLastDecision})
 			}
-			out, err := s.Evaluate(ctx, tx, actor, in, nil)
-			if err != nil {
-				var ve *engine.ValidationError
-				if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
-					continue
+		}
+	default:
+		for _, appID := range appIDs {
+			for _, e := range show {
+				seed, err := appSeed(ctx, tx, appID, e.Name)
+				if err != nil {
+					return nil, err
 				}
+				seeds = append(seeds, seed)
+			}
+		}
+	}
+	for _, sd := range seeds {
+		cell := GateCell{Environment: sd.env, Production: envProd[strings.ToLower(sd.env)], Version: sd.version, Change: sd.change, Source: sd.source, PlannedFor: sd.plannedFor}
+		if sd.source == CellNone {
+			// Nessuna versione e nessun change noti: la risposta sarebbe «bloccato» per colpa di un dato che manca.
+			if cell.Application, err = s.elementRefByID(ctx, tx, sd.appID); err != nil {
 				return nil, err
 			}
-			p.Cells = append(p.Cells, GateCell{Application: out.Application, Environment: e.Name, Production: e.Production, Outcome: out.In(i18n.Lang(ctx))})
+			cell.NeedsInput = true
+			p.Cells = append(p.Cells, cell)
+			continue
 		}
+		out, err := s.Evaluate(ctx, tx, actor, sd.input(), nil)
+		if err != nil {
+			var ve *engine.ValidationError
+			if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		cell.Application, cell.Outcome = out.Application, out.In(i18n.Lang(ctx))
+		if cell.Version == "" {
+			cell.Version = out.Version
+		}
+		ab, err := s.abilityOf(ctx, tx, actor, policies, sd.appID, out)
+		if err != nil {
+			return nil, err
+		}
+		cell.CanOverride, cell.OverrideBy, cell.OverrideMaxHours, cell.OverridePending = ab.can, ab.by, ab.maxHours, ab.pending
+		p.Cells = append(p.Cells, cell)
 	}
 	if p.Decisions, err = s.Decisions(ctx, tx, actor, f); err != nil {
 		return nil, err
 	}
 	where, arg := "o.application_element_id::text = $1", el.ID
-	if el.TypeKey == "business_request" {
+	switch el.TypeKey {
+	case "business_request":
 		where = "o.request_element_id::text = $1"
+	case "change":
+		where, arg = "o.decision_id in (select id from gate_decisions where change_number = $1)", changeNumber
 	}
 	if p.Overrides, err = s.loadOverrides(ctx, tx, where, arg); err != nil {
 		return nil, err

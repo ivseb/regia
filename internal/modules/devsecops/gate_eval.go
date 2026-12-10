@@ -32,6 +32,12 @@ type GateInput struct {
 	Request     string `json:"request"` // chiave della richiesta di Regia (DEM-12)
 	Version     string `json:"version"`
 	Commit      string `json:"commit"`
+	// At: l'istante da simulare («passerà giovedì sera?»). Solo l'anteprima e la richiesta di override dalla
+	// simulazione lo impostano; la pipeline valuta sempre l'istante della chiamata.
+	At *time.Time `json:"-"`
+	// Prova: è una simulazione (pannello, anteprima): senza change dichiarato vale quello dell'ultimo deploy
+	// della stessa versione. La pipeline non lo imposta: per lei un change non dichiarato resta non dichiarato.
+	Prova bool `json:"-"`
 }
 
 // GateRef è un elemento citato nell'esito, con il suo indirizzo.
@@ -114,22 +120,32 @@ type gateCtx struct {
 func (s *Service) elementRefByID(ctx context.Context, tx pgx.Tx, id string) (GateRef, error) {
 	var g GateRef
 	var code *string
-	err := tx.QueryRow(ctx, `select e.id::text, e.ref, a.code, e.title
+	var typeKey string
+	err := tx.QueryRow(ctx, `select e.id::text, e.ref, a.code, e.title, t.key
 		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where e.id = $1`, id).Scan(&g.ID, &g.Key, &code, &g.Title)
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where e.id = $1`, id).Scan(&g.ID, &g.Key, &code, &g.Title, &typeKey)
 	if err != nil {
 		return g, err
 	}
 	if code != nil {
 		g.Code = *code
 	}
-	g.URL = s.elementLink(g.Key, "gate")
+	// Applicazione e richiesta si aprono sul gate; un change sulla sua scheda (la finestra e l'autorizzazione stanno lì).
+	tab := "gate"
+	if typeKey == "change" {
+		tab = "dettagli"
+	}
+	g.URL = s.elementLinkOf(typeKey, g.Key, tab)
 	return g, nil
 }
 
 // resolve risolve applicazione, richiesta e servizi della domanda.
 func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in GateInput, policies []GatePolicy) (*gateCtx, error) {
 	g := &gateCtx{in: in, now: s.now(), svcName: map[string]string{}}
+	if in.At != nil {
+		g.now = in.At.UTC()
+	}
 	g.in.Environment = normEnv(in.Environment)
 	g.env = g.in.Environment
 	if g.env == "" {
@@ -216,6 +232,11 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		n, err := plannedChange(ctx, tx, g.appID, g.svcIDs, g.in.Version, g.env)
 		if err != nil {
 			return nil, err
+		}
+		if n == "" && in.Prova {
+			if n, err = deployedChange(ctx, tx, g.appID, g.svcIDs, g.in.Version, g.env); err != nil {
+				return nil, err
+			}
 		}
 		if n != "" {
 			g.in.Change = n
@@ -338,7 +359,7 @@ func (s *Service) Evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 
 func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g *gateCtx) (*GateOutcome, error) {
 	out := &GateOutcome{Environment: g.env, Application: g.app, Request: g.req, Version: g.in.Version, Reasons: []GateReason{},
-		CheckedAt: g.now.Truncate(time.Second), URL: s.elementLink(g.app.Key, "gate"), Mode: "none", Result: "pass", RawResult: "pass"}
+		CheckedAt: g.now.Truncate(time.Second), URL: s.elementLinkOf("application", g.app.Key, "gate"), Mode: "none", Result: "pass", RawResult: "pass"}
 	if g.in.Service != "" {
 		out.Service = g.in.Service
 	}
@@ -539,11 +560,12 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	out := []GateReason{}
 	for i, im := range open {
 		if i == 4 && len(open) > 5 {
-			out = append(out, g.reason(r, "fail", altriImpatti(len(open)-4), s.elementLink(g.app.Key, "requisiti")))
+			// Le schede dei requisiti stanno sugli impatti e sulla richiesta, non sull'applicazione.
+			out = append(out, g.reason(r, "fail", altriImpatti(len(open)-4), s.requisitiLink(ctx, tx, open[i].Request, open[i].Impact)))
 			break
 		}
 		text := fmt.Sprintf("%s · %s, impatto «%s» · %s: %s", im.RequestTtl, im.Request, im.ImpactTtl, im.Impact, requirements.MissingMessage(im.Summary.Missing))
-		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.elementLink(im.Request, "requisiti")))
+		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.requisitiLink(ctx, tx, im.Request, im.Impact)))
 	}
 	if len(out) == 0 { // per sicurezza: i motivi del modulo dei requisiti così come sono
 		for _, text := range res.Reasons {
@@ -568,7 +590,7 @@ func (s *Service) unappliedReason(ctx context.Context, tx pgx.Tx, g *gateCtx, r 
 	if n == 1 {
 		msg = fmt.Sprintf("%s: 1 requisito senza applicazione, cioè non collegato a nessun impatto: il gate non lo può verificare.", g.req.Key)
 	}
-	return []GateReason{g.reason(r, "fail", msg, s.elementLink(g.req.Key, "requisiti"))}, nil
+	return []GateReason{g.reason(r, "fail", msg, s.elementLinkOf("business_request", g.req.Key, "requisiti"))}, nil
 }
 
 func altriImpatti(n int) string {
@@ -593,7 +615,7 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 	if p.OnlyFixable {
 		what += " con correzione disponibile"
 	}
-	link := s.elementLink(g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "produzione")
 	if len(g.svcIDs) == 0 {
 		if p.RequireReport {
 			return []GateReason{g.reason(r, "fail", "Nessun servizio dell'applicazione è sulla pipeline: non c'è una scansione delle vulnerabilità.", link)}, nil
@@ -1090,7 +1112,7 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	if err != nil {
 		return nil, err
 	}
-	link := s.elementLink(g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "produzione")
 	if len(g.svcIDs) == 0 {
 		return []GateReason{g.reason(r, "fail", "Nessun servizio dell'applicazione è sulla pipeline: nessun esito dei controlli.", link)}, nil
 	}

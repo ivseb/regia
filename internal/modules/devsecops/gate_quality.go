@@ -25,7 +25,7 @@ func (s *Service) ruleQuality(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 	if err := strictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
-	link := s.elementLink(g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "produzione")
 	list, err := appQuality(ctx, tx, g.appID)
 	if err != nil {
 		return nil, err
