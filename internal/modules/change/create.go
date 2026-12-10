@@ -123,6 +123,14 @@ type View struct {
 	CanPlanRelease bool `json:"can_plan_release"`
 	// Applications: le applicazioni toccate dal change («riguarda»), da proporre quando si pianifica il rilascio.
 	Applications []AppRef `json:"applications"`
+	// CanEditPlan: chi guarda può scrivere finestra e strategia di rollback (piano.go); PlanClosed dice perché no
+	// se non lo può per la fase («phase») o per il ruolo («role»); PlanWho sono i nomi di chi lo compila.
+	CanEditPlan bool     `json:"can_edit_plan"`
+	PlanBlocked string   `json:"plan_blocked,omitempty"`
+	PlanWho     []string `json:"plan_who"`
+	// ExternalNumber: il numero non è la chiave di Regia (CHG-12): l'ha scritto una persona o arriva da un altro
+	// sistema. Key è la chiave che il change ha in Regia.
+	ExternalNumber bool `json:"external_number"`
 }
 
 // AppRef è un'applicazione toccata dal change.
@@ -198,6 +206,20 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	if v.Applications == nil {
 		v.Applications = []AppRef{}
 	}
-	v.Checks, err = s.verificationsOf(ctx, tx, actor, el, id)
-	return v, err
+	if v.Checks, err = s.verificationsOf(ctx, tx, actor, el, id); err != nil {
+		return nil, err
+	}
+	ok, why, err := s.canEditPlan(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	v.CanEditPlan = ok
+	if !ok {
+		v.PlanBlocked = why
+	}
+	if v.PlanWho, err = s.planWho(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	v.ExternalNumber = !strings.EqualFold(v.Number, el.Key)
+	return v, nil
 }

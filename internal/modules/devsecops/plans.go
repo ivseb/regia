@@ -465,7 +465,7 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, st)
+	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, appID, st)
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +513,7 @@ func planNote(s string) (string, error) {
 
 // planChangeOf trova o crea il change del piano e gli collega la richiesta. Con la sola richiesta il
 // numero è la sua chiave; senza né l'uno né l'altra è vuoto.
-func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, change, request string, st Settings) (id, number string, err error) {
+func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, change, request, appID string, st Settings) (id, number string, err error) {
 	var reqID, reqKey string
 	if ref := strings.TrimSpace(request); ref != "" {
 		if reqID, err = requestByRef(ctx, tx, ref); err != nil {
@@ -550,6 +550,11 @@ func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	id, linked, err := s.ensureChange(ctx, tx, actor, number, "", nil, st)
 	if err != nil {
+		return "", "", err
+	}
+	// Il change nato dal piano non resta senza nessuno (L24): chi pianifica lo porta avanti, il responsabile
+	// dell'applicazione si copia dall'applicazione.
+	if err := s.eng.Emit(context.WithValue(ctx, plannedKey{}, PlannedBy{Actor: actor, AppID: appID}), tx, EventChangePlanned, id); err != nil {
 		return "", "", err
 	}
 	switch {

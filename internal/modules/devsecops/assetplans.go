@@ -240,7 +240,7 @@ func (s *Service) PlanAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	if strings.TrimSpace(in.Change) == "" && strings.TrimSpace(in.Request) == "" {
 		return nil, engine.Required("change", "indica il numero di change o la richiesta: è ciò che tiene insieme le applicazioni")
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, st)
+	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, "", st)
 	if err != nil {
 		return nil, err
 	}

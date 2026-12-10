@@ -127,4 +127,21 @@ const (
 	EventChange = "devsecops.change"
 	// EventChangeInProduction: un rilascio o un deploy riuscito in produzione porta questo change.
 	EventChangeInProduction = "devsecops.change.in_production"
+	// EventChangePlanned: un rilascio pianificato ha trovato o creato questo change (L24). Chi ascolta dà al
+	// change chi lo porta avanti (PlannedByOf dice chi ha pianificato e per quale applicazione).
+	EventChangePlanned = "devsecops.change.planned"
 )
+
+type plannedKey struct{}
+
+// PlannedBy dice chi ha pianificato il rilascio e per quale applicazione (vuota se è il rilascio di un asset).
+type PlannedBy struct {
+	Actor engine.Actor
+	AppID string
+}
+
+// PlannedByOf legge dal contesto di EventChangePlanned chi ha pianificato.
+func PlannedByOf(ctx context.Context) (PlannedBy, bool) {
+	p, ok := ctx.Value(plannedKey{}).(PlannedBy)
+	return p, ok
+}

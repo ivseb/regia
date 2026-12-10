@@ -251,3 +251,43 @@ func TestRilascioRegistratoAMano(t *testing.T) {
 		t.Fatalf("audit d'ufficio: %d, a mano: %d", e.audits("admin.by_admin"), e.audits("devsecops.release.manual"))
 	}
 }
+
+// L24 della verifica di usabilità: il change nato dal rilascio pianificato ha dei ruoli (chi pianifica ne è
+// responsabile, l'applicazione è collegata), si può compilare (finestra e piano) e dice chi può farlo.
+func TestRilascioPianificatoChangeNato(t *testing.T) {
+	e := newAvantiEnv(t, "rpnato")
+	p := e.rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": "5.0.0", "application": "SIN", "change": "CHG-NATO-1", "planned_for": "2026-12-17"}, http.StatusCreated)
+	number := chgObj(chgObj(p["plan"])["change"])["number"].(string)
+	v := e.rm.do("GET", "/api/v1/changes/"+number, nil, http.StatusOK)
+	if len(chgList(v["applications"])) != 1 || v["can_edit_plan"] != true || v["external_number"] != true {
+		t.Fatalf("change nato dal piano: %s", jsonString(v))
+	}
+	if who := chgList(v["plan_who"]); len(who) == 0 {
+		t.Fatalf("nessuno è indicato come responsabile: %s", jsonString(v))
+	}
+	// Il responsabile può far avanzare il change: ha dei passaggi disponibili.
+	if el := e.rm.do("GET", "/api/v1/elements/"+v["key"].(string), nil, http.StatusOK); len(chgList(el["transitions"])) == 0 {
+		t.Fatalf("nessun passaggio disponibile: %s", jsonString(el))
+	}
+	path := "/api/v1/changes/" + number + "/plan"
+	ok := map[string]any{"window_start": "2026-12-17T22:00:00+01:00", "window_end": "2026-12-17T23:30:00+01:00", "rollback": "Torno alla versione 4.9"}
+	// Il lettore no; chi pianifica sì; l'amministratore (d'ufficio) sì.
+	e.reader.do("PUT", path, ok, http.StatusForbidden)
+	if r := e.rm.do("PUT", path, map[string]any{"window_start": "2026-12-17T23:00:00+01:00", "window_end": "2026-12-17T22:00:00+01:00"}, http.StatusUnprocessableEntity); r["code"] != "validation.change.window_order" {
+		t.Fatalf("fine prima dell'inizio: %v", r)
+	}
+	if r := e.rm.do("PUT", path, map[string]any{"window_start": "domani"}, http.StatusUnprocessableEntity); r["code"] != "validation.change.window" {
+		t.Fatalf("data non valida: %v", r)
+	}
+	e.rm.do("PUT", path, ok, http.StatusOK)
+	e.admin.do("PUT", path, ok, http.StatusOK)
+	v = e.rm.do("GET", "/api/v1/changes/"+number, nil, http.StatusOK)
+	if v["window_start"] == nil && v["finestra_inizio"] == nil && !strings.Contains(jsonString(v), "2026-12-17T21:00:00") {
+		t.Fatalf("finestra non salvata: %s", jsonString(v))
+	}
+	// Il lettore vede il perché e chi può.
+	rv := e.reader.do("GET", "/api/v1/changes/"+number, nil, http.StatusOK)
+	if rv["can_edit_plan"] != false || rv["plan_blocked"] != "role" {
+		t.Fatalf("il lettore non compila: %s", jsonString(rv))
+	}
+}

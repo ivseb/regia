@@ -72,6 +72,12 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
     <section className="flex flex-col gap-2 border-l-4 border-accent bg-side px-4 py-3" aria-label={t("rilasci.pianificato.passo.titolo")} data-testid="prossimo-passo">
       <p className="label m-0">{t("rilasci.pianificato.passo.titolo")}</p>
       <p className="m-0 max-w-3xl text-[14px]" data-testid="prossimo-passo-testo" data-passo={n.kind}>{text}</p>
+      {/* L24: il change nato dal piano è vuoto: si dice cosa manca prima di poterlo autorizzare. */}
+      {n.kind === "authorize" && !n.pending && (n.missing?.length ?? 0) > 0 && (
+        <p className="m-0 max-w-3xl text-[13px]" data-testid="prossimo-passo-manca">
+          {t("rilasci.pianificato.passo.manca", { cosa: n.missing!.map((m) => t(`rilasci.pianificato.passo.manca.${m}`)).join(" e ") })}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {n.kind === "change" && open && d.can_manage && (
           <button type="button" className="btn btn-primary" onClick={() => setPanel("modifica")} data-testid="scegli-change">

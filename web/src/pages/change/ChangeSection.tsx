@@ -9,6 +9,7 @@ import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
 import { ChangeReleasePlans } from "./PianificaDalChange";
+import { FinestraEPiano } from "./FinestraEPiano";
 
 const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
 
@@ -22,6 +23,12 @@ export function ChangeSection({ refKey }: { refKey: string }) {
     <div className="flex flex-col gap-5" data-testid="change-section">
       <section className="flex flex-col gap-2" aria-label={t("change.facts")}>
         <SectionTitle>{t("change.facts")}</SectionTitle>
+        {/* L24: un numero che non è la chiave di Regia l'ha scritto una persona o è di un altro sistema. */}
+        {c.external_number && (
+          <p className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[12.5px] text-muted" data-testid="change-numero-esterno">
+            {t("change.externalNumber", { number: c.number, key: c.key })}
+          </p>
+        )}
         <dl className="m-0 grid grid-cols-[10rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
           <dt className="text-muted">{t("change.number")}</dt>
           <dd className="m-0 font-mono">{c.number}</dd>
@@ -33,6 +40,12 @@ export function ChangeSection({ refKey }: { refKey: string }) {
               <dd className="m-0">{fmtDateTime(c.window_start)}{c.window_end ? ` – ${fmtDateTime(c.window_end)}` : ""}</dd>
             </>
           )}
+          {c.rollback && (
+            <>
+              <dt className="text-muted">{t("change.rollbackPlan")}</dt>
+              <dd className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{c.rollback}</dd>
+            </>
+          )}
           {c.observation_until && (
             <>
               <dt className="text-muted">{t("change.observation")}</dt>
@@ -42,6 +55,8 @@ export function ChangeSection({ refKey }: { refKey: string }) {
           {c.outcome && (<><dt className="text-muted">{t("change.outcome")}</dt><dd className="m-0">{c.outcome}</dd></>)}
         </dl>
       </section>
+
+      <FinestraEPiano c={c} refKey={refKey} />
 
       <section className="flex flex-col gap-2" aria-label={t("change.authorization")}>
         <SectionTitle>{t("change.authorization")}</SectionTitle>

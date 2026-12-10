@@ -173,6 +173,8 @@ export type NextStep = {
   /** L'autorizzazione è già chiesta: si aspetta la decisione di who. */
   pending?: boolean;
   who: string[];
+  /** Cosa manca al change prima dell'autorizzazione: window (finestra), rollback (strategia). */
+  missing?: ("window" | "rollback")[];
 };
 
 export type DeclareInfo = {

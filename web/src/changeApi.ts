@@ -57,6 +57,12 @@ export type ChangeView = {
   observation_until?: string;
   /** Chi guarda pianifica i rilasci (release manager): «Pianifica il rilascio» con il change già scritto. */
   can_plan_release?: boolean;
+  /** Chi guarda può scrivere finestra e strategia di rollback; plan_blocked dice perché no (phase | role); plan_who: a chi spetta. */
+  can_edit_plan?: boolean;
+  plan_blocked?: "phase" | "role";
+  plan_who?: string[];
+  /** Il numero non è la chiave di Regia: scritto a mano o di un altro sistema. */
+  external_number?: boolean;
   /** Le applicazioni toccate dal change, da proporre nel rilascio. */
   applications?: { key: string; code: string; title: string }[];
 };
@@ -67,6 +73,7 @@ const q = encodeURIComponent;
 
 export const changeApi = {
   view: (ref: string) => call<ChangeView>("GET", `/changes/${q(ref)}`),
+  savePlan: (ref: string, plan: { window_start?: string; window_end?: string; rollback?: string }) => call<ChangeView>("PUT", `/changes/${q(ref)}/plan`, plan),
   saveVerifications: (ref: string, items: VerificationInput[]) => call<ChangeVerifications>("PUT", `/changes/${q(ref)}/verifications`, { items }),
   settings: () => call<{ verification_template: string[] }>("GET", "/changes/settings"),
   saveSettings: (verification_template: string[]) => call<{ verification_template: string[] }>("PUT", "/changes/settings", { verification_template }),

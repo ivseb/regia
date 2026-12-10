@@ -35,6 +35,9 @@ type NextStep struct {
 	// Pending: l'autorizzazione è già chiesta, si aspetta la decisione di Who.
 	Pending bool     `json:"pending,omitempty"`
 	Who     []string `json:"who"`
+	// Missing: che cosa manca al change prima di chiedere l'autorizzazione: «window» (la finestra) e
+	// «rollback» (la strategia di rollback). L24: chi pianifica deve sapere che il change non è compilato.
+	Missing []string `json:"missing,omitempty"`
 }
 
 // DeclareInfo serve alla registrazione a mano di un rilascio pianificato.
@@ -118,6 +121,17 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 	}
 	if ns.Who == nil {
 		ns.Who = []string{}
+	}
+	var start, rollback string
+	if err := tx.QueryRow(ctx, `select coalesce(fields->>'finestra_inizio', ''), coalesce(fields->>'strategia_rollback', '') from elements where id = $1`,
+		*ca.ElementID).Scan(&start, &rollback); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if start == "" {
+		ns.Missing = append(ns.Missing, "window")
+	}
+	if strings.TrimSpace(rollback) == "" {
+		ns.Missing = append(ns.Missing, "rollback")
 	}
 	return ns, nil
 }
@@ -224,7 +238,7 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, st)
+	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, deref(p.ApplicationID), st)
 	if err != nil {
 		return nil, err
 	}

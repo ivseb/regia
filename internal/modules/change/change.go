@@ -117,6 +117,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.OnTransition(s.onTransition)
 	eng.On(devsecops.EventChange, s.onNoted)
 	eng.On(devsecops.EventChangeInProduction, s.onInProduction)
+	eng.On(devsecops.EventChangePlanned, s.onPlanned)
 	raw, err := starters.ReadFile("starter/change_standard.json")
 	if err != nil {
 		panic(err)
