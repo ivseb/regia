@@ -166,6 +166,8 @@ export default {
   "knowledge.main.panel.toApproved": "passa alla v{version} approvata",
   "knowledge.main.panel.people": "Revisori e approvatori",
   "knowledge.main.panel.reviewers": "Revisori",
+  "knowledge.main.panel.firmano": "Firmano",
+  "knowledge.nonControllato.firmano": "Nel piano documentale firmano: {names}.",
   "knowledge.main.panel.approvers": "Approvatori",
   "knowledge.main.panel.tbd": "da indicare",
   "knowledge.main.panel.sentBack": "Rimandato in bozza",

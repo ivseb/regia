@@ -22,6 +22,7 @@ export default {
   "casa.cosaFare.q.persona": "Add a person or change what they can do",
   "casa.cosaFare.q.sostituisci": "Cover for someone who is away or leaving",
   "casa.cosaFare.q.sostituisci.h": "Open the person: at the bottom of the page, “When they are away”, choose who decides in their place and until when. For someone leaving the company use “Suspend” with the handover.",
+  "casa.cosaFare.q.sostituisci.k": "holiday vacation leave cover covering substitute deputy replace absent absence sick delegate handover leaving",
   "casa.cosaFare.q.avvisi": "Send an alert or take an action automatically",
   "casa.cosaFare.q.avvisi.h": "“When… then…” rules live in the process. Automations shows when they ran.",
   "casa.cosaFare.q.norma": "Decide which applications a regulation applies to",

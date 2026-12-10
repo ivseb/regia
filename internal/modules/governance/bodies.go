@@ -51,6 +51,7 @@ var Kinds = map[string]string{
 	"cab":                  "Change advisory board",
 	"cab_emergency":        "CAB ristretto",
 	"risk_committee":       "Comitato rischi",
+	"monitoring":           "Monitoraggio",
 	"other":                "Altro organo",
 }
 

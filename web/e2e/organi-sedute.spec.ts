@@ -14,8 +14,8 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   await page.getByRole("button", { name: "Nuovo organo" }).click();
   const nome = uniq("Comitato di prova");
   const form = page.locator("form", { has: page.getByLabel(/^Nome/) });
-  // Il tipo iniziale non è «Steering committee» scelto a caso.
-  await expect(form.getByLabel("Tipo")).not.toHaveAttribute("data-value", "steering");
+  // K22: il tipo iniziale è vuoto, da scegliere («Scegli il tipo»), né «Steering committee» né «Altro organo» già messo.
+  await expect(form.locator("#organo-tipo")).toContainText("Scegli il tipo");
   await expect(form.getByText("obbligatorio").first()).toBeVisible();
   await form.getByRole("button", { name: "Crea l'organo" }).click();
   await expect(form.getByRole("alert").filter({ hasText: "Scrivi il nome" })).toBeVisible();
@@ -27,6 +27,10 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   const campo = await page.locator("#organo-presidente").boundingBox();
   expect(Math.abs(err!.y - campo!.y)).toBeLessThan(120);
   await scegli(page.locator("#organo-presidente"), { index: 1 });
+  // Senza tipo il salvataggio lo chiede, sotto il campo.
+  await form.getByRole("button", { name: "Crea l'organo" }).click();
+  await expect(form.getByRole("alert").filter({ hasText: "Scegli il tipo" })).toBeVisible();
+  await scegli(page.locator("#organo-tipo"), "Altro organo");
   await form.getByRole("button", { name: "Crea l'organo" }).click();
   const riga = page.locator("li", { hasText: nome });
   await expect(riga.getByTestId("organo-dove")).toBeVisible();

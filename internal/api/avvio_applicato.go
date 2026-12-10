@@ -33,6 +33,8 @@ type avvioProcess struct {
 	Archived bool       `json:"archived"`
 	HasDraft bool       `json:"has_draft"`
 	Restored *time.Time `json:"restored_at"`
+	// Model: il modello che ha portato il processo, se il registro lo dice (A4); vuoto = non si sa, non si inventa.
+	Model string `json:"model"`
 }
 
 type avvioCatalog struct {
@@ -42,6 +44,8 @@ type avvioCatalog struct {
 	Unverified bool       `json:"unverified"`
 	VerifiedAt *time.Time `json:"verified_at"`
 	VerifiedBy *string    `json:"verified_by"`
+	// Model: il modello che ha portato il catalogo, se il registro lo dice (A4); vuoto = non si sa.
+	Model string `json:"model"`
 }
 
 type avvioAppliedModel struct {
@@ -159,6 +163,21 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		restored[k] = at
 	}
 	rr.Close()
+	// A4: da quale modello viene ogni processo, dove il registro lo sa. Le righe «ripristino» non dicono da dove viene.
+	carried := map[string]string{}
+	pr, err := tx.Query(ctx, `select key, model from avvio_applicazioni where kind = 'processo' and model not in ('ripristino', 'verifica')`)
+	if err != nil {
+		return nil, err
+	}
+	for pr.Next() {
+		var k, m string
+		if err := pr.Scan(&k, &m); err != nil {
+			pr.Close()
+			return nil, err
+		}
+		carried[k] = m
+	}
+	pr.Close()
 	for _, st := range cat.Starters {
 		info, err := s.eng.GetProcess(ctx, tx, actor, st.Key)
 		if errors.Is(err, engine.ErrNotFound) {
@@ -167,7 +186,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		if err != nil {
 			return nil, err
 		}
-		row := avvioProcess{Key: st.Key, Name: info.Name, Type: info.TypeKey, TypeName: info.TypeName, State: "modified", Archived: info.Archived, HasDraft: info.Draft != nil}
+		row := avvioProcess{Key: st.Key, Name: info.Name, Type: info.TypeKey, TypeName: info.TypeName, State: "modified", Archived: info.Archived, HasDraft: info.Draft != nil, Model: carried[st.Key]}
 		for _, v := range info.Versions {
 			if v.Status == "published" {
 				row.Version = v.Number
@@ -189,7 +208,8 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		out.Processes = append(out.Processes, row)
 	}
 
-	crows, err := tx.Query(ctx, `select f.key, f.name, f.starter, (a.verified_at is null), a.verified_at, vm.display_name
+	crows, err := tx.Query(ctx, `select f.key, f.name, f.starter, (a.verified_at is null), a.verified_at, vm.display_name,
+		       case when a.model in ('verifica', 'ripristino') then '' else coalesce(a.model, '') end
 		from frameworks f
 		left join avvio_applicazioni a on a.kind = 'catalogo' and a.key = f.key
 		left join members vm on vm.tenant_id = a.tenant_id and vm.id = a.verified_by

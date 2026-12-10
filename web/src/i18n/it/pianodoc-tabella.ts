@@ -4,6 +4,8 @@ import type { Source } from "../types";
 export default {
   "pianodoc.col.name": "Documento",
   "pianodoc.col.phase": "Fase",
+  "pianodoc.row.scrive": "Scrive:",
+  "pianodoc.row.firma": "Firma:",
   "pianodoc.col.author": "Autore",
   "pianodoc.col.approver": "Approvatore",
   "pianodoc.col.when": "Serve quando",

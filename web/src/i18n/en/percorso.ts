@@ -3,7 +3,17 @@ import type it from "../it/percorso";
 
 export default {
   "percorso.mappa": "See the process map",
-  "percorso.sistema": "Fix",
+  "percorso.fai.team_senza_membri": "Add people to the team",
+  "percorso.fai.team_senza_spazio": "Give the team a delivery space",
+  "percorso.fai.processo_non_pubblicato": "Publish the process",
+  "percorso.fai.processo_di_partenza": "Adapt the processes",
+  "percorso.fai.valutazione_team_senza_membri": "Add people to the reviewing team",
+  "percorso.fai.valutazione_senza_regola": "Have a process open the review",
+  "percorso.fai.regola_valutazione_mancante": "Fix the rule in the process",
+  "percorso.fai.approvazione_senza_politica": "Choose who approves",
+  "percorso.fai.spazio_senza_responsabile": "Give the space an owner",
+  "percorso.fai.spazio_team_senza_referente": "Choose the team's contact",
+  "percorso.fai.ruoli_scoperti": "Give a role to someone who can do them",
   "percorso.inizia": "Start here",
   "percorso.issue.team_senza_membri": { one: "{count} team with no members", other: "{count} teams with no members" },
   "percorso.issue.ruoli_scoperti": { one: "{count} action nobody but you can do", other: "{count} actions nobody but you can do" },

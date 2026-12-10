@@ -3,7 +3,17 @@ import type { Source } from "../types";
 
 export default {
   "percorso.mappa": "Vedi la mappa dei processi",
-  "percorso.sistema": "Sistema",
+  "percorso.fai.team_senza_membri": "Aggiungi le persone al team",
+  "percorso.fai.team_senza_spazio": "Dai uno spazio di consegna al team",
+  "percorso.fai.processo_non_pubblicato": "Pubblica il processo",
+  "percorso.fai.processo_di_partenza": "Adatta i processi",
+  "percorso.fai.valutazione_team_senza_membri": "Aggiungi le persone al team valutatore",
+  "percorso.fai.valutazione_senza_regola": "Fai aprire la valutazione da un processo",
+  "percorso.fai.regola_valutazione_mancante": "Correggi la regola nel processo",
+  "percorso.fai.approvazione_senza_politica": "Scegli chi approva",
+  "percorso.fai.spazio_senza_responsabile": "Dai un responsabile allo spazio",
+  "percorso.fai.spazio_team_senza_referente": "Scegli il referente del team",
+  "percorso.fai.ruoli_scoperti": "Dai un ruolo a chi può farle",
   "percorso.inizia": "Inizia da qui",
   "percorso.issue.team_senza_membri": { one: "{count} team senza membri", other: "{count} team senza membri" },
   "percorso.issue.ruoli_scoperti": { one: "{count} azione che nessuno, a parte te, può fare", other: "{count} azioni che nessuno, a parte te, può fare" },

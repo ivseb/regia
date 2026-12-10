@@ -39,8 +39,10 @@ export type AppliedProcess = {
   archived: boolean;
   has_draft: boolean;
   restored_at: string | null;
+  /** Il modello che l'ha portato, se il registro lo sa; vuoto = non si sa. */
+  model: string;
 };
-export type AppliedCatalog = { key: string; name: string; starter: string; unverified: boolean; verified_at: string | null; verified_by: string | null };
+export type AppliedCatalog = { key: string; name: string; starter: string; unverified: boolean; verified_at: string | null; verified_by: string | null; model: string };
 export type Applied = {
   models: { key: string; applied_at: string; applied_by: string | null }[];
   processes: AppliedProcess[];

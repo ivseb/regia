@@ -86,6 +86,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Starter(raw)
 	eng.OnTransition(s.afterTransition)
 	eng.Facts(TypePage, s.facts)
+	// K7: le regole speciali di «Chi approva» dei documenti possono guardare il nome del documento.
+	eng.DescribeFacts(TypePage, engine.FactInfo{Key: "titolo", Name: "Nome del documento", Kind: "text", Example: "Analisi tecnica"})
 	if ap != nil {
 		ap.SeparateRequester(ApprovalSubject)
 		// K9: su un documento non c'è «Persone e ruoli»; revisore e approvatore si scelgono in «Documento controllato».

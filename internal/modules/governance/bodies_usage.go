@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/platform/rbac"
 )
 
@@ -19,7 +20,9 @@ type BodyUse struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`  // tipo di elemento, vuoto = tutti
 	Stage    string `json:"stage"` // fase in cui si applica
-	ByKind   bool   `json:"by_kind"`
+	// Area: dove si applica la regola (documenti controllati, cancelli di fase, deroghe…), come in «Chi approva».
+	Area   string `json:"area"`
+	ByKind bool   `json:"by_kind"`
 	// Ambiguous: la regola nomina il tipo e di quel tipo ci sono più organi attivi: decide il primo in ordine di nome.
 	Ambiguous bool `json:"ambiguous"`
 }
@@ -48,7 +51,7 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		return nil, err
 	}
 	out := &BodyUsage{Policies: []BodyUse{}}
-	rows, err := tx.Query(ctx, `select p.id::text, p.name, coalesce(t.name, ''), p.stage,
+	rows, err := tx.Query(ctx, `select p.id::text, p.name, coalesce(t.name, ''), p.stage, coalesce(t.key, ''),
 			not jsonb_path_exists(p.rules, '$[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
 		from approval_policies p left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
 		where p.active and (
@@ -60,10 +63,12 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	}
 	for rows.Next() {
 		var u BodyUse
-		if err := rows.Scan(&u.PolicyID, &u.Name, &u.Type, &u.Stage, &u.ByKind); err != nil {
+		var typeKey string
+		if err := rows.Scan(&u.PolicyID, &u.Name, &u.Type, &u.Stage, &typeKey, &u.ByKind); err != nil {
 			rows.Close()
 			return nil, err
 		}
+		u.Area = approval.AreaOf(u.Stage, typeKey)
 		u.Ambiguous = u.ByKind && n > 1
 		out.Policies = append(out.Policies, u)
 	}

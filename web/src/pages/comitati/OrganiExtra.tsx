@@ -9,6 +9,15 @@ import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { dayOf } from "../agenda/parti";
 import { Chip } from "../DaFareParti";
+import type { Key } from "../../i18n/core";
+
+/** A9: dove si applica la regola, come lo dice «Chi approva» (documenti controllati, cancelli di fase, deroghe…). */
+function doveSiApplica(t: ReturnType<typeof useT>, p: { area: string; stage: string }): string {
+  if (p.area === "process") return t("chi.approva.area.processNone", { phase: p.stage });
+  if (p.area === "kb_document") return t("chi.approva.area.kb_document", { phase: p.stage });
+  if (p.area === "other") return p.stage.replace(/^@/, "");
+  return t(`chi.approva.area.${p.area}` as Key);
+}
 
 /** «assente fino al 20 dic»: chi ha un ruolo nell'organo e adesso è assente. Il sostituto decide le approvazioni, non presiede e non vota. */
 export function Assenza({ away, role }: { away?: BodyAway; role: "chair" | "secretary" | "member" }) {
@@ -51,7 +60,7 @@ export function DoveInterviene({ body }: { body: GovBody }) {
           {u.policies.map((p) => (
             <li key={p.policy_id} className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{p.name}</span>
-              <span className="text-muted">{[p.type, p.stage].filter(Boolean).join(" · ")}</span>
+              <span className="text-muted">{[p.area === "process" ? p.type : "", doveSiApplica(t, p)].filter(Boolean).join(" · ")}</span>
               {p.by_kind && <Chip>{t("organi.dove.perTipo")}</Chip>}
               {p.ambiguous && <Chip tone="flag">{t("organi.dove.ambiguo")}</Chip>}
             </li>

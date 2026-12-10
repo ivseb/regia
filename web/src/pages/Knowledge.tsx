@@ -1439,16 +1439,17 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
           </span>
         )}
       </div>
-      <details className="text-[13px]">
-        <summary className="cursor-pointer py-1 text-[12.5px] text-muted">{t("knowledge.main.panel.people")}</summary>
-        <dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-y-1 pt-1">
+      {/* K2: chi firma e perché, sempre in vista: i nomi, la regola che li decide e (a chi può) il collegamento. */}
+      <div className="flex flex-col gap-1 text-[13px]" data-testid="chi-firma-e-perche">
+        <dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-y-1">
           <dt className="text-muted">{t("knowledge.main.panel.reviewers")}</dt>
           <dd className="m-0">{d.reviewers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
-          <dt className="text-muted">{t("knowledge.main.panel.approvers")}</dt>
-          <dd className="m-0">{d.approvers.map((r) => r.name).join(", ") || <span className="text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
+          <dt className="text-muted">{t("knowledge.main.panel.firmano")}</dt>
+          <dd className="m-0 font-semibold">{d.approvers.map((r) => r.name).join(", ") || <span className="font-normal text-muted">{t("knowledge.main.panel.tbd")}</span>}</dd>
         </dl>
         <ChiFirmaDaDove pageKey={p.key} />
-      </details>
+        <ComeSiFirma />
+      </div>
       {active && <ApprovalSteps steps={active.steps} onDone={refresh} />}
       {/* Chi aspetta le firme: da quando, entro quando, sollecito, scala e ritira (L9). */}
       {active && <FirmaInAttesa request={active as ApprovalRequestMore} onDone={refresh} />}
@@ -1871,6 +1872,10 @@ function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: ()
       <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
         <span className="label">{t(completo ? "knowledge.nonControllato.completo.titolo" : "ondata2.b.doc.bozza.titolo")}</span>
         <span className="text-muted">{t(completo ? "knowledge.nonControllato.completo.testo" : "ondata2.b.doc.bozza.testo")}</span>
+        {/* K2: se il piano documentale indica già chi firma, lo si dice prima di controllare il documento. */}
+        {doc.data?.project && doc.data.approvers.length > 0 && (
+          <span className="text-muted" data-testid="non-controllato-firmano">{t("knowledge.nonControllato.firmano", { names: doc.data.approvers.join(", ") })}</span>
+        )}
       </span>
       <button type="button" className="btn" onClick={onControl}>
         {t("ondata2.b.doc.bozza.azione")}

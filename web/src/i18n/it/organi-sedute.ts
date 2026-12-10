@@ -39,6 +39,8 @@ export default {
 
   // Campi obbligatori del nuovo organo
   "organi.form.obbligatorio": "obbligatorio",
+  "organi.form.tipoScegli": "Scegli il tipo",
+  "organi.form.tipoManca": "Scegli il tipo dell'organo: se nessuno va bene, «Altro organo».",
   "organi.form.nomeManca": "Scrivi il nome dell'organo.",
   "organi.form.presidenteManca": "Scegli il presidente: ogni organo ne ha uno.",
 

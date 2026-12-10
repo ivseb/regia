@@ -265,7 +265,7 @@ function MonthGrid({ month, items }: { month: Date; items: MeetingSummary[] }) {
                 className={`mt-1 block truncate border-l-2 pl-1 text-[11.5px] no-underline hover:underline ${
                   m.status === "cancelled" ? "border-muted text-muted line-through" : "border-accent text-fg"
                 }`}
-                title={`${m.title} · ${t(MEETING_STATUS[m.status])}`}
+                title={`${m.title.trim() || m.body} · ${t(MEETING_STATUS[m.status])}`}
               >
                 <span className="font-mono tabular">{dayTime(m.scheduled_at).split(" · ")[1]}</span> {m.body}
               </Link>
@@ -287,7 +287,8 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
           <Link to="/governance/sedute/$id" params={{ id: m.id }} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-fg no-underline hover:bg-sel/50">
             <span className="w-36 shrink-0 font-mono text-[12.5px] tabular">{dayTime(m.scheduled_at)}</span>
             <span className="min-w-0 flex-1">
-              <span className="font-semibold">{m.title}</span> <span className="text-[12px] text-muted">{m.body}</span>
+              {/* A8: una seduta senza titolo si chiama come il suo organo (la data sta già accanto). */}
+              <span className="font-semibold">{m.title.trim() || m.body}</span> {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}
             </span>
             <span className="font-mono text-[12px] text-muted tabular">
               {t("lavoro.governance.decidedCount", { decided: m.decided, total: m.items })}
@@ -383,9 +384,10 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
   const kinds = catalog?.kinds ?? {};
   const [groups, setGroups] = useState<Record<string, boolean>>(() => Object.fromEntries((body?.groups ?? []).map((g) => [g.group_id, g.voting])));
   const [name, setName] = useState(body?.name ?? "");
-  // Il tipo si sceglie: senza una scelta l'organo è «Altro organo», non un tipo a caso.
-  const [kind, setKind] = useState(body?.kind ?? "other");
-  const [missing, setMissing] = useState<"name" | "chair" | null>(null);
+  // K22: il tipo di un organo nuovo parte vuoto e si sceglie (salvare lo chiede): «Altro organo» è un tipo come gli altri,
+  // non il valore che resta quando nessuno ha guardato il campo.
+  const [kind, setKind] = useState(body?.kind ?? "");
+  const [missing, setMissing] = useState<"name" | "chair" | "kind" | null>(null);
   const [chair, setChair] = useState(body?.chair_id ?? "");
   const [secretary, setSecretary] = useState(body?.secretary_id ?? "");
   const [quorum, setQuorum] = useState(body?.quorum != null ? String(body.quorum) : "");
@@ -429,10 +431,10 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
       onSubmit={(e) => {
         e.preventDefault();
         // L'errore sta sotto il campo (non nel fumetto del browser, che compare lontano dal pulsante).
-        const manca = !name.trim() ? "name" : !chair ? "chair" : null;
+        const manca = !name.trim() ? "name" : !chair ? "chair" : !kind ? "kind" : null;
         setMissing(manca);
         if (manca) {
-          document.getElementById(manca === "name" ? "organo-nome" : "organo-presidente")?.focus();
+          document.getElementById(manca === "name" ? "organo-nome" : manca === "chair" ? "organo-presidente" : "organo-tipo")?.focus();
           return;
         }
         save.mutate();
@@ -459,15 +461,30 @@ function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: string)
           )}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("lavoro.governance.body.type")}</span>
-          <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <span className="label">
+            {t("lavoro.governance.body.type")} <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+          </span>
+          <Select
+            id="organo-tipo"
+            className="field"
+            value={kind}
+            aria-invalid={missing === "kind" || undefined}
+            aria-describedby={missing === "kind" ? "organo-tipo-err" : undefined}
+            onChange={(e) => (setKind(e.target.value), setMissing(null))}
+          >
+            <option value="">{t("organi.form.tipoScegli")}</option>
             {Object.entries(kinds).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
-            {!kinds[kind] && <option value={kind}>{kind}</option>}
+            {kind && !kinds[kind] && <option value={kind}>{kind}</option>}
           </Select>
+          {missing === "kind" && (
+            <span id="organo-tipo-err" role="alert" className="text-[12.5px] text-danger">
+              {t("organi.form.tipoManca")}
+            </span>
+          )}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.body.quorum")}</span>
@@ -658,7 +675,7 @@ export function MeetingPage({ id }: { id: string }) {
     <>
       <PageHeader
         path={t("lavoro.governance.meetingPath", { body: m.body.toLowerCase() })}
-        title={m.title}
+        title={m.title.trim() || `${m.body} · ${dayTime(m.scheduled_at).split(" · ")[0]}`}
         actions={<SedutaAzioni m={m} mode={mode} setMode={setMode} convene={() => status.mutate("convened")} pending={status.isPending} />}
       />
       <div className="flex flex-col gap-1.5 px-4 md:px-7">

@@ -68,7 +68,7 @@ function Templates() {
                 {x.system && <span className="ml-2 text-[11.5px] font-normal text-muted">{t("pianodoc.tpl.system")}</span>}
                 {x.archived && <span className="ml-2 text-[11.5px] font-normal text-muted">{t("pianodoc.tpl.archived")}</span>}
               </span>
-              <span className="font-mono text-[11.5px] text-muted">{x.key}</span>
+              {/* K29: la chiave tecnica non si mostra nell'elenco: si legge il nome e le fasi. */}
               <span className="text-[12.5px] text-muted">{x.phases.map((p) => p.name + (p.gate ? " ◆" : "")).join(" → ")}</span>
               {x.system && (
                 <details className="mt-1">

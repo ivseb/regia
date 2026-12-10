@@ -190,22 +190,28 @@ func hasPhase(phases []string, name string) (string, bool) {
 	return "", false
 }
 
+// AreaOf dice a che area di «Chi approva» appartiene una politica, dalla fase e dalla chiave del tipo (vuota = tutti i tipi).
+// Serve anche a chi elenca le regole fuori da «Chi approva», per nominarle come lì.
+func AreaOf(stage, typeKey string) string {
+	switch {
+	case strings.HasPrefix(stage, "@"):
+		if a, ok := stageAreas[stage]; ok {
+			return a
+		}
+		return AreaOther
+	case typeKey == projectTypeKey && projectStages[stage] != "":
+		return projectStages[stage]
+	case typeKey == pageTypeKey:
+		return AreaKBDocument
+	default:
+		return AreaProcess
+	}
+}
+
 // classify completa area, processi, soglie e permessi della politica.
 func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Actor, scope *engine.ConfigScope) {
 	p.Processes = []PolicyProcess{}
-	switch {
-	case strings.HasPrefix(p.Stage, "@"):
-		p.Area = AreaOther
-		if a, ok := stageAreas[p.Stage]; ok {
-			p.Area = a
-		}
-	case p.Type == projectTypeKey && projectStages[p.Stage] != "":
-		p.Area = projectStages[p.Stage]
-	case p.Type == pageTypeKey:
-		p.Area = AreaKBDocument
-	default:
-		p.Area = AreaProcess
-	}
+	p.Area = AreaOf(p.Stage, p.Type)
 	if p.Area == AreaProcess || p.Area == AreaKBDocument {
 		p.HasOutcomes = true
 		for _, pr := range procs {

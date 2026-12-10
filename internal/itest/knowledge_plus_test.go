@@ -234,6 +234,34 @@ func TestKnowledgePlus(t *testing.T) {
 	if n := fact(); n != 1 {
 		t.Fatalf("letture_mancanti = %v", n)
 	}
+	// K7: il nome del documento è un dato delle condizioni, offerto da «Chi approva» e valutato sul documento.
+	if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		all := engine.Actor{Permissions: []string{"*"}}
+		el, err := eng.Get(ctx, tx, all, key)
+		if err != nil {
+			return err
+		}
+		f, err := eng.ElementFacts(ctx, tx, el)
+		if err != nil {
+			return err
+		}
+		if got := f["titolo"]; len(got) != 1 || got[0] != el.Title {
+			t.Fatalf("fatto titolo = %v, atteso %q", got, el.Title)
+		}
+		offered, _, err := eng.TypeFacts(ctx, tx, all, "page")
+		if err != nil {
+			return err
+		}
+		for _, o := range offered {
+			if o.Key == "titolo" && o.Name == "Nome del documento" {
+				return nil
+			}
+		}
+		t.Fatalf("«Nome del documento» non è tra i dati offerti per i documenti: %v", offered)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	// Sollecito manuale: parte una volta, poi bisogna aspettare.
 	autore.do("POST", "/api/v1/kb/readings/"+cID+"/remind", nil, http.StatusOK)
 	autore.do("POST", "/api/v1/kb/readings/"+cID+"/remind", nil, http.StatusUnprocessableEntity)

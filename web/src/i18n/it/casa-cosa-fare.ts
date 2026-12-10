@@ -23,6 +23,7 @@ export default {
   "casa.cosaFare.q.persona": "Aggiungere una persona o cambiare che cosa può fare",
   "casa.cosaFare.q.sostituisci": "Sostituire chi è assente o se ne va",
   "casa.cosaFare.q.sostituisci.h": "Apri la persona: in fondo alla scheda, «Quando è assente», scegli chi decide al posto suo e fino a quando. Per chi lascia l'azienda usa «Sospendi» con il passaggio di consegne.",
+  "casa.cosaFare.q.sostituisci.k": "ferie sostituto sostituti sostituire sostituzione sostituisce assente assenza assenze malattia delega delegare consegne passaggio se ne va lascia lascio licenziamento",
   "casa.cosaFare.q.avvisi": "Mandare un avviso o fare un'azione in automatico",
   "casa.cosaFare.q.avvisi.h": "Le regole «Quando… allora…» stanno nel processo. In Automazioni vedi quando sono partite.",
   "casa.cosaFare.q.norma": "Decidere a quali applicazioni vale una norma",

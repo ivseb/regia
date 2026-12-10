@@ -165,6 +165,8 @@ export default {
   "knowledge.main.panel.toApproved": "switch to approved v{version}",
   "knowledge.main.panel.people": "Reviewers and approvers",
   "knowledge.main.panel.reviewers": "Reviewers",
+  "knowledge.main.panel.firmano": "Sign off",
+  "knowledge.nonControllato.firmano": "In the document plan, these people sign off: {names}.",
   "knowledge.main.panel.approvers": "Approvers",
   "knowledge.main.panel.tbd": "to be assigned",
   "knowledge.main.panel.sentBack": "Sent back to draft",

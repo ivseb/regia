@@ -980,7 +980,7 @@ export type BodyMerge = {
   chair_instead?: string;
   applied: boolean;
 };
-export type BodyUse = { policy_id: string; name: string; type: string; stage: string; by_kind: boolean; ambiguous: boolean };
+export type BodyUse = { policy_id: string; name: string; type: string; stage: string; area: string; by_kind: boolean; ambiguous: boolean };
 export type BodyUsage = { policies: BodyUse[]; open_steps: number };
 export type BodyInput = {
   name: string;

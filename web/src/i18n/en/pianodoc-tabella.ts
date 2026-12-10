@@ -5,6 +5,8 @@ import type it from "../it/pianodoc-tabella";
 export default {
   "pianodoc.col.name": "Document",
   "pianodoc.col.phase": "Stage",
+  "pianodoc.row.scrive": "Writes:",
+  "pianodoc.row.firma": "Signs:",
   "pianodoc.col.author": "Author",
   "pianodoc.col.approver": "Approver",
   "pianodoc.col.when": "Needed when",

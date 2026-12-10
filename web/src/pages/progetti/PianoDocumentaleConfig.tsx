@@ -213,23 +213,32 @@ function PlanForm() {
                 const isOpen = open === i;
                 return (
                   <Fragment key={i}>
-                    <tr className={`flex flex-col gap-1 border-b border-hair py-2 md:table-row ${r.archived ? "text-muted" : ""}`} data-testid="pianodoc-row" data-open={isOpen}>
-                      <th scope="row" className="block text-left align-top font-semibold md:table-cell md:py-2 md:pr-3">
+                    {/* K39: a schermo stretto la riga chiusa sono tre righe (nome e fase, chi scrive, chi firma) e un solo
+                        pulsante; condizione e spostamenti si vedono aprendo la riga. */}
+                    <tr className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 border-b border-hair py-1.5 md:table-row ${r.archived ? "text-muted" : ""}`} data-testid="pianodoc-row" data-open={isOpen}>
+                      <th scope="row" className="col-start-1 block text-left align-top font-semibold md:table-cell md:py-2 md:pr-3">
                         {nm}
+                        {r.phase && <span className="ml-2 text-[12px] font-normal text-muted md:hidden">· {r.phase}</span>}
                         {r.archived && <span className="ml-2 text-[12px] font-normal text-muted">{t("pianodoc.row.archivedTag")}</span>}
                       </th>
-                      <td className="block align-top md:table-cell md:py-2 md:pr-3">{r.phase || <span className="text-muted">—</span>}</td>
-                      <td className="block align-top md:table-cell md:py-2 md:pr-3">{who(r.author_role, r.author_group) || <span className="text-muted">—</span>}</td>
-                      <td className="block align-top md:table-cell md:py-2 md:pr-3" data-testid="pianodoc-firmano">{who(r.approver_role, r.approver_group) || <span className="text-muted">{t("pianodoc.row.noApprover")}</span>}</td>
-                      <td className="block min-w-0 align-top md:table-cell md:py-2 md:pr-3">{when(r.condition)}</td>
-                      <td className="block align-top md:table-cell md:py-1.5">
+                      <td className="hidden align-top md:table-cell md:py-2 md:pr-3">{r.phase || <span className="text-muted">—</span>}</td>
+                      <td className="col-start-1 block align-top text-[12.5px] md:table-cell md:py-2 md:pr-3 md:text-[13px]">
+                        <span className="text-muted md:hidden">{t("pianodoc.row.scrive")} </span>
+                        {who(r.author_role, r.author_group) || <span className="text-muted">—</span>}
+                      </td>
+                      <td className="col-start-1 block align-top text-[12.5px] md:table-cell md:py-2 md:pr-3 md:text-[13px]" data-testid="pianodoc-firmano">
+                        <span className="text-muted md:hidden">{t("pianodoc.row.firma")} </span>
+                        {who(r.approver_role, r.approver_group) || <span className="text-muted">{t("pianodoc.row.noApprover")}</span>}
+                      </td>
+                      <td className="hidden min-w-0 align-top md:table-cell md:py-2 md:pr-3">{when(r.condition)}</td>
+                      <td className="col-start-2 row-span-3 row-start-1 block self-start align-top md:table-cell md:py-1.5">
                         <span className="flex flex-nowrap items-center gap-1">
                           <button type="button" className="btn touch-44" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
                             {isOpen ? t("pianodoc.row.close") : ro ? t("pianodoc.row.view") : t("pianodoc.row.edit")}
                             <span className="sr-only"> {nm}</span>
                           </button>
                           {!ro && (
-                            <>
+                            <span className={`${isOpen ? "flex" : "hidden md:flex"} items-center gap-1`}>
                               <button type="button" className="btn btn-quiet touch-44" disabled={filtered || i === 0} aria-label={t("pianodoc.row.up", { name: nm })} onClick={() => move(i, -1)}>↑</button>
                               <button type="button" className="btn btn-quiet touch-44" disabled={filtered || i === pkg.rows.length - 1} aria-label={t("pianodoc.row.down", { name: nm })} onClick={() => move(i, 1)}>↓</button>
                               <button
@@ -243,7 +252,7 @@ function PlanForm() {
                               >
                                 ×
                               </button>
-                            </>
+                            </span>
                           )}
                         </span>
                       </td>

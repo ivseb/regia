@@ -153,7 +153,7 @@ export function configEntries(me: Me | undefined | null): ConfigEntry[] {
   }));
 }
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
  * Voci che corrispondono a tutte le parole cercate (accenti e maiuscole ignorati) in titolo,

@@ -107,7 +107,7 @@ test("«Inizia da qui»: i team senza referente portano alla pagina dei team, do
   await page.goto("/configurazione/avvio");
   const riga = page.getByTestId("percorso-incoerenza-spazio_team_senza_referente");
   await expect(riga).toContainText(/senza referente/);
-  await riga.locator("xpath=..").getByRole("link", { name: "Sistema" }).click();
+  await riga.locator("xpath=..").getByRole("link", { name: "Scegli il referente del team" }).click();
   await expect(page).toHaveURL(/\/tempo\/team/);
   const selettore = page.getByTestId(`team-referente-${t.id}`);
   await expect(selettore).toBeVisible();

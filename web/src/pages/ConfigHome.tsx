@@ -6,7 +6,7 @@ import { PageHeader } from "../shell";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/indice";
-import { cosaFare } from "../casa/domande";
+import { cercaDomande, cosaFare } from "../casa/domande";
 import { MyAreas } from "./ResponsabiliUi";
 import { ContenutiRisultati, useContenuti } from "./ConfigContenuti";
 
@@ -39,6 +39,7 @@ export function ConfigHome() {
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
   const shown = useMemo(() => searchEntries(all, q), [all, q]);
   const domande = useMemo(() => cosaFare(me.data), [me.data, t]);
+  const trovate = useMemo(() => cercaDomande(domande, q), [domande, q]);
   const dentro = useContenuti(q);
   const stretto = useStretto();
   const [altre, setAltre] = useState(false);
@@ -109,7 +110,22 @@ export function ConfigHome() {
           <span className="label">{t("casa.indice.search")}</span>
           <input type="search" className="field" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
         </label>
-        {shown.length === 0 && dentro.hits.length === 0 && !dentro.loading && <p className="m-0 text-muted" role="status">{dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}</p>}
+        {trovate.length > 0 && (
+          <section className="flex max-w-3xl flex-col" aria-labelledby="cosa-fare-trovate" data-testid="cosa-fare-trovate">
+            <h2 id="cosa-fare-trovate" className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
+            <ul className="m-0 list-none p-0">
+              {trovate.map((d) => (
+                <li key={d.id} className="border-b border-hair" data-testid={`domanda-trovata-${d.id}`}>
+                  <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
+                    <span className="font-semibold">{d.text}</span>
+                    {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {shown.length === 0 && trovate.length === 0 && dentro.hits.length === 0 && !dentro.loading && <p className="m-0 text-muted" role="status">{dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}</p>}
         <ContenutiRisultati hits={dentro.hits} entries={all} />
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2">
         {GOALS.filter((g) => shown.some((e) => e.goal === g)).map((g, pos) => {

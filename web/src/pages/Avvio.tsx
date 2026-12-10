@@ -254,7 +254,7 @@ function OraFaiQuesto({ percorso }: { percorso?: Percorso }) {
               <span className="inline-flex flex-wrap items-center gap-x-3">
                 <span data-testid={`percorso-incoerenza-${is.code}`}>{t(`percorso.issue.${is.code}` as Key, { count: is.count })}</span>
                 <Link to={to.to as never} search={to.search as never} className="touch-44 inline-flex items-center font-semibold text-accent underline">
-                  {t("percorso.sistema")}
+                  {t(`percorso.fai.${is.code}` as Key)}
                 </Link>
               </span>
             </li>
@@ -586,6 +586,7 @@ function AppliedTab() {
               <span className="min-w-0 flex-1 basis-56">
                 <span className="font-semibold">{p.name}</span>
                 <span className="text-[12.5px] text-muted"> · {p.type_name} · {t("configurazione.avvio.versione", { n: p.version })}</span>
+                {p.model && (MODEL_KEYS as string[]).includes(p.model) && <span className="text-[12.5px] text-muted"> · {t("configurazione.avvio.portatoDal", { name: t(`configurazione.avvio.modello.${p.model}.nome` as Key) })}</span>}
               </span>
               <span className={`font-mono text-[11.5px] ${p.state === "modified" ? "font-semibold text-danger" : "text-muted"}`}>
                 {t(`configurazione.avvio.processo.${p.state}` as Key)}
@@ -607,7 +608,10 @@ function AppliedTab() {
         {a.catalogs.length === 0 && <p className="m-0 text-muted">{t("configurazione.avvio.applicato.nessunCatalogo")}</p>}
         {a.catalogs.map((c) => (
           <div key={c.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2.5" data-testid={`catalogo-${c.key}`} data-unverified={c.unverified ? "true" : "false"}>
-            <span className="min-w-0 flex-1 basis-56 font-semibold">{c.name}</span>
+            <span className="min-w-0 flex-1 basis-56">
+              <span className="font-semibold">{c.name}</span>
+              {c.model && (MODEL_KEYS as string[]).includes(c.model) && <span className="text-[12.5px] text-muted"> · {t("configurazione.avvio.portatoDal", { name: t(`configurazione.avvio.modello.${c.model}.nome` as Key) })}</span>}
+            </span>
             {c.unverified ? (
               <>
                 <span className="border border-danger px-1.5 font-mono text-[11.5px] text-danger">{t("configurazione.avvio.daVerificare")}</span>

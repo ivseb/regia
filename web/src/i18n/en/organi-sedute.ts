@@ -33,6 +33,8 @@ export default {
   "organi.pubblica.saltate": { one: "{count} holiday date skipped.", other: "{count} holiday dates skipped." },
 
   "organi.form.obbligatorio": "required",
+  "organi.form.tipoScegli": "Choose the type",
+  "organi.form.tipoManca": "Choose the body's type: if none fits, “Other body”.",
   "organi.form.nomeManca": "Write the name of the board.",
   "organi.form.presidenteManca": "Choose the chair: every board has one.",
 

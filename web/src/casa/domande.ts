@@ -7,7 +7,7 @@
 import type { Me } from "../api";
 import { tr, type Key } from "../i18n/core";
 import { pathVisible } from "../modules";
-import { hasAnyPerm } from "./indice";
+import { hasAnyPerm, norm } from "./indice";
 import { managesAny, type ConfigArea } from "../responsabiliModel";
 
 type Def = {
@@ -16,6 +16,8 @@ type Def = {
   text: Key;
   /** Una riga che spiega dove si fa, quando il link da solo non basta. */
   hint?: Key;
+  /** Parole con cui la si cerca (K16: «ferie», «sostituto»…), oltre a quelle del testo. */
+  keys?: Key;
   to: string;
   search?: Record<string, string>;
   /** Ancora nella pagina di arrivo (per esempio un gruppo dell'indice). */
@@ -40,7 +42,7 @@ const DEFS: Def[] = [
   { id: "comitato", text: "casa.cosaFare.q.comitato", to: "/governance", perms: ["portfolio.admin"] },
   { id: "calendario", text: "casa.cosaFare.q.calendario", hint: "casa.cosaFare.q.calendario.h", to: "/configurazione/calendari", perms: ["tenant.admin", "finance.write"] },
   { id: "persona", text: "casa.cosaFare.q.persona", to: "/configurazione/persone", perms: ["tenant.admin"] },
-  { id: "sostituisci", text: "casa.cosaFare.q.sostituisci", hint: "casa.cosaFare.q.sostituisci.h", to: "/configurazione/persone", perms: ["tenant.admin"] },
+  { id: "sostituisci", text: "casa.cosaFare.q.sostituisci", hint: "casa.cosaFare.q.sostituisci.h", keys: "casa.cosaFare.q.sostituisci.k", to: "/configurazione/persone", perms: ["tenant.admin"] },
   { id: "avvisi", text: "casa.cosaFare.q.avvisi", hint: "casa.cosaFare.q.avvisi.h", to: "/processi", perms: ["process.admin"] },
   { id: "avvisiOrg", text: "casa.cosaFare.q.avvisiOrg", hint: "casa.cosaFare.q.avvisiOrg.h", to: "/configurazione/avvisi", perms: ["process.admin"], areas: ["processes"] },
   { id: "rilascio", text: "casa.cosaFare.q.rilascio", to: "/configurazione/gate", perms: ["devsecops.admin", "tenant.admin"] },
@@ -60,6 +62,7 @@ export type Domanda = {
   id: string;
   text: string;
   hint?: string;
+  keywords?: string;
   to: string;
   search?: Record<string, string>;
   hash?: string;
@@ -71,8 +74,20 @@ export function cosaFare(me: Me | undefined | null): Domanda[] {
     id: d.id,
     text: tr(d.text),
     hint: d.hint ? tr(d.hint) : undefined,
+    keywords: d.keys ? tr(d.keys) : undefined,
     to: d.to,
     search: d.search,
     hash: d.hash,
   }));
+}
+
+/** Le domande che corrispondono a tutte le parole cercate (accenti e maiuscole ignorati): chi cerca «ferie» trova
+ * «Sostituire chi è assente o se ne va», non solo la pagina delle persone. */
+export function cercaDomande(domande: Domanda[], query: string): Domanda[] {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return domande.filter((d) => {
+    const hay = norm(`${d.text} ${d.hint ?? ""} ${d.keywords ?? ""}`);
+    return words.every((w) => hay.includes(w));
+  });
 }
