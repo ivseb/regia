@@ -4,6 +4,7 @@ import type it from "../it/configurazione-registro-valutazioni";
 export default {
   "configurazione.audit.action.review.open": "Review opened",
   "configurazione.audit.action.review.decide": "Review decided",
+  "configurazione.audit.action.review.not_needed": "Review no longer needed (process variant changed)",
   "configurazione.audit.action.review_config.import": "Review configuration imported",
   "configurazione.audit.action.review_team.create": "Review team created",
   "configurazione.audit.action.review_team.update": "Review team changed",

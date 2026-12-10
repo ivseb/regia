@@ -6,6 +6,7 @@ import type { Source } from "../types";
 export default {
   "configurazione.audit.action.review.open": "Valutazione aperta",
   "configurazione.audit.action.review.decide": "Valutazione decisa",
+  "configurazione.audit.action.review.not_needed": "Valutazione non più necessaria (cambio di variante)",
   "configurazione.audit.action.review_config.import": "Configurazione delle valutazioni importata",
   "configurazione.audit.action.review_team.create": "Team valutatore creato",
   "configurazione.audit.action.review_team.update": "Team valutatore modificato",
