@@ -3,10 +3,12 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "./fixtures";
 
+// Ogni spec che invia settimane della stessa persona ha la sua fascia di 300 settimane (questa: 330-629 fa),
+// così due spec in parallelo non prendono la stessa settimana.
 /** Lunedì di una settimana passata scelta a caso (i test girano in parallelo sullo stesso server). */
 function pastWeek() {
   const d = new Date();
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * (30 + Math.floor(Math.random() * 300)));
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * (330 + Math.floor(Math.random() * 300)));
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
