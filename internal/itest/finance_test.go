@@ -202,6 +202,16 @@ func TestFinance(t *testing.T) {
 		_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id)
 			select app_tenant(), e.id, r.id, $2 from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			join stakeholder_roles r on r.tenant_id = e.tenant_id and r.key = 'pmo' where e.ref = $1`, reqA, pmo.member)
+		if err != nil {
+			return err
+		}
+		// Con «devono firmare tutti» il passo aspetta ogni titolare del ruolo: qui anche il gruppo PMO, che
+		// firma con uno dei suoi membri. La persona PMO ne fa parte, così una firma vale per entrambi.
+		_, err = tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
+			select app_tenant(), sh.group_id, $2 from stakeholders sh
+			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id
+			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'pmo'
+			where e.ref = $1 and sh.group_id is not null on conflict do nothing`, reqA, pmo.member)
 		return err
 	}); err != nil {
 		t.Fatal(err)

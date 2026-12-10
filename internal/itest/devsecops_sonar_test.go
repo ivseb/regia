@@ -209,7 +209,7 @@ func TestSonarConnector(t *testing.T) {
 		return g, msgs
 	}
 	if g, m := gate("ORDW", http.StatusConflict); g["result"] != "fail" || !strings.Contains(m["code_quality"], "quality gate non superato") ||
-		!strings.Contains(m["code_quality"], "new_coverage 62.5 (minimo 80)") || !strings.Contains(m["condition"], "sonar_copertura") {
+		!strings.Contains(m["code_quality"], "new_coverage 62.5 (minimo 80)") || !strings.Contains(m["condition"], "Copertura dei test secondo Sonar") {
 		t.Fatalf("gate con il quality gate fallito: %v", g)
 	}
 	if g, m := gate("CAT", http.StatusOK); g["result"] != "pass" || !strings.Contains(m["code_quality"], "superato per «Catalogo prodotti»") {
