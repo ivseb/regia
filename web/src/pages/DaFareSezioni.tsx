@@ -17,7 +17,7 @@ import { fmtDate, fmtDateTime, fmtNumber, loc } from "../i18n/format";
 import { dafareApi, type Todo, type TodoItem, type TodoTransition } from "../dafareApi";
 import { testingApi } from "../testingApi";
 import type { UiModule } from "../moduleIcon";
-import { Card, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
+import { Card, CardRow, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { SupplierDecide } from "./progetti/InAttesa";
 import { RemedyButton } from "./Rimedio";
 import { RemindApproval } from "./RitiraApprovazione";
@@ -93,40 +93,47 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
   const name = it.kind === "coverage" ? t("chifacosa.tab") : (it.key ?? it.title);
   return (
     <Card label={name}>
-      <div className="flex flex-col gap-0.5" data-testid={`dafare-${it.kind}`}>
-        <span className="text-[12px] font-semibold text-muted">
-          {/* Ferma per un controllo: lo dice subito, il motivo e il rimedio sono sotto. */}
-          {it.step && it.step.blocked.length > 0
-            ? t("dafare.s.blockedTitle", { label: it.step.label || it.step.to })
-            : it.kind === "close_asked"
-              ? t("ritiroRichiedente.todo.kind")
-              : it.kind === "meeting_proposal"
-                ? t("comitato.todo.kind")
-                : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
-        </span>
-        <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          {it.key && it.kind !== "test" && it.kind !== "test_cycle" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
-          <Target it={it} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
-            {it.kind === "coverage" ? t("chifacosa.todo.title", { count: Number(it.note ?? 0) }) : it.title || it.key}
-          </Target>
-        </span>
-        <Context it={it} />
-      </div>
-      <Chips it={it} stateName={stateName} />
-      {it.kind === "resubmit" && it.by && (
-        <p className="m-0 text-[12.5px] break-words">{it.note ? t("dafare.s.sentBack", { by: it.by, note: it.note }) : t("dafare.s.sentBackNoNote", { by: it.by })}</p>
-      )}
-      {it.kind === "breach" && <p className="m-0 text-[12.5px] text-muted">{t("dafare.s.breach72")}</p>}
-      {it.kind === "coverage" && <p className="m-0 text-[12.5px] text-muted">{t("chifacosa.todo.hint")}</p>}
-      {/* Nessuno ha il ruolo: la voce arriva all'amministratore, che lo assegna o decide d'ufficio. */}
-      {it.fallback && (
-        <p className="m-0 text-[12.5px]" data-testid="dafare-ripiego">
-          {t("chifacosa.todo.fallback", { duty: dutyName(it.fallback) })}{" "}
-          <Link to="/configurazione/persone" search={{ tab: "compiti" }}>{t("chifacosa.todo.assign")}</Link>
-        </p>
-      )}
-      {(it.kind === "claim" || it.kind === "deliverable" || it.kind === "update_asked" || it.kind === "close_asked" || it.kind === "meeting_proposal") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
-      <Actions it={it} onDone={onDone} />
+      <CardRow
+        main={
+          <div className="flex flex-col gap-0.5" data-testid={`dafare-${it.kind}`}>
+            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              {it.key && it.kind !== "test" && it.kind !== "test_cycle" && <Target it={it} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{it.key}</Target>}
+              <Target it={it} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline md:min-h-0">
+                {it.kind === "coverage" ? t("chifacosa.todo.title", { count: Number(it.note ?? 0) }) : it.title || it.key}
+              </Target>
+            </span>
+            {/* Seconda riga, in piccolo: che cosa chiede · da quanto aspetta · fase. */}
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="text-[12px] font-semibold text-muted">
+                {/* Ferma per un controllo: lo dice subito, il motivo e il rimedio sono sotto. */}
+                {it.step && it.step.blocked.length > 0
+                  ? t("dafare.s.blockedTitle", { label: it.step.label || it.step.to })
+                  : it.kind === "close_asked"
+                    ? t("ritiroRichiedente.todo.kind")
+                    : it.kind === "meeting_proposal"
+                      ? t("comitato.todo.kind")
+                      : (lookup(`dafare.s.kind.${it.kind}`) ?? t(`ondata.compiti.kind.${it.kind}` as Key))}
+              </span>
+              <Context it={it} />
+              <Chips it={it} stateName={stateName} />
+            </span>
+            {it.kind === "resubmit" && it.by && (
+              <p className="m-0 text-[12.5px] break-words">{it.note ? t("dafare.s.sentBack", { by: it.by, note: it.note }) : t("dafare.s.sentBackNoNote", { by: it.by })}</p>
+            )}
+            {it.kind === "breach" && <p className="m-0 text-[12.5px] text-muted">{t("dafare.s.breach72")}</p>}
+            {it.kind === "coverage" && <p className="m-0 text-[12.5px] text-muted">{t("chifacosa.todo.hint")}</p>}
+            {/* Nessuno ha il ruolo: la voce arriva all'amministratore, che lo assegna o decide d'ufficio. */}
+            {it.fallback && (
+              <p className="m-0 text-[12.5px]" data-testid="dafare-ripiego">
+                {t("chifacosa.todo.fallback", { duty: dutyName(it.fallback) })}{" "}
+                <Link to="/configurazione/persone" search={{ tab: "compiti" }}>{t("chifacosa.todo.assign")}</Link>
+              </p>
+            )}
+            {(it.kind === "claim" || it.kind === "deliverable" || it.kind === "update_asked" || it.kind === "close_asked" || it.kind === "meeting_proposal") && it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
+          </div>
+        }
+        actions={<Actions it={it} onDone={onDone} />}
+      />
     </Card>
   );
 }
@@ -247,7 +254,7 @@ function Context({ it }: { it: TodoItem }) {
   }
   if (it.since && it.kind !== "resubmit") parts.push(waitingText(t, it.since));
   if (parts.length === 0) return null;
-  return <span className="text-[12.5px] text-muted">{parts.join(" · ")}</span>;
+  return <span className="text-[12.5px] text-muted">· {parts.join(" · ")}</span>;
 }
 
 const SEVERITY: Record<string, Key> = { critical: "dafare.s.sev.critical", high: "dafare.s.sev.high", medium: "dafare.s.sev.medium", low: "dafare.s.sev.low" };
@@ -259,7 +266,7 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
   // Le sedute: la data della seduta, non una scadenza (lo stato lo dice già il tipo della voce).
   if (it.kind.startsWith("meeting_")) {
     if (it.due) chips.push(<Chip key="when" tone={it.late ? "flag" : ""}>{t("ondata.compiti.meeting.when", { date: when(it.due) })}</Chip>);
-    return chips.length > 0 ? <div className="flex flex-wrap gap-1.5">{chips}</div> : null;
+    return chips.length > 0 ? <span className="inline-flex flex-wrap gap-1.5">{chips}</span> : null;
   }
   if (it.state && it.kind !== "notification" && it.kind !== "vuln" && it.kind !== "vuln_team" && it.kind !== "test" && it.kind !== "test_cycle")
     chips.push(<Chip key="state">{t("dafare.s.state", { state: stateName(it.state) })}</Chip>);
@@ -274,7 +281,7 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
   if (it.due) chips.push(<Chip key="due" tone={it.late ? "danger" : "flag"}>{t(it.late ? "dafare.s.late" : "dafare.s.due", { date: when(it.due) })}</Chip>);
   else if (it.kind === "notification") chips.push(<Chip key="due">{t("dafare.s.noDue")}</Chip>);
   if (chips.length === 0) return null;
-  return <div className="flex flex-wrap gap-1.5">{chips}</div>;
+  return <span className="inline-flex flex-wrap gap-1.5">{chips}</span>;
 }
 
 // ---------------------------------------------------------------------

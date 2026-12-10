@@ -77,9 +77,23 @@ export function Section({ id, title, count, hint, module, children }: { id: stri
 
 export function Card({ children, label, className = "" }: { children: ReactNode; label?: string; className?: string }) {
   return (
-    <li aria-label={label} className={`flex flex-col gap-2.5 border-b border-hair py-3.5 ${className}`}>
+    <li aria-label={label} className={`flex flex-col gap-1.5 border-b border-hair py-2.5 ${className}`}>
       {children}
     </li>
+  );
+}
+
+/**
+ * La voce compatta: a sinistra ciò che è (titolo, riga piccola con etichetta, attesa e fase), a destra
+ * i pulsanti sulla stessa riga dai 768 px in su; sotto, a tutta larghezza, sul telefono (pulsanti alti
+ * almeno 44 px). Niente è tolto: cambia solo dove sta.
+ */
+export function CardRow({ main, actions }: { main: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between md:gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{main}</div>
+      {actions && <div className="min-w-0 max-md:[&_.btn]:min-h-11 md:max-w-[55%] md:shrink-0">{actions}</div>}
+    </div>
   );
 }
 

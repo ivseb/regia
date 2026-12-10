@@ -48,7 +48,7 @@ test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager 
 
   await login(page, "dm");
   await page.goto("/da-fare");
-  const voce = page.getByTestId("dafare-close_asked").filter({ hasText: key }).locator("..");
+  const voce = page.getByTestId("dafare-close_asked").filter({ hasText: key }).locator("xpath=ancestor::li");
   await expect(voce).toContainText("Lo ha già fatto un altro reparto.");
   await voce.getByRole("button", { name: "Chiudi la richiesta" }).click();
   await voce.getByRole("form").getByRole("button", { name: "Chiudi la richiesta" }).click();
@@ -89,7 +89,7 @@ test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta c
   // Il segretario (qui l'amministratore) la trova in «Da fare» e la aggiunge.
   await login(page, "admin");
   await page.goto("/da-fare");
-  const voce = page.getByTestId("dafare-meeting_proposal").filter({ hasText: key }).locator("..");
+  const voce = page.getByTestId("dafare-meeting_proposal").filter({ hasText: key }).locator("xpath=ancestor::li");
   await expect(voce).toContainText("Approvare il budget di 90.000 euro.");
   await voce.getByRole("button", { name: "Aggiungila alla prossima seduta" }).click();
   await expect(page.getByTestId("dafare-fatto")).toContainText(key);

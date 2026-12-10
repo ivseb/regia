@@ -228,40 +228,56 @@ function Returned({ items }: { items: MyRequest[] }) {
   );
 }
 
+/** Conclusa, respinta o ritirata: non aspetta più nessuno, sta dietro «Mostra le chiuse». */
+const isClosedRequest = (r: MyRequest) => r.category === "done" || r.category === "cancelled";
+
 function MyRequests({ items }: { items: MyRequest[] }) {
   const t = useT();
   const phaseName = usePortalPhase();
+  const [showClosed, setShowClosed] = useState(false);
+  const open = items.filter((r) => !isClosedRequest(r));
+  const closed = items.filter(isClosedRequest);
+  const row = (r: MyRequest) => (
+    <li key={r.id}>
+      <Link
+        to="/portale/richieste/$key"
+        params={{ key: r.key }}
+        className="grid grid-cols-1 gap-1.5 border-b border-hair py-2 text-fg no-underline hover:bg-sel/60 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-4"
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex items-baseline gap-2">
+            <span className="shrink-0 font-mono text-[12px] text-accent">{r.key}</span>
+            <span className="min-w-0 text-[15px] font-semibold break-words">{r.title}</span>
+          </span>
+          {/* La descrizione sta su due righe al massimo: il testo intero è nella pagina della richiesta. */}
+          <span className="line-clamp-2 text-[13px] text-muted" title={r.text}>{r.text}</span>
+          <span className="text-[12px] text-muted">
+            {r.role && <span className="font-semibold text-fg">{t("portale.home.myRole", { role: r.role })} · </span>}
+            {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
+            {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
+          </span>
+        </span>
+        <Steps step={r.step} steps={r.steps} phase={phaseName(r.phase)} />
+      </Link>
+    </li>
+  );
   return (
     <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.myRequests")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("lavoro.portal.myRequests")}</SectionTitle>
       {items.length === 0 ? (
         <p className="m-0 text-muted">{t("lavoro.portal.noneSent")}</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {items.map((r) => (
-            <li key={r.id}>
-              <Link
-                to="/portale/richieste/$key"
-                params={{ key: r.key }}
-                className="grid grid-cols-1 gap-2 border-b border-hair py-3 text-fg no-underline hover:bg-sel/60 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-4"
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex items-baseline gap-2">
-                    <span className="shrink-0 font-mono text-[12px] text-accent">{r.key}</span>
-                    <span className="min-w-0 text-[15px] font-semibold break-words">{r.title}</span>
-                  </span>
-                  <span className="text-[13px] text-muted">{r.text}</span>
-                  <span className="text-[12px] text-muted">
-                    {r.role && <span className="font-semibold text-fg">{t("portale.home.myRole", { role: r.role })} · </span>}
-                    {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
-                    {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
-                  </span>
-                </span>
-                <Steps step={r.step} steps={r.steps} phase={phaseName(r.phase)} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          {open.length > 0 ? <ul className="m-0 flex list-none flex-col p-0">{open.map(row)}</ul> : <p className="m-0 text-muted">{t("portale.home.noneOpen")}</p>}
+          {closed.length > 0 && (
+            <>
+              <button type="button" className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" aria-expanded={showClosed} onClick={() => setShowClosed(!showClosed)}>
+                {showClosed ? t("portale.home.hideClosed") : t("portale.home.showClosed", { count: closed.length })}
+              </button>
+              {showClosed && <ul className="m-0 flex list-none flex-col p-0" data-testid="portale-chiuse">{closed.map(row)}</ul>}
+            </>
+          )}
+        </>
       )}
     </section>
   );

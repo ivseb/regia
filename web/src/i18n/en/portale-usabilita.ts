@@ -42,4 +42,7 @@ export default {
   "portale.notif.movedMany": { one: "{count} request moved to “{to}”", other: "{count} requests moved to “{to}”" },
   "portale.notif.last": "latest:",
   "portale.notif.firma": "<b>Waiting for your decision:</b> {key} “{title}”",
+  "portale.home.showClosed": "Show closed ({count})",
+  "portale.home.hideClosed": "Hide closed",
+  "portale.home.noneOpen": "No open requests.",
 } satisfies Translation<typeof it>;

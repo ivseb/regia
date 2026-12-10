@@ -47,4 +47,7 @@ export default {
   "portale.notif.movedMany": { one: "{count} richiesta è passata in «{to}»", other: "{count} richieste sono passate in «{to}»" },
   "portale.notif.last": "ultimo:",
   "portale.notif.firma": "<b>Aspetta la tua decisione:</b> {key} «{title}»",
+  "portale.home.showClosed": "Mostra le chiuse ({count})",
+  "portale.home.hideClosed": "Nascondi le chiuse",
+  "portale.home.noneOpen": "Nessuna richiesta aperta.",
 } satisfies Source;

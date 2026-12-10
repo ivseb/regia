@@ -27,7 +27,7 @@ import {
   type TodoWeek,
 } from "../dafareApi";
 import { Describe } from "./Notifications";
-import { Card, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
+import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
 import { MORE_SECTIONS, MoreSections, waitingFor } from "./DaFareSezioni";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import type { ConditionInput } from "../comitatiApi";
@@ -549,28 +549,34 @@ function Reviews({ items }: { items: TodoReview[] }) {
     <Section module="arch" id={SECTION_ID.reviews} title={t("dafare.sec.reviews")} count={items.length} hint={t("dafare.hint.reviews")}>
       {items.map((r) => (
         <Card key={`${r.role}-${r.id}`} label={r.key}>
-          <div className="flex flex-col gap-0.5">
-            <span className="flex flex-wrap items-baseline gap-x-2.5">
-              <Link to="/valutazioni/$key" params={{ key: r.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{r.key}</Link>
-              <Link to="/valutazioni/$key" params={{ key: r.key }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
-                {r.type_name}
-                {r.application ? ` · ${r.application}` : ""}
+          <CardRow
+            main={
+              <>
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
+                  <Link to="/valutazioni/$key" params={{ key: r.key }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{r.key}</Link>
+                  <Link to="/valutazioni/$key" params={{ key: r.key }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline md:min-h-0">
+                    {r.type_name}
+                    {r.application ? ` · ${r.application}` : ""}
+                  </Link>
+                </span>
+                <span className="text-[12.5px] text-muted">
+                  {r.request_key} {r.request_title} · {t("dafare.review.team", { team: r.team })}
+                </span>
+                <span className="mt-0.5 flex flex-wrap gap-1.5">
+                  <Chip>{r.role === "compile" ? t("dafare.review.compile") : t("dafare.review.exam")}</Chip>
+                  {r.mandatory && <Chip tone="flag">{t("dafare.review.mandatory")}</Chip>}
+                  {r.required_missing > 0 && <Chip tone="flag">{t("dafare.review.missing", { count: r.required_missing })}</Chip>}
+                  {r.due_on && <Chip tone={r.late_days > 0 ? "danger" : ""}>{t("dafare.review.due", { date: fmtDate(r.due_on) })}</Chip>}
+                  {r.late_days > 0 && <Chip tone="danger">{t("dafare.review.late", { count: r.late_days })}</Chip>}
+                </span>
+              </>
+            }
+            actions={
+              <Link to="/valutazioni/$key" params={{ key: r.key }} className="btn touch-44 no-underline">
+                {r.role === "compile" ? t("dafare.review.openCompile") : t("dafare.review.openExam")}
               </Link>
-            </span>
-            <span className="text-[12.5px] text-muted">
-              {r.request_key} {r.request_title} · {t("dafare.review.team", { team: r.team })}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Chip>{r.role === "compile" ? t("dafare.review.compile") : t("dafare.review.exam")}</Chip>
-            {r.mandatory && <Chip tone="flag">{t("dafare.review.mandatory")}</Chip>}
-            {r.required_missing > 0 && <Chip tone="flag">{t("dafare.review.missing", { count: r.required_missing })}</Chip>}
-            {r.due_on && <Chip tone={r.late_days > 0 ? "danger" : ""}>{t("dafare.review.due", { date: fmtDate(r.due_on) })}</Chip>}
-            {r.late_days > 0 && <Chip tone="danger">{t("dafare.review.late", { count: r.late_days })}</Chip>}
-          </div>
-          <Link to="/valutazioni/$key" params={{ key: r.key }} className="btn self-start no-underline">
-            {r.role === "compile" ? t("dafare.review.openCompile") : t("dafare.review.openExam")}
-          </Link>
+            }
+          />
         </Card>
       ))}
     </Section>
@@ -583,26 +589,32 @@ function Verifications({ items }: { items: TodoVerify[] }) {
     <Section module="grc" id={SECTION_ID.verify} title={t("dafare.sec.verify")} count={items.length} hint={t("dafare.hint.verify")}>
       {items.map((v) => (
         <Card key={v.requirement_id + v.impact_key} label={v.requirement_key}>
-          <div className="flex flex-col gap-0.5">
-            <span className="flex flex-wrap items-baseline gap-x-2.5">
-              <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{v.requirement_key}</Link>
-              <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline">
-                {v.title}
+          <CardRow
+            main={
+              <>
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
+                  <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{v.requirement_key}</Link>
+                  <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="touch-44 inline-flex items-center text-[16px] font-semibold text-fg no-underline hover:underline md:min-h-0">
+                    {v.title}
+                  </Link>
+                </span>
+                <span className="text-[12.5px] text-muted">
+                  {v.application} <span className="font-mono">{v.impact_key}</span> · {v.request_key} {v.request_title}
+                </span>
+                <span className="mt-0.5 flex flex-wrap gap-1.5">
+                  {v.category && <Chip>{v.category}</Chip>}
+                  {v.team && <Chip>{t("dafare.review.team", { team: v.team })}</Chip>}
+                  {v.implemented_by && <Chip>{t("dafare.verify.by", { name: v.implemented_by })}</Chip>}
+                  <Chip>{t("dafare.verify.since", { ago: ago(v.since) })}</Chip>
+                </span>
+              </>
+            }
+            actions={
+              <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="btn touch-44 no-underline">
+                {t("dafare.verify.open")}
               </Link>
-            </span>
-            <span className="text-[12.5px] text-muted">
-              {v.application} <span className="font-mono">{v.impact_key}</span> · {v.request_key} {v.request_title}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {v.category && <Chip>{v.category}</Chip>}
-            {v.team && <Chip>{t("dafare.review.team", { team: v.team })}</Chip>}
-            {v.implemented_by && <Chip>{t("dafare.verify.by", { name: v.implemented_by })}</Chip>}
-            <Chip>{t("dafare.verify.since", { ago: ago(v.since) })}</Chip>
-          </div>
-          <Link to="/e/$key" params={{ key: v.requirement_key }} search={{ scheda: "dettagli" }} className="btn self-start no-underline">
-            {t("dafare.verify.open")}
-          </Link>
+            }
+          />
         </Card>
       ))}
     </Section>
