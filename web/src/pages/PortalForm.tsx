@@ -86,6 +86,8 @@ export function entryFacts(entry: EntryView, f: Form, custom: Record<string, unk
 }
 
 const stdVisible = (s: StepField, facts: Facts) => !s.visible_when || evalCondition(compiled(s.visible_when), facts);
+// La scadenza normativa compare solo con l'obbligo spuntato: nascosta, non si chiede.
+const stdShown = (s: StepField, f: Form, facts: Facts) => stdVisible(s, facts) && (s.key !== "regulatory_deadline" || f.is_mandatory);
 
 /** Titolo di un passo: quello scelto, altrimenti il nome di prodotto del modello o «Passo N». */
 export function useStepTitle() {
@@ -97,7 +99,7 @@ export function useStepTitle() {
 /** Mancano campi obbligatori visibili in questo passo? */
 export function stepIncomplete(entry: EntryView, step: StepView, f: Form, custom: Record<string, unknown>, facts: Facts): boolean {
   return step.fields.some((sf) => {
-    if (!sf.required || !stdVisible(sf, facts)) return false;
+    if (!sf.required || !stdShown(sf, f, facts)) return false;
     if (sf.std) {
       const v = (f as unknown as Record<string, unknown>)[sf.key];
       return typeof v === "boolean" ? !v : isEmpty(v);
@@ -115,10 +117,11 @@ export function useMissingInStep() {
     driver: t("lavoro.portal.whyLabel"),
     desired_date: t("lavoro.portal.whenLabel"),
     is_mandatory: t("lavoro.portal.mandatory"),
+    regulatory_deadline: t("lavoro.portal.deadlineLabel"),
   };
   return (entry: EntryView, step: StepView, f: Form, custom: Record<string, unknown>, facts: Facts): string[] =>
     step.fields.flatMap((sf) => {
-      if (!sf.required || !stdVisible(sf, facts)) return [];
+      if (!sf.required || !stdShown(sf, f, facts)) return [];
       if (sf.std) {
         const v = (f as unknown as Record<string, unknown>)[sf.key];
         const empty = typeof v === "boolean" ? !v : isEmpty(v);

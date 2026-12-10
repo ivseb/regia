@@ -67,6 +67,7 @@ export default {
   "configurazione.portale.dragHandle": "Drag to move",
   "configurazione.portale.stdBadge": "request data",
   "configurazione.portale.requiredOnlyWhenShown": "It is required only when shown: if the condition is not true, the requester does not see it and can submit without it.",
+  "configurazione.portale.deadlineOnlyIfMandatory": "It also appears only if the requester ticks «Regulatory obligation».",
   "configurazione.portale.required": "Required",
   "configurazione.portale.requiredNamed": "{name}: required",
   "configurazione.portale.fieldUp": "Move {name} up",

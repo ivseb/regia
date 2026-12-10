@@ -362,7 +362,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	if err != nil {
 		return nil, "", err
 	}
-	add(FactInfo{Key: "tipo", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Key, t.Name}, Source: "base"})
+	add(FactInfo{Key: "tipo", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Name}, Source: "base"})
 	add(FactInfo{Key: "stato", Name: "Fase attuale", Kind: "text", Values: phases, Source: "base"})
 	add(FactInfo{Key: "categoria", Name: "Categoria della fase", Kind: "text", Values: cats, Source: "base"})
 	add(FactInfo{Key: "spazio", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})

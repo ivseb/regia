@@ -58,7 +58,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Values: driverValues()},
 		engine.FactInfo{Key: "unita", Name: "Unità richiedente", Kind: "text"},
 		engine.FactInfo{Key: "descrizione", Name: "Descrizione del bisogno", Kind: "text"},
-		engine.FactInfo{Key: "obbligatoria", Name: "Obbligatoria", Kind: "bool"},
+		engine.FactInfo{Key: "obbligatoria", Name: "Obbligo normativo", Kind: "bool"},
 		engine.FactInfo{Key: "scadenza_normativa", Name: "Scadenza normativa", Kind: "date", Example: "2027-01-01"},
 		engine.FactInfo{Key: "data_desiderata", Name: "Data desiderata di go-live", Kind: "date"},
 		engine.FactInfo{Key: "valuta", Name: "Valuta", Kind: "text", Values: []string{"EUR"}},
