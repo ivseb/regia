@@ -320,6 +320,15 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             {d.title}
           </Link>
         </span>
+        {/* In cima la risposta che serve allo sponsor: entra nel budget dell'anno, sì o no (decisione del 10/12). */}
+        {d.funded != null && cum != null && d.budget_cents != null && (
+          <span className={`text-[14px] font-semibold ${d.funded ? "text-ok" : "text-danger"}`} data-testid="decisione-budget-anno">
+            {d.funded
+              ? d.budget_cents === 0 ? t("dafare.decision.fundedZero") : t("dafare.decision.inBudgetYes", { cum: euro(cum), budget: euro(d.budget_cents) })
+              : d.budget_cents === 0 ? t("dafare.decision.inBudgetNoZero") : t("dafare.decision.inBudgetNo", { cum: euro(cum), budget: euro(d.budget_cents) })}
+          </span>
+        )}
+        {d.summary && <span className="max-w-2xl text-[13px] [overflow-wrap:anywhere]" data-testid="decisione-sommario">{d.summary}{d.summary.length >= 240 ? "…" : ""}</span>}
         <span className="text-[12.5px] text-muted">
           {t("dafare.decision.stage", { stage: d.stage })}
           {d.body ? ` · ${t("dafare.decision.body", { body: d.body })}` : ""} · {waitingFor(d.requested_at) ? t("dafare.decision.waiting", { ago: waitingFor(d.requested_at)! }) : ago(d.requested_at)}
@@ -328,20 +337,25 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       <div className="flex flex-wrap gap-1.5">
         {d.on_behalf_of && <Chip tone="flag">{t("sostituti.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
-        {d.amount_cents != null && d.amount_cents > 0 && <Chip>{t("dafare.decision.amount", { amount: euro(d.amount_cents) })}</Chip>}
-        {d.score != null && <Chip>{t("dafare.decision.score", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</Chip>}
-        {d.position != null && <Chip>{t("dafare.decision.position", { pos: d.position, total: d.rank_total })}</Chip>}
+        {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta (C26). */}
+        {d.amount_cents != null && d.amount_cents > 0 && (
+          <Chip>{t(d.approval_subject === "budget" ? "dafare.decision.amountBudget" : "dafare.decision.amountEstimate", { amount: euro(d.amount_cents) })}</Chip>
+        )}
         {d.mandatory && <Chip tone="flag">{t("dafare.decision.mandatory")}</Chip>}
-        {d.funded === false && cum != null && d.budget_cents != null && (
-          <Chip tone="danger">{d.budget_cents === 0 ? t("dafare.decision.unfundedZero") : t("dafare.decision.unfunded", { cum: euro(cum), budget: euro(d.budget_cents) })}</Chip>
-        )}
-        {/* Budget disponibile a zero: «X su 0 €» non dice niente; dentro lo è chi ha già il budget approvato. */}
-        {d.funded === true && cum != null && d.budget_cents != null && (
-          <Chip tone="ok">{d.budget_cents === 0 ? t("dafare.decision.fundedZero") : t("dafare.decision.funded", { cum: euro(cum), budget: euro(d.budget_cents) })}</Chip>
-        )}
         {d.reviews_mandatory_open > 0 && <Chip tone="flag">{t("dafare.decision.reviewsOpen", { count: d.reviews_mandatory_open })}</Chip>}
         {d.requirements_to_accept > 0 && <Chip tone="flag">{t("dafare.decision.requirementsOpen", { count: d.requirements_to_accept })}</Chip>}
       </div>
+      {/* Punteggio e posizione a richiesta, spiegati (decisione del 10/12: in cima il sì o no sul budget). */}
+      {(d.score != null || d.position != null) && (
+        <details className="text-[13px]" data-testid="decisione-graduatoria">
+          <summary className="cursor-pointer text-accent">{t("dafare.decision.whyRank")}</summary>
+          <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
+            {d.score != null && <li>{t("dafare.decision.scoreExplained", { score: fmtNumber(d.score, { maximumFractionDigits: 1 }) })}</li>}
+            {d.position != null && <li>{t("dafare.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>}
+            <li className="text-muted">{t("dafare.decision.cutExplained")}</li>
+          </ul>
+        </details>
+      )}
       {/* Chi decide un'eccezione vede che cosa non si correggerebbe, perché e fino a quando. */}
       {d.vuln_exception && (
         <div className="flex flex-col gap-1 border-l-2 border-hair pl-3 text-[13px]" data-testid="decisione-eccezione">

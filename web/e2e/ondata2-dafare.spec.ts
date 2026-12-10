@@ -35,8 +35,9 @@ test("decisione in linea: motivazione e Invio, con il contesto della richiesta",
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card).toBeVisible();
   await expect(card.getByRole("link", { name: title })).toBeVisible();
-  // Il contesto sta nella riga: importo e posizione in graduatoria.
-  await expect(card.getByText("Importo 30 k€")).toBeVisible();
+  // Il contesto sta nella riga: in cima se entra nel budget dell'anno, poi la stima; la posizione a richiesta.
+  await expect(card.getByText("Stima 30 k€")).toBeVisible();
+  await card.getByText("Perché: punteggio e posizione in graduatoria").click();
   await expect(card.getByText(/Posizione \d+ di \d+/)).toBeVisible();
   // «Respingi» chiede una motivazione: senza, non si invia.
   await card.getByRole("button", { name: "Respingi", exact: true }).click();

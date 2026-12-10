@@ -58,6 +58,8 @@ type todoDecision struct {
 	ToApprove string `json:"to_approve,omitempty"`
 	ToReject  string `json:"to_reject,omitempty"`
 	ToDefer   string `json:"to_defer,omitempty"`
+	// Summary: l'inizio della descrizione, perché la scheda dica di cosa si tratta (verifica di usabilità C27).
+	Summary string `json:"summary,omitempty"`
 	// Change: per una change request di progetto, che cosa si chiede e perché.
 	Change *todoChange `json:"change,omitempty"`
 	// VulnException: per un'eccezione su vulnerabilità, che cosa si chiede di non correggere e perché.
@@ -579,6 +581,28 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			d.Score, d.Position, d.RankTotal, d.Funded, d.CumulativeCents, d.BudgetCents, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.Funded, &cum, rk.BudgetCents, ri.IsMandatory
 		}
 		out = append(out, d)
+	}
+	// Di cosa si tratta: le prime righe della descrizione delle richieste.
+	var reqIDs []string
+	for _, d := range out {
+		if d.IsRequest && d.ElementID != "" {
+			reqIDs = append(reqIDs, d.ElementID)
+		}
+	}
+	if len(reqIDs) > 0 {
+		sums := map[string]string{}
+		rows, err := tx.Query(r.Context(), `select id::text, left(btrim(regexp_replace(body_text, '\s+', ' ', 'g')), 240)
+			from elements where id = any($1::uuid[]) and body_text <> ''`, reqIDs)
+		if err != nil {
+			return nil, err
+		}
+		var id, sum string
+		if _, err := pgx.ForEachRow(rows, []any{&id, &sum}, func() error { sums[id] = sum; return nil }); err != nil {
+			return nil, err
+		}
+		for i := range out {
+			out[i].Summary = sums[out[i].ElementID]
+		}
 	}
 	// Change request: chi decide legge il motivo e che cosa cambia senza aprire il progetto.
 	var crs []string
