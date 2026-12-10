@@ -10,7 +10,9 @@ import { tr } from "./i18n/core";
 
 const q = encodeURIComponent;
 
-export type Template = "agile" | "waterfall" | "mixed" | "contract";
+/** Chiave del modello di piano: i quattro di sistema o uno dell'organizzazione (Configurazione → Modelli di piano). */
+export type SystemTemplate = "agile" | "waterfall" | "mixed" | "contract";
+export type Template = SystemTemplate | (string & {});
 export type DeliveryMode = "agile" | "waterfall" | "supplier";
 export type ItemKind = "work_package" | "plan_activity" | "milestone";
 export type DepKind = "fs" | "ss" | "ff";

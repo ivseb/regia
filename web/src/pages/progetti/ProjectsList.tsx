@@ -6,7 +6,8 @@ import { PageHeader, useMe } from "../../shell";
 import { EntitySelect } from "../../select";
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
-import { projectKeys, projectsApi, type ProgramSummary, type ProjectSummary, type Template } from "../../projectsApi";
+import { pianodocApi } from "../../pianodocApi";
+import { projectKeys, projectsApi, type ProgramSummary, type ProjectSummary, type SystemTemplate, type Template } from "../../projectsApi";
 import { useTypeNames } from "../../typesApi";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalName } from "./shared";
@@ -317,7 +318,13 @@ function ProgramsTab({ canWrite, items, loaded, error }: { canWrite: boolean; it
   );
 }
 
-const TEMPLATES: Template[] = ["agile", "waterfall", "mixed", "contract"];
+const TEMPLATES: SystemTemplate[] = ["agile", "waterfall", "mixed", "contract"];
+
+/** I modelli dell'organizzazione non archiviati, dopo i quattro di sistema (K27): nome e fasi come descrizione. */
+export function useOrgPlanTemplates() {
+  const q = useQuery({ queryKey: ["plan-templates"], queryFn: () => pianodocApi.templates(), retry: false });
+  return (q.data?.items ?? []).filter((x) => !x.system && !x.archived);
+}
 
 export function NewProjectPage() {
   const t = useT();
@@ -330,6 +337,7 @@ export function NewProjectPage() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [template, setTemplate] = useState<Template>("mixed");
+  const orgTemplates = useOrgPlanTemplates();
   const [touched, setTouched] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -376,12 +384,15 @@ export function NewProjectPage() {
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="label mb-1 p-0 text-muted">{t("progetti.new.template")}</legend>
           <p className="m-0 mb-1 text-[12.5px] text-muted">{t("progetti.new.templateHint")}</p>
-          {TEMPLATES.map((k) => (
+          {[
+            ...orgTemplates.map((m) => ({ k: m.key, name: m.name, hint: m.description || m.phases.map((p) => p.name).join(" · ") })),
+            ...TEMPLATES.map((k) => ({ k, name: t(`progetti.new.template.${k}`), hint: t(`progetti.new.hint.${k}`) })),
+          ].map(({ k, name, hint }) => (
             <label key={k} className="flex min-h-[44px] cursor-pointer items-start gap-2.5 border-b border-hair py-2 md:min-h-0">
               <input type="radio" name="template" className="mt-1" checked={template === k} onChange={() => { setTemplate(k); setTouched(true); }} />
               <span className="flex flex-col">
-                <span className="font-semibold">{t(`progetti.new.template.${k}`)}</span>
-                <span className="text-[12.5px] text-muted">{t(`progetti.new.hint.${k}`)}</span>
+                <span className="font-semibold">{name}</span>
+                <span className="text-[12.5px] text-muted">{hint}</span>
               </span>
             </label>
           ))}

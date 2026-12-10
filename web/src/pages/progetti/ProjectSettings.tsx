@@ -8,9 +8,10 @@ import { Select } from "../../select";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
-import { projectsApi, type ProjectRole, type ProjectSettings, type Template } from "../../projectsApi";
+import { useOrgPlanTemplates } from "./ProjectsList";
+import { projectsApi, type ProjectRole, type ProjectSettings, type SystemTemplate, type Template } from "../../projectsApi";
 
-const TEMPLATES: Template[] = ["agile", "waterfall", "mixed", "contract"];
+const TEMPLATES: SystemTemplate[] = ["agile", "waterfall", "mixed", "contract"];
 const METHODS: ProjectSettings["progress_method"][] = ["weighted_estimate", "equal"];
 
 export function ProjectSettingsPage() {
@@ -51,6 +52,7 @@ function SettingsForm() {
     [roles[i], roles[i + d]] = [roles[i + d], roles[i]];
     setS({ ...s, roles });
   };
+  const orgTemplates = useOrgPlanTemplates();
   const free = s.available_roles.filter((a) => !s.roles.some((r) => r.key === a.key));
   return (
     <section className="flex flex-col gap-6" aria-label={t("progetti.voci.settings.title")}>
@@ -58,6 +60,7 @@ function SettingsForm() {
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.voci.settings.templateLabel")}</span>
           <Select className="field" disabled={ro} value={s.default_template} onChange={(e) => setS({ ...s, default_template: e.target.value as Template })}>
+            {orgTemplates.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
             {TEMPLATES.map((m) => <option key={m} value={m}>{t(`progetti.voci.settings.template.${m}`)}</option>)}
           </Select>
         </label>
