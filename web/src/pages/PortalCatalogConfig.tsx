@@ -418,6 +418,7 @@ function StepsSection({ cfg, entry, typeFields, form, setForm }: { cfg: CatalogC
                         </label>
                         <ConditionBuilder value={f.visible_when ?? ""} onChange={(v) => setField(si, fi, { visible_when: v })} type={entry.type}
                           label={t("configurazione.portale.visibleWhen")} empty={t("configurazione.portale.alwaysShown")} noun={t("configurazione.portale.noun")} />
+                        {f.required && f.visible_when && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.portale.requiredOnlyWhenShown")}</p>}
                       </div>
                     )}
                   </li>

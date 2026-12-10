@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -361,7 +362,8 @@ func draftFacts(views []engine.FieldView, d Draft) engine.Facts {
 	f := engine.Facts{}
 	f.Set("tipo", d.Type)
 	if v, ok := d.Data["driver"].(string); ok && v != "" {
-		f.Set("driver", v)
+		// Come la richiesta (demand.facts): la chiave e la parola italiana che il costruttore suggerisce.
+		f.Set("driver", v, demand.DriverName(v))
 	}
 	b, _ := d.Data["is_mandatory"].(bool)
 	f.Set("obbligatoria", b)

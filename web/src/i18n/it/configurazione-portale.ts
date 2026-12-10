@@ -67,6 +67,7 @@ export default {
   "configurazione.portale.addStep": "Aggiungi un passo",
   "configurazione.portale.dragHandle": "Trascina per spostare",
   "configurazione.portale.stdBadge": "dato della domanda",
+  "configurazione.portale.requiredOnlyWhenShown": "È obbligatorio solo quando compare: se la condizione non è vera, il richiedente non lo vede e può inviare senza.",
   "configurazione.portale.required": "Obbligatorio",
   "configurazione.portale.requiredNamed": "{name}: obbligatorio",
   "configurazione.portale.fieldUp": "Sposta in alto {name}",

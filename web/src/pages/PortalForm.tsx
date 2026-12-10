@@ -9,6 +9,7 @@ import { compiled, evalCondition, type Facts } from "../condition";
 import type { EntryView, NamedKey, StepField, StepView } from "../portalCatalogApi";
 import type { PortalDraft } from "../reportApi";
 import { DRIVERS, date } from "../ui";
+import { DRIVER_FACT } from "../driverFatti";
 import { useT } from "../i18n/react";
 import { Markdown } from "../markdown";
 
@@ -78,7 +79,8 @@ export function Field({ label, hint, required, children }: { label: string; hint
 export function entryFacts(entry: EntryView, f: Form, custom: Record<string, unknown>): Facts {
   return formFacts(entry.fields, custom, {
     tipo: [entry.type],
-    ...(f.driver ? { driver: [f.driver] } : {}),
+    // La chiave e la parola italiana che il costruttore delle condizioni suggerisce («normativo»), come sul server.
+    ...(f.driver ? { driver: DRIVER_FACT[f.driver] ? [f.driver, DRIVER_FACT[f.driver]] : [f.driver] } : {}),
     obbligatoria: [f.is_mandatory],
   });
 }

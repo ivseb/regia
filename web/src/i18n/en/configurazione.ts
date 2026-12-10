@@ -1174,6 +1174,7 @@ export default {
   "configurazione.conditionBuilder.advanced": "Show the technical names of the data",
   "configurazione.conditionBuilder.advancedHidden": "Show the technical names and {count} more data, less used here",
   "configurazione.conditionBuilder.textOf": "Text: {value}",
+  "configurazione.conditionBuilder.valoreSconosciuto": "“{value}” is not one of the values of “{name}” ({values}): this row will never be true. Pick the value from the list.",
   "configurazione.conditionBuilder.noCondition": "No condition: {empty}.",
   "configurazione.conditionBuilder.invalid": "Invalid condition: {error}",
   "configurazione.conditionBuilder.example": "e.g. {example}",

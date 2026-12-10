@@ -104,6 +104,10 @@ const LockUntil = "Prioritizzazione"
 var driverNames = map[string]string{"strategic": "strategico", "regulatory": "normativo", "operational": "operativo",
 	"efficiency": "efficienza", "risk": "rischio"}
 
+// DriverName è la parola italiana del driver che le condizioni riconoscono accanto alla chiave («normativo» per
+// «regulatory»): il costruttore delle condizioni la suggerisce, quindi il modulo del portale la deve conoscere.
+func DriverName(key string) string { return driverNames[key] }
+
 // facts espone i dati della domanda alle condizioni di processo (gate, regole,
 // applicabilità). Gli importi sono in unità della valuta, non in centesimi.
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {

@@ -57,6 +57,23 @@ type Props = {
   noun?: string;
 };
 
+/**
+ * I valori scritti a mano che il dato non può avere (K23): la riga non sarà mai vera e chi configura non se ne
+ * accorge, perché si salva e si pubblica lo stesso. Solo per i dati con un elenco di valori noto.
+ */
+export function unknownValues(groups: CondGroups, facts: FactInfo[], extra?: Record<string, string[]>): { fact: string; value: string; known: string[] }[] {
+  const out: { fact: string; value: string; known: string[] }[] = [];
+  for (const g of groups)
+    for (const r of g) {
+      if (r.op !== "is" && r.op !== "isnot") continue;
+      const known = [...(facts.find((f) => f.key === r.fact)?.values ?? []), ...(extra?.[r.fact] ?? [])];
+      if (known.length === 0) continue;
+      const low = new Set(known.map((k) => k.toLowerCase()));
+      for (const v of r.values) if (v.trim() && !low.has(v.trim().toLowerCase())) out.push({ fact: r.fact, value: v.trim(), known });
+    }
+  return out;
+}
+
 export function ConditionBuilder({ value, onChange, facts: factsProp, type, count, empty = tr("configurazione.conditionBuilder.alwaysTrue"), sample, extraValues, label = tr("configurazione.common.condizione"), noun }: Props) {
   const t = useT();
   const loaded = useTypeFacts(factsProp ? undefined : type);
@@ -187,6 +204,12 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
         </>
       )}
 
+      {!text &&
+        unknownValues(groups, facts, extraValues).map((u) => (
+          <p key={u.fact + u.value} className="m-0 text-[12.5px] text-danger" role="alert" data-testid="cond-mai-vera">
+            {t("configurazione.conditionBuilder.valoreSconosciuto", { value: u.value, name: names[u.fact] ?? u.fact, values: u.known.join(", ") })}
+          </p>
+        ))}
       {value.trim() ? (
         !error && (
           <p className="m-0 text-[13px]" data-testid="cond-frase">

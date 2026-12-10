@@ -1175,6 +1175,7 @@ export default {
   "configurazione.conditionBuilder.advanced": "Mostra i nomi tecnici dei dati",
   "configurazione.conditionBuilder.advancedHidden": "Mostra i nomi tecnici e altri {count} dati, meno usati qui",
   "configurazione.conditionBuilder.textOf": "Testo: {value}",
+  "configurazione.conditionBuilder.valoreSconosciuto": "«{value}» non è uno dei valori di «{name}» ({values}): questa riga non sarà mai vera. Scegli il valore dall'elenco.",
   "configurazione.conditionBuilder.noCondition": "Nessuna condizione: {empty}.",
   "configurazione.conditionBuilder.invalid": "Condizione non valida: {error}",
   "configurazione.conditionBuilder.example": "es. {example}",
