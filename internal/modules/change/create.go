@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/platform/rbac"
 )
 
 // CreateInput è un change nuovo registrato in Regia (POST /api/v1/changes).
@@ -31,7 +32,8 @@ type CreateInput struct {
 // applicazioni. Chi lo crea ne diventa il change manager; il responsabile dell'applicazione si copia
 // dall'applicazione, se lì è assegnato.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CreateInput) (*View, error) {
-	if !actor.Has("element.write") {
+	// Chi pianifica i rilasci (release manager) apre il change senza dover scrivere gli altri elementi.
+	if !actor.Has("element.write") && !actor.Has(rbac.ReleaseManage) {
 		return nil, engine.ErrForbidden
 	}
 	in.Title = strings.TrimSpace(in.Title)
