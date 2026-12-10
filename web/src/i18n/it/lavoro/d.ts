@@ -400,7 +400,6 @@ export default {
   "lavoro.elementpage.plannedEnd": "Fine pianificata",
   "lavoro.elementpage.closed": "Chiusa",
   "lavoro.elementpage.links": "Collegamenti",
-  "lavoro.elementpage.noLinks": "Nessun collegamento.",
   "lavoro.elementpage.linksAll": "tutti in «{state}»",
   "lavoro.elementpage.linksDocsNote": "Sono i documenti del piano: stato e scadenze stanno nella scheda «Documenti».",
   "lavoro.elementpage.linksSplit": "{closed} chiusi, {open} aperti",

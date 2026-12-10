@@ -400,7 +400,6 @@ export default {
   "lavoro.elementpage.plannedEnd": "Planned end",
   "lavoro.elementpage.closed": "Closed",
   "lavoro.elementpage.links": "Links",
-  "lavoro.elementpage.noLinks": "No links.",
   "lavoro.elementpage.linksAll": "all in “{state}”",
   "lavoro.elementpage.linksDocsNote": "These are the plan documents: status and due dates are in the Documents tab.",
   "lavoro.elementpage.linksSplit": "{closed} closed, {open} open",

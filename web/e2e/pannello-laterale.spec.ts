@@ -1,0 +1,67 @@
+// La colonna laterale della scheda: una sezione compare solo se dice qualcosa o se ci si può fare qualcosa.
+// Nata dal caso di test, dove «Campi» e «Persone e ruoli» dicevano solo «nessuno» e non si modificava niente.
+import { expect, test } from "@playwright/test";
+import { call, expectNoHorizontalScroll, login, reteFerma, scegli, uniq } from "./fixtures";
+
+const COLONNA = { name: "Fase, campi e persone" };
+
+test("caso di test: i dati si cambiano dalla colonna laterale", async ({ page }) => {
+  await login(page, "admin");
+  const c = await call<{ key: string }>(page.request, "POST", "/api/v1/testing/cases", { space: "WEB", title: uniq("Caso da sistemare") });
+  await page.goto(`/e/${c.key}`);
+  const dati = page.getByRole("complementary", COLONNA).getByTestId("dati-del-caso");
+  await expect(dati).toContainText("Responsabile");
+
+  await dati.getByRole("button", { name: "Modifica: Tipo" }).click();
+  await scegli(dati.getByRole("combobox", { name: "Tipo" }), { value: "automated" });
+  await expect(dati.getByRole("button", { name: "Modifica: Tipo" })).toBeVisible();
+
+  await dati.getByRole("button", { name: "Modifica: Responsabile" }).click();
+  await scegli(dati.getByRole("combobox", { name: "Responsabile" }), /Sara Villa/, { cerca: "Sara" });
+  await expect(dati).toContainText("Sara Villa");
+
+  // Resta dopo il ricaricamento: è salvato, non solo mostrato.
+  await page.reload();
+  await expect(dati).toContainText("Sara Villa");
+  expect((await call<{ kind: string }>(page.request, "GET", `/api/v1/testing/cases/${c.key}`)).kind).toBe("automated");
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoHorizontalScroll(page);
+});
+
+test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", async ({ page }) => {
+  test.setTimeout(240_000);
+  await login(page, "admin");
+  await call(page.request, "POST", "/api/v1/testing/cases", { space: "WEB", title: uniq("Caso nuovo") });
+  // Un elemento per tipo, aperto se ce n'è uno.
+  const scelti = new Map<string, { key: string; chiuso: boolean }>();
+  let cursor = "";
+  for (let i = 0; i < 30; i++) {
+    const l = await call<{ items: { key: string; type: string; state_category: string }[]; next?: string }>(page.request, "GET", `/api/v1/elements?q=&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    for (const e of l.items) {
+      const chiuso = ["done", "cancelled"].includes(e.state_category);
+      if (e.key && (!scelti.has(e.type) || (scelti.get(e.type)!.chiuso && !chiuso))) scelti.set(e.type, { key: e.key, chiuso });
+    }
+    if (!l.next) break;
+    cursor = l.next;
+  }
+  expect(scelti.size).toBeGreaterThan(10);
+  const vuote: string[] = [];
+  for (const [tipo, { key }] of scelti) {
+    await page.goto(`/e/${key}`);
+    const colonna = page.getByRole("complementary", COLONNA);
+    await colonna.waitFor({ timeout: 8000 }).catch(() => {});
+    if ((await colonna.count()) === 0) continue; // pagina propria, senza colonna laterale
+    await reteFerma(page, 3000);
+    vuote.push(
+      ...(await colonna.locator(":scope > details").evaluateAll(
+        (ds, t) =>
+          ds
+            .filter((d) => !d.querySelector(":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd"))
+            .map((d) => `${t}: ${d.querySelector("summary")?.textContent}`),
+        tipo,
+      )),
+    );
+  }
+  expect(vuote).toEqual([]);
+});

@@ -133,6 +133,16 @@ func TestGestioneTestPiano(t *testing.T) {
 		t.Fatalf("versione nuova: %s", jsonString(c2))
 	}
 	qa.do("PUT", base+"/cases/"+key, map[string]any{"steps_version": 1, "preconditions": "altro"}, http.StatusUnprocessableEntity)
+
+	// Il responsabile del caso: lo cambia chi scrive i casi; una persona inesistente no.
+	viewer.do("PUT", base+"/cases/"+key, map[string]any{"assignee": qa.member}, http.StatusForbidden)
+	qa.do("PUT", base+"/cases/"+key, map[string]any{"assignee": "00000000-0000-0000-0000-000000000000"}, http.StatusUnprocessableEntity)
+	if r := qa.do("PUT", base+"/cases/"+key, map[string]any{"assignee": e.tester.member}, http.StatusOK); cObj(r["assignee"])["id"] != e.tester.member {
+		t.Fatalf("responsabile: %s", jsonString(r))
+	}
+	if r := qa.do("PUT", base+"/cases/"+key, map[string]any{"assignee": ""}, http.StatusOK); r["assignee"] != nil {
+		t.Fatalf("responsabile tolto: %s", jsonString(r))
+	}
 	if c3 := qa.do("PUT", base+"/cases/"+key, map[string]any{"steps_version": 2, "preconditions": "Utente con conto attivo"}, http.StatusOK); c3["steps_version"].(float64) != 2 {
 		t.Fatalf("nessun cambio, nessuna versione: %s", jsonString(c3))
 	}

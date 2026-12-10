@@ -30,23 +30,6 @@ function whoCan(t: T, type: string, role: string): string {
   return t("ruoli.who.other");
 }
 
-/** I tipi di lavoro: la persona che li segue è l'assegnatario del pannello «Lavoro», non un ruolo. */
-const WORK_TYPES = ["story", "bug", "task", "epic"];
-
-/** Senza ruoli, per un lavoro si dice chi è l'assegnatario (e dove si cambia) invece di «Nessun ruolo assegnato». */
-function WorkAssigneeNote({ id }: { id: string }) {
-  const t = useT();
-  const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
-  const name = members.data?.items.find((m) => m.id === id)?.display_name;
-  if (!name) return null;
-  return (
-    <p className="m-0 flex items-start gap-1.5 text-[12.5px]" data-testid="assegnatario-al-posto-dei-ruoli">
-      <Avatar name={name} />
-      <span className="pt-0.5">{t("accordatura.a.assigneeInstead", { name })}</span>
-    </p>
-  );
-}
-
 /** Il contenuto della sezione «Persone e ruoli» della colonna laterale. */
 export function PeopleRoles({ detail }: { detail: ElementDetail }) {
   const t = useT();
@@ -112,7 +95,7 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
           </ul>
         </div>
       )}
-      {r && slots.length === 0 && !editing && (WORK_TYPES.includes(el.type) && el.assignee_id ? <WorkAssigneeNote id={el.assignee_id} /> : <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noRoles")}</p>)}
+      {r && slots.length === 0 && !editing && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noRoles")}</p>}
       {r && slots.length > 0 && (
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
           {slots.map((s) => (

@@ -75,9 +75,17 @@ type CaseView struct {
 	Imported      bool    `json:"imported"`
 	Links         []Link  `json:"links"` // allegati rimasti in ALM
 	Verifies      []Cover `json:"verifies"`
-	Can           struct {
+	// Assignee: il responsabile del caso (chi lo scrive e lo tiene aggiornato).
+	Assignee *CasePerson `json:"assignee"`
+	Can      struct {
 		Edit bool `json:"edit"`
 	} `json:"can"`
+}
+
+// CasePerson è una persona citata nel caso.
+type CasePerson struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Cover è un elemento verificato da un caso (o un caso che verifica un elemento).
@@ -118,6 +126,30 @@ func (s *Service) appOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 }
 
 // Case restituisce il dettaglio del caso.
+// personRef è il valore per la storia: senza persona nil, non un puntatore vuoto.
+func personRef(p *CasePerson) any {
+	if p == nil {
+		return nil
+	}
+	return p
+}
+
+// casePerson legge il nome di un membro; nil se l'id è vuoto o non c'è più.
+func casePerson(ctx context.Context, tx pgx.Tx, id string) (*CasePerson, error) {
+	if id == "" {
+		return nil, nil
+	}
+	p := &CasePerson{ID: id}
+	err := tx.QueryRow(ctx, `select display_name from members where id = $1`, id).Scan(&p.Name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
 func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*CaseView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -157,6 +189,9 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	v.Steps = len(v.StepList)
 	if appID != nil {
 		v.Application = &Ref{ID: *appID, Key: deref(appKey), Title: deref(appTitle)}
+	}
+	if v.Assignee, err = casePerson(ctx, tx, deref(el.AssigneeID)); err != nil {
+		return nil, err
 	}
 	if v.FolderID != nil {
 		var f Folder
@@ -373,6 +408,7 @@ type CaseUpdate struct {
 	AutomationKey *string `json:"automation_key"`
 	Preconditions *string `json:"preconditions"`
 	Steps         *[]Step `json:"steps"`
+	Assignee      *string `json:"assignee"` // "" = nessuno
 	// StepsVersion: la versione su cui si è lavorato; se nel frattempo è cambiata, conflitto.
 	StepsVersion int `json:"steps_version"`
 }
@@ -485,6 +521,32 @@ func (s *Service) UpdateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, automationErr(err)
 		}
 		changes["automation_key"] = a
+	}
+	if in.Assignee != nil {
+		was := ""
+		if cur.Assignee != nil {
+			was = cur.Assignee.ID
+		}
+		if *in.Assignee != was {
+			var ok bool
+			if err := tx.QueryRow(ctx, `select $1 = '' or exists (select 1 from members where id::text = $1 and status = 'active')`, *in.Assignee).Scan(&ok); err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
+			}
+			if _, err := tx.Exec(ctx, `update elements set assignee_id = $2 where id = $1`, cur.ID, nullable(*in.Assignee)); err != nil {
+				return nil, err
+			}
+			now, err := casePerson(ctx, tx, *in.Assignee)
+			if err != nil {
+				return nil, err
+			}
+			if err := engine.AddActivity(ctx, tx, cur.ID, actor.MemberID, "work", "assignee", personRef(now), personRef(cur.Assignee)); err != nil {
+				return nil, err
+			}
+			changes["assignee_id"] = *in.Assignee
+		}
 	}
 	if len(changes) == 0 {
 		return cur, nil

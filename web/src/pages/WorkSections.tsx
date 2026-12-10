@@ -66,6 +66,8 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
   const assign = useMutation({ mutationFn: (m: string) => workApi.assign(refKey, m), onSuccess: refresh });
   const d = del.data;
   if (!d) return del.error ? <ErrorNote error={del.error} /> : null;
+  // Nessun epic e nessun modo di crearne uno qui: la sezione non compare.
+  if ((d.kind === "request" || d.kind === "impact") && d.epics.length === 0 && !d.can_create_epic) return null;
   const isItem = d.kind === "item" || d.kind === "epic";
   const title = d.kind === "request" ? t("lavoro.worksections.epicsTeams") : d.kind === "impact" ? t("lavoro.worksections.epicTeam") : t("lavoro.worksections.work");
   return (

@@ -41,6 +41,8 @@ export type CaseView = CaseBrief & {
   imported: boolean;
   links: AttachmentLink[];
   verifies: Cover[];
+  /** Il responsabile del caso. */
+  assignee: { id: string; name: string } | null;
   can: { edit: boolean };
 };
 
@@ -70,6 +72,8 @@ export type CaseUpdate = {
   preconditions?: string;
   steps?: Step[];
   steps_version?: number;
+  /** Id della persona; vuoto = nessuno. */
+  assignee?: string;
 };
 
 export type CoveredCase = CaseBrief & { via: Cover | null };

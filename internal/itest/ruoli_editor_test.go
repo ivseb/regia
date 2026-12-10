@@ -338,3 +338,33 @@ func TestRuoliProgettoDaRichiesta(t *testing.T) {
 		t.Fatalf("seconda creazione: %v", again)
 	}
 }
+
+// Un tipo che non prevede ruoli: quelli di sistema (la story ha l'assegnatario) non ne offrono, quelli
+// creati dall'organizzazione offrono tutti gli altri, anche dopo averne assegnato uno. Prima il menu non si
+// apriva mai, nemmeno a chi amministra.
+func TestRuoliEditorTipoSenzaRuoli(t *testing.T) {
+	e := newRuoliEnv(t, "ruot")
+	admin := e.users["admin"]
+	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web"}, http.StatusCreated)
+	st := admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Senza ruoli"}, http.StatusCreated)
+	base := "/api/v1/elements/" + st["key"].(string)
+	if r := admin.do("GET", base+"/roles", nil, http.StatusOK); r["can_edit"] != false || len(r["others"].([]any)) != 0 {
+		t.Fatalf("tipo di sistema senza ruoli: %v", r)
+	}
+	if _, err := needDB(t).Owner.Exec(context.Background(), `update element_types set is_system = false where tenant_id = $1 and key = 'story'`, e.ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	r := admin.do("GET", base+"/roles", nil, http.StatusOK)
+	n := len(r["others"].([]any))
+	if r["can_edit"] != true || n == 0 {
+		t.Fatalf("tipo dell'organizzazione senza ruoli: %v", r)
+	}
+	admin.do("PUT", base+"/stakeholders/team_lead", map[string]any{"member_id": e.users["altro"].member}, http.StatusOK)
+	r = admin.do("GET", base+"/roles", nil, http.StatusOK)
+	if len(holders(r, "team_lead")) != 1 || len(r["others"].([]any)) != n-1 {
+		t.Fatalf("dopo il primo ruolo se ne aggiunge un altro: %v", r)
+	}
+	if len(e.users["sponsor"].do("GET", base+"/roles", nil, http.StatusOK)["others"].([]any)) != 0 {
+		t.Fatal("chi legge soltanto non vede ruoli da assegnare")
+	}
+}

@@ -188,6 +188,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	add(policyRoles...)
+	declared := len(keys) > 0 // il tipo prevede dei ruoli, al di là di chi ne ha già uno
 	holders, err := engine.Stakeholders(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
@@ -229,16 +230,25 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.CanEdit = out.CanEdit || slot.CanEdit
 		out.Roles = append(out.Roles, slot)
 	}
-	// Gli altri ruoli dell'organizzazione solo per un tipo che non ne prevede nessuno (un tipo creato a mano,
-	// senza processo che li citi): altrimenti il menu offrirebbe i ruoli dei rischi, degli incidenti e delle
-	// deroghe anche su una richiesta (verifica di usabilità). Anche qui un nome compare una volta sola.
-	if out.CanEdit && len(keys) == 0 {
+	// Gli altri ruoli dell'organizzazione solo per un tipo creato dall'organizzazione che non ne prevede nessuno
+	// (senza processo che li citi): altrimenti il menu offrirebbe i ruoli dei rischi, degli incidenti e delle
+	// deroghe anche su una richiesta o su una story (verifica di usabilità). Non dipende da out.CanEdit: senza
+	// ruoli previsti quello resterebbe falso e il menu non si aprirebbe mai. Un nome compare una volta sola.
+	if !declared {
+		var custom bool
+		if err := tx.QueryRow(ctx, `select not is_system from element_types where id = $1`, el.TypeID).Scan(&custom); err != nil {
+			return nil, err
+		}
 		seen := map[string]bool{}
+		for _, slot := range out.Roles {
+			seen[strings.ToLower(strings.TrimSpace(slot.Name))] = true
+		}
 		for _, r := range all {
 			n := strings.ToLower(strings.TrimSpace(r.Name))
-			if perm.can(r.Key) && !seen[n] {
+			if custom && perm.can(r.Key) && !seen[n] {
 				seen[n] = true
 				out.Others = append(out.Others, r)
+				out.CanEdit = true
 			}
 		}
 	}

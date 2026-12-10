@@ -1,13 +1,13 @@
 // Sezione «Passi» nella pagina di un caso di test: precondizioni, passi (azione, risultato atteso,
-// dati) con le versioni, cartella, tipo, applicazione, identificativo dell'automatico e gli
-// elementi verificati. Titolo, descrizione, fase e commenti sono quelli di ogni elemento.
-import { useEffect, useMemo, useState } from "react";
+// dati) con le versioni e gli elementi verificati. Cartella, tipo, applicazione e responsabile
+// stanno nella colonna laterale (CaseFactsSide). Titolo, descrizione, fase e commenti sono quelli di ogni elemento.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
 import { useT } from "../../i18n/react";
-import { cleanSteps, folderPathOf, testingApi, type CaseView, type Step } from "../../testingApi";
+import { cleanSteps, folderPathOf, testingApi, type CaseUpdate, type CaseView, type Step } from "../../testingApi";
 import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
 import { Markdown } from "../../markdown";
 import { nomeAmbiente } from "../../ambienti";
@@ -22,7 +22,6 @@ export function CaseSection({ refKey }: { refKey: string }) {
   const v = c.data;
   return (
     <div className="flex flex-col gap-5">
-      <CaseFacts v={v} />
       <StepsEditor v={v} />
       <Verifies v={v} />
       <AttachmentLinks links={v.links} />
@@ -33,126 +32,141 @@ export function CaseSection({ refKey }: { refKey: string }) {
   );
 }
 
+/**
+ * I dati del caso nella colonna laterale («Dati del caso»): cartella, tipo, applicazione, identificativo
+ * dell'automatico, responsabile e ultimo esito. Chi può scrivere li cambia uno per uno, dove li legge.
+ */
+export function CaseFactsSide({ refKey }: { refKey: string }) {
+  const c = useQuery({ queryKey: ["testing", "case", refKey], queryFn: () => testingApi.getCase(refKey) });
+  if (c.isPending) return <Loading rows={3} />;
+  if (c.error) return <ErrorNote error={c.error} />;
+  return <CaseFacts v={c.data} />;
+}
+
+type FactKey = "folder" | "kind" | "auto" | "app" | "who";
+
 function CaseFacts({ v }: { v: CaseView }) {
   const t = useT();
   const qc = useQueryClient();
-  const [editing, setEditing] = useState(false);
-  const plan = useQuery({ queryKey: ["testing", "plan", v.space_key, "folders"], queryFn: () => testingApi.plan({ space: v.space_key, limit: 1 }), enabled: editing });
+  const [editing, setEditing] = useState<FactKey | null>(null);
+  const plan = useQuery({ queryKey: ["testing", "plan", v.space_key, "folders"], queryFn: () => testingApi.plan({ space: v.space_key, limit: 1 }), enabled: editing === "folder" });
   const byId = useMemo(() => new Map((plan.data?.folders ?? []).map((f) => [f.id, f])), [plan.data]);
-  const [folder, setFolder] = useState(v.folder_id ?? "");
-  const [kind, setKind] = useState(v.kind);
-  const [app, setApp] = useState(v.application?.id ?? "");
   const [auto, setAuto] = useState(v.automation_key);
   const m = useMutation({
-    mutationFn: () => testingApi.updateCase(v.key, { folder_id: folder, kind, application: app, automation_key: auto }),
+    mutationFn: (u: CaseUpdate) => testingApi.updateCase(v.key, u),
     onSuccess: (r) => {
       qc.setQueryData(["testing", "case", v.key], r);
       void qc.invalidateQueries({ queryKey: ["testing", "plan"] });
-      setEditing(false);
+      void qc.invalidateQueries({ queryKey: ["element", v.key] });
+      void qc.invalidateQueries({ queryKey: ["activity"] });
+      setEditing(null);
     },
   });
-  if (!editing)
-    return (
-      <section className="flex flex-col gap-2" aria-label={t("testing.case.facts")}>
-        <SectionTitle
-          aside={
-            v.can.edit ? (
-              <button type="button" className="text-[12px] text-accent underline" onClick={() => setEditing(true)}>
+  const open = (k: FactKey) => {
+    m.reset();
+    setAuto(v.automation_key);
+    setEditing(k);
+  };
+  const row = (k: FactKey, label: string, shown: ReactNode, editor: ReactNode) => (
+    <div key={k} className="contents" data-dato={k}>
+      <dt className="border-b border-hair py-1.5 text-muted">{label}</dt>
+      <dd className="m-0 flex min-w-0 flex-col gap-1.5 border-b border-hair py-1.5">
+        {editing === k ? (
+          <>
+            {editor}
+            <ErrorNote error={m.error} />
+            <button type="button" className="btn self-start px-2 py-0.5 text-[12.5px]" onClick={() => setEditing(null)}>
+              {t("testing.common.cancel")}
+            </button>
+          </>
+        ) : (
+          <span className="flex min-w-0 items-baseline justify-between gap-2">
+            <span className="min-w-0 break-words">{shown}</span>
+            {v.can.edit && (
+              <button type="button" className="shrink-0 text-[12px] text-accent underline" aria-label={t("testing.case.editOne", { what: label })} disabled={m.isPending} onClick={() => open(k)}>
                 {t("testing.common.edit")}
               </button>
-            ) : undefined
-          }
-        >
-          {t("testing.case.facts")}
-        </SectionTitle>
-        <dl className="m-0 grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
-          <dt className="text-muted">{t("testing.case.folder")}</dt>
-          <dd className="m-0">{v.folder_path || t("testing.folder.none")}</dd>
-          <dt className="text-muted">{t("testing.case.kind")}</dt>
-          <dd className="m-0">
-            <KindTag kind={v.kind} />
-          </dd>
-          {v.automation_key && (
-            <>
-              <dt className="text-muted">{t("testing.case.automationKey")}</dt>
-              <dd className="m-0 break-all font-mono text-[12px]">{v.automation_key}</dd>
-            </>
-          )}
-          <dt className="text-muted">{t("testing.case.application")}</dt>
-          <dd className="m-0">
-            {v.application ? (
-              <Link to="/e/$key" params={{ key: v.application.key }} className="text-fg">
-                {v.application.title}
-              </Link>
-            ) : (
-              t("testing.case.noApplication")
             )}
-          </dd>
-          <dt className="text-muted">{t("testing.case.lastOutcome")}</dt>
-          <dd className="m-0 flex items-baseline gap-2">
-            <OutcomeTag outcome={v.last_outcome} />
-            {v.last_run_at && <span className="text-[12px] text-muted">{date(v.last_run_at)}</span>}
-          </dd>
-        </dl>
-      </section>
-    );
+          </span>
+        )}
+      </dd>
+    </div>
+  );
   return (
-    <form
-      className="flex flex-col gap-3 border border-rule p-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        m.mutate();
-      }}
-    >
-      <SectionTitle>{t("testing.case.facts")}</SectionTitle>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("testing.case.folder")}</span>
-        <Select className="field" value={folder} onChange={(e) => setFolder(e.target.value)}>
+    <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]" aria-label={t("testing.case.facts")} data-testid="dati-del-caso">
+      {row(
+        "folder",
+        t("testing.case.folder"),
+        v.folder_path || t("testing.folder.none"),
+        <Select className="field py-1" aria-label={t("testing.case.folder")} value={v.folder_id ?? ""} onChange={(e) => m.mutate({ folder_id: e.target.value })}>
           <option value="">{t("testing.folder.none")}</option>
           {(plan.data?.folders ?? []).map((f) => (
             <option key={f.id} value={f.id}>
               {folderPathOf(f.id, byId)}
             </option>
           ))}
-        </Select>
-      </label>
-      <fieldset className="m-0 flex flex-wrap gap-4 border-0 p-0">
-        <legend className="label mb-1">{t("testing.case.kind")}</legend>
-        {(["manual", "automated"] as const).map((k) => (
-          <label key={k} className="flex items-center gap-1.5">
-            <input type="radio" name="case-kind" checked={kind === k} onChange={() => setKind(k)} />
-            {k === "manual" ? t("testing.kind.manual") : t("testing.kind.automated")}
-          </label>
-        ))}
-      </fieldset>
-      {kind === "automated" && (
-        <label className="flex flex-col gap-1">
-          <span className="label">{t("testing.case.automationKey")}</span>
-          <input className="field font-mono" maxLength={500} value={auto} onChange={(e) => setAuto(e.target.value)} placeholder={t("testing.case.automationExample")} />
-          <span className="text-[12px] text-muted">{t("testing.case.automationHint")}</span>
-        </label>
+        </Select>,
       )}
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("testing.case.application")}</span>
+      {row(
+        "kind",
+        t("testing.case.kind"),
+        <KindTag kind={v.kind} />,
+        <Select className="field py-1" aria-label={t("testing.case.kind")} value={v.kind} onChange={(e) => m.mutate({ kind: e.target.value as CaseView["kind"] })}>
+          <option value="manual">{t("testing.kind.manual")}</option>
+          <option value="automated">{t("testing.kind.automated")}</option>
+        </Select>,
+      )}
+      {(v.kind === "automated" || v.automation_key) &&
+        row(
+          "auto",
+          t("testing.case.automationKey"),
+          <span className="break-all font-mono text-[12px]">{v.automation_key || "—"}</span>,
+          <form
+            className="flex flex-col gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              m.mutate({ automation_key: auto });
+            }}
+          >
+            <input className="field py-1 font-mono" maxLength={500} aria-label={t("testing.case.automationKey")} value={auto} onChange={(e) => setAuto(e.target.value)} placeholder={t("testing.case.automationExample")} />
+            <span className="text-[12px] text-muted">{t("testing.case.automationHint")}</span>
+            <button className="btn btn-primary self-start px-2 py-0.5 text-[12.5px]" disabled={m.isPending}>
+              {t("testing.common.save")}
+            </button>
+          </form>,
+        )}
+      {row(
+        "app",
+        t("testing.case.application"),
+        v.application ? (
+          <Link to="/e/$key" params={{ key: v.application.key }} className="text-fg">
+            {v.application.title}
+          </Link>
+        ) : (
+          t("testing.case.noApplication")
+        ),
         <EntitySelect
           kind="application"
-          className="field"
+          className="field py-1"
+          aria-label={t("testing.case.application")}
           noneLabel={t("testing.case.noApplication")}
           hints={v.application ? { [v.application.id]: v.application.title } : undefined}
-          value={app}
-          onChange={(x) => setApp(x)}
-        />
-      </label>
-      <ErrorNote error={m.error} />
-      <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={m.isPending}>
-          {t("testing.common.save")}
-        </button>
-        <button type="button" className="btn" onClick={() => setEditing(false)}>
-          {t("testing.common.cancel")}
-        </button>
-      </div>
-    </form>
+          value={v.application?.id ?? ""}
+          onChange={(x) => m.mutate({ application: x })}
+        />,
+      )}
+      {row(
+        "who",
+        t("ruoli.assignee"),
+        v.assignee?.name ?? <span className="text-muted">{t("ruoli.nobody")}</span>,
+        <EntitySelect kind="member" className="field py-1" aria-label={t("ruoli.assignee")} noneLabel={t("ruoli.nobody")} value={v.assignee?.id ?? ""} onChange={(x) => m.mutate({ assignee: x })} />,
+      )}
+      <dt className="py-1.5 text-muted">{t("testing.case.lastOutcome")}</dt>
+      <dd className="m-0 flex items-baseline gap-2 py-1.5">
+        <OutcomeTag outcome={v.last_outcome} />
+        {v.last_run_at && <span className="text-[12px] text-muted">{date(v.last_run_at)}</span>}
+      </dd>
+    </dl>
   );
 }
 

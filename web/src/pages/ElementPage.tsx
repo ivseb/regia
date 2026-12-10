@@ -5,7 +5,7 @@
 // barra scorrevole. Riusa le sezioni del dettaglio (ElementSections, Collaboration, ecc.).
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
 import { fieldsApi, type LinkedElement } from "../fieldsApi";
@@ -123,6 +123,7 @@ export const TAB_KEYS: TabKey[] = [
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
 const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));
+const CaseFactsSide = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseFactsSide })));
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
 const TraceabilityTab = lazy(() => import("./test/Accettazione").then((m) => ({ default: m.TraceabilityTab })));
@@ -1259,24 +1260,41 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   // Stessa chiave di PeopleRoles: la richiesta è una sola; serve solo il conteggio nel titolo.
   const rolesQ = useQuery({ queryKey: roleKeys.of(key), queryFn: () => ruoliApi.roles(key) });
   const holders = new Set((rolesQ.data?.roles ?? []).flatMap((s) => s.holders.map((h) => h.member_id ?? h.group_id ?? h.name))).size;
+  // Senza ruoli da mostrare né da assegnare la sezione non compare (storie, task ed epic hanno l'assegnatario in «Lavoro»).
+  const r = rolesQ.data;
+  const hasPeople = !r || ["business_request", "application"].includes(el.type) || r.others.length > 0 || r.roles.some((x) => x.can_edit || x.required || x.holders.length > 0);
   const count = (n: number) => <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>;
   return (
     <>
-      <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
-        <CustomFields detail={detail} compact={8} />
-      </SideSection>
+      {/* Una sezione compare solo se dice qualcosa o se ci si può fare qualcosa: mai un titolo con dentro «nessuno». */}
+      {el.type === "test_case" ? (
+        <SideSection title={t("testing.case.facts")}>
+          <Suspense fallback={null}>
+            <CaseFactsSide refKey={key} />
+          </Suspense>
+        </SideSection>
+      ) : (
+        (shown > 0 || hasDataElsewhere(el.type)) && (
+          <SideSection title={t("lavoro.elementpage.fields")} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
+            <CustomFields detail={detail} compact={8} />
+          </SideSection>
+        )
+      )}
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
-      <SideSection title={t("lavoro.elementpage.peopleRoles")} open={false} aside={count(holders)}>
-        <PeopleRoles detail={detail} />
-      </SideSection>
+      {hasPeople && (
+        <SideSection title={t("lavoro.elementpage.peopleRoles")} open={false} aside={count(holders)}>
+          <PeopleRoles detail={detail} />
+        </SideSection>
+      )}
       <SideSection title={t("lavoro.elementpage.dates")} open={false}>
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
           {(
             [
               [t("lavoro.elementpage.created"), ago(el.created_at), el.created_at],
               [t("lavoro.elementpage.updated"), ago(el.updated_at), el.updated_at],
-              [t("lavoro.elementpage.plannedStart"), el.start_at ? date(el.start_at) : "—", null],
-              [t("lavoro.elementpage.plannedEnd"), el.due_at ? date(el.due_at) : "—", null],
+              // Le date pianificate le scrive il piano: qui si leggono, e solo se ci sono.
+              ...(el.start_at ? [[t("lavoro.elementpage.plannedStart"), date(el.start_at), null] as [string, string, null]] : []),
+              ...(el.due_at ? [[t("lavoro.elementpage.plannedEnd"), date(el.due_at), null] as [string, string, null]] : []),
               ...(el.resolved_at ? [[t("lavoro.elementpage.closed"), date(el.resolved_at), el.resolved_at] as [string, string, string]] : []),
             ] as [string, string, string | null][]
           ).map(([k, v, iso]) => (
@@ -1383,10 +1401,11 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
     const isClosed = (x: LinkedElement) => x.state_category === "done" || x.state_category === "cancelled";
     return [...all.filter((x) => !isClosed(x)), ...all.filter(isClosed)].slice(0, LINKS_TOP_SHOWN);
   })();
+  // Senza collegamenti la sezione non compare: qui si leggono soltanto, si aggiungono dalle schede.
+  if (l && n === 0) return null;
   return (
     <SideSection title={t("lavoro.elementpage.links")} open={open} aside={<span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>}>
       <ErrorNote error={links.error} />
-      {l && n === 0 && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noLinks")}</p>}
       {folded && (
         <div className="flex flex-col gap-0.5" data-testid="collegamenti-primi">
           {top.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} />)}
@@ -1430,6 +1449,8 @@ function LinkRow({ l }: { l: LinkedElement }) {
 function Watchers({ refKey }: { refKey: string }) {
   const t = useT();
   const st = useQuery({ queryKey: ["watch", refKey], queryFn: () => collab.watch(refKey) });
+  const qc = useQueryClient();
+  const set = useMutation({ mutationFn: (follow: boolean) => collab.setWatch(refKey, follow), onSuccess: (data) => qc.setQueryData(["watch", refKey], data) });
   if (!st.data) return null;
   const { followers, following, auto } = st.data;
   return (
@@ -1438,6 +1459,10 @@ function Watchers({ refKey }: { refKey: string }) {
         {t("lavoro.elementpage.followers", { count: followers })}{" "}
         {following ? (auto ? t("lavoro.elementpage.followingAuto") : t("lavoro.elementpage.following")) : t("lavoro.elementpage.notFollowing")}
       </p>
+      <button type="button" className="btn self-start px-2 py-0.5 text-[12.5px]" aria-pressed={following} disabled={set.isPending} onClick={() => set.mutate(!following)}>
+        {following ? t("configurazione.collab.nonSeguire") : t("configurazione.collab.segui")}
+      </button>
+      <ErrorNote error={set.error} />
     </SideSection>
   );
 }
