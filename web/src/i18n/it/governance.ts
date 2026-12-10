@@ -514,6 +514,8 @@ export default {
   "governance.gateapi.analisi_statica_della_sicurezza": "Analisi statica della sicurezza",
   "governance.gateapi.change_approvato": "Change approvato",
   "governance.gateapi.condizione_libera": "Condizione libera",
+  "governance.gateapi.test_di_sicurezza": "Test di sicurezza",
+  "governance.gateapi.test_di_sicurezza_aiuto": "Per l'applicazione c'è un test di sicurezza concluso, abbastanza recente e senza rilievi gravi aperti.",
   "governance.gateapi.controlli_della_pipeline": "Controlli della pipeline",
   "governance.gateapi.dipendenze_vulnerabili": "Dipendenze vulnerabili",
   "governance.gateapi.finestra_di_rilascio": "Finestra di rilascio",

@@ -7,7 +7,7 @@ import { tr } from "./i18n/core";
 const q = encodeURIComponent;
 
 export type GateResult = "pass" | "warn" | "fail";
-export type RuleKind = "requirements" | "vulnerabilities" | "change_approved" | "window" | "checks" | "tests" | "code_quality" | "acceptance" | "condition";
+export type RuleKind = "requirements" | "vulnerabilities" | "change_approved" | "window" | "checks" | "tests" | "code_quality" | "acceptance" | "security_test" | "condition";
 
 export type GateRule = {
   id: string;
@@ -237,6 +237,7 @@ export const RULE_NAMES: Record<RuleKind, string> = {
   get tests() { return tr("altro.alm.gate.name"); },
   get code_quality() { return tr("altro.sonar.gate.name"); },
   get acceptance() { return tr("test.gate.name"); },
+  get security_test() { return tr("governance.gateapi.test_di_sicurezza"); },
   get condition() { return tr("governance.gateapi.condizione_libera"); },
 };
 
@@ -249,6 +250,7 @@ export const RULE_HELP: Record<RuleKind, string> = {
   get tests() { return tr("altro.alm.gate.help"); },
   get code_quality() { return tr("altro.sonar.gate.help"); },
   get acceptance() { return tr("test.gate.help"); },
+  get security_test() { return tr("governance.gateapi.test_di_sicurezza_aiuto"); },
   get condition() { return tr("governance.gateapi.una_condizione_sui_dati_dell"); },
 };
 

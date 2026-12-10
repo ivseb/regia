@@ -7,6 +7,7 @@ func init() {
 	i18n.RegisterPhrases([][2]string{
 		{"UAT firmato", "Signed UAT"},
 		{"Manca l'accettazione del business per {x}.", "The business acceptance for {x} is missing."},
+		{"L'UAT non è richiesto: la condizione «{x}» non è vera.", "The UAT is not required: the condition “{x}” is not true."},
 		{"UAT di {x} firmato da {y}.", "UAT of {x} signed by {y}."},
 		{"UAT di {x} non firmato: {y}.", "UAT of {x} not signed: {y}."},
 		{"criteri non soddisfatti ({x})", "exit criteria not met ({x})"},

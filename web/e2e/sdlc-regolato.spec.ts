@@ -414,6 +414,15 @@ test.describe("SDLC regolato", () => {
     await ci.dispose();
   });
 
+  test("gate di produzione: la regola dell'UAT dice a schermo che non vale per le emergenze", async ({ page }) => {
+    await login(page, "admin", slug);
+    await page.goto("/configurazione/gate");
+    await page.getByRole("tab", { name: /^produ/i }).click();
+    await expect(page.getByRole("textbox", { name: "UAT firmato: vale solo quando" })).toHaveValue("-classe_change: Emergenza");
+    await expect(page.getByRole("textbox", { name: "Test di sicurezza: vale solo quando" })).toHaveValue('tipo_intervento: "Prodotto nuovo", "Cambio maggiore"');
+    await expectNoHorizontalScroll(page);
+  });
+
   test("a 375 px: le pagine dei tre percorsi senza scorrimento orizzontale e con axe pulito", async ({ page }) => {
     test.skip(!cambioNormale || !correttivo, "servono i percorsi precedenti");
     await page.setViewportSize({ width: 375, height: 800 });
