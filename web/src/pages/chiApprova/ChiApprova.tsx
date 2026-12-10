@@ -8,7 +8,7 @@
 import { Link } from "@tanstack/react-router";
 import { isProposed } from "../../quattroOcchiModel";
 import { ProposteInAttesa } from "../QuattroOcchi";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { chiApprovaApi, type Approver, type Area, type Choice, type PolicyDetail, type PolicyVersion, type Rule, type Rules, type Step, type StepMode } from "../../chiApprovaApi";
 import { lookup } from "../../i18n/core";
@@ -213,8 +213,15 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
   // Si legge come tabella di etichette; «Modifica» apre i selettori (una bozza aperta li tiene aperti).
   const [editing, setEditing] = useState(false);
   // Esiti, scadenza, versioni e ultime modifiche stanno in un gruppo chiuso; una regola in modifica lo apre.
-  const [dettagli, setDettagli] = useState(false);
   const edit = canEdit && (editing || dirty || creating);
+  // Il gruppo dei dettagli non è controllato da React: si apre da solo quando la regola entra in modifica per
+  // scelta («Modifica», «Torna a questa versione», regola nuova), non per la bozza che si ricarica all'apertura
+  // della pagina (per un attimo «dirty» è vero e li aprirebbe tutti).
+  const dettagliRef = useRef<HTMLDetailsElement>(null);
+  const aperturaVoluta = canEdit && (editing || creating);
+  useEffect(() => {
+    if (aperturaVoluta && dettagliRef.current && !dettagliRef.current.open) dettagliRef.current.open = true;
+  }, [aperturaVoluta]);
   const kind = p?.thresholds ?? (stage === "@gate_override" ? "none" : "risk");
   // La condizione libera delle regole: a parole con i nomi dei dati del tipo (solo se la politica vale per un tipo).
   const factType = p?.fact_type || undefined;
@@ -312,8 +319,7 @@ function PolicyCard({ id, stage, levels, onSaved, canCreate }: { id?: string; st
         onChange={setRules}
       />
       <details
-        open={edit || dettagli}
-        onToggle={(e) => setDettagli((e.target as HTMLDetailsElement).open)}
+        ref={dettagliRef}
         className="min-w-0 border-t border-hair pt-1.5 text-[12.5px]"
         data-testid="chi-approva-dettagli"
       >
