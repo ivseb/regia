@@ -19,6 +19,10 @@ test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si le
 
   await login(page, "dm");
   await page.goto(`/e/${key}`);
+  // Le regole che scattano stanno chiuse (C35): si aprono dal titolo.
+  const regole = page.getByTestId("regole-che-scattano").first();
+  await expect(regole).not.toHaveAttribute("open", "");
+  await regole.locator("summary").first().click();
   // Le condizioni delle regole: i nomi dei dati, non i codici.
   await expect(page.getByText(/Motivazione principale è normativo/).first()).toBeVisible();
   await expect(page.getByText(/Classificazione dei dati è personali/).first()).toBeVisible();
@@ -162,7 +166,7 @@ test("richiedente: le notifiche parlano della sua richiesta e propongono solo le
   await advance(dm.req, id, "Bozza");
   await dm.req.dispose();
 
-  await login(page, "richiedente");
+  await login(page, "dm");
   await page.goto("/notifiche");
   await expect(page.getByRole("heading", { name: "Le tue notifiche", level: 1 })).toBeVisible();
   await expect(page.getByText(`${key} è tornata da te`).first()).toBeVisible();

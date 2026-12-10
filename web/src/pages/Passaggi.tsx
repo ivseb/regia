@@ -15,6 +15,7 @@ import { useStateName } from "../stateLabels";
 import type { Passaggio } from "../indietroApi";
 import { RemedyButton, type Remedy } from "./Rimedio";
 import { namesPhase, sentence } from "./blocco";
+import { useChiRivede, trovaRevisione } from "./LavoroInVista";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
 const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
@@ -73,10 +74,16 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
   // «Nessuna azione per te» e senza questa riga non si capisce se ha funzionato (verifica di usabilità, C14).
   const [done, setDone] = useState<string | null>(null);
   const request = detail.element.type === "business_request";
+  // Lavoro finito (L15): nella story, nel task e nel bug un solo pulsante principale «Ho finito: manda in
+  // revisione»; «Chiudi» passa tra le azioni secondarie. Si dice chi rivede, prima e dopo l'invio.
+  const rev = quietForward ? undefined : trovaRevisione(detail, list);
+  const reviewer = useChiRivede(detail, !!rev);
   const run = useMutation({
     mutationFn: (t: Passaggio & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
     onSuccess: (_r, t) => {
-      setDone(t.forward === false && !t.force && !t.override
+      setDone(rev && t.to === rev.review.to
+        ? tr(reviewer ? "lavoro.vista.inviata" : "lavoro.vista.inviataNessuno", { phase: nm(t.to), who: reviewer ?? "" })
+        : t.forward === false && !t.force && !t.override
         ? tr("passaggi.back.done", { label: t.label, phase: nm(t.to) }) + (request && comment.trim() ? " " + tr("passaggi.back.doneRequester") : "")
         : null);
       setPending(null);
@@ -111,7 +118,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
     <div className="flex flex-col gap-2">
       {doneNote}
       {shown.length > 0 && <div className="flex flex-wrap items-start gap-2">
-        {(primaryFirst(shown) as Passaggio[]).map((t, i) => {
+        {(primaryFirst(shown) as Passaggio[]).filter((t) => t !== rev?.close).map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;
           const forced = t.blocked.length > 0 && !!t.can_override;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
@@ -119,7 +126,12 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           const primary = i === 0 && !blocked && !forced && t.forward !== false && !t.override && !quietForward;
           // I passaggi indietro o di uscita («Rimanda», «Respingi», «Sospendi») restano raggiungibili ma discreti.
           const quiet = t.forward === false;
-          const line = forced
+          const isReview = !!rev && t === rev.review && !blocked && !forced;
+          const line = isReview
+            ? reviewer
+              ? tr("lavoro.vista.chiRivede", { who: reviewer })
+              : tr("lavoro.vista.chiRivedeChiPuo")
+            : forced
             ? tr("ufficio.passaggio.line")
             : t.override
               ? tr("passaggi.override.line", { roles: t.roles ?? "" })
@@ -134,7 +146,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
               aria-haspopup={needsConfirm(t) ? "dialog" : undefined}
               onClick={() => start(t)}
             >
-              {t.label}
+              {isReview ? tr("lavoro.vista.finito", { label: t.label.charAt(0).toLowerCase() + t.label.slice(1) }) : t.label}
               {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
             </button>
             {line && (
@@ -148,6 +160,28 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
             </span>
           );
         })}
+        {rev && (
+          <details className="relative">
+            <summary className="btn btn-quiet touch-44 cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label={tr("lavoro.vista.altroLabel")}>
+              {tr("lavoro.vista.altro")}
+            </summary>
+            <div className="absolute left-0 z-30 mt-1 flex w-[220px] flex-col border border-rule bg-bg py-1 text-[13px]" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="block px-3 py-2 text-left text-fg hover:bg-sel/60 disabled:opacity-60"
+                disabled={run.isPending || (rev.close.blocked.length > 0 && !rev.close.can_override)}
+                aria-describedby={rev.close.blocked.length > 0 && !rev.close.can_override ? gateId(rev.close.to) : undefined}
+                onClick={(e) => {
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                  start(rev.close);
+                }}
+              >
+                {rev.close.label}
+              </button>
+            </div>
+          </details>
+        )}
       </div>}
       {shown.some((t) => t.blocked.length > 0) && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">

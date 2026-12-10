@@ -160,6 +160,7 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
   const t = useT();
   const d = detail.demand;
   const rank = s.rank;
+  const evaluated = s.score?.value != null;
   const area = rank?.area;
   const decision = s.decision;
   const stageName = (st: string) => lookup(`lavoro.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
@@ -220,13 +221,20 @@ function RequestSummaryBody({ detail, s, onTab }: { detail: ElementDetail; s: Re
           </Stat>
           <Stat
             label={t("scheda.req.rank")}
-            value={rank?.in_ranking ? t("scheda.req.rankOf", { position: rank.position, total: rank.total }) : t("scheda.req.rankOut")}
-            tone={rank?.in_ranking && rank.funded === false ? "flag" : undefined}
+            value={
+              evaluated
+                ? rank?.in_ranking
+                  ? t("scheda.req.rankOf", { position: rank.position, total: rank.total })
+                  : t("scheda.req.rankOut")
+                : t("scheda.vista.rankAfterEval")
+            }
+            tone={evaluated && rank?.in_ranking && rank.funded === false ? "flag" : undefined}
           >
-            {rank?.in_ranking && rank.funded != null && <span className={rank.funded ? "text-ok" : "text-flag"}>{rank.funded ? t("scheda.req.rankFunded") : t("scheda.req.rankUnfunded")}</span>}
-            {rank?.in_ranking && rank.funded == null && <span>{t("scheda.req.rankNoBudget")}</span>}
-            {rank?.in_ranking && rank.budget_cents != null && <span>{t("scheda.req.rankBudget", { budget: euro(rank.budget_cents), cumulative: euro(rank.cumulative_cents) })}</span>}
-            {rank?.pinned && <span>{t("scheda.req.rankPinned")}</span>}
+            {/* Finché la richiesta non è valutata (nessun punteggio) non ha una posizione che valga: niente «8 di 8, sotto la linea». */}
+            {evaluated && rank?.in_ranking && rank.funded != null && <span className={rank.funded ? "text-ok" : "text-flag"}>{rank.funded ? t("scheda.req.rankFunded") : t("scheda.req.rankUnfunded")}</span>}
+            {evaluated && rank?.in_ranking && rank.funded == null && <span>{t("scheda.req.rankNoBudget")}</span>}
+            {evaluated && rank?.in_ranking && rank.budget_cents != null && <span>{t("scheda.req.rankBudget", { budget: euro(rank.budget_cents), cumulative: euro(rank.cumulative_cents) })}</span>}
+            {evaluated && rank?.pinned && <span>{t("scheda.req.rankPinned")}</span>}
           </Stat>
           <Stat label={t("scheda.req.estimate")} value={d && (d.estimate_low_cents != null || d.estimate_high_cents != null) ? euroRange(d.estimate_low_cents, d.estimate_high_cents) : t("scheda.req.estimateNone")} tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined} />
           <Stat

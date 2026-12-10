@@ -7,6 +7,7 @@ import { applyTheme, getTheme } from "./theme";
 import { applyAppearance, followServerAppearance, storedAppearance } from "./appearance";
 import { followServerLanguage, initLanguage } from "./i18n/core";
 import { useLang } from "./i18n/react";
+import { installaScorrimentoSchede } from "./schedeScorrimento";
 import "./styles.css";
 
 // Chiaro/scuro, tema e font dal browser prima del primo disegno; il font si aspetta
@@ -33,6 +34,8 @@ function App() {
   const lang = useLang();
   return <RouterProvider key={lang} router={router} />;
 }
+
+installaScorrimentoSchede();
 
 void ready.then(() =>
   createRoot(document.getElementById("root")!).render(

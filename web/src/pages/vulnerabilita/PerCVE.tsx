@@ -174,9 +174,10 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           {d.open > 0 && <ComeSiChiudeLaCVE d={d} />}
           <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.cve.colpite")}>
             <span className="label text-muted">{tr("vulnerabilita.cve.colpite")}</span>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[12.5px]">
-                <thead>
+            {/* Sotto i 768 px ogni applicazione è una riga-scheda (L42): date e nomi non si spezzano su cinque colonne. */}
+            <div className="md:overflow-x-auto">
+              <table className="block w-full border-collapse text-[12.5px] md:table">
+                <thead className="hidden md:table-header-group">
                   <tr className="label h-8 text-left text-muted">
                     <th scope="col" className="border-b-2 border-rule pr-3 font-semibold">{tr("governance.requirements.applicazione")}</th>
                     <th scope="col" className="border-b-2 border-rule px-2 font-semibold">{tr("vulnerabilita.cve.col_pacchetto")}</th>
@@ -185,10 +186,10 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                     <th scope="col" className="border-b-2 border-rule pl-2 text-right font-semibold">{tr("governance.requirements.scadenza")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="block md:table-row-group">
                   {d.items.map((it) => (
-                    <tr key={it.id} className="border-b border-hair align-top">
-                      <td className="py-2 pr-3">
+                    <tr key={it.id} className="block border-b border-hair py-2 align-top md:table-row md:py-0" data-testid="cve-applicazione">
+                      <td className="block py-0.5 md:table-cell md:py-2 md:pr-3">
                         {it.application_key ? (
                           <Link to="/e/$key" params={{ key: it.application_key }} search={{ scheda: "produzione" }} className="font-medium">{it.application}</Link>
                         ) : (
@@ -199,18 +200,26 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                           {it.service ?? "—"}
                         </span>
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
+                        <span className="label mr-1.5 text-muted md:hidden">{tr("vulnerabilita.cve.col_pacchetto")}</span>
                         <span className="font-medium">{it.package ?? "—"}</span> <span className="font-mono text-muted">{it.version}</span>
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
+                        <span className="label mr-1.5 text-muted md:hidden">{tr("governance.vulnerabilities.stadio")}</span>
                         <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
                         <ComeSiChiude it={it} fixes={d.fixes} ops={d.operations} />
                         {it.statement && <span className="block text-muted"><span className="font-mono">{it.statement}</span></span>}
                         {it.exception && <span className="block text-muted"><span className="font-mono">{it.exception}</span></span>}
                         {["open", "taken", "in_progress"].includes(it.stage) && <PreparaCorrezione origin={it.application_origin} finding={it.id} compact />}
                       </td>
-                      <td className="px-2 py-2">{it.team ?? <span className="text-muted">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
-                      <td className="py-2 pl-2 text-right"><Due it={it} soon={soon} /></td>
+                      <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
+                        <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.team")}</span>
+                        {it.team ?? <span className="text-muted">{tr("governance.vulnerabilities.senza_team")}</span>}
+                      </td>
+                      <td className="block py-0.5 md:table-cell md:py-2 md:pl-2 md:text-right">
+                        <span className="label mr-1.5 text-muted md:hidden">{tr("governance.requirements.scadenza")}</span>
+                        <Due it={it} soon={soon} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>

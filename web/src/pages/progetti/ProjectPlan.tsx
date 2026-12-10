@@ -497,15 +497,18 @@ function LabelCell(p: LabelProps) {
   if (r.k === "phase") {
     const ph = r.phase;
     return (
-      <div className="relative flex items-end gap-2 border-b border-hair bg-hair/25 px-3 pb-1" style={{ height: H.phase }}>
-        <span className="label line-clamp-2 min-w-0 flex-1 break-words leading-tight" title={ph?.name ?? t("progetti.piano.noPhase")}>{ph?.name ?? t("progetti.piano.noPhase")}</span>
-        {ph && p.canEdit && <PhaseMenu phase={ph} phases={p.plan.phases} run={p.run} busy={p.busy} compact />}
+      // Il nome della fase si legge intero (K30): sta in cima, a capo se serve; il cancello va sotto, non gli toglie posto.
+      <div className="relative flex flex-col justify-end gap-1 border-b border-hair bg-hair/25 px-3 pb-1" style={{ height: H.phase }}>
+        <div className="flex items-end gap-2">
+          <span className="label min-w-0 flex-1 break-words leading-tight" title={ph?.name ?? t("progetti.piano.noPhase")}>{ph?.name ?? t("progetti.piano.noPhase")}</span>
+          {ph && p.canEdit && <PhaseMenu phase={ph} phases={p.plan.phases} run={p.run} busy={p.busy} compact />}
+          {ph && <span className="tabular shrink-0 font-mono text-[11px] text-muted">{Math.round(ph.progress)}%</span>}
+        </div>
         {ph?.gate_enabled && (
-          <span className="shrink-0 border border-rule px-1 font-mono text-[10.5px] text-muted" title={t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}>
+          <span className="self-start border border-rule px-1 font-mono text-[10.5px] text-muted" title={t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}>
             {t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}
           </span>
         )}
-        {ph && <span className="tabular shrink-0 font-mono text-[11px] text-muted">{Math.round(ph.progress)}%</span>}
       </div>
     );
   }

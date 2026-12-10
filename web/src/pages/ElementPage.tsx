@@ -38,6 +38,7 @@ import { IncidentBand } from "./IncidentBand";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
+import { CriteriInVista, RegistraOre } from "./LavoroInVista";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile (verifica di usabilità, N1 e G14).
 import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda (proposta 2): richiesta «decisione prima» e applicazione 360.
@@ -310,9 +311,12 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
               <WorkDoneNow detail={d} />
             </Suspense>
           )}
-          {/* Con la sintesi in primo piano la descrizione sta sotto: prima ciò che serve per decidere. Altrimenti la
-              descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. */}
-          {active !== "sintesi" && <Description detail={d} />}
+          {/* La descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. Nella richiesta
+              sta subito sotto stato e prossimo passo (C34): è ciò che il demand manager vuole leggere per primo. Nelle
+              altre schede con la sintesi (applicazione) resta sotto. */}
+          <RegistraOre detail={d} />
+          {(active !== "sintesi" || d.element.type === "business_request") && <Description detail={d} />}
+          <CriteriInVista detail={d} />
           <CardAssistantGate detail={d} onTab={onTab} />
           {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
           {d.element.type === "epic" && d.element.key && (
@@ -324,7 +328,7 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
           <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
             <TabBody detail={d} tab={active} onTab={onTab} />
           </div>
-          {active === "sintesi" && <Description detail={d} />}
+          {active === "sintesi" && d.element.type !== "business_request" && <Description detail={d} />}
         </div>
       </div>
     </article>

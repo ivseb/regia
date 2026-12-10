@@ -2,7 +2,7 @@
 // la creazione (unità richiedente, motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
 // svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
 // l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
@@ -77,8 +77,11 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const { editing, ...f } = bozza.draft;
   const setF = (next: Form) => bozza.setDraft({ ...next, editing: true });
   const setEditing = (on: boolean) => (on ? bozza.setDraft((b) => ({ ...b, editing: true })) : bozza.discard());
+  // «Salvato»: conferma dopo il salvataggio (C36); sparisce alla prossima modifica.
+  const [saved2, setSaved2] = useState(false);
   const open = () => {
     if (!d || editing) return;
+    setSaved2(false);
     bozza.setDraft({ ...fromDemand(d), editing: true });
   };
   // «Aggiorna la stima» dal rimedio di un controllo bloccante (Rimedio.tsx): annunciato con la pagina già
@@ -117,6 +120,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
     },
     onSuccess: () => {
       bozza.discard();
+      setSaved2(true);
       onDone();
     },
   });
@@ -186,6 +190,19 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   ];
   const free = items.filter((x) => !x.lock);
   const locked = items.filter((x) => x.lock);
+  // Minimo, massimo e giorni sono la stima dei costi: nel modulo stanno insieme, sotto il loro titolo (C36).
+  const STIMA = ["low", "high", "days"];
+  const fields = (list: Item[]) => (
+    <>
+      {list.filter((x) => !STIMA.includes(x.id)).map(field)}
+      {list.some((x) => STIMA.includes(x.id)) && (
+        <fieldset className="m-0 grid grid-cols-1 gap-3 border-0 border-t border-hair p-0 pt-3 sm:col-span-3 sm:grid-cols-3" data-testid="stima-dei-costi">
+          <legend className="label float-left mb-1 w-full sm:col-span-3">{t("scheda.req.estimate")}</legend>
+          {list.filter((x) => STIMA.includes(x.id)).map(field)}
+        </fieldset>
+      )}
+    </>
+  );
   const field = (x: Item) =>
     x.inline ? (
       <div key={x.id} className={`flex flex-col gap-1 ${x.wide ? "sm:col-span-3" : ""}`}>
@@ -221,7 +238,13 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
       {detail.element.type === "business_request" && (
         <PropostaBlocchiElemento elementKey={refKey} typeKey={detail.element.type} typeName={detail.element.type_name} />
       )}
-      <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
+      {saved2 && !editing && (
+        <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="dati-salvati">
+          {t("scheda.vista.salvato")}
+        </p>
+      )}
+      {/* Mentre si modifica, l'elenco in sola lettura sparisce: i valori sono già nel modulo (C36). */}
+      {!(editing && canEdit) && <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
         {rows.map(([k, v, lock]) => (
           <div key={k} className="contents">
             <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
@@ -236,7 +259,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
             </dd>
           </div>
         ))}
-      </dl>
+      </dl>}
       {canEdit && !editing && notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
       {editing && canEdit && (
         <form
@@ -247,7 +270,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
             save.mutate();
           }}
         >
-          {free.map(field)}
+          {fields(free)}
           {free.length > 0 && <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("datiDomanda.clearHint")}</p>}
           {over > 0 && (
             <p role="alert" className="m-0 border-l-[3px] border-flag pl-3 text-[13px] font-semibold sm:col-span-3" data-testid="stima-oltre-approvato">
@@ -269,7 +292,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
                 <Lucchetto />
                 {t("datiDomanda.lockedTitle", { phase: locked[0].lock!.phase })}
               </legend>
-              {locked.map(field)}
+              {fields(locked)}
               {canEdit && (
                 <div className="flex flex-col gap-1 sm:col-span-3">
                   {notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}

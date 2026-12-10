@@ -421,10 +421,13 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
           </ul>
         </div>
       )}
-      <div className="flex flex-col gap-0.5 text-[13px]">
-        <span className="text-muted">
-          <Term k="regola">{t("percorso.richiesta.next.rulesLabel", { phase: nm(n.to) })}</Term>
-        </span>
+      {/* Le regole che scattano sono per chi configura: chiuse di default, con il numero nel titolo (C35). */}
+      <details className="flex flex-col gap-0.5 text-[13px]" data-testid="regole-che-scattano">
+        <summary className="cursor-pointer text-muted">
+          {t("percorso.richiesta.next.rulesLabel", { phase: nm(n.to) })}
+          {rules.length > 0 && <span className="tabular"> ({rules.length})</span>}
+        </summary>
+        <span className="mt-1 text-[12px] text-muted"><Term k="regola">{t("scheda.vista.rulesTerm")}</Term></span>
         {rules.length === 0 ? (
           <span>{t("percorso.richiesta.next.noRules")}</span>
         ) : (
@@ -458,7 +461,7 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
             </ul>
           </details>
         )}
-      </div>
+      </details>
     </li>
   );
 }
