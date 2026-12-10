@@ -63,6 +63,8 @@ const DEFS: Def[] = [
   { id: "azIndietro", goal: "processes", to: "/configurazione/azioni/indietro", perms: ["process.admin"], areas: ["processes"], keywords: "casa.indice.e.azIndietro.k" },
   { id: "azSla", goal: "devsecops", to: "/configurazione/azioni/sla", perms: ["devsecops.admin", "tenant.admin"], areas: ["devsecops"], keywords: "casa.indice.e.azSla.k" },
   { id: "azNorma", goal: "compliance", to: "/configurazione/azioni/norma", perms: ["grc.admin"], editPerms: ["grc.admin"], keywords: "casa.indice.e.azNorma.k" },
+  // «Progetto» in sola lettura: come funziona un progetto qui, con «Modifica» verso le pagine che seguono.
+  { id: "progetto", goal: "processes", to: "/configurazione/progetto", perms: ["element.read"], title: "config.progetto.indice.t", description: "config.progetto.indice.d", keywords: "config.progetto.indice.k" },
   { id: "projectsCfg", goal: "processes", to: "/configurazione/progetti", perms: ["tenant.admin"] },
   { id: "pianoDocumentale", goal: "processes", to: "/configurazione/piano-documentale", perms: ["tenant.admin"], title: "pianodoc.indice.plan.t", description: "pianodoc.indice.plan.d", keywords: "pianodoc.indice.plan.k" },
   { id: "modelliPiano", goal: "processes", to: "/configurazione/modelli-di-piano", perms: ["tenant.admin"], title: "pianodoc.indice.tpl.t", description: "pianodoc.indice.tpl.d", keywords: "pianodoc.indice.tpl.k" },

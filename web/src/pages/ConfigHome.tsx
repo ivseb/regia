@@ -8,6 +8,7 @@ import { useT } from "../i18n/react";
 import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/indice";
 import { cosaFare } from "../casa/domande";
 import { MyAreas } from "./ResponsabiliUi";
+import { ContenutiRisultati, useContenuti } from "./ConfigContenuti";
 
 export function ConfigHome() {
   const t = useT();
@@ -18,6 +19,7 @@ export function ConfigHome() {
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
   const shown = useMemo(() => searchEntries(all, q), [all, q]);
   const domande = useMemo(() => cosaFare(me.data), [me.data, t]);
+  const dentro = useContenuti(q);
   return (
     <>
       <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} />
@@ -58,7 +60,8 @@ export function ConfigHome() {
           <span className="label">{t("casa.indice.search")}</span>
           <input type="search" className="field" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
         </label>
-        {shown.length === 0 && <p className="m-0 text-muted" role="status">{t("casa.indice.none")}</p>}
+        {shown.length === 0 && dentro.hits.length === 0 && !dentro.loading && <p className="m-0 text-muted" role="status">{dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}</p>}
+        <ContenutiRisultati hits={dentro.hits} entries={all} />
         {GOALS.map((g) => {
           const items = shown.filter((e) => e.goal === g);
           if (items.length === 0) return null;

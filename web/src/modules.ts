@@ -26,7 +26,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/richieste", "/cruscotto", "/roadmap", "/graduatoria", "/cabina", "/campagne", "/governance", "/approvazioni", "/valutazioni", "/requisiti", "/finanza", "/budget",
     "/portale", "/configurazione/avanzamento", "/configurazione/valutazioni", "/configurazione/requisiti", "/elenco/impatti", "/configurazione/azioni/domanda",
   ],
-  projects: ["/progetti", "/configurazione/progetti"],
+  projects: ["/progetti", "/configurazione/progetti", "/configurazione/progetto"],
   work: ["/delivery", "/tempo"],
   knowledge: ["/documenti", "/elenco/documenti"],
   devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori", "/configurazione/change", "/sicurezza/test", "/configurazione/sicurezza-test"],

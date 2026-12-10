@@ -52,6 +52,8 @@ const DEFS: Def[] = [
   { id: "azSla", text: "casa.cosaFare.q.azSla", to: "/configurazione/azioni/sla", perms: ["devsecops.admin", "tenant.admin"], areas: ["devsecops"] },
   { id: "azNorma", text: "casa.cosaFare.q.azNorma", hint: "usabilita.c5.cosaFare.azNorma.h", to: "/configurazione/azioni/norma", perms: ["grc.admin", "tenant.admin"] },
   { id: "sistema", text: "casa.cosaFare.q.sistema", to: "/configurazione", hash: "obiettivo-integrations", perms: ["tenant.admin"] },
+  // Per oggetto: la pagina «Progetto» riunisce fasi, cancelli, chi approva, documenti, valutazioni, organi, status report.
+  { id: "progetto", text: "config.progetto.domanda", hint: "config.progetto.domanda.h", to: "/configurazione/progetto", perms: ["element.read"] },
 ];
 
 export type Domanda = {

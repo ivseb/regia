@@ -1509,11 +1509,13 @@ const ProjectPlanRoute = lazyRouteComponent(() => import("./pages/progetti/Proje
 const ProjectSettingsPage = lazyRouteComponent(() => import("./pages/progetti/ProjectSettings"), "ProjectSettingsPage");
 const PianoDocConfigPage = lazyRouteComponent(() => import("./pages/progetti/PianoDocumentaleConfig"), "PianoDocumentaleConfigPage");
 const ModelliPianoPage = lazyRouteComponent(() => import("./pages/progetti/ModelliPianoConfig"), "ModelliPianoPage");
+const ConfigProgettoPage = lazyRouteComponent(() => import("./pages/ConfigProgetto"), "ConfigProgetto");
 const FascicoloPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "FascicoloPage");
 const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "DocumentoStampaPage");
 // Rimando: /progetti/PRJ-5 porta alla pagina vera del progetto (P13).
 const progettoRimandoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/progetti/$key", beforeLoad: ({ params }) => { throw redirect({ to: "/e/$key", params: { key: params.key } }); } }); // i18n-ok: codice TypeScript letto come testo
 const projectRoutes = [
+  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/progetto", component: ConfigProgettoPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/piano-documentale", component: PianoDocConfigPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/modelli-di-piano", component: ModelliPianoPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/progetti/$key/fascicolo", component: FascicoloPage }), // i18n-ok: codice TypeScript letto come testo
