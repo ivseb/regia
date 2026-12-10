@@ -10,7 +10,7 @@ import { Select } from "../../select";
 import { tr } from "../../i18n/core";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../../ui";
 import { Dialog } from "../work-ui";
-import { STAGE_NAME, vulnApi, type FixDetail, type FixFilters, type FixItem, type FixReason, type FixStatus, type Verdict } from "../../vulnApi";
+import { STAGE_NAME, vulnApi, type FixDetail, type FixFilters, type FixItem, type FixReason, type FixStatus, type FixStep, type Verdict } from "../../vulnApi";
 import { controlli, copertura, motiviInOrdine, peggiorato, statoFirma } from "../../vulnFix";
 import { Due, SevBadge, day, num } from "./parti";
 import { Markdown } from "../../markdown";
@@ -121,7 +121,7 @@ function FixLine({ f, open, onOpen, onDone }: { f: FixItem; open: boolean; onOpe
           </button>
           <span className="block text-[12.5px] text-muted">
             {STRATEGY[f.strategy] ?? tr("vulnerabilita.fx.strada.none")}
-            {f.fixed.length > 0 && <>{" · "}{tr("vulnerabilita.fx.corregge", { count: f.fixed.length })}</>}
+            {f.fixed.length > 0 && <>{" · "}{f.fixed.length <= 3 ? tr("vulnerabilita.fx.corregge_cve", { cves: f.fixed.join(", ") }) : tr("vulnerabilita.fx.corregge", { count: f.fixed.length })}</>}
           </span>
         </div>
         <div className="min-w-0 text-[12.5px]"><Applicazione f={f} /></div>
@@ -251,6 +251,46 @@ function DettagliTecnici({ d }: { d: FixDetail }) {
 }
 
 /** Il dettaglio di una correzione: linea del tempo, verdetto con i motivi, vulnerabilità, firme, azioni. */
+/** La linea del tempo di una correzione: i passi fatti e quelli da fare. Sta nella correzione e nella pagina della CVE. */
+export function LineaDelTempo({ steps }: { steps: FixStep[] }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("vulnerabilita.fx.tempo.titolo")} data-testid="linea-del-tempo">
+      <span className="label text-muted">{tr("vulnerabilita.fx.tempo.titolo")}</span>
+      <ol className="m-0 flex list-none flex-col p-0">
+        {steps.map((s, i) => (
+          <li key={i} className="relative grid grid-cols-[14px_88px_minmax(0,1fr)] gap-2 pb-2 text-[12.5px]" data-passo={s.kind}>
+            {i < steps.length - 1 && <span aria-hidden="true" className="absolute left-[4.5px] top-3 bottom-0 w-px bg-hair" />}
+            <span aria-hidden="true" className={`relative mt-1 inline-block size-2.5 border ${s.done ? "border-fg bg-fg" : "border-muted bg-bg"}`} />
+            <span className="text-muted tabular">{s.at ? day(s.at) : ""}</span>
+            <span className={s.done ? "" : "text-muted"}>
+              {!s.done && <span className="sr-only">{tr("vulnerabilita.fx.tempo.da_fare")}{" "}</span>}
+              {s.text}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Una correzione sulla pagina di una CVE: codice, esito, chi deve firmare e la sua linea del tempo. */
+export function CorrezioneDellaCVE({ f }: { f: FixItem }) {
+  const q = useQuery({ queryKey: ["vuln", "fix", f.id], queryFn: () => vulnApi.fix(f.id) });
+  return (
+    <li className="flex flex-col gap-1.5 border-b border-hair py-2" data-testid="correzione-della-cve">
+      <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+        <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni", fx: f.code }} className="font-mono font-semibold text-accent underline">{f.code}</Link>
+        <span className="font-medium">{f.service}</span>
+        <VerdettoBadge v={f.verdict} />
+        <span className="text-muted">· {FIX_STATUS[f.status] ?? f.status} ·</span>
+        <FirmaTesto f={f} />
+      </span>
+      <ErrorNote error={q.error} />
+      {q.data && <LineaDelTempo steps={q.data.timeline} />}
+    </li>
+  );
+}
+
 function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void }) {
   const q = useQuery({ queryKey: ["vuln", "fix", id], queryFn: () => vulnApi.fix(id) });
   const [dialog, setDialog] = useState<null | "approved" | "rejected" | "withdraw">(null);
@@ -263,22 +303,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
       {d && (
         <>
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
-            <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("vulnerabilita.fx.tempo.titolo")}>
-              <span className="label text-muted">{tr("vulnerabilita.fx.tempo.titolo")}</span>
-              <ol className="m-0 flex list-none flex-col p-0">
-                {d.timeline.map((s, i) => (
-                  <li key={i} className="relative grid grid-cols-[14px_88px_minmax(0,1fr)] gap-2 pb-2 text-[12.5px]" data-passo={s.kind}>
-                    {i < d.timeline.length - 1 && <span aria-hidden="true" className="absolute left-[4.5px] top-3 bottom-0 w-px bg-hair" />}
-                    <span aria-hidden="true" className={`relative mt-1 inline-block size-2.5 border ${s.done ? "border-fg bg-fg" : "border-muted bg-bg"}`} />
-                    <span className="text-muted tabular">{s.at ? day(s.at) : ""}</span>
-                    <span className={s.done ? "" : "text-muted"}>
-                      {!s.done && <span className="sr-only">{tr("vulnerabilita.fx.tempo.da_fare")}{" "}</span>}
-                      {s.text}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </section>
+            <LineaDelTempo steps={d.timeline} />
             <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilita.fx.verdetto.titolo")}>
               <span className="label text-muted">{tr("vulnerabilita.fx.verdetto.titolo")}</span>
               <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
@@ -535,7 +560,7 @@ export function CorrezioniDellaVulnerabilita({ fixes }: { fixes: FixItem[] }) {
       <span className="label text-muted">{tr("vulnerabilita.fx.titolo")}</span>
       {fixes.map((f) => (
         <span key={f.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni", fx: f.code }} className="font-mono font-semibold">{f.code}</Link>
+          <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni", fx: f.code }} className="font-mono font-semibold text-accent underline">{f.code}</Link>
           <VerdettoBadge v={f.verdict} />
           <span className="text-muted">· {FIX_STATUS[f.status] ?? f.status} ·</span>
           <FirmaTesto f={f} />

@@ -494,6 +494,12 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 	if c := byCVE(admin, "CVE-2026-31001"); c["stage"] != "closed" {
 		t.Fatalf("risolta e sparita: %s", jsonString(c))
 	}
+	// Pagina della CVE chiusa: niente triage da fare, e dice con quale versione si è chiusa.
+	if r := admin.do("GET", V+"/cves/CVE-2026-31001", nil, http.StatusOK); num(r["open"]) != 0 || r["triage"] != "closed" || len(list(r["fixes"])) != 0 {
+		t.Fatalf("CVE chiusa: %s", jsonString(r))
+	} else if it := obj(list(r["items"])[0]); it["closed_version"] == nil || it["closed_version"] == "" {
+		t.Fatalf("versione che l'ha chiusa: %s", jsonString(it))
+	}
 
 	// Il giro su tutti i tenant (come il job di serve) non deve fallire.
 	if _, err := dso.CheckVulnerabilities(ctx, d); err != nil {

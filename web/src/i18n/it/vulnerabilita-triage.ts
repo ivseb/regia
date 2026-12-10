@@ -76,6 +76,19 @@ export default {
   "vulnerabilita.triage_stato.partial": "Triage in parte",
   "vulnerabilita.triage_stato.affected": "Ci riguarda",
   "vulnerabilita.triage_stato.not_affected": "Non ci riguarda",
+  "vulnerabilita.triage_stato.closed": "Nessun triage da fare",
+  "vulnerabilita.triage.non_serve": "Non c'è più nulla di aperto: il triage non serve.",
+  // La CVE come si chiude: pagina della CVE (pages/vulnerabilita/PerCVE.tsx).
+  "vulnerabilita.cve.come.titolo": "Come si chiude",
+  "vulnerabilita.cve.come.spiega": "Si chiude da sola quando la produzione non ha più la versione che la contiene: basta rilasciare la versione corretta. Qui sotto, le correzioni e le richieste che ci portano.",
+  "vulnerabilita.cve.come.nessuna": "Nessuna correzione né richiesta per ora: «Prepara la correzione» sulla riga dell'applicazione la chiede al CI.",
+  "vulnerabilita.cve.come.ritirate": { one: "{count} correzione ritirata non è mostrata.", other: "{count} correzioni ritirate non sono mostrate." },
+  "vulnerabilita.cve.come.richieste": "Richieste «Prepara la correzione»",
+  "vulnerabilita.cve.vedi_correzione": "Vedi la correzione {code}",
+  "vulnerabilita.cve.vedi_richiesta": "Vedi la richiesta {code}",
+  "vulnerabilita.cve.chiusa_dalla_versione": "Chiusa dalla versione {version}",
+  "vulnerabilita.cve.chiusa_dalla_versione_change": "Chiusa dalla versione {version} ({change})",
+  "vulnerabilita.cve.chiusa_da_sola": "Chiusa da sola: non compare più nei report",
 
   // Modulo di triage.
   "vulnerabilita.triage.titolo": "Triage: ci riguarda?",

@@ -65,9 +65,9 @@ export const SPENTO: Partial<Record<OpAvailability, string>> = {
 export function SbloccaCon({ reason }: { reason: OpAvailability }) {
   switch (doveSbloccare(reason)) {
     case "prepara":
-      return <Link to="/devsecops/vulnerabilita/prepara" className="text-[12px]">{tr("rimedi.op.sblocca.prepara")}</Link>;
+      return <Link to="/devsecops/vulnerabilita/prepara" className="text-[12px] text-accent underline" data-testid="sblocca-prepara">{tr("rimedi.op.sblocca.prepara")}</Link>;
     case "azioni":
-      return <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px]">{tr("rimedi.op.sblocca.azioni")}</Link>;
+      return <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px] text-accent underline" data-testid="sblocca-azioni">{tr("rimedi.op.sblocca.azioni")}</Link>;
     default:
       return null;
   }
@@ -174,15 +174,28 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
   const state = compact ? (cat.data ? statoDelTipo(cat.data.items, kind) : undefined) : av.data?.state;
   const p = pulsante(state, { senzaAzioneSpento: kind === "prepare_fix" });
   const last = av.data?.last;
+  // La stessa richiesta è già in corso: non se ne avvia una seconda, si va a vedere quella.
+  const inCorso = !compact ? av.data?.running : undefined;
+  const senzaNotizie = !compact && !inCorso && last?.stale ? last : undefined;
   if (!p.show && !last) return null;
   return (
     <span className={`flex flex-col gap-1 ${compact ? "mt-1" : ""}`} data-testid={`operazione-${kind}`}>
       {p.show && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <button type="button" className={`btn ${compact ? "px-2 py-0.5 text-[12px]" : ""}`} disabled={!p.enabled} onClick={() => setOpen(true)}
+          <button type="button" className={`btn ${compact ? "px-2 py-0.5 text-[12px]" : ""}`} disabled={!p.enabled || !!inCorso} onClick={() => setOpen(true)}
             aria-describedby={!p.enabled ? `spento-${kind}-${service ?? finding ?? ""}` : undefined}>
             {OP_KIND_NAME[kind]}
           </button>
+          {inCorso && (
+            <span className="text-[12px] text-muted" data-testid="gia-chiesta">
+              {tr("vulnerabilita.op.gia_chiesta", { code: inCorso.code })}
+            </span>
+          )}
+          {senzaNotizie && (
+            <span className="text-[12px] text-muted" data-testid="ripetibile">
+              {tr("vulnerabilita.op.ripetibile", { code: senzaNotizie.code })}
+            </span>
+          )}
           {!p.enabled && (
             <span id={`spento-${kind}-${service ?? finding ?? ""}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] text-muted" data-testid={`spento-${kind}`}>
               {SPENTO[p.reason]}
@@ -228,12 +241,26 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
         )}
         <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.op.conferma.fuori_produzione")}</p>
         {a?.running && (
-          <p className="m-0 text-[12.5px]">{tr("vulnerabilita.op.conferma.in_corso", { code: a.running.code })}</p>
+          <p className="m-0 text-[12.5px]" data-testid="conferma-in-corso">
+            {tr("vulnerabilita.op.conferma.in_corso", { code: a.running.code })}{" "}
+            <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: a.running.code }} className="text-accent underline">{tr("vulnerabilita.op.conferma.vedi")}</Link>
+          </p>
         )}
-        {p.show && !p.enabled && <p className="m-0 text-[12.5px] font-semibold text-flag">{SPENTO[p.reason]}</p>}
+        {a && !a.running && a.last?.stale && (
+          <p className="m-0 text-[12.5px]" data-testid="conferma-ripetibile">
+            {tr("vulnerabilita.op.conferma.ripetibile", { code: a.last.code })}{" "}
+            <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: a.last.code }} className="text-accent underline">{tr("vulnerabilita.op.conferma.vedi")}</Link>
+          </p>
+        )}
+        {p.show && !p.enabled && (
+          <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] font-semibold text-flag">
+            {SPENTO[p.reason]}
+            <SbloccaCon reason={p.reason} />
+          </p>
+        )}
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
-          <button className="btn btn-primary" disabled={m.isPending || !p.show || !p.enabled}>{tr("vulnerabilita.op.conferma.avvia")}</button>
+          <button className="btn btn-primary" disabled={m.isPending || !p.show || !p.enabled || !!a?.running}>{tr("vulnerabilita.op.conferma.avvia")}</button>
           <button type="button" className="btn" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
         </div>
       </form>

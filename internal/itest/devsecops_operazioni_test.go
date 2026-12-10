@@ -272,12 +272,23 @@ func TestDevsecopsOperazioni(t *testing.T) {
 	if fx["cve"] != cveA || fx["package"] != "lodash" || fx["service"] != "orders-api" || !strings.HasPrefix(fx["expected_ref"].(string), "regia/op-") {
 		t.Fatalf("preparazione della correzione: %s", jsonString(fx))
 	}
+	// Chiederla di nuovo mentre è in corso non ne avvia una seconda: si ritrova la stessa.
+	if r := lead.do("POST", O+"/requests", map[string]any{"kind": "prepare_fix", "finding": finding[cveA]}, http.StatusOK); r["id"] != fx["id"] || r["deduplicated"] != true {
+		t.Fatalf("seconda richiesta uguale: %s", jsonString(r))
+	}
+	// La pagina della CVE porta le richieste «Prepara la correzione» (e, dopo il resoconto, le correzioni).
+	if r := lead.do("GET", "/api/v1/devsecops/vuln/cves/"+cveA, nil, http.StatusOK); len(list(r["operations"])) != 1 || obj(list(r["operations"])[0])["id"] != fx["id"] || len(list(r["fixes"])) != 0 {
+		t.Fatalf("richieste nella CVE: %s", jsonString(r["operations"]))
+	}
 	// Il resoconto con quel ramo si collega alla richiesta e la chiude; il contratto non cambia.
 	push("fix-attempts", map[string]any{"service": orders, "ref": fx["expected_ref"], "base_version": "1.0.0", "version": "1.0.1", "status": "ready", "engine": "correttore",
 		"changes": []any{map[string]any{"package": "lodash", "from": "4.17.20", "to": "4.17.21", "strategy": "direct"}},
 		"fixed":   []any{strings.ToLower(cveA)}}, http.StatusAccepted)
 	if r := lead.do("GET", O+"/requests/"+fx["id"].(string), nil, http.StatusOK); r["status"] != "succeeded" || r["fix_code"] != "FX-1" {
 		t.Fatalf("resoconto collegato: %s", jsonString(r))
+	}
+	if r := lead.do("GET", "/api/v1/devsecops/vuln/cves/"+cveA, nil, http.StatusOK); len(list(r["fixes"])) != 1 || obj(list(r["fixes"])[0])["code"] != "FX-1" {
+		t.Fatalf("correzioni nella CVE: %s", jsonString(r["fixes"]))
 	}
 
 	// --- Limiti: per servizio e per organizzazione, solo la sicurezza li cambia.

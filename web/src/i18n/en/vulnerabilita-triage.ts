@@ -76,6 +76,19 @@ export default {
   "vulnerabilita.triage_stato.partial": "Partly triaged",
   "vulnerabilita.triage_stato.affected": "Affects us",
   "vulnerabilita.triage_stato.not_affected": "Not affected",
+  "vulnerabilita.triage_stato.closed": "No triage to do",
+  "vulnerabilita.triage.non_serve": "Nothing is open any more: triage is not needed.",
+  // How the CVE gets closed: the CVE page (pages/vulnerabilita/PerCVE.tsx).
+  "vulnerabilita.cve.come.titolo": "How it gets closed",
+  "vulnerabilita.cve.come.spiega": "It closes by itself when production no longer has the version that contains it: releasing the fixed version is enough. Below, the fixes and requests that lead there.",
+  "vulnerabilita.cve.come.nessuna": "No fix or request yet: «Prepare the fix» on the application row asks the CI for one.",
+  "vulnerabilita.cve.come.ritirate": { one: "{count} withdrawn fix is not shown.", other: "{count} withdrawn fixes are not shown." },
+  "vulnerabilita.cve.come.richieste": "«Prepare the fix» requests",
+  "vulnerabilita.cve.vedi_correzione": "See fix {code}",
+  "vulnerabilita.cve.vedi_richiesta": "See request {code}",
+  "vulnerabilita.cve.chiusa_dalla_versione": "Closed by version {version}",
+  "vulnerabilita.cve.chiusa_dalla_versione_change": "Closed by version {version} ({change})",
+  "vulnerabilita.cve.chiusa_da_sola": "Closed by itself: no longer in the reports",
 
   // Triage form.
   "vulnerabilita.triage.titolo": "Triage: does it affect us?",

@@ -279,6 +279,10 @@ type VulnItem struct {
 	Category string `json:"category"`
 	File     string `json:"file,omitempty"`
 	Line     int    `json:"line,omitempty"`
+	// ClosedVersion e ClosedChange: per le chiuse da sole, la versione in produzione quando si sono
+	// chiuse e il change che l'ha portata (solo nei dettagli).
+	ClosedVersion string `json:"closed_version,omitempty"`
+	ClosedChange  string `json:"closed_change,omitempty"`
 }
 
 // VulnUpdate è una pull request aperta che aggiorna il pacchetto della vulnerabilità.
@@ -501,6 +505,11 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
+	one := []VulnItem{v}
+	if err := s.closedBy(ctx, tx, one); err != nil {
+		return nil, err
+	}
+	v = one[0]
 	d := &VulnDetail{VulnItem: v, Aliases: []string{}, Events: []VulnEvent{}, Exceptions: []ExceptionView{}, Others: []VulnItem{}}
 	if err := tx.QueryRow(ctx, "select aliases from findings where id = $1", id).Scan(&d.Aliases); err != nil {
 		return nil, err

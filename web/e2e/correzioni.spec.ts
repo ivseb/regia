@@ -136,4 +136,18 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await corr.getByRole("link", { name: fx.code }).click();
   await expect(page).toHaveURL(new RegExp(`vista=correzioni.*fx=${fx.code}|fx=${fx.code}.*vista=correzioni`));
   await expect(page.getByTestId("dettaglio-correzione")).toBeVisible();
+
+  // --- La pagina della CVE: il titolo è il suo codice, dice come si chiude, porta la linea del tempo della
+  // correzione e un collegamento alla correzione dalla riga dell'applicazione (L35, L39).
+  await page.goto(`/devsecops/vulnerabilita?vista=cve&cve=${cve}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(cve);
+  const come = page.getByTestId("come-si-chiude");
+  await expect(come).toContainText("Si chiude da sola quando la produzione non ha più la versione");
+  await expect(come).toContainText(fx.code);
+  await expect(come.getByRole("region", { name: "Linea del tempo" })).toContainText("Firmata da");
+  const colpita = page.getByTestId("dettaglio-cve").getByRole("row").filter({ hasText: name });
+  await colpita.getByTestId("vai-correzione").click();
+  await expect(page).toHaveURL(new RegExp(`fx=${fx.code}`));
+  await expect(page.getByTestId("dettaglio-correzione")).toBeVisible();
+  await page.screenshot({ path: "test-results/vuln-cve-come-si-chiude.png", fullPage: true });
 });

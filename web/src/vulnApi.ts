@@ -6,6 +6,7 @@ import { call } from "./api";
 import { tr } from "./i18n/core";
 import { critLabel } from "./criticita";
 import type { Fasi } from "./vulnTriage";
+import type { OpItem } from "./vulnOpsApi";
 
 const q = encodeURIComponent;
 
@@ -123,6 +124,9 @@ export type Item = {
   /** La dichiarazione di triage che la riguarda (VEX-n) e la sua risposta. */
   statement: string | null;
   statement_status: "not_affected" | "affected" | null;
+  /** Per le chiuse da sole (solo nei dettagli): la versione in produzione alla chiusura e il change che l'ha portata. */
+  closed_version?: string;
+  closed_change?: string;
   /** Gli ambienti in cui gira adesso una versione del servizio che la contiene (solo nell'elenco). */
   where?: { environment: string; version: string; production: boolean }[];
   /** Gli aggiornamenti delle dipendenze aperti sullo stesso servizio che toccano il suo pacchetto (solo nell'elenco):
@@ -241,7 +245,8 @@ export type PhaseStats = {
 // ---------------------------------------------------------------------
 // Triage (dichiarazioni VEX) e vista per CVE
 
-export type Triage = "none" | "partial" | "affected" | "not_affected";
+/** closed: niente di aperto, nessun triage da fare. */
+export type Triage = "none" | "partial" | "affected" | "not_affected" | "closed";
 export type CVERow = {
   cve: string;
   severity: Sev | "info";
@@ -291,6 +296,9 @@ export type CVEDetail = CVERow & {
   declarable_applications: IDName[];
   justifications: string[];
   max_days: number;
+  /** Le correzioni che la dichiarano corretta, in qualunque servizio, e le ultime richieste «Prepara la correzione». */
+  fixes: FixItem[];
+  operations: OpItem[];
 };
 export type CVEFilters = Filters & { stage?: "" | "all" | "untriaged"; due?: "" | "overdue"; sort?: "" | "applications" | "age" | "epss" };
 export type StatementBody = { cve: string; package?: string; application?: string; status: string; justification?: string; note: string; until: string };

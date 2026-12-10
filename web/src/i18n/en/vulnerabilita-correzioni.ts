@@ -21,6 +21,7 @@ export default {
   "vulnerabilita.fx.nessuna": "No fixes match these filters.",
   "vulnerabilita.fx.nessuna_da_firmare": "No fix is waiting for a sign-off.",
   "vulnerabilita.fx.corregge": { one: "fixes {count} vulnerability", other: "fixes {count} vulnerabilities" },
+  "vulnerabilita.fx.corregge_cve": "fixes {cves}",
 
   // Verdict.
   "vulnerabilita.fx.verdetto.etichetta": "Verdict",

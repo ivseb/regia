@@ -21,6 +21,7 @@ export default {
   "vulnerabilita.fx.nessuna": "Nessuna correzione con questi filtri.",
   "vulnerabilita.fx.nessuna_da_firmare": "Nessuna correzione aspetta una firma.",
   "vulnerabilita.fx.corregge": { one: "corregge {count} vulnerabilità", other: "corregge {count} vulnerabilità" },
+  "vulnerabilita.fx.corregge_cve": "corregge {cves}",
 
   // Verdetto.
   "vulnerabilita.fx.verdetto.etichetta": "Verdetto",

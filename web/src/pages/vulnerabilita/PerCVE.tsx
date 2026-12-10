@@ -6,13 +6,15 @@ import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { tr } from "../../i18n/core";
-import { Criticality, ErrorNote } from "../../ui";
-import { STAGE_NAME, vulnApi, type CVEFilters, type CVERow, type Filters, type Triage } from "../../vulnApi";
+import { Criticality, ErrorNote, ago } from "../../ui";
+import { STAGE_NAME, vulnApi, type CVEDetail, type CVEFilters, type CVERow, type Filters, type Item, type Triage } from "../../vulnApi";
 import { giorniAlla } from "../../vulnTriage";
 import { Due, Segni, SevBadge, day, testoEpss } from "./parti";
 import { StatementList, TriageForm } from "./Triage";
 import { PreparaCorrezione } from "./Operazioni";
 import { CampagneDellaCVE } from "./Campagne";
+import { CorrezioneDellaCVE } from "./Correzioni";
+import { StatoOperazione } from "./Operazioni";
 
 const PAGE = 50;
 
@@ -21,6 +23,7 @@ const TRIAGE_NAME: Record<Triage, string> = {
   get partial() { return tr("vulnerabilita.triage_stato.partial"); },
   get affected() { return tr("vulnerabilita.triage_stato.affected"); },
   get not_affected() { return tr("vulnerabilita.triage_stato.not_affected"); },
+  get closed() { return tr("vulnerabilita.triage_stato.closed"); },
 };
 
 export type CVEStage = "" | "untriaged" | "all";
@@ -73,13 +76,79 @@ function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boo
           {others.length > 0 && <span className="block text-muted tabular">{others.join(" · ")}</span>}
         </div>
         <div className="min-w-0 text-[12.5px]">
-          <span className={`font-medium ${c.triage === "none" ? "text-flag" : ""}`}>{TRIAGE_NAME[c.triage]}</span>
+          <span className={`font-medium ${c.triage === "none" ? "text-flag" : c.triage === "closed" ? "text-muted" : ""}`}>{TRIAGE_NAME[c.triage]}</span>
           {c.statements > 0 && <span className="block text-muted">{tr("vulnerabilita.cve.dichiarazioni", { count: c.statements })}</span>}
         </div>
         <div className="text-[12.5px] md:text-right"><DueCVE c={c} soon={soon} /></div>
       </div>
       {open && <CVEPanel cve={c.cve} soon={soon} />}
     </li>
+  );
+}
+
+/** Le richieste «Prepara la correzione» ancora vive (non finite, non respinte). */
+const VIVE = ["checking", "running"];
+
+/**
+ * Sotto lo stadio di una riga: dove si va a vedere la correzione («in correzione» non portava da nessuna parte)
+ * e, per le chiuse da sole, quale versione (e quale change) le ha chiuse.
+ */
+function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"]; ops: CVEDetail["operations"] }) {
+  const aperta = ["open", "taken", "in_progress"].includes(it.stage);
+  if (aperta) {
+    const fx = fixes.find((f) => f.service_id === it.service_id && f.status !== "withdrawn" && f.status !== "abandoned" && f.status !== "failed");
+    const op = ops.find((o) => o.service_id === it.service_id && (VIVE.includes(o.status) || o.status === "succeeded"));
+    if (fx) {
+      return <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni", fx: fx.code }} className="block text-[12.5px] text-accent underline" data-testid="vai-correzione">{tr("vulnerabilita.cve.vedi_correzione", { code: fx.code })}</Link>;
+    }
+    if (op) {
+      return <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: op.code }} className="block text-[12.5px] text-accent underline" data-testid="vai-richiesta">{tr("vulnerabilita.cve.vedi_richiesta", { code: op.code })}</Link>;
+    }
+    return null;
+  }
+  if (it.stage === "closed" && it.closed_reason === "auto") {
+    return (
+      <span className="block text-[12.5px] text-muted" data-testid="chiusa-da">
+        {it.closed_version
+          ? it.closed_change
+            ? tr("vulnerabilita.cve.chiusa_dalla_versione_change", { version: it.closed_version, change: it.closed_change })
+            : tr("vulnerabilita.cve.chiusa_dalla_versione", { version: it.closed_version })
+          : tr("vulnerabilita.cve.chiusa_da_sola")}
+      </span>
+    );
+  }
+  return null;
+}
+
+/**
+ * «E come la chiudo?»: la CVE si chiude da sola quando la produzione non ha più la versione che la contiene;
+ * qui le correzioni e le richieste che ci portano, con la linea del tempo e i collegamenti.
+ */
+function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
+  const fixes = d.fixes.filter((f) => f.status !== "withdrawn" && f.status !== "abandoned");
+  const ritirate = d.fixes.length - fixes.length;
+  const ops = d.operations.filter((o) => VIVE.includes(o.status) || o.status === "succeeded" || o.stale);
+  return (
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilita.cve.come.titolo")} data-testid="come-si-chiude">
+      <span className="label text-muted">{tr("vulnerabilita.cve.come.titolo")}</span>
+      <p className="m-0 max-w-3xl text-[12.5px]">{tr("vulnerabilita.cve.come.spiega")}</p>
+      {fixes.length === 0 && ops.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.cve.come.nessuna")}</p>}
+      {fixes.length > 0 && <ul className="m-0 flex list-none flex-col p-0">{fixes.map((f) => <CorrezioneDellaCVE key={f.id} f={f} />)}</ul>}
+      {ritirate > 0 && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilita.cve.come.ritirate", { count: ritirate })}</p>}
+      {ops.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={tr("vulnerabilita.cve.come.richieste")}>
+          {ops.map((o) => (
+            <li key={o.id} className="flex flex-wrap items-baseline gap-x-3 text-[12.5px]" data-testid="richiesta-della-cve">
+              <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: o.code }} className="font-mono font-semibold text-accent underline">{o.code}</Link>
+              <span>{o.service}</span>
+              <StatoOperazione op={o} />
+              <span className="text-muted">{ago(o.updated_at)}</span>
+              {o.fix_code && <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni", fx: o.fix_code }} className="font-mono font-semibold text-accent underline">{o.fix_code}</Link>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -102,6 +171,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           </div>
           {d.kev && <p className="m-0 max-w-3xl border-l-2 border-danger pl-3 text-[12.5px]" title={tr("vulnerabilita.kev.title")}>{tr("vulnerabilita.kev.spiega")}</p>}
           {msg && <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">{msg} <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>{tr("governance.vulnerabilities.chiudi")}</button></p>}
+          {d.open > 0 && <ComeSiChiudeLaCVE d={d} />}
           <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilita.cve.colpite")}>
             <span className="label text-muted">{tr("vulnerabilita.cve.colpite")}</span>
             <div className="overflow-x-auto">
@@ -134,6 +204,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                       </td>
                       <td className="px-2 py-2">
                         <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
+                        <ComeSiChiude it={it} fixes={d.fixes} ops={d.operations} />
                         {it.statement && <span className="block text-muted"><span className="font-mono">{it.statement}</span></span>}
                         {it.exception && <span className="block text-muted"><span className="font-mono">{it.exception}</span></span>}
                         {["open", "taken", "in_progress"].includes(it.stage) && <PreparaCorrezione origin={it.application_origin} finding={it.id} compact />}
@@ -148,7 +219,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
           </section>
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
             <StatementList items={d.statements} onDone={setMsg} />
-            <TriageForm d={d} onDone={setMsg} />
+            {d.open > 0 ? <TriageForm d={d} onDone={setMsg} /> : <p className="m-0 max-w-md text-[12.5px] text-muted" data-testid="triage-non-serve">{tr("vulnerabilita.triage.non_serve")}</p>}
             <CampagneDellaCVE d={d} />
           </div>
         </>

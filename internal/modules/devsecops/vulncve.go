@@ -42,7 +42,8 @@ type CVERow struct {
 	FirstSeen   time.Time  `json:"first_seen"`
 	Packages    []string   `json:"packages"`
 	FixedIn     *string    `json:"fixed_in"`
-	// Triage: not_affected (tutte le aperte coperte), affected (confermata), partial, none.
+	// Triage: not_affected (tutte le aperte coperte), affected (confermata), partial, none,
+	// closed (niente di aperto: nessun triage da fare).
 	Triage     string `json:"triage"`
 	Statements int    `json:"statements"`
 }
@@ -81,6 +82,9 @@ func scanCVE(row pgx.Row) (CVERow, error) {
 	switch {
 	case c.Open == 0 && c.NotAffected > 0:
 		c.Triage = "not_affected"
+	case c.Open == 0:
+		// Niente di aperto (chiusa, risolta, in eccezione): non c'è nessun triage da fare.
+		c.Triage = "closed"
 	case c.Open > 0 && affected == c.Open:
 		c.Triage = "affected"
 	case affected > 0 || c.NotAffected > 0:
@@ -159,6 +163,94 @@ type CVEDetail struct {
 	DeclarableApps []IDName `json:"declarable_applications"`
 	Justifications []string `json:"justifications"`
 	MaxDays        int      `json:"max_days"`
+	// Fixes: le correzioni che dichiarano di correggere questa CVE, in qualunque servizio.
+	Fixes []FixItem `json:"fixes"`
+	// Operations: le ultime richieste «Prepara la correzione» per questa CVE.
+	Operations []OpItem `json:"operations"`
+}
+
+// closedBy scrive, per le vulnerabilità chiuse da sole, la versione in produzione al momento della
+// chiusura e il change che l'ha portata («chiusa dalla versione 1.4.2, CHG-12»).
+func (s *Service) closedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
+	type chiave struct {
+		svc string
+		at  time.Time
+	}
+	visti := map[chiave][2]string{}
+	for i := range items {
+		v := &items[i]
+		if v.Stage != "closed" || v.ClosedBy == nil || *v.ClosedBy != "auto" || v.ClosedAt == nil || v.ServiceID == nil {
+			continue
+		}
+		k := chiave{*v.ServiceID, *v.ClosedAt}
+		r, ok := visti[k]
+		if !ok {
+			var ver, chg string
+			err := tx.QueryRow(ctx, `select d.version, coalesce(ce.ref, c.number, '')
+				from deployments_live d
+				join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+				left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
+				left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id
+				where d.service_id = $1 and e.is_production and d.status in ('succeeded', 'running') and d.started_at <= $2
+				order by d.started_at desc limit 1`, k.svc, k.at).Scan(&ver, &chg)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if ver == "" {
+				if ver, err = trackedVersion(ctx, tx, k.svc, k.at); err != nil {
+					return err
+				}
+			}
+			r = [2]string{ver, chg}
+			visti[k] = r
+		}
+		v.ClosedVersion, v.ClosedChange = r[0], r[1]
+	}
+	return nil
+}
+
+// fixesOfCVE: le correzioni che dichiarano di correggere almeno una vulnerabilità di questa CVE.
+func (s *Service) fixesOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]FixItem, error) {
+	pol, _, err := loadFixPolicy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, "select "+fixCols+fixFrom+` where fa.id in (select ff.attempt_id from fix_attempt_findings ff
+		join findings f on f.tenant_id = ff.tenant_id and f.id = ff.finding_id where f.cve = $1) order by fa.first_at desc limit 20`, cve)
+	if err != nil {
+		return nil, err
+	}
+	out := []FixItem{}
+	for rows.Next() {
+		f, err := scanFix(rows, pol)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	rows.Close()
+	return out, rows.Err()
+}
+
+// opsOfCVE: le ultime richieste «Prepara la correzione» per la CVE.
+func (s *Service) opsOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]OpItem, error) {
+	rows, err := tx.Query(ctx, "select "+opCols+opFrom+" where r.kind = 'prepare_fix' and r.cve = $1 order by r.created_at desc limit 5", cve)
+	if err != nil {
+		return nil, err
+	}
+	out := []OpItem{}
+	now := s.now()
+	for rows.Next() {
+		x, err := scanOp(rows, now)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	rows.Close()
+	return out, rows.Err()
 }
 
 // CVEDetail legge una CVE.
@@ -178,7 +270,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	d := &CVEDetail{CVERow: row, Aliases: []string{}, Items: []VulnItem{}, DeclarableApps: []IDName{}, Justifications: VEXJustifications,
+	d := &CVEDetail{CVERow: row, Aliases: []string{}, Items: []VulnItem{}, Fixes: []FixItem{}, Operations: []OpItem{}, DeclarableApps: []IDName{}, Justifications: VEXJustifications,
 		MaxDays: MaxStatementDays, CanDeclareAll: canSecure(actor)}
 	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct a) filter (where a is not null), '{}') from findings f, unnest(f.aliases) a where f.cve = $1`, cve).
 		Scan(&d.Aliases); err != nil {
@@ -200,6 +292,15 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.closedBy(ctx, tx, d.Items); err != nil {
+		return nil, err
+	}
+	if d.Fixes, err = s.fixesOfCVE(ctx, tx, cve); err != nil {
+		return nil, err
+	}
+	if d.Operations, err = s.opsOfCVE(ctx, tx, cve); err != nil {
 		return nil, err
 	}
 	if d.Statements, err = s.statements(ctx, tx, actor, " where st.cve = $2 or st.cve = any($3::text[]) order by st.revoked_at is not null, st.number desc",

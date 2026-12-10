@@ -770,6 +770,11 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	sort.Strings(keys)
 	var sb strings.Builder
 	for _, k := range keys {
+		// «Prepara la correzione» vale per la CVE e il pacchetto di un servizio, non per la singola riga:
+		// la stessa correzione chiesta da un'altra riga (altro strato, altra versione) non ne avvia una seconda.
+		if t.kind == OpsPrepareFix && k == "finding" {
+			continue
+		}
 		sb.WriteString(k + "=" + t.params[k] + ";")
 	}
 	t.paramsKey = sb.String()

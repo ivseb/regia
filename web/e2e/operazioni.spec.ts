@@ -103,6 +103,9 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(esito).toContainText(/Richiesta OP-\d+ avviata\./);
   const op = /OP-\d+/.exec((await esito.textContent()) ?? "")![0];
   await expect(avvia.getByRole("link", { name: op })).toBeVisible();
+  // Già chiesta: il pulsante non ne offre una seconda e dice quale richiesta aspettare (L37).
+  await expect(avvia.getByTestId("gia-chiesta")).toContainText(op);
+  await expect(avvia.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
 
   // --- Verso la produzione: respinta con il motivo, e resta nel registro.
   const finding = (await call<{ items: { id: string }[] }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).items[0].id;

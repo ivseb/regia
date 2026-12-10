@@ -660,9 +660,11 @@ export function VulnerabilitiesPage() {
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
   const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== origineBase);
   const conFiltri = view === "elenco" || view === "cve";
+  // Con una CVE aperta il titolo è il suo codice, non quello dello strumento di ricerca.
+  const titolo = view === "cve" && openCve ? openCve : SCHEDE.find((s) => s.key === view)?.label ?? "";
   return (
     <>
-      <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={SCHEDE.find((s) => s.key === view)?.label ?? ""} />
+      <PageHeader path={crumbs("devsecops", "vulnerabilities")} title={titolo} />
       <DevsecopsTabs />
       <div className="flex max-w-[1400px] flex-col gap-5 px-4 pt-5 pb-24 md:px-7">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
