@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/notify"
 	"regia/internal/modules/demand"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -84,7 +85,7 @@ var defaultPhaseTexts = map[string]string{
 	"Bozza":            "La richiesta è ancora una bozza: puoi modificarla e inviarla quando è pronta.",
 	"Inviata":          "L'abbiamo ricevuta. Il demand management la prenderà in carico a breve.",
 	"Triage":           "Stiamo controllando che sia completa e che non ci siano già richieste simili.",
-	"Valutazione":      "Stiamo stimando costi, benefici e rischi. Potremmo chiederti qualche chiarimento.",
+	"Valutazione":      "Stiamo stimando costi, benefici e rischi. Se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
 	"Prioritizzazione": "La stiamo confrontando con le altre richieste per decidere le priorità.",
 	"Approvazione":     "È in attesa della decisione dello sponsor e degli organi previsti.",
 	"Pianificazione":   "È approvata: stiamo organizzando team, budget e date.",
@@ -95,7 +96,7 @@ var defaultPhaseTexts = map[string]string{
 	"Respinta":         "Non è stata approvata. Il perché, se chi ha deciso l'ha scritto, è nella pagina della richiesta.",
 	"Ritirata":         "È stata ritirata.",
 	// Modello «Demand snello, valutazioni nel progetto».
-	"Stima di massima": "Stiamo stimando a grandi linee tempi, costi e sistemi coinvolti. Potremmo chiederti qualche chiarimento.",
+	"Stima di massima": "Stiamo stimando a grandi linee tempi, costi e sistemi coinvolti. Se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
 }
 
 func canPortal(a engine.Actor) bool { return a.Has(rbac.PortalSubmit) || a.Has(rbac.ElementWrite) }
@@ -413,6 +414,10 @@ type MyRequest struct {
 	// Returned: rimandata al richiedente (tornata nella prima fase da un'altra, per mano di qualcun altro):
 	// la home del portale la mette in evidenza, non tra le altre.
 	Returned bool `json:"returned,omitempty"`
+	// Asked: chi la segue ha fatto una domanda a cui il richiedente non ha ancora risposto (C12).
+	Asked bool `json:"asked,omitempty"`
+	// Role: il ruolo di chi guarda quando non è il richiedente (sponsor, referente di business): B10.
+	Role string `json:"role,omitempty"`
 }
 
 type Portal struct {
@@ -504,18 +509,29 @@ const mineSQL = `(e.reporter_id = $1 or exists (select 1 from stakeholders sh
 	join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
 	where sh.element_id = e.id and sh.member_id = $1))`
 
+// involvedSQL: le richieste che la persona $1 vede nel portale. Sono le sue (mineSQL) e quelle in cui ha un
+// ruolo di sponsor o di referente di business, anche se non le ha aperte lei (B10): le legge, senza poterle
+// modificare, ritirare o rimandare.
+const involvedSQL = `(` + mineSQL + ` or exists (select 1 from stakeholders sh2
+	join stakeholder_roles r2 on r2.tenant_id = sh2.tenant_id and r2.id = sh2.role_id and r2.key in ('sponsor', 'business_owner')
+	where sh2.element_id = e.id and (sh2.member_id = $1::uuid or sh2.group_id in (select member_groups($1::uuid)))))`
+
 func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, ps *PortalSettings) ([]MyRequest, error) {
 	rows, err := tx.Query(ctx, `
 		select e.id, coalesce(e.ref, ''), e.title, t.name, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
 		       (select count(*) from comments c where c.element_id = e.id and c.deleted_at is null),
 		       coalesce(o.category = 'todo' and (select coalesce(a.removed->>'name', '') <> '' and a.added->>'name' = o.name and a.actor_id is distinct from $1
 		         from activities a where a.element_id = e.id and a.kind = 'state' order by a.created_at desc, a.id desc limit 1), false),
-		       e.created_at, e.updated_at
+		       e.created_at, e.updated_at,
+		       exists (select 1 from clarifications cl where cl.element_id = e.id and cl.kind = 'ask' and cl.answered_at is null),
+		       case when `+mineSQL+` then '' else coalesce((select string_agg(distinct r3.name, ', ' order by r3.name) from stakeholders sh3
+		         join stakeholder_roles r3 on r3.tenant_id = sh3.tenant_id and r3.id = sh3.role_id and r3.key in ('sponsor', 'business_owner')
+		         where sh3.element_id = e.id and (sh3.member_id = $1::uuid or sh3.group_id in (select member_groups($1::uuid)))), '') end
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and `+mineSQL+`
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and `+involvedSQL+`
 		order by e.updated_at desc limit 200`, actor.MemberID)
 	if err != nil {
 		return nil, err
@@ -524,7 +540,7 @@ func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	typeKeys := map[string]string{}
 	var r MyRequest
 	var tk string
-	if _, err := pgx.ForEachRow(rows, []any{&r.ID, &r.Key, &r.Title, &r.TypeName, &tk, &r.Phase, &r.Category, &r.Comments, &r.Returned, &r.CreatedAt, &r.UpdatedAt}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&r.ID, &r.Key, &r.Title, &r.TypeName, &tk, &r.Phase, &r.Category, &r.Comments, &r.Returned, &r.CreatedAt, &r.UpdatedAt, &r.Asked, &r.Role}, func() error {
 		out = append(out, r)
 		typeKeys[r.ID] = tk
 		return nil
@@ -563,19 +579,29 @@ func plainText(ps *PortalSettings, phase, processDesc string) string {
 
 // PortalRequest è la richiesta vista dal richiedente.
 type PortalRequest struct {
-	ID          string       `json:"id"`
-	Key         string       `json:"key"`
-	Title       string       `json:"title"`
-	Description string       `json:"description"`
-	TypeName    string       `json:"type_name"`
-	Phase       string       `json:"phase"`
-	Category    string       `json:"category"`
-	Text        string       `json:"text"`
-	Path        []PathStep   `json:"path"`
-	NextStep    string       `json:"next_step"`
-	FollowedBy  []Person     `json:"followed_by"`
-	Data        []LabelValue `json:"data"`
-	Actions     []Action     `json:"actions"` // passaggi che il richiedente può fare (invia, ritira)
+	ID          string     `json:"id"`
+	Key         string     `json:"key"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	TypeName    string     `json:"type_name"`
+	Phase       string     `json:"phase"`
+	Category    string     `json:"category"`
+	Text        string     `json:"text"`
+	Path        []PathStep `json:"path"`
+	NextStep    string     `json:"next_step"`
+	// NextAsk: che cosa serve da chi guarda nel passo che viene (B1).
+	NextAsk    string   `json:"next_ask"`
+	FollowedBy []Person `json:"followed_by"`
+	// Asks: i documenti del progetto collegato che la persona scrive o approva (B2).
+	Asks []DocAsk `json:"asks"`
+	// Clarifications: domande di chi la segue (aperte in cima) e le risposte; anche le domande dei rimandi in bozza (C12, C13).
+	Clarifications []Clarification `json:"clarifications"`
+	// CanAnswer: chi guarda è il richiedente e può rispondere alle domande aperte.
+	CanAnswer bool `json:"can_answer"`
+	// MyRole: il ruolo di chi guarda quando non è il richiedente (sponsor, referente): la pagina è di sola lettura (B10).
+	MyRole  string       `json:"my_role,omitempty"`
+	Data    []LabelValue `json:"data"`
+	Actions []Action     `json:"actions"` // passaggi che il richiedente può fare (invia, ritira)
 	// Withdraw: «Non mi serve più» (ritiro subito o richiesta di chiusura), C16.
 	Withdraw *WithdrawInfo `json:"withdraw,omitempty"`
 	// Returned: l'ultimo passaggio di fase con il commento di chi l'ha fatto (rimandata in bozza,
@@ -606,16 +632,41 @@ type PortalEdit struct {
 	Data        map[string]any `json:"data"`
 	Version     int            `json:"version"`
 	SponsorName string         `json:"sponsor_name,omitempty"`
+	// Sent: la richiesta è già stata inviata e non è ancora presa in carico: si corregge, non si reinvia.
+	Sent bool `json:"sent,omitempty"`
 }
 
 type PathStep struct {
 	Name  string `json:"name"`
 	State string `json:"state"` // done | current | todo
+	// At: per un passo fatto quando è stato completato, per quello corrente da quando c'è (B7).
+	At *time.Time `json:"at,omitempty"`
+}
+
+// Contact è una persona da cui farsi rispondere, con l'indirizzo se c'è (C7).
+type Contact struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
 }
 
 type Person struct {
 	Role string `json:"role"`
 	Name string `json:"name"`
+	// Contacts: la persona stessa o, se il ruolo è di un gruppo, alcune persone del gruppo da cui farsi rispondere.
+	Contacts []Contact `json:"contacts"`
+	Group    bool      `json:"group,omitempty"`
+}
+
+// DocAsk è un documento del progetto collegato che la persona scrive o approva («Cosa ti chiederemo», B2).
+type DocAsk struct {
+	Name      string `json:"name"`
+	Project   string `json:"project"`
+	Phase     string `json:"phase,omitempty"`
+	Status    string `json:"status"` // pending | delivered | accepted
+	Author    bool   `json:"author"`
+	Approver  bool   `json:"approver"`
+	PageKey   string `json:"page_key,omitempty"`
+	PageState string `json:"page_state,omitempty"`
 }
 
 type LabelValue struct {
@@ -640,10 +691,25 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	var mine, onlyDecides bool
+	var myRole string
 	if portale {
 		if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $2 and t.portal_enabled and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
 			return nil, err
+		}
+	}
+	// Sponsor e referente di business (B10): la richiesta la leggono nel portale, di sola lettura come chi decide.
+	if !mine && portale {
+		if err := tx.QueryRow(ctx, `select coalesce(string_agg(distinct r.name, ', ' order by r.name), '') from stakeholders sh
+			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('sponsor', 'business_owner')
+			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id
+			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
+			where sh.element_id = $2 and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+			  and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))`, actor.MemberID, el.ID).Scan(&myRole); err != nil {
+			return nil, err
+		}
+		if myRole != "" {
+			mine, onlyDecides = true, true
 		}
 	}
 	// Anche chi deve decidere (o ha deciso) un passo di approvazione sulla richiesta, come lo sponsor che non
@@ -672,7 +738,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	out := &PortalRequest{ID: el.ID, Key: el.Key, Title: el.Title, Description: el.BodyText, TypeName: el.TypeName,
 		Phase: el.State, Category: el.StateCategory, CreatedAt: el.CreatedAt, UpdatedAt: el.UpdatedAt,
-		Path: []PathStep{}, FollowedBy: []Person{}, Data: []LabelValue{}, Actions: []Action{}}
+		Path: []PathStep{}, FollowedBy: []Person{}, Data: []LabelValue{}, Actions: []Action{}, Asks: []DocAsk{}, Clarifications: []Clarification{}, MyRole: myRole}
 	phases, _, err := s.eng.Phases(ctx, tx, el)
 	if err != nil {
 		return nil, err
@@ -691,6 +757,16 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	cur := slices.Index(main, el.State)
+	// Le date dei passi (B7): da quando la richiesta è in ogni fase, dalla storia dei passaggi.
+	entered, err := phaseEntries(ctx, tx, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(main) > 0 {
+		if _, ok := entered[main[0]]; !ok {
+			entered[main[0]] = el.CreatedAt
+		}
+	}
 	for i, name := range main {
 		st := "todo"
 		switch {
@@ -699,7 +775,25 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		case i == cur:
 			st = "current"
 		}
-		out.Path = append(out.Path, PathStep{Name: name, State: st})
+		step := PathStep{Name: name, State: st}
+		switch st {
+		case "done":
+			// Il passo è fatto quando entra il successivo; se è stato saltato vale quando è entrato lui.
+			at, ok := entered[name]
+			if i+1 < len(main) {
+				if nx, has := entered[main[i+1]]; has && (!ok || nx.After(at)) {
+					at, ok = nx, true
+				}
+			}
+			if ok {
+				step.At = &at
+			}
+		case "current":
+			if at, ok := entered[name]; ok {
+				step.At = &at
+			}
+		}
+		out.Path = append(out.Path, step)
 	}
 	switch {
 	case el.StateCategory == "done" || el.StateCategory == "cancelled":
@@ -718,7 +812,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.NextStep = "Ti avviseremo quando la richiesta riprende."
 	}
 	// Chi la segue: demand manager, project manager, PMO (persone o gruppi).
-	rows, err := tx.Query(ctx, `select r.name, coalesce(m.display_name, g.name, '')
+	rows, err := tx.Query(ctx, `select r.name, coalesce(m.display_name, g.name, ''), coalesce(m.email, ''), coalesce(sh.group_id::text, '')
 		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
@@ -727,14 +821,29 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	var p Person
-	if _, err := pgx.ForEachRow(rows, []any{&p.Role, &p.Name}, func() error {
-		if p.Name != "" {
-			out.FollowedBy = append(out.FollowedBy, p)
-		}
-		return nil
-	}); err != nil {
+	type follower struct{ role, name, email, group string }
+	followers, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (follower, error) {
+		var f follower
+		err := r.Scan(&f.role, &f.name, &f.email, &f.group)
+		return f, err
+	})
+	if err != nil {
 		return nil, err
+	}
+	for _, f := range followers {
+		if f.name == "" {
+			continue
+		}
+		p := Person{Role: f.role, Name: f.name, Contacts: []Contact{}, Group: f.group != ""}
+		if f.group != "" {
+			// Di un gruppo si indicano alcune persone da cui farsi rispondere («chi chiamo?»).
+			if p.Contacts, err = groupContacts(ctx, tx, f.group, 3); err != nil {
+				return nil, err
+			}
+		} else {
+			p.Contacts = []Contact{{Name: f.name, Email: f.email}}
+		}
+		out.FollowedBy = append(out.FollowedBy, p)
 	}
 	// I dati inseriti dal richiedente (solo i campi che il portale gli mostra).
 	var pt *PortalType
@@ -790,6 +899,14 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if out.Returned, err = lastReturn(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
+	if out.Clarifications, err = clarifications(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	out.CanAnswer = !onlyDecides
+	if out.Asks, err = requestDocs(ctx, tx, actor, el.ID); err != nil {
+		return nil, err
+	}
+	out.NextAsk = nextAsk(ps, main, cur, desc, out.Asks, el.StateCategory)
 	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
 		// Chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
 		var hasSponsor bool
@@ -822,6 +939,138 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return out, nil
+}
+
+// phaseEntries: quando la richiesta è entrata per l'ultima volta in ogni fase, dalla storia dei passaggi.
+func phaseEntries(ctx context.Context, tx pgx.Tx, elementID string) (map[string]time.Time, error) {
+	rows, err := tx.Query(ctx, `select a.added->>'name', max(a.created_at) from activities a
+		where a.element_id = $1 and a.kind = 'state' and coalesce(a.added->>'name', '') <> '' group by 1`, elementID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]time.Time{}
+	var name string
+	var at time.Time
+	if _, err := pgx.ForEachRow(rows, []any{&name, &at}, func() error {
+		out[name] = at
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// groupContacts: alcune persone attive del gruppo, con l'indirizzo, da cui farsi rispondere.
+func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([]Contact, error) {
+	rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
+		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type in ('standard', 'guest')
+		order by m.display_name limit $2`, groupID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Contact, error) {
+		var c Contact
+		err := r.Scan(&c.Name, &c.Email)
+		return c, err
+	})
+	if out == nil {
+		out = []Contact{}
+	}
+	return out, err
+}
+
+// requestDocs: i documenti del progetto collegato alla richiesta (project_requests) che la persona scrive (autrice
+// indicata dal piano documentale) o approva (revisore della pagina): «Cosa ti chiederemo» (B2). Solo l'elenco: la
+// scrittura è nell'editor dei documenti del portale (modulo pianodoc).
+func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) ([]DocAsk, error) {
+	out := []DocAsk{}
+	if !engine.IsUUID(actor.MemberID) {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `select de.title, coalesce(pj.ref, ''), coalesce(ph.name, ''), d.status,
+		       (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))),
+		       exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
+		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))),
+		       coalesce(pe.ref, ''), coalesce(po.name, '')
+		from project_requests pr
+		join ext_deliverable d on d.tenant_id = pr.tenant_id and d.project_id = pr.project_id and d.internal and d.status <> 'cancelled'
+		join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
+		join elements pj on pj.tenant_id = d.tenant_id and pj.id = d.project_id and pj.deleted_at is null
+		  and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
+		left join elements pe on pe.tenant_id = d.tenant_id and pe.id = d.kb_page_id and pe.deleted_at is null
+		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
+		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
+		where pr.request_id = $2
+		  and (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))
+		       or exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
+		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))))
+		order by ph.ordinal nulls last, de.number`, actor.MemberID, requestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d DocAsk
+		if err := rows.Scan(&d.Name, &d.Project, &d.Phase, &d.Status, &d.Author, &d.Approver, &d.PageKey, &d.PageState); err != nil {
+			return nil, err
+		}
+		if !d.Author {
+			d.PageKey = "" // la pagina si apre dal portale solo a chi la scrive
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// defaultAskTexts: che cosa serve dal richiedente nel passo che viene, quando nessun documento lo dice (B1).
+var defaultAskTexts = map[string]string{
+	"Triage":           "Per ora niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
+	"Valutazione":      "Per ora niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
+	"Stima di massima": "Per ora niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
+	"Prioritizzazione": "Niente da fare da parte tua: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
+	"Approvazione":     "Niente da fare da parte tua, salvo che tu sia lo sponsor: in quel caso ti arriva la decisione da prendere.",
+	"Pianificazione":   "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo organizziamo noi.",
+	"In esecuzione":    "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo fanno i team.",
+}
+
+// nextAsk dice che cosa serve da chi guarda: prima i documenti del piano che gli toccano (con la fase), poi il
+// testo della fase che viene. Una richiesta conclusa non chiede niente.
+func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string, asks []DocAsk, category string) string {
+	if category == "done" || category == "cancelled" {
+		return ""
+	}
+	var open []string
+	for _, a := range asks {
+		if a.Status == "accepted" {
+			continue
+		}
+		verb := "approvare"
+		if a.Author {
+			verb = "scrivere"
+		}
+		line := verb + " «" + a.Name + "»"
+		if a.Phase != "" {
+			line += " nella fase «" + a.Phase + "»"
+		}
+		open = append(open, line)
+	}
+	if len(open) > 0 {
+		shown := open
+		if len(shown) > 2 {
+			shown = shown[:2]
+		}
+		text := "Ti chiederemo di " + strings.Join(shown, " e di ")
+		if len(open) > len(shown) {
+			text += " e altro: l'elenco è sotto «Cosa ti chiederemo»"
+		}
+		return text + "."
+	}
+	if cur >= 0 && cur+1 < len(main) {
+		if t := defaultAskTexts[main[cur+1]]; t != "" {
+			return t
+		}
+	}
+	return "Per ora non devi fare niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica."
 }
 
 // lastReturn legge l'ultimo passaggio di fase dalla storia: se ha un commento e non l'ha fatto chi guarda,
@@ -876,31 +1125,49 @@ func (s *Service) entryForType(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return nil, nil
 }
 
-// canEditFromPortal: la richiesta è nella prima fase del percorso (la bozza, prima dell'invio) e chi guarda
-// l'ha aperta (o scrive gli elementi). Inviata, la richiesta è del demand management anche se non è iniziata.
-func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
+// canEditFromPortal: la richiesta non è ancora stata presa in carico: è nella bozza (prima fase del percorso) o
+// inviata (seconda fase, ancora «da fare») e chi guarda l'ha aperta (o scrive gli elementi). Inviata si corregge con
+// lo stesso modulo (C15, «Correggi»): chi la segue riceve l'avviso. Dalla presa in carico in poi si segnala una correzione.
+// sent dice che la richiesta è già stata inviata.
+func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (ok, sent bool, err error) {
 	if el.StateCategory != "todo" {
-		return false, nil
+		return false, false, nil
 	}
 	if !actor.Has(rbac.ElementWrite) && (el.ReporterID == nil || *el.ReporterID != actor.MemberID) {
-		return false, nil
+		return false, false, nil
 	}
 	phases, _, err := s.eng.Phases(ctx, tx, el)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
+	n := 0
 	for _, p := range phases {
-		if !p.OffPath {
-			return p.Name == el.State, nil
+		if p.OffPath {
+			continue
 		}
+		if p.Name == el.State {
+			if n == 1 {
+				// Inviata: la correzione dal modulo vale se l'organizzazione non blocca il richiedente dopo la bozza
+				// (blocco di fase «richiedente»); altrimenti resta «Segnala una correzione».
+				var ve *engine.ValidationError
+				if err := s.eng.CheckRequesterLock(ctx, tx, actor, el); errors.As(err, &ve) {
+					return false, false, nil
+				} else if err != nil {
+					return false, false, err
+				}
+			}
+			return n <= 1, n == 1, nil
+		}
+		n++
 	}
-	return false, nil
+	return false, false, nil
 }
 
 // portalEdit prepara la richiesta in bozza per il modulo del portale: titolo, descrizione, dati della
 // domanda, campi del modulo e sponsor, negli stessi formati della bozza del wizard.
 func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*PortalEdit, error) {
-	if ok, err := s.canEditFromPortal(ctx, tx, actor, el); err != nil || !ok {
+	ok, sent, err := s.canEditFromPortal(ctx, tx, actor, el)
+	if err != nil || !ok {
 		return nil, err
 	}
 	entry, err := s.entryForType(ctx, tx, actor, el.TypeKey)
@@ -944,7 +1211,7 @@ func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	data["fields"] = fields
-	out := &PortalEdit{Entry: entry.Key, Title: el.Title, Data: data, Version: el.Version}
+	out := &PortalEdit{Entry: entry.Key, Title: el.Title, Data: data, Version: el.Version, Sent: sent}
 	if entry.Form.Sponsor.Mode == "requester" {
 		var id, name string
 		err := tx.QueryRow(ctx, `select m.id::text, m.display_name from stakeholders sh
@@ -986,10 +1253,12 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if !mine {
 		return nil, engine.ErrNotFound
 	}
-	if ok, err := s.canEditFromPortal(ctx, tx, actor, el); err != nil {
+	canEdit, wasSent, err := s.canEditFromPortal(ctx, tx, actor, el)
+	if err != nil {
 		return nil, err
-	} else if !ok {
-		return nil, engine.InvalidCode("validation.portal.edit_not_draft", "state", "la richiesta si modifica dal portale solo quando è in bozza")
+	}
+	if !canEdit {
+		return nil, engine.InvalidCode("validation.portal.edit_not_draft", "state", "la richiesta si modifica dal portale solo finché non è presa in carico")
 	}
 	entry, err := s.entryForType(ctx, tx, actor, el.TypeKey)
 	if err != nil {
@@ -1041,6 +1310,17 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if err := audit.Append(ctx, tx, audit.Event{Action: "portal.edit", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"entry": entry.Key}}); err != nil {
 		return nil, err
+	}
+	// Corretta dopo l'invio: chi la segue lo sa subito (C15), senza dover rileggere tutta la richiesta.
+	if wasSent {
+		_, members, groups, err := deciders(ctx, tx, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups,
+			Payload: map[string]any{"event": "request_corrected"}}); err != nil {
+			return nil, err
+		}
 	}
 	return s.eng.Get(ctx, tx, actor, el.ID)
 }

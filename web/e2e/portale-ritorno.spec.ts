@@ -40,11 +40,18 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
 
   await expect(page.getByRole("status").filter({ hasText: "Modifiche salvate" })).toBeVisible();
   await expect(page.getByText("Volume annuo: 4.000 contratti.")).toBeVisible();
-  // Reinvio: il riquadro sparisce e la richiesta torna «Inviata».
-  await page.getByRole("button", { name: /^Invia/ }).click();
+  // Reinvio: senza risposta non si reinvia, la domanda ha il suo campo (C13); poi il riquadro sparisce.
+  const risposta = page.getByTestId("portale-risposta-rimando");
+  await expect(risposta.getByRole("button", { name: "Rispondi e reinvia" })).toBeDisabled();
+  await risposta.getByRole("textbox").fill("Ho aggiunto il volume annuo nella descrizione.");
+  await risposta.getByRole("button", { name: "Rispondi e reinvia" }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
   await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toHaveCount(0);
+  // La domanda e la risposta restano sulla richiesta (C13).
+  const storia = page.getByTestId("portale-domande-storia");
+  await expect(storia).toContainText(motivo);
+  await expect(storia).toContainText("Ho aggiunto il volume annuo nella descrizione.");
   await expect(page.getByRole("button", { name: "Modifica la richiesta" })).toHaveCount(0);
   // Dopo l'invio «Modifiche salvate. Quando è pronta, inviala.» non resta.
   await expect(page.getByText("Modifiche salvate")).toHaveCount(0);

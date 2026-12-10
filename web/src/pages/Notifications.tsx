@@ -165,6 +165,10 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "close_requested") return <Rich k="ritiroRichiedente.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       if (ev === "close_closed") return <Rich k="ritiroRichiedente.notif.closeClosed" slots={{ actor, key }} />;
       if (ev === "close_declined") return <Rich k="ritiroRichiedente.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "clarify_asked") return <Rich k="portale.chiarimento.notif.asked" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "clarify_answered") return <Rich k="portale.chiarimento.notif.answered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "return_answered") return <Rich k="portale.chiarimento.notif.returnAnswered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "request_corrected") return <Rich k="portale.chiarimento.notif.corrected" slots={{ actor, key }} />;
       return R("referent");
     case "review":
       switch (ev) {

@@ -49,7 +49,12 @@ func init() {
 		"notify.referent.close_closed":    {It: "{actor} ha chiuso {key}, come avevi chiesto", En: "{actor} closed {key}, as you asked"},
 		"notify.referent.close_declined":  {It: "{actor} non chiude {key}: «{quote}»", En: "{actor} is not closing {key}: “{quote}”"},
 		"notify.referent.doc_nudge":       {It: "{actor} aspetta il documento «{document}» del progetto {project}", En: "{actor} is waiting for the document “{document}” of project {project}"},
-		"notify.referent.estimate_nudge":  {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
+		// Chiarimenti (C11, C12, C13): domande e risposte tra chi segue la richiesta e il richiedente.
+		"notify.referent.clarify_asked":     {It: "{actor} ti chiede un chiarimento su {key}: «{quote}»", En: "{actor} asks you for a clarification on {key}: “{quote}”"},
+		"notify.referent.clarify_answered":  {It: "{actor} ha risposto alla tua domanda su {key}: «{quote}»", En: "{actor} answered your question on {key}: “{quote}”"},
+		"notify.referent.return_answered":   {It: "{actor} ha risposto a quello che avevi chiesto su {key}: «{quote}»", En: "{actor} replied to what you asked on {key}: “{quote}”"},
+		"notify.referent.request_corrected": {It: "{actor} ha corretto {key} dopo averla inviata", En: "{actor} corrected {key} after sending it"},
+		"notify.referent.estimate_nudge":    {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
 
 		// Valutazioni
 		"notify.review.opened":        {It: "Nuova valutazione per il team {team}: {key}", En: "New review for the {team} team: {key}"},

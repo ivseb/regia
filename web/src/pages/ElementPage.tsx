@@ -26,6 +26,7 @@ import { REMEDY_EVENT, remedyTarget, takeRemedy, type Remedy, type RemedyEvent }
 import { ProposteProcesso } from "./ProposteProcesso";
 import { ChiediRitiro } from "./ChiediRitiro";
 import { ProponiComitato, useProposteComitato } from "./ProponiComitato";
+import { ChiediChiarimento, useChiarimenti } from "./ChiediChiarimento";
 import { indietroApi } from "../indietroApi";
 import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
@@ -374,6 +375,8 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
   const [correcting, setCorrecting] = useState(false);
   const [proposing, setProposing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const chiarimenti = useChiarimenti(detail);
   const proposte = useProposteComitato(detail);
   const [corrected, setCorrected] = useState<string | null>(null);
   // La fase proposta quando la correzione si apre da un campo bloccato (Blocchi.tsx).
@@ -426,6 +429,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
             detail={detail}
             onCorrect={c && c.targets.length > 0 ? () => openCorrection() : undefined}
             onPropose={proposte.canPropose ? () => setProposing(true) : undefined}
+            onAsk={chiarimenti.canAsk ? () => setAsking(true) : undefined}
           />
         </span>
       </div>
@@ -490,6 +494,7 @@ function Header({ detail, active, onTab, brief = false, switcher }: { detail: El
       <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
+      <ChiediChiarimento detail={detail} open={asking} setOpen={setAsking} />
       <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
       {correcting && c && (
         <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase" data-rimedio="correct_phase">
@@ -566,7 +571,7 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail, onCorrect, onPropose }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void }) {
+function MoreMenu({ detail, onCorrect, onPropose, onAsk }: { detail: ElementDetail; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void }) {
   const t = useT();
   const el = detail.element;
   const ref = useRef<HTMLDetailsElement>(null);
@@ -604,6 +609,20 @@ function MoreMenu({ detail, onCorrect, onPropose }: { detail: ElementDetail; onC
             }}
           >
             {t("percorso.correggi.open")}
+          </button>
+        )}
+        {onAsk && (
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            data-testid="chiedi-chiarimento-apri"
+            onClick={() => {
+              close();
+              onAsk();
+            }}
+          >
+            {t("portale.chiedi.open")}
           </button>
         )}
         {onPropose && (

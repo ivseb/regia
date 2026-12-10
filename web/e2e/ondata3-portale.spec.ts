@@ -70,7 +70,7 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   // --- Il richiedente la trova nel catalogo e la compila.
   await login(page, "richiedente");
   await page.goto("/portale");
-  const catalog = page.getByRole("region", { name: "Nuova richiesta" });
+  const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
   await catalog.getByRole("searchbox", { name: "Cerca nel catalogo" }).fill("accesso a un sistema");
   await expect(catalog.getByRole("heading", { name: label })).toBeVisible();
   await catalog.getByRole("link", { name: `Inizia: ${label}` }).click();
@@ -145,7 +145,7 @@ test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizz
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "richiedente");
   await page.goto("/portale");
-  const catalog = page.getByRole("region", { name: "Nuova richiesta" });
+  const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
   await expect(catalog.getByRole("searchbox", { name: "Cerca nel catalogo" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   const start = catalog.getByRole("link", { name: /^Inizia/ }).first();

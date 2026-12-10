@@ -241,6 +241,10 @@ export type MyRequest = {
   comments: number;
   /** Rimandata al richiedente: la home la mette in evidenza («Tornata da te»). */
   returned?: boolean;
+  /** Chi la segue ha fatto una domanda senza risposta. */
+  asked?: boolean;
+  /** Il ruolo di chi guarda quando non l'ha aperta lui (sponsor, referente di business). */
+  role?: string;
   created_at: string;
   updated_at: string;
 };
@@ -255,6 +259,19 @@ export type PortalWithdraw = {
   pending?: CloseAsk;
   last?: CloseAsk;
 };
+export type Clarification = {
+  id: string;
+  kind: "ask" | "return";
+  question: string;
+  asked_by: string;
+  asked_at: string;
+  answer?: string;
+  answered_by?: string;
+  answered_at?: string;
+};
+export type ClarifyView = { items: Clarification[]; can_ask: boolean; to: string[] };
+export type Contact = { name: string; email?: string };
+export type DocAsk = { name: string; project: string; phase?: string; status: "pending" | "delivered" | "accepted"; author: boolean; approver: boolean; page_key?: string; page_state?: string };
 export type PortalRequest = {
   id: string;
   key: string;
@@ -264,9 +281,16 @@ export type PortalRequest = {
   phase: string;
   category: string;
   text: string;
-  path: { name: string; state: "done" | "current" | "todo" }[];
+  path: { name: string; state: "done" | "current" | "todo"; at?: string }[];
   next_step: string;
-  followed_by: { role: string; name: string }[];
+  /** Che cosa serve da chi guarda nel passo che viene. */
+  next_ask: string;
+  followed_by: { role: string; name: string; contacts: Contact[]; group?: boolean }[];
+  /** I documenti del progetto collegato che la persona scrive o approva. */
+  asks: DocAsk[];
+  clarifications: Clarification[];
+  can_answer: boolean;
+  my_role?: string;
   data: { label: string; value: string }[];
   actions: { to: string; label: string; comment_required: boolean; blocked?: string }[];
   /** «Non mi serve più»: ritira subito (mode now) o chiede di chiuderla a chi la segue (mode ask). */
@@ -274,7 +298,7 @@ export type PortalRequest = {
   /** L'ultimo passaggio di fase con il commento di chi l'ha fatto (back: tornata in bozza; outcome: respinta, sospesa…). */
   returned?: { kind: "back" | "outcome"; from: string; to: string; by: string; at: string; comment: string };
   /** In bozza: la richiesta nel formato del modulo del portale, da modificare. */
-  edit?: { entry: string; title: string; data: Record<string, unknown>; version: number; sponsor_name?: string };
+  edit?: { entry: string; title: string; data: Record<string, unknown>; version: number; sponsor_name?: string; sent?: boolean };
   /** Manca lo sponsor: chi lo indicherà. */
   sponsor_note?: string;
   created_at: string;
@@ -338,6 +362,10 @@ export const reportApi = {
   portal: () => call<Portal>("GET", "/portal"),
   similar: (text: string) => call<{ items: SimilarRequest[] }>("GET", `/portal/similar?q=${encodeURIComponent(text)}`),
   askClose: (ref: string, reason: string) => call<CloseAsk>("POST", `/portal/requests/${q(ref)}/close-ask`, { reason }),
+  clarifications: (ref: string) => call<ClarifyView>("GET", `/portal/requests/${q(ref)}/clarifications`),
+  askClarification: (ref: string, question: string) => call<Clarification>("POST", `/portal/requests/${q(ref)}/clarifications`, { question }),
+  answerClarification: (id: string, answer: string) => call<Clarification>("POST", `/portal/clarifications/${q(id)}/answer`, { answer }),
+  answerReturn: (ref: string, answer: string) => call<Clarification>("POST", `/portal/requests/${q(ref)}/return-answer`, { answer }),
   answerClose: (id: string, answer: "close" | "decline", note: string) => call<{ ok: boolean }>("POST", `/portal/closures/${q(id)}/answer`, { answer, note }),
   portalRequest: (ref: string) => call<PortalRequest>("GET", `/portal/requests/${q(ref)}`),
   saveDraft: (id: string | null, d: { entry: string; type: string; title: string; data: Record<string, unknown>; step: number }) =>

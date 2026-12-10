@@ -6,7 +6,7 @@ export default {
   "portale.ritorno.whyOutcome": "Why it is “{phase}”",
   "portale.ritorno.byWhen": "Written by {name} on {when}, moving from “{from}”.",
   "portale.ritorno.when": "Written on {when}, moving from “{from}”.",
-  "portale.ritorno.whatNow": "Fix the request with “Edit the request”, then send it again.",
+  "portale.ritorno.whatNow": "Reply below (and fix the request with “Edit the request” if needed), then send it again.",
   "portale.ritorno.edit": "Edit the request",
   "portale.ritorno.editHint": "The form opens already filled in: change what is needed and send it again at the last step, or save it and send it later.",
   "portale.ritorno.editTitle": "Edit the request",

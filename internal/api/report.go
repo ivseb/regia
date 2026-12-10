@@ -53,6 +53,10 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	// «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue decide.
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/close-ask", inTenant(s.askRequestClose))
 	mux.HandleFunc("POST /api/v1/portal/closures/{id}/answer", inTenant(s.answerRequestClose))
+	mux.HandleFunc("GET /api/v1/portal/requests/{ref}/clarifications", inTenant(s.listClarifications))
+	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/clarifications", inTenant(s.askClarification))
+	mux.HandleFunc("POST /api/v1/portal/clarifications/{id}/answer", inTenant(s.answerClarification))
+	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/return-answer", inTenant(s.answerReturn))
 	s.portalCatalogRoutes(mux)
 	s.portalEditRoutes(mux)
 }
@@ -107,6 +111,49 @@ func (s *Server) answerRequestClose(w http.ResponseWriter, r *http.Request, p *a
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]bool, error) {
 		return map[string]bool{"ok": true}, s.report.AnswerClose(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Answer, in.Note)
+	})
+}
+
+// Chiarimenti (C11, C12, C13): chi segue la richiesta chiede, il richiedente risponde dal portale.
+func (s *Server) listClarifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.ClarifyView, error) {
+		return s.report.Clarifications(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))
+	})
+}
+
+func (s *Server) askClarification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Question string `json:"question"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*report.Clarification, error) {
+		return s.report.AskClarification(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Question)
+	})
+}
+
+func (s *Server) answerClarification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Answer string `json:"answer"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*report.Clarification, error) {
+		return s.report.AnswerClarification(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Answer)
+	})
+}
+
+func (s *Server) answerReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Answer string `json:"answer"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*report.Clarification, error) {
+		return s.report.AnswerReturn(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), in.Answer)
 	})
 }
 

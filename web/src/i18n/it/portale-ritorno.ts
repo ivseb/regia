@@ -7,7 +7,7 @@ export default {
   "portale.ritorno.whyOutcome": "Perché è «{phase}»",
   "portale.ritorno.byWhen": "Scritto da {name} il {when}, passando da «{from}».",
   "portale.ritorno.when": "Scritto il {when}, passando da «{from}».",
-  "portale.ritorno.whatNow": "Correggi la richiesta con «Modifica la richiesta», poi inviala di nuovo.",
+  "portale.ritorno.whatNow": "Rispondi qui sotto (e correggi la richiesta con «Modifica la richiesta» se serve), poi reinviala.",
   "portale.ritorno.edit": "Modifica la richiesta",
   "portale.ritorno.editHint": "Si apre il modulo già compilato: cambi quello che serve e all'ultimo passo la invii di nuovo, oppure salvi e la invii più tardi.",
   "portale.ritorno.editTitle": "Modifica la richiesta",

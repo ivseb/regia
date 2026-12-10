@@ -78,7 +78,6 @@ export default {
   "lavoro.portal.title": "Request portal",
   "lavoro.portal.intro": "Open a new request here and follow the ones you've already sent.",
   "lavoro.portal.noTypes": "The portal doesn't have any request types yet.",
-  "lavoro.portal.newRequest": "New request",
   "lavoro.portal.start": "Start",
   "lavoro.portal.drafts": "Drafts",
   "lavoro.portal.draftsToFinish": "Drafts to finish",

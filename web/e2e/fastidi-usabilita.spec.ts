@@ -38,6 +38,9 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toContainText(motivo);
   // «Controlla e invia» invia davvero; si può anche solo salvare.
   await expect(page.getByRole("button", { name: "Salva le modifiche" })).toBeVisible();
+  // La domanda del rimando ha una risposta obbligatoria: senza, «Salva e invia» resta spento (C13).
+  await expect(page.getByRole("button", { name: "Salva e invia" })).toBeDisabled();
+  await page.getByTestId("portale-risposta-rimando-modulo").getByRole("textbox").fill("Servono circa 300 firme al mese.");
   await page.getByRole("button", { name: "Salva e invia" }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
   await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);

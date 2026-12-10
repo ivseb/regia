@@ -78,7 +78,6 @@ export default {
   "lavoro.portal.title": "Portale richieste",
   "lavoro.portal.intro": "Da qui apri una nuova richiesta e segui quelle che hai già inviato.",
   "lavoro.portal.noTypes": "Il portale non ha ancora tipi di richiesta disponibili.",
-  "lavoro.portal.newRequest": "Nuova richiesta",
   "lavoro.portal.start": "Inizia",
   "lavoro.portal.drafts": "Bozze",
   "lavoro.portal.draftsToFinish": "Bozze da completare",

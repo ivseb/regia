@@ -19,6 +19,7 @@ import { useT } from "../i18n/react";
 import { DaDecidereHome, DaDecidereRichiesta } from "./PortalDecisioni";
 import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
 import { DocumentiDaScrivere } from "./PortalDocumenti";
+import { CorrectionBox, DocsToDo, FromRegia, OpenQuestions, QuestionHistory, ReturnReply } from "./PortalChiarimenti";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
   return (
@@ -84,14 +85,19 @@ export function PortalHome() {
         {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
         <DocumentiDaScrivere />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}
-        {p && p.requests.some((r) => r.returned) && <Returned items={p.requests.filter((r) => r.returned)} />}
+        {p && p.requests.some(waitsForMe) && <Returned items={p.requests.filter(waitsForMe)} />}
         {p && <Catalog portal={p} />}
-        {p && p.drafts.length > 0 && <Drafts drafts={p.drafts} entries={p.entries} />}
-        {p && <MyRequests items={p.requests.filter((r) => !r.returned)} />}
+        {p && (p.drafts.length > 0 || p.requests.some(isDraftRequest)) && <Drafts drafts={p.drafts} requests={p.requests.filter(isDraftRequest)} entries={p.entries} />}
+        {p && <MyRequests items={p.requests.filter((r) => !waitsForMe(r) && !isDraftRequest(r))} />}
       </div>
     </>
   );
 }
+
+/** Aspetta chi l'ha aperta: rimandata indietro, oppure con una domanda senza risposta (C12). */
+const waitsForMe = (r: MyRequest) => !!r.returned || !!r.asked;
+/** La richiesta già creata ma ancora nella prima fase (bozza): sta con le bozze, non tra le richieste (C2). */
+const isDraftRequest = (r: MyRequest) => r.category === "todo" && r.step === 1 && !waitsForMe(r) && !r.role;
 
 /** Il catalogo: una carta per voce (nome, descrizione, icona, categoria), con la ricerca. */
 function Catalog({ portal }: { portal: Portal }) {
@@ -102,8 +108,8 @@ function Catalog({ portal }: { portal: Portal }) {
   const groups = [...new Set(shown.map((e) => e.category))];
   if (portal.entries.length === 0) return <p className="m-0 text-muted">{t("lavoro.portal.noTypes")}</p>;
   return (
-    <section className="flex flex-col gap-4" aria-label={t("lavoro.portal.newRequest")}>
-      <SectionTitle>{t("lavoro.portal.newRequest")}</SectionTitle>
+    <section className="flex flex-col gap-4" aria-label={t("portale.home.choose")}>
+      <SectionTitle>{t("portale.home.choose")}</SectionTitle>
       <input
         type="search"
         className="field max-w-md"
@@ -118,7 +124,7 @@ function Catalog({ portal }: { portal: Portal }) {
           {groups.length > 1 && <h3 className="label m-0 text-muted">{cat || t("lavoro.catalogo.other")}</h3>}
           <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
             {shown.filter((e) => e.category === cat).map((e) => (
-              <EntryCard key={e.key} entry={e} draft={portal.drafts.find((d) => d.entry === e.key)} />
+              <EntryCard key={e.key} entry={e} />
             ))}
           </ul>
         </div>
@@ -127,17 +133,8 @@ function Catalog({ portal }: { portal: Portal }) {
   );
 }
 
-function EntryCard({ entry, draft }: { entry: EntryView; draft?: PortalDraft }) {
+function EntryCard({ entry }: { entry: EntryView }) {
   const t = useT();
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const restart = useMutation({
-    mutationFn: () => reportApi.deleteDraft(draft!.id),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["portal"] });
-      navigate({ to: "/portale/nuova", search: { tipo: entry.key } });
-    },
-  });
   return (
     <li className="flex flex-col gap-3 border border-hair p-4">
       <div className="flex items-start gap-3">
@@ -147,37 +144,21 @@ function EntryCard({ entry, draft }: { entry: EntryView; draft?: PortalDraft }) 
           {entry.description && <div className="text-[13.5px] text-muted"><Markdown text={entry.description} /></div>}
         </div>
       </div>
-      {draft ? (
-        <div className="flex flex-col gap-2">
-          <span className="text-[12.5px] text-muted">
-            {t("lavoro.catalogo.hasDraft", { title: draft.title || t("lavoro.portal.untitled"), when: ago(draft.updated_at) })}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/portale/nuova" search={{ tipo: entry.key, bozza: draft.id }} aria-label={t("lavoro.catalogo.resumeNamed", { name: entry.label })} className="btn btn-primary no-underline">
-              {t("lavoro.catalogo.resume")}
-            </Link>
-            <button type="button" className="btn" disabled={restart.isPending} onClick={() => window.confirm(t("lavoro.catalogo.confirmRestart")) && restart.mutate()}>
-              {t("lavoro.catalogo.restart")}
-            </button>
-          </div>
-          <ErrorNote error={restart.error} />
-        </div>
-      ) : (
-        <Link to="/portale/nuova" search={{ tipo: entry.key }} aria-label={t("lavoro.catalogo.startNamed", { name: entry.label })} className="btn btn-primary self-start no-underline">
-          {t("lavoro.portal.start")}
-        </Link>
-      )}
+      {/* Un solo pulsante: se c'è una bozza di questa voce, «Inizia» chiede se riprenderla (e le bozze stanno in «Bozze da completare»). */}
+      <Link to="/portale/nuova" search={{ tipo: entry.key }} aria-label={t("lavoro.catalogo.startNamed", { name: entry.label })} className="btn btn-primary self-start no-underline">
+        {t("lavoro.portal.start")}
+      </Link>
     </li>
   );
 }
 
-function Drafts({ drafts, entries }: { drafts: PortalDraft[]; entries: EntryView[] }) {
+function Drafts({ drafts, requests, entries }: { drafts: PortalDraft[]; requests: MyRequest[]; entries: EntryView[] }) {
   const t = useT();
   const qc = useQueryClient();
   const remove = useMutation({ mutationFn: reportApi.deleteDraft, onSuccess: () => qc.invalidateQueries({ queryKey: ["portal"] }) });
   return (
     <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.drafts")}>
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{drafts.length}</span>}>{t("lavoro.portal.draftsToFinish")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{drafts.length + requests.length}</span>}>{t("lavoro.portal.draftsToFinish")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {drafts.map((d) => (
           <li key={d.id} className="flex flex-wrap items-center gap-3 border-b border-hair py-2.5">
@@ -191,6 +172,18 @@ function Drafts({ drafts, entries }: { drafts: PortalDraft[]; entries: EntryView
             <button className="touch-44 text-[12px] text-muted underline hover:text-danger" onClick={() => window.confirm(t("lavoro.portal.confirmDelete")) && remove.mutate(d.id)}>
               {t("lavoro.portal.delete")}
             </button>
+          </li>
+        ))}
+        {/* La richiesta già creata e ancora da inviare (per esempio ripresa dopo un ritiro): è una bozza anche lei. */}
+        {requests.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-hair py-2.5">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="min-w-0 font-semibold break-words">{r.title}</span>
+              <span className="text-[12px] text-muted">
+                {t("portale.home.draftRequest", { key: r.key })} · {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
+              </span>
+            </span>
+            <Link to="/portale/richieste/$key" params={{ key: r.key }} className="btn no-underline">{t("lavoro.portal.resume")}</Link>
           </li>
         ))}
       </ul>
@@ -209,7 +202,7 @@ function Returned({ items }: { items: MyRequest[] }) {
         {items.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-3 border-l-[3px] border-flag bg-sel/40 px-3 py-2.5">
             <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
-              <span className="text-[12px] font-semibold text-flag">{t("lavoro.portal.returnedTag")}</span>
+              <span className="text-[12px] font-semibold text-flag">{r.asked && !r.returned ? t("portale.home.askedTag") : t("lavoro.portal.returnedTag")}</span>
               <span className="flex items-baseline gap-2">
                 <span className="shrink-0 font-mono text-[12px] text-accent">{r.key}</span>
                 <span className="min-w-0 text-[15px] font-semibold break-words">{r.title}</span>
@@ -219,8 +212,8 @@ function Returned({ items }: { items: MyRequest[] }) {
                 {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
               </span>
             </span>
-            <Link to="/portale/richieste/$key" params={{ key: r.key }} className="btn btn-primary touch-44 no-underline" aria-label={t("lavoro.portal.returnedOpenNamed", { title: r.title })}>
-              {t("lavoro.portal.returnedOpen")}
+            <Link to="/portale/richieste/$key" params={{ key: r.key }} className="btn btn-primary touch-44 no-underline" aria-label={r.asked && !r.returned ? t("portale.home.answerNamed", { title: r.title }) : t("lavoro.portal.returnedOpenNamed", { title: r.title })}>
+              {r.asked && !r.returned ? t("portale.home.answer") : t("lavoro.portal.returnedOpen")}
             </Link>
           </li>
         ))}
@@ -252,6 +245,7 @@ function MyRequests({ items }: { items: MyRequest[] }) {
                   </span>
                   <span className="text-[13px] text-muted">{r.text}</span>
                   <span className="text-[12px] text-muted">
+                    {r.role && <span className="font-semibold text-fg">{t("portale.home.myRole", { role: r.role })} · </span>}
                     {t("lavoro.portal.updated", { when: ago(r.updated_at) })}
                     {r.comments > 0 && ` · ${t("lavoro.portal.comments", { count: r.comments })}`}
                   </span>
@@ -394,6 +388,8 @@ type EditTarget = {
   version: number;
   /** Perché è tornata da te: resta in vista mentre la si modifica. */
   returned?: PortalRequest["returned"];
+  /** Già inviata e non ancora presa in carico: si corregge (C15), non si reinvia. */
+  sent?: boolean;
   /** Il passaggio che la invia di nuovo («Invia»): l'ultimo passo «Controlla e invia» lo offre davvero. */
   send?: { to: string; label: string };
   onDone: (saved: boolean, sent?: boolean) => void;
@@ -466,10 +462,14 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
     mutationFn: () => reportApi.updatePortalRequest(edit!.key, { title: f.title, data: body(step).data, version: edit!.version }),
     onSuccess: () => edit!.onDone(true),
   });
+  // Rimandata in bozza con una domanda (C13): per reinviarla si risponde, e la risposta resta sulla richiesta.
+  const [reply, setReply] = useState("");
+  const needsReply = !!edit?.send && edit.returned?.kind === "back";
   // «Salva e invia»: le modifiche, poi il passaggio di invio, in un clic solo.
   const updateAndSend = useMutation({
     mutationFn: async () => {
       await reportApi.updatePortalRequest(edit!.key, { title: f.title, data: body(step).data, version: edit!.version });
+      if (needsReply) await reportApi.answerReturn(edit!.key, reply.trim());
       // Le modifiche restano salvate anche se l'invio non riesce: si riprova da «Invia» nella pagina della richiesta.
       return api.transition(edit!.id, edit!.send!.to).then(
         () => true,
@@ -518,8 +518,8 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
   return (
     <>
       {edit ? (
-        <PortalHeader path={`${t("lavoro.portal.path")} / ${edit.key}`} title={t("portale.ritorno.editTitle")}>
-          <p className="m-0 max-w-2xl text-muted">{t("portale.ritorno.editIntro")}</p>
+        <PortalHeader path={`${t("lavoro.portal.path")} / ${edit.key}`} title={edit.sent ? t("portale.correggi.title") : t("portale.ritorno.editTitle")}>
+          <p className="m-0 max-w-2xl text-muted">{edit.sent ? t("portale.correggi.intro") : t("portale.ritorno.editIntro")}</p>
           {/* Il motivo del rinvio resta in vista mentre si corregge. */}
           {edit.returned && <ReturnedBox note={edit.returned} editing />}
         </PortalHeader>
@@ -555,6 +555,13 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
           {cur === "cosa" && <SponsorField entry={entry} f={f} setF={setF} />}
           {stepView && <StepBody entry={entry} step={stepView} f={f} setF={setF} custom={custom} setCustom={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} units={portal.units} myUnit={portal.my_unit} />}
           {cur === "invio" && <ReviewStep entry={entry} f={f} custom={custom} units={portal.units} />}
+          {cur === "invio" && needsReply && (
+            <label className="flex flex-col gap-1 border-l-2 border-flag pl-3" data-testid="portale-risposta-rimando-modulo">
+              <span className="label text-muted">{t("portale.chiarimento.return.label")}</span>
+              <span className="text-[12.5px] text-muted">{t("portale.chiarimento.return.hint")}</span>
+              <textarea className="field min-h-20" maxLength={2000} value={reply} onChange={(e) => setReply(e.target.value)} />
+            </label>
+          )}
           {cur === "invio" && blockedNow && (
             <div role="alert" className="flex flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="portale-obbligatori">
               <p className="m-0 font-semibold">
@@ -605,14 +612,14 @@ function Wizard({ entry, portal, draft: draftNow, edit }: { entry: EntryView; po
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={updateAndSend.isPending || update.isPending || !f.title.trim() || anyIncomplete || blockedNow}
+                    disabled={updateAndSend.isPending || update.isPending || !f.title.trim() || anyIncomplete || blockedNow || (needsReply && !reply.trim())}
                     onClick={() => guard(() => updateAndSend.mutate())}
                   >
                     {updateAndSend.isPending ? t("lavoro.portal.sending") : t("portale.ritorno.saveAndSend", { label: edit.send.label.toLocaleLowerCase() })}
                   </button>
                 )}
                 <button className={`btn ${edit.send ? "" : "btn-primary"}`} disabled={update.isPending || updateAndSend.isPending || !f.title.trim() || anyIncomplete}>
-                  {update.isPending ? t("lavoro.portal.saving") : t("portale.ritorno.saveEdit")}
+                  {update.isPending ? t("lavoro.portal.saving") : edit.sent ? t("portale.correggi.save") : t("portale.ritorno.saveEdit")}
                 </button>
               </>
             ) : cur === "invio" ? (
@@ -739,6 +746,12 @@ function WithdrawBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   );
 }
 
+/** «da 12 giorni» accanto al passo corrente (B7). */
+function daysSince(t: ReturnType<typeof useT>, iso: string): string {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+  return days === 0 ? t("portale.chiarimento.path.today") : t("portale.chiarimento.path.since", { count: days });
+}
+
 export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSent?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
@@ -746,6 +759,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const [comment, setComment] = useState("");
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState(false);
+  const [corrected, setCorrected] = useState(false);
   const [sent, setSent] = useState(false);
   // C17: «Riprendi» riporta in Bozza e va reinviata a mano: prima si legge e si conferma.
   const [resuming, setResuming] = useState<string | null>(null);
@@ -760,6 +774,18 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       qc.invalidateQueries({ queryKey: ["portal"] });
     },
   });
+  // B10: se la richiesta non si apre nel portale ma la persona la vede in Regia, lo si dice, con il collegamento.
+  const notFound = req.error instanceof ApiError && req.error.status === 404;
+  const inRegia = useQuery({ queryKey: ["portal-request-regia", refKey], queryFn: () => api.element(refKey), enabled: notFound, retry: false });
+  if (req.error && notFound && inRegia.isLoading) return <Loading className="px-4 py-6 text-muted md:px-7" />;
+  if (req.error && notFound && inRegia.data) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 md:px-7">
+        <FromRegia refKey={refKey} />
+        <Link to="/portale" className="text-accent underline">{t("lavoro.portal.backToPortal")}</Link>
+      </div>
+    );
+  }
   if (req.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={req.error} /><Link to="/portale" className="text-accent underline">{t("lavoro.portal.backToPortal")}</Link></div>;
   if (!req.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   const r = req.data;
@@ -767,6 +793,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const editEntry = r.edit && portal.data?.entries.find((e) => e.key === r.edit!.entry);
   // Il passaggio in avanti che la invia («Invia»): il modulo di modifica lo offre all'ultimo passo.
   const sendAction = r.actions.find((a) => a.to === r.path.find((p) => p.state === "todo")?.name && !a.comment_required && !a.blocked);
+  // C13: rimandata in bozza con una domanda, il reinvio passa dalla risposta (obbligatoria).
+  const replyToSend = r.returned?.kind === "back" && !!r.edit && !!sendAction;
   if (editing && r.edit && portal.data && editEntry) {
     return (
       <Wizard
@@ -778,12 +806,14 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           id: r.id,
           version: r.edit.version,
           returned: r.returned,
-          send: sendAction ? { to: sendAction.to, label: sendAction.label } : undefined,
+          sent: r.edit.sent,
+          send: sendAction && !r.edit.sent ? { to: sendAction.to, label: sendAction.label } : undefined,
           onDone: (saved, sent) => {
             setEditing(false);
             if (saved) {
-              // Inviata: il messaggio «Quando è pronta, inviala» non ha più senso.
-              setEdited(!sent);
+              // Inviata: il messaggio «Quando è pronta, inviala» non ha più senso; corretta dopo l'invio, nemmeno.
+              setCorrected(!!r.edit?.sent);
+              setEdited(!sent && !r.edit?.sent);
               setSent(!!sent);
               qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
               qc.invalidateQueries({ queryKey: ["portal"] });
@@ -807,9 +837,20 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
             {t("portale.ritorno.edited")}
           </p>
         )}
+        {corrected && (
+          <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]" data-testid="correzione-salvata">
+            {t("portale.correggi.saved")}
+          </p>
+        )}
+        {r.my_role && (
+          <p className="m-0 max-w-2xl text-[13px] text-muted" data-testid="portale-sola-lettura">
+            {t("portale.chiarimento.readOnly", { role: r.my_role })}
+          </p>
+        )}
       </PortalHeader>
       <div className="grid max-w-5xl grid-cols-1 gap-8 px-4 pb-12 md:px-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-7">
+          <OpenQuestions r={r} />
           <DaDecidereRichiesta refKey={r.key} />
           <PortalRitornoDecisione refKey={r.key} />
           {r.returned && <ReturnedBox note={r.returned} />}
@@ -832,6 +873,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                   <span className={s.state === "current" ? "font-semibold" : s.state === "done" ? "" : "text-muted"}>
                     {s.name}
                     <span className="sr-only">{s.state === "done" ? ` ${t("lavoro.portal.done")}` : s.state === "current" ? ` ${t("lavoro.portal.now")}` : ""}</span>
+                    {s.at && s.state === "done" && <span className="ml-2 font-mono text-[12px] font-normal text-muted tabular">{date(s.at)}</span>}
+                    {s.at && s.state === "current" && <span className="ml-2 text-[12px] font-normal text-muted">{daysSince(t, s.at)}</span>}
                   </span>
                 </li>
               ))}
@@ -841,17 +884,26 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                 <span className="label text-muted">{t("lavoro.portal.nextStep")}</span>
                 <br />
                 {r.next_step}
+                {r.next_ask && (
+                  <>
+                    <br />
+                    <span className="label text-muted">{t("portale.chiarimento.nextAsk")}</span>
+                    <br />
+                    {r.next_ask}
+                  </>
+                )}
               </p>
             )}
             {r.edit && (
               <div className="flex flex-col gap-1.5">
-                <button type="button" className="btn btn-primary self-start" disabled={!editEntry} onClick={() => setEditing(true)}>
-                  {t("portale.ritorno.edit")}
+                <button type="button" className="btn btn-primary self-start" disabled={!editEntry} onClick={() => setEditing(true)} data-testid="portale-correggi">
+                  {r.edit.sent ? t("portale.correggi.button") : t("portale.ritorno.edit")}
                 </button>
-                <span className="text-[12.5px] text-muted">{t("portale.ritorno.editHint")}</span>
+                <span className="text-[12.5px] text-muted">{r.edit.sent ? t("portale.correggi.hint") : t("portale.ritorno.editHint")}</span>
               </div>
             )}
-            {r.actions.length > 0 && (
+            {replyToSend && <ReturnReply r={r} sendTo={sendAction!.to} onDone={() => { setEdited(false); qc.invalidateQueries({ queryKey: ["portal-request", refKey] }); qc.invalidateQueries({ queryKey: ["portal"] }); }} />}
+            {r.actions.filter((a) => !(replyToSend && a.to === sendAction!.to)).length > 0 && (
               <div className="flex flex-col gap-2">
                 {needsComment && (
                   <label className="flex flex-col gap-1">
@@ -860,7 +912,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                   </label>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  {r.actions.map((a) => (
+                  {r.actions.filter((a) => !(replyToSend && a.to === sendAction!.to)).map((a) => (
                     <button
                       key={a.to}
                       className={`btn ${a.to === r.path.find((p) => p.state === "todo")?.name ? "btn-primary" : ""}`}
@@ -888,6 +940,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                 <ErrorNote error={act.error} />
               </div>
             )}
+            {r.withdraw && !r.edit && r.path.findIndex((x) => x.state === "current") >= 1 && <CorrectionBox r={r} />}
             {r.withdraw && (
               <WithdrawBox
                 r={r}
@@ -898,6 +951,8 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               />
             )}
           </section>
+          <DocsToDo asks={r.asks} />
+          <QuestionHistory items={r.clarifications} />
           {r.description && (
             <section className="flex flex-col gap-2" aria-label={t("lavoro.portal.theRequest")}>
               <SectionTitle>{t("lavoro.portal.theNeed")}</SectionTitle>
@@ -926,6 +981,19 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                   <div key={i} className="flex flex-col border-b border-hair py-1.5">
                     <dt className="text-[12px] text-muted">{p.role}</dt>
                     <dd className="m-0 font-semibold">{p.name}</dd>
+                    {p.group && p.contacts.length > 0 && <dd className="m-0 mt-0.5 text-[12px] text-muted">{t("portale.chiarimento.followers.group")}</dd>}
+                    {p.contacts.map((c, j) => (
+                      <dd key={j} className="m-0 text-[13px] break-words">
+                        {p.group && <span>{c.name} · </span>}
+                        {c.email ? (
+                          <a href={`mailto:${c.email}`} className="text-accent underline" aria-label={t("portale.chiarimento.followers.write", { name: c.name })}>
+                            {c.email}
+                          </a>
+                        ) : (
+                          <span className="text-muted">{p.group ? t("portale.chiarimento.followers.noEmail") : ""}</span>
+                        )}
+                      </dd>
+                    ))}
                   </div>
                 ))}
               </dl>
