@@ -1,7 +1,7 @@
 import { proposeSpaceKey } from "../kbKey";
 import { Select } from "../select";
 import { ChiApprova } from "./chiApprova/ChiApprova";
-import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Step } from "../api";
@@ -1375,10 +1375,22 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
   const p = d.page;
   const [pending, setPending] = useState<{ to: string; label: string } | null>(null);
   const [comment, setComment] = useState("");
+  // «Invia in revisione» chiede conferma con chi lo riceve (e avvisa se il documento è vuoto); dopo, resta scritto
+  // a chi è andato, in vista (verifica di usabilità L10, L11).
+  const [askSend, setAskSend] = useState<{ to: string; label: string } | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const receivers = [...d.reviewers, ...d.approvers].map((r) => r.name).filter((n, i, a) => a.indexOf(n) === i).join(", ");
+  const empty = !p.body.replace(/[#>*_`\-\s]/g, "").trim();
   const refresh = () => qc.invalidateQueries({ queryKey: ["kb"] });
   const move = useMutation({
     mutationFn: (x: { to: string; comment?: string }) => api.transition(p.id, x.to, x.comment),
-    onSuccess: () => {
+    onSuccess: (_r, x) => {
+      if (x.to === "In revisione") {
+        setSentTo(receivers || t("knowledge.send.chiApprova"));
+        panel.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      } else setSentTo(null);
+      setAskSend(null);
       setPending(null);
       setComment("");
       refresh();
@@ -1391,7 +1403,12 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
   const soon = due && !late && due.getTime() - Date.now() < 30 * 86_400_000;
   const active = d.approvals.find((a) => a.status === "pending");
   return (
-    <section aria-label={t("knowledge.main.panel.label")} className="flex flex-col gap-2 border-y border-hair py-2.5">
+    <section ref={panel} aria-label={t("knowledge.main.panel.label")} className="flex flex-col gap-2 border-y border-hair py-2.5">
+      {sentTo && (
+        <p role="status" className="m-0 border-l-[3px] border-ok pl-3 text-[14px]" data-testid="documento-inviato">
+          {t("knowledge.send.done", { who: sentTo })}
+        </p>
+      )}
       {/* Striscia compatta: stato, versione in vigore, revisione e quale versione si sta leggendo. */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px]">
         <span className="label text-flag">{t("knowledge.main.panel.controlled")}</span>
@@ -1450,7 +1467,13 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
             className={`btn ${tx.to === "In revisione" ? "btn-primary" : ""}`}
             disabled={tx.blocked.length > 0 || move.isPending}
             title={tx.blocked.join("; ") || undefined}
-            onClick={() => (tx.comment_required ? setPending({ to: tx.to, label: tx.label }) : move.mutate({ to: tx.to }))}
+            onClick={() =>
+              tx.comment_required
+                ? setPending({ to: tx.to, label: tx.label })
+                : tx.to === "In revisione"
+                  ? setAskSend({ to: tx.to, label: tx.label })
+                  : move.mutate({ to: tx.to })
+            }
           >
             {tx.label}
           </button>
@@ -1465,6 +1488,17 @@ function ControlledPanel({ d, showApproved, onToggle, onControl }: { d: PageDeta
         <ul className="m-0 pl-5 text-[12.5px] text-muted">
           {d.transitions.flatMap((tx) => tx.blocked.map((b) => <li key={tx.to + b}>{tx.label}: {b}</li>))}
         </ul>
+      )}
+      {askSend && (
+        <div role="alertdialog" aria-labelledby="invia-revisione" className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-invio-revisione">
+          <p id="invia-revisione" className="m-0 font-semibold">{t("knowledge.send.title", { label: askSend.label })}</p>
+          {empty && <p className="m-0 text-[13px] font-semibold text-danger">{t("knowledge.send.empty")}</p>}
+          <p className="m-0 text-[13px]">{receivers ? t("knowledge.send.who", { who: receivers }) : t("knowledge.send.whoRule")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" disabled={move.isPending} onClick={() => move.mutate({ to: askSend.to })}>{t("knowledge.send.go")}</button>
+            <button type="button" className="btn" onClick={() => setAskSend(null)}>{t("knowledge.main.cancel")}</button>
+          </div>
+        </div>
       )}
       {pending && (
         <form
