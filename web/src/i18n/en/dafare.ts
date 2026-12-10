@@ -24,7 +24,7 @@ export default {
   "dafare.cancel": "Cancel",
   "dafare.empty.title": "You're done.",
   "dafare.empty.titleUnowned": "Nothing is assigned to you.",
-  "dafare.unowned.text": { one: "However, one vulnerability to fix has no owner.", other: "However, {count} vulnerabilities to fix have no owner." },
+  "dafare.unowned.text": { one: "However, one vulnerability to handle has no owner.", other: "However, {count} vulnerabilities to handle have no owner." },
   "dafare.unowned.critical": { one: "One is critical.", other: "{count} are critical." },
   "dafare.unowned.link": "Open Vulnerabilities",
   "dafare.empty.next": "Next {body} meeting: {when}.",

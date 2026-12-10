@@ -6,6 +6,7 @@ export default {
   "pannelli.vul.nessuna_grave": "Nessuna vulnerabilità grave: restano solo quelle medie e basse.",
   "pannelli.vul.segnalazioni": { one: "Una vulnerabilità", other: "{count} vulnerabilità" },
   "pannelli.vul.da_fare": { zero: "niente da correggere", one: "una da correggere", other: "{count} da correggere" },
+  "pannelli.vul.senza_responsabile": { one: "Una è da gestire e nessuno l'ha in carico.", other: "{count} sono da gestire e nessuno le ha in carico." },
   "pannelli.vul.nascoste": { one: "Una voce minore (media o bassa) è nascosta: spunta «Anche medie e basse».", other: "{count} voci minori (medie o basse) sono nascoste: spunta «Anche medie e basse»." },
   "pannelli.vul.gia_corrette": { one: "Una è già corretta e aspetta il rilascio.", other: "{count} sono già corrette e aspettano il rilascio." },
   "pannelli.vul.anche_minori": "Anche medie e basse",

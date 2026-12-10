@@ -67,25 +67,25 @@ func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 	// La 1.1.0 ne corregge due; della prima resta un pacchetto, quindi non è chiusa.
 	report("1.1.0", v(shared, "critical", "libtre", ""))
 
-	// «Da fare», pagina Vulnerabilità ed elenco per CVE dicono lo stesso numero: la regola è una sola
-	// (InterventionList.Backlog). Niente è assegnato, quindi le senza responsabile sono tutte quelle da correggere
-	// che la pagina mostra di partenza.
+	// «Da fare» e la pagina Vulnerabilità dicono lo stesso numero di vulnerabilità senza responsabile. Niente è
+	// assegnato, quindi sono tutte quelle importanti da correggere o senza correzione; le già corrette no.
 	num := func(v any) int { f, _ := v.(float64); return int(f) }
 	iv := admin.do("GET", "/api/v1/devsecops/interventions", nil, http.StatusOK)
-	pagina, tutte := 0, 0
+	tutte, daGestire := 0, 0
 	for _, x := range list(iv["items"]) {
 		it := obj(x)
 		tutte += num(it["distinct"])
-		if it["state"] == "todo" && it["important"] == true {
-			pagina += num(it["distinct"])
+		if (it["state"] == "todo" || it["state"] == "nofix") && it["important"] == true {
+			daGestire += num(it["distinct"])
 		}
 	}
+	pagina := num(obj(iv["unowned"])["open"])
 	daFare := 0
 	if u := obj(admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["unowned_vulns"]); u != nil {
 		daFare = num(u["open"])
 	}
-	if daFare != pagina {
-		t.Errorf("Da fare dice %d vulnerabilità da correggere, la pagina Vulnerabilità %d: devono coincidere", daFare, pagina)
+	if pagina == 0 || daFare != pagina || pagina != daGestire {
+		t.Errorf("senza responsabile: Da fare %d, pagina %d, righe da gestire %d: devono coincidere e non essere zero", daFare, pagina, daGestire)
 	}
 	// L'elenco per CVE conta le CVE diverse (una per servizio qui): quante sono in tutte le righe della pagina.
 	cves := admin.do("GET", "/api/v1/devsecops/vuln/cves", nil, http.StatusOK)

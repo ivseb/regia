@@ -27,7 +27,7 @@ export default {
   "dafare.cancel": "Annulla",
   "dafare.empty.title": "Hai finito.",
   "dafare.empty.titleUnowned": "Niente è assegnato a te.",
-  "dafare.unowned.text": { one: "C'è però una vulnerabilità da correggere che nessuno ha in carico.", other: "Ci sono però {count} vulnerabilità da correggere che nessuno ha in carico." },
+  "dafare.unowned.text": { one: "C'è però una vulnerabilità da gestire che nessuno ha in carico.", other: "Ci sono però {count} vulnerabilità da gestire che nessuno ha in carico." },
   "dafare.unowned.critical": { one: "Una è critica.", other: "{count} sono critiche." },
   "dafare.unowned.link": "Apri le Vulnerabilità",
   "dafare.empty.next": "Prossima seduta di {body}: {when}.",

@@ -6,6 +6,7 @@ export default {
   "pannelli.vul.nessuna_grave": "No serious vulnerabilities: only medium and low ones remain.",
   "pannelli.vul.segnalazioni": { one: "One vulnerability", other: "{count} vulnerabilities" },
   "pannelli.vul.da_fare": { zero: "nothing to fix", one: "one to fix", other: "{count} to fix" },
+  "pannelli.vul.senza_responsabile": { one: "One needs handling and has no owner.", other: "{count} need handling and have no owner." },
   "pannelli.vul.nascoste": { one: "One minor item (medium or low) is hidden: tick \"Medium and low too\".", other: "{count} minor items (medium or low) are hidden: tick \"Medium and low too\"." },
   "pannelli.vul.gia_corrette": { one: "One is already fixed and waiting for the release.", other: "{count} are already fixed and waiting for the release." },
   "pannelli.vul.anche_minori": "Medium and low too",

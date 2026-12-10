@@ -21,14 +21,13 @@ func (s *Service) Unowned(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*
 	if !actor.Has(PermRead) || !(canSecure(actor) || CanConfigure(actor)) {
 		return nil, nil
 	}
-	// Si conta come nella pagina Vulnerabilità (InterventionList.Backlog): stessa regola, stesso numero.
+	// Si conta come nella pagina Vulnerabilità (InterventionList.countUnowned): stessa regola, stesso numero.
 	l, err := s.InterventionsOf(ctx, tx, actor, InterventionFilter{})
 	if err != nil {
 		return nil, err
 	}
-	_, free, crit := l.Backlog()
-	if free == 0 {
+	if l.Unowned.Open == 0 {
 		return nil, nil
 	}
-	return &UnownedVulns{Open: free, Critical: crit}, nil
+	return &l.Unowned, nil
 }

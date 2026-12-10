@@ -100,6 +100,8 @@ type InterventionList struct {
 	Truncated bool           `json:"truncated"`
 	// Manual: i rilievi inseriti a mano ancora aperti, che non stanno su un servizio.
 	Manual int `json:"manual"`
+	// Unowned: quelle da gestire che nessuno ha in carico, lo stesso conto di «Da fare».
+	Unowned UnownedVulns `json:"unowned"`
 }
 
 // Stati di un intervento.
@@ -411,6 +413,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.Items[i].Important = out.Items[i].important()
 	}
 	out.countOnce()
+	out.countUnowned()
 	return out, nil
 }
 
@@ -423,42 +426,25 @@ func (it *Intervention) important() bool {
 	return it.State == InterventionReady || it.KEV || it.Critical+it.High > 0 || it.MaxSeverity == "critical" || it.MaxSeverity == "high"
 }
 
-// Backlog conta, con la regola della pagina Vulnerabilità, le vulnerabilità da correggere che si vedono di
-// partenza (stato «da fare», righe importanti): open sono tutte, free quelle che nessuno ha in carico e
-// freeCritical, tra queste, le critiche. È l'unico punto dove si calcola: «Da fare» legge da qui.
-func (l *InterventionList) Backlog() (open, free, freeCritical int) {
-	seen, seenFree := map[string]bool{}, map[string]bool{}
+// countUnowned conta le vulnerabilità da gestire che nessuno ha in carico: da correggere o senza correzione (di
+// quelle qualcuno deve decidere), tra le righe che la pagina mostra di partenza. Le già corrette e le decise non
+// chiedono niente. È l'unico punto dove si calcola: lo leggono la pagina Vulnerabilità e «Da fare».
+func (l *InterventionList) countUnowned() {
+	seen := map[string]bool{}
 	for _, it := range l.Items {
-		if it.State != InterventionTodo || !it.Important {
+		if !it.Important || it.State != InterventionTodo && it.State != InterventionNoFix {
 			continue
 		}
-		if it.tally == nil { // rilievo solo: una vulnerabilità
-			open++
-			if it.free != nil {
-				free++
-				if it.MaxSeverity == "critical" {
-					freeCritical++
-				}
-			}
-			continue
-		}
-		for cve := range it.tally {
-			if k := it.ServiceID + "|" + cve; !seen[k] {
+		for id, sev := range it.free {
+			if k := it.ServiceID + "|" + id; !seen[k] {
 				seen[k] = true
-				open++
-			}
-		}
-		for cve, sev := range it.free {
-			if k := it.ServiceID + "|" + cve; !seenFree[k] {
-				seenFree[k] = true
-				free++
+				l.Unowned.Open++
 				if sev == "critical" {
-					freeCritical++
+					l.Unowned.Critical++
 				}
 			}
 		}
 	}
-	return open, free, freeCritical
 }
 
 // countOnce riempie Distinct e i totali. Una CVE in due pacchetti può stare in due righe: nei totali conta una

@@ -231,7 +231,7 @@ export type Intervento = {
   first_seen: string | null;
   in_progress: boolean;
 };
-export type Interventi = { items: Intervento[]; counts: Partial<Record<StatoIntervento, number>>; truncated: boolean; manual: number };
+export type Interventi = { items: Intervento[]; counts: Partial<Record<StatoIntervento, number>>; truncated: boolean; manual: number; unowned?: { open: number; critical: number } };
 
 export type Tappa = {
   kind: "branch" | "environment" | "approval" | "release";

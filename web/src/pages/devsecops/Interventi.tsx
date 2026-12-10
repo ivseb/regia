@@ -172,6 +172,7 @@ export function InterventiPage({ search, onSearch }: { search: InterventiSearch;
               <>
                 <b className="text-fg">{tr("pannelli.vul.segnalazioni", { count: totale })}, {tr("pannelli.vul.da_fare", { count: daFare })}.</b>
                 {n("ready") > 0 && <> {tr("pannelli.vul.gia_corrette", { count: n("ready") })}</>}
+                {!search.app && (d.unowned?.open ?? 0) > 0 && <> {tr("pannelli.vul.senza_responsabile", { count: d.unowned!.open })}</>}
                 {minori > 0 && !search.tutte && <> {tr("pannelli.vul.nascoste", { count: minori })}</>}
               </>
             )}

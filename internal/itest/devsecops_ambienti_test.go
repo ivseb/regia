@@ -172,10 +172,10 @@ func TestDevsecopsVistePerAmbiente(t *testing.T) {
 	if tm := list(be["teams"]); len(tm) != 1 || obj(tm[0])["team"] != "Ordini" || num(obj(obj(obj(tm[0])["cells"])["int"])["critical"]) != 2 {
 		t.Fatalf("mappa team × ambiente: %s", jsonString(tm))
 	}
-	// «Da fare» di chi decide da sicurezza: niente è assegnato, ma le vulnerabilità senza
-	// assegnatario si contano (una critica? no: la sola aperta in produzione è alta).
+	// «Da fare» di chi decide da sicurezza: la sola aperta in produzione è già corretta nella versione che
+	// aspetta il rilascio, quindi non c'è niente da gestire senza responsabile (come dice la pagina).
 	todo := admin.do("GET", "/api/v1/todo", nil, http.StatusOK)
-	if u := obj(todo["unowned_vulns"]); num(u["open"]) != 1 || num(u["critical"]) != 0 {
+	if todo["unowned_vulns"] != nil {
 		t.Fatalf("vulnerabilità senza assegnatario in Da fare: %s", jsonString(todo["unowned_vulns"]))
 	}
 	// Un'analisi di un'altra versione di stock-api: la 3.0.0 resta «mai analizzata», ma la matrice
