@@ -88,7 +88,8 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   await page.getByLabel("Cerca una impostazione").fill("conformita norme");
   await expect(page.getByRole("link", { name: "Apri Applicabilità delle norme" })).toBeVisible();
   await page.getByLabel("Cerca una impostazione").fill("xyzxyz");
-  await expect(page.getByText("Nessuna impostazione corrisponde alla ricerca.")).toBeVisible();
+  // Senza pagine né contenuti che corrispondono (A11): lo dice una riga sola.
+  await expect(page.getByText("Nessun contenuto trovato con queste parole.")).toBeVisible();
 
   await page.getByLabel("Cerca una impostazione").fill("webhook");
   await page.getByRole("link", { name: "Apri Webhook" }).click();

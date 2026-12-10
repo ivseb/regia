@@ -42,7 +42,7 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     await expect(page.getByText("Change approvato")).toHaveCount(0);
 
     // «Cosa cambia» dice anche quante applicazioni tocca.
-    await page.getByRole("radio", { name: /^Avvisa/ }).check();
+    await page.getByRole("radio", { name: /^Avviso/ }).check();
     await expect(page.getByTestId("gate-impatto-app")).toContainText(/applicazion/);
 
     // Lo storico a parole, senza JSON.

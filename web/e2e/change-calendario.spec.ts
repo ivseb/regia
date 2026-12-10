@@ -84,7 +84,7 @@ test("gate di rilascio: la regola finestra ha gli interruttori del change", asyn
   });
   await login(page, "admin");
   await page.goto("/configurazione/gate");
-  await page.getByRole("tab", { name: new RegExp(`^${env}`) }).click();
+  await page.getByRole("tab", { name: new RegExp(`^${env}`, "i") }).click();
   const uso = page.getByRole("checkbox", { name: /Un change autorizzato può rilasciare nella sua finestra/ });
   await expect(uso).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri il calendario" })).toBeVisible();
