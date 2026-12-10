@@ -10,6 +10,7 @@ import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { projectsApi } from "../../projectsApi";
+import { accessApi } from "../../accessApi";
 import { pianodocApi, type PlanPackage, type PlanRow, type PlanSettings } from "../../pianodocApi";
 
 const emptyRow = (): PlanRow => ({
@@ -45,6 +46,8 @@ function PlanForm() {
   const cfg = useQuery({ queryKey: ["pianodoc", "config"], queryFn: pianodocApi.config });
   const roles = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
   const spaces = useQuery({ queryKey: ["kb", "spaces"], queryFn: kb.spaces, staleTime: 30_000 });
+  // K4: il gruppo si sceglie da una tendina (prima era testo libero, senza suggerimenti).
+  const groups = useQuery({ queryKey: ["groups", "names"], queryFn: accessApi.groups, staleTime: 60_000 });
   const tpls = useQuery({ queryKey: ["kb", "common-templates"], queryFn: kb.commonTemplates, retry: false, staleTime: 60_000 });
   const [pkg, setPkg] = useState<PlanPackage | null>(null);
   const [importError, setImportError] = useState("");
@@ -61,7 +64,27 @@ function PlanForm() {
   if (!pkg) return <Loading className="m-0 text-muted" />;
   const ro = !pkg.can_edit;
   const settings: PlanSettings = pkg.settings ?? { space_key: "", gate_mode: "block" };
-  const roleList = roles.data?.available_roles ?? [];
+  // Un nome per ruolo: due ruoli con lo stesso nome (es. «Compliance») si distinguono con la chiave (K4).
+  const roleList = (roles.data?.available_roles ?? []).map((r, _i, all) =>
+    all.filter((x) => x.name === r.name).length > 1 ? { ...r, name: `${r.name} (${r.key})` } : r,
+  );
+  const roleName = (k: string) => roleList.find((r) => r.key === k)?.name ?? k;
+  const groupNames = (groups.data?.items ?? []).map((g) => g.name).sort((a, b) => a.localeCompare(b));
+  const groupSelect = (i: number, field: "author_group" | "approver_group", label: string) => {
+    const v = pkg!.rows[i][field];
+    return (
+      <label className="flex min-w-44 flex-1 flex-col gap-1">
+        <span className="label">{label}</span>
+        <Select className="field" disabled={ro} value={v} onChange={(e) => setRow(i, { [field]: e.target.value } as Partial<PlanRow>)}>
+          <option value="">{t("pianodoc.row.none")}</option>
+          {groupNames.map((g) => <option key={g} value={g}>{g}</option>)}
+          {v && !groupNames.includes(v) && <option value={v}>{t("pianodoc.row.groupMissing", { name: v })}</option>}
+        </Select>
+      </label>
+    );
+  };
+  // «Firmano: …»: ruolo e gruppo si sommano, e va scritto (K4).
+  const signers = (r: PlanRow) => [r.approver_role && roleName(r.approver_role), r.approver_group && t("pianodoc.row.groupOf", { name: r.approver_group })].filter(Boolean).join(t("pianodoc.row.and"));
   const setRow = (i: number, p: Partial<PlanRow>) => setPkg({ ...pkg, rows: pkg.rows.map((r, j) => (j === i ? { ...r, ...p } : r)) });
   const move = (i: number, d: -1 | 1) => {
     const rows = [...pkg.rows];
@@ -156,18 +179,14 @@ function PlanForm() {
               </div>
               <div className="flex flex-wrap gap-3">
                 {roleSelect(i, "author_role", t("pianodoc.row.authorRole"))}
-                <label className="flex min-w-44 flex-1 flex-col gap-1">
-                  <span className="label">{t("pianodoc.row.authorGroup")}</span>
-                  <input className="field" disabled={ro} value={r.author_group} onChange={(e) => setRow(i, { author_group: e.target.value })} />
-                </label>
+                {groupSelect(i, "author_group", t("pianodoc.row.authorGroup"))}
                 {roleSelect(i, "reviewer_role", t("pianodoc.row.reviewerRole"))}
                 {roleSelect(i, "approver_role", t("pianodoc.row.approverRole"))}
-                <label className="flex min-w-44 flex-1 flex-col gap-1">
-                  <span className="label">{t("pianodoc.row.approverGroup")}</span>
-                  <input className="field" disabled={ro} value={r.approver_group} onChange={(e) => setRow(i, { approver_group: e.target.value })} />
-                </label>
+                {groupSelect(i, "approver_group", t("pianodoc.row.approverGroup"))}
               </div>
-              <p className="m-0 text-[12px] text-muted">{t("pianodoc.row.approverHelp")}</p>
+              <p className="m-0 text-[12.5px]" data-testid="pianodoc-firmano">
+                {signers(r) ? t("pianodoc.row.signers", { who: signers(r) }) : t("pianodoc.row.approverHelp")}
+              </p>
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" className="size-5 accent-[var(--accent)]" disabled={ro} checked={r.archived} onChange={(e) => setRow(i, { archived: e.target.checked })} />
                 {t("pianodoc.row.archived")}
