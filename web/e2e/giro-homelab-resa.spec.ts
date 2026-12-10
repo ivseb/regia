@@ -60,7 +60,11 @@ test("a 375 px interventi, rilievo, rilasci e contesto dell'applicazione non sco
   const rel = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/devsecops/releases");
   if (rel.items.length > 0) {
     await page.goto(`/rilasci/${rel.items[0].id}`);
-    await expect(page.getByText("Cosa è stato rilasciato", { exact: false }).first()).toBeVisible();
+    // «Cosa è stato rilasciato» c'è solo se il rilascio ha dati di confronto: con i dati condivisi
+    // della CI il primo dell'elenco può essere un rilascio scritto a mano, senza.
+    const det = await call<{ changes?: unknown }>(req, "GET", `/api/v1/devsecops/releases/${rel.items[0].id}`);
+    if (det.changes) await expect(page.getByTestId("cosa-rilasciato")).toBeVisible();
+    else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }

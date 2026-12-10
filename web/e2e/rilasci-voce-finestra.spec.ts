@@ -31,13 +31,18 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
   await call(admin.req, "POST", "/api/v1/architecture/applications", { name: appName, code });
   await admin.req.dispose();
 
-  // Il rilascio il 15 del mese, dalle 21:00 alle 23:30 (ora locale).
+  // Il rilascio il 15 del mese, dalle 21:00 alle 23:30 nell'ora del browser (Europe/Rome nella
+  // configurazione delle prove), qualunque sia il fuso della macchina che lancia la prova.
   const oggi = new Date();
-  const inizio = new Date(oggi.getFullYear(), oggi.getMonth(), 15, 21, 0);
-  const fine = new Date(oggi.getFullYear(), oggi.getMonth(), 15, 23, 30);
+  const g15 = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, "0")}-15`;
+  const offset = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Rome", timeZoneName: "longOffset" })
+    .formatToParts(new Date(`${g15}T12:00:00Z`))
+    .find((p) => p.type === "timeZoneName")!.value.replace("GMT", "") || "+00:00";
+  const inizio = new Date(`${g15}T21:00:00${offset}`);
+  const fine = new Date(`${g15}T23:30:00${offset}`);
   const rm = await apiAs(playwright, baseURL!, "rilasci");
   const versione = `7.${Date.now() % 100000}.0`;
-  const giorno = `${inizio.getFullYear()}-${String(inizio.getMonth() + 1).padStart(2, "0")}-15`;
+  const giorno = g15;
   const creato = await call<{ plan: { id: string } }>(rm.req, "POST", "/api/v1/devsecops/release-plans", {
     version: versione, application: code, planned_for: giorno, window_start: inizio.toISOString(), window_end: fine.toISOString(),
   });
