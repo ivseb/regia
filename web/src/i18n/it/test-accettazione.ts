@@ -73,6 +73,8 @@ export default {
   "test.firma.sum.grave": { one: "1 difetto grave è ancora aperto", other: "{count} difetti gravi sono ancora aperti" },
   "test.firma.sum.other": { one: "1 difetto minore è ancora aperto", other: "{count} difetti minori sono ancora aperti" },
   "test.firma.sum.exitNotMet": "Le soglie per accettare non sono rispettate: il team ti chiede di firmare lo stesso.",
+  "test.firma.snapshot": "Dati fotografati il {date}, quando è stata chiesta la firma: si firma su questi.",
+  "test.firma.changed": "Da allora i dati del ciclo sono cambiati (per esempio un caso eseguito di nuovo). Se vuoi decidere sui dati di adesso, respingi con una motivazione e chiedi di rifare la richiesta.",
   "test.firma.ifSignAcc": "Accetti il collaudo: il progetto può andare avanti verso il rilascio. Il team riceve la tua firma.",
   "test.firma.ifSignDoc": "Approvi questa versione del documento: diventa quella che vale. L'autore riceve la tua firma.",
   "test.firma.ifReject": "Non accetti: il team riceve la tua nota e deve correggere prima di chiedertelo di nuovo. Scrivi la nota per respingere.",

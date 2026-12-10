@@ -2,7 +2,10 @@ package testmgmt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -45,6 +48,31 @@ type AcceptanceReview struct {
 	} `json:"matrix"`
 	Status string `json:"status"` // stato dell'accettazione: requested, signed, rejected, none
 	Note   string `json:"note"`
+	// SnapshotAt: quando sono stati fotografati casi, difetti e criteri mostrati (alla richiesta della firma, C24);
+	// nil se il ciclo non ha una fotografia (richieste di prima). Changed: da allora i dati veri sono cambiati.
+	SnapshotAt *time.Time `json:"snapshot_at,omitempty"`
+	Changed    bool       `json:"changed,omitempty"`
+}
+
+// acceptanceSnapshot: ciò che si fotografa alla richiesta della firma.
+type acceptanceSnapshot struct {
+	Exit    *ExitResult    `json:"exit"`
+	Cases   []ReviewCase   `json:"cases"`
+	Defects []ReviewDefect `json:"defects"`
+}
+
+// SnapshotAcceptance fotografa il riepilogo del ciclo al momento della richiesta di firma (C24).
+func (s *Service) SnapshotAcceptance(ctx context.Context, tx pgx.Tx, cycleID, requestID string) error {
+	rv, err := s.AcceptanceReviewOf(ctx, tx, requestID)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(acceptanceSnapshot{Exit: rv.Exit, Cases: rv.Cases, Defects: rv.Defects})
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `update test_sets set acceptance_snapshot = $2, acceptance_snapshot_at = now() where id::text = $1`, cycleID, b)
+	return err
 }
 
 const reviewMatrixRows = 12
@@ -100,6 +128,25 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 		return nil
 	}); err != nil {
 		return nil, err
+	}
+	// La fotografia della richiesta, se c'è: si firma su quei dati, e si avvisa se nel frattempo sono cambiati.
+	var snapRaw []byte
+	var snapAt *time.Time
+	if err := tx.QueryRow(ctx, `select acceptance_snapshot, acceptance_snapshot_at from test_sets where id::text = $1`, cycleID).Scan(&snapRaw, &snapAt); err != nil {
+		return nil, err
+	}
+	if len(snapRaw) > 0 && snapAt != nil {
+		var snap acceptanceSnapshot
+		if err := json.Unmarshal(snapRaw, &snap); err == nil {
+			out.Changed = !slices.Equal(snap.Cases, out.Cases) || !slices.Equal(snap.Defects, out.Defects)
+			out.Exit, out.Cases, out.Defects, out.SnapshotAt = snap.Exit, snap.Cases, snap.Defects, snapAt
+			if out.Cases == nil {
+				out.Cases = []ReviewCase{}
+			}
+			if out.Defects == nil {
+				out.Defects = []ReviewDefect{}
+			}
+		}
 	}
 	out.Matrix.Rows = []TraceRow{}
 	if v.Project != nil {

@@ -178,6 +178,8 @@ function Riepilogo({ r }: { r: AcceptanceReview }) {
         </ul>
       )}
       {!r.exit.met && <span className="text-[13px]">{t("test.firma.sum.exitNotMet")}</span>}
+      {r.snapshot_at && <span className="text-[12.5px] text-muted" data-testid="firma-fotografia">{t("test.firma.snapshot", { date: date(r.snapshot_at) })}</span>}
+      {r.changed && <span className="text-[13px] font-semibold text-flag" data-testid="firma-dati-cambiati">{t("test.firma.changed")}</span>}
     </div>
   );
 }

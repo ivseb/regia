@@ -73,6 +73,8 @@ export default {
   "test.firma.sum.grave": { one: "1 serious defect is still open", other: "{count} serious defects are still open" },
   "test.firma.sum.other": { one: "1 minor defect is still open", other: "{count} minor defects are still open" },
   "test.firma.sum.exitNotMet": "The acceptance thresholds are not met: the team asks you to sign anyway.",
+  "test.firma.snapshot": "Data captured on {date}, when the signature was requested: you sign on these.",
+  "test.firma.changed": "The cycle data has changed since then (for example a case run again). To decide on the current data, reject with a reason and ask for a new request.",
   "test.firma.ifSignAcc": "You accept the test: the project can move on towards the release. The team receives your signature.",
   "test.firma.ifSignDoc": "You approve this version of the document: it becomes the one that counts. The author receives your signature.",
   "test.firma.ifReject": "You do not accept: the team receives your note and must fix things before asking you again. Write the note to reject.",

@@ -184,6 +184,9 @@ func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine
 			acceptance_signed_at = null, acceptance_note = '', updated_at = now() where id = $1`, v.ID, rq); err != nil {
 		return nil, err
 	}
+	if err := s.SnapshotAcceptance(ctx, tx, v.ID, rq); err != nil {
+		return nil, err
+	}
 	if err := engine.AddActivity(ctx, tx, project.ID, actor.MemberID, "test", "acceptance_requested", map[string]any{"cycle": v.Name, "cycle_id": v.ID}, nil); err != nil {
 		return nil, err
 	}

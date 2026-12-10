@@ -235,6 +235,9 @@ export type AcceptanceReview = {
   matrix: { rows: TraceRow[]; kinds: string[]; total: number; shown: number; uncovered: number };
   status: AcceptanceStatus;
   note: string;
+  /** Quando sono stati fotografati i dati mostrati (alla richiesta della firma) e se da allora sono cambiati (C24). */
+  snapshot_at?: string;
+  changed?: boolean;
 };
 export type PageToSign = { key: string; title: string; space: string; version: number; author: string; note: string; created_at: string; body: string; stage: string };
 /** La decisione già presa sul passo (C23): la pagina la mostra invece dei pulsanti. */

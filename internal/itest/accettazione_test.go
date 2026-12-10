@@ -182,6 +182,10 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if rv["kind"] != "test_acceptance" || obj(review["cycle"])["name"] != "UAT 1.0" || len(list(review["cases"])) != 2 || obj(review["exit"])["met"] != true || rv["decided"] != nil {
 		t.Fatalf("riepilogo da firmare: %s", jsonString(rv))
 	}
+	// C24: la pagina mostra i dati fotografati alla richiesta, e finché non cambiano non avvisa.
+	if review["snapshot_at"] == nil || review["changed"] == true {
+		t.Fatalf("fotografia della richiesta: %v %v", review["snapshot_at"], review["changed"])
+	}
 	if m := obj(review["matrix"]); len(list(m["rows"])) == 0 {
 		t.Fatalf("matrice ridotta: %s", jsonString(m))
 	}
